@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AINCRAD RAID // 1-100F Co-op 3D Action RPG</title>
+  <title>AINCRAD RAID // Equipment &amp; Stat Build 3D Action RPG</title>
   <link rel="stylesheet" href="./style.css" />
   <script type="importmap">
     {
@@ -16,20 +16,25 @@
 <body>
   <div id="game-container"></div>
 
-  <!-- SAO HUD Overlay -->
   <div id="ui-layer">
     <!-- Top Bar -->
     <header class="top-bar">
       <div class="player-status-box">
         <div class="status-header">
-          <span id="hud-class-badge" class="class-badge">검사</span>
-          <span id="hud-weapon-badge" class="weapon-badge">검&amp;방패</span>
+          <span id="hud-weapon-badge" class="weapon-badge">한손검&amp;방패</span>
+          <span id="hud-dmg-badge" class="dmg-type-badge phys">물공</span>
           <span id="hud-floor-tag" class="floor-tag">TOWN // 1F</span>
         </div>
         <div class="hp-bar-wrap">
           <div id="hud-hp-fill" class="hp-bar-fill"></div>
           <div id="hud-shield-fill" class="shield-bar-fill" style="width:0%"></div>
           <span id="hud-hp-text" class="hp-text">1000 / 1000</span>
+        </div>
+        <div class="atk-mini-line">
+          <span>물공 <strong id="hud-patk">50</strong></span>
+          <span>마공 <strong id="hud-matk">20</strong></span>
+          <span>공속 <strong id="hud-aspd">+0%</strong></span>
+          <span>쿨감 <strong id="hud-cdr">0%</strong></span>
         </div>
         <div class="party-mini-list" id="party-mini-list"></div>
       </div>
@@ -42,7 +47,7 @@
       </div>
     </header>
 
-    <!-- Boss Top HP & Stagger HUD -->
+    <!-- Boss Top HUD -->
     <div id="boss-hud" class="boss-hud hidden">
       <div class="boss-header">
         <img id="boss-hud-icon" src="./assets/boss1.svg" alt="Boss" />
@@ -61,10 +66,9 @@
           </div>
         </div>
       </div>
-      <div id="boss-mechanic-banner" class="mechanic-banner hidden">⚠️ 보스 광폭화 시전!</div>
+      <div id="boss-mechanic-banner" class="mechanic-banner hidden">⚠️ 보스 기믹 경고</div>
     </div>
 
-    <!-- Floating Damage & Toast Container -->
     <div id="floating-layer"></div>
     <div id="toast-banner" class="toast-banner hidden"></div>
 
@@ -74,9 +78,9 @@
         <span class="dock-icon">⚔️</span>
         <span>층 공략</span>
       </button>
-      <button class="sao-dock-btn" data-modal="modal-class">
-        <span class="dock-icon">🛡️</span>
-        <span>직업/무기</span>
+      <button class="sao-dock-btn" data-modal="modal-inventory">
+        <span class="dock-icon">🎒</span>
+        <span>인벤토리</span>
       </button>
       <button class="sao-dock-btn" data-modal="modal-forge">
         <span class="dock-icon">🔨</span>
@@ -124,9 +128,8 @@
       </div>
     </div>
 
-    <!-- Boss Intro Cut-in Overlay -->
+    <!-- Boss Intro Cut-in -->
     <div id="boss-cutin" class="boss-cutin hidden">
-      <div class="cutin-backdrop"></div>
       <div class="cutin-card">
         <div class="cutin-warning">WARNING // FLOOR GUARDIAN</div>
         <img id="cutin-img" src="./assets/boss1.svg" alt="Boss Portrait" />
@@ -138,17 +141,54 @@
       </div>
     </div>
 
-    <!-- MODAL: 2-Tier Class & Weapon Selection -->
-    <div id="modal-class" class="modal hidden">
-      <div class="modal-panel">
+    <!-- MODAL: Equipment, Skill & Stat Build Inventory -->
+    <div id="modal-inventory" class="modal hidden">
+      <div class="modal-panel inv-panel">
         <div class="modal-head">
-          <h3>⚔️ 직업 및 무기 전문화</h3>
-          <button class="close-modal">✕</button>
+          <h3>🎒 캐릭터 빌드 &amp; 인벤토리</h3>
+          <div class="head-actions">
+            <button id="btn-unlock-all-gear" class="mini-pill-btn">전체장비 체험</button>
+            <button class="close-modal">✕</button>
+          </div>
         </div>
-        <p class="modal-sub">4대 대표 직업(검사·레인저·마법사·암살자)을 고른 뒤, 전투 스타일에 맞는 무기를 장착하세요.</p>
-        <div id="class-tabs" class="class-tabs"></div>
-        <div id="class-desc-box" class="class-desc-box"></div>
-        <div id="weapon-list" class="weapon-list"></div>
+
+        <div class="inv-tabs">
+          <button class="inv-tab-btn active" data-invtab="equip">🛡️ 장비·세트</button>
+          <button class="inv-tab-btn" data-invtab="skills">⚡ 무기 스킬</button>
+          <button class="inv-tab-btn" data-invtab="stats">📊 능력치</button>
+        </div>
+
+        <!-- TAB 1: Equipment Slots & Set Bonus -->
+        <div id="inv-pane-equip" class="inv-pane">
+          <div id="equip-slots-grid" class="equip-slots-grid"></div>
+          <div id="active-sets-box" class="active-sets-box"></div>
+          <div class="slot-picker-header">
+            <span id="slot-picker-title">무기 선택</span>
+            <small>터치하여 즉시 장착</small>
+          </div>
+          <div id="slot-items-list" class="slot-items-list"></div>
+        </div>
+
+        <!-- TAB 2: Weapon-Linked Skills -->
+        <div id="inv-pane-skills" class="inv-pane hidden">
+          <div id="skill-weapon-banner" class="skill-weapon-banner"></div>
+          <div id="equipped-skill-slots" class="equipped-skill-slots"></div>
+          <div class="slot-picker-header">
+            <span>무기 전용 스킬 풀 (추후 확장 가능)</span>
+            <small>슬롯 교체 가능</small>
+          </div>
+          <div id="weapon-skill-pool" class="weapon-skill-pool"></div>
+        </div>
+
+        <!-- TAB 3: 6 Core Stats & Physical/Magic Breakdown -->
+        <div id="inv-pane-stats" class="inv-pane hidden">
+          <div class="stat-points-bar">
+            <span>잔여 능력치 포인트: <strong id="stat-points-left">20</strong> pt</span>
+            <button id="btn-reset-stats" class="mini-pill-btn">스탯 초기화</button>
+          </div>
+          <div id="stat-alloc-list" class="stat-alloc-list"></div>
+          <div id="derived-stats-box" class="derived-stats-box"></div>
+        </div>
       </div>
     </div>
 
@@ -173,29 +213,29 @@
           <h3>🔨 리즈벳의 대장간</h3>
           <button class="close-modal">✕</button>
         </div>
-        <p class="modal-sub">※ 강화 단계와 티어는 모든 무기군에 공통으로 계승됩니다.</p>
+        <p class="modal-sub">※ 강화 단계는 장착한 모든 무기(물공/마공)와 방어구(HP/방어)에 공통 적용됩니다.</p>
         <div class="forge-section">
           <div class="equip-card">
             <div class="equip-title">
               <span id="forge-weapon-tier" class="tier-badge">TIER 1</span>
-              <h4 id="forge-weapon-name">초심자의 무기 +0</h4>
+              <h4 id="forge-weapon-name">무기 강화 +0</h4>
             </div>
-            <p id="forge-weapon-stats" class="stat-line">기본 공격력: 45 | 치명타: 10%</p>
+            <p id="forge-weapon-stats" class="stat-line">물리공격력 / 마법공격력 보정</p>
             <div class="forge-btns">
               <button id="btn-enhance-weapon" class="sao-btn orange">강화하기 (100 Col + 강화석 1)</button>
-              <button id="btn-craft-weapon" class="sao-btn cyan">상위 티어 제작</button>
+              <button id="btn-craft-weapon" class="sao-btn cyan">상위 티어 승급</button>
             </div>
           </div>
 
           <div class="equip-card">
             <div class="equip-title">
               <span id="forge-armor-tier" class="tier-badge">TIER 1</span>
-              <h4 id="forge-armor-name">레더 코트 +0</h4>
+              <h4 id="forge-armor-name">방어구 연마 +0</h4>
             </div>
-            <p id="forge-armor-stats" class="stat-line">기본 HP: 1000 | 방어력: 10</p>
+            <p id="forge-armor-stats" class="stat-line">최대 HP / 방어력 보정</p>
             <div class="forge-btns">
               <button id="btn-enhance-armor" class="sao-btn orange">방어구 강화 (100 Col + 강화석 1)</button>
-              <button id="btn-craft-armor" class="sao-btn cyan">상위 방어구 제작</button>
+              <button id="btn-craft-armor" class="sao-btn cyan">상위 방어구 승급</button>
             </div>
           </div>
         </div>
@@ -219,9 +259,9 @@
             <input id="input-room-code" type="text" maxlength="4" placeholder="4자리 방 코드 입력" />
             <button id="btn-join-room" class="sao-btn cyan">참가</button>
           </div>
-          <p class="modal-sub">※ 같은 브라우저 새 탭에서 동일 방 코드를 입력하면 실시간 동기화되며, 빈 자리는 AI 협동 파티원(탱커·서포터·암살자)이 채웁니다.</p>
+          <p class="modal-sub">※ 같은 브라우저 새 탭에서 동일 방 코드를 입력하면 실시간 동기화되며, 빈 자리는 AI 협동 파티원이 채웁니다.</p>
           <div class="ai-toggle-row">
-            <label><input type="checkbox" id="chk-ai-squad" checked /> AI 협동 파티원(탱커/힐러·보호막/딜러) 동행</label>
+            <label><input type="checkbox" id="chk-ai-squad" checked /> AI 협동 파티원(검&amp;방패 · 쌍단검 · 마법서) 동행</label>
           </div>
           <div id="party-roster" class="party-roster"></div>
         </div>
@@ -232,7 +272,7 @@
     <div id="modal-result" class="modal hidden">
       <div class="modal-panel result-panel">
         <h2 id="result-title">FLOOR CLEAR!</h2>
-        <p id="result-desc">보스를 처치하고 다음 층으로 가는 계단이 열렸습니다.</p>
+        <p id="result-desc">보스를 처치했습니다.</p>
         <div id="result-rewards" class="reward-box"></div>
         <button id="btn-return-town" class="sao-btn cyan full">거점 마을로 귀환</button>
       </div>
