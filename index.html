@@ -1,1 +1,4027 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>아인크라드 100F: 3D 협동 보스 레이드</title>
 
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Tone.js for procedural sound effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Google Fonts: Noto Sans KR & Orbitron -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --sao-cyan: #38bdf8;
+      --sao-glass: rgba(15, 23, 42, 0.72);
+      --sao-border: rgba(186, 230, 253, 0.35);
+      --sao-green: #22c55e;
+      --sao-yellow: #eab308;
+      --sao-red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060b16;
+      font-family: 'Noto Sans KR', sans-serif;
+      color: #f8fafc;
+      touch-action: none;
+    }
+
+    .font-tech {
+      font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
+    }
+
+    /* Fullscreen 3D Canvas */
+    #game-canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* SAO Glass Panel Aesthetic */
+    .sao-panel {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.84), rgba(30, 41, 59, 0.74));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(186, 230, 253, 0.35);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .sao-hud-card {
+      background: linear-gradient(90deg, rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.45));
+      backdrop-filter: blur(6px);
+      border-left: 3px solid #38bdf8;
+      border-top: 1px solid rgba(186, 230, 253, 0.25);
+      border-right: 1px solid rgba(186, 230, 253, 0.15);
+      border-bottom: 1px solid rgba(186, 230, 253, 0.25);
+    }
+
+    .sao-btn {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(30, 58, 138, 0.85) 0%, rgba(15, 23, 42, 0.92) 100%);
+      border: 1px solid rgba(125, 211, 252, 0.55);
+      box-shadow: 0 4px 15px rgba(14, 165, 233, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .sao-btn:active {
+      transform: scale(0.95);
+      filter: brightness(1.2);
+    }
+
+    .sao-btn-gold {
+      background: linear-gradient(180deg, rgba(217, 119, 6, 0.92) 0%, rgba(120, 53, 15, 0.95) 100%);
+      border: 1px solid rgba(253, 224, 71, 0.7);
+      box-shadow: 0 4px 18px rgba(245, 158, 11, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+
+    .sao-btn-emerald {
+      background: linear-gradient(180deg, rgba(5, 150, 105, 0.92) 0%, rgba(6, 78, 59, 0.95) 100%);
+      border: 1px solid rgba(110, 231, 183, 0.7);
+      box-shadow: 0 4px 18px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+
+    /* Action Buttons (Mobile Touch) */
+    .action-orb {
+      border-radius: 9999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      touch-action: none;
+      transition: transform 0.08s ease;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), inset 0 2px 6px rgba(255, 255, 255, 0.3);
+    }
+
+    .action-orb:active, .action-orb.pressed {
+      transform: scale(0.91);
+    }
+
+    .cd-overlay {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: rgba(2, 6, 23, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      color: #fff;
+      font-size: 1rem;
+      pointer-events: none;
+    }
+
+    /* Virtual Joystick */
+    #joystick-zone {
+      position: relative;
+      width: 124px;
+      height: 124px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, rgba(15, 23, 42, 0.45) 75%);
+      border: 2px solid rgba(125, 211, 252, 0.4);
+      box-shadow: 0 0 20px rgba(14, 165, 233, 0.15);
+      touch-action: none;
+    }
+
+    #joystick-knob {
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      border-radius: 9999px;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle at 35% 35%, #e0f2fe, #38bdf8 55%, #0284c7 100%);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.6);
+      pointer-events: none;
+    }
+
+    /* Floating Damage & Ping Layer */
+    #floating-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      overflow: hidden;
+    }
+
+    .float-dmg {
+      position: absolute;
+      font-weight: 900;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6);
+      transform: translate(-50%, -50%);
+      animation: floatUp 0.85s ease-out forwards;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.75); }
+      20% { opacity: 1; transform: translate(-50%, -75%) scale(1.18); }
+      100% { opacity: 0; transform: translate(-50%, -150%) scale(0.95); }
+    }
+
+    .ping-bubble {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1.5px solid #38bdf8;
+      color: #e0f2fe;
+      padding: 3px 10px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.45);
+      animation: pingPop 0.25s ease-out;
+    }
+
+    @keyframes pingPop {
+      0% { transform: translate(-50%, -60%) scale(0.5); opacity: 0; }
+      100% { transform: translate(-50%, -100%) scale(1); opacity: 1; }
+    }
+
+    /* Boss Alert Banner Animation */
+    @keyframes alertPulse {
+      0%, 100% { box-shadow: 0 0 15px rgba(239, 68, 68, 0.5); border-color: rgba(248, 113, 113, 0.9); }
+      50% { box-shadow: 0 0 28px rgba(239, 68, 68, 0.95); border-color: rgba(254, 202, 202, 1); }
+    }
+
+    .boss-alert-anim {
+      animation: alertPulse 0.9s infinite;
+    }
+
+    /* Custom Scrollbar for Modals */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 99px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.5);
+      border-radius: 99px;
+    }
+
+    /* Enhance Flash */
+    @keyframes flashSuccess {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.9); }
+      50% { box-shadow: 0 0 36px 12px rgba(250, 204, 21, 0.85); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    }
+    .forge-flash {
+      animation: flashSuccess 0.65s ease-out;
+    }
+
+    /* Compact adjustments for short landscape mobile screens */
+    @media (max-height: 460px) {
+      #joystick-zone { width: 102px; height: 102px; }
+      #joystick-knob { width: 42px; height: 42px; }
+      .compact-hide { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Viewport -->
+  <div id="game-canvas-container"></div>
+
+  <!-- Floating Damage / Labels / Ping Bubbles -->
+  <div id="floating-layer"></div>
+
+  <!-- Global Toast Container (No alert() ever!) -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-11/12 max-w-sm"></div>
+
+  <!-- ==================== HUB / LOBBY SCREEN ==================== -->
+  <div id="hub-ui" class="fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-5 pointer-events-none">
+    <!-- Top Header Bar -->
+    <div class="flex items-start justify-between gap-2 pointer-events-auto">
+      <!-- Player Profile Card -->
+      <div class="sao-hud-card rounded-xl px-3 py-2 flex items-center gap-2.5 max-w-[62%] sm:max-w-xs">
+        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-sky-400 to-blue-700 border-2 border-sky-200 flex items-center justify-center shrink-0 shadow-lg">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.5 4.5l5 5m-12 7L4 20l3.5-3.5m11-7L9 19l-4-4L14.5 5.5z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span id="hub-nickname" class="font-bold text-sm sm:text-base text-white truncate">검은검사</span>
+            <button id="btn-edit-name" class="text-sky-300 hover:text-white p-0.5" title="닉네임 변경">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-sky-200/90">
+            <span id="hub-floor-badge" class="bg-sky-500/25 border border-sky-400/40 px-1.5 py-0.2 rounded font-bold">최고 1층</span>
+            <span id="hub-cp" class="text-amber-300 font-bold">전투력 120</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resources & Sound -->
+      <div class="flex flex-col items-end gap-1.5">
+        <div class="flex items-center gap-1.5">
+          <div class="sao-panel rounded-full px-2.5 py-1 flex items-center gap-1.5 text-xs font-bold">
+            <span class="text-amber-400">●</span>
+            <span id="res-gold">500</span>
+            <span class="text-[10px] text-slate-300">콜</span>
+          </div>
+          <div class="sao-panel rounded-full px-2.5 py-1 flex items-center gap-1.5 text-xs font-bold">
+            <span class="text-cyan-300">◆</span>
+            <span id="res-stones">5</span>
+          </div>
+          <button id="btn-sound-toggle" class="sao-panel rounded-full w-8 h-8 flex items-center justify-center text-sky-200 hover:text-white" title="사운드 켜기/끄기">
+            <span id="sound-icon">🔊</span>
+          </button>
+        </div>
+        <div id="firebase-status-pill" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-900/75 border border-slate-600/60 text-slate-300 flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" id="fb-dot"></span>
+          <span id="fb-text">연결 확인 중...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Floating Title & Equipment Preview Badge -->
+    <div class="flex flex-col items-center text-center my-auto pointer-events-none">
+      <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-sky-500/20 border border-sky-300/40 text-[11px] font-tech tracking-widest text-sky-200 mb-1">
+        AINCRAD 100F CO-OP RAID
+      </div>
+      <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white drop-shadow-[0_2px_12px_rgba(56,189,248,0.65)]">
+        아인크라드: 탑의 기사들
+      </h1>
+      <p class="text-[11px] sm:text-xs text-sky-100/80 mt-0.5 compact-hide">화면 드래그로 3D 영웅 회전 · 보스 협동 공략 & 장비 강화</p>
+    </div>
+
+    <!-- Bottom Hub Menu -->
+    <div class="w-full max-w-2xl mx-auto flex flex-col gap-2.5 pointer-events-auto">
+      <!-- Current Equip & AI Co-op Toggle Strip -->
+      <div class="sao-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs">
+          <span class="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold" id="hub-weapon-label">초원의 검 +0</span>
+          <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold" id="hub-armor-label">기사의 경갑 +0</span>
+        </div>
+        <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-sky-100">
+          <span>AI 파티원 (탱커·힐러 2명)</span>
+          <input type="checkbox" id="toggle-ai-hub" class="sr-only peer" checked />
+          <div class="w-10 h-5 bg-slate-700 rounded-full peer peer-checked:bg-sky-500 relative transition-colors border border-sky-300/40">
+            <div class="w-4 h-4 bg-white rounded-full absolute top-0.5 left-0.5 transition-transform peer-checked:translate-x-5" id="toggle-ai-knob"></div>
+          </div>
+        </label>
+      </div>
+
+      <!-- Main Navigation Buttons -->
+      <div class="grid grid-cols-4 gap-2">
+        <button id="btn-open-tower" class="sao-btn rounded-2xl py-3 px-2 flex flex-col items-center justify-center gap-1">
+          <span class="text-lg">🏰</span>
+          <span class="text-xs font-bold text-white">타워 100F</span>
+        </button>
+        <button id="btn-open-forge" class="sao-btn rounded-2xl py-3 px-2 flex flex-col items-center justify-center gap-1">
+          <span class="text-lg">⚒️</span>
+          <span class="text-xs font-bold text-white">대장간</span>
+        </button>
+        <button id="btn-open-multi" class="sao-btn rounded-2xl py-3 px-2 flex flex-col items-center justify-center gap-1">
+          <span class="text-lg">🤝</span>
+          <span class="text-xs font-bold text-white">멀티 방</span>
+        </button>
+        <button id="btn-quick-start" class="sao-btn sao-btn-gold rounded-2xl py-3 px-2 flex flex-col items-center justify-center gap-1">
+          <span class="text-lg">⚔️</span>
+          <span class="text-xs font-black text-white" id="btn-quick-label">1층 출격</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== BATTLE HUD (MOBILE OPTIMIZED) ==================== -->
+  <div id="battle-ui" class="fixed inset-0 z-20 hidden pointer-events-none flex flex-col justify-between p-2 sm:p-4">
+    <!-- Top Section: Party HUD (Left) + Boss SAO Multi-HP Bar (Center) + Menu/Camera (Right) -->
+    <div class="flex items-start justify-between gap-2 w-full">
+      <!-- Left: Player & Party Bars + Quick Pings -->
+      <div class="flex flex-col gap-1.5 w-[150px] sm:w-[205px] pointer-events-auto">
+        <!-- Self HP -->
+        <div class="sao-hud-card rounded-lg px-2 py-1.5">
+          <div class="flex justify-between items-center text-[11px] font-bold mb-1">
+            <span id="hud-my-name" class="text-white truncate max-w-[85px]">검은검사</span>
+            <span id="hud-my-hp-text" class="text-emerald-300 font-tech text-[10px]">500/500</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-900/90 rounded-sm overflow-hidden border border-slate-500/50">
+            <div id="hud-my-hp-bar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Party List -->
+        <div id="hud-party-list" class="flex flex-col gap-1"></div>
+
+        <!-- Quick Ping Buttons -->
+        <div class="flex gap-1 mt-0.5">
+          <button data-ping="모여!" class="ping-btn flex-1 bg-slate-900/80 hover:bg-sky-700/80 border border-sky-400/50 rounded-lg py-1 text-[10px] font-bold text-sky-100 active:scale-95">📣모여!</button>
+          <button data-ping="토템!" class="ping-btn flex-1 bg-slate-900/80 hover:bg-emerald-700/80 border border-emerald-400/50 rounded-lg py-1 text-[10px] font-bold text-emerald-100 active:scale-95">🌿토템!</button>
+          <button data-ping="살려줘!" class="ping-btn flex-1 bg-slate-900/80 hover:bg-rose-700/80 border border-rose-400/50 rounded-lg py-1 text-[10px] font-bold text-rose-100 active:scale-95">🆘살려!</button>
+        </div>
+      </div>
+
+      <!-- Center: SAO Multi-Bar Boss HP & Stagger Gauge -->
+      <div class="flex-1 max-w-md mx-auto flex flex-col items-center">
+        <div class="w-full sao-panel rounded-xl px-3 py-1.5 border-sky-300/40">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span id="hud-floor-num" class="bg-rose-600/80 text-white text-[10px] font-black px-1.5 py-0.5 rounded">1F</span>
+              <span id="hud-boss-name" class="font-black text-white truncate">코볼트 로드</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="hud-boss-bars" class="font-tech font-bold text-amber-300 text-xs">x3</span>
+              <span id="hud-boss-hp-pct" class="text-[10px] text-slate-300 font-tech">100%</span>
+            </div>
+          </div>
+          <!-- SAO Stacked HP Bar -->
+          <div class="relative w-full h-3.5 bg-slate-950 rounded-sm overflow-hidden border border-slate-400/60">
+            <div id="hud-boss-hp-under" class="absolute inset-y-0 left-0 bg-orange-500 transition-all duration-150" style="width: 100%"></div>
+            <div id="hud-boss-hp-top" class="absolute inset-y-0 left-0 bg-emerald-400 transition-all duration-100" style="width: 100%"></div>
+          </div>
+          <!-- Stagger (무력화) Gauge -->
+          <div class="mt-1 flex items-center gap-1.5">
+            <span class="text-[9px] font-bold text-purple-300 shrink-0">무력화</span>
+            <div class="flex-1 h-1.5 bg-slate-950 rounded-full overflow-hidden border border-purple-400/40">
+              <div id="hud-boss-stagger" class="h-full bg-gradient-to-r from-fuchsia-500 to-purple-300 transition-all duration-100" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Boss Gimmick Alert Banner -->
+        <div id="boss-gimmick-banner" class="hidden mt-1.5 px-3 py-1 rounded-full bg-rose-950/90 border border-rose-400 text-rose-100 text-xs font-black tracking-wide boss-alert-anim text-center">
+          ⚠️ 경고 메시지
+        </div>
+      </div>
+
+      <!-- Right: Room Code / Controls -->
+      <div class="flex flex-col items-end gap-1.5 pointer-events-auto">
+        <div class="flex items-center gap-1">
+          <button id="btn-cam-reset" class="sao-panel rounded-lg px-2 py-1.5 text-[11px] font-bold text-sky-200" title="카메라 시점 초기화">🎥</button>
+          <button id="btn-battle-sound" class="sao-panel rounded-lg px-2 py-1.5 text-[11px] font-bold text-sky-200">🔊</button>
+          <button id="btn-retreat" class="sao-panel rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-rose-300 border-rose-400/40">귀환</button>
+        </div>
+        <div id="hud-room-badge" class="hidden sao-panel rounded-lg px-2 py-0.5 text-[10px] font-tech text-sky-300">
+          ROOM: ----
+        </div>
+        <div id="hud-gimmick-hint" class="hidden sm:block max-w-[160px] text-right text-[10px] text-sky-200/80 bg-slate-900/60 px-2 py-1 rounded-lg border border-sky-400/20">
+          기믹 정보
+        </div>
+      </div>
+    </div>
+
+    <!-- Downed Screen Overlay Notice -->
+    <div id="downed-banner" class="hidden self-center my-auto sao-panel border-rose-400/70 rounded-2xl px-5 py-3 text-center">
+      <div class="text-rose-400 font-black text-base">💀 전투 불능 (다운 상태)</div>
+      <div class="text-xs text-slate-200 mt-1">파티원이 곁에서 2초간 구조하면 부활합니다!</div>
+      <div class="w-48 h-2 bg-slate-800 rounded-full overflow-hidden mx-auto mt-2">
+        <div id="downed-revive-bar" class="h-full bg-cyan-400 transition-all duration-100" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Section: Virtual Joystick (Left) + Action Buttons (Right) -->
+    <div class="flex items-end justify-between w-full pb-1 sm:pb-2 px-1 sm:px-3">
+      <!-- Left: Virtual Joystick -->
+      <div class="pointer-events-auto flex flex-col items-start gap-1">
+        <div id="joystick-zone">
+          <div id="joystick-knob"></div>
+        </div>
+        <div class="hidden sm:block text-[10px] text-slate-300/75 pl-1">이동: WASD / 조이스틱 · 시점: 화면 드래그</div>
+      </div>
+
+      <!-- Right: SAO Mobile Action Cluster -->
+      <div class="pointer-events-auto relative w-[188px] h-[164px] sm:w-[210px] sm:h-[180px]">
+        <!-- Context Revive Button (Top-Left of cluster, lights up when near downed ally) -->
+        <button id="btn-revive" class="hidden action-orb w-14 h-14 absolute -top-2 left-0 bg-gradient-to-b from-cyan-400 to-teal-700 border-2 border-cyan-100 text-white animate-bounce">
+          <span class="text-lg leading-none">✚</span>
+          <span class="text-[10px] font-black">부활</span>
+        </button>
+
+        <!-- Skill 2: Whirlwind AoE (Top) -->
+        <button id="btn-skill2" class="action-orb w-14 h-14 sm:w-16 sm:h-16 absolute top-0 right-16 bg-gradient-to-b from-violet-500 to-indigo-900 border-2 border-violet-300 text-white">
+          <span class="text-lg leading-none">🌀</span>
+          <span class="text-[9px] font-black leading-tight mt-0.5">회전베기</span>
+          <div id="cd-skill2" class="cd-overlay hidden">0</div>
+        </button>
+
+        <!-- Skill 1: Stagger Strike (Top-Right) -->
+        <button id="btn-skill1" class="action-orb w-14 h-14 sm:w-16 sm:h-16 absolute top-1 right-0 bg-gradient-to-b from-amber-500 to-orange-800 border-2 border-amber-200 text-white">
+          <span class="text-lg leading-none">⚡</span>
+          <span class="text-[9px] font-black leading-tight mt-0.5">강타·무력</span>
+          <div id="cd-skill1" class="cd-overlay hidden">0</div>
+        </button>
+
+        <!-- Dodge / Roll (Bottom-Left) -->
+        <button id="btn-dodge" class="action-orb w-14 h-14 sm:w-16 sm:h-16 absolute bottom-2 left-3 bg-gradient-to-b from-sky-500 to-slate-800 border-2 border-sky-200 text-white">
+          <span class="text-lg leading-none">💨</span>
+          <span class="text-[9px] font-black leading-tight mt-0.5">회피</span>
+          <div id="cd-dodge" class="cd-overlay hidden">0</div>
+        </button>
+
+        <!-- Basic Attack Combo (Large Bottom-Right) -->
+        <button id="btn-attack" class="action-orb w-20 h-20 sm:w-24 sm:h-24 absolute bottom-0 right-0 bg-gradient-to-b from-rose-500 via-red-600 to-rose-950 border-2 border-rose-200 text-white">
+          <span class="text-2xl sm:text-3xl leading-none">⚔️</span>
+          <span class="text-[11px] font-black mt-0.5">공격</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. TOWER SELECT MODAL (1F ~ 100F) -->
+  <div id="modal-tower" class="fixed inset-0 z-30 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="sao-panel rounded-2xl w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-sky-300/25 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-black text-white flex items-center gap-2">🏰 아인크라드 100층 타워</h2>
+          <p class="text-xs text-sky-200/80" id="tower-progress-text">현재 공략 진행도: 1 / 100층 (1~5층 오픈)</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-unlock-demo" class="text-[11px] px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 font-bold hover:bg-amber-500/35">1~5층 체험해금</button>
+          <button data-close="modal-tower" class="w-8 h-8 rounded-full bg-slate-800/80 border border-slate-600 text-slate-200 font-bold">✕</button>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="px-4 pt-3">
+        <div class="flex justify-between text-[11px] text-sky-200 mb-1">
+          <span>타워 정복률</span>
+          <span id="tower-pct">1%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-sky-400/30">
+          <div id="tower-bar" class="h-full bg-gradient-to-r from-sky-400 to-cyan-300" style="width: 1%"></div>
+        </div>
+      </div>
+
+      <!-- Floor List -->
+      <div id="tower-floor-list" class="p-4 overflow-y-auto custom-scroll flex flex-col gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- 2. FORGE MODAL (ENHANCE & CRAFT) -->
+  <div id="modal-forge" class="fixed inset-0 z-30 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="sao-panel rounded-2xl w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-sky-300/25 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-black text-white">⚒️ 리즈벳의 대장간</h2>
+          <div class="flex items-center gap-3 text-xs mt-0.5">
+            <span class="text-amber-300 font-bold">● <span id="forge-gold">0</span> 콜</span>
+            <span class="text-cyan-300 font-bold">◆ 강화석 <span id="forge-stones">0</span></span>
+          </div>
+        </div>
+        <button data-close="modal-forge" class="w-8 h-8 rounded-full bg-slate-800/80 border border-slate-600 text-slate-200 font-bold">✕</button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 p-2 gap-2 bg-slate-900/50 border-b border-sky-300/15">
+        <button id="tab-enhance" class="py-2 rounded-xl text-xs font-black bg-sky-600 text-white">장비 강화 (+0 ~ +10)</button>
+        <button id="tab-craft" class="py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-300">상위 무기 제작</button>
+      </div>
+
+      <!-- Forge Content -->
+      <div id="forge-enhance-view" class="p-4 overflow-y-auto custom-scroll flex flex-col gap-3"></div>
+      <div id="forge-craft-view" class="hidden p-4 overflow-y-auto custom-scroll flex flex-col gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- 3. MULTIPLAYER ROOM MODAL -->
+  <div id="modal-multi" class="fixed inset-0 z-30 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="sao-panel rounded-2xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-sky-300/25 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-black text-white">🤝 실시간 협동 멀티플레이</h2>
+          <p class="text-[11px] text-sky-200/80">최대 4인 파티 · 4자리 방 코드로 친구와 협동 공략</p>
+        </div>
+        <button data-close="modal-multi" class="w-8 h-8 rounded-full bg-slate-800/80 border border-slate-600 text-slate-200 font-bold">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto custom-scroll flex flex-col gap-3">
+        <!-- User ID Display -->
+        <div class="bg-slate-900/70 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+          <div class="truncate text-slate-300">내 ID: <span id="multi-userid" class="text-sky-300 font-mono">---</span></div>
+          <button id="btn-copy-uid" class="px-2 py-0.5 rounded bg-slate-700 text-sky-200 shrink-0 font-bold">복사</button>
+        </div>
+
+        <!-- Lobby Entry View (Create / Join) -->
+        <div id="multi-entry-view" class="flex flex-col gap-3">
+          <div class="bg-slate-900/60 border border-sky-400/30 rounded-xl p-3.5">
+            <div class="text-xs font-bold text-sky-200 mb-2">새 파티 방 만들기 (방장)</div>
+            <div class="flex gap-2">
+              <select id="multi-create-floor" class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white font-bold"></select>
+              <button id="btn-create-room" class="sao-btn sao-btn-emerald rounded-xl px-4 py-2 text-xs font-black text-white shrink-0">방 만들기</button>
+            </div>
+          </div>
+
+          <div class="bg-slate-900/60 border border-sky-400/30 rounded-xl p-3.5">
+            <div class="text-xs font-bold text-sky-200 mb-2">방 코드로 참가하기</div>
+            <div class="flex gap-2">
+              <input id="input-room-code" type="text" maxlength="4" inputmode="numeric" placeholder="4자리 숫자 (예: 4821)" class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white font-tech tracking-widest text-center uppercase" />
+              <button id="btn-join-room" class="sao-btn rounded-xl px-4 py-2 text-xs font-black text-white shrink-0">참가하기</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Room Waiting View -->
+        <div id="multi-room-view" class="hidden flex flex-col gap-3">
+          <div class="bg-gradient-to-r from-sky-900/60 to-indigo-900/60 border border-sky-300/50 rounded-xl p-3.5 flex items-center justify-between">
+            <div>
+              <div class="text-[11px] text-sky-200">참가 코드 (친구에게 공유)</div>
+              <div id="room-code-display" class="text-2xl font-tech font-extrabold text-amber-300 tracking-widest">0000</div>
+            </div>
+            <button id="btn-copy-room" class="sao-btn rounded-xl px-3 py-2 text-xs font-bold text-white">코드 복사</button>
+          </div>
+
+          <div class="flex items-center justify-between bg-slate-900/60 border border-slate-700 rounded-xl px-3 py-2">
+            <span class="text-xs font-bold text-slate-200">도전 층수</span>
+            <select id="room-floor-select" class="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1 text-xs font-bold text-sky-200"></select>
+          </div>
+
+          <label class="flex items-center justify-between bg-slate-900/60 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-200 cursor-pointer">
+            <span>빈 자리 AI 파티원 채우기 (탱커/힐러)</span>
+            <input type="checkbox" id="room-ai-toggle" class="w-4 h-4 accent-sky-400" checked />
+          </label>
+
+          <div>
+            <div class="text-xs font-bold text-sky-200 mb-1.5">파티원 목록 (<span id="room-player-count">1</span>/4)</div>
+            <div id="room-player-list" class="flex flex-col gap-1.5"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btn-leave-room" class="rounded-xl py-2.5 bg-slate-800 border border-rose-400/50 text-rose-300 text-xs font-bold">방 나가기</button>
+            <button id="btn-start-room-raid" class="sao-btn sao-btn-gold rounded-xl py-2.5 text-white text-xs font-black">⚔️ 레이드 출격!</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. NICKNAME EDIT MODAL -->
+  <div id="modal-nickname" class="fixed inset-0 z-40 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="sao-panel rounded-2xl w-full max-w-xs p-4 flex flex-col gap-3">
+      <h3 class="text-base font-black text-white">플레이어 닉네임 설정</h3>
+      <input id="input-nickname" type="text" maxlength="10" class="w-full bg-slate-900 border border-sky-400/50 rounded-xl px-3 py-2 text-sm text-white font-bold" placeholder="닉네임 입력 (최대 10자)" />
+      <div class="grid grid-cols-2 gap-2">
+        <button data-close="modal-nickname" class="py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">취소</button>
+        <button id="btn-save-nickname" class="sao-btn rounded-xl py-2 text-white text-xs font-black">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. BATTLE RESULT MODAL (VICTORY / DEFEAT) -->
+  <div id="modal-result" class="fixed inset-0 z-40 hidden bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="sao-panel rounded-2xl w-full max-w-md p-5 text-center flex flex-col gap-3.5 border-sky-300/50">
+      <div id="result-badge" class="inline-block mx-auto px-3 py-1 rounded-full text-xs font-tech font-bold tracking-widest bg-emerald-500/25 border border-emerald-400 text-emerald-300">
+        FLOOR CLEARED
+      </div>
+      <h2 id="result-title" class="text-2xl font-black text-white">1층 보스 토벌 성공!</h2>
+      <p id="result-subtitle" class="text-xs text-sky-200/85">클리어 타임 00:42 · 누적 데미지 3,420</p>
+
+      <!-- Rewards Box -->
+      <div id="result-rewards-box" class="bg-slate-900/75 border border-sky-400/30 rounded-xl p-3 flex flex-wrap justify-center gap-2.5 text-xs font-bold"></div>
+
+      <div id="result-unlock-notice" class="hidden text-xs font-black text-amber-300 bg-amber-500/15 border border-amber-400/40 rounded-xl py-2 px-3">
+        ✨ 다음 층이 개방되었습니다!
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="btn-result-hub" class="sao-btn rounded-xl py-2.5 text-xs font-bold text-white">🏠 거점으로</button>
+        <button id="btn-result-forge" class="sao-btn rounded-xl py-2.5 text-xs font-bold text-amber-200">⚒️ 대장간</button>
+        <button id="btn-result-retry" class="sao-btn rounded-xl py-2.5 text-xs font-bold text-sky-200">🔄 다시 도전</button>
+        <button id="btn-result-next" class="sao-btn sao-btn-gold rounded-xl py-2.5 text-xs font-black text-white">⚔️ 다음 층</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN GAME & FIREBASE SCRIPT ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /* =========================================================================
+       1. DATA-DRIVEN GAME DEFINITIONS (WEAPONS, FLOORS, BOSSES, ENHANCE RATES)
+    ========================================================================= */
+    const WEAPONS = [
+      { id: 'meadow_sword', name: '초원의 검', floorReq: 1, atk: 24, color: 0x38bdf8, aura: 0x7dd3fc, hex: '#38bdf8', matKey: null, matCount: 0, goldCost: 0, desc: '아인크라드 1층 모험가의 기본 검' },
+      { id: 'steel_greatsword', name: '강철 대검', floorReq: 2, atk: 44, color: 0xe2e8f0, aura: 0xfbbf24, hex: '#fbbf24', matKey: 'golem_core', matCount: 2, goldCost: 450, desc: '아이언 골렘의 핵으로 벼려낸 묵직한 대검' },
+      { id: 'venom_blade', name: '맹독의 검', floorReq: 3, atk: 70, color: 0x10b981, aura: 0xa855f7, hex: '#10b981', matKey: 'hydra_fang', matCount: 2, goldCost: 900, desc: '베놈 히드라의 독니가 깃든 예리한 검' },
+      { id: 'flame_sword', name: '화염의 검', floorReq: 4, atk: 105, color: 0xf97316, aura: 0xef4444, hex: '#f97316', matKey: 'ifrit_ember', matCount: 2, goldCost: 1500, desc: '이프리트 나이트의 불꽃을 머금은 성채의 검' },
+      { id: 'frost_excalibur', name: '빙결의 성검', floorReq: 5, atk: 150, color: 0x67e8f9, aura: 0x3b82f6, hex: '#67e8f9', matKey: 'frost_crystal', matCount: 2, goldCost: 2400, desc: '프로스트 엠퍼러의 권능이 담긴 5층 졸업 성검' }
+    ];
+
+    const MATERIALS = {
+      kobold_horn: { name: '코볼트의 뿔', icon: '🦴' },
+      golem_core: { name: '골렘의 핵', icon: '⚙️' },
+      hydra_fang: { name: '히드라의 독니', icon: '🧪' },
+      ifrit_ember: { name: '이프리트의 불꽃', icon: '🔥' },
+      frost_crystal: { name: '빙황의 결정', icon: '❄️' }
+    };
+
+    const FLOORS = [
+      {
+        floor: 1,
+        name: '초원 유적',
+        bossName: '코볼트 로드',
+        bossType: 'kobold',
+        gimmickTitle: '부채꼴 강공격 & 돌진 장판 회피',
+        gimmickDesc: '전방 부채꼴 베기와 붉은 돌진 장판을 회피로 피하며 후방을 공략하세요.',
+        recommendedCP: 110,
+        bossHp: 1800,
+        bars: 3,
+        bossAtk: 34,
+        staggerMax: 100,
+        rewardGold: 260,
+        rewardStones: 3,
+        dropMat: 'kobold_horn',
+        theme: { sky: 0x0f2537, fog: 0x102a3c, ground: 0x2a4d36, rim: 0x64748b, accent: 0x4ade80, light: 0xfff5d6 }
+      },
+      {
+        floor: 2,
+        name: '고블린 광산',
+        bossName: '아이언 골렘',
+        bossType: 'golem',
+        gimmickTitle: '광폭화 캐스팅 → 무력화(그로기) 차단',
+        gimmickDesc: '보스가 광폭화 기를 모을 때 파티원이 강타 스킬로 무력화 게이지를 깨야 전멸기를 막습니다!',
+        recommendedCP: 220,
+        bossHp: 3200,
+        bars: 4,
+        bossAtk: 48,
+        staggerMax: 130,
+        rewardGold: 420,
+        rewardStones: 4,
+        dropMat: 'golem_core',
+        theme: { sky: 0x1c1410, fog: 0x221712, ground: 0x3b2f2a, rim: 0x78716c, accent: 0xf59e0b, light: 0xffd7a8 }
+      },
+      {
+        floor: 3,
+        name: '독안개 늪',
+        bossName: '베놈 히드라',
+        bossType: 'hydra',
+        gimmickTitle: '외곽 3D 독 토템 파괴 → 방어막 해제',
+        gimmickDesc: '맵 외곽에 소환되는 독 토템이 살아있으면 보스 방어막이 유지됩니다. 먼저 토템을 부수세요!',
+        recommendedCP: 360,
+        bossHp: 4900,
+        bars: 4,
+        bossAtk: 60,
+        staggerMax: 145,
+        rewardGold: 620,
+        rewardStones: 5,
+        dropMat: 'hydra_fang',
+        theme: { sky: 0x111a18, fog: 0x13221d, ground: 0x1f352d, rim: 0x4c1d95, accent: 0x22c55e, light: 0xbef264 }
+      },
+      {
+        floor: 4,
+        name: '화염 성채',
+        bossName: '이프리트 나이트',
+        bossType: 'ifrit',
+        gimmickTitle: '주황색 쉐어(집결) 표식 → 함께 뭉치기',
+        gimmickDesc: '파티원 1명에게 주황색 집결 원이 생성됩니다. 파티원들이 원 안에 뭉쳐 피해를 분산하세요!',
+        recommendedCP: 520,
+        bossHp: 6900,
+        bars: 5,
+        bossAtk: 78,
+        staggerMax: 165,
+        rewardGold: 880,
+        rewardStones: 6,
+        dropMat: 'ifrit_ember',
+        theme: { sky: 0x240c0a, fog: 0x2b100c, ground: 0x2c1b18, rim: 0x991b1b, accent: 0xf97316, light: 0xff9e66 }
+      },
+      {
+        floor: 5,
+        name: '얼음 왕좌',
+        bossName: '프로스트 엠퍼러',
+        bossType: 'frost',
+        gimmickTitle: 'HP 50% 2페이즈 빙결 난사 & 아군 부활',
+        gimmickDesc: '체력 50% 이하 절대영도 2페이즈 돌입! 쓰러진 아군 곁에서 2초간 유지해 부활시키며 공략하세요!',
+        recommendedCP: 740,
+        bossHp: 9600,
+        bars: 5,
+        bossAtk: 96,
+        staggerMax: 190,
+        rewardGold: 1300,
+        rewardStones: 8,
+        dropMat: 'frost_crystal',
+        theme: { sky: 0x091a2e, fog: 0x0d233d, ground: 0x1e3a5f, rim: 0x7dd3fc, accent: 0x38bdf8, light: 0xe0f2fe }
+      }
+    ];
+
+    const ENHANCE_RATES = [100, 100, 100, 80, 70, 60, 50, 40, 30, 25]; // +0->+1 up to +9->+10
+    const ARENA_RADIUS = 17.5;
+
+    /* =========================================================================
+       2. PLAYER PROFILE & APPLICATION STATE
+    ========================================================================= */
+    const profile = {
+      nickname: '검은검사',
+      unlockedFloor: 1,
+      gold: 400,
+      stones: 6,
+      weaponId: 'meadow_sword',
+      ownedWeapons: ['meadow_sword'],
+      weaponEnhance: 0,
+      armorEnhance: 0,
+      weaponPity: 0,
+      armorPity: 0,
+      materials: {
+        kobold_horn: 0,
+        golem_core: 0,
+        hydra_fang: 0,
+        ifrit_ember: 0,
+        frost_crystal: 0
+      }
+    };
+
+    const appState = {
+      mode: 'hub', // 'hub' | 'battle'
+      selectedFloor: 1,
+      useAI: true,
+      soundEnabled: true,
+      audioUnlocked: false,
+      firebaseReady: false,
+      userId: 'offline-' + Math.random().toString(36).slice(2, 10),
+      roomCode: null,
+      isHost: true,
+      roomUnsub: null,
+      roomData: null
+    };
+
+    function getCurrentWeapon() {
+      return WEAPONS.find(w => w.id === profile.weaponId) || WEAPONS[0];
+    }
+
+    function getPlayerStats() {
+      const w = getCurrentWeapon();
+      const atk = Math.round(w.atk * (1 + profile.weaponEnhance * 0.16) + profile.weaponEnhance * 4);
+      const maxHp = Math.round(480 + profile.armorEnhance * 85);
+      const def = Math.round(10 + profile.armorEnhance * 6);
+      const cp = Math.round(atk * 3.2 + maxHp * 0.18 + def * 2.5);
+      return { atk, maxHp, def, cp };
+    }
+
+    /* =========================================================================
+       3. PROCEDURAL SOUND ENGINE (TONE.JS - NO EXTERNAL AUDIO URLS)
+    ========================================================================= */
+    const sfx = {
+      synth: null,
+      metal: null,
+      noise: null,
+      bass: null,
+      init() {
+        if (this.synth || typeof Tone === 'undefined') return;
+        try {
+          this.synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.25 }
+          }).toDestination();
+          this.synth.volume.value = -10;
+
+          this.bass = new Tone.MembraneSynth({
+            pitchDecay: 0.06, octaves: 4, envelope: { attack: 0.005, decay: 0.35, sustain: 0, release: 0.2 }
+          }).toDestination();
+          this.bass.volume.value = -8;
+
+          this.noise = new Tone.NoiseSynth({
+            noise: { type: 'white' },
+            envelope: { attack: 0.005, decay: 0.09, sustain: 0 }
+          }).toDestination();
+          this.noise.volume.value = -16;
+        } catch (e) {}
+      },
+      async unlock() {
+        if (appState.audioUnlocked) return;
+        try {
+          await Tone.start();
+          this.init();
+          appState.audioUnlocked = true;
+        } catch (e) {}
+      },
+      play(type) {
+        if (!appState.soundEnabled || !appState.audioUnlocked || !this.synth) return;
+        try {
+          const now = Tone.now();
+          if (type === 'slash') {
+            this.noise.triggerAttackRelease('32n', now);
+            this.synth.triggerAttackRelease('E5', '32n', now);
+          } else if (type === 'crit') {
+            this.synth.triggerAttackRelease(['A5', 'E6'], '16n', now);
+          } else if (type === 'skill') {
+            this.synth.triggerAttackRelease(['C5', 'G5', 'C6'], '16n', now);
+            this.bass.triggerAttackRelease('G2', '16n', now);
+          } else if (type === 'dodge') {
+            this.noise.triggerAttackRelease('16n', now);
+          } else if (type === 'hit') {
+            this.bass.triggerAttackRelease('C2', '16n', now);
+          } else if (type === 'bossSlam') {
+            this.bass.triggerAttackRelease('F1', '8n', now);
+            this.noise.triggerAttackRelease('8n', now);
+          } else if (type === 'warning') {
+            this.synth.triggerAttackRelease('F#5', '16n', now);
+            this.synth.triggerAttackRelease('D5', '16n', now + 0.12);
+          } else if (type === 'staggerBreak') {
+            this.synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
+          } else if (type === 'heal') {
+            this.synth.triggerAttackRelease(['E5', 'B5'], '8n', now);
+          } else if (type === 'ping') {
+            this.synth.triggerAttackRelease('A5', '32n', now);
+            this.synth.triggerAttackRelease('D6', '16n', now + 0.08);
+          } else if (type === 'forgeOk') {
+            this.synth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n', now);
+            this.synth.triggerAttackRelease('C6', '4n', now + 0.14);
+          } else if (type === 'forgeFail') {
+            this.synth.triggerAttackRelease(['Eb3', 'D3'], '8n', now);
+          } else if (type === 'victory') {
+            ['C5', 'E5', 'G5', 'C6'].forEach((n, i) => this.synth.triggerAttackRelease(n, '8n', now + i * 0.11));
+          } else if (type === 'defeat') {
+            ['D4', 'C4', 'A3', 'F3'].forEach((n, i) => this.synth.triggerAttackRelease(n, '8n', now + i * 0.14));
+          }
+        } catch (e) {}
+      }
+    };
+
+    /* =========================================================================
+       4. FIREBASE AUTH, CLOUD SAVE & REAL-TIME MULTIPLAYER ROOMS
+    ========================================================================= */
+    let db = null;
+    let auth = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'aincrad-raid-3d';
+
+    async function initFirebase() {
+      const fbDot = document.getElementById('fb-dot');
+      const fbText = document.getElementById('fb-text');
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          throw new Error('Firebase config unavailable');
+        }
+        const cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+        if (!cfg || !cfg.apiKey) throw new Error('Invalid config');
+
+        const fbApp = initializeApp(cfg);
+        auth = getAuth(fbApp);
+        db = getFirestore(fbApp);
+
+        // RULE 3: Auth BEFORE any Firestore query
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        if (auth.currentUser) {
+          appState.userId = auth.currentUser.uid;
+          appState.firebaseReady = true;
+          fbDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+          fbText.textContent = '실시간 클라우드 연동';
+          document.getElementById('multi-userid').textContent = appState.userId;
+          await loadProfileFromCloud();
+        }
+      } catch (err) {
+        appState.firebaseReady = false;
+        fbDot.className = 'w-1.5 h-1.5 rounded-full bg-sky-400';
+        fbText.textContent = '로컬 세션 (AI 협동 가능)';
+        document.getElementById('multi-userid').textContent = appState.userId;
+      }
+      refreshHubUI();
+    }
+
+    async function loadProfileFromCloud() {
+      if (!appState.firebaseReady || !db || !auth.currentUser) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'save', 'profile');
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const data = snap.data();
+          Object.assign(profile, {
+            nickname: data.nickname || profile.nickname,
+            unlockedFloor: Math.max(1, Math.min(5, Number(data.unlockedFloor) || 1)),
+            gold: Number(data.gold ?? profile.gold),
+            stones: Number(data.stones ?? profile.stones),
+            weaponId: data.weaponId || profile.weaponId,
+            ownedWeapons: Array.isArray(data.ownedWeapons) ? data.ownedWeapons : profile.ownedWeapons,
+            weaponEnhance: Number(data.weaponEnhance || 0),
+            armorEnhance: Number(data.armorEnhance || 0),
+            weaponPity: Number(data.weaponPity || 0),
+            armorPity: Number(data.armorPity || 0),
+            materials: Object.assign({}, profile.materials, data.materials || {})
+          });
+          rebuildHubHero();
+          showToast('클라우드 저장 데이터를 불러왔습니다!', 'sky');
+        } else {
+          await saveProfileToCloud();
+        }
+      } catch (e) {
+        console.warn('Cloud load error:', e);
+      }
+    }
+
+    async function saveProfileToCloud() {
+      if (!appState.firebaseReady || !db || !auth.currentUser) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'users', appState.userId, 'save', 'profile');
+        await setDoc(ref, {
+          nickname: profile.nickname,
+          unlockedFloor: profile.unlockedFloor,
+          gold: profile.gold,
+          stones: profile.stones,
+          weaponId: profile.weaponId,
+          ownedWeapons: profile.ownedWeapons,
+          weaponEnhance: profile.weaponEnhance,
+          armorEnhance: profile.armorEnhance,
+          weaponPity: profile.weaponPity,
+          armorPity: profile.armorPity,
+          materials: profile.materials,
+          updatedAt: Date.now()
+        }, { merge: true });
+      } catch (e) {
+        console.warn('Cloud save error:', e);
+      }
+    }
+
+    // Multiplayer Room Operations (RULE 1: /artifacts/{appId}/public/data/rooms/{code})
+    async function createMultiRoom() {
+      if (!appState.firebaseReady || !db || !auth.currentUser) {
+        showToast('실시간 멀티플레이 서버가 연결되지 않아 AI 협동 모드로 바로 출격할 수 있습니다.', 'amber');
+        return;
+      }
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      const floor = Number(document.getElementById('multi-create-floor').value) || 1;
+      const stats = getPlayerStats();
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+      try {
+        await setDoc(roomRef, {
+          code,
+          hostId: appState.userId,
+          floor,
+          status: 'lobby',
+          useAI: true,
+          createdAt: Date.now(),
+          boss: null,
+          totems: [],
+          players: {
+            [appState.userId]: {
+              uid: appState.userId,
+              name: profile.nickname,
+              weaponId: profile.weaponId,
+              weaponEnhance: profile.weaponEnhance,
+              maxHp: stats.maxHp,
+              hp: stats.maxHp,
+              downed: false,
+              x: 0, z: 9, rot: Math.PI,
+              dmgDealt: 0,
+              staggerDealt: 0,
+              totemDmg: 0,
+              revivingTarget: '',
+              ping: '',
+              pingTime: 0,
+              lastSeen: Date.now()
+            }
+          }
+        });
+        subscribeToRoom(code);
+        showToast(`멀티 방 [${code}] 생성 완료!`, 'emerald');
+      } catch (e) {
+        showToast('방 생성에 실패했습니다. 잠시 후 다시 시도해주세요.', 'rose');
+      }
+    }
+
+    async function joinMultiRoom(codeInput) {
+      if (!appState.firebaseReady || !db || !auth.currentUser) {
+        showToast('실시간 멀티플레이 서버가 연결되지 않았습니다.', 'amber');
+        return;
+      }
+      const code = String(codeInput || '').trim();
+      if (!/^\d{4}$/.test(code)) {
+        showToast('4자리 숫자 방 코드를 입력해주세요.', 'amber');
+        return;
+      }
+      try {
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) {
+          showToast(`방 코드 [${code}]를 찾을 수 없습니다.`, 'rose');
+          return;
+        }
+        const data = snap.data();
+        const players = data.players || {};
+        if (Object.keys(players).length >= 4 && !players[appState.userId]) {
+          showToast('이미 4명 정원이 가득 찬 방입니다.', 'amber');
+          return;
+        }
+        const stats = getPlayerStats();
+        await updateDoc(roomRef, {
+          [`players.${appState.userId}`]: {
+            uid: appState.userId,
+            name: profile.nickname,
+            weaponId: profile.weaponId,
+            weaponEnhance: profile.weaponEnhance,
+            maxHp: stats.maxHp,
+            hp: stats.maxHp,
+            downed: false,
+            x: 2, z: 9, rot: Math.PI,
+            dmgDealt: 0,
+            staggerDealt: 0,
+            totemDmg: 0,
+            revivingTarget: '',
+            ping: '',
+            pingTime: 0,
+            lastSeen: Date.now()
+          }
+        });
+        subscribeToRoom(code);
+        showToast(`방 [${code}]에 참가했습니다!`, 'emerald');
+      } catch (e) {
+        showToast('방 참가 중 오류가 발생했습니다.', 'rose');
+      }
+    }
+
+    function subscribeToRoom(code) {
+      if (appState.roomUnsub) appState.roomUnsub();
+      appState.roomCode = code;
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+
+      appState.roomUnsub = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) {
+          leaveMultiRoom(false);
+          showToast('파티 방이 해산되었습니다.', 'amber');
+          return;
+        }
+        const data = snap.data();
+        appState.roomData = data;
+        appState.isHost = (data.hostId === appState.userId);
+        renderMultiRoomUI(data);
+
+        // Auto-enter battle if host started raid
+        if (data.status === 'fighting' && appState.mode !== 'battle') {
+          closeAllModals();
+          startBattle(data.floor, { multiplayer: true, useAI: !!data.useAI });
+        } else if (data.status === 'fighting' && appState.mode === 'battle') {
+          applyRoomSnapshotToBattle(data);
+        }
+      }, (err) => {
+        console.warn('Room listener error:', err);
+        showToast('실시간 방 동기화 오류가 발생했습니다.', 'rose');
+      });
+    }
+
+    async function leaveMultiRoom(writeDb = true) {
+      const code = appState.roomCode;
+      if (appState.roomUnsub) {
+        appState.roomUnsub();
+        appState.roomUnsub = null;
+      }
+      appState.roomCode = null;
+      appState.roomData = null;
+      appState.isHost = true;
+
+      if (writeDb && code && appState.firebaseReady && db && auth.currentUser) {
+        try {
+          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+          const snap = await getDoc(roomRef);
+          if (snap.exists()) {
+            const d = snap.data();
+            const players = { ...(d.players || {}) };
+            delete players[appState.userId];
+            if (Object.keys(players).length === 0) {
+              await deleteDoc(roomRef);
+            } else {
+              const nextHost = d.hostId === appState.userId ? Object.keys(players)[0] : d.hostId;
+              await updateDoc(roomRef, { players, hostId: nextHost });
+            }
+          }
+        } catch (e) {}
+      }
+      document.getElementById('multi-entry-view').classList.remove('hidden');
+      document.getElementById('multi-room-view').classList.add('hidden');
+    }
+
+    /* =========================================================================
+       5. THREE.JS 3D SCENE, LIGHTING, PROCEDURAL MODELS & CAMERA
+    ========================================================================= */
+    let scene, camera, renderer, dirLight, hemiLight, pointLight;
+    let hubGroup, arenaGroup, entityGroup, telegraphGroup, vfxGroup;
+    let hubHeroMesh = null;
+    let hubPedestal = null;
+
+    // Camera orbit controls (Mouse / Touch drag on open canvas area)
+    const camState = {
+      yaw: 0,
+      pitch: 0.78,
+      dist: 18.5,
+      targetX: 0,
+      targetZ: 0,
+      shake: 0,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+      hubYaw: 0.35
+    };
+
+    function initThree() {
+      const container = document.getElementById('game-canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x091526);
+      scene.fog = new THREE.FogExp2(0x091526, 0.018);
+
+      camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 140);
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0x1e293b, 0.9);
+      scene.add(hemiLight);
+
+      dirLight = new THREE.DirectionalLight(0xfff6e5, 1.15);
+      dirLight.position.set(14, 28, 16);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      dirLight.shadow.camera.near = 2;
+      dirLight.shadow.camera.far = 70;
+      const d = 22;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      scene.add(dirLight);
+
+      pointLight = new THREE.PointLight(0x38bdf8, 1.2, 26);
+      pointLight.position.set(0, 6, 0);
+      scene.add(pointLight);
+
+      hubGroup = new THREE.Group();
+      arenaGroup = new THREE.Group();
+      entityGroup = new THREE.Group();
+      telegraphGroup = new THREE.Group();
+      vfxGroup = new THREE.Group();
+      scene.add(hubGroup, arenaGroup, entityGroup, telegraphGroup, vfxGroup);
+
+      buildHubScene();
+      setupCameraPointerEvents(renderer.domElement);
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function onWindowResize() {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function setupCameraPointerEvents(domEl) {
+      domEl.addEventListener('mousedown', (e) => {
+        camState.dragging = true;
+        camState.lastX = e.clientX;
+        camState.lastY = e.clientY;
+        sfx.unlock();
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!camState.dragging) return;
+        const dx = e.clientX - camState.lastX;
+        const dy = e.clientY - camState.lastY;
+        camState.lastX = e.clientX;
+        camState.lastY = e.clientY;
+        if (appState.mode === 'hub') {
+          camState.hubYaw += dx * 0.012;
+        } else {
+          camState.yaw -= dx * 0.0065;
+          camState.pitch = Math.max(0.45, Math.min(1.18, camState.pitch + dy * 0.004));
+        }
+      });
+      window.addEventListener('mouseup', () => { camState.dragging = false; });
+
+      // Touch drag directly on 3D canvas (outside joystick/buttons)
+      let camTouchId = null;
+      domEl.addEventListener('touchstart', (e) => {
+        sfx.unlock();
+        if (camTouchId === null && e.changedTouches.length > 0) {
+          const t = e.changedTouches[0];
+          camTouchId = t.identifier;
+          camState.lastX = t.clientX;
+          camState.lastY = t.clientY;
+        }
+      }, { passive: true });
+      domEl.addEventListener('touchmove', (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === camTouchId) {
+            const dx = t.clientX - camState.lastX;
+            const dy = t.clientY - camState.lastY;
+            camState.lastX = t.clientX;
+            camState.lastY = t.clientY;
+            if (appState.mode === 'hub') {
+              camState.hubYaw += dx * 0.014;
+            } else {
+              camState.yaw -= dx * 0.006;
+              camState.pitch = Math.max(0.45, Math.min(1.18, camState.pitch + dy * 0.004));
+            }
+          }
+        }
+      }, { passive: true });
+      domEl.addEventListener('touchend', (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === camTouchId) camTouchId = null;
+        }
+      });
+    }
+
+    function clearGroup(grp) {
+      while (grp.children.length > 0) {
+        const child = grp.children[0];
+        grp.remove(child);
+      }
+    }
+
+    // Build Low-Poly 3D Hero Character (Player / Remote / AI Tank / AI Healer)
+    function createHeroMesh({ role = 'player', weaponId = 'meadow_sword', enhance = 0 }) {
+      const root = new THREE.Group();
+      const weaponDef = WEAPONS.find(w => w.id === weaponId) || WEAPONS[0];
+
+      // Role color schemes
+      let armorCol = 0x1e293b; // SAO Black Swordsman
+      let trimCol = 0x38bdf8;
+      let capeCol = 0x0f172a;
+      if (role === 'tank') { armorCol = 0xe2e8f0; trimCol = 0x0ea5e9; capeCol = 0x1d4ed8; }
+      else if (role === 'healer') { armorCol = 0xf8fafc; trimCol = 0x10b981; capeCol = 0x059669; }
+      else if (role === 'remote') { armorCol = 0x312e81; trimCol = 0xa78bfa; capeCol = 0x4c1d95; }
+
+      // Legs
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.65, 0.28), legMat);
+      leftLeg.position.set(-0.2, 0.33, 0);
+      leftLeg.castShadow = true;
+      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.65, 0.28), legMat);
+      rightLeg.position.set(0.2, 0.33, 0);
+      rightLeg.castShadow = true;
+      root.add(leftLeg, rightLeg);
+
+      // Torso & Armor Trim
+      const torsoMat = new THREE.MeshStandardMaterial({ color: armorCol, roughness: 0.45, metalness: 0.35 });
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.9, 0.46), torsoMat);
+      torso.position.y = 1.08;
+      torso.castShadow = true;
+      root.add(torso);
+
+      const trimMat = new THREE.MeshStandardMaterial({ color: trimCol, emissive: trimCol, emissiveIntensity: 0.35, metalness: 0.5 });
+      const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 0.5), trimMat);
+      chestPlate.position.y = 1.25;
+      root.add(chestPlate);
+
+      // Cape
+      const cape = new THREE.Mesh(
+        new THREE.BoxGeometry(0.7, 1.05, 0.08),
+        new THREE.MeshStandardMaterial({ color: capeCol, roughness: 0.8 })
+      );
+      cape.position.set(0, 0.92, -0.29);
+      cape.rotation.x = 0.14;
+      root.add(cape);
+
+      // Head + Hair/Helmet
+      const head = new THREE.Mesh(
+        new THREE.BoxGeometry(0.52, 0.52, 0.52),
+        new THREE.MeshStandardMaterial({ color: 0xfde6c4, roughness: 0.6 })
+      );
+      head.position.y = 1.82;
+      head.castShadow = true;
+      root.add(head);
+
+      const hair = new THREE.Mesh(
+        new THREE.BoxGeometry(0.58, 0.28, 0.58),
+        new THREE.MeshStandardMaterial({ color: role === 'healer' ? 0xfbbf24 : (role === 'tank' ? 0x60a5fa : 0x0f172a), roughness: 0.5 })
+      );
+      hair.position.set(0, 2.02, -0.02);
+      root.add(hair);
+
+      // Weapon Arm Pivot (Right Arm)
+      const armPivot = new THREE.Group();
+      armPivot.position.set(0.52, 1.32, 0.08);
+      root.add(armPivot);
+
+      if (role === 'healer') {
+        // Healer Staff
+        const staff = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.05, 1.9, 6),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7, metalness: 0.4 })
+        );
+        staff.position.set(0, 0.2, 0.35);
+        staff.rotation.x = Math.PI * 0.25;
+        const orb = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.24, 0),
+          new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 0.9 })
+        );
+        orb.position.set(0, 0.92, 1.05);
+        armPivot.add(staff, orb);
+      } else {
+        // Glowing SAO Sword (scales with weapon tier & enhancement!)
+        const hilt = new THREE.Mesh(
+          new THREE.BoxGeometry(0.42, 0.1, 0.12),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.25 })
+        );
+        hilt.position.set(0, -0.1, 0.35);
+        armPivot.add(hilt);
+
+        const bladeLen = weaponId === 'steel_greatsword' || weaponId === 'frost_excalibur' ? 1.85 : 1.55;
+        const glowPower = 0.25 + enhance * 0.14;
+        const blade = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, bladeLen, 0.08),
+          new THREE.MeshStandardMaterial({
+            color: weaponDef.color,
+            emissive: weaponDef.aura,
+            emissiveIntensity: glowPower,
+            metalness: 0.65,
+            roughness: 0.2
+          })
+        );
+        blade.position.set(0, bladeLen * 0.5 - 0.05, 0.42);
+        blade.rotation.x = 0.32;
+        armPivot.add(blade);
+
+        // Enhancement Aura Shell (+4 and up)
+        if (enhance >= 4) {
+          const auraBlade = new THREE.Mesh(
+            new THREE.BoxGeometry(0.25, bladeLen + 0.16, 0.18),
+            new THREE.MeshBasicMaterial({
+              color: weaponDef.aura,
+              transparent: true,
+              opacity: Math.min(0.45, 0.14 + (enhance - 3) * 0.045)
+            })
+          );
+          auraBlade.position.copy(blade.position);
+          auraBlade.rotation.copy(blade.rotation);
+          armPivot.add(auraBlade);
+        }
+
+        // High-Enhance Orbiting Light Ring (+7 and up)
+        if (enhance >= 7) {
+          const halo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.9, 0.035, 6, 24),
+            new THREE.MeshBasicMaterial({ color: weaponDef.aura, transparent: true, opacity: 0.7 })
+          );
+          halo.rotation.x = Math.PI / 2;
+          halo.position.y = 0.15;
+          root.add(halo);
+          root.userData.halo = halo;
+        }
+      }
+
+      // Shield on Left Arm (for Player & Tank)
+      if (role === 'player' || role === 'tank') {
+        const shield = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 0.85, 0.65),
+          new THREE.MeshStandardMaterial({
+            color: role === 'tank' ? 0x38bdf8 : 0x334155,
+            emissive: trimCol,
+            emissiveIntensity: role === 'tank' ? 0.3 : 0.15,
+            metalness: 0.6
+          })
+        );
+        shield.position.set(-0.54, 1.1, 0.22);
+        root.add(shield);
+      }
+
+      // Ground Foot Ring
+      const footRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.62, 0.78, 24),
+        new THREE.MeshBasicMaterial({ color: trimCol, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+      );
+      footRing.rotation.x = -Math.PI / 2;
+      footRing.position.y = 0.04;
+      root.add(footRing);
+
+      root.userData = { ...root.userData, armPivot, leftLeg, rightLeg, footRing };
+      return root;
+    }
+
+    // Build Distinct 3D Boss Mesh for Floors 1 ~ 5
+    function createBossMesh(floorDef) {
+      const root = new THREE.Group();
+      const type = floorDef.bossType;
+
+      if (type === 'kobold') {
+        // 1F Kobold Lord (Horned Beast Warrior with Giant Axe)
+        const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.5, 1.4), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.7 }));
+        body.position.y = 1.9; body.castShadow = true;
+        const armor = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.9, 1.55), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6 }));
+        armor.position.y = 2.4;
+        const head = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.25), new THREE.MeshStandardMaterial({ color: 0x9a3412 }));
+        head.position.set(0, 3.6, 0.25);
+        // Horns
+        const hornMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7 });
+        const hL = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.95, 6), hornMat);
+        hL.position.set(-0.6, 4.2, 0.1); hL.rotation.z = 0.4;
+        const hR = hL.clone(); hR.position.x = 0.6; hR.rotation.z = -0.4;
+        // Giant Axe
+        const axeArm = new THREE.Group();
+        axeArm.position.set(1.4, 2.5, 0.2);
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.6, 6), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+        handle.rotation.x = 0.5; handle.position.set(0, 0.3, 0.8);
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.4, 1.2), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0xef4444, emissiveIntensity: 0.25, metalness: 0.8 }));
+        blade.position.set(0, 1.4, 1.6);
+        axeArm.add(handle, blade);
+        root.add(body, armor, head, hL, hR, axeArm);
+        root.userData.weaponArm = axeArm;
+      } else if (type === 'golem') {
+        // 2F Iron Golem (Hulking Stone/Metal Titan + Molten Core)
+        const matIron = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.75, roughness: 0.4 });
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.7, 2.0), matIron);
+        torso.position.y = 2.3; torso.castShadow = true;
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf97316, emissiveIntensity: 1.1 }));
+        core.position.set(0, 2.4, 0.95);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.1), matIron);
+        head.position.y = 4.0;
+        const armL = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.6, 1.0), matIron);
+        armL.position.set(-2.0, 2.1, 0.2); armL.castShadow = true;
+        const armR = armL.clone(); armR.position.x = 2.0;
+        root.add(torso, core, head, armL, armR);
+        root.userData.core = core;
+        root.userData.weaponArm = armR;
+      } else if (type === 'hydra') {
+        // 3F Venom Hydra (Armored Body + 3 Swaying Serpent Heads)
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.45, metalness: 0.3 });
+        const body = new THREE.Mesh(new THREE.DodecahedronGeometry(1.9, 0), bodyMat);
+        body.position.y = 1.8; body.scale.set(1.2, 0.95, 1.3); body.castShadow = true;
+        root.add(body);
+        const heads = [];
+        [-1.3, 0, 1.3].forEach((ox, idx) => {
+          const neck = new THREE.Group();
+          neck.position.set(ox, 2.4, 0.7);
+          const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 2.1, 7), bodyMat);
+          stalk.position.set(0, 0.9, 0.3); stalk.rotation.x = 0.35;
+          const hMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.75, 1.25), new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x4c1d95, emissiveIntensity: 0.35 }));
+          hMesh.position.set(0, 1.9, 0.95);
+          const eye = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.16, 0.22), new THREE.MeshBasicMaterial({ color: 0xd9f99d }));
+          eye.position.set(0, 2.05, 1.45);
+          neck.add(stalk, hMesh, eye);
+          root.add(neck);
+          heads.push(neck);
+        });
+        root.userData.hydraHeads = heads;
+      } else if (type === 'ifrit') {
+        // 4F Ifrit Knight (Blazing Obsidian Knight + Greatsword)
+        const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, metalness: 0.8, roughness: 0.25 });
+        const fireMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xef4444, emissiveIntensity: 1.2 });
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.8, 1.4), darkMat);
+        torso.position.y = 2.2; torso.castShadow = true;
+        const chestFire = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 1.48), fireMat);
+        chestFire.position.y = 2.4;
+        const head = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.1, 1.0), darkMat);
+        head.position.y = 4.1;
+        const crown = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.12, 6, 12), fireMat);
+        crown.rotation.x = Math.PI / 2; crown.position.y = 4.8;
+        const swordArm = new THREE.Group();
+        swordArm.position.set(1.5, 2.7, 0.3);
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.8, 0.14), fireMat);
+        blade.position.set(0, 1.1, 1.2); blade.rotation.x = 0.55;
+        swordArm.add(blade);
+        root.add(torso, chestFire, head, crown, swordArm);
+        root.userData.weaponArm = swordArm;
+        root.userData.crown = crown;
+      } else {
+        // 5F Frost Emperor (Levitating Crystalline Sovereign + Orbiting Ice Shards)
+        const iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.55, metalness: 0.45, roughness: 0.15 });
+        const robe = new THREE.Mesh(new THREE.ConeGeometry(1.65, 3.6, 7), new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x1d4ed8, emissiveIntensity: 0.35 }));
+        robe.position.y = 2.2; robe.castShadow = true;
+        const crystalBody = new THREE.Mesh(new THREE.OctahedronGeometry(1.25, 0), iceMat);
+        crystalBody.position.y = 3.2;
+        const head = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.8 }));
+        head.position.y = 4.7;
+        const shardOrbit = new THREE.Group();
+        shardOrbit.position.y = 3.0;
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2;
+          const sh = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.2, 5), iceMat);
+          sh.position.set(Math.cos(ang) * 2.5, Math.sin(i) * 0.4, Math.sin(ang) * 2.5);
+          shardOrbit.add(sh);
+        }
+        root.add(robe, crystalBody, head, shardOrbit);
+        root.userData.shardOrbit = shardOrbit;
+      }
+
+      // Boss Shield Sphere (used by 3F Hydra when totems active, or 2F Enrage glow)
+      const shieldMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(3.2, 18, 14),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.25, wireframe: true })
+      );
+      shieldMesh.position.y = 2.2;
+      shieldMesh.visible = false;
+      root.add(shieldMesh);
+      root.userData.shieldMesh = shieldMesh;
+
+      // Boss Ground Target Ring
+      const bossRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.3, 2.65, 32),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+      );
+      bossRing.rotation.x = -Math.PI / 2;
+      bossRing.position.y = 0.05;
+      root.add(bossRing);
+
+      return root;
+    }
+
+    // Build Hub Showcase Scene (Rotating Aincrad Floating Pedestal)
+    function buildHubScene() {
+      clearGroup(hubGroup);
+      scene.background.setHex(0x071224);
+      scene.fog = new THREE.FogExp2(0x071224, 0.025);
+
+      const pedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.2, 3.8, 0.6, 8),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.35 })
+      );
+      pedestal.position.y = -0.3;
+      pedestal.receiveShadow = true;
+      hubGroup.add(pedestal);
+      hubPedestal = pedestal;
+
+      const runeRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.6, 2.95, 32),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+      );
+      runeRing.rotation.x = -Math.PI / 2;
+      runeRing.position.y = 0.03;
+      hubGroup.add(runeRing);
+
+      // Ambient floating Aincrad crystal pillars in background
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        const dist = 10 + (i % 3) * 3;
+        const crystal = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.45 + (i % 2) * 0.3, 0),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.7 })
+        );
+        crystal.position.set(Math.cos(ang) * dist, 1.5 + (i % 4) * 1.4, Math.sin(ang) * dist);
+        hubGroup.add(crystal);
+      }
+
+      rebuildHubHero();
+    }
+
+    function rebuildHubHero() {
+      if (hubHeroMesh) hubGroup.remove(hubHeroMesh);
+      hubHeroMesh = createHeroMesh({
+        role: 'player',
+        weaponId: profile.weaponId,
+        enhance: profile.weaponEnhance
+      });
+      hubHeroMesh.scale.set(1.25, 1.25, 1.25);
+      hubGroup.add(hubHeroMesh);
+    }
+
+    // Build Floor 3D Arena
+    function buildBattleArena(floorDef) {
+      clearGroup(arenaGroup);
+      const t = floorDef.theme;
+      scene.background.setHex(t.sky);
+      scene.fog = new THREE.FogExp2(t.fog, 0.015);
+      dirLight.color.setHex(t.light);
+      pointLight.color.setHex(t.accent);
+
+      // Main Circular Boss Arena Floor
+      const floorGeo = new THREE.CylinderGeometry(ARENA_RADIUS + 1.2, ARENA_RADIUS + 2.2, 1.2, 32);
+      const floorMat = new THREE.MeshStandardMaterial({ color: t.ground, roughness: 0.85, metalness: 0.1 });
+      const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      floorMesh.position.y = -0.6;
+      floorMesh.receiveShadow = true;
+      arenaGroup.add(floorMesh);
+
+      // Arena Decorative Rune Circles
+      const innerRing = new THREE.Mesh(
+        new THREE.RingGeometry(8.2, 8.5, 48),
+        new THREE.MeshBasicMaterial({ color: t.accent, side: THREE.DoubleSide, transparent: true, opacity: 0.25 })
+      );
+      innerRing.rotation.x = -Math.PI / 2;
+      innerRing.position.y = 0.02;
+      arenaGroup.add(innerRing);
+
+      const outerRing = new THREE.Mesh(
+        new THREE.RingGeometry(ARENA_RADIUS - 0.2, ARENA_RADIUS + 0.15, 48),
+        new THREE.MeshBasicMaterial({ color: t.accent, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+      );
+      outerRing.rotation.x = -Math.PI / 2;
+      outerRing.position.y = 0.03;
+      arenaGroup.add(outerRing);
+
+      // Surrounding Pillars / Environment Props (12 around perimeter)
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        const px = Math.cos(ang) * (ARENA_RADIUS + 1.4);
+        const pz = Math.sin(ang) * (ARENA_RADIUS + 1.4);
+        const pillarH = 3.2 + (i % 3) * 1.6;
+        const pillar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.65, 0.9, pillarH, 6),
+          new THREE.MeshStandardMaterial({ color: t.rim, roughness: 0.7 })
+        );
+        pillar.position.set(px, pillarH * 0.5 - 0.2, pz);
+        pillar.castShadow = true;
+        arenaGroup.add(pillar);
+
+        // Glowing Tip Crystal/Brazier
+        const crystal = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.45, 0),
+          new THREE.MeshStandardMaterial({ color: t.accent, emissive: t.accent, emissiveIntensity: 0.9 })
+        );
+        crystal.position.set(px, pillarH + 0.45, pz);
+        arenaGroup.add(crystal);
+      }
+    }
+
+    /* =========================================================================
+       6. BATTLE SIMULATION, CO-OP GIMMICKS, AI ALLIES & MULTIPLAYER SYNC
+    ========================================================================= */
+    const battle = {
+      active: false,
+      floorDef: null,
+      multiplayer: false,
+      startTime: 0,
+      hitstop: 0,
+      player: null,
+      allies: [],       // AI + Remote players
+      boss: null,
+      totems: [],
+      telegraphs: [],
+      vfx: [],
+      keys: {},
+      joy: { active: false, dx: 0, dz: 0 },
+      lastSyncSent: 0,
+      lastHostSync: 0,
+      trackedRemoteDmg: {},
+      trackedRemoteStagger: {},
+      trackedRemoteTotemDmg: {}
+    };
+
+    function startBattle(floorNum, opts = {}) {
+      sfx.unlock();
+      const floorDef = FLOORS.find(f => f.floor === floorNum) || FLOORS[0];
+      appState.mode = 'battle';
+      appState.selectedFloor = floorDef.floor;
+
+      hubGroup.visible = false;
+      arenaGroup.visible = true;
+      entityGroup.visible = true;
+      telegraphGroup.visible = true;
+      vfxGroup.visible = true;
+
+      clearGroup(entityGroup);
+      clearGroup(telegraphGroup);
+      clearGroup(vfxGroup);
+      document.getElementById('floating-layer').innerHTML = '';
+
+      buildBattleArena(floorDef);
+
+      const stats = getPlayerStats();
+      const isMulti = !!opts.multiplayer && !!appState.roomCode;
+      const includeAI = opts.useAI !== undefined ? opts.useAI : appState.useAI;
+
+      // Reset camera for action
+      camState.yaw = 0;
+      camState.pitch = 0.8;
+      camState.dist = window.innerWidth < 600 ? 20.5 : 18.0;
+
+      // Create Local Player
+      const playerMesh = createHeroMesh({ role: 'player', weaponId: profile.weaponId, enhance: profile.weaponEnhance });
+      entityGroup.add(playerMesh);
+
+      battle.active = true;
+      battle.floorDef = floorDef;
+      battle.multiplayer = isMulti;
+      battle.startTime = performance.now();
+      battle.hitstop = 0;
+      battle.totems = [];
+      battle.telegraphs = [];
+      battle.vfx = [];
+      battle.trackedRemoteDmg = {};
+      battle.trackedRemoteStagger = {};
+      battle.trackedRemoteTotemDmg = {};
+
+      battle.player = {
+        id: appState.userId,
+        name: profile.nickname,
+        isLocal: true,
+        role: 'player',
+        x: 0, z: 10.5, rot: Math.PI,
+        hp: stats.maxHp, maxHp: stats.maxHp,
+        atk: stats.atk, def: stats.def,
+        downed: false,
+        reviveProgress: 0,
+        reviveRing: null,
+        invuln: 0,
+        dodgeTimer: 0, dodgeDirX: 0, dodgeDirZ: 0,
+        cdAttack: 0, comboStep: 0, comboReset: 0,
+        cdDodge: 0, cdSkill1: 0, cdSkill2: 0,
+        swingAnim: 0,
+        dmgDealt: 0,
+        staggerDealt: 0,
+        totemDmg: 0,
+        mesh: playerMesh
+      };
+
+      // Create Boss
+      const bossMesh = createBossMesh(floorDef);
+      entityGroup.add(bossMesh);
+      battle.boss = {
+        x: 0, z: -5.5, rot: 0,
+        hp: floorDef.bossHp,
+        maxHp: floorDef.bossHp,
+        atk: floorDef.bossAtk,
+        stagger: floorDef.staggerMax,
+        maxStagger: floorDef.staggerMax,
+        phase: 1,
+        state: 'chase', // 'chase' | 'cast' | 'groggy' | 'enrageCheck'
+        stateTimer: 0,
+        attackCooldown: 2.2,
+        gimmickCooldown: 6.5,
+        shieldActive: false,
+        flashTimer: 0,
+        mesh: bossMesh
+      };
+
+      // Setup Party (Remote Players + Optional AI Tank & Healer)
+      battle.allies = [];
+      if (isMulti && appState.roomData && appState.roomData.players) {
+        Object.values(appState.roomData.players).forEach((rp) => {
+          if (rp.uid === appState.userId) return;
+          spawnRemoteAlly(rp);
+        });
+      }
+
+      if (includeAI) {
+        // Fill up to 2 AI companions (Tank + Healer) so solo players experience full co-op gimmicks!
+        const aiScale = 1 + (floorDef.floor - 1) * 0.35;
+        spawnAIAlly({
+          id: 'ai_tank',
+          name: '리온(탱커)',
+          role: 'tank',
+          x: -3.2, z: 9.2,
+          maxHp: Math.round(620 * aiScale),
+          atk: Math.round(stats.atk * 0.55)
+        });
+        spawnAIAlly({
+          id: 'ai_healer',
+          name: '유이(힐러)',
+          role: 'healer',
+          x: 3.2, z: 10.2,
+          maxHp: Math.round(460 * aiScale),
+          atk: Math.round(stats.atk * 0.42)
+        });
+      }
+
+      // Switch UI
+      document.getElementById('hub-ui').classList.add('hidden');
+      document.getElementById('battle-ui').classList.remove('hidden');
+      document.getElementById('downed-banner').classList.add('hidden');
+      document.getElementById('boss-gimmick-banner').classList.add('hidden');
+
+      document.getElementById('hud-my-name').textContent = profile.nickname;
+      document.getElementById('hud-floor-num').textContent = `${floorDef.floor}F`;
+      document.getElementById('hud-boss-name').textContent = floorDef.bossName;
+      document.getElementById('hud-gimmick-hint').textContent = `💡 ${floorDef.gimmickTitle}`;
+
+      const roomBadge = document.getElementById('hud-room-badge');
+      if (isMulti) {
+        roomBadge.classList.remove('hidden');
+        roomBadge.textContent = `ROOM: ${appState.roomCode}`;
+      } else {
+        roomBadge.classList.add('hidden');
+      }
+
+      showGimmickBanner(`${floorDef.floor}층 [${floorDef.name}] ${floorDef.bossName} 출현!`, 3.2);
+      sfx.play('warning');
+      updateBattleHUD();
+    }
+
+    function spawnAIAlly({ id, name, role, x, z, maxHp, atk }) {
+      const mesh = createHeroMesh({
+        role,
+        weaponId: role === 'tank' ? 'steel_greatsword' : 'meadow_sword',
+        enhance: role === 'tank' ? 5 : 4
+      });
+      mesh.position.set(x, 0, z);
+      entityGroup.add(mesh);
+      battle.allies.push({
+        id, name, role, isAI: true, isRemote: false,
+        x, z, rot: Math.PI,
+        hp: maxHp, maxHp, atk,
+        downed: false, reviveProgress: 0, reviveRing: null,
+        cdAttack: 0, cdHeal: 6, swingAnim: 0,
+        order: null, orderTimer: 0,
+        mesh
+      });
+    }
+
+    function spawnRemoteAlly(rp) {
+      const mesh = createHeroMesh({
+        role: 'remote',
+        weaponId: rp.weaponId || 'meadow_sword',
+        enhance: rp.weaponEnhance || 0
+      });
+      mesh.position.set(rp.x || 2, 0, rp.z || 9);
+      entityGroup.add(mesh);
+      battle.allies.push({
+        id: rp.uid,
+        name: rp.name || '동료검사',
+        role: 'remote',
+        isAI: false, isRemote: true,
+        x: rp.x || 2, z: rp.z || 9,
+        targetX: rp.x || 2, targetZ: rp.z || 9,
+        rot: rp.rot || Math.PI,
+        hp: rp.hp || 500, maxHp: rp.maxHp || 500,
+        downed: !!rp.downed, reviveProgress: 0, reviveRing: null,
+        lastPingTime: rp.pingTime || 0,
+        swingAnim: 0,
+        mesh
+      });
+    }
+
+    function returnToHub() {
+      battle.active = false;
+      appState.mode = 'hub';
+      hubGroup.visible = true;
+      arenaGroup.visible = false;
+      entityGroup.visible = false;
+      telegraphGroup.visible = false;
+      vfxGroup.visible = false;
+      document.getElementById('floating-layer').innerHTML = '';
+      document.getElementById('battle-ui').classList.add('hidden');
+      document.getElementById('hub-ui').classList.remove('hidden');
+      document.getElementById('modal-result').classList.add('hidden');
+      buildHubScene();
+      refreshHubUI();
+    }
+
+    /* =========================================================================
+       7. PLAYER ACTIONS (COMBO ATTACK + AUTO-AIM, DODGE, SKILLS, REVIVE, PINGS)
+    ========================================================================= */
+    function getBestTarget(px, pz, maxRange = 14) {
+      let best = null;
+      let bestDist = maxRange;
+      // Prioritize close Venom Totems on Floor 3
+      for (const t of battle.totems) {
+        if (t.hp <= 0) continue;
+        const d = Math.hypot(t.x - px, t.z - pz);
+        if (d < bestDist) { bestDist = d; best = { type: 'totem', ref: t, x: t.x, z: t.z, dist: d }; }
+      }
+      if (battle.boss && battle.boss.hp > 0) {
+        const bd = Math.hypot(battle.boss.x - px, battle.boss.z - pz);
+        if (!best || bd < bestDist * 0.75) {
+          best = { type: 'boss', ref: battle.boss, x: battle.boss.x, z: battle.boss.z, dist: bd };
+        }
+      }
+      return best;
+    }
+
+    function triggerPlayerAttack() {
+      if (!battle.active || !battle.player || battle.player.downed || battle.player.cdAttack > 0) return;
+      const p = battle.player;
+      p.cdAttack = 0.28;
+      p.comboStep = (p.comboStep % 3) + 1;
+      p.comboReset = 1.2;
+      p.swingAnim = 0.24;
+
+      // Mobile Soft Auto-Aim towards nearest target
+      const target = getBestTarget(p.x, p.z, 9.5);
+      if (target) {
+        p.rot = Math.atan2(target.x - p.x, target.z - p.z);
+        // Micro lunge towards target if slightly out of melee reach
+        if (target.dist > 2.6 && target.dist < 5.6) {
+          p.x += Math.sin(p.rot) * 0.9;
+          p.z += Math.cos(p.rot) * 0.9;
+        }
+      }
+
+      const wDef = getCurrentWeapon();
+      spawnSlashVFX(p.x, p.z, p.rot, 2.7, wDef.aura, p.comboStep === 3);
+      sfx.play('slash');
+
+      const mult = p.comboStep === 3 ? 1.45 : 1.0;
+      const staggerPow = p.comboStep === 3 ? 12 : 6;
+      applyPlayerHitArea(p.x + Math.sin(p.rot) * 1.8, p.z + Math.cos(p.rot) * 1.8, 3.3, p.atk * mult, staggerPow, p.comboStep === 3);
+    }
+
+    function triggerPlayerDodge() {
+      if (!battle.active || !battle.player || battle.player.downed || battle.player.cdDodge > 0) return;
+      const p = battle.player;
+      p.cdDodge = 2.0;
+      p.dodgeTimer = 0.24;
+      p.invuln = 0.42; // generous mobile i-frames
+      const move = getInputVector();
+      if (move.len > 0.1) {
+        p.dodgeDirX = move.x;
+        p.dodgeDirZ = move.z;
+        p.rot = Math.atan2(move.x, move.z);
+      } else {
+        p.dodgeDirX = Math.sin(p.rot);
+        p.dodgeDirZ = Math.cos(p.rot);
+      }
+      spawnRingVFX(p.x, p.z, 1.8, 0x38bdf8);
+      sfx.play('dodge');
+    }
+
+    function triggerPlayerSkill1() {
+      // Skill 1: Sonic Stagger Strike (High Stagger / Dash Slam)
+      if (!battle.active || !battle.player || battle.player.downed || battle.player.cdSkill1 > 0) return;
+      const p = battle.player;
+      p.cdSkill1 = 5.0;
+      p.swingAnim = 0.35;
+      p.invuln = 0.25;
+
+      const target = getBestTarget(p.x, p.z, 11);
+      if (target) {
+        p.rot = Math.atan2(target.x - p.x, target.z - p.z);
+        const dash = Math.min(3.5, Math.max(0, target.dist - 2.3));
+        p.x += Math.sin(p.rot) * dash;
+        p.z += Math.cos(p.rot) * dash;
+      }
+
+      spawnRingVFX(p.x + Math.sin(p.rot) * 2.0, p.z + Math.cos(p.rot) * 2.0, 4.0, 0xf59e0b);
+      spawnSlashVFX(p.x, p.z, p.rot, 3.8, 0xfbbf24, true);
+      sfx.play('skill');
+      camState.shake = Math.max(camState.shake, 0.32);
+      battle.hitstop = 0.04;
+
+      applyPlayerHitArea(p.x + Math.sin(p.rot) * 2.0, p.z + Math.cos(p.rot) * 2.0, 4.2, p.atk * 2.35, 36, true);
+    }
+
+    function triggerPlayerSkill2() {
+      // Skill 2: Starburst Whirlwind AoE (360° multi-hit)
+      if (!battle.active || !battle.player || battle.player.downed || battle.player.cdSkill2 > 0) return;
+      const p = battle.player;
+      p.cdSkill2 = 7.5;
+      p.swingAnim = 0.45;
+      p.invuln = 0.2;
+
+      const wDef = getCurrentWeapon();
+      spawnRingVFX(p.x, p.z, 5.2, 0xa855f7);
+      spawnSlashVFX(p.x, p.z, p.rot, 4.8, wDef.aura, true);
+      spawnSlashVFX(p.x, p.z, p.rot + Math.PI, 4.8, 0xa855f7, true);
+      sfx.play('skill');
+      camState.shake = Math.max(camState.shake, 0.28);
+
+      applyPlayerHitArea(p.x, p.z, 5.4, p.atk * 2.9, 20, true);
+    }
+
+    function applyPlayerHitArea(cx, cz, radius, baseDmg, staggerVal, canCrit) {
+      const p = battle.player;
+      // Check Totems first
+      for (const t of battle.totems) {
+        if (t.hp <= 0) continue;
+        if (Math.hypot(t.x - cx, t.z - cz) <= radius + 1.1) {
+          const dmg = Math.round(baseDmg * (0.95 + Math.random() * 0.15));
+          t.hp = Math.max(0, t.hp - dmg);
+          p.totemDmg += dmg;
+          spawnHitSparks(t.x, 1.5, t.z, 0x22c55e);
+          spawnFloatingText(t.x, 2.5, t.z, `-${dmg}`, '#4ade80', 18);
+          if (t.hp <= 0) {
+            destroyTotem(t);
+          }
+        }
+      }
+
+      // Check Boss
+      const b = battle.boss;
+      if (b && b.hp > 0 && Math.hypot(b.x - cx, b.z - cz) <= radius + 2.3) {
+        const isCrit = canCrit && Math.random() < 0.35;
+        let mult = isCrit ? 1.45 : 1.0;
+        if (b.state === 'groggy') mult *= 1.5;
+        if (b.shieldActive) mult *= 0.25; // 3F Venom Totem shield reduces dmg by 75%
+
+        const dmg = Math.max(1, Math.round(baseDmg * mult * (0.92 + Math.random() * 0.16)));
+        p.dmgDealt += dmg;
+        p.staggerDealt += staggerVal;
+
+        if (!battle.multiplayer || appState.isHost) {
+          damageBossAuthoritative(dmg, staggerVal, isCrit);
+        } else {
+          // Non-host shows immediate visual feedback; host applies authoritative HP via dmgDealt delta
+          b.flashTimer = 0.12;
+          spawnHitSparks(b.x, 2.2, b.z, isCrit ? 0xfacc15 : 0x38bdf8);
+          spawnFloatingText(b.x, 3.6, b.z, isCrit ? `💥${dmg}` : `${dmg}`, b.shieldActive ? '#67e8f9' : (isCrit ? '#facc15' : '#ffffff'), isCrit ? 22 : 17);
+        }
+        if (isCrit) sfx.play('crit');
+      }
+    }
+
+    function damageBossAuthoritative(dmg, staggerVal, isCrit = false, fromAI = false) {
+      const b = battle.boss;
+      if (!b || b.hp <= 0) return;
+      b.hp = Math.max(0, b.hp - dmg);
+      b.flashTimer = 0.12;
+
+      spawnHitSparks(b.x + (Math.random() - 0.5) * 1.4, 2.0, b.z + (Math.random() - 0.5) * 1.4, isCrit ? 0xfacc15 : 0x38bdf8);
+      if (!fromAI || Math.random() < 0.55) {
+        const col = b.shieldActive ? '#67e8f9' : (isCrit ? '#facc15' : (fromAI ? '#cbd5e1' : '#ffffff'));
+        spawnFloatingText(b.x + (Math.random() - 0.5) * 1.2, 3.4 + Math.random() * 0.6, b.z, b.shieldActive ? `방어막 ${dmg}` : (isCrit ? `💥${dmg}!` : `${dmg}`), col, isCrit ? 23 : 16);
+      }
+
+      // Stagger Gauge Reduction (especially critical during 2F Enrage Check!)
+      if (staggerVal > 0 && b.state !== 'groggy') {
+        const effStagger = b.state === 'enrageCheck' ? staggerVal * 1.25 : staggerVal * 0.65;
+        b.stagger = Math.max(0, b.stagger - effStagger);
+        if (b.stagger <= 0) {
+          triggerBossGroggy();
+        }
+      }
+
+      // 5F Phase 2 Transition at 50% HP
+      if (battle.floorDef.floor === 5 && b.phase === 1 && b.hp <= b.maxHp * 0.5 && b.hp > 0) {
+        b.phase = 2;
+        showGimmickBanner('❄️ 2페이즈 개방! 프로스트 엠퍼러의 절대영도 폭주!', 4.2);
+        sfx.play('warning');
+        camState.shake = 0.55;
+        spawnRingVFX(b.x, b.z, 11, 0x38bdf8);
+        // Immediately trigger frost barrage
+        spawnFrostBarrage(6);
+      }
+
+      if (b.hp <= 0) {
+        endBattle(true);
+      }
+    }
+
+    function triggerBossGroggy() {
+      const b = battle.boss;
+      const wasEnrage = b.state === 'enrageCheck';
+      b.state = 'groggy';
+      b.stateTimer = 5.2;
+      // Clear active boss cast telegraphs
+      clearTelegraphsByTag('enrage');
+      sfx.play('staggerBreak');
+      camState.shake = 0.45;
+      spawnRingVFX(b.x, b.z, 6.5, 0xc084fc);
+      showGimmickBanner(wasEnrage ? '⚡ 무력화 성공! 보스 광폭화 차단 (5초간 피해 1.5배!)' : '💫 보스 무력화(그로기)! 집중 공격 찬스!', 3.6);
+    }
+
+    function sendQuickPing(text) {
+      if (!battle.active || !battle.player) return;
+      sfx.play('ping');
+      spawnPingBubble(battle.player.x, 2.8, battle.player.z, `${battle.player.name}: ${text}`);
+
+      // Command AI allies dynamically based on ping!
+      battle.allies.forEach((a) => {
+        if (!a.isAI || a.downed) return;
+        a.order = text;
+        a.orderTimer = 5.5;
+      });
+
+      if (text === '모여!') showToast('파티원들에게 집결 신호를 보냈습니다!', 'sky');
+      else if (text === '토템!') showToast('AI 파티원이 토템 파괴에 집중합니다!', 'emerald');
+      else if (text === '살려줘!') showToast('AI 힐러와 탱커가 구조하러 달려옵니다!', 'rose');
+
+      // Sync ping over Firebase if multiplayer
+      if (battle.multiplayer && appState.firebaseReady && db && auth.currentUser) {
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', appState.roomCode);
+        updateDoc(roomRef, {
+          [`players.${appState.userId}.ping`]: text,
+          [`players.${appState.userId}.pingTime`]: Date.now()
+        }).catch(() => {});
+      }
+    }
+
+    /* =========================================================================
+       8. BOSS AI & 1F~5F UNIQUE CO-OP GIMMICKS
+    ========================================================================= */
+    function updateBoss(dt) {
+      const b = battle.boss;
+      if (!b || b.hp <= 0) return;
+
+      // Visual animations
+      if (b.flashTimer > 0) b.flashTimer -= dt;
+      if (b.mesh.userData.shardOrbit) b.mesh.userData.shardOrbit.rotation.y += dt * (b.phase === 2 ? 3.2 : 1.4);
+      if (b.mesh.userData.crown) b.mesh.userData.crown.rotation.z += dt * 2.0;
+      if (b.mesh.userData.hydraHeads) {
+        const t = performance.now() * 0.003;
+        b.mesh.userData.hydraHeads.forEach((h, i) => {
+          h.rotation.z = Math.sin(t + i * 1.4) * 0.18;
+          h.rotation.x = Math.cos(t * 1.2 + i) * 0.12;
+        });
+      }
+
+      // 3F Shield check
+      b.shieldActive = battle.totems.some(t => t.hp > 0);
+      if (b.mesh.userData.shieldMesh) {
+        b.mesh.userData.shieldMesh.visible = b.shieldActive || b.state === 'enrageCheck';
+        b.mesh.userData.shieldMesh.material.color.setHex(b.state === 'enrageCheck' ? 0xf59e0b : 0x22c55e);
+        b.mesh.userData.shieldMesh.rotation.y += dt * 1.4;
+      }
+
+      // Non-host clients only interpolate boss position from Host
+      if (battle.multiplayer && !appState.isHost) {
+        b.mesh.position.set(b.x, b.state === 'groggy' ? -0.35 : 0, b.z);
+        b.mesh.rotation.y = b.rot;
+        return;
+      }
+
+      // Groggy (Stunned) State
+      if (b.state === 'groggy') {
+        b.stateTimer -= dt;
+        b.mesh.position.set(b.x, -0.35, b.z);
+        b.mesh.rotation.z = Math.sin(performance.now() * 0.03) * 0.1;
+        if (b.stateTimer <= 0) {
+          b.state = 'chase';
+          b.stagger = b.maxStagger;
+          b.mesh.rotation.z = 0;
+        }
+        return;
+      }
+
+      // Enrage Stagger Check State (2F Gimmick)
+      if (b.state === 'enrageCheck') {
+        b.stateTimer -= dt;
+        b.mesh.position.set(b.x, Math.sin(performance.now() * 0.025) * 0.15, b.z);
+        if (b.stateTimer <= 0) {
+          // Failed stagger check! Huge arena blast
+          b.state = 'chase';
+          b.stagger = b.maxStagger;
+          sfx.play('bossSlam');
+          camState.shake = 0.7;
+          spawnRingVFX(b.x, b.z, 16, 0xef4444);
+          showGimmickBanner('💥 무력화 실패! 아이언 골렘의 대지 붕괴 발동!', 3.2);
+          getAliveParty().forEach(m => damageHero(m, b.atk * 2.5));
+        }
+        return;
+      }
+
+      // Casting Lock State
+      if (b.state === 'cast') {
+        b.stateTimer -= dt;
+        if (b.stateTimer <= 0) b.state = 'chase';
+        b.mesh.position.set(b.x, 0, b.z);
+        b.mesh.rotation.y = b.rot;
+        return;
+      }
+
+      // Target Selection (Tank draws higher aggro!)
+      const target = selectBossTarget();
+      if (!target) return;
+
+      const dx = target.x - b.x;
+      const dz = target.z - b.z;
+      const dist = Math.hypot(dx, dz);
+      const desiredRot = Math.atan2(dx, dz);
+      b.rot = lerpAngle(b.rot, desiredRot, dt * 4.5);
+
+      // Chase movement
+      const speed = battle.floorDef.floor === 5 && b.phase === 2 ? 4.4 : 3.4;
+      if (dist > 3.6) {
+        b.x += (dx / dist) * speed * dt;
+        b.z += (dz / dist) * speed * dt;
+        clampToArena(b, 2.2);
+      }
+
+      b.mesh.position.set(b.x, 0, b.z);
+      b.mesh.rotation.y = b.rot;
+
+      // Cooldowns for Basic Patterns & Floor-Specific Co-op Gimmicks
+      b.attackCooldown -= dt;
+      b.gimmickCooldown -= dt;
+
+      if (b.gimmickCooldown <= 0) {
+        triggerFloorGimmick(target);
+        b.gimmickCooldown = battle.floorDef.floor === 5 && b.phase === 2 ? 9.5 : 13.5;
+        b.attackCooldown = 2.6;
+      } else if (b.attackCooldown <= 0 && dist < 13) {
+        triggerBossBasicAttack(target);
+        b.attackCooldown = battle.floorDef.floor === 5 && b.phase === 2 ? 2.5 : 3.4;
+      }
+    }
+
+    function selectBossTarget() {
+      const alive = getAliveParty();
+      if (alive.length === 0) return null;
+      // Prefer Tank AI if alive and close
+      const tank = alive.find(m => m.role === 'tank');
+      if (tank && Math.random() < 0.65) return tank;
+      // Otherwise nearest alive party member
+      let nearest = alive[0];
+      let minD = Infinity;
+      for (const m of alive) {
+        const d = Math.hypot(m.x - battle.boss.x, m.z - battle.boss.z);
+        if (d < minD) { minD = d; nearest = m; }
+      }
+      return nearest;
+    }
+
+    function triggerBossBasicAttack(target) {
+      const b = battle.boss;
+      const ang = Math.atan2(target.x - b.x, target.z - b.z);
+      b.rot = ang;
+      b.state = 'cast';
+      b.stateTimer = 1.45;
+
+      const roll = Math.random();
+      if (roll < 0.45) {
+        // Frontal Cone Cleave (1F Signature & General)
+        spawnTelegraph({
+          shape: 'cone',
+          x: b.x, z: b.z,
+          rot: ang,
+          radius: 7.5,
+          angle: Math.PI * 0.65,
+          duration: 1.35,
+          color: 0xef4444,
+          onTrigger: () => {
+            sfx.play('bossSlam');
+            camState.shake = Math.max(camState.shake, 0.3);
+            spawnRingVFX(b.x + Math.sin(ang) * 3.5, b.z + Math.cos(ang) * 3.5, 4.2, 0xef4444);
+            getAliveParty().forEach(m => {
+              const d = Math.hypot(m.x - b.x, m.z - b.z);
+              const mAng = Math.atan2(m.x - b.x, m.z - b.z);
+              const diff = Math.abs(normalizeAngle(mAng - ang));
+              if (d <= 7.6 && diff <= Math.PI * 0.34) {
+                damageHero(m, b.atk * 1.15);
+              }
+            });
+          }
+        });
+      } else if (roll < 0.78) {
+        // Line Charge Telegraph (Dash Forward)
+        const length = 12.5;
+        spawnTelegraph({
+          shape: 'rect',
+          x: b.x, z: b.z,
+          rot: ang,
+          width: 3.8,
+          length,
+          duration: 1.3,
+          color: 0xef4444,
+          onTrigger: () => {
+            const startX = b.x, startZ = b.z;
+            b.x += Math.sin(ang) * (length - 2);
+            b.z += Math.cos(ang) * (length - 2);
+            clampToArena(b, 2.2);
+            sfx.play('bossSlam');
+            camState.shake = Math.max(camState.shake, 0.35);
+            spawnRingVFX(b.x, b.z, 3.8, 0xf97316);
+            getAliveParty().forEach(m => {
+              if (pointToSegmentDist(m.x, m.z, startX, startZ, b.x, b.z) <= 2.4) {
+                damageHero(m, b.atk * 1.3);
+              }
+            });
+          }
+        });
+      } else {
+        // Targeted AoE Circles on Party Members
+        getAliveParty().forEach(m => {
+          const tx = m.x, tz = m.z;
+          spawnTelegraph({
+            shape: 'circle',
+            x: tx, z: tz,
+            radius: 3.4,
+            duration: 1.4,
+            color: 0xef4444,
+            onTrigger: () => {
+              sfx.play('bossSlam');
+              spawnRingVFX(tx, tz, 3.5, 0xef4444);
+              getAliveParty().forEach(h => {
+                if (Math.hypot(h.x - tx, h.z - tz) <= 3.45) damageHero(h, b.atk);
+              });
+            }
+          });
+        });
+      }
+    }
+
+    function triggerFloorGimmick(target) {
+      const floor = battle.floorDef.floor;
+      const b = battle.boss;
+
+      if (floor === 1) {
+        // 1F Kobold Lord: Giant Double Shockwave + Heavy Cone
+        showGimmickBanner('⚠️ 코볼트 로드: 대지 강타! 붉은 장판을 피하세요!', 2.8);
+        sfx.play('warning');
+        b.state = 'cast'; b.stateTimer = 1.6;
+        spawnTelegraph({
+          shape: 'circle', x: b.x, z: b.z, radius: 7.2, duration: 1.5, color: 0xef4444,
+          onTrigger: () => {
+            sfx.play('bossSlam'); camState.shake = 0.45;
+            spawnRingVFX(b.x, b.z, 7.2, 0xef4444);
+            getAliveParty().forEach(m => {
+              if (Math.hypot(m.x - b.x, m.z - b.z) <= 7.2) damageHero(m, b.atk * 1.5);
+            });
+          }
+        });
+      } else if (floor === 2) {
+        // 2F Iron Golem: Enrage Casting -> Stagger Check!
+        b.state = 'enrageCheck';
+        b.stateTimer = 7.0;
+        b.stagger = b.maxStagger * 0.72; // fair stagger bar to break in 7s
+        showGimmickBanner('⚡ 광폭화 캐스팅! 강타 스킬로 보스 무력화 게이지를 깨세요!', 6.5);
+        sfx.play('warning');
+        spawnTelegraph({
+          shape: 'circle', x: b.x, z: b.z, radius: 15.5, duration: 7.0, color: 0xf59e0b, tag: 'enrage',
+          onTrigger: () => {} // Handled in updateBoss if timer reaches 0
+        });
+      } else if (floor === 3) {
+        // 3F Venom Hydra: Spawn 2 Venom Totems on outer rim + Poison Pool
+        if (battle.totems.filter(t => t.hp > 0).length < 2) {
+          showGimmickBanner('🧪 독 토템 소환! 외곽 토템을 파괴해 보스 방어막을 해제하세요!', 4.2);
+          sfx.play('warning');
+          spawnVenomTotems(2);
+        } else {
+          // Pulse toxic pools under everyone
+          showGimmickBanner('☠️ 독안개 분출! 토템을 먼저 파괴하세요!', 2.6);
+          getAliveParty().forEach(m => {
+            const tx = m.x, tz = m.z;
+            spawnTelegraph({
+              shape: 'circle', x: tx, z: tz, radius: 4.0, duration: 1.5, color: 0x22c55e,
+              onTrigger: () => {
+                spawnRingVFX(tx, tz, 4.0, 0x22c55e);
+                getAliveParty().forEach(h => {
+                  if (Math.hypot(h.x - tx, h.z - tz) <= 4.0) damageHero(h, b.atk * 1.15);
+                });
+              }
+            });
+          });
+        }
+      } else if (floor === 4) {
+        // 4F Ifrit Knight: Orange SHARE (Stack) Marker!
+        const alive = getAliveParty();
+        const marked = alive[Math.floor(Math.random() * alive.length)];
+        if (!marked) return;
+        showGimmickBanner(`🔥 쉐어(집결) 표식! [${marked.name}]의 주황 원 안으로 모이세요!`, 4.0);
+        sfx.play('warning');
+        b.state = 'cast'; b.stateTimer = 1.2;
+
+        spawnTelegraph({
+          shape: 'share',
+          followEntity: marked,
+          x: marked.x, z: marked.z,
+          radius: 4.4,
+          duration: 3.8,
+          color: 0xf97316,
+          onTrigger: (fx, fz) => {
+            const inside = getAliveParty().filter(m => Math.hypot(m.x - fx, m.z - fz) <= 4.5);
+            const count = Math.max(1, inside.length);
+            const totalPoolDmg = b.atk * 3.1;
+            const splitDmg = Math.round(totalPoolDmg / count);
+            sfx.play('bossSlam');
+            camState.shake = 0.5;
+            spawnRingVFX(fx, fz, 5.2, 0xf97316);
+            if (count >= 2) {
+              showToast(`🔥 쉐어 분산 성공! (${count}명 집결 · 피해 대폭 감소)`, 'emerald');
+            } else {
+              showToast('🔥 혼자 맞아 큰 피해를 입었습니다! 파티원과 뭉치세요!', 'rose');
+            }
+            inside.forEach(m => damageHero(m, splitDmg));
+          }
+        });
+      } else if (floor === 5) {
+        // 5F Frost Emperor: Frost AoE Barrage + Share/Stagger pressure
+        const count = b.phase === 2 ? 7 : 4;
+        showGimmickBanner(b.phase === 2 ? '❄️ 절대영도 폭격! 빙결 장판 회피 & 쓰러진 아군 구조!' : '❄️ 빙결 심판! 얼음 장판을 회피하세요!', 3.2);
+        sfx.play('warning');
+        spawnFrostBarrage(count);
+      }
+    }
+
+    function spawnFrostBarrage(count) {
+      const b = battle.boss;
+      for (let i = 0; i < count; i++) {
+        setTimeout(() => {
+          if (!battle.active || !battle.boss || battle.boss.hp <= 0) return;
+          const alive = getAliveParty();
+          const base = i < alive.length ? alive[i] : { x: (Math.random() - 0.5) * 22, z: (Math.random() - 0.5) * 22 };
+          const tx = base.x + (Math.random() - 0.5) * 3.2;
+          const tz = base.z + (Math.random() - 0.5) * 3.2;
+          spawnTelegraph({
+            shape: 'circle', x: tx, z: tz, radius: 3.7, duration: 1.45, color: 0x38bdf8,
+            onTrigger: () => {
+              sfx.play('bossSlam');
+              spawnRingVFX(tx, tz, 3.8, 0x38bdf8);
+              getAliveParty().forEach(h => {
+                if (Math.hypot(h.x - tx, h.z - tz) <= 3.75) damageHero(h, b.atk * (b.phase === 2 ? 1.35 : 1.1));
+              });
+            }
+          });
+        }, i * 260);
+      }
+    }
+
+    function spawnVenomTotems(num) {
+      const baseAngle = Math.random() * Math.PI * 2;
+      for (let i = 0; i < num; i++) {
+        const ang = baseAngle + i * Math.PI + (Math.random() - 0.5) * 0.5;
+        const tx = Math.cos(ang) * (ARENA_RADIUS - 4.2);
+        const tz = Math.sin(ang) * (ARENA_RADIUS - 4.2);
+
+        const grp = new THREE.Group();
+        const pillar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 0.72, 2.7, 6),
+          new THREE.MeshStandardMaterial({ color: 0x3b0764, roughness: 0.5 })
+        );
+        pillar.position.y = 1.35;
+        const gem = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.6, 0),
+          new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 1.1 })
+        );
+        gem.position.y = 3.1;
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(1.1, 1.4, 20),
+          new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+        );
+        ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
+        grp.add(pillar, gem, ring);
+        grp.position.set(tx, 0, tz);
+        entityGroup.add(grp);
+
+        battle.totems.push({
+          id: 'totem_' + Date.now() + '_' + i,
+          x: tx, z: tz,
+          hp: 360, maxHp: 360,
+          mesh: grp, gem
+        });
+      }
+    }
+
+    function destroyTotem(t) {
+      entityGroup.remove(t.mesh);
+      spawnRingVFX(t.x, t.z, 3.5, 0x4ade80);
+      sfx.play('staggerBreak');
+      const remaining = battle.totems.filter(x => x.hp > 0).length;
+      if (remaining === 0) {
+        showGimmickBanner('✨ 모든 독 토템 파괴! 베놈 히드라의 방어막이 해제되었습니다!', 3.2);
+      } else {
+        showToast(`독 토템 파괴! 남은 토템: ${remaining}개`, 'emerald');
+      }
+    }
+
+    /* =========================================================================
+       9. DAMAGE, DOWNED & CO-OP REVIVE SYSTEM (2-SECOND PROXIMITY RESCUE)
+    ========================================================================= */
+    function damageHero(hero, rawDmg) {
+      if (!hero || hero.downed) return;
+      if (hero.isLocal && hero.invuln > 0) {
+        spawnFloatingText(hero.x, 2.6, hero.z, '회피!', '#38bdf8', 15);
+        return;
+      }
+      const def = hero.def || 18;
+      const dmg = Math.max(8, Math.round(rawDmg * (100 / (100 + def * 1.4))));
+      hero.hp = Math.max(0, hero.hp - dmg);
+
+      if (hero.isLocal) {
+        sfx.play('hit');
+        camState.shake = Math.max(camState.shake, 0.25);
+      }
+      spawnFloatingText(hero.x, 2.5, hero.z, `-${dmg}`, '#f87171', 16);
+
+      if (hero.hp <= 0) {
+        hero.downed = true;
+        hero.reviveProgress = 0;
+        hero.mesh.rotation.x = -Math.PI * 0.45;
+        hero.mesh.position.y = 0.25;
+        // Create glowing cyan Revive Circle around downed hero
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(2.0, 2.45, 28),
+          new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(hero.x, 0.08, hero.z);
+        telegraphGroup.add(ring);
+        hero.reviveRing = ring;
+
+        showToast(`💀 ${hero.name} 다운! 곁에서 2초간 유지해 부활시키세요!`, 'rose');
+        if (hero.isLocal) {
+          document.getElementById('downed-banner').classList.remove('hidden');
+        }
+        checkPartyWipe();
+      }
+    }
+
+    function updateReviveSystem(dt) {
+      const allMembers = [battle.player, ...battle.allies];
+      let localNearDowned = null;
+
+      for (const m of allMembers) {
+        if (!m || !m.downed) continue;
+        if (m.reviveRing) {
+          m.reviveRing.position.set(m.x, 0.08, m.z);
+          const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.08;
+          m.reviveRing.scale.set(pulse, pulse, 1);
+        }
+
+        // Check if any ALIVE party member is standing within 2.7m
+        let rescuerCount = 0;
+        for (const other of allMembers) {
+          if (!other || other.downed || other.id === m.id) continue;
+          const dist = Math.hypot(other.x - m.x, other.z - m.z);
+          if (dist <= 2.8) {
+            rescuerCount++;
+            if (other.isLocal) localNearDowned = m;
+          }
+        }
+
+        if (rescuerCount > 0) {
+          m.reviveProgress += dt * (0.5 * rescuerCount); // 2.0 seconds for 1 rescuer!
+          if (m.reviveProgress >= 1.0) {
+            completeRevive(m);
+          }
+        } else {
+          m.reviveProgress = Math.max(0, m.reviveProgress - dt * 0.25);
+        }
+
+        if (m.isLocal) {
+          document.getElementById('downed-revive-bar').style.width = `${Math.min(100, Math.round(m.reviveProgress * 100))}%`;
+        }
+      }
+
+      // Context Revive Button on Mobile HUD
+      const btnRevive = document.getElementById('btn-revive');
+      if (localNearDowned && !battle.player.downed) {
+        btnRevive.classList.remove('hidden');
+        btnRevive.querySelector('span:last-child').textContent = `${Math.round(localNearDowned.reviveProgress * 100)}%`;
+      } else {
+        btnRevive.classList.add('hidden');
+      }
+    }
+
+    function completeRevive(hero) {
+      hero.downed = false;
+      hero.reviveProgress = 0;
+      hero.hp = Math.round(hero.maxHp * 0.65);
+      hero.invuln = 2.0;
+      hero.mesh.rotation.x = 0;
+      hero.mesh.position.y = 0;
+      if (hero.reviveRing) {
+        telegraphGroup.remove(hero.reviveRing);
+        hero.reviveRing = null;
+      }
+      if (hero.isLocal) {
+        document.getElementById('downed-banner').classList.add('hidden');
+      }
+      sfx.play('heal');
+      spawnRingVFX(hero.x, hero.z, 3.2, 0x22d3ee);
+      spawnFloatingText(hero.x, 2.7, hero.z, '✨ 부활!', '#22d3ee', 20);
+      showToast(`✨ ${hero.name} 부활 성공!`, 'emerald');
+    }
+
+    function checkPartyWipe() {
+      const alive = getAliveParty();
+      if (alive.length === 0 && battle.active) {
+        endBattle(false);
+      }
+    }
+
+    function getAliveParty() {
+      const list = [];
+      if (battle.player && !battle.player.downed) list.push(battle.player);
+      for (const a of battle.allies) {
+        if (!a.downed) list.push(a);
+      }
+      return list;
+    }
+
+    /* =========================================================================
+       10. AI CO-OP PARTY BEHAVIOUR (RESPONDS TO GIMMICKS & PLAYER PINGS!)
+    ========================================================================= */
+    function updateAllies(dt) {
+      const b = battle.boss;
+      const activeShare = battle.telegraphs.find(t => t.shape === 'share');
+      const downedList = [battle.player, ...battle.allies].filter(m => m && m.downed);
+      const aliveTotem = battle.totems.find(t => t.hp > 0);
+
+      for (const a of battle.allies) {
+        if (a.isRemote) {
+          // Smooth interpolate remote co-op player
+          a.x += (a.targetX - a.x) * Math.min(1, dt * 10);
+          a.z += (a.targetZ - a.z) * Math.min(1, dt * 10);
+          a.mesh.position.set(a.x, a.downed ? 0.25 : 0, a.z);
+          a.mesh.rotation.y = a.rot;
+          a.mesh.rotation.x = a.downed ? -Math.PI * 0.45 : 0;
+          continue;
+        }
+
+        if (a.downed) continue;
+        if (a.orderTimer > 0) {
+          a.orderTimer -= dt;
+          if (a.orderTimer <= 0) a.order = null;
+        }
+        if (a.cdAttack > 0) a.cdAttack -= dt;
+        if (a.cdHeal > 0) a.cdHeal -= dt;
+        if (a.swingAnim > 0) {
+          a.swingAnim -= dt;
+          a.mesh.userData.armPivot.rotation.x = -Math.sin((a.swingAnim / 0.25) * Math.PI) * 1.6;
+        } else {
+          a.mesh.userData.armPivot.rotation.x = 0;
+        }
+
+        // Priority 1: Rescue Downed Ally (especially Player!)
+        let goalX = b.x, goalZ = b.z, desiredDist = a.role === 'healer' ? 7.0 : 2.8;
+        let attackingTotem = false;
+
+        if (downedList.length > 0 && (a.role === 'healer' || a.order === '살려줘!' || downedList[0].isLocal)) {
+          goalX = downedList[0].x;
+          goalZ = downedList[0].z;
+          desiredDist = 0.8;
+        }
+        // Priority 2: 4F Share (Stack) Marker -> Run inside orange circle!
+        else if (activeShare) {
+          goalX = activeShare.x;
+          goalZ = activeShare.z;
+          desiredDist = 1.2;
+        }
+        // Priority 3: Player Quick Ping "모여!"
+        else if (a.order === '모여!' && !battle.player.downed) {
+          goalX = battle.player.x;
+          goalZ = battle.player.z;
+          desiredDist = 2.0;
+        }
+        // Priority 4: 3F Venom Totems (Healer or ping "토템!")
+        else if (aliveTotem && (a.role === 'healer' || a.order === '토템!')) {
+          goalX = aliveTotem.x;
+          goalZ = aliveTotem.z;
+          desiredDist = 2.2;
+          attackingTotem = true;
+        }
+
+        // Move toward goal
+        const dx = goalX - a.x;
+        const dz = goalZ - a.z;
+        const dist = Math.hypot(dx, dz);
+        const moveSpd = a.role === 'tank' ? 5.2 : 5.6;
+
+        if (dist > desiredDist) {
+          a.x += (dx / dist) * moveSpd * dt;
+          a.z += (dz / dist) * moveSpd * dt;
+          a.rot = Math.atan2(dx, dz);
+          const walk = Math.sin(performance.now() * 0.014) * 0.5;
+          a.mesh.userData.leftLeg.rotation.x = walk;
+          a.mesh.userData.rightLeg.rotation.x = -walk;
+        } else {
+          a.mesh.userData.leftLeg.rotation.x = 0;
+          a.mesh.userData.rightLeg.rotation.x = 0;
+        }
+        clampToArena(a, 0.9);
+        a.mesh.position.set(a.x, 0, a.z);
+        a.mesh.rotation.y = a.rot;
+
+        // Healer AoE Heal Aura
+        if (a.role === 'healer' && a.cdHeal <= 0) {
+          const injured = getAliveParty().some(m => m.hp < m.maxHp * 0.85);
+          if (injured || a.order === '살려줘!') {
+            a.cdHeal = 9.0;
+            sfx.play('heal');
+            spawnRingVFX(a.x, a.z, 7.5, 0x34d399);
+            getAliveParty().forEach(m => {
+              const healAmt = Math.round(m.maxHp * 0.28);
+              m.hp = Math.min(m.maxHp, m.hp + healAmt);
+              spawnFloatingText(m.x, 2.7, m.z, `+${healAmt}`, '#34d399', 16);
+            });
+          }
+        }
+
+        // AI Attacks (Host or Solo runs AI damage)
+        if ((!battle.multiplayer || appState.isHost) && a.cdAttack <= 0 && downedList.length === 0) {
+          if (attackingTotem && aliveTotem && Math.hypot(aliveTotem.x - a.x, aliveTotem.z - a.z) <= 3.6) {
+            a.cdAttack = 0.9;
+            a.swingAnim = 0.25;
+            const dmg = Math.round(a.atk * 1.4);
+            aliveTotem.hp = Math.max(0, aliveTotem.hp - dmg);
+            spawnHitSparks(aliveTotem.x, 1.5, aliveTotem.z, 0x4ade80);
+            if (aliveTotem.hp <= 0) destroyTotem(aliveTotem);
+          } else if (b && b.hp > 0 && Math.hypot(b.x - a.x, b.z - a.z) <= (a.role === 'healer' ? 8.5 : 4.2)) {
+            a.cdAttack = a.role === 'tank' ? 0.95 : 1.2;
+            a.swingAnim = 0.25;
+            a.rot = Math.atan2(b.x - a.x, b.z - a.z);
+            const stagger = b.state === 'enrageCheck' ? 16 : 6;
+            const mult = b.shieldActive ? 0.25 : 1.0;
+            damageBossAuthoritative(Math.max(4, Math.round(a.atk * mult)), stagger, false, true);
+          }
+        }
+      }
+    }
+
+    /* =========================================================================
+       11. 3D TELEGRAPHS (장판) & VFX POOL
+    ========================================================================= */
+    function spawnTelegraph(cfg) {
+      const grp = new THREE.Group();
+      const baseMat = new THREE.MeshBasicMaterial({ color: cfg.color, transparent: true, opacity: 0.22, side: THREE.DoubleSide });
+      const fillMat = new THREE.MeshBasicMaterial({ color: cfg.color, transparent: true, opacity: 0.52, side: THREE.DoubleSide });
+      const borderMat = new THREE.MeshBasicMaterial({ color: cfg.color, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
+
+      let fillMesh = null;
+
+      if (cfg.shape === 'circle' || cfg.shape === 'share') {
+        const bg = new THREE.Mesh(new THREE.CircleGeometry(cfg.radius, 32), baseMat);
+        bg.rotation.x = -Math.PI / 2;
+        const border = new THREE.Mesh(new THREE.RingGeometry(cfg.radius - 0.18, cfg.radius, 32), borderMat);
+        border.rotation.x = -Math.PI / 2;
+        fillMesh = new THREE.Mesh(new THREE.CircleGeometry(cfg.radius, 32), fillMat);
+        fillMesh.rotation.x = -Math.PI / 2;
+        fillMesh.scale.set(0.01, 0.01, 1);
+        grp.add(bg, border, fillMesh);
+
+        if (cfg.shape === 'share') {
+          // Extra rotating inner ring for 4F Share Marker visibility
+          const shareMark = new THREE.Mesh(
+            new THREE.RingGeometry(cfg.radius * 0.48, cfg.radius * 0.62, 6),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+          );
+          shareMark.rotation.x = -Math.PI / 2;
+          shareMark.position.y = 0.04;
+          grp.add(shareMark);
+          cfg.shareMark = shareMark;
+        }
+      } else if (cfg.shape === 'cone') {
+        const startAng = Math.PI * 0.5 - cfg.angle * 0.5;
+        const bg = new THREE.Mesh(new THREE.CircleGeometry(cfg.radius, 24, startAng, cfg.angle), baseMat);
+        bg.rotation.x = -Math.PI / 2;
+        fillMesh = new THREE.Mesh(new THREE.CircleGeometry(cfg.radius, 24, startAng, cfg.angle), fillMat);
+        fillMesh.rotation.x = -Math.PI / 2;
+        fillMesh.scale.set(0.01, 0.01, 1);
+        grp.add(bg, fillMesh);
+        grp.rotation.y = cfg.rot - Math.PI * 0.5;
+      } else if (cfg.shape === 'rect') {
+        const bg = new THREE.Mesh(new THREE.PlaneGeometry(cfg.width, cfg.length), baseMat);
+        bg.rotation.x = -Math.PI / 2;
+        bg.position.z = cfg.length * 0.5;
+        fillMesh = new THREE.Mesh(new THREE.PlaneGeometry(cfg.width, cfg.length), fillMat);
+        fillMesh.rotation.x = -Math.PI / 2;
+        fillMesh.position.z = cfg.length * 0.5;
+        fillMesh.scale.set(1, 0.01, 1);
+        grp.add(bg, fillMesh);
+        grp.rotation.y = cfg.rot;
+      }
+
+      grp.position.set(cfg.x, 0.07, cfg.z);
+      telegraphGroup.add(grp);
+
+      battle.telegraphs.push({
+        ...cfg,
+        elapsed: 0,
+        mesh: grp,
+        fillMesh
+      });
+    }
+
+    function clearTelegraphsByTag(tag) {
+      for (let i = battle.telegraphs.length - 1; i >= 0; i--) {
+        if (battle.telegraphs[i].tag === tag) {
+          telegraphGroup.remove(battle.telegraphs[i].mesh);
+          battle.telegraphs.splice(i, 1);
+        }
+      }
+    }
+
+    function updateTelegraphs(dt) {
+      for (let i = battle.telegraphs.length - 1; i >= 0; i--) {
+        const t = battle.telegraphs[i];
+        t.elapsed += dt;
+        const pct = Math.min(1, t.elapsed / t.duration);
+
+        if (t.followEntity && !t.followEntity.downed) {
+          t.x = t.followEntity.x;
+          t.z = t.followEntity.z;
+          t.mesh.position.set(t.x, 0.08, t.z);
+        }
+        if (t.shareMark) {
+          t.shareMark.rotation.z += dt * 3.5;
+        }
+        if (t.fillMesh) {
+          if (t.shape === 'rect') {
+            t.fillMesh.scale.set(1, Math.max(0.02, pct), 1);
+            t.fillMesh.position.z = (t.length * pct) * 0.5;
+          } else {
+            const s = Math.max(0.02, pct);
+            t.fillMesh.scale.set(s, s, 1);
+          }
+        }
+
+        if (t.elapsed >= t.duration) {
+          telegraphGroup.remove(t.mesh);
+          battle.telegraphs.splice(i, 1);
+          if (t.onTrigger && battle.active) t.onTrigger(t.x, t.z);
+        }
+      }
+    }
+
+    function spawnSlashVFX(x, z, rot, size, color, heavy = false) {
+      const geo = new THREE.RingGeometry(size * 0.45, size, 16, 1, -Math.PI * 0.45, Math.PI * 0.9);
+      const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: heavy ? 0.9 : 0.7 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.rotation.z = -rot + Math.PI * 0.5;
+      mesh.position.set(x, 1.1, z);
+      vfxGroup.add(mesh);
+      battle.vfx.push({ mesh, life: 0.22, maxLife: 0.22, type: 'slash' });
+    }
+
+    function spawnRingVFX(x, z, maxRadius, color) {
+      const mesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.4, 0.9, 28),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(x, 0.14, z);
+      vfxGroup.add(mesh);
+      battle.vfx.push({ mesh, life: 0.35, maxLife: 0.35, maxScale: maxRadius, type: 'ring' });
+    }
+
+    function spawnHitSparks(x, y, z, color) {
+      for (let i = 0; i < 6; i++) {
+        const m = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.18, 0.18),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 })
+        );
+        m.position.set(x, y, z);
+        vfxGroup.add(m);
+        battle.vfx.push({
+          mesh: m,
+          life: 0.32,
+          maxLife: 0.32,
+          vx: (Math.random() - 0.5) * 9,
+          vy: 2 + Math.random() * 5,
+          vz: (Math.random() - 0.5) * 9,
+          type: 'spark'
+        });
+      }
+    }
+
+    function updateVFX(dt) {
+      for (let i = battle.vfx.length - 1; i >= 0; i--) {
+        const v = battle.vfx[i];
+        v.life -= dt;
+        const pct = Math.max(0, v.life / v.maxLife);
+        if (v.type === 'ring') {
+          const s = 0.5 + (1 - pct) * v.maxScale;
+          v.mesh.scale.set(s, s, 1);
+          v.mesh.material.opacity = pct * 0.85;
+        } else if (v.type === 'slash') {
+          v.mesh.scale.set(1 + (1 - pct) * 0.3, 1 + (1 - pct) * 0.3, 1);
+          v.mesh.material.opacity = pct * 0.85;
+        } else if (v.type === 'spark') {
+          v.mesh.position.x += v.vx * dt;
+          v.mesh.position.y += v.vy * dt;
+          v.mesh.position.z += v.vz * dt;
+          v.vy -= 14 * dt;
+          v.mesh.material.opacity = pct;
+        }
+        if (v.life <= 0) {
+          vfxGroup.remove(v.mesh);
+          battle.vfx.splice(i, 1);
+        }
+      }
+      // Spin totem gems
+      for (const t of battle.totems) {
+        if (t.hp > 0 && t.gem) t.gem.rotation.y += dt * 2.5;
+      }
+    }
+
+    /* =========================================================================
+       12. REAL-TIME MULTIPLAYER SYNC (CONFLICT-FREE DELTA ARCHITECTURE)
+    ========================================================================= */
+    function syncMultiplayerLoop(now) {
+      if (!battle.multiplayer || !appState.roomCode || !appState.firebaseReady || !db || !auth.currentUser) return;
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', appState.roomCode);
+
+      // Push own player state every 220ms
+      if (now - battle.lastSyncSent > 220) {
+        battle.lastSyncSent = now;
+        const p = battle.player;
+        const payload = {
+          [`players.${appState.userId}.x`]: Number(p.x.toFixed(2)),
+          [`players.${appState.userId}.z`]: Number(p.z.toFixed(2)),
+          [`players.${appState.userId}.rot`]: Number(p.rot.toFixed(2)),
+          [`players.${appState.userId}.hp`]: p.hp,
+          [`players.${appState.userId}.downed`]: p.downed,
+          [`players.${appState.userId}.dmgDealt`]: p.dmgDealt,
+          [`players.${appState.userId}.staggerDealt`]: p.staggerDealt,
+          [`players.${appState.userId}.totemDmg`]: p.totemDmg,
+          [`players.${appState.userId}.lastSeen`]: Date.now()
+        };
+
+        // Host also pushes authoritative Boss HP & Position
+        if (appState.isHost && battle.boss) {
+          payload.boss = {
+            hp: battle.boss.hp,
+            maxHp: battle.boss.maxHp,
+            x: Number(battle.boss.x.toFixed(2)),
+            z: Number(battle.boss.z.toFixed(2)),
+            rot: Number(battle.boss.rot.toFixed(2)),
+            stagger: Math.round(battle.boss.stagger),
+            phase: battle.boss.phase,
+            state: battle.boss.state
+          };
+        }
+        updateDoc(roomRef, payload).catch(() => {});
+      }
+    }
+
+    function applyRoomSnapshotToBattle(data) {
+      if (!battle.active) return;
+
+      // Sync Remote Players
+      const players = data.players || {};
+      Object.values(players).forEach((rp) => {
+        if (rp.uid === appState.userId) return;
+        let ally = battle.allies.find(a => a.id === rp.uid);
+        if (!ally) {
+          spawnRemoteAlly(rp);
+          ally = battle.allies.find(a => a.id === rp.uid);
+        }
+        if (ally) {
+          ally.targetX = rp.x ?? ally.x;
+          ally.targetZ = rp.z ?? ally.z;
+          ally.rot = rp.rot ?? ally.rot;
+          ally.hp = rp.hp ?? ally.hp;
+          ally.maxHp = rp.maxHp ?? ally.maxHp;
+          ally.downed = !!rp.downed;
+
+          // Remote Ping bubble
+          if (rp.ping && rp.pingTime && rp.pingTime > ally.lastPingTime) {
+            ally.lastPingTime = rp.pingTime;
+            sfx.play('ping');
+            spawnPingBubble(ally.x, 2.8, ally.z, `${ally.name}: ${rp.ping}`);
+          }
+
+          // Host collects damage deltas from remote players (zero Firestore conflicts!)
+          if (appState.isHost) {
+            const prevDmg = battle.trackedRemoteDmg[rp.uid] || 0;
+            const prevStg = battle.trackedRemoteStagger[rp.uid] || 0;
+            const dDmg = (rp.dmgDealt || 0) - prevDmg;
+            const dStg = (rp.staggerDealt || 0) - prevStg;
+            if (dDmg > 0) {
+              battle.trackedRemoteDmg[rp.uid] = rp.dmgDealt;
+              battle.trackedRemoteStagger[rp.uid] = rp.staggerDealt || 0;
+              damageBossAuthoritative(dDmg, Math.max(0, dStg), false, true);
+            }
+          }
+        }
+      });
+
+      // Non-host syncs Boss state from Host
+      if (!appState.isHost && data.boss && battle.boss) {
+        battle.boss.hp = data.boss.hp;
+        battle.boss.x += (data.boss.x - battle.boss.x) * 0.45;
+        battle.boss.z += (data.boss.z - battle.boss.z) * 0.45;
+        battle.boss.rot = data.boss.rot;
+        battle.boss.stagger = data.boss.stagger;
+        battle.boss.phase = data.boss.phase;
+        battle.boss.state = data.boss.state;
+        if (battle.boss.hp <= 0) {
+          endBattle(true);
+        }
+      }
+    }
+
+    /* =========================================================================
+       13. MAIN ANIMATION LOOP & PLAYER MOVEMENT
+    ========================================================================= */
+    let lastFrameTime = 0;
+
+    function animate(now = 0) {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(0.05, (now - lastFrameTime) / 1000 || 0.016);
+      lastFrameTime = now;
+
+      if (appState.mode === 'hub') {
+        // Hub 3D Showcase Camera & Rotating Hero
+        if (hubHeroMesh) {
+          hubHeroMesh.rotation.y = camState.hubYaw + Math.sin(now * 0.0008) * 0.15;
+          if (hubHeroMesh.userData.halo) hubHeroMesh.userData.halo.rotation.z += rawDt * 1.5;
+        }
+        if (hubPedestal) hubPedestal.rotation.y += rawDt * 0.12;
+        camera.position.set(0, 3.6, 8.2);
+        camera.lookAt(0, 1.35, 0);
+        renderer.render(scene, camera);
+        return;
+      }
+
+      if (battle.active) {
+        // Brief Hitstop for crisp impact feel
+        if (battle.hitstop > 0) {
+          battle.hitstop -= rawDt;
+          renderer.render(scene, camera);
+          return;
+        }
+
+        updatePlayer(rawDt);
+        updateBoss(rawDt);
+        updateAllies(rawDt);
+        updateTelegraphs(rawDt);
+        updateReviveSystem(rawDt);
+        updateVFX(rawDt);
+        syncMultiplayerLoop(now);
+        updateBattleHUD();
+
+        // Quarter-view Camera smoothly following Player (with subtle boss framing)
+        const p = battle.player;
+        const b = battle.boss;
+        const focusX = p.x * 0.78 + (b ? b.x * 0.22 : 0);
+        const focusZ = p.z * 0.78 + (b ? b.z * 0.22 : 0);
+        camState.targetX += (focusX - camState.targetX) * Math.min(1, rawDt * 7);
+        camState.targetZ += (focusZ - camState.targetZ) * Math.min(1, rawDt * 7);
+
+        let shakeX = 0, shakeY = 0;
+        if (camState.shake > 0) {
+          shakeX = (Math.random() - 0.5) * camState.shake * 1.4;
+          shakeY = (Math.random() - 0.5) * camState.shake * 1.4;
+          camState.shake = Math.max(0, camState.shake - rawDt * 1.8);
+        }
+
+        const horiz = Math.cos(camState.pitch) * camState.dist;
+        const vert = Math.sin(camState.pitch) * camState.dist;
+        camera.position.set(
+          camState.targetX + Math.sin(camState.yaw) * horiz + shakeX,
+          vert + shakeY,
+          camState.targetZ + Math.cos(camState.yaw) * horiz
+        );
+        camera.lookAt(camState.targetX, 0.8, camState.targetZ);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    function getInputVector() {
+      let ix = 0, iz = 0;
+      if (battle.joy.active) {
+        ix = battle.joy.dx;
+        iz = battle.joy.dz;
+      } else {
+        if (battle.keys['KeyW'] || battle.keys['ArrowUp']) iz -= 1;
+        if (battle.keys['KeyS'] || battle.keys['ArrowDown']) iz += 1;
+        if (battle.keys['KeyA'] || battle.keys['ArrowLeft']) ix -= 1;
+        if (battle.keys['KeyD'] || battle.keys['ArrowRight']) ix += 1;
+      }
+      const len = Math.hypot(ix, iz);
+      if (len < 0.05) return { x: 0, z: 0, len: 0 };
+      const nx = ix / Math.max(1, len);
+      const nz = iz / Math.max(1, len);
+
+      // Rotate input relative to camera yaw so movement always matches screen direction!
+      const cosY = Math.cos(camState.yaw);
+      const sinY = Math.sin(camState.yaw);
+      return {
+        x: nx * cosY + nz * sinY,
+        z: -nx * sinY + nz * cosY,
+        len: Math.min(1, len)
+      };
+    }
+
+    function updatePlayer(dt) {
+      const p = battle.player;
+      if (!p) return;
+
+      if (p.invuln > 0) p.invuln -= dt;
+      if (p.cdAttack > 0) p.cdAttack -= dt;
+      if (p.cdDodge > 0) p.cdDodge -= dt;
+      if (p.cdSkill1 > 0) p.cdSkill1 -= dt;
+      if (p.cdSkill2 > 0) p.cdSkill2 -= dt;
+      if (p.comboReset > 0) {
+        p.comboReset -= dt;
+        if (p.comboReset <= 0) p.comboStep = 0;
+      }
+
+      if (p.mesh.userData.halo) p.mesh.userData.halo.rotation.z += dt * 2.2;
+
+      if (p.downed) return;
+
+      if (p.dodgeTimer > 0) {
+        p.dodgeTimer -= dt;
+        p.x += p.dodgeDirX * 16.5 * dt;
+        p.z += p.dodgeDirZ * 16.5 * dt;
+      } else {
+        const move = getInputVector();
+        if (move.len > 0.05) {
+          const speed = 7.4;
+          p.x += move.x * speed * dt;
+          p.z += move.z * speed * dt;
+          p.rot = lerpAngle(p.rot, Math.atan2(move.x, move.z), dt * 14);
+          const walk = Math.sin(performance.now() * 0.018) * 0.6;
+          p.mesh.userData.leftLeg.rotation.x = walk;
+          p.mesh.userData.rightLeg.rotation.x = -walk;
+        } else {
+          p.mesh.userData.leftLeg.rotation.x = 0;
+          p.mesh.userData.rightLeg.rotation.x = 0;
+        }
+      }
+
+      clampToArena(p, 0.9);
+      p.mesh.position.set(p.x, 0, p.z);
+      p.mesh.rotation.y = p.rot;
+
+      // Weapon swing visual
+      if (p.swingAnim > 0) {
+        p.swingAnim -= dt;
+        p.mesh.userData.armPivot.rotation.x = -Math.sin((p.swingAnim / 0.25) * Math.PI) * 1.85;
+      } else {
+        p.mesh.userData.armPivot.rotation.x = 0;
+      }
+    }
+
+    function endBattle(victory) {
+      if (!battle.active) return;
+      battle.active = false;
+
+      const floorDef = battle.floorDef;
+      const elapsedSec = Math.max(1, Math.round((performance.now() - battle.startTime) / 1000));
+      const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+      const ss = String(elapsedSec % 60).padStart(2, '0');
+
+      const badge = document.getElementById('result-badge');
+      const title = document.getElementById('result-title');
+      const sub = document.getElementById('result-subtitle');
+      const rBox = document.getElementById('result-rewards-box');
+      const unlockNotice = document.getElementById('result-unlock-notice');
+      const btnNext = document.getElementById('btn-result-next');
+
+      sub.textContent = `전투 시간 ${mm}:${ss} · 내 누적 데미지 ${battle.player.dmgDealt.toLocaleString()}`;
+
+      if (victory) {
+        sfx.play('victory');
+        badge.textContent = 'FLOOR CLEARED';
+        badge.className = 'inline-block mx-auto px-3 py-1 rounded-full text-xs font-tech font-bold tracking-widest bg-emerald-500/25 border border-emerald-400 text-emerald-300';
+        title.textContent = `${floorDef.floor}층 [${floorDef.bossName}] 토벌 성공!`;
+
+        // Grant rewards
+        const matDrop = 1 + (Math.random() < 0.45 ? 1 : 0);
+        profile.gold += floorDef.rewardGold;
+        profile.stones += floorDef.rewardStones;
+        profile.materials[floorDef.dropMat] = (profile.materials[floorDef.dropMat] || 0) + matDrop;
+
+        let unlockedNew = false;
+        if (floorDef.floor === profile.unlockedFloor && profile.unlockedFloor < 5) {
+          profile.unlockedFloor += 1;
+          unlockedNew = true;
+        }
+        saveProfileToCloud();
+
+        const matInfo = MATERIALS[floorDef.dropMat];
+        rBox.innerHTML = `
+          <span class="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300">● +${floorDef.rewardGold} 콜</span>
+          <span class="px-3 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200">◆ 강화석 +${floorDef.rewardStones}</span>
+          <span class="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-200">${matInfo.icon} ${matInfo.name} x${matDrop}</span>
+        `;
+
+        if (unlockedNew) {
+          unlockNotice.classList.remove('hidden');
+          unlockNotice.textContent = `✨ ${profile.unlockedFloor}층 [${FLOORS[profile.unlockedFloor - 1].name}]이 개방되었습니다!`;
+        } else {
+          unlockNotice.classList.add('hidden');
+        }
+
+        if (floorDef.floor < 5) {
+          btnNext.classList.remove('hidden');
+          btnNext.textContent = `⚔️ ${floorDef.floor + 1}층 도전`;
+        } else {
+          btnNext.classList.add('hidden');
+        }
+      } else {
+        sfx.play('defeat');
+        badge.textContent = 'PARTY WIPED';
+        badge.className = 'inline-block mx-auto px-3 py-1 rounded-full text-xs font-tech font-bold tracking-widest bg-rose-500/25 border border-rose-400 text-rose-300';
+        title.textContent = `${floorDef.floor}층 공략 실패...`;
+        // Consolation reward so player can enhance in Forge
+        const consGold = Math.round(floorDef.rewardGold * 0.25);
+        profile.gold += consGold;
+        profile.stones += 1;
+        saveProfileToCloud();
+
+        rBox.innerHTML = `
+          <span class="text-slate-300 w-full text-[11px] mb-1">대장간에서 장비를 강화하고 다시 도전하세요!</span>
+          <span class="px-3 py-1 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-300">● +${consGold} 콜</span>
+          <span class="px-3 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-200">◆ 강화석 +1</span>
+        `;
+        unlockNotice.classList.add('hidden');
+        btnNext.classList.add('hidden');
+      }
+
+      document.getElementById('modal-result').classList.remove('hidden');
+    }
+
+    /* =========================================================================
+       14. HUD & UI RENDERERS (SAO MULTI-BAR, PARTY, TOWER, FORGE, MULTI)
+    ========================================================================= */
+    function updateBattleHUD() {
+      const p = battle.player;
+      const b = battle.boss;
+      if (!p || !b) return;
+
+      // Self HP Bar (SAO Green -> Yellow -> Red)
+      const hpPct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
+      const myBar = document.getElementById('hud-my-hp-bar');
+      myBar.style.width = `${hpPct}%`;
+      myBar.className = `h-full transition-all duration-150 ${hpPct > 50 ? 'bg-emerald-400' : (hpPct > 25 ? 'bg-amber-400' : 'bg-rose-500')}`;
+      document.getElementById('hud-my-hp-text').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
+
+      // Party Member Bars
+      const partyEl = document.getElementById('hud-party-list');
+      partyEl.innerHTML = battle.allies.map(a => {
+        const pct = Math.max(0, Math.min(100, (a.hp / a.maxHp) * 100));
+        const barCol = a.downed ? 'bg-rose-600' : (pct > 50 ? 'bg-emerald-400' : (pct > 25 ? 'bg-amber-400' : 'bg-rose-500'));
+        return `
+          <div class="sao-hud-card rounded-md px-2 py-1 ${a.downed ? 'border-l-rose-500 bg-rose-950/60' : ''}">
+            <div class="flex justify-between items-center text-[10px] font-bold">
+              <span class="truncate max-w-[90px] ${a.downed ? 'text-rose-300' : 'text-sky-100'}">${a.name}</span>
+              <span class="${a.downed ? 'text-rose-300 animate-pulse' : 'text-slate-300'}">${a.downed ? '💀다운' : Math.round(pct) + '%'}</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-900 rounded-sm overflow-hidden mt-0.5">
+              <div class="h-full ${barCol}" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // SAO Multi-Bar Boss HP Calculation
+      const totalBars = battle.floorDef.bars;
+      const barColors = ['bg-rose-500', 'bg-orange-500', 'bg-amber-400', 'bg-emerald-400', 'bg-sky-400'];
+      const ratio = Math.max(0, b.hp / b.maxHp);
+      const exactBars = ratio * totalBars;
+      const currentBarIdx = Math.min(totalBars - 1, Math.floor(Math.max(0, exactBars - 0.0001)));
+      const barFillPct = b.hp <= 0 ? 0 : ((exactBars - currentBarIdx) * 100);
+
+      const topBar = document.getElementById('hud-boss-hp-top');
+      const underBar = document.getElementById('hud-boss-hp-under');
+      topBar.className = `absolute inset-y-0 left-0 transition-all duration-100 ${barColors[currentBarIdx % barColors.length]}`;
+      topBar.style.width = `${Math.max(0, Math.min(100, barFillPct))}%`;
+
+      if (currentBarIdx > 0) {
+        underBar.className = `absolute inset-y-0 left-0 ${barColors[(currentBarIdx - 1) % barColors.length]}`;
+        underBar.style.width = '100%';
+      } else {
+        underBar.style.width = '0%';
+      }
+
+      document.getElementById('hud-boss-bars').textContent = `x${b.hp > 0 ? currentBarIdx + 1 : 0}`;
+      document.getElementById('hud-boss-hp-pct').textContent = `${Math.ceil(ratio * 100)}%`;
+
+      // Boss Stagger Gauge
+      const stgPct = b.state === 'groggy' ? 0 : Math.max(0, Math.min(100, (b.stagger / b.maxStagger) * 100));
+      document.getElementById('hud-boss-stagger').style.width = `${stgPct}%`;
+
+      // Skill Cooldown Overlays
+      updateCooldownBadge('cd-dodge', p.cdDodge);
+      updateCooldownBadge('cd-skill1', p.cdSkill1);
+      updateCooldownBadge('cd-skill2', p.cdSkill2);
+    }
+
+    function updateCooldownBadge(id, cd) {
+      const el = document.getElementById(id);
+      if (cd > 0.05) {
+        el.classList.remove('hidden');
+        el.textContent = cd.toFixed(1);
+      } else {
+        el.classList.add('hidden');
+      }
+    }
+
+    function refreshHubUI() {
+      const stats = getPlayerStats();
+      const w = getCurrentWeapon();
+      document.getElementById('hub-nickname').textContent = profile.nickname;
+      document.getElementById('hub-floor-badge').textContent = `최고 ${profile.unlockedFloor}층`;
+      document.getElementById('hub-cp').textContent = `전투력 ${stats.cp}`;
+      document.getElementById('res-gold').textContent = profile.gold.toLocaleString();
+      document.getElementById('res-stones').textContent = profile.stones.toLocaleString();
+      document.getElementById('hub-weapon-label').textContent = `${w.name} +${profile.weaponEnhance}`;
+      document.getElementById('hub-armor-label').textContent = `기사의 경갑 +${profile.armorEnhance}`;
+      document.getElementById('btn-quick-label').textContent = `${profile.unlockedFloor}층 출격`;
+
+      const aiCheck = document.getElementById('toggle-ai-hub');
+      aiCheck.checked = appState.useAI;
+      document.getElementById('toggle-ai-knob').style.transform = appState.useAI ? 'translateX(20px)' : 'translateX(0)';
+    }
+
+    // Tower Select Modal (1~5F Playable + 6~100F Locked Milestones)
+    function renderTowerModal() {
+      document.getElementById('tower-progress-text').textContent = `현재 개방 층수: ${profile.unlockedFloor} / 100층 (1~5층 협동 보스 오픈)`;
+      document.getElementById('tower-pct').textContent = `${profile.unlockedFloor}%`;
+      document.getElementById('tower-bar').style.width = `${profile.unlockedFloor}%`;
+
+      const list = document.getElementById('tower-floor-list');
+      const stats = getPlayerStats();
+      let html = '';
+
+      FLOORS.forEach(f => {
+        const unlocked = f.floor <= profile.unlockedFloor;
+        const mat = MATERIALS[f.dropMat];
+        html += `
+          <div class="rounded-xl p-3 border ${unlocked ? 'bg-slate-900/75 border-sky-400/45' : 'bg-slate-950/70 border-slate-700/60 opacity-70'} flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md font-tech font-bold text-xs ${unlocked ? 'bg-sky-500 text-slate-950' : 'bg-slate-700 text-slate-300'}">${f.floor}F</span>
+                <div>
+                  <div class="font-black text-sm text-white">${f.name} · <span class="text-rose-300">${f.bossName}</span></div>
+                  <div class="text-[11px] text-amber-300/90 font-bold">기믹: ${f.gimmickTitle}</div>
+                </div>
+              </div>
+              ${unlocked
+                ? `<button data-start-floor="${f.floor}" class="sao-btn sao-btn-gold rounded-xl px-3.5 py-2 text-xs font-black text-white shrink-0">출격</button>`
+                : `<span class="text-xs font-bold text-slate-400 shrink-0">🔒 잠금</span>`
+              }
+            </div>
+            <div class="text-[11px] text-slate-300 leading-relaxed">${f.gimmickDesc}</div>
+            <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] pt-1 border-t border-slate-700/50">
+              <span class="${stats.cp >= f.recommendedCP ? 'text-emerald-300' : 'text-amber-300'} font-bold">권장 전투력 ${f.recommendedCP}</span>
+              <span class="text-slate-300">보상: ●${f.rewardGold} · ◆${f.rewardStones} · ${mat.icon}${mat.name}</span>
+            </div>
+          </div>
+        `;
+      });
+
+      // 6F ~ 100F Future Update Locked Blocks
+      const lockedTiers = [
+        { range: '6층 ~ 25층', title: '아인크라드 하층부 (업데이트 예정)', boss: '글림 아이즈 / 미궁 수호자' },
+        { range: '26층 ~ 50층', title: '중층부 거대 요새 (업데이트 예정)', boss: '스컬 리퍼 / 강철의 군주' },
+        { range: '51층 ~ 75층', title: '상층부 천공 회랑 (업데이트 예정)', boss: '더 페이탈 사이드' },
+        { range: '76층 ~ 100층', title: '최상층 홍옥궁 (업데이트 예정)', boss: '아인크라드의 지배자' }
+      ];
+      lockedTiers.forEach(lt => {
+        html += `
+          <div class="rounded-xl p-3 bg-slate-950/60 border border-slate-800 flex items-center justify-between opacity-60">
+            <div>
+              <div class="text-xs font-tech font-bold text-slate-400">${lt.range}</div>
+              <div class="text-xs font-bold text-slate-300">${lt.title}</div>
+              <div class="text-[10px] text-slate-500">예정 보스: ${lt.boss}</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-400">🔒 업데이트 예정</span>
+          </div>
+        `;
+      });
+
+      list.innerHTML = html;
+      list.querySelectorAll('[data-start-floor]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const fl = Number(btn.getAttribute('data-start-floor'));
+          closeAllModals();
+          startBattle(fl, { multiplayer: false, useAI: appState.useAI });
+        });
+      });
+    }
+
+    // Forge Modal (Enhance +0~+10 with Pity & Weapon Crafting)
+    function renderForgeModal() {
+      document.getElementById('forge-gold').textContent = profile.gold.toLocaleString();
+      document.getElementById('forge-stones').textContent = profile.stones.toLocaleString();
+
+      const w = getCurrentWeapon();
+      const stats = getPlayerStats();
+
+      // Enhance View
+      const renderEnhCard = (type, title, subtitle, level, pity, statLabel, curVal, nextVal) => {
+        const isMax = level >= 10;
+        const baseRate = isMax ? 0 : ENHANCE_RATES[level];
+        const finalRate = isMax ? 0 : Math.min(100, baseRate + pity);
+        const goldCost = 120 + level * 140;
+        const stoneCost = 1 + Math.floor(level / 2);
+
+        return `
+          <div id="forge-card-${type}" class="rounded-xl p-3.5 bg-slate-900/80 border border-sky-400/35 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-black text-sm text-white">${title} <span class="text-amber-300">+${level}</span></div>
+                <div class="text-[11px] text-sky-200/80">${subtitle}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-xs font-bold text-emerald-300">${statLabel} ${curVal}${isMax ? ' (MAX)' : ` → ${nextVal}`}</div>
+                ${level >= 3 && !isMax ? `<div class="text-[10px] text-amber-300">파괴 없음 · 실패 시 천장 +20%</div>` : `<div class="text-[10px] text-cyan-300">+3까지 100% 확정 강화!</div>`}
+              </div>
+            </div>
+
+            ${!isMax ? `
+              <div class="flex items-center justify-between text-[11px] bg-slate-950/60 rounded-lg px-2.5 py-1.5">
+                <span class="text-slate-300">성공 확률: <strong class="text-white">${finalRate}%</strong> ${pity > 0 ? `<span class="text-amber-300">(보정 +${pity}%)</span>` : ''}</span>
+                <span class="text-slate-300">비용: <span class="text-amber-300">●${goldCost}</span> · <span class="text-cyan-300">◆${stoneCost}</span></span>
+              </div>
+              <button data-enhance="${type}" class="sao-btn sao-btn-gold rounded-xl py-2.5 text-xs font-black text-white w-full">
+                ⚒️ ${type === 'weapon' ? '무기' : '방어구'} +${level + 1} 강화 시도
+              </button>
+            ` : `
+              <div class="text-center text-xs font-black text-amber-300 py-2 bg-amber-500/10 rounded-xl border border-amber-400/40">✨ 최고 강화 단계 (+10) 달성!</div>
+            `}
+          </div>
+        `;
+      };
+
+      const nextAtk = Math.round(w.atk * (1 + (profile.weaponEnhance + 1) * 0.16) + (profile.weaponEnhance + 1) * 4);
+      const nextHp = Math.round(480 + (profile.armorEnhance + 1) * 85);
+
+      const enhView = document.getElementById('forge-enhance-view');
+      enhView.innerHTML =
+        renderEnhCard('weapon', w.name, '강화 +4/+7/+10 마다 3D 검 발광 오라 진화!', profile.weaponEnhance, profile.weaponPity, '공격력', stats.atk, nextAtk) +
+        renderEnhCard('armor', '기사의 경갑', '최대 체력 및 방어력 영구 상승', profile.armorEnhance, profile.armorPity, '최대HP', stats.maxHp, nextHp);
+
+      enhView.querySelectorAll('[data-enhance]').forEach(btn => {
+        btn.addEventListener('click', () => performEnhance(btn.getAttribute('data-enhance')));
+      });
+
+      // Craft View
+      const craftView = document.getElementById('forge-craft-view');
+      craftView.innerHTML = WEAPONS.map(item => {
+        const owned = profile.ownedWeapons.includes(item.id);
+        const equipped = profile.weaponId === item.id;
+        const matInfo = item.matKey ? MATERIALS[item.matKey] : null;
+        const haveMat = item.matKey ? (profile.materials[item.matKey] || 0) : 0;
+        const canCraft = !owned && profile.gold >= item.goldCost && (!item.matKey || haveMat >= item.matCount);
+
+        return `
+          <div class="rounded-xl p-3 bg-slate-900/80 border ${equipped ? 'border-amber-400' : 'border-slate-700'} flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-lg flex items-center justify-center border border-white/30 shrink-0" style="background: radial-gradient(circle, ${item.hex}, #0f172a)">⚔️</div>
+              <div class="min-w-0">
+                <div class="font-black text-xs sm:text-sm text-white flex items-center gap-1.5">
+                  <span>${item.name}</span>
+                  <span class="text-[10px] text-amber-300">기본공 ${item.atk}</span>
+                </div>
+                <div class="text-[10px] text-slate-300 truncate">${item.desc}</div>
+                ${!owned && matInfo ? `
+                  <div class="text-[10px] mt-0.5 ${haveMat >= item.matCount ? 'text-emerald-300' : 'text-rose-300'}">
+                    재료: ${matInfo.icon} ${matInfo.name} (${haveMat}/${item.matCount}) · ●${item.goldCost} 콜
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+            <div class="shrink-0">
+              ${equipped
+                ? `<span class="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-[11px] font-black text-amber-300">장착중</span>`
+                : owned
+                  ? `<button data-equip="${item.id}" class="sao-btn rounded-xl px-3 py-1.5 text-xs font-bold text-white">장착</button>`
+                  : `<button data-craft="${item.id}" class="${canCraft ? 'sao-btn sao-btn-emerald' : 'bg-slate-800 text-slate-500 border border-slate-700'} rounded-xl px-3 py-1.5 text-xs font-black">제작</button>`
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      craftView.querySelectorAll('[data-equip]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          profile.weaponId = btn.getAttribute('data-equip');
+          sfx.play('forgeOk');
+          rebuildHubHero();
+          saveProfileToCloud();
+          renderForgeModal();
+          refreshHubUI();
+          showToast(`${getCurrentWeapon().name}을(를) 장착했습니다! 3D 무기에 즉시 반영됩니다.`, 'sky');
+        });
+      });
+
+      craftView.querySelectorAll('[data-craft]').forEach(btn => {
+        btn.addEventListener('click', () => craftWeapon(btn.getAttribute('data-craft')));
+      });
+    }
+
+    function performEnhance(type) {
+      sfx.unlock();
+      const isWeapon = type === 'weapon';
+      const level = isWeapon ? profile.weaponEnhance : profile.armorEnhance;
+      const pity = isWeapon ? profile.weaponPity : profile.armorPity;
+      if (level >= 10) return;
+
+      const goldCost = 120 + level * 140;
+      const stoneCost = 1 + Math.floor(level / 2);
+      if (profile.gold < goldCost || profile.stones < stoneCost) {
+        showToast('골드 또는 강화석이 부족합니다! 보스를 처치해 파밍하세요.', 'rose');
+        return;
+      }
+
+      profile.gold -= goldCost;
+      profile.stones -= stoneCost;
+
+      const rate = Math.min(100, ENHANCE_RATES[level] + pity);
+      const success = (Math.random() * 100) < rate;
+
+      if (success) {
+        if (isWeapon) {
+          profile.weaponEnhance += 1;
+          profile.weaponPity = 0;
+          rebuildHubHero();
+        } else {
+          profile.armorEnhance += 1;
+          profile.armorPity = 0;
+        }
+        sfx.play('forgeOk');
+        showToast(`✨ 강화 성공! +${level + 1} 달성!`, 'emerald');
+      } else {
+        if (isWeapon) profile.weaponPity = Math.min(100, profile.weaponPity + 20);
+        else profile.armorPity = Math.min(100, profile.armorPity + 20);
+        sfx.play('forgeFail');
+        showToast(`강화 실패... (파괴 없음 · 성공 보정치 +20% 누적!)`, 'amber');
+      }
+
+      saveProfileToCloud();
+      renderForgeModal();
+      refreshHubUI();
+
+      const card = document.getElementById(`forge-card-${type}`);
+      if (card && success) {
+        card.classList.remove('forge-flash');
+        void card.offsetWidth;
+        card.classList.add('forge-flash');
+      }
+    }
+
+    function craftWeapon(weaponId) {
+      sfx.unlock();
+      const item = WEAPONS.find(w => w.id === weaponId);
+      if (!item || profile.ownedWeapons.includes(weaponId)) return;
+
+      const haveMat = item.matKey ? (profile.materials[item.matKey] || 0) : 99;
+      if (profile.gold < item.goldCost || (item.matKey && haveMat < item.matCount)) {
+        showToast('제작 재료 또는 골드가 부족합니다!', 'rose');
+        return;
+      }
+
+      profile.gold -= item.goldCost;
+      if (item.matKey) profile.materials[item.matKey] -= item.matCount;
+      profile.ownedWeapons.push(item.id);
+      profile.weaponId = item.id; // Auto-equip newly crafted sword!
+
+      sfx.play('victory');
+      rebuildHubHero();
+      saveProfileToCloud();
+      renderForgeModal();
+      refreshHubUI();
+      showToast(`⚔️ [${item.name}] 제작 및 장착 완료!`, 'emerald');
+    }
+
+    function renderMultiRoomUI(data) {
+      document.getElementById('multi-entry-view').classList.add('hidden');
+      document.getElementById('multi-room-view').classList.remove('hidden');
+      document.getElementById('room-code-display').textContent = data.code;
+
+      const floorSel = document.getElementById('room-floor-select');
+      floorSel.innerHTML = FLOORS.map(f => `<option value="${f.floor}" ${f.floor === data.floor ? 'selected' : ''}>${f.floor}층 - ${f.bossName}</option>`).join('');
+      floorSel.disabled = !appState.isHost;
+
+      const aiToggle = document.getElementById('room-ai-toggle');
+      aiToggle.checked = !!data.useAI;
+      aiToggle.disabled = !appState.isHost;
+
+      const players = Object.values(data.players || {});
+      document.getElementById('room-player-count').textContent = players.length;
+      document.getElementById('room-player-list').innerHTML = players.map(p => {
+        const w = WEAPONS.find(x => x.id === p.weaponId) || WEAPONS[0];
+        const isHostTag = p.uid === data.hostId ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 font-bold">방장</span>' : '';
+        return `
+          <div class="bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-white">${p.name}</span>
+              ${isHostTag}
+            </div>
+            <span class="text-sky-300 text-[11px] font-bold">${w.name} +${p.weaponEnhance || 0}</span>
+          </div>
+        `;
+      }).join('');
+
+      const startBtn = document.getElementById('btn-start-room-raid');
+      if (appState.isHost) {
+        startBtn.disabled = false;
+        startBtn.textContent = '⚔️ 레이드 출격!';
+        startBtn.classList.remove('opacity-60');
+      } else {
+        startBtn.disabled = true;
+        startBtn.textContent = '방장의 출격 대기 중...';
+        startBtn.classList.add('opacity-60');
+      }
+    }
+
+    /* =========================================================================
+       15. FLOATING TEXT, PING BUBBLES, TOASTS & MATH HELPERS
+    ========================================================================= */
+    function projectToScreen(x, y, z) {
+      const vec = new THREE.Vector3(x, y, z);
+      vec.project(camera);
+      return {
+        x: (vec.x * 0.5 + 0.5) * window.innerWidth,
+        y: (-vec.y * 0.5 + 0.5) * window.innerHeight,
+        visible: vec.z < 1
+      };
+    }
+
+    function spawnFloatingText(x, y, z, text, color = '#ffffff', size = 16) {
+      const pos = projectToScreen(x, y, z);
+      if (!pos.visible) return;
+      const el = document.createElement('div');
+      el.className = 'float-dmg';
+      el.style.left = `${pos.x}px`;
+      el.style.top = `${pos.y}px`;
+      el.style.color = color;
+      el.style.fontSize = `${size}px`;
+      el.textContent = text;
+      document.getElementById('floating-layer').appendChild(el);
+      setTimeout(() => el.remove(), 850);
+    }
+
+    function spawnPingBubble(x, y, z, text) {
+      const pos = projectToScreen(x, y, z);
+      if (!pos.visible) return;
+      const el = document.createElement('div');
+      el.className = 'ping-bubble';
+      el.style.left = `${pos.x}px`;
+      el.style.top = `${pos.y}px`;
+      el.textContent = text;
+      document.getElementById('floating-layer').appendChild(el);
+      setTimeout(() => el.remove(), 2200);
+    }
+
+    let bannerTimeout = null;
+    function showGimmickBanner(text, sec = 3.0) {
+      const el = document.getElementById('boss-gimmick-banner');
+      el.textContent = text;
+      el.classList.remove('hidden');
+      if (bannerTimeout) clearTimeout(bannerTimeout);
+      bannerTimeout = setTimeout(() => el.classList.add('hidden'), sec * 1000);
+    }
+
+    function showToast(msg, tone = 'sky') {
+      const colors = {
+        sky: 'border-sky-400/70 text-sky-100',
+        emerald: 'border-emerald-400/70 text-emerald-100',
+        amber: 'border-amber-400/70 text-amber-100',
+        rose: 'border-rose-400/70 text-rose-100'
+      };
+      const el = document.createElement('div');
+      el.className = `sao-panel rounded-xl px-4 py-2 text-xs font-bold text-center shadow-xl ${colors[tone] || colors.sky}`;
+      el.textContent = msg;
+      const container = document.getElementById('toast-container');
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 2400);
+    }
+
+    function copyTextSafe(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function clampToArena(ent, margin = 1.0) {
+      const r = Math.hypot(ent.x, ent.z);
+      const maxR = ARENA_RADIUS - margin;
+      if (r > maxR) {
+        ent.x = (ent.x / r) * maxR;
+        ent.z = (ent.z / r) * maxR;
+      }
+    }
+
+    function normalizeAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    function lerpAngle(a, b, t) {
+      return a + normalizeAngle(b - a) * Math.min(1, t);
+    }
+
+    function pointToSegmentDist(px, pz, ax, az, bx, bz) {
+      const vx = bx - ax, vz = bz - az;
+      const wx = px - ax, wz = pz - az;
+      const c1 = vx * wx + vz * wz;
+      if (c1 <= 0) return Math.hypot(px - ax, pz - az);
+      const c2 = vx * vx + vz * vz;
+      if (c2 <= c1) return Math.hypot(px - bx, pz - bz);
+      const t = c1 / c2;
+      return Math.hypot(px - (ax + t * vx), pz - (az + t * vz));
+    }
+
+    function closeAllModals() {
+      ['modal-tower', 'modal-forge', 'modal-multi', 'modal-nickname', 'modal-result'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    /* =========================================================================
+       16. INPUT BINDINGS (VIRTUAL JOYSTICK, TOUCH BUTTONS, KEYBOARD)
+    ========================================================================= */
+    function bindControls() {
+      // Virtual Joystick (Touch + Mouse)
+      const zone = document.getElementById('joystick-zone');
+      const knob = document.getElementById('joystick-knob');
+      let joyTouchId = null;
+
+      const updateJoy = (clientX, clientY) => {
+        const rect = zone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.36;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        battle.joy.active = true;
+        battle.joy.dx = dx / maxR;
+        battle.joy.dz = dy / maxR;
+      };
+
+      const resetJoy = () => {
+        joyTouchId = null;
+        battle.joy.active = false;
+        battle.joy.dx = 0;
+        battle.joy.dz = 0;
+        knob.style.transform = 'translate(-50%, -50%)';
+      };
+
+      zone.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        sfx.unlock();
+        const t = e.changedTouches[0];
+        joyTouchId = t.identifier;
+        updateJoy(t.clientX, t.clientY);
+      }, { passive: false });
+
+      zone.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === joyTouchId) updateJoy(t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      zone.addEventListener('touchend', (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === joyTouchId) resetJoy();
+        }
+      });
+      zone.addEventListener('touchcancel', resetJoy);
+
+      let mouseJoy = false;
+      zone.addEventListener('mousedown', (e) => { mouseJoy = true; sfx.unlock(); updateJoy(e.clientX, e.clientY); });
+      window.addEventListener('mousemove', (e) => { if (mouseJoy) updateJoy(e.clientX, e.clientY); });
+      window.addEventListener('mouseup', () => { if (mouseJoy) { mouseJoy = false; resetJoy(); } });
+
+      // Action Buttons (Instant touchstart + click support)
+      const bindAction = (id, fn) => {
+        const el = document.getElementById(id);
+        const handler = (e) => {
+          e.preventDefault();
+          sfx.unlock();
+          fn();
+        };
+        el.addEventListener('touchstart', handler, { passive: false });
+        el.addEventListener('mousedown', handler);
+      };
+
+      bindAction('btn-attack', triggerPlayerAttack);
+      bindAction('btn-dodge', triggerPlayerDodge);
+      bindAction('btn-skill1', triggerPlayerSkill1);
+      bindAction('btn-skill2', triggerPlayerSkill2);
+      bindAction('btn-revive', () => {
+        // Pressing Revive gives a helpful quick boost while near downed ally
+        const allDown = battle.allies.find(a => a.downed && Math.hypot(a.x - battle.player.x, a.z - battle.player.z) <= 3.0);
+        if (allDown) {
+          allDown.reviveProgress = Math.min(1, allDown.reviveProgress + 0.18);
+          if (allDown.reviveProgress >= 1) completeRevive(allDown);
+        }
+      });
+
+      // PC Keyboard Support
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+        battle.keys[e.code] = true;
+        if (!battle.active) return;
+        if (e.code === 'Space' || e.code === 'KeyJ') { e.preventDefault(); triggerPlayerAttack(); }
+        else if (e.code === 'ShiftLeft' || e.code === 'KeyK') { e.preventDefault(); triggerPlayerDodge(); }
+        else if (e.code === 'KeyQ' || e.code === 'KeyU' || e.code === 'Digit1') triggerPlayerSkill1();
+        else if (e.code === 'KeyE' || e.code === 'KeyI' || e.code === 'Digit2') triggerPlayerSkill2();
+      });
+      window.addEventListener('keyup', (e) => { battle.keys[e.code] = false; });
+
+      // Quick Ping Buttons
+      document.querySelectorAll('.ping-btn').forEach(btn => {
+        btn.addEventListener('click', () => sendQuickPing(btn.getAttribute('data-ping')));
+      });
+
+      // Sound Toggle
+      const toggleSound = () => {
+        appState.soundEnabled = !appState.soundEnabled;
+        const icon = appState.soundEnabled ? '🔊' : '🔇';
+        document.getElementById('sound-icon').textContent = icon;
+        document.getElementById('btn-battle-sound').textContent = icon;
+      };
+      document.getElementById('btn-sound-toggle').addEventListener('click', toggleSound);
+      document.getElementById('btn-battle-sound').addEventListener('click', toggleSound);
+
+      // Camera Reset & Retreat
+      document.getElementById('btn-cam-reset').addEventListener('click', () => {
+        camState.yaw = 0; camState.pitch = 0.8;
+        showToast('카메라 시점이 초기화되었습니다.', 'sky');
+      });
+      document.getElementById('btn-retreat').addEventListener('click', () => {
+        if (battle.multiplayer) leaveMultiRoom(true);
+        returnToHub();
+        showToast('거점으로 귀환했습니다.', 'sky');
+      });
+
+      // Hub Buttons
+      document.getElementById('toggle-ai-hub').addEventListener('change', (e) => {
+        appState.useAI = e.target.checked;
+        refreshHubUI();
+      });
+      document.getElementById('btn-quick-start').addEventListener('click', () => {
+        startBattle(profile.unlockedFloor, { multiplayer: false, useAI: appState.useAI });
+      });
+      document.getElementById('btn-open-tower').addEventListener('click', () => {
+        renderTowerModal();
+        document.getElementById('modal-tower').classList.remove('hidden');
+      });
+      document.getElementById('btn-unlock-demo').addEventListener('click', () => {
+        profile.unlockedFloor = 5;
+        saveProfileToCloud();
+        renderTowerModal();
+        refreshHubUI();
+        showToast('🔓 1~5층 보스 레이드가 모두 해금되었습니다!', 'emerald');
+      });
+
+      // Forge Modal & Tabs
+      document.getElementById('btn-open-forge').addEventListener('click', () => {
+        renderForgeModal();
+        document.getElementById('modal-forge').classList.remove('hidden');
+      });
+      document.getElementById('tab-enhance').addEventListener('click', () => {
+        document.getElementById('forge-enhance-view').classList.remove('hidden');
+        document.getElementById('forge-craft-view').classList.add('hidden');
+        document.getElementById('tab-enhance').className = 'py-2 rounded-xl text-xs font-black bg-sky-600 text-white';
+        document.getElementById('tab-craft').className = 'py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-300';
+      });
+      document.getElementById('tab-craft').addEventListener('click', () => {
+        document.getElementById('forge-enhance-view').classList.add('hidden');
+        document.getElementById('forge-craft-view').classList.remove('hidden');
+        document.getElementById('tab-craft').className = 'py-2 rounded-xl text-xs font-black bg-sky-600 text-white';
+        document.getElementById('tab-enhance').className = 'py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-300';
+      });
+
+      // Multiplayer Modal
+      document.getElementById('btn-open-multi').addEventListener('click', () => {
+        const sel = document.getElementById('multi-create-floor');
+        sel.innerHTML = FLOORS.map(f => `<option value="${f.floor}" ${f.floor === profile.unlockedFloor ? 'selected' : ''}>${f.floor}층 [${f.name}] ${f.bossName}</option>`).join('');
+        document.getElementById('modal-multi').classList.remove('hidden');
+      });
+      document.getElementById('btn-create-room').addEventListener('click', createMultiRoom);
+      document.getElementById('btn-join-room').addEventListener('click', () => {
+        joinMultiRoom(document.getElementById('input-room-code').value);
+      });
+      document.getElementById('btn-leave-room').addEventListener('click', () => leaveMultiRoom(true));
+      document.getElementById('btn-copy-uid').addEventListener('click', () => {
+        copyTextSafe(appState.userId);
+        showToast('플레이어 ID가 복사되었습니다.', 'sky');
+      });
+      document.getElementById('btn-copy-room').addEventListener('click', () => {
+        if (appState.roomCode) {
+          copyTextSafe(appState.roomCode);
+          showToast(`방 코드 [${appState.roomCode}] 복사 완료!`, 'emerald');
+        }
+      });
+      document.getElementById('room-floor-select').addEventListener('change', (e) => {
+        if (appState.isHost && appState.roomCode && db) {
+          updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', appState.roomCode), {
+            floor: Number(e.target.value)
+          }).catch(() => {});
+        }
+      });
+      document.getElementById('room-ai-toggle').addEventListener('change', (e) => {
+        if (appState.isHost && appState.roomCode && db) {
+          updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', appState.roomCode), {
+            useAI: e.target.checked
+          }).catch(() => {});
+        }
+      });
+      document.getElementById('btn-start-room-raid').addEventListener('click', () => {
+        if (!appState.isHost || !appState.roomCode || !db) return;
+        const fl = Number(document.getElementById('room-floor-select').value) || 1;
+        const ai = document.getElementById('room-ai-toggle').checked;
+        updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', appState.roomCode), {
+          status: 'fighting',
+          floor: fl,
+          useAI: ai
+        }).catch(() => {});
+      });
+
+      // Nickname Modal
+      document.getElementById('btn-edit-name').addEventListener('click', () => {
+        document.getElementById('input-nickname').value = profile.nickname;
+        document.getElementById('modal-nickname').classList.remove('hidden');
+      });
+      document.getElementById('btn-save-nickname').addEventListener('click', () => {
+        const val = document.getElementById('input-nickname').value.trim();
+        if (val) {
+          profile.nickname = val;
+          saveProfileToCloud();
+          refreshHubUI();
+          showToast(`닉네임이 [${val}](으)로 변경되었습니다.`, 'sky');
+        }
+        document.getElementById('modal-nickname').classList.add('hidden');
+      });
+
+      // Result Modal Actions
+      document.getElementById('btn-result-hub').addEventListener('click', () => {
+        if (battle.multiplayer) leaveMultiRoom(true);
+        returnToHub();
+      });
+      document.getElementById('btn-result-forge').addEventListener('click', () => {
+        if (battle.multiplayer) leaveMultiRoom(true);
+        returnToHub();
+        renderForgeModal();
+        document.getElementById('modal-forge').classList.remove('hidden');
+      });
+      document.getElementById('btn-result-retry').addEventListener('click', () => {
+        document.getElementById('modal-result').classList.add('hidden');
+        startBattle(battle.floorDef.floor, { multiplayer: battle.multiplayer, useAI: appState.useAI });
+      });
+      document.getElementById('btn-result-next').addEventListener('click', () => {
+        const nextFl = Math.min(5, battle.floorDef.floor + 1);
+        document.getElementById('modal-result').classList.add('hidden');
+        startBattle(nextFl, { multiplayer: battle.multiplayer, useAI: appState.useAI });
+      });
+
+      // Generic Close Buttons
+      document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById(btn.getAttribute('data-close')).classList.add('hidden');
+        });
+      });
+    }
+
+    /* =========================================================================
+       17. BOOTSTRAP ON WINDOW LOAD
+    ========================================================================= */
+    window.onload = function () {
+      initThree();
+      bindControls();
+      refreshHubUI();
+      initFirebase();
+      animate();
+    };
+  </script>
+</body>
+</html>
+```
