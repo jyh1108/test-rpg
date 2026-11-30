@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AINCRAD RAID // 1-100F Co-op 3D Action RPG</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- SAO HUD Overlay -->
+  <div id="ui-layer">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="player-status-box">
+        <div class="status-header">
+          <span id="hud-class-badge" class="class-badge">SWORD</span>
+          <span id="hud-player-name" class="player-name">KIRITO_01</span>
+          <span id="hud-floor-tag" class="floor-tag">TOWN // 1F</span>
+        </div>
+        <div class="hp-bar-wrap">
+          <div id="hud-hp-fill" class="hp-bar-fill"></div>
+          <span id="hud-hp-text" class="hp-text">1000 / 1000</span>
+        </div>
+        <div class="party-mini-list" id="party-mini-list"></div>
+      </div>
+
+      <div class="currency-box">
+        <div class="curr-item"><span>COL</span><strong id="hud-col">1,200</strong></div>
+        <div class="curr-item"><span>STONE</span><strong id="hud-stone">8</strong></div>
+        <div class="curr-item"><span>CORE</span><strong id="hud-core">2</strong></div>
+        <button id="btn-open-menu" class="icon-btn" title="메뉴/파티">☰</button>
+      </div>
+    </header>
+
+    <!-- Boss Top HP & Stagger HUD -->
+    <div id="boss-hud" class="boss-hud hidden">
+      <div class="boss-header">
+        <img id="boss-hud-icon" src="./assets/boss1.svg" alt="Boss" />
+        <div class="boss-title-wrap">
+          <div class="boss-name-row">
+            <span id="boss-hud-floor" class="boss-floor-pill">1F BOSS</span>
+            <span id="boss-hud-name" class="boss-name">일팡 더 코볼트 로드</span>
+          </div>
+          <div class="boss-hp-wrap">
+            <div id="boss-hp-fill" class="boss-hp-fill"></div>
+            <span id="boss-hp-text" class="boss-hp-text">100%</span>
+          </div>
+          <div class="boss-stagger-wrap">
+            <div id="boss-stagger-fill" class="boss-stagger-fill"></div>
+            <span id="boss-stagger-text">STAGGER 0%</span>
+          </div>
+        </div>
+      </div>
+      <div id="boss-mechanic-banner" class="mechanic-banner hidden">⚠️ 보스 광폭화 시전! 강타(SK1)로 무력화하세요!</div>
+    </div>
+
+    <!-- Floating Damage & Toast Container -->
+    <div id="floating-layer"></div>
+    <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- Town Lobby Dock -->
+    <div id="town-dock" class="town-dock">
+      <button class="sao-dock-btn primary" data-modal="modal-tower">
+        <span class="dock-icon">⚔️</span>
+        <span>층 공략</span>
+      </button>
+      <button class="sao-dock-btn" data-modal="modal-class">
+        <span class="dock-icon">🛡️</span>
+        <span>직업 선택</span>
+      </button>
+      <button class="sao-dock-btn" data-modal="modal-forge">
+        <span class="dock-icon">🔨</span>
+        <span>대장간</span>
+      </button>
+      <button class="sao-dock-btn" data-modal="modal-party">
+        <span class="dock-icon">👥</span>
+        <span>파티/멀티</span>
+      </button>
+    </div>
+
+    <!-- Combat Touch Controls -->
+    <div id="combat-controls" class="combat-controls hidden">
+      <!-- Left Virtual Joystick -->
+      <div id="joystick-zone" class="joystick-zone">
+        <div id="joystick-base" class="joystick-base">
+          <div id="joystick-stick" class="joystick-stick"></div>
+        </div>
+      </div>
+
+      <!-- Quick Co-op Pings -->
+      <div class="ping-bar">
+        <button class="ping-btn" data-ping="집결! 쉐어 장판!">🟠 집결!</button>
+        <button class="ping-btn" data-ping="토템 파괴 우선!">🟣 토템!</button>
+        <button class="ping-btn" data-ping="아군 부활 지원!">💚 살려!</button>
+      </div>
+
+      <!-- Right Action Buttons -->
+      <div class="action-cluster">
+        <button id="btn-revive" class="act-btn revive hidden">
+          <span>💚</span><small>부활</small>
+        </button>
+        <button id="btn-dodge" class="act-btn dodge">
+          <span>💨</span><small>회피</small>
+          <div id="cd-dodge" class="cd-overlay"></div>
+        </button>
+        <button id="btn-skill1" class="act-btn skill1">
+          <span id="sk1-icon">⚡</span><small id="sk1-label">강타</small>
+          <div id="cd-skill1" class="cd-overlay"></div>
+        </button>
+        <button id="btn-skill2" class="act-btn skill2">
+          <span id="sk2-icon">🌀</span><small id="sk2-label">회전베기</small>
+          <div id="cd-skill2" class="cd-overlay"></div>
+        </button>
+        <button id="btn-attack" class="act-btn attack">
+          <span>⚔️</span><small>공격</small>
+        </button>
+      </div>
+    </div>
+
+    <!-- Boss Intro Cut-in Overlay -->
+    <div id="boss-cutin" class="boss-cutin hidden">
+      <div class="cutin-backdrop"></div>
+      <div class="cutin-card">
+        <div class="cutin-warning">WARNING // FLOOR GUARDIAN</div>
+        <img id="cutin-img" src="./assets/boss1.svg" alt="Boss Portrait" />
+        <div class="cutin-info">
+          <div id="cutin-floor" class="cutin-floor">FLOOR 01</div>
+          <h2 id="cutin-name">일팡 더 코볼트 로드</h2>
+          <p id="cutin-gimmick">협동 기믹: 전방 부채꼴 강공격 유도 후 후방 집중 타격</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Class Selection -->
+    <div id="modal-class" class="modal hidden">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <h3>⚔️ 직업 선택 (CLASS SYSTEM)</h3>
+          <button class="close-modal">✕</button>
+        </div>
+        <p class="modal-sub">직업에 따라 3D 무기 외형, 콤보 속도, 고유 스킬 2종과 협동 역할이 달라집니다.</p>
+        <div id="class-list" class="card-grid"></div>
+      </div>
+    </div>
+
+    <!-- MODAL: Tower Floor Select -->
+    <div id="modal-tower" class="modal hidden">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <h3>🏰 아인크라드 1~100층 공략</h3>
+          <div class="head-actions">
+            <button id="btn-unlock-demo" class="mini-pill-btn">1~5층 체험해금</button>
+            <button class="close-modal">✕</button>
+          </div>
+        </div>
+        <div id="floor-list" class="floor-list"></div>
+      </div>
+    </div>
+
+    <!-- MODAL: Blacksmith Forge -->
+    <div id="modal-forge" class="modal hidden">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <h3>🔨 리즈벳의 대장간</h3>
+          <button class="close-modal">✕</button>
+        </div>
+        <div class="forge-section">
+          <div class="equip-card">
+            <div class="equip-title">
+              <span id="forge-weapon-tier" class="tier-badge">TIER 1</span>
+              <h4 id="forge-weapon-name">초심자의 브로드소드 +0</h4>
+            </div>
+            <p id="forge-weapon-stats" class="stat-line">공격력: 45 | 치명타: 10% | 천장 보정: +0%</p>
+            <div class="forge-btns">
+              <button id="btn-enhance-weapon" class="sao-btn orange">강화하기 (100 Col + 강화석 1)</button>
+              <button id="btn-craft-weapon" class="sao-btn cyan">상위 티어 제작</button>
+            </div>
+          </div>
+
+          <div class="equip-card">
+            <div class="equip-title">
+              <span id="forge-armor-tier" class="tier-badge">TIER 1</span>
+              <h4 id="forge-armor-name">레더 코트 +0</h4>
+            </div>
+            <p id="forge-armor-stats" class="stat-line">최대 HP: 1000 | 방어력: 10 | 천장 보정: +0%</p>
+            <div class="forge-btns">
+              <button id="btn-enhance-armor" class="sao-btn orange">방어구 강화 (100 Col + 강화석 1)</button>
+              <button id="btn-craft-armor" class="sao-btn cyan">상위 방어구 제작</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Party & Multiplayer -->
+    <div id="modal-party" class="modal hidden">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <h3>👥 협동 파티 & 멀티플레이</h3>
+          <button class="close-modal">✕</button>
+        </div>
+        <div class="party-box">
+          <div class="room-code-row">
+            <span>현재 방 코드:</span>
+            <strong id="room-code-display" class="code-badge">A7K9</strong>
+            <button id="btn-new-room" class="mini-pill-btn">새 방 생성</button>
+          </div>
+          <div class="join-row">
+            <input id="input-room-code" type="text" maxlength="4" placeholder="4자리 방 코드 입력" />
+            <button id="btn-join-room" class="sao-btn cyan">참가</button>
+          </div>
+          <p class="modal-sub">※ 같은 브라우저에서 새 탭을 열고 동일한 방 코드를 입력하면 실시간 멀티플레이가 동기화되며, 빈 자리는 협동 AI 파티원이 자동으로 채웁니다.</p>
+          <div class="ai-toggle-row">
+            <label><input type="checkbox" id="chk-ai-squad" checked /> 솔로/부족 인원 AI 협동 파티원(탱커/힐러/딜러) 동행</label>
+          </div>
+          <div id="party-roster" class="party-roster"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Battle Result -->
+    <div id="modal-result" class="modal hidden">
+      <div class="modal-panel result-panel">
+        <h2 id="result-title">FLOOR CLEAR!</h2>
+        <p id="result-desc">보스를 처치하고 다음 층으로 가는 계단이 열렸습니다.</p>
+        <div id="result-rewards" class="reward-box"></div>
+        <button id="btn-return-town" class="sao-btn cyan full">거점 마을로 귀환</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
