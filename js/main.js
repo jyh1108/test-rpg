@@ -1,13 +1,22 @@
 import * as THREE from 'three';
-import { MAIN_CLASSES, WEAPONS, WEAPON_TIERS, ARMOR_TIERS, FLOORS } from './data.js';
+import {
+  STAT_DEFS,
+  EQUIP_SLOTS,
+  SKILLS,
+  WEAPONS,
+  GEAR_SETS,
+  GEAR_ITEMS,
+  WEAPON_TIERS,
+  ARMOR_TIERS,
+  FLOORS
+} from './data.js';
 import { createHeroMesh, createBossMesh, createTotemMesh } from './models.js';
 
-// --- Persistent Player State (with v1 -> v2 migration) ---
+// --- Persistent Save State (Auto-migrates from v1/v2) ---
 const DEFAULT_SAVE = {
   name: 'PLAYER_' + Math.floor(10 + Math.random() * 89),
-  mainClass: 'warrior',
-  weaponId: 'sword_shield',
   unlockedFloor: 1,
+  unlockAllGear: false,
   col: 500,
   stone: 5,
   core: 1,
@@ -17,7 +26,19 @@ const DEFAULT_SAVE = {
   armorTier: 1,
   armorPlus: 0,
   armorPity: 0,
-  aiSquad: true
+  aiSquad: true,
+  statPoints: 20,
+  allocStats: { str: 0, vit: 0, agi: 0, dex: 0, res: 0, wil: 0 },
+  equipped: {
+    weapon: 'sword_shield',
+    chest: 'kobold_chest',
+    legs: 'kobold_legs',
+    boots: 'kobold_boots',
+    cloak: 'kobold_cloak',
+    necklace: 'kobold_necklace',
+    accessory: 'kobold_accessory'
+  },
+  weaponSkillLoadout: {} // { weaponId: [sk1Id, sk2Id] }
 };
 
 let save = loadSave();
@@ -25,16 +46,21 @@ let save = loadSave();
 function loadSave() {
   try {
     const raw = localStorage.getItem('aincrad_raid_save_v1');
-    const parsed = raw ? { ...DEFAULT_SAVE, ...JSON.parse(raw) } : { ...DEFAULT_SAVE };
-    if (!WEAPONS[parsed.weaponId]) {
-      parsed.mainClass = 'warrior';
-      parsed.weaponId = 'sword_shield';
-    } else {
-      parsed.mainClass = WEAPONS[parsed.weaponId].classId;
+    const parsed = raw ? JSON.parse(raw) : {};
+    const merged = {
+      ...DEFAULT_SAVE,
+      ...parsed,
+      allocStats: { ...DEFAULT_SAVE.allocStats, ...(parsed.allocStats || {}) },
+      equipped: { ...DEFAULT_SAVE.equipped, ...(parsed.equipped || {}) },
+      weaponSkillLoadout: { ...(parsed.weaponSkillLoadout || {}) }
+    };
+    if (parsed.weaponId && WEAPONS[parsed.weaponId] && !parsed.equipped) {
+      merged.equipped.weapon = parsed.weaponId;
     }
-    return parsed;
+    if (!WEAPONS[merged.equipped.weapon]) merged.equipped.weapon = 'sword_shield';
+    return merged;
   } catch {
-    return { ...DEFAULT_SAVE };
+    return structuredClone(DEFAULT_SAVE);
   }
 }
 
@@ -44,18 +70,145 @@ function persistSave() {
   } catch {}
 }
 
-// --- Computed Stats ---
+// --- Weapon Active Skills Helper ---
+function getEquippedWeaponSkills(weaponId = save.equipped.weapon) {
+  const wep = WEAPONS[weaponId] || WEAPONS.sword_shield;
+  const saved = save.weaponSkillLoadout[weaponId];
+  const ids =
+    saved && saved.length === 2 && SKILLS[saved[0]] && SKILLS[saved[1]]
+      ? saved
+      : [wep.skillPool[0], wep.skillPool[1]];
+  return [SKILLS[ids[0]], SKILLS[ids[1]]];
+}
+
+// --- Active Set Bonus Calculator ---
+function getActiveSetSummary() {
+  const counts = {};
+  ['chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'].forEach((slot) => {
+    const item = GEAR_ITEMS[save.equipped[slot]];
+    if (item && item.setId) {
+      counts[item.setId] = (counts[item.setId] || 0) + 1;
+    }
+  });
+  return Object.entries(counts).map(([setId, count]) => ({
+    set: GEAR_SETS[setId],
+    count
+  }));
+}
+
+// --- Complete Stat Calculation Engine ---
+// 힘: 물공+1%, 체력+1 | 활력: 체력+2 | 민첩: 이속+1%, 공속+0.5% | 재주: 공속+1% | 수완: 쿨감+1% | 의지: 마공+1%
 function getPlayerStats() {
-  const wep = WEAPONS[save.weaponId] || WEAPONS.sword_shield;
-  const cls = MAIN_CLASSES[wep.classId] || MAIN_CLASSES.warrior;
+  const wep = WEAPONS[save.equipped.weapon] || WEAPONS.sword_shield;
   const wTier = WEAPON_TIERS[save.weaponTier - 1];
   const aTier = ARMOR_TIERS[save.armorTier - 1];
 
-  const atk = Math.round((wTier.baseAtk + save.weaponPlus * 14) * wep.atkMult);
-  const maxHp = Math.round((aTier.baseHp + save.armorPlus * 140) * wep.hpMult);
-  const def = aTier.def + save.armorPlus * 3 + (wep.defBonus || 0);
-  const crit = Math.min(0.85, wTier.crit + save.weaponPlus * 0.015 + (wep.critBonus || 0));
-  return { atk, maxHp, def, crit, cls, wep, wTier, aTier };
+  // 1. Sum 6 Core Stats (Allocated + Weapon + 6 Gear Slots + Set Bonuses)
+  const totalStats = {
+    str: save.allocStats.str || 0,
+    vit: save.allocStats.vit || 0,
+    agi: save.allocStats.agi || 0,
+    dex: save.allocStats.dex || 0,
+    res: save.allocStats.res || 0,
+    wil: save.allocStats.wil || 0
+  };
+
+  const addStatObj = (obj) => {
+    if (!obj) return;
+    Object.entries(obj).forEach(([k, v]) => {
+      if (totalStats[k] !== undefined) totalStats[k] += v;
+    });
+  };
+
+  addStatObj(wep.bonusStats);
+
+  let gearHp = 0;
+  let gearDef = wep.defBonus || 0;
+  ['chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'].forEach((slot) => {
+    const item = GEAR_ITEMS[save.equipped[slot]];
+    if (item) {
+      gearHp += item.hp || 0;
+      gearDef += item.def || 0;
+      addStatObj(item.stats);
+    }
+  });
+
+  // 2. Apply Active Set Bonuses
+  let setPatkPct = 0;
+  let setMatkPct = 0;
+  let setHpFlat = 0;
+  let setDefFlat = 0;
+  let setAspdPct = 0;
+  let setMspdPct = 0;
+  let setCdrPct = 0;
+  let setCritFlat = 0;
+
+  const activeSets = getActiveSetSummary();
+  activeSets.forEach(({ set, count }) => {
+    set.bonuses.forEach((b) => {
+      if (count >= b.req) {
+        addStatObj(b.stats);
+        setPatkPct += b.patkPct || 0;
+        setMatkPct += b.matkPct || 0;
+        setHpFlat += b.hpFlat || 0;
+        setDefFlat += b.defFlat || 0;
+        setAspdPct += b.aspdPct || 0;
+        setMspdPct += b.mspdPct || 0;
+        setCdrPct += b.cdrPct || 0;
+        setCritFlat += b.critFlat || 0;
+      }
+    });
+  });
+
+  // 3. Derived Combat Stats
+  const forgeAtkAdd = wTier.atkBonus + save.weaponPlus * 14;
+  const rawPatk = wep.basePatk + (wep.dmgType === 'phys' ? forgeAtkAdd : Math.round(forgeAtkAdd * 0.25));
+  const rawMatk = wep.baseMatk + (wep.dmgType === 'mag' ? forgeAtkAdd : Math.round(forgeAtkAdd * 0.25));
+
+  // STR -> +1% PATK, +1 HP | WIL -> +1% MATK
+  const patk = Math.round(rawPatk * (1 + totalStats.str * 0.01 + setPatkPct));
+  const matk = Math.round(rawMatk * (1 + totalStats.wil * 0.01 + setMatkPct));
+
+  // Base HP + Gear HP + Armor Forge + STR*1 + VIT*2 + Set Flat HP
+  const maxHp = Math.round(
+    400 + gearHp + aTier.hpBonus + save.armorPlus * 120 + totalStats.str * 1 + totalStats.vit * 2 + setHpFlat
+  );
+
+  const def = Math.round(gearDef + aTier.defBonus + save.armorPlus * 3 + setDefFlat);
+
+  // AGI -> +1% Move Speed, +0.5% Attack Speed | DEX -> +1% Attack Speed
+  const moveSpeedPct = totalStats.agi * 0.01 + setMspdPct;
+  const moveSpeed = 5.6 * (1 + moveSpeedPct);
+
+  const atkSpeedPct = totalStats.agi * 0.005 + totalStats.dex * 0.01 + setAspdPct;
+  const effectiveAtkCd = Math.max(0.10, wep.atkCd / (1 + atkSpeedPct));
+
+  // RES -> +1% Skill Cooldown Reduction (capped at 70%)
+  const cdr = Math.min(0.70, totalStats.res * 0.01 + setCdrPct);
+
+  const crit = Math.min(0.85, wTier.crit + save.weaponPlus * 0.015 + (wep.critBonus || 0) + setCritFlat);
+
+  const [sk1, sk2] = getEquippedWeaponSkills(wep.id);
+
+  return {
+    totalStats,
+    activeSets,
+    patk,
+    matk,
+    maxHp,
+    def,
+    crit,
+    moveSpeed,
+    moveSpeedPct,
+    atkSpeedPct,
+    effectiveAtkCd,
+    cdr,
+    wep,
+    wTier,
+    aTier,
+    sk1,
+    sk2
+  };
 }
 
 // --- Three.js Scene Setup ---
@@ -95,24 +248,14 @@ arenaGroup.add(gridHelper);
 const state = {
   mode: 'town',
   currentFloor: 1,
-  selectedTabClass: save.mainClass,
+  invTab: 'equip',
+  selectedEquipSlot: 'weapon',
   roomCode: Math.random().toString(36).substring(2, 6).toUpperCase(),
   player: {
-    x: 0,
-    z: 4,
-    rotY: Math.PI,
-    hp: 1000,
-    maxHp: 1000,
-    shield: 0,
-    downed: false,
-    invulnTimer: 0,
-    dodgeCd: 0,
-    sk1Cd: 0,
-    sk2Cd: 0,
-    atkCd: 0,
-    swingTimer: 0,
-    reviveProgress: 0,
-    mesh: null
+    x: 0, z: 4, rotY: Math.PI,
+    hp: 1000, maxHp: 1000, shield: 0, downed: false,
+    invulnTimer: 0, dodgeCd: 0, sk1Cd: 0, sk2Cd: 0, atkCd: 0,
+    swingTimer: 0, reviveProgress: 0, mesh: null
   },
   allies: [],
   remotePeers: {},
@@ -124,7 +267,7 @@ const state = {
   shakeTimer: 0
 };
 
-// --- BroadcastChannel Multi-Tab Sync ---
+// --- BroadcastChannel Realtime Sync ---
 const channel = new BroadcastChannel('aincrad_raid_sync');
 channel.onmessage = (ev) => {
   const msg = ev.data;
@@ -158,9 +301,17 @@ channel.onmessage = (ev) => {
 function rebuildPlayerMesh() {
   if (state.player.mesh) scene.remove(state.player.mesh);
   const stats = getPlayerStats();
-  state.player.mesh = createHeroMesh(save.weaponId, stats.wTier.glow, false);
+  state.player.mesh = createHeroMesh(save.equipped.weapon, stats.wTier.glow, false);
   state.player.mesh.position.set(state.player.x, 0, state.player.z);
   scene.add(state.player.mesh);
+}
+
+function syncPlayerMaxHp() {
+  const stats = getPlayerStats();
+  state.player.maxHp = stats.maxHp;
+  if (state.mode === 'town' || state.player.hp > stats.maxHp) {
+    state.player.hp = stats.maxHp;
+  }
 }
 
 function clearCombatEntities() {
@@ -225,8 +376,8 @@ function startFloorCombat(floorNum) {
   floorMesh.material.color.setHex(floorData.floorColor);
   gridHelper.material.color.setHex(floorData.gridColor);
 
-  // Spawn Balanced AI Squad (Tank, Assassin, Grimoire Support)
   if (save.aiSquad) {
+    const refAtk = Math.max(stats.patk, stats.matk);
     const aiPresets = [
       { name: 'KLEIN_탱커', weaponId: 'sword_shield', x: -2.5, z: 7.5 },
       { name: 'ASUNA_암살', weaponId: 'twin_daggers', x: 2.5, z: 7.5 },
@@ -243,10 +394,10 @@ function startFloorCombat(floorNum) {
         wep: w,
         x: p.x,
         z: p.z,
-        hp: Math.round(stats.maxHp * w.hpMult * 0.92),
-        maxHp: Math.round(stats.maxHp * w.hpMult * 0.92),
+        hp: Math.round(stats.maxHp * (p.weaponId === 'sword_shield' ? 1.25 : 0.9)),
+        maxHp: Math.round(stats.maxHp * (p.weaponId === 'sword_shield' ? 1.25 : 0.9)),
         shield: 0,
-        atk: Math.round(stats.atk * 0.68),
+        atk: Math.round(refAtk * 0.65),
         downed: false,
         atkTimer: Math.random() * 1.0,
         supportTimer: 4.5,
@@ -255,29 +406,20 @@ function startFloorCombat(floorNum) {
     });
   }
 
-  // Spawn Boss
   const bossMesh = createBossMesh(floorNum);
   bossMesh.position.set(0, 0, -5);
   scene.add(bossMesh);
 
   state.boss = {
     data: floorData,
-    x: 0,
-    z: -5,
-    rotY: 0,
-    hp: floorData.maxHp,
-    maxHp: floorData.maxHp,
-    stagger: 0,
-    staggeredTimer: 0,
-    phase2: false,
-    castingSpecial: false,
-    actionTimer: 2.2,
+    x: 0, z: -5, rotY: 0,
+    hp: floorData.maxHp, maxHp: floorData.maxHp,
+    stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: 2.2,
     mesh: bossMesh
   };
 
   if (floorData.mechanicType === 'totems') spawnPoisonTotems();
 
-  // Boss Cut-in
   const cutin = document.getElementById('boss-cutin');
   document.getElementById('cutin-img').src = floorData.portrait;
   document.getElementById('cutin-floor').textContent = `FLOOR 0${floorNum} // ${floorData.theme}`;
@@ -286,7 +428,6 @@ function startFloorCombat(floorNum) {
   cutin.classList.remove('hidden');
   setTimeout(() => cutin.classList.add('hidden'), 2400);
 
-  // Combat HUD
   document.getElementById('town-dock').classList.add('hidden');
   document.getElementById('combat-controls').classList.remove('hidden');
   document.getElementById('boss-hud').classList.remove('hidden');
@@ -297,10 +438,10 @@ function startFloorCombat(floorNum) {
   document.getElementById('hud-floor-tag').textContent = `BATTLE // ${floorNum}F`;
 
   document.getElementById('atk-icon').textContent = stats.wep.atkIcon;
-  document.getElementById('sk1-icon').textContent = stats.wep.sk1.icon;
-  document.getElementById('sk1-label').textContent = stats.wep.sk1.name.slice(0, 4);
-  document.getElementById('sk2-icon').textContent = stats.wep.sk2.icon;
-  document.getElementById('sk2-label').textContent = stats.wep.sk2.name.slice(0, 4);
+  document.getElementById('sk1-icon').textContent = stats.sk1.icon;
+  document.getElementById('sk1-label').textContent = stats.sk1.name.slice(0, 4);
+  document.getElementById('sk2-icon').textContent = stats.sk2.icon;
+  document.getElementById('sk2-label').textContent = stats.sk2.name.slice(0, 4);
 
   updateHud();
 }
@@ -326,7 +467,6 @@ function setMechanicBanner(text) {
   }
 }
 
-// --- Telegraph AoE ---
 function createTelegraph({ type, x, z, radius, angle = 0, duration, color, onResolve }) {
   const geom =
     type === 'circle' || type === 'share'
@@ -338,11 +478,9 @@ function createTelegraph({ type, x, z, radius, angle = 0, duration, color, onRes
   if (type === 'cone') mesh.rotation.z = -angle + Math.PI / 2;
   mesh.position.set(x, 0.05, z);
   scene.add(mesh);
-
   state.telegraphs.push({ type, x, z, radius, angle, timer: duration, maxDuration: duration, mesh, onResolve });
 }
 
-// --- Ranged Projectile Helper ---
 function spawnProjectile(sx, sz, tx, tz, color, onHit) {
   const mesh = new THREE.Mesh(
     new THREE.SphereGeometry(0.22, 8, 8),
@@ -353,7 +491,6 @@ function spawnProjectile(sx, sz, tx, tz, color, onHit) {
   state.projectiles.push({ x: sx, z: sz, tx, tz, speed: 24, mesh, onHit });
 }
 
-// --- Party Heal & Shield ---
 function grantPartyHeal(ratio) {
   const healAmt = Math.round(state.player.maxHp * ratio);
   state.player.hp = Math.min(state.player.maxHp, state.player.hp + healAmt);
@@ -365,22 +502,25 @@ function grantPartyHeal(ratio) {
 
 function grantPartyShield(ratio) {
   const shAmt = Math.round(state.player.maxHp * ratio);
-  state.player.shield = Math.min(state.player.maxHp * 0.6, state.player.shield + shAmt);
+  state.player.shield = Math.min(state.player.maxHp * 0.65, state.player.shield + shAmt);
   spawnFloatingText(`SHIELD +${shAmt}`, state.player.x, state.player.z, '#38bdf8');
   state.allies.forEach((a) => {
-    if (!a.downed) a.shield = Math.min(a.maxHp * 0.6, a.shield + Math.round(a.maxHp * ratio));
+    if (!a.downed) a.shield = Math.min(a.maxHp * 0.65, a.shield + Math.round(a.maxHp * ratio));
   });
 }
 
-// --- Combat Actions ---
-function performAttack(mult = 1.0, staggerGain = 10, skillObj = null) {
+// --- Combat Actions (Uses Separate Physical / Magic Scaling) ---
+function performAttack(skillObj = null) {
   if (state.mode !== 'combat' || state.player.downed || !state.boss) return;
   const stats = getPlayerStats();
   const wep = stats.wep;
   const range = skillObj?.range || wep.range;
+  const staggerGain = skillObj ? skillObj.stagger : 10;
+  const scale = skillObj ? skillObj.scale : wep.scale;
+  const dmgType = skillObj ? skillObj.dmgType : wep.dmgType;
+
   state.player.swingTimer = 0.2;
 
-  // Support effects (Grimoire / Guardian Shield)
   if (skillObj?.healParty) {
     grantPartyHeal(skillObj.healParty);
     showToast(`💚 ${skillObj.name}! 파티 체력 회복!`);
@@ -389,8 +529,6 @@ function performAttack(mult = 1.0, staggerGain = 10, skillObj = null) {
     grantPartyShield(skillObj.shieldParty);
     showToast(`💠 ${skillObj.name}! 파티 전원 보호막 부여!`);
   }
-
-  // Assassin Blink Backstab
   if (skillObj?.blinkToBoss) {
     state.player.x = state.boss.x - Math.sin(state.boss.rotY) * 2.1;
     state.player.z = state.boss.z - Math.cos(state.boss.rotY) * 2.1;
@@ -399,12 +537,10 @@ function performAttack(mult = 1.0, staggerGain = 10, skillObj = null) {
     showToast('👤 그림자 습격! 보스 후방 급습!');
   }
 
-  // Find target (nearest totem if within range, else boss)
   let targetEntity = state.boss;
   let isTotemTarget = false;
   for (const t of state.totems) {
-    const d = Math.hypot(t.x - state.player.x, t.z - state.player.z);
-    if (d <= range + 1.0) {
+    if (Math.hypot(t.x - state.player.x, t.z - state.player.z) <= range + 1.0) {
       targetEntity = t;
       isTotemTarget = true;
       break;
@@ -415,7 +551,8 @@ function performAttack(mult = 1.0, staggerGain = 10, skillObj = null) {
   if (dist <= range + 1.4) {
     state.player.rotY = Math.atan2(targetEntity.x - state.player.x, targetEntity.z - state.player.z);
     const isCrit = Math.random() < stats.crit;
-    let dmg = Math.round(stats.atk * mult * (isCrit ? 1.7 : 1.0));
+    const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
+    const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.7 : 1.0)));
 
     const resolveHit = () => {
       if (isTotemTarget) {
@@ -429,7 +566,7 @@ function performAttack(mult = 1.0, staggerGain = 10, skillObj = null) {
             showToast('💥 맹독 토템 파괴!');
             if (state.totems.length === 0) {
               setMechanicBanner('');
-              showToast('🔥 보스의 독 방어막이 완전히 해제되었습니다!');
+              showToast('🔥 보스의 독 방어막이 해제되었습니다!');
             }
           }
         }
@@ -438,9 +575,9 @@ function performAttack(mult = 1.0, staggerGain = 10, skillObj = null) {
         if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
         if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
 
-        applyBossDamage(finalDmg, isCrit, false, staggerGain);
+        applyBossDamage(finalDmg, isCrit, false, staggerGain, dmgType);
         if (!wep.isRanged) state.hitstopTimer = 0.03;
-        if (mult > 2.2) state.shakeTimer = 0.16;
+        if (skillObj) state.shakeTimer = 0.14;
 
         channel.postMessage({
           room: state.roomCode,
@@ -463,16 +600,17 @@ function performAttack(mult = 1.0, staggerGain = 10, skillObj = null) {
   }
 }
 
-function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 0) {
+function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 0, dmgType = 'phys') {
   if (!state.boss || state.boss.hp <= 0) return;
   state.boss.hp = Math.max(0, state.boss.hp - dmg);
 
   if (!fromRemote) {
+    const color = isCrit ? '#fbbf24' : dmgType === 'mag' ? '#c084fc' : '#ffffff';
     spawnFloatingText(
       isCrit ? `CRIT ${dmg}!` : `${dmg}`,
       state.boss.x + (Math.random() - 0.5),
       state.boss.z,
-      isCrit ? '#fbbf24' : '#ffffff'
+      color
     );
   }
 
@@ -533,15 +671,16 @@ function handleVictory() {
   save.col += f.rewardCol;
   save.stone += f.rewardStone;
   save.core += f.rewardCore;
+  save.statPoints += f.rewardStatPts || 5;
   if (f.floor >= save.unlockedFloor && f.floor < 5) save.unlockedFloor = f.floor + 1;
   persistSave();
 
   document.getElementById('result-title').textContent = `FLOOR 0${f.floor} CLEAR!`;
-  document.getElementById('result-desc').textContent = `${f.name} 토벌 완료! 다음 층 계단이 개방되었습니다.`;
+  document.getElementById('result-desc').textContent = `${f.name} 토벌 완료! 다음 층과 새로운 장비 세트가 개방되었습니다.`;
   document.getElementById('result-rewards').innerHTML = `
     <div>💰 획득 콜(Col): <strong>+${f.rewardCol}</strong></div>
-    <div>💎 강화석: <strong>+${f.rewardStone}</strong></div>
-    <div>🔥 보스 코어: <strong>+${f.rewardCore}</strong></div>
+    <div>💎 강화석: <strong>+${f.rewardStone}</strong> | 🔥 보스 코어: <strong>+${f.rewardCore}</strong></div>
+    <div>📊 능력치 포인트: <strong>+${f.rewardStatPts || 5} pt</strong></div>
   `;
   document.getElementById('modal-result').classList.remove('hidden');
   updateHud();
@@ -551,12 +690,12 @@ function handleDefeat() {
   clearCombatEntities();
   state.mode = 'town';
   document.getElementById('result-title').textContent = 'PARTY WIPED';
-  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 대장간에서 장비를 강화한 뒤 재도전하세요.';
-  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 마법서 보호막이나 방패 탱커와 함께 협동해 보세요!</div>';
+  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 인벤토리에서 스탯과 세트 장비를 정비하세요.';
+  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 인벤토리에서 능력치 포인트를 투자하고 세트 옵션을 맞춰보세요!</div>';
   document.getElementById('modal-result').classList.remove('hidden');
 }
 
-// --- Boss AI ---
+// --- Boss AI & AI Squad ---
 function updateBoss(dt) {
   const b = state.boss;
   if (!b || b.hp <= 0) return;
@@ -576,15 +715,11 @@ function updateBoss(dt) {
   state.allies.forEach((a) => {
     if (!a.downed) candidates.push({ isPlayer: false, ref: a });
   });
-
-  if (candidates.length === 0) {
-    handleDefeat();
-    return;
-  }
+  if (candidates.length === 0) return handleDefeat();
 
   let target = candidates[0];
   const tankAlly = candidates.find((c) => !c.isPlayer && c.ref.weaponId === 'sword_shield');
-  if (tankAlly && save.weaponId !== 'sword_shield' && Math.random() < 0.65) target = tankAlly;
+  if (tankAlly && save.equipped.weapon !== 'sword_shield' && Math.random() < 0.65) target = tankAlly;
 
   const dx = target.ref.x - b.x;
   const dz = target.ref.z - b.z;
@@ -606,22 +741,15 @@ function updateBoss(dt) {
 
     if (mech === 'stagger_check' && !b.castingSpecial && Math.random() < 0.45) {
       b.castingSpecial = true;
-      setMechanicBanner('⚠️ 보스 광폭화 시전 중! 스킬로 무력화(STAGGER) 게이지를 파괴하세요!');
+      setMechanicBanner('⚠️ 보스 광폭화 시전 중! 무력화 스킬로 차단하세요!');
       createTelegraph({
-        type: 'circle',
-        x: b.x,
-        z: b.z,
-        radius: 8.5,
-        duration: 3.4,
-        color: 0xf59e0b,
+        type: 'circle', x: b.x, z: b.z, radius: 8.5, duration: 3.4, color: 0xf59e0b,
         onResolve: () => {
           if (b.castingSpecial && b.staggeredTimer <= 0) {
             b.castingSpecial = false;
             setMechanicBanner('');
             damagePlayer(b.data.atk * 1.6);
-            state.allies.forEach((a) => {
-              if (!a.downed) a.hp = Math.max(0, a.hp - b.data.atk * 1.1);
-            });
+            state.allies.forEach((a) => { if (!a.downed) a.hp = Math.max(0, a.hp - b.data.atk * 1.1); });
           }
         }
       });
@@ -630,18 +758,11 @@ function updateBoss(dt) {
     } else if ((mech === 'share_stack' || (mech === 'emperor_phase2' && b.phase2)) && Math.random() < 0.5) {
       setMechanicBanner('🟠 쉐어(집결) 표식! 파티원들과 주황 원 안에 함께 뭉치세요!');
       createTelegraph({
-        type: 'share',
-        x: state.player.x,
-        z: state.player.z,
-        radius: 3.3,
-        duration: 2.6,
-        color: 0xf97316,
+        type: 'share', x: state.player.x, z: state.player.z, radius: 3.3, duration: 2.6, color: 0xf97316,
         onResolve: () => {
           setMechanicBanner('');
           let insideCount = 1;
-          state.allies.forEach((a) => {
-            if (!a.downed) insideCount++;
-          });
+          state.allies.forEach((a) => { if (!a.downed) insideCount++; });
           const splitDmg = Math.round((b.data.atk * 2.4) / insideCount);
           damagePlayer(splitDmg);
           showToast(`🟠 쉐어 피해 분산 완료! (${insideCount}인 분담: ${splitDmg})`);
@@ -649,17 +770,9 @@ function updateBoss(dt) {
       });
     } else {
       createTelegraph({
-        type: 'cone',
-        x: b.x,
-        z: b.z,
-        radius: 5.5,
-        angle: b.rotY,
-        duration: 1.35,
-        color: 0xef4444,
+        type: 'cone', x: b.x, z: b.z, radius: 5.5, angle: b.rotY, duration: 1.35, color: 0xef4444,
         onResolve: () => {
-          if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= 5.5) {
-            damagePlayer(b.data.atk);
-          }
+          if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= 5.5) damagePlayer(b.data.atk);
           state.allies.forEach((a) => {
             if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= 5.5) {
               const dmg = Math.max(10, Math.round(b.data.atk * 0.7) - a.shield);
@@ -674,7 +787,6 @@ function updateBoss(dt) {
   }
 }
 
-// --- AI Squad Behavior ---
 function updateAllies(dt) {
   if (state.mode !== 'combat' || !state.boss) return;
 
@@ -688,7 +800,6 @@ function updateAllies(dt) {
     a.mesh.rotation.z = a.downed ? Math.PI / 2 : 0;
     if (a.downed) return;
 
-    // Grimoire Support AI casts party barrier/heal periodically
     if (a.weaponId === 'grimoire') {
       a.supportTimer -= dt;
       if (a.supportTimer <= 0) {
@@ -743,8 +854,8 @@ function updateAllies(dt) {
     const desiredRange = shareTg ? 0.8 : a.wep.range;
 
     if (dist > desiredRange) {
-      a.x += (dx / dist) * a.wep.speed * 0.9 * dt;
-      a.z += (dz / dist) * a.wep.speed * 0.9 * dt;
+      a.x += (dx / dist) * 5.6 * dt;
+      a.z += (dz / dist) * 5.6 * dt;
     }
     a.mesh.position.set(a.x, 0, a.z);
     a.mesh.rotation.y = Math.atan2(dx, dz);
@@ -762,10 +873,10 @@ function updateAllies(dt) {
       } else {
         if (a.wep.isRanged) {
           spawnProjectile(a.x, a.z, state.boss.x, state.boss.z, a.wep.projColor, () => {
-            applyBossDamage(a.atk, false, false, 6);
+            applyBossDamage(a.atk, false, false, 6, a.wep.dmgType);
           });
         } else {
-          applyBossDamage(a.atk, false, false, a.weaponId === 'sword_shield' ? 16 : 7);
+          applyBossDamage(a.atk, false, false, a.weaponId === 'sword_shield' ? 16 : 7, a.wep.dmgType);
         }
       }
     }
@@ -804,33 +915,21 @@ function handleJoyMove(clientX, clientY) {
   joy.dz = oy / maxR;
 }
 
-joyZone.addEventListener('touchstart', (e) => {
-  e.preventDefault();
-  joy.active = true;
-  handleJoyMove(e.touches[0].clientX, e.touches[0].clientY);
-});
-joyZone.addEventListener('touchmove', (e) => {
-  e.preventDefault();
-  if (joy.active) handleJoyMove(e.touches[0].clientX, e.touches[0].clientY);
-});
-joyZone.addEventListener('touchend', () => {
-  joy.active = false;
-  joy.dx = 0;
-  joy.dz = 0;
-  joyStick.style.transform = 'translate(0px, 0px)';
-});
+joyZone.addEventListener('touchstart', (e) => { e.preventDefault(); joy.active = true; handleJoyMove(e.touches[0].clientX, e.touches[0].clientY); });
+joyZone.addEventListener('touchmove', (e) => { e.preventDefault(); if (joy.active) handleJoyMove(e.touches[0].clientX, e.touches[0].clientY); });
+joyZone.addEventListener('touchend', () => { joy.active = false; joy.dx = 0; joy.dz = 0; joyStick.style.transform = 'translate(0px, 0px)'; });
 
 function triggerAttack() {
   if (state.player.atkCd > 0) return;
-  const wep = getPlayerStats().wep;
-  state.player.atkCd = wep.atkCd;
-  performAttack(1.0, 10);
+  const stats = getPlayerStats();
+  state.player.atkCd = stats.effectiveAtkCd;
+  performAttack(null);
 }
 
 function triggerDodge() {
   if (state.player.dodgeCd > 0 || state.player.downed) return;
-  const wep = getPlayerStats().wep;
-  state.player.dodgeCd = wep.dodgeCd;
+  const stats = getPlayerStats();
+  state.player.dodgeCd = Math.max(0.6, stats.wep.dodgeCd * (1 - stats.cdr));
   state.player.invulnTimer = 0.55;
   state.player.x += Math.sin(state.player.rotY) * 3.1;
   state.player.z += Math.cos(state.player.rotY) * 3.1;
@@ -840,16 +939,16 @@ function triggerDodge() {
 
 function triggerSkill1() {
   if (state.player.sk1Cd > 0 || state.player.downed) return;
-  const sk = getPlayerStats().wep.sk1;
-  state.player.sk1Cd = sk.cd;
-  performAttack(sk.mult, sk.stagger, sk);
+  const stats = getPlayerStats();
+  state.player.sk1Cd = Math.max(0.8, stats.sk1.cd * (1 - stats.cdr));
+  performAttack(stats.sk1);
 }
 
 function triggerSkill2() {
   if (state.player.sk2Cd > 0 || state.player.downed) return;
-  const sk = getPlayerStats().wep.sk2;
-  state.player.sk2Cd = sk.cd;
-  performAttack(sk.mult, sk.stagger, sk);
+  const stats = getPlayerStats();
+  state.player.sk2Cd = Math.max(0.8, stats.sk2.cd * (1 - stats.cdr));
+  performAttack(stats.sk2);
 }
 
 document.getElementById('btn-attack').addEventListener('click', triggerAttack);
@@ -882,7 +981,7 @@ function clampArenaPos(ent) {
   }
 }
 
-// --- Floating UI & HUD ---
+// --- HUD & Floating Text ---
 function spawnFloatingText(text, wx, wz, color) {
   const vec = new THREE.Vector3(wx, 1.8, wz).project(camera);
   const sx = (vec.x * 0.5 + 0.5) * window.innerWidth;
@@ -908,8 +1007,16 @@ function showToast(msg) {
 
 function updateHud() {
   const stats = getPlayerStats();
-  document.getElementById('hud-class-badge').textContent = stats.cls.name;
   document.getElementById('hud-weapon-badge').textContent = stats.wep.shortName;
+  const dmgBadge = document.getElementById('hud-dmg-badge');
+  dmgBadge.textContent = stats.wep.dmgType === 'mag' ? '마공' : '물공';
+  dmgBadge.className = `dmg-type-badge ${stats.wep.dmgType}`;
+
+  document.getElementById('hud-patk').textContent = stats.patk;
+  document.getElementById('hud-matk').textContent = stats.matk;
+  document.getElementById('hud-aspd').textContent = `+${(stats.atkSpeedPct * 100).toFixed(1)}%`;
+  document.getElementById('hud-cdr').textContent = `${Math.round(stats.cdr * 100)}%`;
+
   document.getElementById('hud-col').textContent = save.col.toLocaleString();
   document.getElementById('hud-stone').textContent = save.stone;
   document.getElementById('hud-core').textContent = save.core;
@@ -959,24 +1066,18 @@ function updateCdOverlay(id, val) {
   }
 }
 
-// --- Modal Rendering (2-Tier Class -> Weapon Selection) ---
+// --- Modal Navigation ---
 function closeAllModals() {
   document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden'));
 }
 
 document.querySelectorAll('.close-modal').forEach((btn) => btn.addEventListener('click', closeAllModals));
-document.getElementById('btn-return-town').addEventListener('click', () => {
-  closeAllModals();
-  enterTown();
-});
+document.getElementById('btn-return-town').addEventListener('click', () => { closeAllModals(); enterTown(); });
 
 document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.modal;
-    if (target === 'modal-class') {
-      state.selectedTabClass = save.mainClass;
-      renderClassModal();
-    }
+    if (target === 'modal-inventory') renderInventoryModal();
     if (target === 'modal-tower') renderTowerModal();
     if (target === 'modal-forge') renderForgeModal();
     if (target === 'modal-party') renderPartyModal();
@@ -993,60 +1094,302 @@ document.getElementById('btn-open-menu').addEventListener('click', () => {
   }
 });
 
-function renderClassModal() {
-  const tabsEl = document.getElementById('class-tabs');
-  tabsEl.innerHTML = Object.values(MAIN_CLASSES)
-    .map(
-      (c) => `
-    <button class="class-tab-btn ${state.selectedTabClass === c.id ? 'active' : ''}" data-cls="${c.id}">
-      <span>${c.icon}</span>
-      <span>${c.name}</span>
-    </button>`
-    )
-    .join('');
+// --- INVENTORY MODAL (Equipment/Sets + Weapon Skills + 6 Stats) ---
+document.querySelectorAll('.inv-tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.invTab = btn.dataset.invtab;
+    renderInventoryModal();
+  });
+});
 
-  tabsEl.querySelectorAll('.class-tab-btn').forEach((btn) => {
+document.getElementById('btn-unlock-all-gear').addEventListener('click', () => {
+  save.unlockAllGear = true;
+  save.statPoints = Math.max(save.statPoints, 30);
+  persistSave();
+  renderInventoryModal();
+  showToast('🔓 전체 세트 장비(질풍/제왕) 및 테스트 스탯이 해금되었습니다!');
+});
+
+function formatStatBadges(obj) {
+  if (!obj) return '';
+  const labels = { str: '힘', vit: '활력', agi: '민첩', dex: '재주', res: '수완', wil: '의지' };
+  return Object.entries(obj)
+    .map(([k, v]) => `${labels[k]}+${v}`)
+    .join(' · ');
+}
+
+function renderInventoryModal() {
+  document.querySelectorAll('.inv-tab-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.invtab === state.invTab);
+  });
+  document.getElementById('inv-pane-equip').classList.toggle('hidden', state.invTab !== 'equip');
+  document.getElementById('inv-pane-skills').classList.toggle('hidden', state.invTab !== 'skills');
+  document.getElementById('inv-pane-stats').classList.toggle('hidden', state.invTab !== 'stats');
+
+  if (state.invTab === 'equip') renderEquipPane();
+  if (state.invTab === 'skills') renderSkillPane();
+  if (state.invTab === 'stats') renderStatsPane();
+}
+
+function renderEquipPane() {
+  const stats = getPlayerStats();
+  const grid = document.getElementById('equip-slots-grid');
+
+  grid.innerHTML = EQUIP_SLOTS.map((s) => {
+    const isWeapon = s.id === 'weapon';
+    const equippedObj = isWeapon ? WEAPONS[save.equipped.weapon] : GEAR_ITEMS[save.equipped[s.id]];
+    const icon = isWeapon ? equippedObj.atkIcon : s.icon;
+    const itemName = isWeapon ? equippedObj.shortName : equippedObj ? equippedObj.name : '비어있음';
+    return `
+      <div class="equip-slot-btn ${isWeapon ? 'weapon-slot' : ''} ${state.selectedEquipSlot === s.id ? 'active-slot' : ''}" data-slot="${s.id}">
+        <span class="slot-label">${s.name}</span>
+        <span class="slot-icon">${icon}</span>
+        <span class="slot-item-name">${itemName}</span>
+      </div>`;
+  }).join('');
+
+  grid.querySelectorAll('.equip-slot-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.selectedTabClass = btn.dataset.cls;
-      renderClassModal();
+      state.selectedEquipSlot = btn.dataset.slot;
+      renderEquipPane();
     });
   });
 
-  const activeCls = MAIN_CLASSES[state.selectedTabClass] || MAIN_CLASSES.warrior;
-  document.getElementById('class-desc-box').innerHTML = `<strong>[${activeCls.name}]</strong> ${activeCls.desc}`;
+  // Active Sets Summary
+  const setsBox = document.getElementById('active-sets-box');
+  if (stats.activeSets.length === 0) {
+    setsBox.innerHTML = '<div class="set-title-line">활성화된 세트 옵션 없음</div>';
+  } else {
+    setsBox.innerHTML = stats.activeSets
+      .map(({ set, count }) => {
+        const lines = set.bonuses
+          .map(
+            (b) =>
+              `<div class="${count >= b.req ? 'set-bonus-on' : 'set-bonus-off'}">${count >= b.req ? '✔' : '▫'} [${b.req}세트] ${b.desc}</div>`
+          )
+          .join('');
+        return `<div class="set-title-line">★ ${set.name} (${count}/6) - ${set.tag}</div>${lines}`;
+      })
+      .join('<hr style="border:none;border-top:1px solid #334155;margin:5px 0"/>');
+  }
 
-  const weps = Object.values(WEAPONS).filter((w) => w.classId === state.selectedTabClass);
-  const listEl = document.getElementById('weapon-list');
-  listEl.innerHTML = weps
-    .map(
-      (w) => `
-    <div class="weapon-card ${save.weaponId === w.id ? 'selected' : ''}" data-wep="${w.id}">
-      <div class="weapon-card-top">
-        <h4>${w.atkIcon} ${w.name}</h4>
-        <span class="role-tag">${w.role}</span>
-      </div>
-      <p>${w.desc}</p>
-      <div class="weapon-stats-mini">
-        ${w.speedLabel} | 스킬: [${w.sk1.name}] / [${w.sk2.name}]
-      </div>
-    </div>`
-    )
+  // Slot Item Picker
+  const slotMeta = EQUIP_SLOTS.find((s) => s.id === state.selectedEquipSlot);
+  document.getElementById('slot-picker-title').textContent = `${slotMeta.icon} ${slotMeta.name} 교체`;
+  const listEl = document.getElementById('slot-items-list');
+
+  if (state.selectedEquipSlot === 'weapon') {
+    listEl.innerHTML = Object.values(WEAPONS)
+      .map((w) => {
+        const isEq = save.equipped.weapon === w.id;
+        const typeLabel = w.dmgType === 'mag' ? '마법공격력(마공)' : '물리공격력(물공)';
+        return `
+          <div class="gear-item-card ${isEq ? 'equipped' : ''}" data-wepid="${w.id}">
+            <div class="gear-top">
+              <h4>${w.atkIcon} ${w.name} ${isEq ? '(장착중)' : ''}</h4>
+              <span class="gear-badge">${typeLabel}</span>
+            </div>
+            <div class="gear-stats">
+              물공 ${w.basePatk} | 마공 ${w.baseMatk} | 기본공속 ${w.atkCd}s | ${formatStatBadges(w.bonusStats)}
+            </div>
+            <div class="gear-stats" style="color:#7dd3fc;margin-top:2px">
+              전용 스킬: ${w.skillPool.map((sid) => SKILLS[sid].name).join(' / ')}
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    listEl.querySelectorAll('.gear-item-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        save.equipped.weapon = card.dataset.wepid;
+        persistSave();
+        rebuildPlayerMesh();
+        syncPlayerMaxHp();
+        updateHud();
+        renderEquipPane();
+        showToast(`⚔️ 무기 교체: ${WEAPONS[save.equipped.weapon].name} (전용 스킬 자동 연동)`);
+      });
+    });
+  } else {
+    const items = Object.values(GEAR_ITEMS).filter((it) => it.slot === state.selectedEquipSlot);
+    listEl.innerHTML = items
+      .map((it) => {
+        const setInfo = GEAR_SETS[it.setId];
+        const unlocked = save.unlockAllGear || save.unlockedFloor >= setInfo.unlockFloor;
+        const isEq = save.equipped[state.selectedEquipSlot] === it.id;
+        return `
+          <div class="gear-item-card ${isEq ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" data-gearid="${it.id}" data-unlocked="${unlocked}">
+            <div class="gear-top">
+              <h4>${it.name} ${isEq ? '(장착중)' : ''}</h4>
+              <span class="gear-badge">${setInfo.name}</span>
+            </div>
+            <div class="gear-stats">
+              HP +${it.hp} | 방어 +${it.def} | ${formatStatBadges(it.stats)}
+              ${unlocked ? '' : `<br/><span style="color:#f87171">🔒 ${setInfo.unlockFloor}층 도달 시 해금 (또는 상단 [전체장비 체험])</span>`}
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    listEl.querySelectorAll('.gear-item-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        if (card.dataset.unlocked !== 'true') return showToast('🔒 해당 층을 클리어하거나 [전체장비 체험]을 누르세요!');
+        save.equipped[state.selectedEquipSlot] = card.dataset.gearid;
+        persistSave();
+        syncPlayerMaxHp();
+        updateHud();
+        renderEquipPane();
+        showToast(`🛡️ [${GEAR_ITEMS[card.dataset.gearid].name}] 장착 완료!`);
+      });
+    });
+  }
+}
+
+function renderSkillPane() {
+  const stats = getPlayerStats();
+  const wep = stats.wep;
+  const [sk1, sk2] = getEquippedWeaponSkills(wep.id);
+
+  document.getElementById('skill-weapon-banner').innerHTML = `
+    <strong>장착 무기: ${wep.atkIcon} ${wep.name}</strong>
+    <span style="margin-left:6px;color:#fbbf24">(${wep.dmgType === 'mag' ? '마법공격력 기반' : '물리공격력 기반'} · 쿨감 ${Math.round(stats.cdr * 100)}% 적용)</span>
+    <div style="font-size:11px;color:#94a3b8;margin-top:3px">무기를 변경하면 해당 무기의 전용 스킬이 활성화됩니다.</div>
+  `;
+
+  document.getElementById('equipped-skill-slots').innerHTML = [sk1, sk2]
+    .map((sk, idx) => {
+      const effCd = Math.max(0.8, sk.cd * (1 - stats.cdr)).toFixed(1);
+      const scaleText = sk.scale.mag > 0 ? `마공 ${(sk.scale.mag * 100).toFixed(0)}%` : `물공 ${(sk.scale.phys * 100).toFixed(0)}%`;
+      return `
+        <div class="skill-slot-box">
+          <div style="font-size:10px;color:#38bdf8;font-weight:800">ACTIVE SLOT ${idx + 1}</div>
+          <h4>${sk.icon} ${sk.name}</h4>
+          <p>${sk.desc}</p>
+          <p style="color:#fbbf24;margin-top:4px;font-weight:700">${scaleText} | 쿨타임 ${effCd}s</p>
+        </div>`;
+    })
     .join('');
 
-  listEl.querySelectorAll('.weapon-card').forEach((card) => {
-    card.addEventListener('click', () => {
-      const wId = card.dataset.wep;
-      save.weaponId = wId;
-      save.mainClass = WEAPONS[wId].classId;
+  const poolEl = document.getElementById('weapon-skill-pool');
+  poolEl.innerHTML =
+    wep.skillPool
+      .map((sid) => {
+        const sk = SKILLS[sid];
+        const scaleText = sk.scale.mag > 0 ? `마공 ${(sk.scale.mag * 100).toFixed(0)}%` : `물공 ${(sk.scale.phys * 100).toFixed(0)}%`;
+        return `
+          <div class="skill-pool-card">
+            <div class="skill-pool-info">
+              <h4>${sk.icon} ${sk.name} <small style="color:#fbbf24">(${scaleText})</small></h4>
+              <p>${sk.desc}</p>
+            </div>
+            <div class="skill-pool-btns">
+              <button class="mini-pill-btn set-sk-btn" data-slot="0" data-sid="${sid}">1번</button>
+              <button class="mini-pill-btn set-sk-btn" data-slot="1" data-sid="${sid}">2번</button>
+            </div>
+          </div>`;
+      })
+      .join('') +
+    `<div class="skill-pool-card" style="opacity:0.6;border-style:dashed">
+       <div class="skill-pool-info">
+         <h4>➕ 추후 스킬 확장 슬롯 (개발 예정)</h4>
+         <p>무기별 신규 스킬 및 마법전사/물리마법사 하이브리드 스킬이 이 풀에 추가됩니다.</p>
+       </div>
+     </div>`;
+
+  poolEl.querySelectorAll('.set-sk-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const slotIdx = Number(btn.dataset.slot);
+      const sid = btn.dataset.sid;
+      const cur = [sk1.id, sk2.id];
+      const otherIdx = slotIdx === 0 ? 1 : 0;
+      if (cur[otherIdx] === sid) {
+        // Swap slots cleanly
+        cur[otherIdx] = cur[slotIdx];
+      }
+      cur[slotIdx] = sid;
+      save.weaponSkillLoadout[wep.id] = cur;
       persistSave();
-      rebuildPlayerMesh();
-      updateHud();
-      renderClassModal();
-      showToast(`⚔️ [${MAIN_CLASSES[save.mainClass].name} - ${WEAPONS[wId].name}] 장착 완료!`);
+      renderSkillPane();
+      showToast(`⚡ 스킬 슬롯 ${slotIdx + 1}번에 [${SKILLS[sid].name}] 배치 완료!`);
     });
   });
 }
 
+function renderStatsPane() {
+  const stats = getPlayerStats();
+  document.getElementById('stat-points-left').textContent = save.statPoints;
+
+  const listEl = document.getElementById('stat-alloc-list');
+  listEl.innerHTML = STAT_DEFS.map((st) => {
+    const invested = save.allocStats[st.key] || 0;
+    const total = stats.totalStats[st.key] || 0;
+    const gearBonus = total - invested;
+    return `
+      <div class="stat-row">
+        <div class="stat-row-left">
+          <div class="stat-row-title">${st.name}</div>
+          <div class="stat-row-effect">${st.effect}</div>
+        </div>
+        <div class="stat-row-ctrl">
+          <button class="stat-step-btn minus" data-stat="${st.key}">-</button>
+          <div class="stat-val-badge">${total}<br/><small style="font-size:9px;color:#94a3b8">(${invested}+${gearBonus})</small></div>
+          <button class="stat-step-btn plus" data-stat="${st.key}">+</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  listEl.querySelectorAll('.stat-step-btn.plus').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (save.statPoints <= 0) return showToast('❌ 잔여 능력치 포인트가 부족합니다.');
+      save.allocStats[btn.dataset.stat]++;
+      save.statPoints--;
+      persistSave();
+      syncPlayerMaxHp();
+      updateHud();
+      renderStatsPane();
+    });
+  });
+
+  listEl.querySelectorAll('.stat-step-btn.minus').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.stat;
+      if ((save.allocStats[k] || 0) <= 0) return;
+      save.allocStats[k]--;
+      save.statPoints++;
+      persistSave();
+      syncPlayerMaxHp();
+      updateHud();
+      renderStatsPane();
+    });
+  });
+
+  document.getElementById('derived-stats-box').innerHTML = `
+    <div class="derived-row"><span>물리 공격력 (물공)</span><strong class="phys">${stats.patk}</strong></div>
+    <div class="derived-row"><span>마법 공격력 (마공)</span><strong class="mag">${stats.matk}</strong></div>
+    <div class="derived-row"><span>최대 체력 (HP)</span><strong>${stats.maxHp}</strong></div>
+    <div class="derived-row"><span>방어력 (DEF)</span><strong>${stats.def}</strong></div>
+    <div class="derived-row"><span>공격 속도</span><strong>+${(stats.atkSpeedPct * 100).toFixed(1)}% (${stats.effectiveAtkCd.toFixed(2)}s)</strong></div>
+    <div class="derived-row"><span>이동 속도</span><strong>+${Math.round(stats.moveSpeedPct * 100)}%</strong></div>
+    <div class="derived-row"><span>스킬 쿨타임 감소</span><strong>${Math.round(stats.cdr * 100)}%</strong></div>
+    <div class="derived-row"><span>치명타 확률</span><strong>${Math.round(stats.crit * 100)}%</strong></div>
+  `;
+}
+
+document.getElementById('btn-reset-stats').addEventListener('click', () => {
+  let refunded = 0;
+  Object.keys(save.allocStats).forEach((k) => {
+    refunded += save.allocStats[k] || 0;
+    save.allocStats[k] = 0;
+  });
+  save.statPoints += refunded;
+  persistSave();
+  syncPlayerMaxHp();
+  updateHud();
+  renderStatsPane();
+  showToast(`🔄 투자된 능력치 ${refunded} pt가 모두 초기화되었습니다.`);
+});
+
+// --- Tower, Forge & Party Modals ---
 function renderTowerModal() {
   const list = document.getElementById('floor-list');
   list.innerHTML = FLOORS.map((f) => {
@@ -1071,9 +1414,10 @@ function renderTowerModal() {
 
 document.getElementById('btn-unlock-demo').addEventListener('click', () => {
   save.unlockedFloor = 5;
+  save.unlockAllGear = true;
   persistSave();
   renderTowerModal();
-  showToast('🔓 1~5층 보스 레이드 체험 모드가 해금되었습니다!');
+  showToast('🔓 1~5층 보스 레이드 및 전체 세트 장비가 해금되었습니다!');
 });
 
 function renderForgeModal() {
@@ -1081,12 +1425,12 @@ function renderForgeModal() {
   document.getElementById('forge-weapon-tier').textContent = `TIER ${save.weaponTier}`;
   document.getElementById('forge-weapon-name').textContent = `${stats.wTier.name} (${stats.wep.shortName}) +${save.weaponPlus}`;
   document.getElementById('forge-weapon-stats').textContent =
-    `최종 공격력: ${stats.atk} | 치명타: ${Math.round(stats.crit * 100)}% | 천장 보정: +${save.weaponPity}%`;
+    `물공: ${stats.patk} | 마공: ${stats.matk} | 치명타: ${Math.round(stats.crit * 100)}% | 천장: +${save.weaponPity}%`;
 
   const nextW = WEAPON_TIERS[save.weaponTier];
   const craftWBtn = document.getElementById('btn-craft-weapon');
   if (nextW) {
-    craftWBtn.textContent = `T${nextW.tier} 제작 (${nextW.costCol} Col + 코어 ${nextW.costCore})`;
+    craftWBtn.textContent = `T${nextW.tier} 승급 (${nextW.costCol} Col + 코어 ${nextW.costCore})`;
     craftWBtn.disabled = false;
   } else {
     craftWBtn.textContent = '최고 티어 달성';
@@ -1096,12 +1440,12 @@ function renderForgeModal() {
   document.getElementById('forge-armor-tier').textContent = `TIER ${save.armorTier}`;
   document.getElementById('forge-armor-name').textContent = `${stats.aTier.name} +${save.armorPlus}`;
   document.getElementById('forge-armor-stats').textContent =
-    `최대 HP: ${stats.maxHp} | 방어력: ${stats.def} | 천장 보정: +${save.armorPity}%`;
+    `최대 HP: ${stats.maxHp} | 방어력: ${stats.def} | 천장: +${save.armorPity}%`;
 
   const nextA = ARMOR_TIERS[save.armorTier];
   const craftABtn = document.getElementById('btn-craft-armor');
   if (nextA) {
-    craftABtn.textContent = `T${nextA.tier} 제작 (${nextA.costCol} Col + 코어 ${nextA.costCore})`;
+    craftABtn.textContent = `T${nextA.tier} 승급 (${nextA.costCol} Col + 코어 ${nextA.costCore})`;
     craftABtn.disabled = false;
   } else {
     craftABtn.textContent = '최고 티어 달성';
@@ -1121,7 +1465,7 @@ document.getElementById('btn-enhance-weapon').addEventListener('click', () => {
     showToast(`✨ 무기 강화 성공! (+${save.weaponPlus})`);
   } else {
     save.weaponPity += 15;
-    showToast(`💦 강화 실패 (장비 유지, 천장 보정 +15%)`);
+    showToast('💦 강화 실패 (장비 유지, 천장 +15%)');
   }
   persistSave();
   renderForgeModal();
@@ -1131,9 +1475,7 @@ document.getElementById('btn-enhance-weapon').addEventListener('click', () => {
 document.getElementById('btn-craft-weapon').addEventListener('click', () => {
   const nextW = WEAPON_TIERS[save.weaponTier];
   if (!nextW) return;
-  if (save.col < nextW.costCol || save.core < nextW.costCore) {
-    return showToast('❌ 제작 재료(콜 또는 보스 코어)가 부족합니다.');
-  }
+  if (save.col < nextW.costCol || save.core < nextW.costCore) return showToast('❌ 제작 재료가 부족합니다.');
   save.col -= nextW.costCol;
   save.core -= nextW.costCore;
   save.weaponTier++;
@@ -1143,7 +1485,7 @@ document.getElementById('btn-craft-weapon').addEventListener('click', () => {
   rebuildPlayerMesh();
   renderForgeModal();
   updateHud();
-  showToast(`🔥 상위 티어 [${nextW.name}] 제작 완료!`);
+  showToast(`🔥 무기 티어 승급 [${nextW.name}] 완료!`);
 });
 
 document.getElementById('btn-enhance-armor').addEventListener('click', () => {
@@ -1158,9 +1500,10 @@ document.getElementById('btn-enhance-armor').addEventListener('click', () => {
     showToast(`✨ 방어구 강화 성공! (+${save.armorPlus})`);
   } else {
     save.armorPity += 15;
-    showToast(`💦 강화 실패 (장비 유지, 천장 보정 +15%)`);
+    showToast('💦 강화 실패 (장비 유지, 천장 +15%)');
   }
   persistSave();
+  syncPlayerMaxHp();
   renderForgeModal();
   updateHud();
 });
@@ -1168,18 +1511,17 @@ document.getElementById('btn-enhance-armor').addEventListener('click', () => {
 document.getElementById('btn-craft-armor').addEventListener('click', () => {
   const nextA = ARMOR_TIERS[save.armorTier];
   if (!nextA) return;
-  if (save.col < nextA.costCol || save.core < nextA.costCore) {
-    return showToast('❌ 제작 재료(콜 또는 보스 코어)가 부족합니다.');
-  }
+  if (save.col < nextA.costCol || save.core < nextA.costCore) return showToast('❌ 제작 재료가 부족합니다.');
   save.col -= nextA.costCol;
   save.core -= nextA.costCore;
   save.armorTier++;
   save.armorPlus = 0;
   save.armorPity = 0;
   persistSave();
+  syncPlayerMaxHp();
   renderForgeModal();
   updateHud();
-  showToast(`🛡️ 상위 방어구 [${nextA.name}] 제작 완료!`);
+  showToast(`🛡️ 방어구 티어 승급 [${nextA.name}] 완료!`);
 });
 
 function renderPartyModal() {
@@ -1187,11 +1529,10 @@ function renderPartyModal() {
   document.getElementById('chk-ai-squad').checked = save.aiSquad;
   const roster = document.getElementById('party-roster');
   const peers = Object.values(state.remotePeers);
-  const myCls = MAIN_CLASSES[save.mainClass].name;
-  const myWep = WEAPONS[save.weaponId].name;
+  const myWep = WEAPONS[save.equipped.weapon].name;
   roster.innerHTML = `
-    <div class="roster-row"><span>👑 ${save.name} (나)</span><span>${myCls} · ${myWep}</span></div>
-    ${peers.map((p) => `<div class="roster-row"><span>🌐 ${p.name}</span><span>${WEAPONS[p.weaponId]?.name || '검사'}</span></div>`).join('')}
+    <div class="roster-row"><span>👑 ${save.name} (나)</span><span>${myWep}</span></div>
+    ${peers.map((p) => `<div class="roster-row"><span>🌐 ${p.name}</span><span>${WEAPONS[p.weaponId]?.name || '무기'}</span></div>`).join('')}
     ${save.aiSquad ? '<div class="roster-row"><span>🤖 AI 스쿼드 (검&방패 · 쌍단검 · 마법서)</span><span>자동 편성</span></div>' : ''}
   `;
 }
@@ -1252,11 +1593,11 @@ function animate(now) {
 
     const len = Math.hypot(mx, mz);
     if (len > 0.05 && !state.player.downed) {
-      const wep = getPlayerStats().wep;
+      const stats = getPlayerStats();
       mx /= Math.max(1, len);
       mz /= Math.max(1, len);
-      state.player.x += mx * wep.speed * dt;
-      state.player.z += mz * wep.speed * dt;
+      state.player.x += mx * stats.moveSpeed * dt;
+      state.player.z += mz * stats.moveSpeed * dt;
       clampArenaPos(state.player);
       state.player.rotY = Math.atan2(mx, mz);
     }
@@ -1273,7 +1614,6 @@ function animate(now) {
       }
     }
 
-    // Update Ranged Projectiles
     for (let i = state.projectiles.length - 1; i >= 0; i--) {
       const p = state.projectiles[i];
       const dx = p.tx - p.x;
@@ -1290,7 +1630,6 @@ function animate(now) {
       }
     }
 
-    // Update Telegraphs
     for (let i = state.telegraphs.length - 1; i >= 0; i--) {
       const tg = state.telegraphs[i];
       tg.timer -= dt;
@@ -1330,7 +1669,7 @@ function animate(now) {
         room: state.roomCode,
         sender: save.name,
         type: 'state',
-        weaponId: save.weaponId,
+        weaponId: save.equipped.weapon,
         x: state.player.x,
         z: state.player.z,
         rotY: state.player.rotY,
