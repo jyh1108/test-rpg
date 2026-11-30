@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { CLASSES, WEAPON_TIERS, ARMOR_TIERS, FLOORS } from './data.js';
+import { MAIN_CLASSES, WEAPONS, WEAPON_TIERS, ARMOR_TIERS, FLOORS } from './data.js';
 import { createHeroMesh, createBossMesh, createTotemMesh } from './models.js';
 
-// --- Persistent Player State ---
+// --- Persistent Player State (with v1 -> v2 migration) ---
 const DEFAULT_SAVE = {
-  name: 'KIRITO_' + Math.floor(10 + Math.random() * 89),
-  classId: 'swordsman',
+  name: 'PLAYER_' + Math.floor(10 + Math.random() * 89),
+  mainClass: 'warrior',
+  weaponId: 'sword_shield',
   unlockedFloor: 1,
   col: 500,
   stone: 5,
@@ -24,7 +25,14 @@ let save = loadSave();
 function loadSave() {
   try {
     const raw = localStorage.getItem('aincrad_raid_save_v1');
-    return raw ? { ...DEFAULT_SAVE, ...JSON.parse(raw) } : { ...DEFAULT_SAVE };
+    const parsed = raw ? { ...DEFAULT_SAVE, ...JSON.parse(raw) } : { ...DEFAULT_SAVE };
+    if (!WEAPONS[parsed.weaponId]) {
+      parsed.mainClass = 'warrior';
+      parsed.weaponId = 'sword_shield';
+    } else {
+      parsed.mainClass = WEAPONS[parsed.weaponId].classId;
+    }
+    return parsed;
   } catch {
     return { ...DEFAULT_SAVE };
   }
@@ -38,15 +46,16 @@ function persistSave() {
 
 // --- Computed Stats ---
 function getPlayerStats() {
-  const cls = CLASSES[save.classId];
+  const wep = WEAPONS[save.weaponId] || WEAPONS.sword_shield;
+  const cls = MAIN_CLASSES[wep.classId] || MAIN_CLASSES.warrior;
   const wTier = WEAPON_TIERS[save.weaponTier - 1];
   const aTier = ARMOR_TIERS[save.armorTier - 1];
 
-  const atk = Math.round((wTier.baseAtk + save.weaponPlus * 14) * cls.atkMult);
-  const maxHp = Math.round((aTier.baseHp + save.armorPlus * 140) * cls.hpMult);
-  const def = aTier.def + save.armorPlus * 3;
-  const crit = Math.min(0.75, wTier.crit + save.weaponPlus * 0.015);
-  return { atk, maxHp, def, crit, cls, wTier, aTier };
+  const atk = Math.round((wTier.baseAtk + save.weaponPlus * 14) * wep.atkMult);
+  const maxHp = Math.round((aTier.baseHp + save.armorPlus * 140) * wep.hpMult);
+  const def = aTier.def + save.armorPlus * 3 + (wep.defBonus || 0);
+  const crit = Math.min(0.85, wTier.crit + save.weaponPlus * 0.015 + (wep.critBonus || 0));
+  return { atk, maxHp, def, crit, cls, wep, wTier, aTier };
 }
 
 // --- Three.js Scene Setup ---
@@ -63,32 +72,30 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 container.appendChild(renderer.domElement);
 
-const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.15);
-scene.add(hemiLight);
-
+scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.15));
 const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
 dirLight.position.set(10, 22, 12);
 scene.add(dirLight);
 
-// Arena Floor & Grid
 const arenaGroup = new THREE.Group();
 scene.add(arenaGroup);
 
-let floorMesh = new THREE.Mesh(
+const floorMesh = new THREE.Mesh(
   new THREE.CircleGeometry(18, 48),
   new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 })
 );
 floorMesh.rotation.x = -Math.PI / 2;
 arenaGroup.add(floorMesh);
 
-let gridHelper = new THREE.GridHelper(32, 16, 0x38bdf8, 0x1e293b);
+const gridHelper = new THREE.GridHelper(32, 16, 0x38bdf8, 0x1e293b);
 gridHelper.position.y = 0.02;
 arenaGroup.add(gridHelper);
 
-// --- Game Runtime State ---
+// --- Runtime State ---
 const state = {
-  mode: 'town', // 'town' | 'combat'
+  mode: 'town',
   currentFloor: 1,
+  selectedTabClass: save.mainClass,
   roomCode: Math.random().toString(36).substring(2, 6).toUpperCase(),
   player: {
     x: 0,
@@ -96,6 +103,7 @@ const state = {
     rotY: Math.PI,
     hp: 1000,
     maxHp: 1000,
+    shield: 0,
     downed: false,
     invulnTimer: 0,
     dodgeCd: 0,
@@ -111,11 +119,12 @@ const state = {
   boss: null,
   totems: [],
   telegraphs: [],
+  projectiles: [],
   hitstopTimer: 0,
   shakeTimer: 0
 };
 
-// --- BroadcastChannel Realtime Same-Browser Multi-Tab Sync ---
+// --- BroadcastChannel Multi-Tab Sync ---
 const channel = new BroadcastChannel('aincrad_raid_sync');
 channel.onmessage = (ev) => {
   const msg = ev.data;
@@ -124,9 +133,9 @@ channel.onmessage = (ev) => {
   if (msg.type === 'state') {
     let peer = state.remotePeers[msg.sender];
     if (!peer) {
-      const mesh = createHeroMesh(msg.classId || 'swordsman', 0x38bdf8, true);
+      const mesh = createHeroMesh(msg.weaponId || 'sword_shield', 0x38bdf8, true);
       scene.add(mesh);
-      peer = { name: msg.sender, classId: msg.classId, mesh, lastSeen: performance.now() };
+      peer = { name: msg.sender, weaponId: msg.weaponId, mesh };
       state.remotePeers[msg.sender] = peer;
       showToast(`⚔️ ${msg.sender} 님이 파티에 합류했습니다!`);
     }
@@ -136,7 +145,6 @@ channel.onmessage = (ev) => {
     peer.hp = msg.hp;
     peer.maxHp = msg.maxHp;
     peer.downed = msg.downed;
-    peer.lastSeen = performance.now();
     peer.mesh.position.set(peer.x, 0, peer.z);
     peer.mesh.rotation.y = peer.rotY;
     peer.mesh.rotation.z = peer.downed ? Math.PI / 2 : 0;
@@ -150,7 +158,7 @@ channel.onmessage = (ev) => {
 function rebuildPlayerMesh() {
   if (state.player.mesh) scene.remove(state.player.mesh);
   const stats = getPlayerStats();
-  state.player.mesh = createHeroMesh(save.classId, stats.wTier.glow, false);
+  state.player.mesh = createHeroMesh(save.weaponId, stats.wTier.glow, false);
   state.player.mesh.position.set(state.player.x, 0, state.player.z);
   scene.add(state.player.mesh);
 }
@@ -166,6 +174,8 @@ function clearCombatEntities() {
   state.totems = [];
   state.telegraphs.forEach((tg) => scene.remove(tg.mesh));
   state.telegraphs = [];
+  state.projectiles.forEach((p) => scene.remove(p.mesh));
+  state.projectiles = [];
 }
 
 function enterTown() {
@@ -176,6 +186,7 @@ function enterTown() {
   state.player.z = 2;
   state.player.hp = stats.maxHp;
   state.player.maxHp = stats.maxHp;
+  state.player.shield = 0;
   state.player.downed = false;
   rebuildPlayerMesh();
 
@@ -204,6 +215,7 @@ function startFloorCombat(floorNum) {
   state.player.rotY = Math.PI;
   state.player.hp = stats.maxHp;
   state.player.maxHp = stats.maxHp;
+  state.player.shield = 0;
   state.player.downed = false;
   state.player.dodgeCd = 0;
   state.player.sk1Cd = 0;
@@ -213,29 +225,31 @@ function startFloorCombat(floorNum) {
   floorMesh.material.color.setHex(floorData.floorColor);
   gridHelper.material.color.setHex(floorData.gridColor);
 
-  // Spawn AI Squad if enabled
+  // Spawn Balanced AI Squad (Tank, Assassin, Grimoire Support)
   if (save.aiSquad) {
     const aiPresets = [
-      { name: 'KLEIN_AI', classId: 'paladin', x: -2.4, z: 7.5 },
-      { name: 'ASUNA_AI', classId: 'dualblade', x: 2.4, z: 7.5 },
-      { name: 'SILICA_AI', classId: 'mage', x: 0, z: 9.6 }
+      { name: 'KLEIN_탱커', weaponId: 'sword_shield', x: -2.5, z: 7.5 },
+      { name: 'ASUNA_암살', weaponId: 'twin_daggers', x: 2.5, z: 7.5 },
+      { name: 'SILICA_서폿', weaponId: 'grimoire', x: 0, z: 9.8 }
     ];
     aiPresets.forEach((p) => {
-      const c = CLASSES[p.classId];
-      const mesh = createHeroMesh(p.classId, 0x22c55e, true);
+      const w = WEAPONS[p.weaponId];
+      const mesh = createHeroMesh(p.weaponId, 0x22c55e, true);
       mesh.position.set(p.x, 0, p.z);
       scene.add(mesh);
       state.allies.push({
         name: p.name,
-        classId: p.classId,
-        cls: c,
+        weaponId: p.weaponId,
+        wep: w,
         x: p.x,
         z: p.z,
-        hp: Math.round(stats.maxHp * c.hpMult * 0.95),
-        maxHp: Math.round(stats.maxHp * c.hpMult * 0.95),
-        atk: Math.round(stats.atk * 0.72),
+        hp: Math.round(stats.maxHp * w.hpMult * 0.92),
+        maxHp: Math.round(stats.maxHp * w.hpMult * 0.92),
+        shield: 0,
+        atk: Math.round(stats.atk * 0.68),
         downed: false,
-        atkTimer: Math.random() * 1.2,
+        atkTimer: Math.random() * 1.0,
+        supportTimer: 4.5,
         mesh
       });
     });
@@ -257,16 +271,13 @@ function startFloorCombat(floorNum) {
     staggeredTimer: 0,
     phase2: false,
     castingSpecial: false,
-    castTimer: 0,
     actionTimer: 2.2,
     mesh: bossMesh
   };
 
-  if (floorData.mechanicType === 'totems') {
-    spawnPoisonTotems();
-  }
+  if (floorData.mechanicType === 'totems') spawnPoisonTotems();
 
-  // Show Boss Cut-in
+  // Boss Cut-in
   const cutin = document.getElementById('boss-cutin');
   document.getElementById('cutin-img').src = floorData.portrait;
   document.getElementById('cutin-floor').textContent = `FLOOR 0${floorNum} // ${floorData.theme}`;
@@ -275,7 +286,7 @@ function startFloorCombat(floorNum) {
   cutin.classList.remove('hidden');
   setTimeout(() => cutin.classList.add('hidden'), 2400);
 
-  // Update Combat UI
+  // Combat HUD
   document.getElementById('town-dock').classList.add('hidden');
   document.getElementById('combat-controls').classList.remove('hidden');
   document.getElementById('boss-hud').classList.remove('hidden');
@@ -285,10 +296,11 @@ function startFloorCombat(floorNum) {
   document.getElementById('boss-mechanic-banner').classList.add('hidden');
   document.getElementById('hud-floor-tag').textContent = `BATTLE // ${floorNum}F`;
 
-  document.getElementById('sk1-icon').textContent = stats.cls.sk1.icon;
-  document.getElementById('sk1-label').textContent = stats.cls.sk1.name.slice(0, 4);
-  document.getElementById('sk2-icon').textContent = stats.cls.sk2.icon;
-  document.getElementById('sk2-label').textContent = stats.cls.sk2.name.slice(0, 4);
+  document.getElementById('atk-icon').textContent = stats.wep.atkIcon;
+  document.getElementById('sk1-icon').textContent = stats.wep.sk1.icon;
+  document.getElementById('sk1-label').textContent = stats.wep.sk1.name.slice(0, 4);
+  document.getElementById('sk2-icon').textContent = stats.wep.sk2.icon;
+  document.getElementById('sk2-label').textContent = stats.wep.sk2.name.slice(0, 4);
 
   updateHud();
 }
@@ -296,11 +308,7 @@ function startFloorCombat(floorNum) {
 function spawnPoisonTotems() {
   state.totems.forEach((t) => scene.remove(t.mesh));
   state.totems = [];
-  const coords = [
-    { x: -8.5, z: -2 },
-    { x: 8.5, z: -2 }
-  ];
-  coords.forEach((c, idx) => {
+  [{ x: -8.5, z: -2 }, { x: 8.5, z: -2 }].forEach((c, idx) => {
     const mesh = createTotemMesh();
     mesh.position.set(c.x, 0, c.z);
     scene.add(mesh);
@@ -311,110 +319,145 @@ function spawnPoisonTotems() {
 
 function setMechanicBanner(text) {
   const el = document.getElementById('boss-mechanic-banner');
-  if (!text) {
-    el.classList.add('hidden');
-  } else {
+  if (!text) el.classList.add('hidden');
+  else {
     el.textContent = text;
     el.classList.remove('hidden');
   }
 }
 
-// --- Telegraph AoE System ---
+// --- Telegraph AoE ---
 function createTelegraph({ type, x, z, radius, angle = 0, duration, color, onResolve }) {
-  let geom;
-  if (type === 'circle' || type === 'share') {
-    geom = new THREE.CircleGeometry(radius, 32);
-  } else {
-    geom = new THREE.CircleGeometry(radius, 24, -Math.PI / 4, Math.PI / 2);
-  }
-  const mat = new THREE.MeshBasicMaterial({
-    color,
-    transparent: true,
-    opacity: 0.36,
-    side: THREE.DoubleSide
-  });
+  const geom =
+    type === 'circle' || type === 'share'
+      ? new THREE.CircleGeometry(radius, 32)
+      : new THREE.CircleGeometry(radius, 24, -Math.PI / 4, Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.36, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geom, mat);
   mesh.rotation.x = -Math.PI / 2;
   if (type === 'cone') mesh.rotation.z = -angle + Math.PI / 2;
   mesh.position.set(x, 0.05, z);
   scene.add(mesh);
 
-  state.telegraphs.push({
-    type,
-    x,
-    z,
-    radius,
-    angle,
-    timer: duration,
-    maxDuration: duration,
-    mesh,
-    onResolve
+  state.telegraphs.push({ type, x, z, radius, angle, timer: duration, maxDuration: duration, mesh, onResolve });
+}
+
+// --- Ranged Projectile Helper ---
+function spawnProjectile(sx, sz, tx, tz, color, onHit) {
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 8, 8),
+    new THREE.MeshBasicMaterial({ color })
+  );
+  mesh.position.set(sx, 1.1, sz);
+  scene.add(mesh);
+  state.projectiles.push({ x: sx, z: sz, tx, tz, speed: 24, mesh, onHit });
+}
+
+// --- Party Heal & Shield ---
+function grantPartyHeal(ratio) {
+  const healAmt = Math.round(state.player.maxHp * ratio);
+  state.player.hp = Math.min(state.player.maxHp, state.player.hp + healAmt);
+  spawnFloatingText(`+${healAmt}`, state.player.x, state.player.z, '#4ade80');
+  state.allies.forEach((a) => {
+    if (!a.downed) a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * ratio));
+  });
+}
+
+function grantPartyShield(ratio) {
+  const shAmt = Math.round(state.player.maxHp * ratio);
+  state.player.shield = Math.min(state.player.maxHp * 0.6, state.player.shield + shAmt);
+  spawnFloatingText(`SHIELD +${shAmt}`, state.player.x, state.player.z, '#38bdf8');
+  state.allies.forEach((a) => {
+    if (!a.downed) a.shield = Math.min(a.maxHp * 0.6, a.shield + Math.round(a.maxHp * ratio));
   });
 }
 
 // --- Combat Actions ---
-function performAttack(mult = 1.0, staggerGain = 10, customRange = null, healPartyRatio = 0) {
+function performAttack(mult = 1.0, staggerGain = 10, skillObj = null) {
   if (state.mode !== 'combat' || state.player.downed || !state.boss) return;
   const stats = getPlayerStats();
-  const range = customRange || stats.cls.range;
-  state.player.swingTimer = 0.22;
+  const wep = stats.wep;
+  const range = skillObj?.range || wep.range;
+  state.player.swingTimer = 0.2;
 
-  if (healPartyRatio > 0) {
-    const healAmt = Math.round(state.player.maxHp * healPartyRatio);
-    state.player.hp = Math.min(state.player.maxHp, state.player.hp + healAmt);
-    spawnFloatingText(`+${healAmt}`, state.player.x, state.player.z, '#4ade80');
-    state.allies.forEach((a) => {
-      if (!a.downed) {
-        a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * healPartyRatio));
-      }
-    });
-    showToast(`✨ ${stats.cls.sk2.name}! 파티 체력 회복!`);
+  // Support effects (Grimoire / Guardian Shield)
+  if (skillObj?.healParty) {
+    grantPartyHeal(skillObj.healParty);
+    showToast(`💚 ${skillObj.name}! 파티 체력 회복!`);
+  }
+  if (skillObj?.shieldParty) {
+    grantPartyShield(skillObj.shieldParty);
+    showToast(`💠 ${skillObj.name}! 파티 전원 보호막 부여!`);
   }
 
-  // Check Totems first if in range
-  let hitTotem = false;
-  for (let i = state.totems.length - 1; i >= 0; i--) {
-    const t = state.totems[i];
-    const dist = Math.hypot(t.x - state.player.x, t.z - state.player.z);
-    if (dist <= range + 0.8) {
-      hitTotem = true;
-      state.player.rotY = Math.atan2(t.x - state.player.x, t.z - state.player.z);
-      const dmg = Math.round(stats.atk * mult);
-      t.hp -= dmg;
-      spawnFloatingText(`-${dmg}`, t.x, t.z, '#e879f9');
-      if (t.hp <= 0) {
-        scene.remove(t.mesh);
-        state.totems.splice(i, 1);
-        showToast('💥 맹독 토템 파괴!');
-        if (state.totems.length === 0) {
-          setMechanicBanner('');
-          showToast('🔥 보스의 독 방어막이 완전히 해제되었습니다!');
-        }
-      }
+  // Assassin Blink Backstab
+  if (skillObj?.blinkToBoss) {
+    state.player.x = state.boss.x - Math.sin(state.boss.rotY) * 2.1;
+    state.player.z = state.boss.z - Math.cos(state.boss.rotY) * 2.1;
+    clampArenaPos(state.player);
+    state.player.invulnTimer = 0.4;
+    showToast('👤 그림자 습격! 보스 후방 급습!');
+  }
+
+  // Find target (nearest totem if within range, else boss)
+  let targetEntity = state.boss;
+  let isTotemTarget = false;
+  for (const t of state.totems) {
+    const d = Math.hypot(t.x - state.player.x, t.z - state.player.z);
+    if (d <= range + 1.0) {
+      targetEntity = t;
+      isTotemTarget = true;
+      break;
     }
   }
 
-  // Check Boss
-  const bDist = Math.hypot(state.boss.x - state.player.x, state.boss.z - state.player.z);
-  if (bDist <= range + 1.4) {
-    state.player.rotY = Math.atan2(state.boss.x - state.player.x, state.boss.z - state.player.z);
+  const dist = Math.hypot(targetEntity.x - state.player.x, targetEntity.z - state.player.z);
+  if (dist <= range + 1.4) {
+    state.player.rotY = Math.atan2(targetEntity.x - state.player.x, targetEntity.z - state.player.z);
     const isCrit = Math.random() < stats.crit;
-    let dmg = Math.round(stats.atk * mult * (isCrit ? 1.65 : 1.0));
-    if (state.totems.length > 0) dmg = Math.round(dmg * 0.25);
-    if (state.boss.staggeredTimer > 0) dmg = Math.round(dmg * 1.45);
+    let dmg = Math.round(stats.atk * mult * (isCrit ? 1.7 : 1.0));
 
-    applyBossDamage(dmg, isCrit, false, staggerGain);
-    state.hitstopTimer = 0.035;
-    if (mult > 1.5) state.shakeTimer = 0.16;
+    const resolveHit = () => {
+      if (isTotemTarget) {
+        const idx = state.totems.indexOf(targetEntity);
+        if (idx !== -1) {
+          targetEntity.hp -= dmg;
+          spawnFloatingText(`-${dmg}`, targetEntity.x, targetEntity.z, '#e879f9');
+          if (targetEntity.hp <= 0) {
+            scene.remove(targetEntity.mesh);
+            state.totems.splice(idx, 1);
+            showToast('💥 맹독 토템 파괴!');
+            if (state.totems.length === 0) {
+              setMechanicBanner('');
+              showToast('🔥 보스의 독 방어막이 완전히 해제되었습니다!');
+            }
+          }
+        }
+      } else if (state.boss) {
+        let finalDmg = dmg;
+        if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+        if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
 
-    channel.postMessage({
-      room: state.roomCode,
-      sender: save.name,
-      type: 'boss_dmg',
-      amount: dmg
-    });
-  } else if (!hitTotem) {
-    // Soft dash step forward
+        applyBossDamage(finalDmg, isCrit, false, staggerGain);
+        if (!wep.isRanged) state.hitstopTimer = 0.03;
+        if (mult > 2.2) state.shakeTimer = 0.16;
+
+        channel.postMessage({
+          room: state.roomCode,
+          sender: save.name,
+          type: 'boss_dmg',
+          amount: finalDmg
+        });
+      }
+    };
+
+    if (wep.isRanged) {
+      const pColor = skillObj?.projColor || wep.projColor || 0x38bdf8;
+      spawnProjectile(state.player.x, state.player.z, targetEntity.x, targetEntity.z, pColor, resolveHit);
+    } else {
+      resolveHit();
+    }
+  } else if (!wep.isRanged) {
     state.player.x += Math.sin(state.player.rotY) * 0.45;
     state.player.z += Math.cos(state.player.rotY) * 0.45;
   }
@@ -444,7 +487,6 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     }
   }
 
-  // Phase 2 check on Floor 5
   if (
     state.boss.data.mechanicType === 'emperor_phase2' &&
     !state.boss.phase2 &&
@@ -456,18 +498,27 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     showToast('❄️ 보스 2페이즈 각성!');
   }
 
-  if (state.boss.hp <= 0) {
-    handleVictory();
-  }
+  if (state.boss.hp <= 0) handleVictory();
 }
 
 function damagePlayer(rawDmg) {
   if (state.player.downed || state.player.invulnTimer > 0) return;
   const stats = getPlayerStats();
-  const actual = Math.max(15, Math.round(rawDmg - stats.def * 0.65));
-  state.player.hp = Math.max(0, state.player.hp - actual);
-  state.shakeTimer = 0.18;
-  spawnFloatingText(`-${actual}`, state.player.x, state.player.z, '#f87171');
+  let actual = Math.max(15, Math.round(rawDmg - stats.def * 0.65));
+  state.shakeTimer = 0.16;
+
+  if (state.player.shield > 0) {
+    const absorbed = Math.min(state.player.shield, actual);
+    state.player.shield -= absorbed;
+    actual -= absorbed;
+    spawnFloatingText(`보호막 -${absorbed}`, state.player.x, state.player.z, '#38bdf8');
+  }
+
+  if (actual > 0) {
+    state.player.hp = Math.max(0, state.player.hp - actual);
+    spawnFloatingText(`-${actual}`, state.player.x, state.player.z, '#f87171');
+  }
+
   if (state.player.hp <= 0) {
     state.player.downed = true;
     showToast('💀 전투 불능! 파티원이 2초간 곁에 있으면 부활합니다!');
@@ -482,9 +533,7 @@ function handleVictory() {
   save.col += f.rewardCol;
   save.stone += f.rewardStone;
   save.core += f.rewardCore;
-  if (f.floor >= save.unlockedFloor && f.floor < 5) {
-    save.unlockedFloor = f.floor + 1;
-  }
+  if (f.floor >= save.unlockedFloor && f.floor < 5) save.unlockedFloor = f.floor + 1;
   persistSave();
 
   document.getElementById('result-title').textContent = `FLOOR 0${f.floor} CLEAR!`;
@@ -503,11 +552,11 @@ function handleDefeat() {
   state.mode = 'town';
   document.getElementById('result-title').textContent = 'PARTY WIPED';
   document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 대장간에서 장비를 강화한 뒤 재도전하세요.';
-  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 보스 장판을 회피하고 쉐어(주황 원) 패턴에는 함께 뭉치세요!</div>';
+  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 마법서 보호막이나 방패 탱커와 함께 협동해 보세요!</div>';
   document.getElementById('modal-result').classList.remove('hidden');
 }
 
-// --- Boss AI & Cooperative Mechanics ---
+// --- Boss AI ---
 function updateBoss(dt) {
   const b = state.boss;
   if (!b || b.hp <= 0) return;
@@ -522,7 +571,6 @@ function updateBoss(dt) {
     return;
   }
 
-  // Pick nearest living target
   const candidates = [];
   if (!state.player.downed) candidates.push({ isPlayer: true, ref: state.player });
   state.allies.forEach((a) => {
@@ -534,10 +582,9 @@ function updateBoss(dt) {
     return;
   }
 
-  // Paladin AI pulls aggro preferentially
   let target = candidates[0];
-  const paladin = candidates.find((c) => !c.isPlayer && c.ref.classId === 'paladin');
-  if (paladin && Math.random() < 0.65) target = paladin;
+  const tankAlly = candidates.find((c) => !c.isPlayer && c.ref.weaponId === 'sword_shield');
+  if (tankAlly && save.weaponId !== 'sword_shield' && Math.random() < 0.65) target = tankAlly;
 
   const dx = target.ref.x - b.x;
   const dz = target.ref.z - b.z;
@@ -559,7 +606,7 @@ function updateBoss(dt) {
 
     if (mech === 'stagger_check' && !b.castingSpecial && Math.random() < 0.45) {
       b.castingSpecial = true;
-      setMechanicBanner('⚠️ 보스 광폭화 시전 중! 강타/실드배시 스킬로 무력화(STAGGER)하세요!');
+      setMechanicBanner('⚠️ 보스 광폭화 시전 중! 스킬로 무력화(STAGGER) 게이지를 파괴하세요!');
       createTelegraph({
         type: 'circle',
         x: b.x,
@@ -573,7 +620,7 @@ function updateBoss(dt) {
             setMechanicBanner('');
             damagePlayer(b.data.atk * 1.6);
             state.allies.forEach((a) => {
-              if (!a.downed) a.hp = Math.max(0, a.hp - b.data.atk * 1.2);
+              if (!a.downed) a.hp = Math.max(0, a.hp - b.data.atk * 1.1);
             });
           }
         }
@@ -581,7 +628,6 @@ function updateBoss(dt) {
     } else if (mech === 'totems' && state.totems.length === 0 && Math.random() < 0.35) {
       spawnPoisonTotems();
     } else if ((mech === 'share_stack' || (mech === 'emperor_phase2' && b.phase2)) && Math.random() < 0.5) {
-      // Share Stack Mechanic (Orange Circle on Player)
       setMechanicBanner('🟠 쉐어(집결) 표식! 파티원들과 주황 원 안에 함께 뭉치세요!');
       createTelegraph({
         type: 'share',
@@ -592,18 +638,16 @@ function updateBoss(dt) {
         color: 0xf97316,
         onResolve: () => {
           setMechanicBanner('');
-          let insideCount = 0;
-          if (!state.player.downed && Math.hypot(state.player.x - b.x, state.player.z - b.z) < 16) insideCount++;
+          let insideCount = 1;
           state.allies.forEach((a) => {
             if (!a.downed) insideCount++;
           });
-          const splitDmg = Math.round((b.data.atk * 2.4) / Math.max(1, insideCount));
+          const splitDmg = Math.round((b.data.atk * 2.4) / insideCount);
           damagePlayer(splitDmg);
           showToast(`🟠 쉐어 피해 분산 완료! (${insideCount}인 분담: ${splitDmg})`);
         }
       });
     } else {
-      // Standard Cone Cleave
       createTelegraph({
         type: 'cone',
         x: b.x,
@@ -613,15 +657,14 @@ function updateBoss(dt) {
         duration: 1.35,
         color: 0xef4444,
         onResolve: () => {
-          const pdx = state.player.x - b.x;
-          const pdz = state.player.z - b.z;
-          const pdist = Math.hypot(pdx, pdz);
-          if (pdist <= 5.5) {
+          if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= 5.5) {
             damagePlayer(b.data.atk);
           }
           state.allies.forEach((a) => {
             if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= 5.5) {
-              a.hp = Math.max(0, a.hp - Math.round(b.data.atk * 0.75));
+              const dmg = Math.max(10, Math.round(b.data.atk * 0.7) - a.shield);
+              a.shield = Math.max(0, a.shield - Math.round(b.data.atk * 0.7));
+              a.hp = Math.max(0, a.hp - dmg);
               if (a.hp <= 0) a.downed = true;
             }
           });
@@ -635,25 +678,31 @@ function updateBoss(dt) {
 function updateAllies(dt) {
   if (state.mode !== 'combat' || !state.boss) return;
 
-  // Check if player can revive an ally
   let nearDowned = null;
   state.allies.forEach((a) => {
-    if (a.downed && Math.hypot(a.x - state.player.x, a.z - state.player.z) < 2.5) {
-      nearDowned = a;
-    }
+    if (a.downed && Math.hypot(a.x - state.player.x, a.z - state.player.z) < 2.5) nearDowned = a;
   });
-  const revBtn = document.getElementById('btn-revive');
-  if (nearDowned && !state.player.downed) {
-    revBtn.classList.remove('hidden');
-  } else {
-    revBtn.classList.add('hidden');
-  }
+  document.getElementById('btn-revive').classList.toggle('hidden', !(nearDowned && !state.player.downed));
 
   state.allies.forEach((a) => {
     a.mesh.rotation.z = a.downed ? Math.PI / 2 : 0;
     if (a.downed) return;
 
-    // Priority 1: Rescue downed player
+    // Grimoire Support AI casts party barrier/heal periodically
+    if (a.weaponId === 'grimoire') {
+      a.supportTimer -= dt;
+      if (a.supportTimer <= 0) {
+        a.supportTimer = 8.5;
+        if (state.player.hp < state.player.maxHp * 0.65) {
+          grantPartyHeal(0.22);
+          showToast(`💚 [${a.name}] 성스러운 치유 시전!`);
+        } else {
+          grantPartyShield(0.25);
+          showToast(`💠 [${a.name}] 아케인 보호막 전개!`);
+        }
+      }
+    }
+
     if (state.player.downed) {
       const dx = state.player.x - a.x;
       const dz = state.player.z - a.z;
@@ -674,7 +723,6 @@ function updateAllies(dt) {
       return;
     }
 
-    // Priority 2: Stack in Share Telegraph
     const shareTg = state.telegraphs.find((tg) => tg.type === 'share');
     let goalX = state.boss.x;
     let goalZ = state.boss.z;
@@ -692,18 +740,18 @@ function updateAllies(dt) {
     const dx = goalX - a.x;
     const dz = goalZ - a.z;
     const dist = Math.hypot(dx, dz);
-    const desiredRange = shareTg ? 0.8 : a.cls.range;
+    const desiredRange = shareTg ? 0.8 : a.wep.range;
 
     if (dist > desiredRange) {
-      a.x += (dx / dist) * a.cls.speed * 0.9 * dt;
-      a.z += (dz / dist) * a.cls.speed * 0.9 * dt;
+      a.x += (dx / dist) * a.wep.speed * 0.9 * dt;
+      a.z += (dz / dist) * a.wep.speed * 0.9 * dt;
     }
     a.mesh.position.set(a.x, 0, a.z);
     a.mesh.rotation.y = Math.atan2(dx, dz);
 
     a.atkTimer -= dt;
     if (a.atkTimer <= 0 && dist <= desiredRange + 1.2 && !shareTg) {
-      a.atkTimer = 1.15;
+      a.atkTimer = a.wep.atkCd * 2.2;
       if (targetTotem) {
         targetTotem.hp -= a.atk;
         if (targetTotem.hp <= 0) {
@@ -712,13 +760,19 @@ function updateAllies(dt) {
           if (state.totems.length === 0) setMechanicBanner('');
         }
       } else {
-        applyBossDamage(a.atk, false, false, a.classId === 'paladin' ? 14 : 6);
+        if (a.wep.isRanged) {
+          spawnProjectile(a.x, a.z, state.boss.x, state.boss.z, a.wep.projColor, () => {
+            applyBossDamage(a.atk, false, false, 6);
+          });
+        } else {
+          applyBossDamage(a.atk, false, false, a.weaponId === 'sword_shield' ? 16 : 7);
+        }
       }
     }
   });
 }
 
-// --- Input Controls (Virtual Joystick + Keyboard) ---
+// --- Input Controls ---
 const joy = { active: false, dx: 0, dz: 0 };
 const joyZone = document.getElementById('joystick-zone');
 const joyStick = document.getElementById('joystick-stick');
@@ -768,14 +822,15 @@ joyZone.addEventListener('touchend', () => {
 
 function triggerAttack() {
   if (state.player.atkCd > 0) return;
-  state.player.atkCd = 0.34;
+  const wep = getPlayerStats().wep;
+  state.player.atkCd = wep.atkCd;
   performAttack(1.0, 10);
 }
 
 function triggerDodge() {
   if (state.player.dodgeCd > 0 || state.player.downed) return;
-  const stats = getPlayerStats();
-  state.player.dodgeCd = stats.cls.dodgeCd;
+  const wep = getPlayerStats().wep;
+  state.player.dodgeCd = wep.dodgeCd;
   state.player.invulnTimer = 0.55;
   state.player.x += Math.sin(state.player.rotY) * 3.1;
   state.player.z += Math.cos(state.player.rotY) * 3.1;
@@ -785,16 +840,16 @@ function triggerDodge() {
 
 function triggerSkill1() {
   if (state.player.sk1Cd > 0 || state.player.downed) return;
-  const sk = getPlayerStats().cls.sk1;
+  const sk = getPlayerStats().wep.sk1;
   state.player.sk1Cd = sk.cd;
-  performAttack(sk.mult, sk.stagger, sk.range);
+  performAttack(sk.mult, sk.stagger, sk);
 }
 
 function triggerSkill2() {
   if (state.player.sk2Cd > 0 || state.player.downed) return;
-  const sk = getPlayerStats().cls.sk2;
+  const sk = getPlayerStats().wep.sk2;
   state.player.sk2Cd = sk.cd;
-  performAttack(sk.mult, sk.stagger, sk.range, sk.healParty || 0);
+  performAttack(sk.mult, sk.stagger, sk);
 }
 
 document.getElementById('btn-attack').addEventListener('click', triggerAttack);
@@ -827,7 +882,7 @@ function clampArenaPos(ent) {
   }
 }
 
-// --- Floating UI & Modals ---
+// --- Floating UI & HUD ---
 function spawnFloatingText(text, wx, wz, color) {
   const vec = new THREE.Vector3(wx, 1.8, wz).project(camera);
   const sx = (vec.x * 0.5 + 0.5) * window.innerWidth;
@@ -853,31 +908,34 @@ function showToast(msg) {
 
 function updateHud() {
   const stats = getPlayerStats();
-  document.getElementById('hud-class-badge').textContent = stats.cls.badge;
-  document.getElementById('hud-player-name').textContent = save.name;
+  document.getElementById('hud-class-badge').textContent = stats.cls.name;
+  document.getElementById('hud-weapon-badge').textContent = stats.wep.shortName;
   document.getElementById('hud-col').textContent = save.col.toLocaleString();
   document.getElementById('hud-stone').textContent = save.stone;
   document.getElementById('hud-core').textContent = save.core;
 
   const hpPct = Math.max(0, (state.player.hp / state.player.maxHp) * 100);
+  const shPct = Math.min(100, (state.player.shield / state.player.maxHp) * 100);
   const hpFill = document.getElementById('hud-hp-fill');
   hpFill.style.width = `${hpPct}%`;
   hpFill.classList.toggle('low', hpPct < 30);
-  document.getElementById('hud-hp-text').textContent = `${state.player.hp} / ${state.player.maxHp}`;
+  document.getElementById('hud-shield-fill').style.width = `${shPct}%`;
+  document.getElementById('hud-hp-text').textContent =
+    state.player.shield > 0
+      ? `${state.player.hp} (+${state.player.shield}) / ${state.player.maxHp}`
+      : `${state.player.hp} / ${state.player.maxHp}`;
 
-  // Party Mini Bars
   const partyList = document.getElementById('party-mini-list');
   partyList.innerHTML = state.allies
     .map(
       (a) => `
     <div class="party-mini-item">
-      <span>${a.name.replace('_AI', '')}</span>
+      <span>${a.name.split('_')[0]}</span>
       <div class="mini-hp-track"><div class="mini-hp-fill" style="width:${Math.max(0, (a.hp / a.maxHp) * 100)}%"></div></div>
     </div>`
     )
     .join('');
 
-  // Boss HUD
   if (state.boss) {
     const bPct = Math.max(0, (state.boss.hp / state.boss.maxHp) * 100);
     document.getElementById('boss-hp-fill').style.width = `${bPct}%`;
@@ -886,7 +944,6 @@ function updateHud() {
     document.getElementById('boss-stagger-text').textContent = `STAGGER ${Math.round(state.boss.stagger)}%`;
   }
 
-  // Cooldown overlays
   updateCdOverlay('cd-dodge', state.player.dodgeCd);
   updateCdOverlay('cd-skill1', state.player.sk1Cd);
   updateCdOverlay('cd-skill2', state.player.sk2Cd);
@@ -902,7 +959,7 @@ function updateCdOverlay(id, val) {
   }
 }
 
-// --- Modal Rendering ---
+// --- Modal Rendering (2-Tier Class -> Weapon Selection) ---
 function closeAllModals() {
   document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden'));
 }
@@ -916,7 +973,10 @@ document.getElementById('btn-return-town').addEventListener('click', () => {
 document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.modal;
-    if (target === 'modal-class') renderClassModal();
+    if (target === 'modal-class') {
+      state.selectedTabClass = save.mainClass;
+      renderClassModal();
+    }
     if (target === 'modal-tower') renderTowerModal();
     if (target === 'modal-forge') renderForgeModal();
     if (target === 'modal-party') renderPartyModal();
@@ -934,27 +994,55 @@ document.getElementById('btn-open-menu').addEventListener('click', () => {
 });
 
 function renderClassModal() {
-  const grid = document.getElementById('class-list');
-  grid.innerHTML = Object.values(CLASSES)
+  const tabsEl = document.getElementById('class-tabs');
+  tabsEl.innerHTML = Object.values(MAIN_CLASSES)
     .map(
       (c) => `
-    <div class="class-card ${save.classId === c.id ? 'selected' : ''}" data-cls="${c.id}">
-      <h4>[${c.badge}] ${c.name}</h4>
-      <p><strong>역할:</strong> ${c.role}</p>
-      <p style="margin-top:4px">${c.desc}</p>
-      <p style="margin-top:5px;color:#7dd3fc">스킬: ${c.sk1.name} / ${c.sk2.name}</p>
+    <button class="class-tab-btn ${state.selectedTabClass === c.id ? 'active' : ''}" data-cls="${c.id}">
+      <span>${c.icon}</span>
+      <span>${c.name}</span>
+    </button>`
+    )
+    .join('');
+
+  tabsEl.querySelectorAll('.class-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.selectedTabClass = btn.dataset.cls;
+      renderClassModal();
+    });
+  });
+
+  const activeCls = MAIN_CLASSES[state.selectedTabClass] || MAIN_CLASSES.warrior;
+  document.getElementById('class-desc-box').innerHTML = `<strong>[${activeCls.name}]</strong> ${activeCls.desc}`;
+
+  const weps = Object.values(WEAPONS).filter((w) => w.classId === state.selectedTabClass);
+  const listEl = document.getElementById('weapon-list');
+  listEl.innerHTML = weps
+    .map(
+      (w) => `
+    <div class="weapon-card ${save.weaponId === w.id ? 'selected' : ''}" data-wep="${w.id}">
+      <div class="weapon-card-top">
+        <h4>${w.atkIcon} ${w.name}</h4>
+        <span class="role-tag">${w.role}</span>
+      </div>
+      <p>${w.desc}</p>
+      <div class="weapon-stats-mini">
+        ${w.speedLabel} | 스킬: [${w.sk1.name}] / [${w.sk2.name}]
+      </div>
     </div>`
     )
     .join('');
 
-  grid.querySelectorAll('.class-card').forEach((card) => {
+  listEl.querySelectorAll('.weapon-card').forEach((card) => {
     card.addEventListener('click', () => {
-      save.classId = card.dataset.cls;
+      const wId = card.dataset.wep;
+      save.weaponId = wId;
+      save.mainClass = WEAPONS[wId].classId;
       persistSave();
       rebuildPlayerMesh();
       updateHud();
       renderClassModal();
-      showToast(`⚔️ 직업 변경: ${CLASSES[save.classId].name}`);
+      showToast(`⚔️ [${MAIN_CLASSES[save.mainClass].name} - ${WEAPONS[wId].name}] 장착 완료!`);
     });
   });
 }
@@ -991,9 +1079,9 @@ document.getElementById('btn-unlock-demo').addEventListener('click', () => {
 function renderForgeModal() {
   const stats = getPlayerStats();
   document.getElementById('forge-weapon-tier').textContent = `TIER ${save.weaponTier}`;
-  document.getElementById('forge-weapon-name').textContent = `${stats.wTier.name} +${save.weaponPlus}`;
+  document.getElementById('forge-weapon-name').textContent = `${stats.wTier.name} (${stats.wep.shortName}) +${save.weaponPlus}`;
   document.getElementById('forge-weapon-stats').textContent =
-    `공격력: ${stats.atk} | 치명타: ${Math.round(stats.crit * 100)}% | 천장 보정: +${save.weaponPity}%`;
+    `최종 공격력: ${stats.atk} | 치명타: ${Math.round(stats.crit * 100)}% | 천장 보정: +${save.weaponPity}%`;
 
   const nextW = WEAPON_TIERS[save.weaponTier];
   const craftWBtn = document.getElementById('btn-craft-weapon');
@@ -1055,7 +1143,7 @@ document.getElementById('btn-craft-weapon').addEventListener('click', () => {
   rebuildPlayerMesh();
   renderForgeModal();
   updateHud();
-  showToast(`🔥 상위 무기 [${nextW.name}] 제작 완료!`);
+  showToast(`🔥 상위 티어 [${nextW.name}] 제작 완료!`);
 });
 
 document.getElementById('btn-enhance-armor').addEventListener('click', () => {
@@ -1099,10 +1187,12 @@ function renderPartyModal() {
   document.getElementById('chk-ai-squad').checked = save.aiSquad;
   const roster = document.getElementById('party-roster');
   const peers = Object.values(state.remotePeers);
+  const myCls = MAIN_CLASSES[save.mainClass].name;
+  const myWep = WEAPONS[save.weaponId].name;
   roster.innerHTML = `
-    <div class="roster-row"><span>👑 ${save.name} (나)</span><span>${CLASSES[save.classId].name}</span></div>
-    ${peers.map((p) => `<div class="roster-row"><span>🌐 ${p.name}</span><span>${CLASSES[p.classId]?.name || '검사'}</span></div>`).join('')}
-    ${save.aiSquad ? '<div class="roster-row"><span>🤖 AI 협동 스쿼드 (3인)</span><span>자동 편성 대기중</span></div>' : ''}
+    <div class="roster-row"><span>👑 ${save.name} (나)</span><span>${myCls} · ${myWep}</span></div>
+    ${peers.map((p) => `<div class="roster-row"><span>🌐 ${p.name}</span><span>${WEAPONS[p.weaponId]?.name || '검사'}</span></div>`).join('')}
+    ${save.aiSquad ? '<div class="roster-row"><span>🤖 AI 스쿼드 (검&방패 · 쌍단검 · 마법서)</span><span>자동 편성</span></div>' : ''}
   `;
 }
 
@@ -1142,7 +1232,6 @@ function animate(now) {
     return;
   }
 
-  // Cooldowns
   state.player.dodgeCd = Math.max(0, state.player.dodgeCd - dt);
   state.player.sk1Cd = Math.max(0, state.player.sk1Cd - dt);
   state.player.sk2Cd = Math.max(0, state.player.sk2Cd - dt);
@@ -1154,7 +1243,6 @@ function animate(now) {
     camera.position.lerp(new THREE.Vector3(0, 7.5, 9.5), 0.08);
     camera.lookAt(0, 1.1, 2);
   } else if (state.mode === 'combat') {
-    // Player Movement
     let mx = joy.dx;
     let mz = joy.dz;
     if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
@@ -1164,11 +1252,11 @@ function animate(now) {
 
     const len = Math.hypot(mx, mz);
     if (len > 0.05 && !state.player.downed) {
-      const stats = getPlayerStats();
+      const wep = getPlayerStats().wep;
       mx /= Math.max(1, len);
       mz /= Math.max(1, len);
-      state.player.x += mx * stats.cls.speed * dt;
-      state.player.z += mz * stats.cls.speed * dt;
+      state.player.x += mx * wep.speed * dt;
+      state.player.z += mz * wep.speed * dt;
       clampArenaPos(state.player);
       state.player.rotY = Math.atan2(mx, mz);
     }
@@ -1182,6 +1270,23 @@ function animate(now) {
         state.player.mesh.userData.weaponPivot.rotation.x = Math.sin(state.player.swingTimer * 28) * 1.3;
       } else {
         state.player.mesh.userData.weaponPivot.rotation.x = 0;
+      }
+    }
+
+    // Update Ranged Projectiles
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+      const p = state.projectiles[i];
+      const dx = p.tx - p.x;
+      const dz = p.tz - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= p.speed * dt + 0.4) {
+        scene.remove(p.mesh);
+        state.projectiles.splice(i, 1);
+        if (p.onHit) p.onHit();
+      } else {
+        p.x += (dx / dist) * p.speed * dt;
+        p.z += (dz / dist) * p.speed * dt;
+        p.mesh.position.set(p.x, 1.1, p.z);
       }
     }
 
@@ -1205,7 +1310,6 @@ function animate(now) {
     updateBoss(dt);
     updateAllies(dt);
 
-    // Camera Follow + Screen Shake
     let shakeX = 0;
     let shakeZ = 0;
     if (state.shakeTimer > 0) {
@@ -1219,7 +1323,6 @@ function animate(now) {
     );
     camera.lookAt(state.player.x, 0.6, state.player.z - 1.5);
 
-    // Broadcast Multiplayer State
     syncAccum += dt;
     if (syncAccum >= 0.1) {
       syncAccum = 0;
@@ -1227,7 +1330,7 @@ function animate(now) {
         room: state.roomCode,
         sender: save.name,
         type: 'state',
-        classId: save.classId,
+        weaponId: save.weaponId,
         x: state.player.x,
         z: state.player.z,
         rotY: state.player.rotY,
