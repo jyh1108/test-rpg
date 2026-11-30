@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <radialGradient id="bg5" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#0c4a6e"/>
+      <stop offset="60%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#030712"/>
+    </radialGradient>
+    <linearGradient id="ice5" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <filter id="glow5"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg5)"/>
+  <!-- Floating Ice Crystal Spears -->
+  <polygon points="65,85 85,145 65,165 45,145" fill="url(#ice5)" filter="url(#glow5)"/>
+  <polygon points="335,85 355,145 335,165 315,145" fill="url(#ice5)" filter="url(#glow5)"/>
+  <polygon points="45,215 65,265 45,285 25,265" fill="url(#ice5)" opacity="0.85"/>
+  <polygon points="355,215 375,265 355,285 335,265" fill="url(#ice5)" opacity="0.85"/>
+  <!-- Royal Frost Cape -->
+  <path d="M80 175 L320 175 L360 395 L40 395 Z" fill="#172554" stroke="#38bdf8" stroke-width="1.5"/>
+  <!-- Emperor Armor -->
+  <path d="M135 175 L265 175 L245 350 L155 350 Z" fill="#0f172a" stroke="#7dd3fc" stroke-width="2.5"/>
+  <polygon points="200,195 230,235 200,295 170,235" fill="url(#ice5)" filter="url(#glow5)"/>
+  <!-- Ice Crown & Visor -->
+  <polygon points="150,105 162,45 182,88 200,32 218,88 238,45 250,105 238,168 162,168" fill="#1e293b" stroke="#bae6fd" stroke-width="2"/>
+  <path d="M172 126 L195 132 L175 138 Z M228 126 L205 132 L225 138 Z" fill="#38bdf8" filter="url(#glow5)"/>
+  <text x="200" y="382" text-anchor="middle" fill="#7dd3fc" font-family="sans-serif" font-weight="900" font-size="16" letter-spacing="3">5F // GLACIES FROST EMPEROR</text>
+</svg>

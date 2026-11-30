@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <radialGradient id="bg2" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#78350f"/>
+      <stop offset="65%" stop-color="#1c1917"/>
+      <stop offset="100%" stop-color="#09090b"/>
+    </radialGradient>
+    <linearGradient id="iron2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#78716c"/>
+      <stop offset="50%" stop-color="#44403c"/>
+      <stop offset="100%" stop-color="#1c1917"/>
+    </linearGradient>
+    <filter id="glow2"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg2)"/>
+  <polygon points="200,30 350,115 350,285 200,370 50,285 50,115" fill="none" stroke="#f59e0b" stroke-width="2" opacity="0.35"/>
+  <!-- Massive Shoulders -->
+  <polygon points="40,155 125,115 145,255 35,245" fill="url(#iron2)" stroke="#f59e0b" stroke-width="2"/>
+  <polygon points="360,155 275,115 255,255 365,245" fill="url(#iron2)" stroke="#f59e0b" stroke-width="2"/>
+  <!-- Magma Core & Torso -->
+  <polygon points="115,135 285,135 265,345 135,345" fill="url(#iron2)" stroke="#a8a29e" stroke-width="2.5"/>
+  <polygon points="200,185 235,230 200,275 165,230" fill="#f97316" stroke="#fef08a" stroke-width="3" filter="url(#glow2)"/>
+  <!-- Cracks -->
+  <path d="M140 165 L175 215 M260 165 L225 215 M165 260 L145 315 M235 260 L255 315" stroke="#fb923c" stroke-width="3" filter="url(#glow2)"/>
+  <!-- Golem Head -->
+  <polygon points="155,75 245,75 255,140 145,140" fill="#292524" stroke="#f59e0b" stroke-width="2"/>
+  <rect x="162" y="102" width="76" height="14" rx="4" fill="#fbbf24" filter="url(#glow2)"/>
+  <text x="200" y="382" text-anchor="middle" fill="#fcd34d" font-family="sans-serif" font-weight="900" font-size="16" letter-spacing="3">2F // ASTERIUS IRON JUGGERNAUT</text>
+</svg>

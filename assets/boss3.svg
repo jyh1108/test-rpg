@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <radialGradient id="bg3" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#3b0764"/>
+      <stop offset="60%" stop-color="#052e16"/>
+      <stop offset="100%" stop-color="#030712"/>
+    </radialGradient>
+    <linearGradient id="scale3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="55%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#3b0764"/>
+    </linearGradient>
+    <filter id="glow3"><feGaussianBlur stdDeviation="4.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg3)"/>
+  <circle cx="200" cy="200" r="145" fill="none" stroke="#a855f7" stroke-width="2" stroke-dasharray="8 8" opacity="0.5"/>
+  <!-- Left & Right Hydra Heads -->
+  <path d="M145 290 Q75 220 85 135 L115 115 L130 155 Q125 215 170 280 Z" fill="url(#scale3)" stroke="#34d399" stroke-width="2"/>
+  <path d="M255 290 Q325 220 315 135 L285 115 L270 155 Q275 215 230 280 Z" fill="url(#scale3)" stroke="#34d399" stroke-width="2"/>
+  <circle cx="96" cy="138" r="5" fill="#e879f9" filter="url(#glow3)"/>
+  <circle cx="304" cy="138" r="5" fill="#e879f9" filter="url(#glow3)"/>
+  <!-- Center Matriarch Hydra Head -->
+  <path d="M165 340 L165 165 L145 105 L200 65 L255 105 L235 165 L235 340 Z" fill="url(#scale3)" stroke="#6ee7b7" stroke-width="2.5"/>
+  <!-- Venom Crown -->
+  <polygon points="160,92 175,45 190,82 200,35 210,82 225,45 240,92" fill="#c084fc" filter="url(#glow3)"/>
+  <!-- Glowing Eyes -->
+  <ellipse cx="180" cy="118" rx="9" ry="5" fill="#f0abfc" filter="url(#glow3)"/>
+  <ellipse cx="220" cy="118" rx="9" ry="5" fill="#f0abfc" filter="url(#glow3)"/>
+  <!-- Venom Fangs -->
+  <polygon points="182,142 188,168 194,142" fill="#ecfdf5"/>
+  <polygon points="206,142 212,168 218,142" fill="#ecfdf5"/>
+  <text x="200" y="382" text-anchor="middle" fill="#6ee7b7" font-family="sans-serif" font-weight="900" font-size="16" letter-spacing="3">3F // VENOM HYDRA MATRIARCH</text>
+</svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <radialGradient id="bg4" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#9a3412"/>
+      <stop offset="60%" stop-color="#450a0a"/>
+      <stop offset="100%" stop-color="#090505"/>
+    </radialGradient>
+    <linearGradient id="wing4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+    <filter id="glow4"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg4)"/>
+  <!-- Solar Halo -->
+  <circle cx="200" cy="145" r="95" fill="none" stroke="#fbbf24" stroke-width="3" opacity="0.7" filter="url(#glow4)"/>
+  <!-- Four Blazing Seraph Wings -->
+  <path d="M160 185 L25 75 L75 185 L155 215 Z" fill="url(#wing4)" opacity="0.9"/>
+  <path d="M240 185 L375 75 L325 185 L245 215 Z" fill="url(#wing4)" opacity="0.9"/>
+  <path d="M155 225 L35 235 L95 305 L165 255 Z" fill="url(#wing4)" opacity="0.75"/>
+  <path d="M245 225 L365 235 L305 305 L235 255 Z" fill="url(#wing4)" opacity="0.75"/>
+  <!-- Crimson Knight Armor -->
+  <path d="M145 170 L255 170 L240 345 L160 345 Z" fill="#1f1212" stroke="#fb923c" stroke-width="2.5"/>
+  <polygon points="200,190 225,235 200,280 175,235" fill="#fbbf24" filter="url(#glow4)"/>
+  <!-- Seraph Helm & Horns -->
+  <path d="M160 105 L140 50 L175 88 L200 60 L225 88 L260 50 L240 105 L230 165 L170 165 Z" fill="#7f1d1d" stroke="#fde047" stroke-width="2"/>
+  <polygon points="175,125 196,132 178,138" fill="#fef08a" filter="url(#glow4)"/>
+  <polygon points="225,125 204,132 222,138" fill="#fef08a" filter="url(#glow4)"/>
+  <text x="200" y="382" text-anchor="middle" fill="#fdba74" font-family="sans-serif" font-weight="900" font-size="16" letter-spacing="3">4F // IFRIT CRIMSON SERAPH</text>
+</svg>
