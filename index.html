@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AINCRAD RAID // Equipment &amp; Stat Build 3D Action RPG</title>
+  <title>AINCRAD RAID v0.4 // Loot Farming &amp; 3D Co-op Action RPG</title>
   <link rel="stylesheet" href="./style.css" />
   <script type="importmap">
     {
@@ -42,8 +42,8 @@
       <div class="currency-box">
         <div class="curr-item"><span>COL</span><strong id="hud-col">500</strong></div>
         <div class="curr-item"><span>STONE</span><strong id="hud-stone">5</strong></div>
-        <div class="curr-item"><span>CORE</span><strong id="hud-core">1</strong></div>
-        <button id="btn-open-menu" class="icon-btn" title="메뉴/파티">☰</button>
+        <button id="btn-open-patch" class="icon-btn patch-btn" title="패치노트">📜</button>
+        <button id="btn-open-menu" class="icon-btn" title="파티/메뉴">☰</button>
       </div>
     </header>
 
@@ -86,9 +86,9 @@
         <span class="dock-icon">🔨</span>
         <span>대장간</span>
       </button>
-      <button class="sao-dock-btn" data-modal="modal-party">
-        <span class="dock-icon">👥</span>
-        <span>파티/멀티</span>
+      <button class="sao-dock-btn" data-modal="modal-patch">
+        <span class="dock-icon">📜</span>
+        <span>패치노트</span>
       </button>
     </div>
 
@@ -141,32 +141,39 @@
       </div>
     </div>
 
-    <!-- MODAL: Equipment, Skill & Stat Build Inventory -->
+    <!-- MODAL: Drop-Based Inventory, Weapon Skills & 6 Core Stats -->
     <div id="modal-inventory" class="modal hidden">
       <div class="modal-panel inv-panel">
         <div class="modal-head">
-          <h3>🎒 캐릭터 빌드 &amp; 인벤토리</h3>
-          <div class="head-actions">
-            <button id="btn-unlock-all-gear" class="mini-pill-btn">전체장비 체험</button>
-            <button class="close-modal">✕</button>
-          </div>
+          <h3>🎒 장비 인벤토리 &amp; 빌드</h3>
+          <button class="close-modal">✕</button>
         </div>
 
         <div class="inv-tabs">
-          <button class="inv-tab-btn active" data-invtab="equip">🛡️ 장비·세트</button>
+          <button class="inv-tab-btn active" data-invtab="equip">🛡️ 장착·가방</button>
           <button class="inv-tab-btn" data-invtab="skills">⚡ 무기 스킬</button>
           <button class="inv-tab-btn" data-invtab="stats">📊 능력치</button>
         </div>
 
-        <!-- TAB 1: Equipment Slots & Set Bonus -->
+        <!-- TAB 1: Equipped 7 Slots + Active Sets + Dropped Bag -->
         <div id="inv-pane-equip" class="inv-pane">
           <div id="equip-slots-grid" class="equip-slots-grid"></div>
           <div id="active-sets-box" class="active-sets-box"></div>
-          <div class="slot-picker-header">
-            <span id="slot-picker-title">무기 선택</span>
-            <small>터치하여 즉시 장착</small>
+
+          <div class="bag-toolbar">
+            <div class="bag-filters">
+              <button class="filter-chip active" data-filter="all">전체</button>
+              <button class="filter-chip" data-filter="weapon">무기</button>
+              <button class="filter-chip" data-filter="armor">방어구</button>
+              <button class="filter-chip" data-filter="acc">장신구</button>
+            </div>
+            <button id="btn-salvage-junk" class="mini-pill-btn warn">초라한~일반 일괄분해</button>
           </div>
-          <div id="slot-items-list" class="slot-items-list"></div>
+          <div class="bag-count-line">
+            <span id="bag-count-text">보유 장비: 0개</span>
+            <small>보스 처치 시 등급·세트 장비 확률 드랍</small>
+          </div>
+          <div id="bag-items-list" class="slot-items-list"></div>
         </div>
 
         <!-- TAB 2: Weapon-Linked Skills -->
@@ -174,13 +181,13 @@
           <div id="skill-weapon-banner" class="skill-weapon-banner"></div>
           <div id="equipped-skill-slots" class="equipped-skill-slots"></div>
           <div class="slot-picker-header">
-            <span>무기 전용 스킬 풀 (추후 확장 가능)</span>
+            <span>장착 무기 전용 스킬 풀</span>
             <small>슬롯 교체 가능</small>
           </div>
           <div id="weapon-skill-pool" class="weapon-skill-pool"></div>
         </div>
 
-        <!-- TAB 3: 6 Core Stats & Physical/Magic Breakdown -->
+        <!-- TAB 3: 6 Core Stats -->
         <div id="inv-pane-stats" class="inv-pane hidden">
           <div class="stat-points-bar">
             <span>잔여 능력치 포인트: <strong id="stat-points-left">20</strong> pt</span>
@@ -196,49 +203,46 @@
     <div id="modal-tower" class="modal hidden">
       <div class="modal-panel">
         <div class="modal-head">
-          <h3>🏰 아인크라드 1~100층 공략</h3>
+          <h3>🏰 아인크라드 1~100층 (1~5층 오픈)</h3>
           <div class="head-actions">
             <button id="btn-unlock-demo" class="mini-pill-btn">1~5층 체험해금</button>
             <button class="close-modal">✕</button>
           </div>
         </div>
+        <p class="modal-sub">보스를 처치하면 해당 층의 고유 SAO 세트 장비와 무기가 등급 확률(초라한~유일한)에 따라 드랍됩니다.</p>
         <div id="floor-list" class="floor-list"></div>
       </div>
     </div>
 
-    <!-- MODAL: Blacksmith Forge -->
+    <!-- MODAL: Individual Item Forge (Enhance Obtained Gear) -->
     <div id="modal-forge" class="modal hidden">
       <div class="modal-panel">
         <div class="modal-head">
-          <h3>🔨 리즈벳의 대장간</h3>
+          <h3>🔨 리즈벳의 대장간 (개별 장비 강화)</h3>
           <button class="close-modal">✕</button>
         </div>
-        <p class="modal-sub">※ 강화 단계는 장착한 모든 무기(물공/마공)와 방어구(HP/방어)에 공통 적용됩니다.</p>
-        <div class="forge-section">
-          <div class="equip-card">
-            <div class="equip-title">
-              <span id="forge-weapon-tier" class="tier-badge">TIER 1</span>
-              <h4 id="forge-weapon-name">무기 강화 +0</h4>
-            </div>
-            <p id="forge-weapon-stats" class="stat-line">물리공격력 / 마법공격력 보정</p>
-            <div class="forge-btns">
-              <button id="btn-enhance-weapon" class="sao-btn orange">강화하기 (100 Col + 강화석 1)</button>
-              <button id="btn-craft-weapon" class="sao-btn cyan">상위 티어 승급</button>
-            </div>
-          </div>
-
-          <div class="equip-card">
-            <div class="equip-title">
-              <span id="forge-armor-tier" class="tier-badge">TIER 1</span>
-              <h4 id="forge-armor-name">방어구 연마 +0</h4>
-            </div>
-            <p id="forge-armor-stats" class="stat-line">최대 HP / 방어력 보정</p>
-            <div class="forge-btns">
-              <button id="btn-enhance-armor" class="sao-btn orange">방어구 강화 (100 Col + 강화석 1)</button>
-              <button id="btn-craft-armor" class="sao-btn cyan">상위 방어구 승급</button>
-            </div>
-          </div>
+        <p class="modal-sub">보스에게서 획득한 장비 중 강화할 아이템을 선택하세요. (+3까지 100% 성공, 실패 시 파괴 없이 개별 천장 +15% 누적)</p>
+        <div id="forge-selected-panel" class="forge-selected-panel"></div>
+        <div class="slot-picker-header" style="margin-top:8px">
+          <span>강화할 보유 장비 선택 (장착중 + 가방)</span>
         </div>
+        <div id="forge-item-list" class="slot-items-list"></div>
+      </div>
+    </div>
+
+    <!-- MODAL: Patch Notes -->
+    <div id="modal-patch" class="modal hidden">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <h3>📜 아인크라드 패치노트 &amp; 확률표</h3>
+          <button class="close-modal">✕</button>
+        </div>
+        <div class="inv-tabs" style="grid-template-columns:1fr 1fr">
+          <button class="patch-tab-btn active" data-ptab="notes">📝 업데이트 내역</button>
+          <button class="patch-tab-btn" data-ptab="rates">🎲 등급별 드랍 확률표</button>
+        </div>
+        <div id="patch-notes-pane" class="patch-list"></div>
+        <div id="patch-rates-pane" class="patch-list hidden"></div>
       </div>
     </div>
 
@@ -268,12 +272,13 @@
       </div>
     </div>
 
-    <!-- MODAL: Battle Result -->
+    <!-- MODAL: Battle Result & Loot Drop Showcase -->
     <div id="modal-result" class="modal hidden">
       <div class="modal-panel result-panel">
         <h2 id="result-title">FLOOR CLEAR!</h2>
-        <p id="result-desc">보스를 처치했습니다.</p>
+        <p id="result-desc">보스를 처치하고 전리품을 획득했습니다.</p>
         <div id="result-rewards" class="reward-box"></div>
+        <div id="result-loot-list" class="loot-drop-list"></div>
         <button id="btn-return-town" class="sao-btn cyan full">거점 마을로 귀환</button>
       </div>
     </div>
