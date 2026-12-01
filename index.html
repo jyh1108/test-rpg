@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AINCRAD RAID v0.5 // RPG Grid Inventory &amp; 3D Co-op Action RPG</title>
+  <title>AINCRAD RAID v0.5 // Skill &amp; Grid Inventory 3D Co-op Action RPG</title>
   <link rel="stylesheet" href="./style.css" />
   <link rel="stylesheet" href="./inventory.css" />
+  <link rel="stylesheet" href="./skills.css" />
   <script type="importmap">
     {
       "imports": {
@@ -50,7 +51,7 @@
     <header class="top-bar">
       <div class="player-status-box">
         <div class="status-header">
-          <span id="hud-class-badge" class="class-badge">검사</span>
+          <span id="hud-class-badge" class="class-badge">Lv.1 검사</span>
           <span id="hud-player-name" class="player-name">KIRITO</span>
           <span id="hud-dmg-badge" class="dmg-type-badge phys">물공</span>
           <span id="hud-floor-tag" class="floor-tag">TOWN // 1F</span>
@@ -101,13 +102,16 @@
     <div id="floating-layer"></div>
     <div id="toast-banner" class="toast-banner hidden"></div>
 
-    <!-- Town Lobby Dock -->
+    <!-- Town Lobby Dock (5 Buttons: 층 공략 / 인벤토리 / 스킬 / 대장간 / 패치노트) -->
     <div id="town-dock" class="town-dock">
       <button class="sao-dock-btn primary" data-modal="modal-tower">
         <span class="dock-icon">⚔️</span><span>층 공략</span>
       </button>
       <button class="sao-dock-btn" data-modal="modal-inventory">
         <span class="dock-icon">🎒</span><span>인벤토리</span>
+      </button>
+      <button class="sao-dock-btn" data-modal="modal-skills">
+        <span class="dock-icon">⚡</span><span>스킬</span>
       </button>
       <button class="sao-dock-btn" data-modal="modal-forge">
         <span class="dock-icon">🔨</span><span>대장간</span>
@@ -153,9 +157,14 @@
       </div>
     </div>
 
-    <!-- MODAL: NEW RPG Grid Inventory (Rendered by js/inventory.js) -->
+    <!-- MODAL: RPG Grid Inventory (js/inventory.js) -->
     <div id="modal-inventory" class="modal hidden">
       <div id="inv-root" class="inv-modal-shell"></div>
+    </div>
+
+    <!-- MODAL: Dedicated Job & Weapon Skill Window (js/skills.js) -->
+    <div id="modal-skills" class="modal hidden">
+      <div id="skills-root" class="skill-modal-shell"></div>
     </div>
 
     <!-- MODAL: Tower Floor Select -->
@@ -168,7 +177,7 @@
             <button class="close-modal">✕</button>
           </div>
         </div>
-        <p class="modal-sub">보스 처치 시 현재 직업 전용 무기 + 층별 SAO 세트 방어구/장신구가 확률 드랍됩니다.</p>
+        <p class="modal-sub">보스 처치 시 현재 직업 전용 무기 + 층별 SAO 세트 방어구/목걸이/반지가 확률 드랍됩니다.</p>
         <div id="floor-list" class="floor-list"></div>
       </div>
     </div>

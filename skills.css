@@ -1,0 +1,348 @@
+/* === MOBILE HUD & 5-BUTTON DOCK RESPONSIVE POLISH === */
+.top-bar {
+  padding: 8px 8px;
+  gap: 6px;
+}
+
+.player-status-box {
+  min-width: 0;
+  flex: 1;
+  padding: 6px 8px;
+}
+
+.status-header {
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.class-badge,
+.dmg-type-badge,
+.floor-tag {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.player-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.atk-mini-line {
+  flex-wrap: wrap;
+  gap: 4px 7px;
+}
+
+.currency-box {
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 5px 6px;
+}
+
+.town-dock {
+  width: min(96vw, 420px);
+  gap: 6px;
+  padding: 7px;
+}
+
+.sao-dock-btn {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 58px;
+  font-size: 10.5px;
+}
+
+.sao-dock-btn .dock-icon {
+  font-size: 19px;
+}
+
+/* === V5-STEP5 DEDICATED JOB & WEAPON SKILL MODAL === */
+.skill-modal-shell {
+  width: min(96vw, 520px);
+  max-height: 88vh;
+  background: linear-gradient(180deg, #211936 0%, #130e22 100%);
+  border: 2px solid #7c5cbf;
+  border-radius: 12px;
+  padding: 13px;
+  box-shadow: 0 0 32px rgba(124, 92, 191, 0.45), 0 18px 42px rgba(0, 0, 0, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.sk-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(167, 139, 250, 0.28);
+}
+
+.sk-head-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.sk-job-pill {
+  background: linear-gradient(135deg, #0284c7, #6d28d9);
+  border: 1px solid #a78bfa;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+
+/* Weapon Tabs (Only shows weapons for the character's chosen job) */
+.sk-wep-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.sk-wep-tab {
+  flex: 1;
+  background: #1c1530;
+  border: 1.5px solid #493870;
+  border-radius: 9px;
+  padding: 8px 6px;
+  color: #cbd5e1;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+  transition: 0.15s;
+}
+
+.sk-wep-tab.active {
+  background: linear-gradient(180deg, #5b3da8, #352166);
+  border-color: #c4b5fd;
+  color: #fff;
+  box-shadow: 0 0 12px rgba(167, 139, 250, 0.4);
+}
+
+.sk-wep-tab-icon { font-size: 20px; line-height: 1; }
+.sk-wep-tab-name { font-size: 11px; font-weight: 800; text-align: center; }
+
+.sk-equipped-tag {
+  position: absolute;
+  top: -6px;
+  right: 4px;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 8.5px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+
+/* Weapon Summary Banner */
+.sk-wep-summary {
+  background: rgba(15, 11, 28, 0.85);
+  border: 1px solid #4c3a75;
+  border-left: 3px solid #38bdf8;
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sk-wep-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sk-wep-summary-top strong {
+  font-size: 13px;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sk-wep-status-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.sk-wep-status-pill.on {
+  background: rgba(34, 197, 94, 0.2);
+  border: 1px solid #4ade80;
+  color: #86efac;
+}
+
+.sk-wep-status-pill.off {
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid #64748b;
+  color: #cbd5e1;
+}
+
+.sk-wep-meta {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+/* Active 2 Combat Skill Slots */
+.sk-section-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #7dd3fc;
+}
+
+.sk-section-title small {
+  color: #94a3b8;
+  font-weight: 600;
+  font-size: 10px;
+}
+
+.sk-active-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sk-active-card {
+  background: linear-gradient(180deg, #271d42, #151026);
+  border: 1.5px solid #38bdf8;
+  border-radius: 9px;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sk-slot-num {
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #38bdf8;
+  letter-spacing: 0.5px;
+}
+
+.sk-active-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sk-active-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background: #0e0a1a;
+  border: 1px solid #634d99;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  flex-shrink: 0;
+}
+
+.sk-active-head h4 {
+  font-size: 12.5px;
+  color: #f8fafc;
+}
+
+.sk-active-stats {
+  font-size: 10.5px;
+  color: #fbbf24;
+  font-weight: 800;
+}
+
+.sk-active-desc {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  line-height: 1.38;
+}
+
+/* Weapon Skill Pool List */
+.sk-pool-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sk-pool-item {
+  background: #1a132c;
+  border: 1.5px solid #493870;
+  border-radius: 9px;
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sk-pool-item.is-equipped {
+  border-color: #7c5cbf;
+  background: rgba(91, 61, 168, 0.22);
+}
+
+.sk-pool-item.future-slot {
+  border-style: dashed;
+  border-color: #475569;
+  opacity: 0.65;
+}
+
+.sk-pool-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.sk-pool-left h4 {
+  font-size: 12.5px;
+  color: #f8fafc;
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.sk-pool-left p {
+  font-size: 10.8px;
+  color: #94a3b8;
+  line-height: 1.38;
+}
+
+.sk-pool-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sk-assign-btn {
+  background: #2b2045;
+  border: 1px solid #634d99;
+  color: #e2e8f0;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sk-assign-btn.active {
+  background: #0284c7;
+  border-color: #7dd3fc;
+  color: #fff;
+}
