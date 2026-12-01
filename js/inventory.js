@@ -159,6 +159,18 @@ function renderInventory() {
     renderSlotCell(save.equipped.boots, '신발', charLv, 'data-eqslot="boots"')
   ].join('');
 
+  ensurePetsSave(save);
+  const eqPet = getEquippedPetBonuses(save);
+  const eqPetSlotHtml = eqPet.pet
+    ? `<div class="rpg-slot rarity-${eqPet.pet.rarityId}" id="inv-eq-pet-slot" title="${eqPet.pet.name}">
+         ${eqPet.dupLv > 0 ? `<span class="rpg-badge-plus">+${eqPet.dupLv}</span>` : ''}
+         <span class="inv-pet-slot-emoji">${eqPet.pet.icon}</span>
+         <span class="rpg-badge-lv">${eqPet.pet.name.slice(0, 4)}</span>
+       </div>`
+    : `<div class="rpg-slot empty-slot" id="inv-eq-pet-slot" title="장착된 펫 없음">
+         <span class="rpg-slot-placeholder">🐾<br/>펫</span>
+       </div>`;
+
   const topSetEntry = stats.activeSets[0] || null;
   let setTitle = '장착된 세트 없음';
   let setLinesHtml = '<div class="inv-set-line off"><span class="req-desc">같은 층 세트 장비 2/4/6개를 모으면 효과가 발동합니다.</span></div>';
@@ -229,13 +241,15 @@ function renderInventory() {
           <div class="inv-slot-col">${rightSlotsHtml}</div>
         </div>
 
-        <!-- Bottom Row: 무기 / 망토 / 특성 투자 -->
+        <!-- Bottom Row: 무기 / 망토 / 펫 / 특성 -->
         <div class="inv-weapon-row">
           ${renderSlotCell(save.equipped.weapon, '무기', charLv, 'data-eqslot="weapon"')}
           ${renderSlotCell(save.equipped.cloak, '망토', charLv, 'data-eqslot="cloak"')}
-          <button class="inv-trait-wide-btn" id="inv-btn-trait">
-            <strong>📊 특성 포인트 (${save.statPoints}pt)</strong>
-            <small>Lv.${charLv} · 1레벨당 +3pt 획득</small>
+          ${eqPetSlotHtml}
+          <button class="inv-trait-sq-btn" id="inv-btn-trait">
+            <span>📊</span>
+            <strong>특성</strong>
+            <small>${save.statPoints}pt</small>
           </button>
         </div>
 
@@ -682,6 +696,9 @@ function bindInventoryEvents(save, charLv) {
       renderInventory();
     });
   });
+
+  const eqPetSlotEl = document.getElementById('inv-eq-pet-slot');
+  if (eqPetSlotEl) eqPetSlotEl.addEventListener('click', () => { uiState.sideMode = 'pets'; renderInventory(); });
 
   const traitBtn = document.getElementById('inv-btn-trait');
   const statsBtn = document.getElementById('inv-btn-stats');

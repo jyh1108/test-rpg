@@ -409,11 +409,10 @@ function buildGrowthTab(save) {
 
 function buildMerchantTab(save) {
   const deals = save.merchantDeals || [];
-  const boughtToday = Boolean(save.dailyShop?.merchantPurchased);
+  const remainCount = deals.filter((d) => !d.sold).length;
 
   const cardsHtml = deals.map((d, idx) => {
     const lack = save.col < d.price;
-    const lockedByDaily = d.sold || boughtToday;
     let descText = d.desc;
     if (d.kind === 'gear' && d.item) {
       const eff = ctx.getEffectiveItemValues(d.item);
@@ -423,23 +422,23 @@ function buildMerchantTab(save) {
     }
 
     return `
-      <div class="sh-card ${lockedByDaily ? 'sold-out' : ''}">
+      <div class="sh-card ${d.sold ? 'sold-out' : ''}">
         <div class="sh-card-left">
           <div class="sh-icon-box rarity-${d.rarityId}">
             <span class="sh-disc-tag">-${d.discountPct}%</span>
             ${d.icon}
           </div>
           <div class="sh-info">
-            <h4><span class="text-${d.rarityId}">${d.name}</span></h4>
+            <h4><span class="text-${d.rarityId}">${d.name}</span> <span class="sh-owned-tag">1일 1회</span></h4>
             <p>${descText}</p>
-            <div class="sh-price-line ${lack && !lockedByDaily ? 'lack' : ''}">
-              ${d.sold ? '✔ 오늘 구매 완료' : boughtToday ? '오늘의 특가 구매 기회 소진 (내일 00시 초기화)' : `<s>${d.origPrice.toLocaleString()}</s> 💰 ${d.price.toLocaleString()} Col`}
+            <div class="sh-price-line ${lack && !d.sold ? 'lack' : ''}">
+              ${d.sold ? '✔ 오늘 구매 완료 (내일 00시 초기화)' : `<s>${d.origPrice.toLocaleString()}</s> 💰 ${d.price.toLocaleString()} Col`}
             </div>
           </div>
         </div>
         <div class="sh-actions">
-          <button class="sh-buy-btn" data-buydeal="${idx}" ${lockedByDaily || lack ? 'disabled' : ''}>
-            ${d.sold ? '구매 완료' : boughtToday ? '1일 1회' : '특가 구매'}
+          <button class="sh-buy-btn" data-buydeal="${idx}" ${d.sold || lack ? 'disabled' : ''}>
+            ${d.sold ? '구매 완료' : '특가 구매'}
           </button>
         </div>
       </div>`;
@@ -447,9 +446,9 @@ function buildMerchantTab(save) {
 
   return `
     <div class="sh-sub-bar">
-      <span>🎲 <strong>오늘의 특가 (1일 1회 구매 가능)</strong></span>
-      <span style="font-size:10px;color:${boughtToday ? '#f87171' : '#86efac'};font-weight:800">
-        ${boughtToday ? '오늘 구매 완료 · 00시 초기화' : '오늘 1회 선택 가능 · 매일 00시 갱신'}
+      <span>🎲 <strong>오늘의 특가 (품목별 1일 1회)</strong></span>
+      <span style="font-size:10px;color:${remainCount === 0 ? '#f87171' : '#86efac'};font-weight:800">
+        ${remainCount === 0 ? '모두 구매 완료 · 00시 갱신' : `남은 특가 ${remainCount}/${deals.length} · 매일 00시 갱신`}
       </span>
     </div>
     <div class="sh-list">${cardsHtml}</div>`;
@@ -562,7 +561,6 @@ function buildPetsTab(save) {
   const ruby = save.ruby || 0;
   const pity = save.petPity || 0;
   const pityPct = Math.min(100, (pity / PET_PITY_MAX) * 100);
-  const eq = getEquippedPetBonuses(save);
   const ownedCount = Object.keys(save.pets || {}).filter((pid) => PET_CATALOG[pid]).length;
 
   return `
@@ -595,21 +593,9 @@ function buildPetsTab(save) {
       </div>
     </div>
 
-    <div class="pet-equipped-strip">
-      <div class="pet-eq-left">
-        <div class="sh-icon-box ${eq.pet ? `rarity-${eq.pet.rarityId}` : ''}">${eq.pet ? eq.pet.icon : '🐾'}</div>
-        <div class="pet-eq-info">
-          <h4 class="${eq.pet ? `text-${eq.pet.rarityId}` : ''}">
-            ${eq.pet ? `동행중: ${eq.pet.name} ${eq.dupLv > 0 ? `+${eq.dupLv}` : ''}` : '동행 중인 펫 없음'}
-          </h4>
-          <p>${eq.pet ? formatPetEffectSummary(eq.pet, eq.dupLv) : `보유 펫 ${ownedCount} / ${Object.keys(PET_CATALOG).length}종 · 인벤토리에서 확인·장착`}</p>
-        </div>
-      </div>
-      <button class="sh-buy-btn multi" id="sh-goto-inv-pets">🎒 인벤토리 [펫]</button>
-    </div>
-
     <div class="sh-sub-bar">
-      <span>💡 뽑은 펫은 <strong>인벤토리 → [🐾 펫]</strong> 탭에서 확인하고 장착할 수 있습니다.</span>
+      <span>보유 펫 <strong>${ownedCount} / ${Object.keys(PET_CATALOG).length}종</strong> · 인벤토리에서 확인·장착</span>
+      <button class="mini-pill-btn" id="sh-goto-inv-pets">🎒 인벤토리 [펫]</button>
     </div>`;
 }
 
@@ -733,19 +719,15 @@ function bindShopEvents(save) {
     });
   });
 
-  // Buy Today's Special Deal (Once per day total)
+  // Buy Today's Special Deal (Each deal individually once per day)
   root.querySelectorAll('[data-buydeal]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (save.dailyShop?.merchantPurchased) {
-        return ctx.showToast('🕒 오늘의 특가는 하루에 1회만 구매할 수 있습니다. (내일 00시 초기화)');
-      }
       const idx = Number(btn.dataset.buydeal);
       const d = save.merchantDeals?.[idx];
       if (!d || d.sold) return;
       if (save.col < d.price) return ctx.showToast('❌ 콜이 부족합니다.');
       save.col -= d.price;
       d.sold = true;
-      save.dailyShop.merchantPurchased = true;
       if (d.kind === 'stone') {
         save.stone += d.qty;
       } else if (d.kind === 'material') {
