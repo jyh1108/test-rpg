@@ -32,6 +32,18 @@ import { initQuestsUI, openQuestModal, ensureQuestsSave, updateQuestHudWidgets }
 import { initShopUI, openShopModal, ensureShopSave, syncDailyShop, updateShopHudWidget } from './shop.js';
 import { ensurePetsSave, getEquippedPetBonuses } from './pets.js';
 import {
+  ELEMENTS,
+  getElementDef,
+  renderElementBadge,
+  getFloorBossElement,
+  getDungeonMobElement,
+  rollWeaponElement,
+  ensureWeaponElement,
+  calcElementalCombatResult,
+  calcIncomingElementMult,
+  getBossWeaknessHint
+} from './elements.js';
+import {
   CONSUMABLE_ITEMS,
   STAT_KR_LABELS,
   createStarterConsumables,
@@ -76,7 +88,7 @@ function rollRarity(floorNum) {
   return rollRarityFromRates(DROP_RATES_BY_TIER[tierKey].rates);
 }
 
-function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, customRates = null, forcedSetId = null, forcedLevel = null }) {
+function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, customRates = null, forcedSetId = null, forcedLevel = null, forcedElement = null, isStarter = false }) {
   const floorData = FLOORS.find((f) => f.floor === floorNum) || FLOORS[0];
   const job = JOB_CLASSES[jobId] || JOB_CLASSES.warrior;
   const rarityId = forcedRarity || (customRates ? rollRarityFromRates(customRates) : rollRarity(floorNum));
@@ -120,8 +132,9 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
       stats[k] = (stats[k] || 0) + Math.max(1, Math.round((1.5 + itemLevel * 0.65) * rarity.mult));
     }
 
+    const element = forcedElement || rollWeaponElement(wTypeId, floorNum, isStarter);
     return {
-      uid: uid('wp'), slot: 'weapon', weaponTypeId: wTypeId, rarityId, floor: floorNum, itemLevel, setId,
+      uid: uid('wp'), slot: 'weapon', weaponTypeId: wTypeId, element, rarityId, floor: floorNum, itemLevel, setId,
       name: `${setObj.name} ${wt.shortName}`, patk, matk, hp: 0, def, stats, plus: 0, pity: 0
     };
   } else {
@@ -168,7 +181,7 @@ const ACCOUNT_KEY = 'aincrad_raid_account_v5';
 function createCharacterData(name, jobId) {
   const job = JOB_CLASSES[jobId] || JOB_CLASSES.warrior;
   const starterWeapon = generateLootItem({
-    floorNum: 1, jobId, forcedSlot: 'weapon', forcedLevel: 1,
+    floorNum: 1, jobId, forcedSlot: 'weapon', forcedLevel: 1, isStarter: true,
     forcedWeaponType: job.starterWeapon, forcedRarity: 'common', forcedSetId: job.starterSet
   });
   const starterChest = generateLootItem({ floorNum: 1, jobId, forcedSlot: 'chest', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet });
@@ -229,6 +242,7 @@ let save = null;
 function ensureItemLevel(it) {
   if (!it) return;
   if (!it.itemLevel) it.itemLevel = Math.max(1, ((it.floor || 1) - 1) * 5 + 1);
+  ensureWeaponElement(it);
 }
 
 function loadAccount() {
@@ -393,10 +407,13 @@ function getPlayerStats() {
   const crit = Math.min(0.85, 0.08 + (wt.critBonus || 0) + (eqWep?.plus || 0) * 0.01 + setCritFlat);
   const [sk1, sk2] = getEquippedWeaponSkills();
 
+  const weaponElement = eqWep?.element || 'none';
+  const petElement = petB.pet?.element || 'none';
   return {
     job, totalStats, activeSets,
     patk, matk, maxHp, maxMp, mpRegen, def, crit,
     moveSpeed, moveSpeedPct, atkSpeedPct, effectiveAtkCd, cdr,
+    weaponElement, petElement,
     wepType: wt, wepItem: eqWep, wepGlow: rar.glow, sk1, sk2
   };
 }
@@ -887,7 +904,7 @@ function spawnDungeonWave(waveNum) {
     mbMesh.position.set(0, 0, -5);
     scene.add(mbMesh);
     state.mobs.push({
-      id: uid('mb'), name: dg.midBossName, isMidBoss: true,
+      id: uid('mb'), name: dg.midBossName, isMidBoss: true, element: getDungeonMobElement(dg.floor, true),
       x: 0, z: -5, rotY: 0,
       hp: dg.midBossHp, maxHp: dg.midBossHp,
       atk: dg.midBossAtk, speed: 3.0, range: 3.0,
@@ -900,7 +917,7 @@ function spawnDungeonWave(waveNum) {
       mMesh.position.set(mx, 0, -4.5);
       scene.add(mMesh);
       state.mobs.push({
-        id: uid('mb'), name: dg.mobName, isMidBoss: false,
+        id: uid('mb'), name: dg.mobName, isMidBoss: false, element: getDungeonMobElement(dg.floor, false),
         x: mx, z: -4.5, rotY: 0,
         hp: dg.mobHp, maxHp: dg.mobHp,
         atk: dg.mobAtk, speed: 3.3, range: 2.2,
@@ -922,7 +939,7 @@ function spawnDungeonWave(waveNum) {
       mMesh.position.set(mx, 0, mz);
       scene.add(mMesh);
       state.mobs.push({
-        id: uid('mb'), name: dg.mobName, isMidBoss: false,
+        id: uid('mb'), name: dg.mobName, isMidBoss: false, element: getDungeonMobElement(dg.floor, false),
         x: mx, z: mz, rotY: 0,
         hp: dg.mobHp, maxHp: dg.mobHp,
         atk: dg.mobAtk, speed: 3.2 + Math.random() * 0.4, range: 2.2,
@@ -963,7 +980,7 @@ function startFloorCombat(floorNum) {
   scene.add(bossMesh);
 
   state.boss = {
-    data: floorData, x: 0, z: -5, rotY: 0,
+    data: floorData, element: getFloorBossElement(floorNum), x: 0, z: -5, rotY: 0,
     hp: floorData.maxHp, maxHp: floorData.maxHp,
     stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: 2.2,
     mesh: bossMesh
@@ -1055,14 +1072,22 @@ function mergeMaterialSummary(list) {
   });
 }
 
-function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys') {
+function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', elemInfo = null) {
   if (!mob || mob.hp <= 0) return;
   let finalDmg = dmg;
+  if (elemInfo && elemInfo.mult !== 1.0) finalDmg = Math.max(1, Math.round(finalDmg * elemInfo.mult));
   if (mob.isMidBoss && mob.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
   mob.hp = Math.max(0, mob.hp - finalDmg);
 
-  const color = isCrit ? '#fbbf24' : dmgType === 'mag' ? '#c084fc' : '#ffffff';
-  spawnFloatingText(isCrit ? `CRIT ${finalDmg}!` : `${finalDmg}`, mob.x + (Math.random() - 0.5) * 0.6, mob.z, color);
+  let prefix = isCrit ? 'CRIT ' : '';
+  let color = isCrit ? '#fbbf24' : dmgType === 'mag' ? '#c084fc' : '#ffffff';
+  if (elemInfo) {
+    if (elemInfo.relation === 'advantage') { prefix = '▲약점 ' + prefix; color = elemInfo.atkColor || '#4ade80'; }
+    else if (elemInfo.relation === 'assist') { prefix = '🐾약점 ' + prefix; color = '#5eead4'; }
+    else if (elemInfo.relation === 'disadvantage') { prefix = '▼저항 '; color = '#94a3b8'; }
+    else if (elemInfo.resonance) { prefix = '✨공명 ' + prefix; }
+  }
+  spawnFloatingText(`${prefix}${finalDmg}${isCrit ? '!' : ''}`, mob.x + (Math.random() - 0.5) * 0.6, mob.z, color);
 
   if (mob.isMidBoss && mob.staggeredTimer <= 0 && staggerGain > 0) {
     mob.stagger = Math.min(100, mob.stagger + staggerGain);
@@ -1270,7 +1295,7 @@ function performAttack(skillObj = null) {
           ? state.mobs.filter((m) => Math.hypot(m.x - nearest.x, m.z - nearest.z) <= splashRadius)
           : [nearest];
         if (!targets.includes(nearest) && nearest.hp > 0) targets.push(nearest);
-        targets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType));
+        targets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none')));
         if (!wt.isRanged) state.hitstopTimer = 0.025;
         if (skillObj) state.shakeTimer = 0.12;
       };
@@ -1319,10 +1344,11 @@ function performAttack(skillObj = null) {
           }
         }
       } else if (state.boss) {
-        let finalDmg = dmg;
+        const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none');
+        let finalDmg = Math.max(1, Math.round(dmg * elemInfo.mult));
         if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
         if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
-        applyBossDamage(finalDmg, isCrit, false, staggerGain, dmgType);
+        applyBossDamage(finalDmg, isCrit, false, staggerGain, dmgType, elemInfo);
         if (!wt.isRanged) state.hitstopTimer = 0.03;
         if (skillObj) state.shakeTimer = 0.14;
         channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -1337,12 +1363,19 @@ function performAttack(skillObj = null) {
   }
 }
 
-function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 0, dmgType = 'phys') {
+function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 0, dmgType = 'phys', elemInfo = null) {
   if (!state.boss || state.boss.hp <= 0) return;
   state.boss.hp = Math.max(0, state.boss.hp - dmg);
   if (!fromRemote) {
-    const color = isCrit ? '#fbbf24' : dmgType === 'mag' ? '#c084fc' : '#ffffff';
-    spawnFloatingText(isCrit ? `CRIT ${dmg}!` : `${dmg}`, state.boss.x + (Math.random() - 0.5), state.boss.z, color);
+    let prefix = isCrit ? 'CRIT ' : '';
+    let color = isCrit ? '#fbbf24' : dmgType === 'mag' ? '#c084fc' : '#ffffff';
+    if (elemInfo) {
+      if (elemInfo.relation === 'advantage') { prefix = '▲약점 ' + prefix; color = elemInfo.atkColor || '#4ade80'; }
+      else if (elemInfo.relation === 'assist') { prefix = '🐾약점 ' + prefix; color = '#5eead4'; }
+      else if (elemInfo.relation === 'disadvantage') { prefix = '▼저항 '; color = '#94a3b8'; }
+      else if (elemInfo.resonance) { prefix = '✨공명 ' + prefix; }
+    }
+    spawnFloatingText(`${prefix}${dmg}${isCrit ? '!' : ''}`, state.boss.x + (Math.random() - 0.5), state.boss.z, color);
   }
   if (state.boss.staggeredTimer <= 0 && staggerGain > 0) {
     state.boss.stagger = Math.min(100, state.boss.stagger + staggerGain);
@@ -1360,10 +1393,11 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   if (state.boss.hp <= 0) handleVictory();
 }
 
-function damagePlayer(rawDmg) {
+function damagePlayer(rawDmg, attackerElem = 'none') {
   if (state.player.downed || state.player.invulnTimer > 0) return;
   const stats = getPlayerStats();
-  let actual = Math.max(12, Math.round(rawDmg - stats.def * 0.65));
+  const inc = calcIncomingElementMult(attackerElem, stats.weaponElement, stats.petElement);
+  let actual = Math.max(12, Math.round((rawDmg * inc.mult) - stats.def * 0.65));
   state.shakeTimer = 0.14;
   if (state.player.shield > 0) {
     const absorbed = Math.min(state.player.shield, actual);
@@ -1540,7 +1574,7 @@ function updateMobs(dt) {
         createTelegraph({
           type: 'cone', x: m.x, z: m.z, radius: 4.5, angle: m.rotY, duration: 1.25, color: 0xf59e0b,
           onResolve: () => {
-            if (Math.hypot(state.player.x - m.x, state.player.z - m.z) <= 4.5) damagePlayer(m.atk);
+            if (Math.hypot(state.player.x - m.x, state.player.z - m.z) <= 4.5) damagePlayer(m.atk, m.element || 'none');
             state.allies.forEach((a) => {
               if (!a.downed && Math.hypot(a.x - m.x, a.z - m.z) <= 4.5) {
                 const dmg = Math.max(8, Math.round(m.atk * 0.7) - a.shield);
@@ -1555,7 +1589,7 @@ function updateMobs(dt) {
         createTelegraph({
           type: 'circle', x: target.ref.x, z: target.ref.z, radius: 1.8, duration: 0.85, color: 0xef4444,
           onResolve: () => {
-            if (Math.hypot(state.player.x - target.ref.x, state.player.z - target.ref.z) <= 1.9) damagePlayer(m.atk);
+            if (Math.hypot(state.player.x - target.ref.x, state.player.z - target.ref.z) <= 1.9) damagePlayer(m.atk, m.element || 'none');
             state.allies.forEach((a) => {
               if (!a.downed && Math.hypot(a.x - target.ref.x, a.z - target.ref.z) <= 1.9) {
                 const dmg = Math.max(6, Math.round(m.atk * 0.65) - a.shield);
@@ -1611,7 +1645,7 @@ function updateBoss(dt) {
         onResolve: () => {
           if (b.castingSpecial && b.staggeredTimer <= 0) {
             b.castingSpecial = false; setMechanicBanner('');
-            damagePlayer(b.data.atk * 1.6);
+            damagePlayer(b.data.atk * 1.6, b.element || 'none');
             state.allies.forEach((a) => { if (!a.downed) a.hp = Math.max(0, a.hp - b.data.atk * 1.1); });
           }
         }
@@ -1627,7 +1661,7 @@ function updateBoss(dt) {
           let insideCount = 1;
           state.allies.forEach((a) => { if (!a.downed) insideCount++; });
           const splitDmg = Math.round((b.data.atk * 2.4) / insideCount);
-          damagePlayer(splitDmg);
+          damagePlayer(splitDmg, b.element || 'none');
           showToast(`🟠 쉐어 피해 분산 완료! (${insideCount}인 분담: ${splitDmg})`);
         }
       });
@@ -1635,7 +1669,7 @@ function updateBoss(dt) {
       createTelegraph({
         type: 'cone', x: b.x, z: b.z, radius: 5.5, angle: b.rotY, duration: 1.35, color: 0xef4444,
         onResolve: () => {
-          if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= 5.5) damagePlayer(b.data.atk);
+          if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= 5.5) damagePlayer(b.data.atk, b.element || 'none');
           state.allies.forEach((a) => {
             if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= 5.5) {
               const dmg = Math.max(10, Math.round(b.data.atk * 0.7) - a.shield);
@@ -1873,6 +1907,14 @@ function updateHud() {
   dmgBadge.textContent = stats.wepType.dmgType === 'mag' ? '마공' : '물공';
   dmgBadge.className = `dmg-type-badge ${stats.wepType.dmgType}`;
 
+  const elemBadge = document.getElementById('hud-elem-badge');
+  if (elemBadge) {
+    const we = getElementDef(stats.weaponElement);
+    const isResonance = stats.weaponElement !== 'none' && stats.weaponElement === stats.petElement;
+    elemBadge.textContent = `${we.icon} ${we.shortName}${isResonance ? '·공명' : ''}`;
+    elemBadge.className = `elem-badge elem-${we.id}`;
+  }
+
   document.getElementById('hud-patk').textContent = stats.patk;
   document.getElementById('hud-matk').textContent = stats.matk;
   document.getElementById('hud-aspd').textContent = `+${(stats.atkSpeedPct * 100).toFixed(1)}%`;
@@ -1940,6 +1982,29 @@ function updateHud() {
     }
   }
 
+  const updateEnemyElemHud = (targetElemId) => {
+    const bElemEl = document.getElementById('boss-hud-elem');
+    const bAffEl = document.getElementById('boss-hud-affinity');
+    const te = getElementDef(targetElemId);
+    if (bElemEl) {
+      bElemEl.textContent = `${te.icon} ${te.shortName}`;
+      bElemEl.className = `elem-badge elem-${te.id}`;
+    }
+    if (bAffEl) {
+      const res = calcElementalCombatResult(stats.weaponElement, stats.petElement, te.id);
+      const pctDiff = Math.round((res.mult - 1) * 100);
+      if (pctDiff > 0) {
+        bAffEl.textContent = `${res.relation === 'advantage' ? '▲약점' : res.relation === 'assist' ? '🐾지원' : '✨공명'} +${pctDiff}%`;
+        bAffEl.className = `boss-aff-pill ${res.relation === 'neutral' ? 'res' : 'adv'}`;
+      } else if (pctDiff < 0) {
+        bAffEl.textContent = `▼저항 ${pctDiff}%`;
+        bAffEl.className = 'boss-aff-pill dis';
+      } else {
+        bAffEl.className = 'boss-aff-pill hidden';
+      }
+    }
+  };
+
   if (state.mode === 'combat' && state.combatType === 'dungeon' && state.currentDungeon) {
     const dg = state.currentDungeon;
     const midBoss = state.mobs.find((m) => m.isMidBoss);
@@ -1947,6 +2012,7 @@ function updateHud() {
       const pct = Math.max(0, (midBoss.hp / midBoss.maxHp) * 100);
       document.getElementById('boss-hud-floor').textContent = `${dg.id} MID-BOSS`;
       document.getElementById('boss-hud-name').textContent = midBoss.name;
+      updateEnemyElemHud(midBoss.element || 'none');
       document.getElementById('boss-hp-fill').style.width = `${pct}%`;
       document.getElementById('boss-hp-text').textContent = `${midBoss.hp.toLocaleString()} (${pct.toFixed(1)}%)`;
       document.getElementById('boss-stagger-fill').style.width = `${midBoss.stagger}%`;
@@ -1956,6 +2022,7 @@ function updateHud() {
       const maxHp = Math.max(1, state.mobs.reduce((s, m) => s + m.maxHp, 0));
       document.getElementById('boss-hud-floor').textContent = `${dg.id} WAVE ${state.dungeonWave}/${dg.waves.length}`;
       document.getElementById('boss-hud-name').textContent = dg.name;
+      updateEnemyElemHud(getDungeonMobElement(dg.floor, false));
       document.getElementById('boss-hp-fill').style.width = `${(totHp / maxHp) * 100}%`;
       document.getElementById('boss-hp-text').textContent = `남은 몬스터: ${state.mobs.length}마리`;
       document.getElementById('boss-stagger-fill').style.width = `${(state.dungeonWave / dg.waves.length) * 100}%`;
@@ -1963,6 +2030,7 @@ function updateHud() {
     }
   } else if (state.boss) {
     const bPct = Math.max(0, (state.boss.hp / state.boss.maxHp) * 100);
+    updateEnemyElemHud(state.boss.element || 'none');
     document.getElementById('boss-hp-fill').style.width = `${bPct}%`;
     document.getElementById('boss-hp-text').textContent = `${state.boss.hp.toLocaleString()} (${bPct.toFixed(1)}%)`;
     document.getElementById('boss-stagger-fill').style.width = `${state.boss.stagger}%`;
@@ -2030,8 +2098,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v12Note = {
+    version: 'v1.2.0 (현재 버전)',
+    date: '2026-12-01',
+    items: [
+      '[7속성 체계 도입] 무속성(⚪) · 화(🔥) · 수(💧) · 풍(🍃) · 뇌(⚡) · 빛(✨) · 암(🌑) 속성을 모든 무기·펫·보스·던전에 적용',
+      '[상성 대미지] 4원소 순환(🔥화 > 🍃풍 > ⚡뇌 > 💧수 > 🔥화: 유리 +30% / 불리 -20%) 및 ✨빛↔🌑암 상호 약점(+25%), ⚪무속성은 항상 100%',
+      '[무기+펫 속성 시너지] 무기와 펫의 속성이 일치하면 [✨공명 +10%], 펫이 적의 약점 속성이면 [🐾펫 지원 +10~15%] 보너스 발동',
+      '[보스 속성 배정] 1F 일팡(⚪무속성) · 2F 타우로스(⚡뇌) · 3F 히드라(🍃풍) · 4F 세라프(🔥화) · 5F 빙결 군주(💧수)'
+    ]
+  };
   const v111Note = {
-    version: 'v1.1.1 (현재 버전)',
+    version: 'v1.1.1',
     date: '2026-12-01',
     items: [
       '[인벤토리 펫 탭 이동] 인벤토리 상단/좌측에 [🐾 펫] 탭 추가 — 보유 펫 확인 및 장착/해제를 인벤토리에서 통합 관리 (상점은 펫 소환 전담)',
@@ -2090,7 +2168,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -2120,6 +2198,17 @@ function renderPatchModal() {
         <thead><tr><th>드랍 시 등급</th><th>잡몹</th><th>중간보스</th><th>1~2F보스</th><th>5F보스</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
+    </div>
+    <div class="patch-card" style="margin-top:8px">
+      <div class="patch-card-head"><span class="patch-ver">⚔️ 속성 상성 대미지표 (무기 · 펫 · 보스)</span></div>
+      <div class="elem-chart-box">
+        • <strong>4원소 순환:</strong> 🔥화 &gt; 🍃풍 &gt; ⚡뇌 &gt; 💧수 &gt; 🔥화<br/>
+        &nbsp;&nbsp;↳ 유리(약점): <strong>130% (+30%)</strong> / 불리(저항): <strong>80% (-20%)</strong><br/>
+        • <strong>빛·암 대립:</strong> ✨빛 ↔ 🌑암 상호 약점 <strong>125% (+25%)</strong><br/>
+        • <strong>⚪ 무속성:</strong> 모든 대상 <strong>100%</strong> (유불리 없음)<br/>
+        • <strong>✨ 속성 공명:</strong> 무기 속성 = 펫 속성(원소 일치) 시 <strong>+10%</strong> 추가<br/>
+        • <strong>🐾 펫 지원:</strong> 펫이 적의 약점 속성이면 <strong>+10~15%</strong> 지원
+      </div>
     </div>`;
 }
 
@@ -2151,7 +2240,11 @@ function renderTowerModal() {
         <div class="floor-v6-top">
           <img src="${f.portrait}" alt="${f.name}" />
           <div class="floor-meta">
-            <h4>${f.floor}층 · ${f.theme}</h4>
+            <h4 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+              <span>${f.floor}층 · ${f.theme}</span>
+              ${renderElementBadge(getFloorBossElement(f.floor))}
+              <small style="font-size:10px;color:#94a3b8;font-weight:700">${getBossWeaknessHint(getFloorBossElement(f.floor))}</small>
+            </h4>
             <p>보스: ${f.name} (Lv.${f.minLv}~${f.maxLv} · ${fMat ? `${fMat.icon}${fMat.shortName}` : '재료'})</p>
           </div>
         </div>

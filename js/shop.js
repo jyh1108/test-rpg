@@ -19,6 +19,7 @@ import {
   formatPetEffectSummary,
   rollPetGacha
 } from './pets.js';
+import { renderElementBadge } from './elements.js';
 
 let ctx = null;
 
@@ -417,7 +418,7 @@ function buildMerchantTab(save) {
     if (d.kind === 'gear' && d.item) {
       const eff = ctx.getEffectiveItemValues(d.item);
       const setObj = GEAR_SETS[d.item.setId];
-      const mainLine = d.item.slot === 'weapon' ? `물공 ${eff.patk} / 마공 ${eff.matk}` : `HP +${eff.hp} / 방어 +${eff.def}`;
+      const mainLine = d.item.slot === 'weapon' ? `${renderElementBadge(d.item.element, true)} 물공 ${eff.patk} / 마공 ${eff.matk}` : `HP +${eff.hp} / 방어 +${eff.def}`;
       descText = `${mainLine} · ${setObj ? setObj.name : ''} (${d.item.floor}F)`;
     }
 
@@ -612,7 +613,7 @@ function buildPetResultOverlay(results, save) {
       <div class="pet-res-tile rarity-${r.pet.rarityId}">
         <div class="pet-res-emoji">${r.pet.icon}</div>
         <div class="pet-res-meta">
-          <h5 class="text-${r.pet.rarityId}">[${rar.name}] ${r.pet.name}${badges}</h5>
+          <h5 class="text-${r.pet.rarityId}">[${rar.name}] ${r.pet.name} ${renderElementBadge(r.pet.element, true)}${badges}</h5>
           <p>${formatPetEffectSummary(r.pet, r.dupLv)}</p>
         </div>
       </div>`;

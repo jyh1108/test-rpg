@@ -20,6 +20,11 @@ import {
   getEquippedPetBonuses,
   formatPetEffectSummary
 } from './pets.js';
+import {
+  getElementDef,
+  renderElementBadge,
+  getElementHintText
+} from './elements.js';
 
 let ctx = null;
 
@@ -94,10 +99,14 @@ function renderSlotCell(item, placeholderLabel, charLevel = 1, extraAttrs = '', 
     : tooHigh
       ? `<span class="rpg-badge-lock">🔒</span>`
       : '';
+  const elemDot = item.slot === 'weapon'
+    ? `<span class="slot-elem-dot">${getElementDef(item.element).icon}</span>`
+    : '';
   return `
     <div class="rpg-slot rarity-${item.rarityId} ${isSelectedSalvage ? 'selected-salvage' : ''} ${tooHigh ? 'lv-locked-item' : ''}" ${extraAttrs}>
       ${checkHtml}
       ${plusHtml}
+      ${elemDot}
       ${getItemSvgIcon(item)}
       <span class="rpg-badge-lv ${tooHigh ? 'req-high' : ''}">Lv.${reqLv}</span>
     </div>`;
@@ -164,6 +173,7 @@ function renderInventory() {
   const eqPetSlotHtml = eqPet.pet
     ? `<div class="rpg-slot rarity-${eqPet.pet.rarityId}" id="inv-eq-pet-slot" title="${eqPet.pet.name}">
          ${eqPet.dupLv > 0 ? `<span class="rpg-badge-plus">+${eqPet.dupLv}</span>` : ''}
+         <span class="slot-elem-dot">${getElementDef(eqPet.pet.element).icon}</span>
          <span class="inv-pet-slot-emoji">${eqPet.pet.icon}</span>
          <span class="rpg-badge-lv">${eqPet.pet.name.slice(0, 4)}</span>
        </div>`
@@ -397,7 +407,7 @@ function buildRightPanelHtml(save, stats, charLv) {
            <div class="inv-pet-eq-left">
              <div class="inv-pet-icon rarity-${eq.pet.rarityId}">${eq.pet.icon}</div>
              <div class="inv-pet-meta">
-               <h4 class="text-${eq.pet.rarityId}">동행중: ${eq.pet.name} ${eq.dupLv > 0 ? `<span class="inv-pet-dup">+${eq.dupLv}</span>` : ''}</h4>
+               <h4 class="text-${eq.pet.rarityId}">동행중: ${eq.pet.name} ${renderElementBadge(eq.pet.element, true)} ${eq.dupLv > 0 ? `<span class="inv-pet-dup">+${eq.dupLv}</span>` : ''}</h4>
                <div class="pet-eff">${formatPetEffectSummary(eq.pet, eq.dupLv)}</div>
              </div>
            </div>
@@ -422,7 +432,7 @@ function buildRightPanelHtml(save, stats, charLv) {
                 <div class="inv-pet-icon rarity-${pet.rarityId}">${pet.icon}</div>
                 <div class="inv-pet-meta">
                   <h4>
-                    <span class="text-${pet.rarityId}">[${rar.name}] ${pet.name}</span>
+                    <span class="text-${pet.rarityId}">[${rar.name}] ${pet.name}</span> ${renderElementBadge(pet.element, true)}
                     ${dupLv > 0 ? `<span class="inv-pet-dup">+${dupLv}/${MAX_PET_DUP}</span>` : ''}
                   </h4>
                   <div class="pet-eff">${formatPetEffectSummary(pet, dupLv)}</div>
@@ -622,7 +632,8 @@ function buildItemDetailOverlay(save, target, charLv) {
 
   const mainLines =
     item.slot === 'weapon'
-      ? `<div>물리공격력: <strong>${eff.patk}</strong>${diffTag(eff.patk, curEff.patk)}</div>
+      ? `<div style="margin-bottom:4px">무기 속성: ${renderElementBadge(item.element)} <small style="color:#94a3b8">${getElementHintText(item.element)}</small></div>
+         <div>물리공격력: <strong>${eff.patk}</strong>${diffTag(eff.patk, curEff.patk)}</div>
          <div>마법공격력: <strong>${eff.matk}</strong>${diffTag(eff.matk, curEff.matk)}</div>`
       : `<div>최대 체력: <strong>+${eff.hp}</strong>${diffTag(eff.hp, curEff.hp)}</div>
          <div>방어력: <strong>+${eff.def}</strong>${diffTag(eff.def, curEff.def)}</div>`;

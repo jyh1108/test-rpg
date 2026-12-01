@@ -16,85 +16,85 @@ export const PET_RARITY_ORDER = ['common', 'rare', 'epic', 'legendary', 'unique'
 export const PET_CATALOG = {
   // === 일반 (Common) ===
   pet_slime: {
-    id: 'pet_slime', rarityId: 'common', icon: '🟢', name: '아기 슬라임',
+    id: 'pet_slime', element: 'water', rarityId: 'common', icon: '🟢', name: '아기 슬라임',
     stats: { vit: 4 }, hpFlat: 40,
     desc: '말랑말랑한 초원 슬라임. 활력과 체력을 소폭 높여줍니다.'
   },
   pet_pup: {
-    id: 'pet_pup', rarityId: 'common', icon: '🐶', name: '초원 강아지',
+    id: 'pet_pup', element: 'none', rarityId: 'common', icon: '🐶', name: '초원 강아지',
     stats: { str: 4, agi: 2 },
     desc: '주인을 잘 따르는 강아지. 힘과 민첩을 소폭 높여줍니다.'
   },
   pet_chick: {
-    id: 'pet_chick', rarityId: 'common', icon: '🐥', name: '마나 병아리',
+    id: 'pet_chick', element: 'lightning', rarityId: 'common', icon: '🐥', name: '마나 병아리',
     stats: { wil: 4, res: 2 }, mpFlat: 15,
     desc: '작은 마력을 품은 병아리. 의지와 수완을 소폭 높여줍니다.'
   },
   pet_bat: {
-    id: 'pet_bat', rarityId: 'common', icon: '🦇', name: '동굴 박쥐',
+    id: 'pet_bat', element: 'dark', rarityId: 'common', icon: '🦇', name: '동굴 박쥐',
     stats: { dex: 4, agi: 2 },
     desc: '재빠른 동굴 박쥐. 재주와 민첩을 소폭 높여줍니다.'
   },
 
   // === 희귀 (Rare) ===
   pet_wolf: {
-    id: 'pet_wolf', rarityId: 'rare', icon: '🐺', name: '은빛 늑대',
+    id: 'pet_wolf', element: 'lightning', rarityId: 'rare', icon: '🐺', name: '은빛 늑대',
     stats: { str: 8, agi: 6 }, critFlat: 0.02,
     desc: '날렵한 은빛 늑대. 물리 공격과 치명타를 보조합니다.'
   },
   pet_owl: {
-    id: 'pet_owl', rarityId: 'rare', icon: '🦉', name: '현자의 부엉이',
+    id: 'pet_owl', element: 'light', rarityId: 'rare', icon: '🦉', name: '현자의 부엉이',
     stats: { wil: 8, res: 6 }, mpFlat: 30,
     desc: '지혜로운 부엉이. 마법 공격과 최대 마나를 올려줍니다.'
   },
   pet_turtle: {
-    id: 'pet_turtle', rarityId: 'rare', icon: '🐢', name: '강철 거북이',
+    id: 'pet_turtle', element: 'none', rarityId: 'rare', icon: '🐢', name: '강철 거북이',
     stats: { vit: 12 }, hpFlat: 90, defFlat: 6,
     desc: '단단한 등껍질을 가진 거북이. 생존력을 높여줍니다.'
   },
   pet_fox: {
-    id: 'pet_fox', rarityId: 'rare', icon: '🦊', name: '바람 여우',
+    id: 'pet_fox', element: 'wind', rarityId: 'rare', icon: '🦊', name: '바람 여우',
     stats: { agi: 8, dex: 8 }, aspdPct: 0.04,
     desc: '바람을 타는 여우. 공격속도와 이동속도를 높여줍니다.'
   },
 
   // === 영웅 (Epic) ===
   pet_pina: {
-    id: 'pet_pina', rarityId: 'epic', icon: '🐉', name: '페더 드래곤 피나',
+    id: 'pet_pina', element: 'fire', rarityId: 'epic', icon: '🐉', name: '페더 드래곤 피나',
     stats: { str: 12, wil: 12, vit: 10 }, cdrPct: 0.04,
     desc: '아인크라드의 작은 용. 물공·마공·생존과 스킬 쿨감을 고루 올려줍니다.'
   },
   pet_panther: {
-    id: 'pet_panther', rarityId: 'epic', icon: '🐆', name: '그림자 표범',
+    id: 'pet_panther', element: 'dark', rarityId: 'epic', icon: '🐆', name: '그림자 표범',
     stats: { agi: 14, dex: 14 }, critFlat: 0.06, aspdPct: 0.06,
     desc: '어둠 속을 질주하는 표범. 공속과 치명타를 크게 올려줍니다.'
   },
   pet_golem: {
-    id: 'pet_golem', rarityId: 'epic', icon: '🗿', name: '룬 골렘',
+    id: 'pet_golem', element: 'none', rarityId: 'epic', icon: '🗿', name: '룬 골렘',
     stats: { vit: 20 }, hpFlat: 180, defFlat: 14,
     desc: '고대 룬으로 움직이는 수호 골렘. 체력과 방어력이 대폭 상승합니다.'
   },
 
   // === 전설 (Legendary) ===
   pet_phoenix: {
-    id: 'pet_phoenix', rarityId: 'legendary', icon: '🔥', name: '홍련 불사조',
+    id: 'pet_phoenix', element: 'fire', rarityId: 'legendary', icon: '🔥', name: '홍련 불사조',
     stats: { wil: 22, res: 14 }, matkPct: 0.10, critFlat: 0.06,
     desc: '불멸의 불꽃을 두른 신수. 마법 공격력과 치명타를 크게 강화합니다.'
   },
   pet_fenrir: {
-    id: 'pet_fenrir', rarityId: 'legendary', icon: '❄️', name: '빙결 펜리르',
+    id: 'pet_fenrir', element: 'water', rarityId: 'legendary', icon: '❄️', name: '빙결 펜리르',
     stats: { str: 22, agi: 16 }, patkPct: 0.10, aspdPct: 0.08,
     desc: '서리를 부르는 전설의 늑대. 물리 공격력과 공속을 크게 강화합니다.'
   },
   pet_angel: {
-    id: 'pet_angel', rarityId: 'legendary', icon: '👼', name: '수호 천사',
+    id: 'pet_angel', element: 'light', rarityId: 'legendary', icon: '👼', name: '수호 천사',
     stats: { vit: 26, res: 14 }, hpFlat: 260, defFlat: 20, cdrPct: 0.06,
     desc: '빛의 날개로 주인을 보호하는 수호령. 압도적인 생존력을 제공합니다.'
   },
 
   // === 유일한 (Unique) ===
   pet_dragon: {
-    id: 'pet_dragon', rarityId: 'unique', icon: '🐲', name: '아인크라드 성룡',
+    id: 'pet_dragon', element: 'light', rarityId: 'unique', icon: '🐲', name: '아인크라드 성룡',
     stats: { str: 18, vit: 18, agi: 18, dex: 18, res: 18, wil: 18 },
     patkPct: 0.14, matkPct: 0.14, critFlat: 0.10, cdrPct: 0.06,
     desc: '부유성 최정상의 수호룡. 모든 능력치와 화력을 극한까지 끌어올립니다.'
