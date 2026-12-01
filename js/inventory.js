@@ -7,15 +7,23 @@ import {
   GEAR_SETS,
   getExpRequired
 } from './data.js';
+import {
+  CONSUMABLE_ITEMS,
+  getConsumableCount,
+  openGiftBoxItem
+} from './consumables.js';
 
 let ctx = null;
 
 const uiState = {
-  sideMode: 'bag',      // 'bag' | 'storage' | 'salvage' | 'stats'
+  sideMode: 'bag',      // 'bag' | 'consumables' | 'storage' | 'salvage' | 'stats'
   rarityFilter: 'all',
   slotFilter: 'all',
+  consFilter: 'all',    // 'all' | 'hp' | 'mp' | 'buff' | 'box'
   selectedSalvage: new Set(),
-  inspectTarget: null   // { item, source: 'equipped'|'bag'|'storage' }
+  inspectTarget: null,  // { item, source: 'equipped'|'bag'|'storage' }
+  inspectConsId: null,  // consumable itemId for popup
+  boxRewardResult: null // { boxName, openedCount, col, stone, consumables: [], gear: [] }
 };
 
 function getItemSvgIcon(item) {
@@ -63,7 +71,6 @@ function getItemSvgIcon(item) {
   if (item.slot === 'necklace') {
     return `<svg class="rpg-slot-svg" viewBox="0 0 48 48"><path d="M12 12 C12 28, 36 28, 36 12" fill="none" stroke="#e2e8f0" stroke-width="2.5"/><polygon points="24,22 30,31 24,40 18,31" fill="${c}" stroke="#fff" stroke-width="1.5"/></svg>`;
   }
-  // Ring (accessory)
   return `<svg class="rpg-slot-svg" viewBox="0 0 48 48"><circle cx="24" cy="27" r="11" fill="none" stroke="#e2e8f0" stroke-width="4"/><polygon points="24,8 30,15 24,21 18,15" fill="${c}" stroke="#fff" stroke-width="1.5"/></svg>`;
 }
 
@@ -88,6 +95,18 @@ function renderSlotCell(item, placeholderLabel, charLevel = 1, extraAttrs = '', 
     </div>`;
 }
 
+function renderConsumableCell(itemId, qty, quickIdx = -1) {
+  const def = CONSUMABLE_ITEMS[itemId];
+  if (!def) return `<div class="rpg-slot empty-slot"></div>`;
+  const qBadge = quickIdx !== -1 ? `<span class="cons-badge-q">Q${quickIdx + 1}</span>` : '';
+  return `
+    <div class="rpg-slot rarity-${def.rarityId}" data-consid="${itemId}" title="${def.name}">
+      ${qBadge}
+      <span class="cons-slot-emoji">${def.icon}</span>
+      <span class="cons-badge-qty">x${qty}</span>
+    </div>`;
+}
+
 export function initInventoryUI(callbacks) {
   ctx = callbacks;
 }
@@ -98,6 +117,8 @@ export function openInventoryModal(initialMode = 'bag') {
   if (save.equipped.head === undefined) save.equipped.head = null;
   uiState.sideMode = initialMode;
   uiState.inspectTarget = null;
+  uiState.inspectConsId = null;
+  uiState.boxRewardResult = null;
   uiState.selectedSalvage.clear();
   renderInventory();
   document.getElementById('modal-inventory').classList.remove('hidden');
@@ -118,14 +139,12 @@ function renderInventory() {
   const atkScore = Math.max(stats.patk, stats.matk);
   const survScore = Math.round(stats.maxHp * 0.5 + stats.def * 12);
 
-  // Left 3 slots: 머리(head), 몸통(chest), 다리(legs)
   const leftSlotsHtml = [
     renderSlotCell(save.equipped.head, '머리', charLv, 'data-eqslot="head"'),
     renderSlotCell(save.equipped.chest, '몸통', charLv, 'data-eqslot="chest"'),
     renderSlotCell(save.equipped.legs, '다리', charLv, 'data-eqslot="legs"')
   ].join('');
 
-  // Right 3 slots: 목걸이(necklace), 반지(accessory), 신발(boots)
   const rightSlotsHtml = [
     renderSlotCell(save.equipped.necklace, '목걸이', charLv, 'data-eqslot="necklace"'),
     renderSlotCell(save.equipped.accessory, '반지', charLv, 'data-eqslot="accessory"'),
@@ -145,11 +164,17 @@ function renderInventory() {
       .join('');
   }
 
+  let overlayHtml = '';
+  if (uiState.boxRewardResult) overlayHtml = buildBoxRewardOverlay(uiState.boxRewardResult);
+  else if (uiState.inspectConsId) overlayHtml = buildConsumableDetailOverlay(save, uiState.inspectConsId);
+  else if (uiState.inspectTarget) overlayHtml = buildItemDetailOverlay(save, uiState.inspectTarget, charLv);
+
   root.innerHTML = `
     <div class="inv-rpg-layout">
-      <!-- Left Vertical Sidebar -->
+      <!-- Left Vertical Sidebar (가방 / 소모품 / 창고 / 분해) -->
       <div class="inv-side-rail">
         <button class="inv-rail-btn ${uiState.sideMode === 'bag' ? 'active' : ''}" data-rail="bag"><span>🎒</span><span>가방</span></button>
+        <button class="inv-rail-btn ${uiState.sideMode === 'consumables' ? 'active' : ''}" data-rail="consumables"><span>🧪</span><span>소모품</span></button>
         <button class="inv-rail-btn ${uiState.sideMode === 'storage' ? 'active' : ''}" data-rail="storage"><span>📦</span><span>창고</span></button>
         <button class="inv-rail-btn ${uiState.sideMode === 'salvage' ? 'active' : ''}" data-rail="salvage"><span>🔥</span><span>분해</span></button>
       </div>
@@ -165,7 +190,7 @@ function renderInventory() {
             </div>
             <div class="inv-exp-track">
               <div class="inv-exp-fill" style="width:${expPct}%"></div>
-              <span class="inv-exp-text">EXP ${curExp} / ${reqExp} (레벨업 시 특성 +3pt)</span>
+              <span class="inv-exp-text">EXP ${curExp} / ${reqExp} (레벨업 시 특성 +3 · 스킬 +1)</span>
             </div>
           </div>
           <button class="inv-close-red" id="inv-close-left">✕</button>
@@ -195,7 +220,7 @@ function renderInventory() {
           <div class="inv-slot-col">${rightSlotsHtml}</div>
         </div>
 
-        <!-- Bottom Row: 무기 / 망토 / 특성 투자 (유물 슬롯 제거) -->
+        <!-- Bottom Row: 무기 / 망토 / 특성 투자 -->
         <div class="inv-weapon-row">
           ${renderSlotCell(save.equipped.weapon, '무기', charLv, 'data-eqslot="weapon"')}
           ${renderSlotCell(save.equipped.cloak, '망토', charLv, 'data-eqslot="cloak"')}
@@ -215,18 +240,19 @@ function renderInventory() {
         </div>
       </div>
 
-      <!-- Right Unified Equipment Grid / Stats Panel -->
+      <!-- Right Dynamic Panel -->
       <div class="inv-right-panel" id="inv-right-panel">
         ${buildRightPanelHtml(save, stats, charLv)}
       </div>
     </div>
-    ${uiState.inspectTarget ? buildItemDetailOverlay(save, uiState.inspectTarget, charLv) : ''}
+    ${overlayHtml}
   `;
 
   bindInventoryEvents(save, charLv);
 }
 
 function buildRightPanelHtml(save, stats, charLv) {
+  // 1. STATS PANEL
   if (uiState.sideMode === 'stats') {
     const allocRows = STAT_DEFS.map((st) => {
       const invested = save.allocStats[st.key] || 0;
@@ -261,6 +287,7 @@ function buildRightPanelHtml(save, stats, charLv) {
           <div class="derived-row"><span>물리공격(물공)</span><strong class="phys">${stats.patk}</strong></div>
           <div class="derived-row"><span>마법공격(마공)</span><strong class="mag">${stats.matk}</strong></div>
           <div class="derived-row"><span>최대 체력(HP)</span><strong>${stats.maxHp}</strong></div>
+          <div class="derived-row"><span>최대 마나(MP)</span><strong style="color:#38bdf8">${stats.maxMp} (+${stats.mpRegen.toFixed(1)}/s)</strong></div>
           <div class="derived-row"><span>방어력(DEF)</span><strong>${stats.def}</strong></div>
           <div class="derived-row"><span>공격속도</span><strong>+${(stats.atkSpeedPct * 100).toFixed(1)}%</strong></div>
           <div class="derived-row"><span>이동속도</span><strong>+${Math.round(stats.moveSpeedPct * 100)}%</strong></div>
@@ -270,6 +297,68 @@ function buildRightPanelHtml(save, stats, charLv) {
       </div>`;
   }
 
+  // 2. CONSUMABLES TAB (Potions, Stat Buffs, Gift Boxes + 3 Quickslots Bar)
+  if (uiState.sideMode === 'consumables') {
+    const qSlots = save.quickSlots || [null, null, null];
+    const quickBarHtml = [0, 1, 2]
+      .map((idx) => {
+        const cid = qSlots[idx];
+        const def = cid ? CONSUMABLE_ITEMS[cid] : null;
+        const qty = def ? getConsumableCount(save, cid) : 0;
+        return `
+          <div class="inv-qslot-card ${def ? `rarity-${def.rarityId}` : 'empty'}" data-qcard="${idx}">
+            <span class="inv-qslot-num">Q${idx + 1}</span>
+            <span style="font-size:17px">${def ? def.icon : '➕'}</span>
+            <div class="inv-qslot-info">
+              <span class="inv-qslot-name">${def ? def.shortName : '비어있음'}</span>
+              <span class="inv-qslot-qty">${def ? `x${qty}` : '슬롯'}</span>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    const ownedList = Object.entries(save.consumables || {})
+      .filter(([id, qty]) => qty > 0 && CONSUMABLE_ITEMS[id])
+      .filter(([id]) => uiState.consFilter === 'all' || CONSUMABLE_ITEMS[id].category === uiState.consFilter);
+
+    const minCells = 20;
+    const totalCells = Math.max(minCells, Math.ceil(ownedList.length / 5) * 5);
+    let gridHtml = '';
+    for (let i = 0; i < totalCells; i++) {
+      const entry = ownedList[i];
+      if (entry) {
+        const [cid, qty] = entry;
+        const qIdx = qSlots.indexOf(cid);
+        gridHtml += renderConsumableCell(cid, qty, qIdx);
+      } else {
+        gridHtml += `<div class="rpg-slot empty-slot"></div>`;
+      }
+    }
+
+    const chips = [
+      { id: 'all', label: '전체' },
+      { id: 'hp', label: '체력' },
+      { id: 'mp', label: '마나' },
+      { id: 'buff', label: '능력치' },
+      { id: 'box', label: '선물상자' }
+    ];
+
+    return `
+      <div class="inv-right-header">
+        <span>🧪 소모품 (포션 장착 · 즉시 사용 · 선물상자 개봉)</span>
+        <span class="inv-cap-count">${ownedList.length}종</span>
+      </div>
+      <div class="inv-right-body">
+        <div style="font-size:10.5px;color:#7dd3fc;font-weight:800">전투 퀵슬롯 (터치 시 장착 해제)</div>
+        <div class="inv-qslot-strip">${quickBarHtml}</div>
+        <div class="cons-filter-row">
+          ${chips.map((c) => `<button class="cons-chip ${uiState.consFilter === c.id ? 'active' : ''}" data-cfilter="${c.id}">${c.label}</button>`).join('')}
+        </div>
+        <div class="inv-grid-5">${gridHtml}</div>
+      </div>`;
+  }
+
+  // 3. EQUIPMENT BAG / STORAGE / SALVAGE
   const isStorage = uiState.sideMode === 'storage';
   const isSalvage = uiState.sideMode === 'salvage';
   const sourceArr = isStorage ? save.storage : save.bag;
@@ -329,6 +418,98 @@ function buildRightPanelHtml(save, stats, charLv) {
     </div>`;
 }
 
+// --- Consumable Detail Popup (Equip to Quickslot 1/2/3, Use Now, or Open Gift Box) ---
+function buildConsumableDetailOverlay(save, itemId) {
+  const def = CONSUMABLE_ITEMS[itemId];
+  if (!def) return '';
+  const rar = RARITIES[def.rarityId] || RARITIES.common;
+  const qty = getConsumableCount(save, itemId);
+  const qSlots = save.quickSlots || [null, null, null];
+  const catLabel = { hp: '체력 포션', mp: '마나 포션', buff: '일시적 능력치 포션', box: '선물상자' }[def.category] || '소모품';
+
+  let actionArea = '';
+  if (def.category === 'box') {
+    actionArea = `
+      <div class="inv-detail-actions">
+        <button class="sao-btn orange" id="cons-open-one">🎁 1개 개봉</button>
+        <button class="sao-btn cyan" id="cons-open-all" ${qty <= 1 ? 'disabled' : ''}>🎁 모두 개봉 (${qty}개)</button>
+      </div>`;
+  } else {
+    actionArea = `
+      <div style="font-size:10.5px;color:#7dd3fc;font-weight:800;margin-bottom:4px">전투 퀵슬롯 장착</div>
+      <div class="cons-qassign-row">
+        <button class="cons-qassign-btn ${qSlots[0] === itemId ? 'active' : ''}" data-qassign="0">1번 슬롯</button>
+        <button class="cons-qassign-btn ${qSlots[1] === itemId ? 'active' : ''}" data-qassign="1">2번 슬롯</button>
+        <button class="cons-qassign-btn ${qSlots[2] === itemId ? 'active' : ''}" data-qassign="2">3번 슬롯</button>
+      </div>
+      <button class="sao-btn orange full" style="margin-top:2px;padding:8px" id="cons-use-now">✨ 즉시 사용하기 (남은 수량: ${qty}개)</button>
+    `;
+  }
+
+  return `
+    <div class="inv-detail-overlay" id="inv-detail-backdrop">
+      <div class="inv-detail-card rarity-${def.rarityId}">
+        <div class="inv-detail-head">
+          <div class="inv-detail-icon-box">${renderConsumableCell(itemId, qty, qSlots.indexOf(itemId))}</div>
+          <div class="inv-detail-title">
+            <h4 class="text-${def.rarityId}">[${rar.name}] ${def.name}</h4>
+            <div class="inv-detail-sub">${catLabel} · 보유 ${qty}개</div>
+          </div>
+        </div>
+        <div class="inv-detail-body">
+          <div>${def.desc}</div>
+          ${def.cd ? `<div style="color:#94a3b8;font-size:10.5px;margin-top:3px">사용 쿨타임: ${def.cd}초</div>` : ''}
+        </div>
+        ${actionArea}
+        <button class="sao-btn full" style="background:#334155;margin-top:7px;padding:7px" id="det-close">닫기</button>
+      </div>
+    </div>`;
+}
+
+// --- Gift Box Opening Result Overlay ---
+function buildBoxRewardOverlay(res) {
+  const consMap = {};
+  res.consumables.forEach((c) => { consMap[c.itemId] = (consMap[c.itemId] || 0) + c.qty; });
+  const consRows = Object.entries(consMap)
+    .map(([cid, qty]) => {
+      const d = CONSUMABLE_ITEMS[cid];
+      return `<div class="box-reward-pill">${d.icon} <strong class="text-${d.rarityId}">${d.name}</strong> x${qty}</div>`;
+    })
+    .join('');
+
+  const gearRows = res.gear
+    .map((item) => {
+      const rar = RARITIES[item.rarityId];
+      const setObj = GEAR_SETS[item.setId];
+      const eff = ctx.getEffectiveItemValues(item);
+      const statLine = item.slot === 'weapon' ? `물공 ${eff.patk} / 마공 ${eff.matk}` : `HP +${eff.hp} / 방어 +${eff.def}`;
+      return `
+        <div class="box-reward-pill rarity-${item.rarityId}" style="border-width:1.5px">
+          <strong class="text-${item.rarityId}">[${rar.name} Lv.${item.itemLevel}] ${item.name}</strong>
+          <div style="font-size:10px;color:#cbd5e1;margin-top:2px">${statLine} · ${setObj ? setObj.name : ''}</div>
+        </div>`;
+    })
+    .join('');
+
+  return `
+    <div class="inv-detail-overlay" id="inv-detail-backdrop">
+      <div class="inv-detail-card" style="border-color:#fbbf24">
+        <h4 style="color:#fde047;font-size:15px;text-align:center;margin-bottom:6px">🎁 ${res.boxName} x${res.openedCount} 개봉!</h4>
+        <div class="inv-detail-body">
+          <div style="text-align:center;font-weight:800;margin-bottom:4px">
+            💰 콜 +${res.col.toLocaleString()} &nbsp;|&nbsp; 💎 강화석 +${res.stone}
+          </div>
+          <div class="box-reward-list">
+            ${gearRows}
+            ${consRows}
+          </div>
+        </div>
+        <button class="sao-btn cyan full" style="margin-top:4px;padding:9px" id="det-close">확인 (가방에 자동 보관됨)</button>
+      </div>
+    </div>`;
+}
+
+// --- Equipment Detail Popup ---
 function buildItemDetailOverlay(save, target, charLv) {
   const { item, source } = target;
   const rar = RARITIES[item.rarityId] || RARITIES.common;
@@ -409,6 +590,9 @@ function bindInventoryEvents(save, charLv) {
     btn.addEventListener('click', () => {
       uiState.sideMode = btn.dataset.rail;
       uiState.selectedSalvage.clear();
+      uiState.inspectTarget = null;
+      uiState.inspectConsId = null;
+      uiState.boxRewardResult = null;
       renderInventory();
     });
   });
@@ -430,6 +614,33 @@ function bindInventoryEvents(save, charLv) {
   const backBag = document.getElementById('inv-back-bag');
   if (backBag) backBag.addEventListener('click', () => { uiState.sideMode = 'bag'; renderInventory(); });
 
+  // Consumables Tab Events
+  root.querySelectorAll('.cons-chip').forEach((btn) => {
+    btn.addEventListener('click', () => { uiState.consFilter = btn.dataset.cfilter; renderInventory(); });
+  });
+
+  root.querySelectorAll('[data-qcard]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const idx = Number(el.dataset.qcard);
+      if (save.quickSlots && save.quickSlots[idx]) {
+        const removed = CONSUMABLE_ITEMS[save.quickSlots[idx]];
+        save.quickSlots[idx] = null;
+        ctx.persistSave(); ctx.updateHud(); renderInventory();
+        ctx.showToast(`🔓 Q${idx + 1} 퀵슬롯에서 [${removed ? removed.name : '포션'}] 해제됨`);
+      } else {
+        ctx.showToast('아래 소모품 아이콘을 눌러 퀵슬롯에 장착하세요!');
+      }
+    });
+  });
+
+  root.querySelectorAll('[data-consid]').forEach((el) => {
+    el.addEventListener('click', () => {
+      uiState.inspectConsId = el.dataset.consid;
+      renderInventory();
+    });
+  });
+
+  // Equipment Filters & Grid Events
   const rarSel = document.getElementById('inv-filter-rarity');
   if (rarSel) rarSel.addEventListener('change', (e) => { uiState.rarityFilter = e.target.value; renderInventory(); });
   const slotSel = document.getElementById('inv-filter-slot');
@@ -451,6 +662,7 @@ function bindInventoryEvents(save, charLv) {
     });
   });
 
+  // Salvage Events
   const salvSelBtn = document.getElementById('inv-salvage-selected');
   if (salvSelBtn) {
     salvSelBtn.addEventListener('click', () => {
@@ -490,6 +702,7 @@ function bindInventoryEvents(save, charLv) {
     });
   }
 
+  // Stats Events
   root.querySelectorAll('.stat-step-btn.plus').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (save.statPoints <= 0) return ctx.showToast('❌ 잔여 특성 포인트가 부족합니다. 레벨업을 하세요!');
@@ -518,22 +731,84 @@ function bindInventoryEvents(save, charLv) {
     });
   }
 
+  // Common Overlay Close
+  const closeOverlay = () => {
+    uiState.inspectTarget = null;
+    uiState.inspectConsId = null;
+    uiState.boxRewardResult = null;
+    renderInventory();
+  };
+  const backdrop = document.getElementById('inv-detail-backdrop');
+  if (backdrop) backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeOverlay(); });
+  const btnClose = document.getElementById('det-close');
+  if (btnClose) btnClose.addEventListener('click', closeOverlay);
+
+  // Consumable Detail Popup Actions
+  if (uiState.inspectConsId) {
+    const cid = uiState.inspectConsId;
+    const def = CONSUMABLE_ITEMS[cid];
+
+    root.querySelectorAll('[data-qassign]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slotIdx = Number(btn.dataset.qassign);
+        if (!Array.isArray(save.quickSlots)) save.quickSlots = [null, null, null];
+        // Prevent duplicate in another quickslot by swapping
+        const existingIdx = save.quickSlots.indexOf(cid);
+        if (existingIdx !== -1 && existingIdx !== slotIdx) {
+          save.quickSlots[existingIdx] = save.quickSlots[slotIdx];
+        }
+        save.quickSlots[slotIdx] = cid;
+        ctx.persistSave(); ctx.updateHud(); renderInventory();
+        ctx.showToast(`✅ [${def.name}] → 전투 Q${slotIdx + 1} 슬롯 장착!`);
+      });
+    });
+
+    const useNowBtn = document.getElementById('cons-use-now');
+    if (useNowBtn) {
+      useNowBtn.addEventListener('click', () => {
+        if (ctx.useConsumableNow) {
+          const ok = ctx.useConsumableNow(cid);
+          if (ok) {
+            if (getConsumableCount(save, cid) <= 0) uiState.inspectConsId = null;
+            renderInventory();
+          }
+        }
+      });
+    }
+
+    const doOpenBoxes = (count) => {
+      const agg = { boxName: def.name, openedCount: 0, col: 0, stone: 0, consumables: [], gear: [] };
+      for (let i = 0; i < count; i++) {
+        const res = openGiftBoxItem(cid, save, ctx.generateLootItem);
+        if (!res) break;
+        agg.openedCount++;
+        agg.col += res.col;
+        agg.stone += res.stone;
+        agg.consumables.push(...res.consumables);
+        agg.gear.push(...res.gear);
+      }
+      if (agg.openedCount > 0) {
+        uiState.inspectConsId = null;
+        uiState.boxRewardResult = agg;
+        ctx.persistSave(); ctx.updateHud(); renderInventory();
+      }
+    };
+
+    const openOneBtn = document.getElementById('cons-open-one');
+    if (openOneBtn) openOneBtn.addEventListener('click', () => doOpenBoxes(1));
+    const openAllBtn = document.getElementById('cons-open-all');
+    if (openAllBtn) openAllBtn.addEventListener('click', () => doOpenBoxes(getConsumableCount(save, cid)));
+  }
+
+  // Equipment Detail Popup Actions
   if (uiState.inspectTarget) {
     const { item, source } = uiState.inspectTarget;
-    const closeDet = () => { uiState.inspectTarget = null; renderInventory(); };
-
-    const backdrop = document.getElementById('inv-detail-backdrop');
-    if (backdrop) backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeDet(); });
-    const btnClose = document.getElementById('det-close');
-    if (btnClose) btnClose.addEventListener('click', closeDet);
 
     const btnEquip = document.getElementById('det-equip');
     if (btnEquip) {
       btnEquip.addEventListener('click', () => {
         const reqLv = item.itemLevel || 1;
-        if (reqLv > charLv) {
-          return ctx.showToast(`🔒 Lv.${reqLv} 이상부터 장착할 수 있습니다! (현재 Lv.${charLv})`);
-        }
+        if (reqLv > charLv) return ctx.showToast(`🔒 Lv.${reqLv} 이상부터 장착할 수 있습니다! (현재 Lv.${charLv})`);
         if (item.slot === 'weapon' && !JOB_CLASSES[save.jobId].allowedWeapons.includes(item.weaponTypeId)) {
           return ctx.showToast('❌ 현재 직업으로 장착할 수 없는 무기입니다.');
         }
@@ -552,8 +827,7 @@ function bindInventoryEvents(save, charLv) {
     const btnUnequip = document.getElementById('det-unequip');
     if (btnUnequip) {
       btnUnequip.addEventListener('click', () => {
-        save.bag.unshift(item);
-        save.equipped[item.slot] = null;
+        save.bag.unshift(item); save.equipped[item.slot] = null;
         uiState.inspectTarget = null;
         ctx.persistSave(); ctx.syncPlayerMaxHp(); ctx.updateHud(); renderInventory();
         ctx.showToast(`🎒 [${item.name}] 장착 해제됨`);
@@ -561,9 +835,7 @@ function bindInventoryEvents(save, charLv) {
     }
 
     const btnForge = document.getElementById('det-forge');
-    if (btnForge) {
-      btnForge.addEventListener('click', () => { uiState.inspectTarget = null; ctx.openForgeForItem(item.uid); });
-    }
+    if (btnForge) btnForge.addEventListener('click', () => { uiState.inspectTarget = null; ctx.openForgeForItem(item.uid); });
 
     const btnToStorage = document.getElementById('det-to-storage');
     if (btnToStorage) {

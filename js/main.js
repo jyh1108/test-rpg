@@ -293,7 +293,6 @@ function getActiveSetSummary() {
     .map(([setId, count]) => ({ set: GEAR_SETS[setId], count }));
 }
 
-// Includes Active Temporary Buff Potions + Max MP Calculation
 function getPlayerStats() {
   const job = JOB_CLASSES[save.jobId] || JOB_CLASSES.warrior;
   const eqWep = save.equipped.weapon;
@@ -439,6 +438,14 @@ initInventoryUI({
   getSave: () => save,
   getPlayerStats,
   getEffectiveItemValues,
+  generateLootItem,
+  useConsumableNow: (itemId) =>
+    useConsumableItem(save, state.player, itemId, {
+      onStatChange: () => { syncPlayerMaxHp(); updateHud(); },
+      spawnText: spawnFloatingText,
+      showToast,
+      persistSave
+    }),
   persistSave,
   rebuildPlayerMesh,
   syncPlayerMaxHp,
@@ -954,7 +961,6 @@ function mergeConsumableSummary(list) {
   });
 }
 
-// --- Damage & Drop Handler for Dungeon Mobs / Mid-Boss ---
 function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys') {
   if (!mob || mob.hp <= 0) return;
   let finalDmg = dmg;
@@ -1108,9 +1114,7 @@ function performAttack(skillObj = null) {
   if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); showToast(`💠 ${skillObj.name} (Lv.${skillObj.level})! 보호막 전개!`); }
 
   const onBasicAttackMpGain = () => {
-    if (!skillObj) {
-      state.player.mp = Math.min(state.player.maxMp, state.player.mp + 4);
-    }
+    if (!skillObj) state.player.mp = Math.min(state.player.maxMp, state.player.mp + 4);
   };
 
   if (state.combatType === 'dungeon') {
@@ -1332,7 +1336,7 @@ function handleDefeat() {
   clearCombatEntities(); state.mode = 'town';
   document.getElementById('result-title').textContent = 'PARTY WIPED';
   document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 포션을 활용하고 장비·스킬을 강화해 재도전하세요.';
-  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 전투 중 우측 퀵슬롯(1·2·3)으로 체력/마나/능력치 버프 포션을 즉시 사용할 수 있습니다!</div>';
+  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 인벤토리 [소모품] 탭에서 포션을 퀵슬롯에 장착하고 선물상자를 개봉해 보세요!</div>';
   document.getElementById('result-loot-list').innerHTML = '';
   document.getElementById('modal-result').classList.remove('hidden');
 }
@@ -1659,7 +1663,7 @@ function triggerQuickSlot(idx) {
   if (!save || state.mode !== 'combat' || state.player.downed) return;
   if (state.player.potionCd > 0) return;
   const itemId = save.quickSlots?.[idx];
-  if (!itemId) return showToast('비어있는 퀵슬롯입니다.');
+  if (!itemId) return showToast('비어있는 퀵슬롯입니다. 인벤토리 [소모품] 탭에서 포션을 장착하세요!');
   useConsumableItem(save, state.player, itemId, {
     onStatChange: () => { syncPlayerMaxHp(); updateHud(); },
     spawnText: spawnFloatingText,
@@ -1734,7 +1738,6 @@ function updateHud() {
   document.getElementById('hud-col').textContent = save.col.toLocaleString();
   document.getElementById('hud-stone').textContent = save.stone;
 
-  // HP Bar
   const hpPct = Math.max(0, (state.player.hp / state.player.maxHp) * 100);
   const shPct = Math.min(100, (state.player.shield / state.player.maxHp) * 100);
   const hpFill = document.getElementById('hud-hp-fill');
@@ -1744,26 +1747,22 @@ function updateHud() {
     ? `${state.player.hp} (+${state.player.shield}) / ${state.player.maxHp}`
     : `${state.player.hp} / ${state.player.maxHp}`;
 
-  // MP Bar
   const mpPct = Math.max(0, (state.player.mp / Math.max(1, state.player.maxMp)) * 100);
   const mpFill = document.getElementById('hud-mp-fill');
   mpFill.style.width = `${mpPct}%`;
   mpFill.classList.toggle('low', mpPct < 25);
   document.getElementById('hud-mp-text').textContent = `MP ${Math.floor(state.player.mp)} / ${state.player.maxMp}`;
 
-  // Active Buff Pills
   const buffsRow = document.getElementById('active-buffs-row');
   const buffEntries = Object.entries(state.player.activeBuffs || {}).filter(([, b]) => b && b.remaining > 0);
   buffsRow.innerHTML = buffEntries
     .map(([k, b]) => `<span class="buff-pill">${b.icon} ${STAT_KR_LABELS[k]}+${b.amount} (${Math.ceil(b.remaining)}s)</span>`)
     .join('');
 
-  // Party Mini List
   document.getElementById('party-mini-list').innerHTML = state.allies
     .map((a) => `<div class="party-mini-item"><span>${a.name.split('_')[0]}</span><div class="mini-hp-track"><div class="mini-hp-fill" style="width:${Math.max(0, (a.hp / a.maxHp) * 100)}%"></div></div></div>`)
     .join('');
 
-  // Combat Quickslots & Skill MP Indicator
   if (state.mode === 'combat') {
     const sk1Cost = getSkillMpCost(stats.sk1);
     const sk2Cost = getSkillMpCost(stats.sk2);
@@ -1790,7 +1789,6 @@ function updateHud() {
     }
   }
 
-  // Boss / Dungeon Top Bar
   if (state.mode === 'combat' && state.combatType === 'dungeon' && state.currentDungeon) {
     const dg = state.currentDungeon;
     const midBoss = state.mobs.find((m) => m.isMidBoss);
@@ -1936,17 +1934,24 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
-  const v7Note = {
-    version: 'v0.7.0-step1 (현재 버전)',
+  const v7Step2Note = {
+    version: 'v0.7.0-step2 (현재 버전)',
     date: '2026-12-01',
     items: [
-      '[MP 시스템 추가] 상단 상태창에 MP 게이지 추가, 스킬 사용 시 MP 소모 (자연 회복 + 기본 공격 시 MP +4 회복)',
-      '[전투 포션 퀵슬롯 3칸] 전투 화면 우측에 퀵슬롯(1·2·3) 배치 — 등급별 체력/마나 포션 및 60초 일시적 능력치 버프 포션(힘·활력·민첩·재주·수완·의지) 실시간 사용 가능',
-      '[소모품 드랍] 던전 잡몹·중간보스·층 보스 처치 시 등급별 포션과 선물상자 드랍 추가 (2단계에서 인벤토리 소모품 탭 & 상자 개봉 연결 예정)'
+      '[인벤토리 소모품 탭] 좌측 레일에 [🧪 소모품] 탭 신설 — 보유 포션·버프·선물상자를 5열 아이콘 그리드로 관리',
+      '[퀵슬롯 자유 장착 & 즉시 사용] 원하는 포션을 전투 Q1~Q3 슬롯에 자유롭게 배치·해제하거나 거점에서 버프 포션 즉시 사용 가능',
+      '[선물상자 개봉] 모험가 보급상자·영웅 선물상자·아인크라드 보물상자를 1개 또는 모두 개봉해 콜·강화석·포션·고등급 장비 획득'
+    ]
+  };
+  const v7Step1Note = {
+    version: 'v0.7.0-step1',
+    date: '2026-12-01',
+    items: [
+      '[MP 시스템 & 전투 퀵슬롯] 스킬 MP 소모·자연 회복·평타 회복 및 전투 중 3칸 포션 퀵슬롯(1·2·3) 구현'
     ]
   };
 
-  notesPane.innerHTML = [v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v7Step2Note, v7Step1Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -2088,7 +2093,6 @@ function animate(now) {
   state.player.potionCd = Math.max(0, state.player.potionCd - dt);
   state.player.invulnTimer = Math.max(0, state.player.invulnTimer - dt);
 
-  // Tick Active Stat Buff Potions
   if (tickActiveBuffs(state.player.activeBuffs, dt)) {
     syncPlayerMaxHp();
   }
@@ -2100,7 +2104,6 @@ function animate(now) {
   } else if (state.mode === 'combat') {
     const stats = getPlayerStats();
 
-    // Passive MP Regeneration during Combat
     if (!state.player.downed && state.player.mp < state.player.maxMp) {
       state.player.mp = Math.min(state.player.maxMp, state.player.mp + stats.mpRegen * dt);
     }
