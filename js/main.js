@@ -28,6 +28,7 @@ import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from '
 import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
 import { initForgeUI, openForgeModal } from './forge.js';
+import { initQuestsUI, openQuestModal, ensureQuestsSave, updateQuestHudWidgets } from './quests.js';
 import {
   CONSUMABLE_ITEMS,
   STAT_KR_LABELS,
@@ -205,6 +206,7 @@ function createCharacterData(name, jobId) {
     consumables: starterCons.consumables,
     quickSlots: starterCons.quickSlots,
     materials: {},
+    claimedQuests: [],
     weaponSkillLoadout: {}
   };
 }
@@ -246,6 +248,7 @@ function loadAccount() {
           if (c.mobKills === undefined) c.mobKills = 0;
           ensureConsumablesSave(c);
           ensureMaterialsSave(c);
+          ensureQuestsSave(c);
           Object.values(c.equipped || {}).forEach(ensureItemLevel);
           (c.bag || []).forEach(ensureItemLevel);
           (c.storage || []).forEach(ensureItemLevel);
@@ -488,6 +491,18 @@ initForgeUI({
   closeAllModals
 });
 
+initQuestsUI({
+  getSave: () => save,
+  persistSave,
+  updateHud,
+  showToast,
+  closeAllModals,
+  openTowerModal: () => {
+    renderTowerModal();
+    document.getElementById('modal-tower').classList.remove('hidden');
+  }
+});
+
 // === CHARACTER SELECT & CREATION ===
 function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8) {
   if (state.previewMesh) scene.remove(state.previewMesh);
@@ -638,6 +653,7 @@ function loginCharacter(charObj) {
   save = charObj;
   ensureConsumablesSave(save);
   ensureMaterialsSave(save);
+  ensureQuestsSave(save);
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
   state.player.activeBuffs = {};
@@ -1878,6 +1894,8 @@ function updateHud() {
     document.getElementById('boss-stagger-text').textContent = `STAGGER ${Math.round(state.boss.stagger)}%`;
   }
 
+  updateQuestHudWidgets(save, state.mode === 'town');
+
   updateCdOverlay('cd-dodge', state.player.dodgeCd);
   updateCdOverlay('cd-skill1', state.player.sk1Cd);
   updateCdOverlay('cd-skill2', state.player.sk2Cd);
@@ -1900,11 +1918,14 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
     if (target === 'modal-inventory') { openInventoryModal('bag'); return; }
     if (target === 'modal-skills') { openSkillsModal(); return; }
     if (target === 'modal-forge') { openForgeModal(null); return; }
+    if (target === 'modal-quest') { openQuestModal(); return; }
     if (target === 'modal-tower') renderTowerModal();
     if (target === 'modal-patch') renderPatchModal();
     document.getElementById(target).classList.remove('hidden');
   });
 });
+
+document.getElementById('town-quest-bar').addEventListener('click', () => openQuestModal());
 
 document.getElementById('btn-open-patch').addEventListener('click', () => {
   renderPatchModal(); document.getElementById('modal-patch').classList.remove('hidden');
@@ -1932,8 +1953,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v9Note = {
+    version: 'v0.9.0 (현재 버전)',
+    date: '2026-12-01',
+    items: [
+      '[메인 퀘스트 시스템] 하단 패치노트 버튼을 [📋 퀘스트]로 교체 (패치노트는 우측 상단 📜 버튼 유지)',
+      '[순차 공략 퀘스트] 1-1 던전 클리어 → 1층 보스 처치 → 2-1 던전 → ... → 5층 보스 처치까지 이어지는 10단계 메인 퀘스트 및 콜·강화석 보상 추가',
+      '[거점 퀘스트 트래커] 마을 하단 퀘스트 바 및 보상 가능 알림(!) 뱃지 표시, 기존 클리어 기록 자동 인정'
+    ]
+  };
   const v81Note = {
-    version: 'v0.8.1 (현재 버전)',
+    version: 'v0.8.1',
     date: '2026-12-01',
     items: [
       '[전용 재료 드랍 & 제작 연결] 중간보스(65% 확률 1~2개) 및 층 보스(확정 2~3개) 처치 시 해당 층 전용 제작 재료(1F 코볼트 정수 ~ 5F 빙결 군주의 파편) 드랍',
@@ -1956,7 +1986,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
