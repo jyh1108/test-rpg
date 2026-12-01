@@ -10,7 +10,7 @@ import {
   RARITY_ORDER,
   MOB_DROP_CHANCE,
   MOB_DROP_RATES,
-  MIDBOSS_BONUS_CHANCE,
+  MIDBOSS_DROP_CHANCE,
   MIDBOSS_DROP_RATES,
   DROP_RATES_BY_TIER,
   getDropRateTierForFloor,
@@ -214,7 +214,6 @@ function loadAccount() {
           }
           if (!Array.isArray(c.clearedDungeons)) {
             c.clearedDungeons = [];
-            // For players who already cleared floors before v0.6, mark their already-beaten floor dungeons cleared
             c.clearedFloors.forEach((fl) => c.clearedDungeons.push(`${fl}-1`));
           }
           if (c.bossKills === undefined) c.bossKills = c.clearedFloors.length;
@@ -378,7 +377,7 @@ arenaGroup.add(gridHelper);
 // --- Runtime State ---
 const state = {
   mode: 'char_select',
-  combatType: 'boss', // 'boss' | 'dungeon'
+  combatType: 'boss',
   selectedCharId: account.lastCharId || (account.characters[0]?.id || null),
   createJobId: 'warrior',
   previewMesh: null,
@@ -705,7 +704,7 @@ function enterTown() {
   updateHud();
 }
 
-// === NEW: START X-1 DUNGEON COMBAT (WAVES + TRASH MOBS + MID-BOSS) ===
+// === START X-1 DUNGEON COMBAT ===
 function startDungeonCombat(dungeonId) {
   const dg = DUNGEONS[dungeonId];
   if (!dg) return;
@@ -747,7 +746,6 @@ function spawnDungeonWave(waveNum) {
   const waveDef = dg.waves[waveNum - 1];
 
   if (waveDef === 'midboss') {
-    // Mid-Boss + 2 Escort Mobs
     const mbMesh = createMobMesh(dg.floor, true);
     mbMesh.position.set(0, 0, -5);
     scene.add(mbMesh);
@@ -774,7 +772,7 @@ function spawnDungeonWave(waveNum) {
       });
     });
 
-    setMechanicBanner(`⚠️ WAVE 3/3 — 중간보스 [${dg.midBossName}] 출현! (최대 전설 등급 드랍)`);
+    setMechanicBanner(`⚠️ WAVE 3/3 — 중간보스 [${dg.midBossName}] 출현! (낮은 확률로 전설 드랍)`);
     showToast(`⚠️ 중간보스 [${dg.midBossName}] 출현!`);
   } else {
     const count = Number(waveDef) || 4;
@@ -795,7 +793,7 @@ function spawnDungeonWave(waveNum) {
         mesh: mMesh
       });
     }
-    setMechanicBanner(`⚔️ ${dg.name} — WAVE ${waveNum}/${dg.waves.length} (잡몹 처치 시 최대 영웅 등급 드랍)`);
+    setMechanicBanner(`⚔️ ${dg.name} — WAVE ${waveNum}/${dg.waves.length}`);
     showToast(`⚔️ WAVE ${waveNum}/${dg.waves.length} 시작!`);
   }
 }
@@ -929,22 +927,21 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys') 
     save.mobKills = (save.mobKills || 0) + 1;
 
     if (mob.isMidBoss) {
-      // Mid-Boss guaranteed 1 drop (up to Legendary) + 35% bonus 2nd drop
-      const d1 = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MIDBOSS_DROP_RATES });
-      state.dungeonLoot.push(d1);
-      save.bag.unshift(d1);
-      showToast(`🎁 중간보스 드랍: [${RARITIES[d1.rarityId].name}] ${d1.name}!`);
-      if (Math.random() < MIDBOSS_BONUS_CHANCE) {
-        const d2 = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MIDBOSS_DROP_RATES });
-        state.dungeonLoot.push(d2);
-        save.bag.unshift(d2);
+      // Mid-Boss: 45% drop chance (55% no-drop), max rarity = Legendary
+      if (Math.random() < MIDBOSS_DROP_CHANCE) {
+        const d1 = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MIDBOSS_DROP_RATES });
+        state.dungeonLoot.push(d1);
+        save.bag.unshift(d1);
+        showToast(`🎁 중간보스 드랍: [${RARITIES[d1.rarityId].name} Lv.${d1.itemLevel}] ${d1.name}!`);
+      } else {
+        showToast('💨 중간보스 처치! (이번에는 장비가 드랍되지 않았습니다)');
       }
       state.dungeonExp += Math.round(dg.mobExp * 3.5);
       state.dungeonCol += Math.round(dg.mobCol * 3);
     } else {
       state.dungeonExp += dg.mobExp;
       state.dungeonCol += dg.mobCol;
-      // Trash Mob low chance (18%) to drop item up to Epic
+      // Trash Mob: 7% drop chance (93% no-drop), max rarity = Epic
       if (Math.random() < MOB_DROP_CHANCE) {
         const drop = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MOB_DROP_RATES });
         state.dungeonLoot.push(drop);
@@ -955,7 +952,6 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys') 
       }
     }
 
-    // Check if current wave cleared
     if (state.mobs.length === 0) {
       if (state.dungeonWave < dg.waves.length) {
         state.dungeonWaveDelay = 1.0;
@@ -1021,7 +1017,7 @@ function handleDungeonVictory() {
 
   document.getElementById('result-loot-list').innerHTML =
     lootSnapshot.length === 0
-      ? '<div class="gear-item-card" style="text-align:center;color:#94a3b8">획득한 드랍 장비가 없습니다.</div>'
+      ? '<div class="gear-item-card" style="text-align:center;color:#94a3b8">이번 던전에서는 장비가 드랍되지 않았습니다.</div>'
       : lootSnapshot
           .map((item) => {
             const rar = RARITIES[item.rarityId], setObj = GEAR_SETS[item.setId];
@@ -1035,7 +1031,6 @@ function handleDungeonVictory() {
   updateHud();
 }
 
-// --- Combat Actions (Handles BOTH Boss & Dungeon Mobs) ---
 function performAttack(skillObj = null) {
   if (state.mode !== 'combat' || state.player.downed) return;
   const stats = getPlayerStats();
@@ -1049,7 +1044,6 @@ function performAttack(skillObj = null) {
   if (skillObj?.healParty) { grantPartyHeal(skillObj.healParty); showToast(`💚 ${skillObj.name} (Lv.${skillObj.level})! 파티 회복!`); }
   if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); showToast(`💠 ${skillObj.name} (Lv.${skillObj.level})! 보호막 전개!`); }
 
-  // === DUNGEON MODE TARGETING (Mobs & Mid-Boss with AoE Splash) ===
   if (state.combatType === 'dungeon') {
     if (state.mobs.length === 0) return;
     let nearest = null, bestDist = Infinity;
@@ -1094,7 +1088,6 @@ function performAttack(skillObj = null) {
     return;
   }
 
-  // === BOSS RAID MODE TARGETING ===
   if (!state.boss) return;
   if (skillObj?.blinkToBoss) {
     state.player.x = state.boss.x - Math.sin(state.boss.rotY) * 2.1;
@@ -1266,7 +1259,6 @@ function handleDefeat() {
   document.getElementById('modal-result').classList.remove('hidden');
 }
 
-// --- Dungeon Mob & Mid-Boss AI ---
 function updateMobs(dt) {
   if (state.dungeonWaveDelay > 0) {
     state.dungeonWaveDelay -= dt;
@@ -1289,7 +1281,6 @@ function updateMobs(dt) {
       return;
     }
 
-    // Pick nearest living target
     let target = candidates[0], bestD = Infinity;
     candidates.forEach((c) => {
       const d = Math.hypot(c.ref.x - m.x, c.ref.z - m.z);
@@ -1306,7 +1297,6 @@ function updateMobs(dt) {
       m.z += (dz / dist) * m.speed * dt;
     }
 
-    // Soft separation between mobs
     state.mobs.forEach((other) => {
       if (other === m) return;
       const ox = m.x - other.x, oz = m.z - other.z;
@@ -1468,7 +1458,6 @@ function updateAllies(dt) {
       a.mesh.position.set(a.x, 0, a.z); return;
     }
 
-    // Dungeon Ally Targeting
     if (state.combatType === 'dungeon') {
       if (state.mobs.length === 0) return;
       let targetMob = state.mobs[0], bestD = Infinity;
@@ -1492,7 +1481,6 @@ function updateAllies(dt) {
       return;
     }
 
-    // Boss Ally Targeting
     const shareTg = state.telegraphs.find((tg) => tg.type === 'share');
     let goalX = state.boss.x, goalZ = state.boss.z, targetTotem = null;
     if (shareTg) { goalX = shareTg.x; goalZ = shareTg.z; }
@@ -1769,7 +1757,7 @@ function renderForgeModal() {
   });
 }
 
-// --- PATCH NOTES & FULL DROP RATE TABLE (Mob + Mid-Boss + Floor Boss) ---
+// --- PATCH NOTES & FULL DROP RATE TABLE ---
 document.querySelectorAll('.patch-tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => { state.patchTab = btn.dataset.ptab; renderPatchModal(); });
 });
@@ -1800,21 +1788,21 @@ function renderPatchModal() {
 
   ratesPane.innerHTML = `
     <div class="patch-card">
-      <div class="patch-card-head"><span class="patch-ver">몬스터별 장비 등급 드랍 확률표</span></div>
+      <div class="patch-card-head"><span class="patch-ver">몬스터별 장비 드랍 &amp; 미드랍 확률표</span></div>
       <p style="font-size:10.8px;color:#cbd5e1;line-height:1.45">
-        • <strong>던전 잡몹:</strong> 처치 시 18% 확률로 드랍 (최대 <span class="text-epic">영웅</span>)<br/>
-        • <strong>중간보스:</strong> 1개 확정 + 35% 추가 드랍 (최대 <span class="text-legendary">전설</span>)<br/>
+        • <strong>던전 잡몹:</strong> 드랍 <strong>7%</strong> / 미드랍 <strong>93%</strong> (최대 <span class="text-epic">영웅</span>)<br/>
+        • <strong>중간보스:</strong> 드랍 <strong>45%</strong> / 미드랍 <strong>55%</strong> (최대 <span class="text-legendary">전설</span>)<br/>
         • <strong>층 보스:</strong> 3개 확정 + 25% 추가 드랍 (최대 <span class="text-unique">유일한</span>)<br/>
         • <strong>유물(Relic):</strong> 추후 전용 아이템 추가 시 개방 예정
       </p>
       <table class="rate-table">
-        <thead><tr><th>등급</th><th>잡몹</th><th>중간보스</th><th>1~2F보스</th><th>5F보스</th></tr></thead>
+        <thead><tr><th>드랍 시 등급</th><th>잡몹</th><th>중간보스</th><th>1~2F보스</th><th>5F보스</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>`;
 }
 
-// --- TOWER MODAL (Each Floor has X-1 Dungeon -> Unlocks X Floor Boss) ---
+// --- TOWER MODAL ---
 function renderTowerModal() {
   const list = document.getElementById('floor-list');
   const clearedDg = Array.isArray(save.clearedDungeons) ? save.clearedDungeons : [];

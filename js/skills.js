@@ -4,7 +4,8 @@ import {
   SKILLS,
   MAX_SKILL_LEVEL,
   getScaledSkill,
-  checkSkillUnlock
+  checkSkillUnlock,
+  isHiddenSkill
 } from './data.js';
 
 let ctx = null;
@@ -66,7 +67,6 @@ function renderSkillsModal() {
   const [sk1Id, sk2Id] = getWeaponLoadoutIds(save, selectedWeaponTab);
   const activeSkills = [sk1Id, sk2Id].map((sid) => getScaledSkill(SKILLS[sid], save.skillLevels[sid] || 1));
 
-  // Weapon Tabs (Job-only)
   const tabsHtml = job.allowedWeapons
     .map((wid) => {
       const w = WEAPON_TYPES[wid];
@@ -80,7 +80,6 @@ function renderSkillsModal() {
     })
     .join('');
 
-  // Active 2 Combat Skill Slots
   const activeCardsHtml = activeSkills
     .map((sk, idx) => {
       const effCd = Math.max(0.8, sk.cd * (1 - stats.cdr)).toFixed(1);
@@ -100,12 +99,12 @@ function renderSkillsModal() {
     })
     .join('');
 
-  // Skill Pool (Unlocked -> Upgradeable + Assignable | Locked -> Condition Banner)
   const sp = save.skillPoints || 0;
   const poolHtml = wt.skillPool
     .map((sid) => {
       const baseSk = SKILLS[sid];
       const unlockInfo = checkSkillUnlock(baseSk, save, stats.totalStats);
+      const hidden = isHiddenSkill(baseSk);
       const curLv = save.skillLevels[sid] || 1;
       const curSk = getScaledSkill(baseSk, curLv);
       const nextSk = curLv < MAX_SKILL_LEVEL ? getScaledSkill(baseSk, curLv + 1) : null;
@@ -117,8 +116,26 @@ function renderSkillsModal() {
         ? '<span class="dmg-type-badge mag">마공</span>'
         : '<span class="dmg-type-badge phys">물공</span>';
 
+      // Locked Skill Handling
       if (!unlockInfo.unlocked) {
-        const condTypeLabel = baseSk.unlockReq?.type === 'level' ? '레벨 해금' : '특수 조건';
+        // Special-condition Hidden Skill: NO preview, only "히든"
+        if (hidden) {
+          return `
+            <div class="sk-pool-item is-locked" style="border-color:#6d28d9;background:rgba(28,16,52,0.75)">
+              <div class="sk-pool-top">
+                <div class="sk-pool-left">
+                  <h4 style="color:#c4b5fd">🔒 히든</h4>
+                  <p style="color:#94a3b8">해금 전에는 스킬 정보를 확인할 수 없습니다.</p>
+                </div>
+              </div>
+              <div class="sk-unlock-banner" style="background:rgba(124,58,237,0.18);border-color:rgba(167,139,250,0.45);color:#ddd6fe">
+                <span>해금 조건: 히든</span>
+                <span class="sk-unlock-tag" style="background:#3b0764;color:#e9d5ff">히든</span>
+              </div>
+            </div>`;
+        }
+
+        // Standard Level-Unlock Skill
         return `
           <div class="sk-pool-item is-locked">
             <div class="sk-pool-top">
@@ -129,7 +146,7 @@ function renderSkillsModal() {
             </div>
             <div class="sk-unlock-banner">
               <span>해금 조건: ${unlockInfo.reqText}</span>
-              <span class="sk-unlock-tag">${condTypeLabel} · ${unlockInfo.progressText}</span>
+              <span class="sk-unlock-tag">레벨 해금 · ${unlockInfo.progressText}</span>
             </div>
           </div>`;
       }
@@ -139,6 +156,9 @@ function renderSkillsModal() {
         : `<div class="sk-next-preview" style="color:#fde047">★ MAX LEVEL (Lv.${MAX_SKILL_LEVEL}) 달성!</div>`;
 
       const canUpgrade = sp > 0 && curLv < MAX_SKILL_LEVEL;
+      const hiddenClearedBadge = hidden
+        ? '<span style="font-size:9px;background:#581c87;color:#f3e8ff;padding:1px 5px;border-radius:4px;font-weight:900">히든 해금</span>'
+        : '';
 
       return `
         <div class="sk-pool-item ${inSlot1 || inSlot2 ? 'is-equipped' : ''}">
@@ -148,6 +168,7 @@ function renderSkillsModal() {
                 ${baseSk.icon} ${baseSk.name}
                 <span class="sk-lv-badge">Lv.${curLv}/${MAX_SKILL_LEVEL}</span>
                 ${typeTag}
+                ${hiddenClearedBadge}
               </h4>
               <p style="color:#fbbf24;font-weight:700;margin-bottom:2px">${formatScale(curSk)} · 무력화 ${curSk.stagger} · 쿨 ${effCd}s</p>
               <p>${baseSk.desc}</p>
@@ -228,7 +249,6 @@ function bindSkillsEvents(save, weaponTypeId, currentPair) {
     });
   });
 
-  // Assign skill to active slot 1 or 2
   root.querySelectorAll('.sk-assign-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const slotIdx = Number(btn.dataset.assignSlot);
@@ -245,7 +265,6 @@ function bindSkillsEvents(save, weaponTypeId, currentPair) {
     });
   });
 
-  // Level Up Skill (+1 Lv using 1 SP)
   root.querySelectorAll('.sk-lvup-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const sid = btn.dataset.lvupSid;
@@ -260,7 +279,6 @@ function bindSkillsEvents(save, weaponTypeId, currentPair) {
     });
   });
 
-  // Reset all allocated skill levels & refund SP
   const resetBtn = document.getElementById('sk-reset-sp');
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {
