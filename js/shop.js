@@ -68,6 +68,14 @@ const GROWTH_CATALOG = [
 ];
 
 // --- 2. Save Migration & Helpers ---
+export function getTodayDateKey() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function ensureShopSave(charObj) {
   if (!charObj) return;
   if (!charObj.bagCapacity) charObj.bagCapacity = 60;
@@ -82,6 +90,26 @@ export function ensureShopSave(charObj) {
   if (typeof charObj.merchantFresh !== 'boolean') {
     charObj.merchantFresh = false;
   }
+  if (!charObj.dailyShop || typeof charObj.dailyShop !== 'object') {
+    charObj.dailyShop = { date: '', rubyExchanged: false, merchantPurchased: false };
+  }
+}
+
+// Automatically resets Today's Special & Daily Col->Ruby Exchange once per calendar day (00:00)
+export function syncDailyShop(save, generateLootFn, markFreshOnNewDay = true) {
+  if (!save) return false;
+  ensureShopSave(save);
+  const today = getTodayDateKey();
+  if (save.dailyShop.date !== today || save.merchantDeals.length === 0) {
+    save.dailyShop = {
+      date: today,
+      rubyExchanged: false,
+      merchantPurchased: false
+    };
+    refreshMerchantDeals(save, generateLootFn, markFreshOnNewDay);
+    return true;
+  }
+  return false;
 }
 
 export function refreshMerchantDeals(save, generateLootFn, markFresh = true) {
@@ -231,10 +259,7 @@ export function openShopModal(initialTab = null) {
   ensurePetsSave(save);
   uiState.petResults = null;
   uiState.showPetRates = false;
-  if (save.merchantDeals.length === 0) {
-    refreshMerchantDeals(save, ctx.generateLootItem, false);
-    ctx.persistSave();
-  }
+  syncDailyShop(save, ctx.generateLootItem, false);
   if (initialTab) uiState.tab = initialTab;
   save.merchantFresh = false;
   ctx.persistSave();
@@ -384,10 +409,11 @@ function buildGrowthTab(save) {
 
 function buildMerchantTab(save) {
   const deals = save.merchantDeals || [];
-  const lackRef = save.col < MERCHANT_REFRESH_COST;
+  const boughtToday = Boolean(save.dailyShop?.merchantPurchased);
 
   const cardsHtml = deals.map((d, idx) => {
     const lack = save.col < d.price;
+    const lockedByDaily = d.sold || boughtToday;
     let descText = d.desc;
     if (d.kind === 'gear' && d.item) {
       const eff = ctx.getEffectiveItemValues(d.item);
@@ -397,7 +423,7 @@ function buildMerchantTab(save) {
     }
 
     return `
-      <div class="sh-card ${d.sold ? 'sold-out' : ''}">
+      <div class="sh-card ${lockedByDaily ? 'sold-out' : ''}">
         <div class="sh-card-left">
           <div class="sh-icon-box rarity-${d.rarityId}">
             <span class="sh-disc-tag">-${d.discountPct}%</span>
@@ -406,14 +432,14 @@ function buildMerchantTab(save) {
           <div class="sh-info">
             <h4><span class="text-${d.rarityId}">${d.name}</span></h4>
             <p>${descText}</p>
-            <div class="sh-price-line ${lack && !d.sold ? 'lack' : ''}">
-              ${d.sold ? '✔ 구매 완료 (품절)' : `<s>${d.origPrice.toLocaleString()}</s> 💰 ${d.price.toLocaleString()} Col`}
+            <div class="sh-price-line ${lack && !lockedByDaily ? 'lack' : ''}">
+              ${d.sold ? '✔ 오늘 구매 완료' : boughtToday ? '오늘의 특가 구매 기회 소진 (내일 00시 초기화)' : `<s>${d.origPrice.toLocaleString()}</s> 💰 ${d.price.toLocaleString()} Col`}
             </div>
           </div>
         </div>
         <div class="sh-actions">
-          <button class="sh-buy-btn" data-buydeal="${idx}" ${d.sold || lack ? 'disabled' : ''}>
-            ${d.sold ? '품절' : '특가 구매'}
+          <button class="sh-buy-btn" data-buydeal="${idx}" ${lockedByDaily || lack ? 'disabled' : ''}>
+            ${d.sold ? '구매 완료' : boughtToday ? '1일 1회' : '특가 구매'}
           </button>
         </div>
       </div>`;
@@ -421,8 +447,10 @@ function buildMerchantTab(save) {
 
   return `
     <div class="sh-sub-bar">
-      <span>던전·보스 클리어 시 자동 갱신! (1회 한정 특가)</span>
-      <button class="mini-pill-btn" id="sh-refresh-deals" ${lackRef ? 'disabled' : ''}>🔄 새로고침 (${MERCHANT_REFRESH_COST} Col)</button>
+      <span>🎲 <strong>오늘의 특가 (1일 1회 구매 가능)</strong></span>
+      <span style="font-size:10px;color:${boughtToday ? '#f87171' : '#86efac'};font-weight:800">
+        ${boughtToday ? '오늘 구매 완료 · 00시 초기화' : '오늘 1회 선택 가능 · 매일 00시 갱신'}
+      </span>
     </div>
     <div class="sh-list">${cardsHtml}</div>`;
 }
@@ -472,17 +500,24 @@ function buildConvenienceTab(save) {
       <span>가방·창고 최대 ${MAX_SLOT_CAPACITY}칸 확장 &amp; 하위 재료 상위 변환</span>
     </div>
     <div class="sh-list">
-      <div class="sh-card" style="border-color:rgba(244,63,94,0.65)">
+      <div class="sh-card ${save.dailyShop?.rubyExchanged ? 'sold-out' : ''}" style="border-color:rgba(244,63,94,0.65)">
         <div class="sh-card-left">
           <div class="sh-icon-box rarity-unique">♦️</div>
           <div class="sh-info">
-            <h4><span class="text-unique">루비 10개 교환</span> <span class="sh-owned-tag">보유 ${save.ruby || 0}</span></h4>
-            <p>남는 콜(Col)을 펫 뽑기용 루비 10개(1회 뽑기분)로 교환합니다.</p>
-            <div class="sh-price-line ${save.col < 500 ? 'lack' : ''}">💰 500 Col</div>
+            <h4>
+              <span class="text-unique">루비 10개 교환</span>
+              <span class="sh-owned-tag">1일 1회 · 보유 ${save.ruby || 0}</span>
+            </h4>
+            <p>남는 콜(Col)을 루비 10개로 교환합니다. (매일 00시 초기화)</p>
+            <div class="sh-price-line ${!save.dailyShop?.rubyExchanged && save.col < 500 ? 'lack' : ''}">
+              ${save.dailyShop?.rubyExchanged ? '✔ 오늘 교환 완료 (내일 00시 초기화)' : '💰 500 Col'}
+            </div>
           </div>
         </div>
         <div class="sh-actions">
-          <button class="sh-buy-btn" id="sh-buy-ruby" ${save.col < 500 ? 'disabled' : ''}>교환</button>
+          <button class="sh-buy-btn" id="sh-buy-ruby" ${save.dailyShop?.rubyExchanged || save.col < 500 ? 'disabled' : ''}>
+            ${save.dailyShop?.rubyExchanged ? '완료' : '교환'}
+          </button>
         </div>
       </div>
 
@@ -528,55 +563,7 @@ function buildPetsTab(save) {
   const pity = save.petPity || 0;
   const pityPct = Math.min(100, (pity / PET_PITY_MAX) * 100);
   const eq = getEquippedPetBonuses(save);
-
-  const eqHtml = eq.pet
-    ? `<div class="pet-equipped-strip">
-         <div class="pet-eq-left">
-           <div class="sh-icon-box rarity-${eq.pet.rarityId}">${eq.pet.icon}</div>
-           <div class="pet-eq-info">
-             <h4 class="text-${eq.pet.rarityId}">동행중: ${eq.pet.name} ${eq.dupLv > 0 ? `+${eq.dupLv}` : ''}</h4>
-             <p>${formatPetEffectSummary(eq.pet, eq.dupLv)}</p>
-           </div>
-         </div>
-         <button class="mini-pill-btn" id="pet-unequip-btn">해제</button>
-       </div>`
-    : `<div class="sh-sub-bar"><span>🐾 동행 중인 펫이 없습니다. 아래에서 펫을 뽑아 장착해 보세요!</span></div>`;
-
-  // Sort owned pets by rarity (highest first)
-  const ownedIds = Object.keys(save.pets || {}).filter((pid) => PET_CATALOG[pid]);
-  ownedIds.sort((a, b) => {
-    const ia = PET_RARITY_ORDER.indexOf(PET_CATALOG[a].rarityId);
-    const ib = PET_RARITY_ORDER.indexOf(PET_CATALOG[b].rarityId);
-    return ib - ia;
-  });
-
-  const ownedHtml = ownedIds.length === 0
-    ? `<div class="sh-card" style="justify-content:center;color:#94a3b8;font-size:11.5px;padding:18px">아직 보유한 펫이 없습니다. 루비 10개로 첫 펫을 뽑아보세요!</div>`
-    : ownedIds.map((pid) => {
-        const pet = PET_CATALOG[pid];
-        const dupLv = save.pets[pid]?.dup || 0;
-        const rar = RARITIES[pet.rarityId] || RARITIES.common;
-        const isEq = save.equippedPetId === pid;
-        return `
-          <div class="sh-card rarity-${pet.rarityId}" style="${isEq ? 'background:rgba(15,118,110,0.22)' : ''}">
-            <div class="sh-card-left">
-              <div class="sh-icon-box rarity-${pet.rarityId}">${pet.icon}</div>
-              <div class="sh-info">
-                <h4>
-                  <span class="text-${pet.rarityId}">[${rar.name}] ${pet.name}</span>
-                  ${dupLv > 0 ? `<span class="sh-owned-tag">+${dupLv}/${MAX_PET_DUP}</span>` : ''}
-                </h4>
-                <p style="color:#a7f3d0;font-weight:700">${formatPetEffectSummary(pet, dupLv)}</p>
-                <p>${pet.desc}</p>
-              </div>
-            </div>
-            <div class="sh-actions">
-              <button class="sh-buy-btn ${isEq ? 'multi' : ''}" data-equip-pet="${pid}">
-                ${isEq ? '동행중 ✔' : '장착'}
-              </button>
-            </div>
-          </div>`;
-      }).join('');
+  const ownedCount = Object.keys(save.pets || {}).filter((pid) => PET_CATALOG[pid]).length;
 
   return `
     <div class="pet-gacha-banner">
@@ -608,13 +595,22 @@ function buildPetsTab(save) {
       </div>
     </div>
 
-    ${eqHtml}
+    <div class="pet-equipped-strip">
+      <div class="pet-eq-left">
+        <div class="sh-icon-box ${eq.pet ? `rarity-${eq.pet.rarityId}` : ''}">${eq.pet ? eq.pet.icon : '🐾'}</div>
+        <div class="pet-eq-info">
+          <h4 class="${eq.pet ? `text-${eq.pet.rarityId}` : ''}">
+            ${eq.pet ? `동행중: ${eq.pet.name} ${eq.dupLv > 0 ? `+${eq.dupLv}` : ''}` : '동행 중인 펫 없음'}
+          </h4>
+          <p>${eq.pet ? formatPetEffectSummary(eq.pet, eq.dupLv) : `보유 펫 ${ownedCount} / ${Object.keys(PET_CATALOG).length}종 · 인벤토리에서 확인·장착`}</p>
+        </div>
+      </div>
+      <button class="sh-buy-btn multi" id="sh-goto-inv-pets">🎒 인벤토리 [펫]</button>
+    </div>
 
     <div class="sh-sub-bar">
-      <span>보유 펫 목록 (<strong>${ownedIds.length}</strong> / ${Object.keys(PET_CATALOG).length}종)</span>
-      <span style="font-size:10px;color:#94a3b8">던전·보스 클리어 시 루비 획득</span>
-    </div>
-    <div class="sh-list">${ownedHtml}</div>`;
+      <span>💡 뽑은 펫은 <strong>인벤토리 → [🐾 펫]</strong> 탭에서 확인하고 장착할 수 있습니다.</span>
+    </div>`;
 }
 
 function buildPetResultOverlay(results, save) {
@@ -647,7 +643,10 @@ function buildPetResultOverlay(results, save) {
           현재 천장: <strong>${save.petPity || 0} / ${PET_PITY_MAX}</strong> · 남은 루비: <strong>♦️ ${save.ruby || 0}</strong>
         </div>
         <div class="pet-res-grid ${isSingle ? 'single' : ''}">${tilesHtml}</div>
-        <button class="sao-btn cyan full" id="pet-res-ok">확인</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+          <button class="sao-btn orange" id="pet-res-goto-inv">🎒 펫 장착하러 가기</button>
+          <button class="sao-btn cyan" id="pet-res-ok">확인</button>
+        </div>
       </div>
     </div>`;
 }
@@ -734,15 +733,19 @@ function bindShopEvents(save) {
     });
   });
 
-  // Buy Merchant Special Deal
+  // Buy Today's Special Deal (Once per day total)
   root.querySelectorAll('[data-buydeal]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (save.dailyShop?.merchantPurchased) {
+        return ctx.showToast('🕒 오늘의 특가는 하루에 1회만 구매할 수 있습니다. (내일 00시 초기화)');
+      }
       const idx = Number(btn.dataset.buydeal);
       const d = save.merchantDeals?.[idx];
       if (!d || d.sold) return;
       if (save.col < d.price) return ctx.showToast('❌ 콜이 부족합니다.');
       save.col -= d.price;
       d.sold = true;
+      save.dailyShop.merchantPurchased = true;
       if (d.kind === 'stone') {
         save.stone += d.qty;
       } else if (d.kind === 'material') {
@@ -755,20 +758,9 @@ function bindShopEvents(save) {
         save.bag.unshift(d.item);
       }
       ctx.persistSave(); ctx.updateHud(); renderShop();
-      ctx.showToast(`🎲 특가 구매 완료: ${d.name}!`);
+      ctx.showToast(`🎲 오늘의 특가 구매 완료: ${d.name}!`);
     });
   });
-
-  const refBtn = document.getElementById('sh-refresh-deals');
-  if (refBtn) {
-    refBtn.addEventListener('click', () => {
-      if (save.col < MERCHANT_REFRESH_COST) return ctx.showToast(`❌ 콜(${MERCHANT_REFRESH_COST} Col)이 부족합니다.`);
-      save.col -= MERCHANT_REFRESH_COST;
-      refreshMerchantDeals(save, ctx.generateLootItem, false);
-      ctx.persistSave(); ctx.updateHud(); renderShop();
-      ctx.showToast('🔄 떠돌이 상인 특가 목록이 새로고침되었습니다!');
-    });
-  }
 
   // Slot Expansions
   const expBag = document.getElementById('sh-exp-bag');
@@ -814,15 +806,19 @@ function bindShopEvents(save) {
     });
   });
 
-  // Exchange Col -> Ruby
+  // Exchange Col -> Ruby (Once per day)
   const buyRubyBtn = document.getElementById('sh-buy-ruby');
   if (buyRubyBtn) {
     buyRubyBtn.addEventListener('click', () => {
+      if (save.dailyShop?.rubyExchanged) {
+        return ctx.showToast('🕒 루비 교환은 하루에 1회만 가능합니다. (내일 00시 초기화)');
+      }
       if (save.col < 500) return ctx.showToast('❌ 콜(500 Col)이 부족합니다.');
       save.col -= 500;
       save.ruby = (save.ruby || 0) + 10;
+      save.dailyShop.rubyExchanged = true;
       ctx.persistSave(); ctx.updateHud(); renderShop();
-      ctx.showToast('♦️ 루비 +10개 교환 완료!');
+      ctx.showToast('♦️ 오늘의 루비 교환 완료! (+10 루비)');
     });
   }
 
@@ -848,31 +844,15 @@ function bindShopEvents(save) {
   const pull10 = document.getElementById('pet-pull-10');
   if (pull10) pull10.addEventListener('click', () => doPetPull(10));
 
-  // Pet Equip / Unequip
-  root.querySelectorAll('[data-equip-pet]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const pid = btn.dataset.equipPet;
-      if (save.equippedPetId === pid) {
-        save.equippedPetId = null;
-        ctx.showToast(`🐾 [${PET_CATALOG[pid].name}] 동행 해제`);
-      } else {
-        save.equippedPetId = pid;
-        ctx.showToast(`🐾 [${PET_CATALOG[pid].name}] 장착 완료! 능력치가 즉시 반영됩니다.`);
-      }
-      if (ctx.syncPlayerMaxHp) ctx.syncPlayerMaxHp();
-      ctx.persistSave(); ctx.updateHud(); renderShop();
-    });
-  });
-
-  const unequipPetBtn = document.getElementById('pet-unequip-btn');
-  if (unequipPetBtn) {
-    unequipPetBtn.addEventListener('click', () => {
-      save.equippedPetId = null;
-      if (ctx.syncPlayerMaxHp) ctx.syncPlayerMaxHp();
-      ctx.persistSave(); ctx.updateHud(); renderShop();
-      ctx.showToast('🐾 펫 동행이 해제되었습니다.');
-    });
-  }
+  // Jump from Shop to Inventory [🐾 펫] Tab
+  const gotoInvPets = () => {
+    uiState.petResults = null;
+    if (ctx.openInventoryForPets) ctx.openInventoryForPets();
+  };
+  const btnGotoInv1 = document.getElementById('sh-goto-inv-pets');
+  const btnGotoInv2 = document.getElementById('pet-res-goto-inv');
+  if (btnGotoInv1) btnGotoInv1.addEventListener('click', gotoInvPets);
+  if (btnGotoInv2) btnGotoInv2.addEventListener('click', gotoInvPets);
 
   // Pet Rates & Result Overlay Close
   const openPetRates = document.getElementById('pet-open-rates');

@@ -12,6 +12,14 @@ import {
   getConsumableCount,
   openGiftBoxItem
 } from './consumables.js';
+import {
+  PET_CATALOG,
+  PET_RARITY_ORDER,
+  MAX_PET_DUP,
+  ensurePetsSave,
+  getEquippedPetBonuses,
+  formatPetEffectSummary
+} from './pets.js';
 
 let ctx = null;
 
@@ -171,10 +179,11 @@ function renderInventory() {
 
   root.innerHTML = `
     <div class="inv-rpg-layout">
-      <!-- Left Vertical Sidebar (가방 / 소모품 / 창고 / 분해) -->
+      <!-- Left Vertical Sidebar (가방 / 소모품 / 펫 / 창고 / 분해) -->
       <div class="inv-side-rail">
         <button class="inv-rail-btn ${uiState.sideMode === 'bag' ? 'active' : ''}" data-rail="bag"><span>🎒</span><span>가방</span></button>
         <button class="inv-rail-btn ${uiState.sideMode === 'consumables' ? 'active' : ''}" data-rail="consumables"><span>🧪</span><span>소모품</span></button>
+        <button class="inv-rail-btn ${uiState.sideMode === 'pets' ? 'active' : ''}" data-rail="pets"><span>🐾</span><span>펫</span></button>
         <button class="inv-rail-btn ${uiState.sideMode === 'storage' ? 'active' : ''}" data-rail="storage"><span>📦</span><span>창고</span></button>
         <button class="inv-rail-btn ${uiState.sideMode === 'salvage' ? 'active' : ''}" data-rail="salvage"><span>🔥</span><span>분해</span></button>
       </div>
@@ -358,10 +367,76 @@ function buildRightPanelHtml(save, stats, charLv) {
       </div>`;
   }
 
+  // 2.5 PETS TAB (View & Equip/Unequip Owned Pets)
+  if (uiState.sideMode === 'pets') {
+    ensurePetsSave(save);
+    const eq = getEquippedPetBonuses(save);
+    const ownedIds = Object.keys(save.pets || {}).filter((pid) => PET_CATALOG[pid]);
+    ownedIds.sort((a, b) => {
+      const ia = PET_RARITY_ORDER.indexOf(PET_CATALOG[a].rarityId);
+      const ib = PET_RARITY_ORDER.indexOf(PET_CATALOG[b].rarityId);
+      return ib - ia;
+    });
+
+    const eqCardHtml = eq.pet
+      ? `<div class="inv-pet-eq-card">
+           <div class="inv-pet-eq-left">
+             <div class="inv-pet-icon rarity-${eq.pet.rarityId}">${eq.pet.icon}</div>
+             <div class="inv-pet-meta">
+               <h4 class="text-${eq.pet.rarityId}">동행중: ${eq.pet.name} ${eq.dupLv > 0 ? `<span class="inv-pet-dup">+${eq.dupLv}</span>` : ''}</h4>
+               <div class="pet-eff">${formatPetEffectSummary(eq.pet, eq.dupLv)}</div>
+             </div>
+           </div>
+           <button class="mini-pill-btn" id="inv-pet-unequip">해제</button>
+         </div>`
+      : `<div style="background:rgba(15,23,42,0.7);border:1px dashed #475569;border-radius:8px;padding:9px;text-align:center;font-size:11px;color:#94a3b8">
+           동행 중인 펫이 없습니다. 아래 보유 펫에서 <strong>장착</strong>을 눌러보세요!
+         </div>`;
+
+    const listHtml = ownedIds.length === 0
+      ? `<div style="text-align:center;padding:24px 10px;color:#94a3b8;font-size:11.5px;line-height:1.5">
+           보유한 펫이 없습니다.<br/>상점 [🐾 펫 뽑기]에서 루비로 펫을 소환해 보세요!
+         </div>`
+      : ownedIds.map((pid) => {
+          const pet = PET_CATALOG[pid];
+          const dupLv = save.pets[pid]?.dup || 0;
+          const rar = RARITIES[pet.rarityId] || RARITIES.common;
+          const isEq = save.equippedPetId === pid;
+          return `
+            <div class="inv-pet-row rarity-${pet.rarityId} ${isEq ? 'equipped' : ''}">
+              <div class="inv-pet-eq-left">
+                <div class="inv-pet-icon rarity-${pet.rarityId}">${pet.icon}</div>
+                <div class="inv-pet-meta">
+                  <h4>
+                    <span class="text-${pet.rarityId}">[${rar.name}] ${pet.name}</span>
+                    ${dupLv > 0 ? `<span class="inv-pet-dup">+${dupLv}/${MAX_PET_DUP}</span>` : ''}
+                  </h4>
+                  <div class="pet-eff">${formatPetEffectSummary(pet, dupLv)}</div>
+                  <div class="pet-desc">${pet.desc}</div>
+                </div>
+              </div>
+              <button class="inv-pet-btn ${isEq ? 'active' : ''}" data-inv-equip-pet="${pid}">
+                ${isEq ? '동행중 ✔' : '장착'}
+              </button>
+            </div>`;
+        }).join('');
+
+    return `
+      <div class="inv-right-header">
+        <span>🐾 보유 펫 (${ownedIds.length} / ${Object.keys(PET_CATALOG).length}종)</span>
+        <button class="mini-pill-btn" id="inv-goto-pet-shop">🎲 펫 뽑기 ›</button>
+      </div>
+      <div class="inv-right-body">
+        ${eqCardHtml}
+        <div class="inv-pet-list">${listHtml}</div>
+      </div>`;
+  }
+
   // 3. EQUIPMENT BAG / STORAGE / SALVAGE
   const isStorage = uiState.sideMode === 'storage';
   const isSalvage = uiState.sideMode === 'salvage';
   const sourceArr = isStorage ? save.storage : save.bag;
+  const maxCap = isStorage ? (save.storageCapacity || 60) : (save.bagCapacity || 60);
 
   const filtered = sourceArr.filter((it) => {
     const matchRar = uiState.rarityFilter === 'all' || it.rarityId === uiState.rarityFilter;
@@ -369,8 +444,10 @@ function buildRightPanelHtml(save, stats, charLv) {
     return matchRar && matchSlot;
   });
 
-  const minCells = 25;
-  const totalCells = Math.max(minCells, Math.ceil(filtered.length / 5) * 5);
+  // Render exact expanded capacity slots (60 -> 70 -> ... -> 100) when unfiltered so expansion is immediately visible!
+  const isFiltered = uiState.rarityFilter !== 'all' || uiState.slotFilter !== 'all';
+  const targetCells = isFiltered ? Math.max(25, filtered.length) : Math.max(maxCap, filtered.length);
+  const totalCells = Math.ceil(targetCells / 5) * 5;
   let gridHtml = '';
   for (let i = 0; i < totalCells; i++) {
     const item = filtered[i] || null;
@@ -613,6 +690,39 @@ function bindInventoryEvents(save, charLv) {
 
   const backBag = document.getElementById('inv-back-bag');
   if (backBag) backBag.addEventListener('click', () => { uiState.sideMode = 'bag'; renderInventory(); });
+
+  // Pets Tab Events
+  const gotoPetShop = document.getElementById('inv-goto-pet-shop');
+  if (gotoPetShop) {
+    gotoPetShop.addEventListener('click', () => {
+      if (ctx.openShopForPets) ctx.openShopForPets();
+    });
+  }
+
+  const petUnequipBtn = document.getElementById('inv-pet-unequip');
+  if (petUnequipBtn) {
+    petUnequipBtn.addEventListener('click', () => {
+      save.equippedPetId = null;
+      ctx.syncPlayerMaxHp();
+      ctx.persistSave(); ctx.updateHud(); renderInventory();
+      ctx.showToast('🐾 펫 동행이 해제되었습니다.');
+    });
+  }
+
+  root.querySelectorAll('[data-inv-equip-pet]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pid = btn.dataset.invEquipPet;
+      if (save.equippedPetId === pid) {
+        save.equippedPetId = null;
+        ctx.showToast(`🐾 [${PET_CATALOG[pid].name}] 동행 해제`);
+      } else {
+        save.equippedPetId = pid;
+        ctx.showToast(`🐾 [${PET_CATALOG[pid].name}] 장착 완료! 능력치가 즉시 적용됩니다.`);
+      }
+      ctx.syncPlayerMaxHp();
+      ctx.persistSave(); ctx.updateHud(); renderInventory();
+    });
+  });
 
   // Consumables Tab Events
   root.querySelectorAll('.cons-chip').forEach((btn) => {

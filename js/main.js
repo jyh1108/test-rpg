@@ -29,7 +29,7 @@ import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
 import { initForgeUI, openForgeModal } from './forge.js';
 import { initQuestsUI, openQuestModal, ensureQuestsSave, updateQuestHudWidgets } from './quests.js';
-import { initShopUI, openShopModal, ensureShopSave, refreshMerchantDeals, updateShopHudWidget } from './shop.js';
+import { initShopUI, openShopModal, ensureShopSave, syncDailyShop, updateShopHudWidget } from './shop.js';
 import { ensurePetsSave, getEquippedPetBonuses } from './pets.js';
 import {
   CONSUMABLE_ITEMS,
@@ -495,6 +495,10 @@ initInventoryUI({
   openForgeForItem: (itemUid) => {
     closeAllModals();
     openForgeModal(itemUid);
+  },
+  openShopForPets: () => {
+    closeAllModals();
+    openShopModal('pets');
   }
 });
 
@@ -537,7 +541,11 @@ initShopUI({
   persistSave,
   updateHud,
   showToast,
-  closeAllModals
+  closeAllModals,
+  openInventoryForPets: () => {
+    closeAllModals();
+    openInventoryModal('pets');
+  }
 });
 
 // === CHARACTER SELECT & CREATION ===
@@ -693,6 +701,7 @@ function loginCharacter(charObj) {
   ensureQuestsSave(save);
   ensureShopSave(save);
   ensurePetsSave(save);
+  syncDailyShop(save, generateLootItem, true);
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
   state.player.activeBuffs = {};
@@ -824,6 +833,7 @@ function enterTown() {
   document.getElementById('town-dock').classList.remove('hidden');
   document.getElementById('combat-controls').classList.add('hidden');
   document.getElementById('boss-hud').classList.add('hidden');
+  if (syncDailyShop(save, generateLootItem, true)) persistSave();
   document.getElementById('hud-floor-tag').textContent = `TOWN // ${save.unlockedFloor}F`;
   updateHud();
 }
@@ -1161,7 +1171,6 @@ function handleDungeonVictory() {
 
   if (expBoostActive) save.boosters.expBattles = Math.max(0, save.boosters.expBattles - 1);
   if (luckBoostActive) save.boosters.luckBattles = Math.max(0, save.boosters.luckBattles - 1);
-  refreshMerchantDeals(save, generateLootItem, true);
 
   const lvRes = grantExp(totalExp);
   const statsAfter = getPlayerStats();
@@ -1400,7 +1409,6 @@ function handleVictory() {
   const lvRes = grantExp(expGain);
 
   if (f.floor >= save.unlockedFloor && f.floor < 5) save.unlockedFloor = f.floor + 1;
-  refreshMerchantDeals(save, generateLootItem, true);
 
   const statsAfter = getPlayerStats();
   const newlyUnlocked = jobSkillIds.filter(
@@ -2022,8 +2030,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v111Note = {
+    version: 'v1.1.1 (현재 버전)',
+    date: '2026-12-01',
+    items: [
+      '[인벤토리 펫 탭 이동] 인벤토리 상단/좌측에 [🐾 펫] 탭 추가 — 보유 펫 확인 및 장착/해제를 인벤토리에서 통합 관리 (상점은 펫 소환 전담)',
+      '[1일 1회 구매 제한] [오늘의 특가]와 [남는 콜 → 루비 교환]을 하루 1회 한정(매일 00시 자동 초기화)으로 변경',
+      '[가방 슬롯 확장 & 겹침 수정] 확장한 가방/창고 용량(60~100칸)이 그리드에 즉시 반영되도록 수정하고, 모바일에서 가방 칸이 세로로 겹치던 레이아웃 버그 완벽 해결'
+    ]
+  };
   const v11Note = {
-    version: 'v1.1.0 (현재 버전)',
+    version: 'v1.1.0',
     date: '2026-12-01',
     items: [
       '[루비 재화 & 펫 뽑기 신설] 상점에 [🐾 펫 뽑기] 탭 추가 — 루비 10개당 1회 소환 (10회 연속 뽑기 지원, 30회 전설+ 확정 천장 시스템)',
@@ -2073,7 +2090,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
