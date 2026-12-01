@@ -476,18 +476,59 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090f1d);
 scene.fog = new THREE.FogExp2(0x090f1d, 0.022);
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 120);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 240);
 camera.position.set(0, 4.5, 6.5);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 container.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.25));
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
-dirLight.position.set(10, 22, 12);
+scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.2));
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
+dirLight.position.set(16, 28, 16);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 1024;
+dirLight.shadow.mapSize.height = 1024;
+dirLight.shadow.camera.near = 4;
+dirLight.shadow.camera.far = 78;
+dirLight.shadow.camera.left = -24;
+dirLight.shadow.camera.right = 24;
+dirLight.shadow.camera.top = 24;
+dirLight.shadow.camera.bottom = -24;
+dirLight.shadow.bias = -0.0008;
 scene.add(dirLight);
+
+// 360° Free Orbit Camera state for Town Plaza
+const townCam = {
+  yaw: 0,           // 0 = looking North toward Blue Crystal
+  pitch: 0.36,      // vertical elevation angle (rad)
+  distance: 14.5,   // wide scenic distance
+  dragging: false,
+  touchId: null,
+  lastX: 0,
+  lastY: 0,
+  pinchDist: 0
+};
+
+function applyTownCameraFov(isTown) {
+  const isPortrait = window.innerHeight > window.innerWidth;
+  const targetFov = isTown ? (isPortrait ? 74 : 66) : 48;
+  if (camera.fov !== targetFov) {
+    camera.fov = targetFov;
+    camera.updateProjectionMatrix();
+  }
+}
+
+function resetTownCamera() {
+  townCam.yaw = 0;
+  townCam.pitch = 0.36;
+  townCam.distance = window.innerHeight > window.innerWidth ? 15.8 : 13.8;
+}
 
 const arenaGroup = new THREE.Group();
 scene.add(arenaGroup);
@@ -507,6 +548,7 @@ const townWorld = createTownWorld(scene);
 
 function resetMovementInput() {
   joy.active = false;
+  joy.touchId = null;
   joy.dx = 0;
   joy.dz = 0;
   if (joyStick) joyStick.style.transform = 'translate(0px, 0px)';
@@ -523,21 +565,30 @@ function setTownEnvironment(isTown) {
   const uiLayer = document.getElementById('ui-layer');
   const combatCtrl = document.getElementById('combat-controls');
   const qDrawer = document.getElementById('quick-drawer');
+  const camResetBtn = document.getElementById('btn-cam-reset');
+  applyTownCameraFov(isTown);
 
   if (isTown) {
-    scene.background.setHex(0x7fb5e6);
-    scene.fog.color.setHex(0x9bc7ec);
-    scene.fog.density = 0.014;
+    scene.background.setHex(0x88c4f2);
+    scene.fog.color.setHex(0xb8ddf8);
+    scene.fog.density = 0.0072;
+    dirLight.color.setHex(0xfff5dc);
+    dirLight.intensity = 1.6;
     if (uiLayer) uiLayer.classList.add('town-3d-active');
     if (combatCtrl) {
       combatCtrl.classList.remove('hidden');
       combatCtrl.classList.add('town-move-only');
     }
     if (qDrawer) qDrawer.classList.remove('hidden');
+    if (camResetBtn) camResetBtn.classList.remove('hidden');
   } else {
     scene.background.setHex(0x090f1d);
     scene.fog.color.setHex(0x090f1d);
     scene.fog.density = 0.022;
+    dirLight.color.setHex(0xffffff);
+    dirLight.intensity = 1.3;
+    townCam.dragging = false;
+    townCam.touchId = null;
     if (uiLayer) uiLayer.classList.remove('town-3d-active');
     if (combatCtrl) combatCtrl.classList.remove('town-move-only');
     if (qDrawer) {
@@ -546,6 +597,7 @@ function setTownEnvironment(isTown) {
       const arrow = document.getElementById('quick-toggle-arrow');
       if (arrow) arrow.textContent = '<';
     }
+    if (camResetBtn) camResetBtn.classList.add('hidden');
   }
 }
 
@@ -873,6 +925,7 @@ function rebuildPlayerMesh() {
   if (state.player.mesh) scene.remove(state.player.mesh);
   const stats = getPlayerStats();
   state.player.mesh = createHeroMesh(stats.wepType.id, stats.wepGlow, false);
+  state.player.mesh.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = false; } });
   state.player.mesh.position.set(state.player.x, 0, state.player.z);
   scene.add(state.player.mesh);
 }
@@ -953,7 +1006,8 @@ function enterTown() {
   clearCombatEntities();
   resetMovementInput();
   const stats = getPlayerStats();
-  state.player.x = 0; state.player.z = 4.6; state.player.rotY = Math.PI;
+  state.player.x = 0; state.player.z = 5.4; state.player.rotY = Math.PI;
+  resetTownCamera();
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
   state.player.shield = 0; state.player.downed = false; state.player.potionCd = 0;
@@ -1879,7 +1933,7 @@ function updateAllies(dt) {
 }
 
 // --- Input Controls & Potion Quickslots ---
-const joy = { active: false, dx: 0, dz: 0 };
+const joy = { active: false, dx: 0, dz: 0, touchId: null };
 const joyZone = document.getElementById('joystick-zone');
 const joyStick = document.getElementById('joystick-stick');
 const keys = {};
@@ -1910,16 +1964,140 @@ function handleJoyMove(clientX, clientY) {
   joy.dx = ox / maxR; joy.dz = oy / maxR;
 }
 
-joyZone.addEventListener('touchstart', (e) => { e.preventDefault(); joy.active = true; handleJoyMove(e.touches[0].clientX, e.touches[0].clientY); });
-joyZone.addEventListener('touchmove', (e) => { e.preventDefault(); if (joy.active) handleJoyMove(e.touches[0].clientX, e.touches[0].clientY); });
-joyZone.addEventListener('touchend', () => { joy.active = false; joy.dx = 0; joy.dz = 0; joyStick.style.transform = 'translate(0px, 0px)'; });
-joyZone.addEventListener('mousedown', (e) => { e.preventDefault(); joy.active = true; handleJoyMove(e.clientX, e.clientY); });
-window.addEventListener('mousemove', (e) => { if (joy.active) handleJoyMove(e.clientX, e.clientY); });
-window.addEventListener('mouseup', () => {
+joyZone.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  const t = e.changedTouches[0];
+  if (!t) return;
+  joy.active = true;
+  joy.touchId = t.identifier;
+  handleJoyMove(t.clientX, t.clientY);
+}, { passive: false });
+
+joyZone.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
   if (!joy.active) return;
-  joy.active = false; joy.dx = 0; joy.dz = 0;
-  joyStick.style.transform = 'translate(0px, 0px)';
+  const t = Array.from(e.touches).find((tt) => tt.identifier === joy.touchId);
+  if (t) handleJoyMove(t.clientX, t.clientY);
+}, { passive: false });
+
+function endJoyTouch(e) {
+  if (joy.touchId === null) return;
+  const ended = Array.from(e.changedTouches).some((tt) => tt.identifier === joy.touchId);
+  if (ended) {
+    joy.active = false;
+    joy.touchId = null;
+    joy.dx = 0;
+    joy.dz = 0;
+    joyStick.style.transform = 'translate(0px, 0px)';
+  }
+}
+joyZone.addEventListener('touchend', endJoyTouch);
+joyZone.addEventListener('touchcancel', endJoyTouch);
+
+joyZone.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); joy.active = true; handleJoyMove(e.clientX, e.clientY); });
+window.addEventListener('mousemove', (e) => {
+  if (joy.active) handleJoyMove(e.clientX, e.clientY);
+  if (townCam.dragging && state.mode === 'town' && !isAnyModalOpen()) {
+    const dx = e.clientX - townCam.lastX;
+    const dy = e.clientY - townCam.lastY;
+    townCam.lastX = e.clientX;
+    townCam.lastY = e.clientY;
+    townCam.yaw -= dx * 0.0065;
+    townCam.pitch = Math.max(0.16, Math.min(0.88, townCam.pitch + dy * 0.005));
+  }
 });
+window.addEventListener('mouseup', () => {
+  if (joy.active) {
+    joy.active = false; joy.dx = 0; joy.dz = 0;
+    joyStick.style.transform = 'translate(0px, 0px)';
+  }
+  townCam.dragging = false;
+});
+
+// 360° Free Orbit Camera Rotation & Pinch/Wheel Zoom in Town
+const gameCanvas = renderer.domElement;
+
+gameCanvas.addEventListener('mousedown', (e) => {
+  if (state.mode !== 'town' || isAnyModalOpen() || joy.active) return;
+  townCam.dragging = true;
+  townCam.lastX = e.clientX;
+  townCam.lastY = e.clientY;
+});
+
+gameCanvas.addEventListener('wheel', (e) => {
+  if (state.mode !== 'town' || isAnyModalOpen()) return;
+  e.preventDefault();
+  townCam.distance = Math.max(8.5, Math.min(23.5, townCam.distance + e.deltaY * 0.01));
+}, { passive: false });
+
+gameCanvas.addEventListener('touchstart', (e) => {
+  if (state.mode !== 'town' || isAnyModalOpen()) return;
+  const freeTouches = Array.from(e.touches).filter((t) => t.identifier !== joy.touchId);
+  if (freeTouches.length >= 2) {
+    townCam.touchId = null;
+    townCam.pinchDist = Math.hypot(
+      freeTouches[0].clientX - freeTouches[1].clientX,
+      freeTouches[0].clientY - freeTouches[1].clientY
+    );
+    return;
+  }
+  const t = Array.from(e.changedTouches).find((tt) => tt.identifier !== joy.touchId);
+  if (t && townCam.touchId === null) {
+    townCam.touchId = t.identifier;
+    townCam.lastX = t.clientX;
+    townCam.lastY = t.clientY;
+  }
+}, { passive: true });
+
+gameCanvas.addEventListener('touchmove', (e) => {
+  if (state.mode !== 'town' || isAnyModalOpen()) return;
+  const freeTouches = Array.from(e.touches).filter((t) => t.identifier !== joy.touchId);
+  if (freeTouches.length >= 2) {
+    e.preventDefault();
+    const d = Math.hypot(
+      freeTouches[0].clientX - freeTouches[1].clientX,
+      freeTouches[0].clientY - freeTouches[1].clientY
+    );
+    if (townCam.pinchDist > 0) {
+      townCam.distance = Math.max(8.5, Math.min(23.5, townCam.distance - (d - townCam.pinchDist) * 0.035));
+    }
+    townCam.pinchDist = d;
+    return;
+  }
+  if (townCam.touchId !== null) {
+    const t = Array.from(e.touches).find((tt) => tt.identifier === townCam.touchId);
+    if (t) {
+      e.preventDefault();
+      const dx = t.clientX - townCam.lastX;
+      const dy = t.clientY - townCam.lastY;
+      townCam.lastX = t.clientX;
+      townCam.lastY = t.clientY;
+      townCam.yaw -= dx * 0.0072;
+      townCam.pitch = Math.max(0.16, Math.min(0.88, townCam.pitch + dy * 0.0052));
+    }
+  }
+}, { passive: false });
+
+function endCamTouch(e) {
+  if (townCam.touchId !== null) {
+    const ended = Array.from(e.changedTouches).some((tt) => tt.identifier === townCam.touchId);
+    if (ended) townCam.touchId = null;
+  }
+  const freeTouches = Array.from(e.touches).filter((t) => t.identifier !== joy.touchId);
+  if (freeTouches.length < 2) townCam.pinchDist = 0;
+}
+gameCanvas.addEventListener('touchend', endCamTouch);
+gameCanvas.addEventListener('touchcancel', endCamTouch);
+
+const camResetBtnEl = document.getElementById('btn-cam-reset');
+if (camResetBtnEl) {
+  camResetBtnEl.addEventListener('click', () => {
+    resetTownCamera();
+    showToast('🎥 카메라 시야를 정면으로 맞췄습니다.');
+  });
+}
 
 function triggerAttack() { if (state.player.atkCd > 0) return; state.player.atkCd = getPlayerStats().effectiveAtkCd; performAttack(null); }
 
@@ -2288,8 +2466,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v152Note = {
+    version: 'v1.5.2 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[광각 시야 & 360° 자유 회전 카메라] 대기실 시야각(FOV 66°~74°)과 카메라 거리를 대폭 확장하고, 화면 드래그(모바일 멀티터치·PC 마우스) 및 핀치/휠 줌·카메라 기준 이동·[🎥 정면] 초기화 버튼 구현',
+      '[3D 마을 그래픽 대폭 업그레이드] 실시간 그림자(ShadowMap) + ACES 필름 톤매핑, 하늘 돔·흐르는 구름·주변 중세 주택가(360° 배경)·하프팀버 벽돌/기와/나무 텍스처·분수 물결·화덕 불꽃·산책하는 마을 주민·부유 마력 입자 추가'
+    ]
+  };
   const v151Note = {
-    version: 'v1.5.1 (현재 버전)',
+    version: 'v1.5.1',
     date: '2026-12-02',
     items: [
       '[3D 시작의 마을 광장 1단계] 코드 기반 석재 광장 · 중앙 푸른 크리스탈 게이트 · 대장간 · 상점 · 길드 본부 · 퀘스트 게시판 · 결투장/거래소 예정지 구축',
@@ -2413,7 +2599,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -2635,15 +2821,26 @@ function animate(now) {
       if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
     }
 
+    // Optional keyboard camera rotation (Q / E) in town
+    if (!modalOpen) {
+      if (keys['KeyQ']) townCam.yaw += 1.8 * dt;
+      if (keys['KeyE']) townCam.yaw -= 1.8 * dt;
+    }
+
     const len = Math.hypot(mx, mz);
-    const townSpeed = 6.2;
+    const townSpeed = 6.5;
     if (len > 0.05) {
-      mx /= Math.max(1, len);
-      mz /= Math.max(1, len);
-      state.player.x += mx * townSpeed * dt;
-      state.player.z += mz * townSpeed * dt;
+      const ix = mx / Math.max(1, len);
+      const iz = mz / Math.max(1, len);
+      // Move relative to current 360° camera facing direction
+      const cosY = Math.cos(townCam.yaw);
+      const sinY = Math.sin(townCam.yaw);
+      const wx = cosY * ix + sinY * iz;
+      const wz = -sinY * ix + cosY * iz;
+      state.player.x += wx * townSpeed * dt;
+      state.player.z += wz * townSpeed * dt;
       townWorld.clampTownPosition(state.player);
-      state.player.rotY = Math.atan2(mx, mz);
+      state.player.rotY = Math.atan2(wx, wz);
     }
 
     if (state.player.mesh) {
@@ -2658,13 +2855,17 @@ function animate(now) {
 
     townWorld.update(dt, now * 0.001, state.player);
 
+    const horizDist = Math.cos(townCam.pitch) * townCam.distance;
+    const camY = Math.max(2.3, 1.6 + Math.sin(townCam.pitch) * townCam.distance);
     const camTargetPos = new THREE.Vector3(
-      state.player.x * 0.92,
-      5.9,
-      state.player.z + 8.6
+      state.player.x + Math.sin(townCam.yaw) * horizDist,
+      camY,
+      state.player.z + Math.cos(townCam.yaw) * horizDist
     );
-    camera.position.lerp(camTargetPos, 0.1);
-    camera.lookAt(state.player.x * 0.85, 1.55, state.player.z - 3.2);
+    camera.position.lerp(camTargetPos, 0.14);
+    const lookAheadX = state.player.x - Math.sin(townCam.yaw) * 1.4;
+    const lookAheadZ = state.player.z - Math.cos(townCam.yaw) * 1.4;
+    camera.lookAt(lookAheadX, 1.75, lookAheadZ);
   } else if (state.mode === 'combat') {
     const stats = getPlayerStats();
 
@@ -2741,6 +2942,7 @@ function animate(now) {
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
+  applyTownCameraFov(state.mode === 'town');
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
