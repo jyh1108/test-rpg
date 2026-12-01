@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="./consumables.css" />
   <link rel="stylesheet" href="./forge.css" />
   <link rel="stylesheet" href="./quests.css" />
+  <link rel="stylesheet" href="./shop.css" />
   <script type="importmap">
     {
       "imports": {
@@ -109,6 +110,13 @@
 
     <div id="floating-layer"></div>
     <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- Floating Town Shop Button (Right Side, Hidden in Combat) -->
+    <button id="btn-open-shop" class="shop-float-btn" title="상점">
+      <span id="shop-fresh-badge" class="shop-fresh-badge hidden">NEW</span>
+      <span class="shop-float-icon">🏪</span>
+      <span class="shop-float-label">상점</span>
+    </button>
 
     <!-- Town Active Quest Mini-Tracker -->
     <div id="town-quest-bar" class="town-quest-bar hidden"></div>
@@ -219,6 +227,11 @@
     <!-- MODAL: Sequential Quest Window (Rendered by js/quests.js) -->
     <div id="modal-quest" class="modal hidden">
       <div id="quest-root" class="quest-modal-shell"></div>
+    </div>
+
+    <!-- MODAL: Shop Window (Rendered by js/shop.js) -->
+    <div id="modal-shop" class="modal hidden">
+      <div id="shop-root" class="shop-modal-shell"></div>
     </div>
 
     <!-- MODAL: Tower Floor Select -->

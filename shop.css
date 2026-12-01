@@ -1,0 +1,384 @@
+/* === V10 FLOATING TOWN SHOP BUTTON & 4-TAB SHOP UI === */
+.shop-float-btn {
+  pointer-events: auto;
+  position: fixed;
+  right: 12px;
+  bottom: 148px;
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #b45309, #78350f);
+  border: 2px solid #fde047;
+  color: #fef3c7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  z-index: 14;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.45), 0 6px 16px rgba(0, 0, 0, 0.7);
+  transition: transform 0.12s ease;
+}
+
+.shop-float-btn:active {
+  transform: scale(0.93);
+}
+
+.shop-float-btn.hidden {
+  display: none;
+}
+
+.shop-float-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.shop-float-label {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+}
+
+.shop-fresh-badge {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  background: #ef4444;
+  border: 1.5px solid #fef08a;
+  color: #fff;
+  font-size: 8.5px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 7px;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.8);
+}
+
+.shop-fresh-badge.hidden {
+  display: none;
+}
+
+/* Booster HUD Pill */
+.buff-pill.booster {
+  background: rgba(180, 83, 9, 0.85);
+  border-color: #fde047;
+  color: #fef3c7;
+}
+
+/* Shop Modal Shell */
+.shop-modal-shell {
+  width: min(97vw, 560px);
+  max-height: 90vh;
+  background: linear-gradient(180deg, #211936 0%, #120d21 100%);
+  border: 2px solid #d97706;
+  border-radius: 13px;
+  padding: 12px;
+  box-shadow: 0 0 34px rgba(245, 158, 11, 0.32), 0 18px 44px rgba(0, 0, 0, 0.88);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  overflow: hidden;
+}
+
+.sh-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(251, 191, 36, 0.3);
+  flex-shrink: 0;
+}
+
+.sh-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fef3c7;
+  white-space: nowrap;
+}
+
+.sh-curr-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.sh-curr-pill {
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #64748b;
+  border-radius: 12px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.sh-curr-pill strong {
+  color: #fde047;
+}
+
+/* 4 Main Shop Tabs */
+.sh-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.sh-tab-btn {
+  background: #1b142e;
+  border: 1.5px solid #493870;
+  border-radius: 8px;
+  padding: 7px 4px;
+  color: #cbd5e1;
+  font-size: 10.8px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+  white-space: nowrap;
+}
+
+.sh-tab-btn span:first-child {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.sh-tab-btn.active {
+  background: linear-gradient(180deg, #b45309, #78350f);
+  border-color: #fde047;
+  color: #fff;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.38);
+}
+
+/* Scrollable Shop Body */
+.sh-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  flex: 1;
+  min-height: 0;
+  padding-right: 2px;
+}
+
+.sh-sub-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid #3f3166;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.sh-sub-bar strong {
+  color: #fde047;
+}
+
+.sh-chip-row {
+  display: flex;
+  gap: 5px;
+}
+
+.sh-chip {
+  flex: 1;
+  background: #231938;
+  border: 1px solid #523f7d;
+  color: #cbd5e1;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.sh-chip.active {
+  background: linear-gradient(135deg, #0284c7, #6d28d9);
+  border-color: #a78bfa;
+  color: #fff;
+}
+
+/* Shop Item Card */
+.sh-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sh-card {
+  background: #19132b;
+  border: 1.5px solid #493870;
+  border-radius: 9px;
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+
+.sh-card.sold-out {
+  opacity: 0.52;
+  filter: grayscale(0.5);
+}
+
+.sh-card.locked {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.sh-card-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+}
+
+.sh-icon-box {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  background: radial-gradient(circle, #281e42, #0d0917);
+  border: 1.5px solid #634d99;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.sh-disc-tag {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  background: #e11d48;
+  color: #fff;
+  font-size: 8.5px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.sh-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.sh-info h4 {
+  font-size: 12.5px;
+  color: #f8fafc;
+  margin-bottom: 2px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.sh-owned-tag {
+  font-size: 9.5px;
+  color: #7dd3fc;
+  background: rgba(2, 132, 199, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  padding: 0 5px;
+  border-radius: 4px;
+  font-weight: 800;
+}
+
+.sh-info p {
+  font-size: 10.5px;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+
+.sh-price-line {
+  font-size: 10.8px;
+  font-weight: 900;
+  color: #fde047;
+  margin-top: 3px;
+}
+
+.sh-price-line s {
+  color: #64748b;
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.sh-price-line.lack {
+  color: #f87171;
+}
+
+.sh-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sh-buy-btn {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  border: 1px solid #fef08a;
+  color: #111827;
+  font-size: 10.8px;
+  font-weight: 900;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sh-buy-btn.multi {
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  border-color: #7dd3fc;
+  color: #fff;
+  font-size: 10px;
+  padding: 4px 8px;
+}
+
+.sh-buy-btn:disabled {
+  background: #334155;
+  border-color: #475569;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+/* Forge Enhancement Auxiliary Scroll Checkbox */
+.fg-scroll-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: rgba(124, 58, 237, 0.16);
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  border-radius: 7px;
+  padding: 6px 9px;
+  font-size: 11px;
+  color: #e9d5ff;
+  cursor: pointer;
+}
+
+.fg-scroll-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.fg-scroll-row strong {
+  color: #fde047;
+}
