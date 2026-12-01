@@ -29,6 +29,7 @@ import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
 import { initForgeUI, openForgeModal } from './forge.js';
 import { initQuestsUI, openQuestModal, ensureQuestsSave, updateQuestHudWidgets } from './quests.js';
+import { initShopUI, openShopModal, ensureShopSave, refreshMerchantDeals, updateShopHudWidget } from './shop.js';
 import {
   CONSUMABLE_ITEMS,
   STAT_KR_LABELS,
@@ -207,6 +208,12 @@ function createCharacterData(name, jobId) {
     quickSlots: starterCons.quickSlots,
     materials: {},
     claimedQuests: [],
+    bagCapacity: 60,
+    storageCapacity: 60,
+    enhanceScrolls: 0,
+    boosters: { expBattles: 0, luckBattles: 0 },
+    merchantDeals: [],
+    merchantFresh: false,
     weaponSkillLoadout: {}
   };
 }
@@ -249,6 +256,7 @@ function loadAccount() {
           ensureConsumablesSave(c);
           ensureMaterialsSave(c);
           ensureQuestsSave(c);
+          ensureShopSave(c);
           Object.values(c.equipped || {}).forEach(ensureItemLevel);
           (c.bag || []).forEach(ensureItemLevel);
           (c.storage || []).forEach(ensureItemLevel);
@@ -503,6 +511,16 @@ initQuestsUI({
   }
 });
 
+initShopUI({
+  getSave: () => save,
+  getEffectiveItemValues,
+  generateLootItem,
+  persistSave,
+  updateHud,
+  showToast,
+  closeAllModals
+});
+
 // === CHARACTER SELECT & CREATION ===
 function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8) {
   if (state.previewMesh) scene.remove(state.previewMesh);
@@ -654,6 +672,7 @@ function loginCharacter(charObj) {
   ensureConsumablesSave(save);
   ensureMaterialsSave(save);
   ensureQuestsSave(save);
+  ensureShopSave(save);
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
   state.player.activeBuffs = {};
@@ -1032,8 +1051,10 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys') 
     if (!dg) return;
     save.mobKills = (save.mobKills || 0) + 1;
 
+    const luckMult = (save.boosters?.luckBattles || 0) > 0 ? 1.5 : 1.0;
+
     if (mob.isMidBoss) {
-      if (Math.random() < MIDBOSS_DROP_CHANCE) {
+      if (Math.random() < Math.min(0.95, MIDBOSS_DROP_CHANCE * luckMult)) {
         const d1 = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MIDBOSS_DROP_RATES });
         state.dungeonLoot.push(d1);
         save.bag.unshift(d1);
@@ -1061,7 +1082,7 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys') 
     } else {
       state.dungeonExp += dg.mobExp;
       state.dungeonCol += dg.mobCol;
-      if (Math.random() < MOB_DROP_CHANCE) {
+      if (Math.random() < Math.min(0.5, MOB_DROP_CHANCE * luckMult)) {
         const drop = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MOB_DROP_RATES });
         state.dungeonLoot.push(drop);
         save.bag.unshift(drop);
@@ -1097,7 +1118,10 @@ function handleDungeonVictory() {
     jobSkillIds.filter((sid) => checkSkillUnlock(SKILLS[sid], save, statsBefore.totalStats).unlocked)
   );
 
-  const totalExp = state.dungeonExp + dg.clearExp;
+  const expBoostActive = (save.boosters?.expBattles || 0) > 0;
+  const luckBoostActive = (save.boosters?.luckBattles || 0) > 0;
+  const baseExp = state.dungeonExp + dg.clearExp;
+  const totalExp = expBoostActive ? Math.round(baseExp * 1.3) : baseExp;
   const totalCol = state.dungeonCol + dg.clearCol;
   const totalStone = dg.clearStone;
   const lootSnapshot = [...state.dungeonLoot];
@@ -1112,6 +1136,10 @@ function handleDungeonVictory() {
   if (!Array.isArray(save.clearedDungeons)) save.clearedDungeons = [];
   const firstClear = !save.clearedDungeons.includes(dg.id);
   if (firstClear) save.clearedDungeons.push(dg.id);
+
+  if (expBoostActive) save.boosters.expBattles = Math.max(0, save.boosters.expBattles - 1);
+  if (luckBoostActive) save.boosters.luckBattles = Math.max(0, save.boosters.luckBattles - 1);
+  refreshMerchantDeals(save, generateLootItem, true);
 
   const lvRes = grantExp(totalExp);
   const statsAfter = getPlayerStats();
@@ -1339,10 +1367,16 @@ function handleVictory() {
   if (!Array.isArray(save.clearedFloors)) save.clearedFloors = [];
   if (!save.clearedFloors.includes(f.floor)) save.clearedFloors.push(f.floor);
 
-  const expGain = f.rewardExp || 115;
+  const expBoostActive = (save.boosters?.expBattles || 0) > 0;
+  const luckBoostActive = (save.boosters?.luckBattles || 0) > 0;
+  const baseBossExp = f.rewardExp || 115;
+  const expGain = expBoostActive ? Math.round(baseBossExp * 1.3) : baseBossExp;
+  if (expBoostActive) save.boosters.expBattles = Math.max(0, save.boosters.expBattles - 1);
+  if (luckBoostActive) save.boosters.luckBattles = Math.max(0, save.boosters.luckBattles - 1);
   const lvRes = grantExp(expGain);
 
   if (f.floor >= save.unlockedFloor && f.floor < 5) save.unlockedFloor = f.floor + 1;
+  refreshMerchantDeals(save, generateLootItem, true);
 
   const statsAfter = getPlayerStats();
   const newlyUnlocked = jobSkillIds.filter(
@@ -1355,7 +1389,7 @@ function handleVictory() {
     generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: gearSlots[Math.floor(Math.random() * gearSlots.length)] }),
     generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: gearSlots[Math.floor(Math.random() * gearSlots.length)] })
   ];
-  if (Math.random() < 0.25) drops.push(generateLootItem({ floorNum: f.floor, jobId: save.jobId }));
+  if (Math.random() < (luckBoostActive ? 0.375 : 0.25)) drops.push(generateLootItem({ floorNum: f.floor, jobId: save.jobId }));
   drops.forEach((item) => save.bag.unshift(item));
 
   // Floor Boss Exclusive Crafting Material Drop (Guaranteed 2~3)
@@ -1831,9 +1865,14 @@ function updateHud() {
 
   const buffsRow = document.getElementById('active-buffs-row');
   const buffEntries = Object.entries(state.player.activeBuffs || {}).filter(([, b]) => b && b.remaining > 0);
-  buffsRow.innerHTML = buffEntries
-    .map(([k, b]) => `<span class="buff-pill">${b.icon} ${STAT_KR_LABELS[k]}+${b.amount} (${Math.ceil(b.remaining)}s)</span>`)
-    .join('');
+  const boosterPills = [];
+  if ((save.boosters?.expBattles || 0) > 0) boosterPills.push(`<span class="buff-pill booster">✨ EXP+30% (${save.boosters.expBattles}판)</span>`);
+  if ((save.boosters?.luckBattles || 0) > 0) boosterPills.push(`<span class="buff-pill booster">🍀 행운x1.5 (${save.boosters.luckBattles}판)</span>`);
+  buffsRow.innerHTML =
+    boosterPills.join('') +
+    buffEntries
+      .map(([k, b]) => `<span class="buff-pill">${b.icon} ${STAT_KR_LABELS[k]}+${b.amount} (${Math.ceil(b.remaining)}s)</span>`)
+      .join('');
 
   document.getElementById('party-mini-list').innerHTML = state.allies
     .map((a) => `<div class="party-mini-item"><span>${a.name.split('_')[0]}</span><div class="mini-hp-track"><div class="mini-hp-fill" style="width:${Math.max(0, (a.hp / a.maxHp) * 100)}%"></div></div></div>`)
@@ -1895,6 +1934,7 @@ function updateHud() {
   }
 
   updateQuestHudWidgets(save, state.mode === 'town');
+  updateShopHudWidget(save, state.mode === 'town');
 
   updateCdOverlay('cd-dodge', state.player.dodgeCd);
   updateCdOverlay('cd-skill1', state.player.sk1Cd);
@@ -1926,6 +1966,7 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
 });
 
 document.getElementById('town-quest-bar').addEventListener('click', () => openQuestModal());
+document.getElementById('btn-open-shop').addEventListener('click', () => openShopModal());
 
 document.getElementById('btn-open-patch').addEventListener('click', () => {
   renderPatchModal(); document.getElementById('modal-patch').classList.remove('hidden');
@@ -1953,8 +1994,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v10Note = {
+    version: 'v1.0.0 (현재 버전)',
+    date: '2026-12-01',
+    items: [
+      '[아인크라드 상점 신설] 거점 우측 [🏪 상점] 버튼 추가 — 소모품 · 성장/버프 · 오늘의 특가 · 편의/교환 4개 탭 구성',
+      '[성장 부스터 & 강화 주문서] 경험치 부스터(3판 EXP +30%), 행운 부스터(3판 드랍률 1.5배), 대장간 강화 성공률 +10% 보조 주문서 추가',
+      '[떠돌이 상인 특가 & 편의 확장] 전투 클리어마다 갱신되는 할인 특가(재료·주문서·선물상자·장비), 가방/창고 최대 100칸 확장, 하위 제작 재료 5:1 상위 변환 지원'
+    ]
+  };
   const v9Note = {
-    version: 'v0.9.0 (현재 버전)',
+    version: 'v0.9.0',
     date: '2026-12-01',
     items: [
       '[메인 퀘스트 시스템] 하단 패치노트 버튼을 [📋 퀘스트]로 교체 (패치노트는 우측 상단 📜 버튼 유지)',
@@ -1986,7 +2036,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

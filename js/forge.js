@@ -6,10 +6,6 @@ import {
   WEAPON_TYPES
 } from './data.js';
 import {
-  CONSUMABLE_ITEMS,
-  addConsumable
-} from './consumables.js';
-import {
   CRAFT_MATERIALS,
   CRAFT_MATERIAL_ORDER,
   CRAFT_RARITY_RATES,
@@ -31,6 +27,7 @@ const uiState = {
   selectedUid: null,     // Starts null (NO auto-selection)
   showRateModal: false,
   craftedResult: null,   // Newly crafted item for showcase modal
+  useScroll: false,
   lastAnim: null         // 'ok' | 'fail' | null
 };
 
@@ -278,18 +275,30 @@ function buildEnhanceCenterHtml(save, entry) {
     : `<div class="fg-sub-line"><span>✦ 추가 능력치</span><strong>없음</strong></div>`;
 
   const flashCls = uiState.lastAnim === 'ok' ? 'flash-ok' : uiState.lastAnim === 'fail' ? 'flash-fail' : '';
+  const scrollsOwned = save.enhanceScrolls || 0;
+  if (scrollsOwned <= 0 || info.finalRate >= 100) uiState.useScroll = false;
+  const scrollBonus = uiState.useScroll && scrollsOwned > 0 ? 10 : 0;
+  const effectiveRate = Math.min(100, info.finalRate + scrollBonus);
   const lackCol = save.col < info.costCol;
   const lackStone = save.stone < info.costStone;
   const canEnhance = !isMax && !lackCol && !lackStone;
+
+  const scrollRowHtml = info.finalRate < 100
+    ? `<div class="fg-scroll-row">
+         <label><input type="checkbox" id="fg-use-scroll" ${uiState.useScroll ? 'checked' : ''} ${scrollsOwned <= 0 ? 'disabled' : ''} /> 📜 강화 보조 주문서 (+10%)</label>
+         <strong>보유 ${scrollsOwned}장</strong>
+       </div>`
+    : '';
 
   const actionInner = isMax
     ? `<div class="fg-max-msg">★ 최대 강화 레벨(+15)입니다.</div>`
     : `
       <div class="fg-chance-row">
         <span>강화 성공 확률 (+${info.plus} → +${info.plus + 1})</span>
-        <strong>${info.finalRate}% ${info.pity > 0 ? `(천장 +${info.pity}%)` : ''}</strong>
+        <strong>${effectiveRate}% ${info.pity > 0 ? `(천장 +${info.pity}%)` : ''} ${scrollBonus > 0 ? '(주문서 +10%)' : ''}</strong>
       </div>
-      <div class="fg-pity-track"><div class="fg-pity-fill" style="width:${Math.min(100, info.finalRate)}%"></div></div>
+      <div class="fg-pity-track"><div class="fg-pity-fill" style="width:${effectiveRate}%"></div></div>
+      ${scrollRowHtml}
       <div class="fg-cost-row">
         <span class="${lackCol ? 'lack' : ''}">💰 ${info.costCol.toLocaleString()} Col</span>
         <span class="${lackStone ? 'lack' : ''}">💎 강화석 ${info.costStone}개</span>
@@ -377,8 +386,7 @@ function buildCraftCenterHtml(save) {
       </div>`;
   }).join('');
 
-  const potCostCol = 150;
-  const lackPotCol = save.col < potCostCol;
+
 
   return `
     <div class="fg-stage-toprow">
@@ -405,16 +413,7 @@ function buildCraftCenterHtml(save) {
     <div class="fg-craft-grid">
       ${recipeCardsHtml}
 
-      <div class="fg-craft-card" style="border-color:#0f766e">
-        <div class="fg-craft-info">
-          <h4>🧪 ${fl}층 전투 포션 보급 세트</h4>
-          <p>${fl}층 구간에 맞는 체력 포션 3개 + 마나 포션 3개를 콜로 즉시 제작합니다.</p>
-          <div class="fg-craft-cost">
-            <span class="${lackPotCol ? 'lack' : ''}">💰 ${potCostCol} Col</span>
-          </div>
-        </div>
-        <button class="sao-btn fg-craft-btn" style="background:#0d9488" id="fg-craft-pot" ${lackPotCol ? 'disabled' : ''}>제작</button>
-      </div>
+
     </div>`;
 }
 
@@ -603,6 +602,15 @@ function bindForgeEvents(save, selectedEntry) {
     });
   });
 
+  // Enhancement Auxiliary Scroll toggle
+  const scrollChk = document.getElementById('fg-use-scroll');
+  if (scrollChk) {
+    scrollChk.addEventListener('change', (e) => {
+      uiState.useScroll = e.target.checked;
+      renderForge();
+    });
+  }
+
   // Execute Enhancement
   const doBtn = document.getElementById('fg-do-enhance');
   if (doBtn && selectedEntry) {
@@ -616,7 +624,13 @@ function bindForgeEvents(save, selectedEntry) {
       save.col -= info.costCol;
       save.stone -= info.costStone;
 
-      if (Math.random() * 100 < info.finalRate) {
+      let effectiveRate = info.finalRate;
+      if (uiState.useScroll && (save.enhanceScrolls || 0) > 0 && info.finalRate < 100) {
+        save.enhanceScrolls -= 1;
+        effectiveRate = Math.min(100, info.finalRate + 10);
+      }
+
+      if (Math.random() * 100 < effectiveRate) {
         it.plus = info.plus + 1;
         it.pity = 0;
         uiState.lastAnim = 'ok';
@@ -675,18 +689,5 @@ function bindForgeEvents(save, selectedEntry) {
     });
   });
 
-  // Potion Supply Craft
-  const craftPot = document.getElementById('fg-craft-pot');
-  if (craftPot) {
-    craftPot.addEventListener('click', () => {
-      if (save.col < 150) return ctx.showToast('❌ 콜(150)이 부족합니다.');
-      save.col -= 150;
-      const tier = fl >= 4 ? 'epic' : fl >= 2 ? 'rare' : 'common';
-      const hpId = `hp_${tier}`, mpId = `mp_${tier}`;
-      addConsumable(save, hpId, 3);
-      addConsumable(save, mpId, 3);
-      ctx.persistSave(); ctx.updateHud(); renderForge();
-      ctx.showToast(`🧪 ${CONSUMABLE_ITEMS[hpId].name} x3 & ${CONSUMABLE_ITEMS[mpId].name} x3 제작!`);
-    });
-  }
+
 }

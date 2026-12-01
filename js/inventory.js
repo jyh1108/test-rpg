@@ -406,7 +406,7 @@ function buildRightPanelHtml(save, stats, charLv) {
   return `
     <div class="inv-right-header">
       <span>${headerTitle}</span>
-      <span class="inv-cap-count">${sourceArr.length}/60</span>
+      <span class="inv-cap-count">${sourceArr.length}/${isStorage ? (save.storageCapacity || 60) : (save.bagCapacity || 60)}</span>
     </div>
     <div class="inv-right-body">
       <div class="inv-filter-bar">
