@@ -7,12 +7,26 @@ import {
   addMaterial,
   consumeMaterial
 } from './materials.js';
+import {
+  PET_GACHA_COST,
+  PET_PITY_MAX,
+  MAX_PET_DUP,
+  PET_GACHA_RATES,
+  PET_RARITY_ORDER,
+  PET_CATALOG,
+  ensurePetsSave,
+  getEquippedPetBonuses,
+  formatPetEffectSummary,
+  rollPetGacha
+} from './pets.js';
 
 let ctx = null;
 
 const uiState = {
-  tab: 'consumables', // 'consumables' | 'growth' | 'merchant' | 'convenience'
-  consSub: 'hp_mp'    // 'hp_mp' | 'buff'
+  tab: 'consumables', // 'consumables' | 'growth' | 'merchant' | 'pets' | 'convenience'
+  consSub: 'hp_mp',   // 'hp_mp' | 'buff'
+  petResults: null,   // Array of recent gacha pull results
+  showPetRates: false
 };
 
 const MERCHANT_REFRESH_COST = 120;
@@ -214,6 +228,9 @@ export function openShopModal(initialTab = null) {
   if (!ctx) return;
   const save = ctx.getSave();
   ensureShopSave(save);
+  ensurePetsSave(save);
+  uiState.petResults = null;
+  uiState.showPetRates = false;
   if (save.merchantDeals.length === 0) {
     refreshMerchantDeals(save, ctx.generateLootItem, false);
     ctx.persistSave();
@@ -233,17 +250,24 @@ function renderShop() {
   const save = ctx.getSave();
   ensureShopSave(save);
 
+  ensurePetsSave(save);
   let bodyHtml = '';
   if (uiState.tab === 'consumables') bodyHtml = buildConsumablesTab(save);
   else if (uiState.tab === 'growth') bodyHtml = buildGrowthTab(save);
   else if (uiState.tab === 'merchant') bodyHtml = buildMerchantTab(save);
+  else if (uiState.tab === 'pets') bodyHtml = buildPetsTab(save);
   else bodyHtml = buildConvenienceTab(save);
+
+  let overlayHtml = '';
+  if (uiState.petResults) overlayHtml = buildPetResultOverlay(uiState.petResults, save);
+  else if (uiState.showPetRates) overlayHtml = buildPetRatesOverlay();
 
   root.innerHTML = `
     <div class="sh-head">
-      <div class="sh-title">🏪 아인크라드 상점</div>
+      <div class="sh-title">🏪 상점</div>
       <div class="sh-curr-group">
         <span class="sh-curr-pill">COL <strong>${save.col.toLocaleString()}</strong></span>
+        <span class="sh-curr-pill ruby">♦️ <strong>${(save.ruby || 0).toLocaleString()}</strong></span>
         <span class="sh-curr-pill">💎 <strong>${save.stone}</strong></span>
         <button class="inv-close-red" id="sh-close-btn">✕</button>
       </div>
@@ -257,7 +281,10 @@ function renderShop() {
         <span>💎</span><span>성장·버프</span>
       </button>
       <button class="sh-tab-btn ${uiState.tab === 'merchant' ? 'active' : ''}" data-shtab="merchant">
-        <span>🎲</span><span>오늘의 특가</span>
+        <span>🎲</span><span>특가</span>
+      </button>
+      <button class="sh-tab-btn ${uiState.tab === 'pets' ? 'active' : ''}" data-shtab="pets">
+        <span>🐾</span><span>펫 뽑기</span>
       </button>
       <button class="sh-tab-btn ${uiState.tab === 'convenience' ? 'active' : ''}" data-shtab="convenience">
         <span>📦</span><span>편의·교환</span>
@@ -267,6 +294,7 @@ function renderShop() {
     <div class="sh-body">
       ${bodyHtml}
     </div>
+    ${overlayHtml}
   `;
 
   bindShopEvents(save);
@@ -444,6 +472,20 @@ function buildConvenienceTab(save) {
       <span>가방·창고 최대 ${MAX_SLOT_CAPACITY}칸 확장 &amp; 하위 재료 상위 변환</span>
     </div>
     <div class="sh-list">
+      <div class="sh-card" style="border-color:rgba(244,63,94,0.65)">
+        <div class="sh-card-left">
+          <div class="sh-icon-box rarity-unique">♦️</div>
+          <div class="sh-info">
+            <h4><span class="text-unique">루비 10개 교환</span> <span class="sh-owned-tag">보유 ${save.ruby || 0}</span></h4>
+            <p>남는 콜(Col)을 펫 뽑기용 루비 10개(1회 뽑기분)로 교환합니다.</p>
+            <div class="sh-price-line ${save.col < 500 ? 'lack' : ''}">💰 500 Col</div>
+          </div>
+        </div>
+        <div class="sh-actions">
+          <button class="sh-buy-btn" id="sh-buy-ruby" ${save.col < 500 ? 'disabled' : ''}>교환</button>
+        </div>
+      </div>
+
       <div class="sh-card">
         <div class="sh-card-left">
           <div class="sh-icon-box rarity-rare">🎒</div>
@@ -477,6 +519,162 @@ function buildConvenienceTab(save) {
       </div>
 
       ${exchangeHtml}
+    </div>`;
+}
+
+
+function buildPetsTab(save) {
+  const ruby = save.ruby || 0;
+  const pity = save.petPity || 0;
+  const pityPct = Math.min(100, (pity / PET_PITY_MAX) * 100);
+  const eq = getEquippedPetBonuses(save);
+
+  const eqHtml = eq.pet
+    ? `<div class="pet-equipped-strip">
+         <div class="pet-eq-left">
+           <div class="sh-icon-box rarity-${eq.pet.rarityId}">${eq.pet.icon}</div>
+           <div class="pet-eq-info">
+             <h4 class="text-${eq.pet.rarityId}">동행중: ${eq.pet.name} ${eq.dupLv > 0 ? `+${eq.dupLv}` : ''}</h4>
+             <p>${formatPetEffectSummary(eq.pet, eq.dupLv)}</p>
+           </div>
+         </div>
+         <button class="mini-pill-btn" id="pet-unequip-btn">해제</button>
+       </div>`
+    : `<div class="sh-sub-bar"><span>🐾 동행 중인 펫이 없습니다. 아래에서 펫을 뽑아 장착해 보세요!</span></div>`;
+
+  // Sort owned pets by rarity (highest first)
+  const ownedIds = Object.keys(save.pets || {}).filter((pid) => PET_CATALOG[pid]);
+  ownedIds.sort((a, b) => {
+    const ia = PET_RARITY_ORDER.indexOf(PET_CATALOG[a].rarityId);
+    const ib = PET_RARITY_ORDER.indexOf(PET_CATALOG[b].rarityId);
+    return ib - ia;
+  });
+
+  const ownedHtml = ownedIds.length === 0
+    ? `<div class="sh-card" style="justify-content:center;color:#94a3b8;font-size:11.5px;padding:18px">아직 보유한 펫이 없습니다. 루비 10개로 첫 펫을 뽑아보세요!</div>`
+    : ownedIds.map((pid) => {
+        const pet = PET_CATALOG[pid];
+        const dupLv = save.pets[pid]?.dup || 0;
+        const rar = RARITIES[pet.rarityId] || RARITIES.common;
+        const isEq = save.equippedPetId === pid;
+        return `
+          <div class="sh-card rarity-${pet.rarityId}" style="${isEq ? 'background:rgba(15,118,110,0.22)' : ''}">
+            <div class="sh-card-left">
+              <div class="sh-icon-box rarity-${pet.rarityId}">${pet.icon}</div>
+              <div class="sh-info">
+                <h4>
+                  <span class="text-${pet.rarityId}">[${rar.name}] ${pet.name}</span>
+                  ${dupLv > 0 ? `<span class="sh-owned-tag">+${dupLv}/${MAX_PET_DUP}</span>` : ''}
+                </h4>
+                <p style="color:#a7f3d0;font-weight:700">${formatPetEffectSummary(pet, dupLv)}</p>
+                <p>${pet.desc}</p>
+              </div>
+            </div>
+            <div class="sh-actions">
+              <button class="sh-buy-btn ${isEq ? 'multi' : ''}" data-equip-pet="${pid}">
+                ${isEq ? '동행중 ✔' : '장착'}
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+
+  return `
+    <div class="pet-gacha-banner">
+      <div class="pet-banner-top">
+        <div class="pet-banner-title">
+          <h4>🐾 아인크라드 펫 소환</h4>
+          <p>루비 ${PET_GACHA_COST}개로 1회 소환! 중복 획득 시 최대 +${MAX_PET_DUP}까지 능력치 자동 강화</p>
+        </div>
+        <button class="mini-pill-btn" id="pet-open-rates">% 확률표</button>
+      </div>
+
+      <div class="pet-pity-box">
+        <div class="pet-pity-row">
+          <span>🔥 전설+ 확정 천장 게이지</span>
+          <span>${pity} / ${PET_PITY_MAX}회</span>
+        </div>
+        <div class="pet-pity-track"><div class="pet-pity-fill" style="width:${pityPct}%"></div></div>
+      </div>
+
+      <div class="pet-pull-btns">
+        <button class="pet-pull-btn one" id="pet-pull-1" ${ruby < PET_GACHA_COST ? 'disabled' : ''}>
+          <span>🐾 1회 뽑기</span>
+          <small>♦️ ${PET_GACHA_COST} 루비</small>
+        </button>
+        <button class="pet-pull-btn ten" id="pet-pull-10" ${ruby < PET_GACHA_COST * 10 ? 'disabled' : ''}>
+          <span>✨ 10회 연속 뽑기</span>
+          <small>♦️ ${PET_GACHA_COST * 10} 루비</small>
+        </button>
+      </div>
+    </div>
+
+    ${eqHtml}
+
+    <div class="sh-sub-bar">
+      <span>보유 펫 목록 (<strong>${ownedIds.length}</strong> / ${Object.keys(PET_CATALOG).length}종)</span>
+      <span style="font-size:10px;color:#94a3b8">던전·보스 클리어 시 루비 획득</span>
+    </div>
+    <div class="sh-list">${ownedHtml}</div>`;
+}
+
+function buildPetResultOverlay(results, save) {
+  const isSingle = results.length === 1;
+  const tilesHtml = results.map((r) => {
+    const rar = RARITIES[r.pet.rarityId] || RARITIES.common;
+    const badges = [
+      r.wasPity ? '<span class="pet-tag-pill pity">천장!</span>' : '',
+      r.isNew ? '<span class="pet-tag-pill new">NEW</span>' : r.refundRuby > 0 ? `<span class="pet-tag-pill dup">MAX +♦️${r.refundRuby}</span>` : `<span class="pet-tag-pill dup">+${r.dupLv} 돌파</span>`
+    ].join('');
+
+    return `
+      <div class="pet-res-tile rarity-${r.pet.rarityId}">
+        <div class="pet-res-emoji">${r.pet.icon}</div>
+        <div class="pet-res-meta">
+          <h5 class="text-${r.pet.rarityId}">[${rar.name}] ${r.pet.name}${badges}</h5>
+          <p>${formatPetEffectSummary(r.pet, r.dupLv)}</p>
+        </div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="pet-res-overlay" id="pet-res-backdrop">
+      <div class="pet-res-card">
+        <div class="modal-head">
+          <h3>🐾 펫 소환 결과 (${results.length}회)</h3>
+          <button class="close-modal" id="pet-res-close-x">✕</button>
+        </div>
+        <div style="font-size:11px;color:#fecdd3;text-align:center">
+          현재 천장: <strong>${save.petPity || 0} / ${PET_PITY_MAX}</strong> · 남은 루비: <strong>♦️ ${save.ruby || 0}</strong>
+        </div>
+        <div class="pet-res-grid ${isSingle ? 'single' : ''}">${tilesHtml}</div>
+        <button class="sao-btn cyan full" id="pet-res-ok">확인</button>
+      </div>
+    </div>`;
+}
+
+function buildPetRatesOverlay() {
+  const rows = PET_RARITY_ORDER.map((rid) => {
+    const r = RARITIES[rid];
+    return `<tr><td class="text-${rid}" style="font-weight:800">${r.name}</td><td style="font-weight:800">${PET_GACHA_RATES[rid].toFixed(1)}%</td></tr>`;
+  }).join('');
+
+  return `
+    <div class="pet-res-overlay" id="pet-rate-backdrop">
+      <div class="pet-res-card" style="border-color:#fbbf24">
+        <div class="modal-head">
+          <h3>% 펫 소환 확률 및 천장 안내</h3>
+          <button class="close-modal" id="pet-rate-close">✕</button>
+        </div>
+        <p style="font-size:11px;color:#cbd5e1;line-height:1.45">
+          • 1회 소환 비용: <strong>♦️ ${PET_GACHA_COST} 루비</strong><br/>
+          • <strong>${PET_PITY_MAX}회 천장:</strong> ${PET_PITY_MAX}회 도달 시 <span class="text-legendary">전설(85%)</span> 또는 <span class="text-unique">유일한(15%)</span> 펫 확정!<br/>
+          • 동일 펫 중복 획득 시 최대 <strong>+${MAX_PET_DUP} 돌파</strong> (단계당 능력치 +15%, MAX 중복 시 ♦️3 환급)
+        </p>
+        <table class="rate-table">
+          <thead><tr><th>펫 등급</th><th>소환 확률</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
     </div>`;
 }
 
@@ -614,5 +812,79 @@ function bindShopEvents(save) {
       const toM = CRAFT_MATERIALS[toId];
       ctx.showToast(`🔄 변환 완료! ${toM.icon} ${toM.name} +1 획득!`);
     });
+  });
+
+  // Exchange Col -> Ruby
+  const buyRubyBtn = document.getElementById('sh-buy-ruby');
+  if (buyRubyBtn) {
+    buyRubyBtn.addEventListener('click', () => {
+      if (save.col < 500) return ctx.showToast('❌ 콜(500 Col)이 부족합니다.');
+      save.col -= 500;
+      save.ruby = (save.ruby || 0) + 10;
+      ctx.persistSave(); ctx.updateHud(); renderShop();
+      ctx.showToast('♦️ 루비 +10개 교환 완료!');
+    });
+  }
+
+  // Pet Gacha Pulls (1x / 10x)
+  const doPetPull = (count) => {
+    const cost = count * PET_GACHA_COST;
+    if ((save.ruby || 0) < cost) return ctx.showToast(`❌ 루비가 부족합니다! (필요: ♦️ ${cost})`);
+    const res = rollPetGacha(save, count);
+    if (!res) return;
+    // Auto-equip first pet if none equipped yet
+    if (!save.equippedPetId && res.length > 0) {
+      save.equippedPetId = res[0].pet.id;
+      if (ctx.syncPlayerMaxHp) ctx.syncPlayerMaxHp();
+    }
+    uiState.petResults = res;
+    ctx.persistSave();
+    ctx.updateHud();
+    renderShop();
+  };
+
+  const pull1 = document.getElementById('pet-pull-1');
+  if (pull1) pull1.addEventListener('click', () => doPetPull(1));
+  const pull10 = document.getElementById('pet-pull-10');
+  if (pull10) pull10.addEventListener('click', () => doPetPull(10));
+
+  // Pet Equip / Unequip
+  root.querySelectorAll('[data-equip-pet]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pid = btn.dataset.equipPet;
+      if (save.equippedPetId === pid) {
+        save.equippedPetId = null;
+        ctx.showToast(`🐾 [${PET_CATALOG[pid].name}] 동행 해제`);
+      } else {
+        save.equippedPetId = pid;
+        ctx.showToast(`🐾 [${PET_CATALOG[pid].name}] 장착 완료! 능력치가 즉시 반영됩니다.`);
+      }
+      if (ctx.syncPlayerMaxHp) ctx.syncPlayerMaxHp();
+      ctx.persistSave(); ctx.updateHud(); renderShop();
+    });
+  });
+
+  const unequipPetBtn = document.getElementById('pet-unequip-btn');
+  if (unequipPetBtn) {
+    unequipPetBtn.addEventListener('click', () => {
+      save.equippedPetId = null;
+      if (ctx.syncPlayerMaxHp) ctx.syncPlayerMaxHp();
+      ctx.persistSave(); ctx.updateHud(); renderShop();
+      ctx.showToast('🐾 펫 동행이 해제되었습니다.');
+    });
+  }
+
+  // Pet Rates & Result Overlay Close
+  const openPetRates = document.getElementById('pet-open-rates');
+  if (openPetRates) openPetRates.addEventListener('click', () => { uiState.showPetRates = true; renderShop(); });
+
+  const closePetOverlays = () => { uiState.petResults = null; uiState.showPetRates = false; renderShop(); };
+  ['pet-res-backdrop', 'pet-rate-backdrop'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', (e) => { if (e.target === el) closePetOverlays(); });
+  });
+  ['pet-res-close-x', 'pet-res-ok', 'pet-rate-close'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', closePetOverlays);
   });
 }

@@ -30,6 +30,7 @@ import { initSkillsUI, openSkillsModal } from './skills.js';
 import { initForgeUI, openForgeModal } from './forge.js';
 import { initQuestsUI, openQuestModal, ensureQuestsSave, updateQuestHudWidgets } from './quests.js';
 import { initShopUI, openShopModal, ensureShopSave, refreshMerchantDeals, updateShopHudWidget } from './shop.js';
+import { ensurePetsSave, getEquippedPetBonuses } from './pets.js';
 import {
   CONSUMABLE_ITEMS,
   STAT_KR_LABELS,
@@ -214,6 +215,10 @@ function createCharacterData(name, jobId) {
     boosters: { expBattles: 0, luckBattles: 0 },
     merchantDeals: [],
     merchantFresh: false,
+    ruby: 100,
+    pets: {},
+    equippedPetId: null,
+    petPity: 0,
     weaponSkillLoadout: {}
   };
 }
@@ -257,6 +262,7 @@ function loadAccount() {
           ensureMaterialsSave(c);
           ensureQuestsSave(c);
           ensureShopSave(c);
+          ensurePetsSave(c);
           Object.values(c.equipped || {}).forEach(ensureItemLevel);
           (c.bag || []).forEach(ensureItemLevel);
           (c.storage || []).forEach(ensureItemLevel);
@@ -360,10 +366,22 @@ function getPlayerStats() {
     });
   });
 
+  // Apply Equipped Pet Passive Bonuses
+  const petB = getEquippedPetBonuses(save);
+  addStatObj(petB.stats);
+  setPatkPct += petB.patkPct || 0;
+  setMatkPct += petB.matkPct || 0;
+  setHpFlat += petB.hpFlat || 0;
+  setDefFlat += petB.defFlat || 0;
+  setAspdPct += petB.aspdPct || 0;
+  setMspdPct += petB.mspdPct || 0;
+  setCdrPct += petB.cdrPct || 0;
+  setCritFlat += petB.critFlat || 0;
+
   const patk = Math.round(rawPatk * (1 + totalStats.str * 0.01 + setPatkPct));
   const matk = Math.round(rawMatk * (1 + totalStats.wil * 0.01 + setMatkPct));
   const maxHp = Math.round(450 + gearHp + totalStats.str * 1 + totalStats.vit * 2 + setHpFlat);
-  const maxMp = Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 2 + totalStats.res * 2);
+  const maxMp = Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 2 + totalStats.res * 2 + (petB.mpFlat || 0));
   const mpRegen = 5.5 + totalStats.res * 0.15 + totalStats.wil * 0.08;
   const def = Math.round(gearDef + setDefFlat);
 
@@ -515,6 +533,7 @@ initShopUI({
   getSave: () => save,
   getEffectiveItemValues,
   generateLootItem,
+  syncPlayerMaxHp,
   persistSave,
   updateHud,
   showToast,
@@ -673,6 +692,7 @@ function loginCharacter(charObj) {
   ensureMaterialsSave(save);
   ensureQuestsSave(save);
   ensureShopSave(save);
+  ensurePetsSave(save);
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
   state.player.activeBuffs = {};
@@ -1131,8 +1151,10 @@ function handleDungeonVictory() {
   clearCombatEntities();
   state.mode = 'town';
 
+  const totalRuby = 2 + dg.floor;
   save.col += totalCol;
   save.stone += totalStone;
+  save.ruby = (save.ruby || 0) + totalRuby;
   if (!Array.isArray(save.clearedDungeons)) save.clearedDungeons = [];
   const firstClear = !save.clearedDungeons.includes(dg.id);
   if (firstClear) save.clearedDungeons.push(dg.id);
@@ -1167,7 +1189,7 @@ function handleDungeonVictory() {
   document.getElementById('result-title').textContent = `DUNGEON ${dg.id} CLEAR!`;
   document.getElementById('result-desc').textContent = `${dg.name} 정복 완료!`;
   document.getElementById('result-rewards').innerHTML = `
-    <div>💰 콜(Col): <strong>+${totalCol}</strong> | 💎 강화석: <strong>+${totalStone}</strong> | ✨ EXP: <strong>+${totalExp}</strong></div>
+    <div>💰 콜: <strong>+${totalCol}</strong> | 💎 강화석: <strong>+${totalStone}</strong> | ♦️ 루비: <strong>+${totalRuby}</strong> | ✨ EXP: <strong>+${totalExp}</strong></div>
     ${matHtml}
     ${consHtml}
     ${bossUnlockHtml}
@@ -1361,8 +1383,10 @@ function handleVictory() {
   clearCombatEntities();
   state.mode = 'town';
 
+  const rewardRuby = 5 + f.floor * 2;
   save.col += f.rewardCol;
   save.stone += f.rewardStone;
+  save.ruby = (save.ruby || 0) + rewardRuby;
   save.bossKills = (save.bossKills || 0) + 1;
   if (!Array.isArray(save.clearedFloors)) save.clearedFloors = [];
   if (!save.clearedFloors.includes(f.floor)) save.clearedFloors.push(f.floor);
@@ -1423,7 +1447,7 @@ function handleVictory() {
   document.getElementById('result-title').textContent = `FLOOR 0${f.floor} CLEAR!`;
   document.getElementById('result-desc').textContent = `${f.name} 토벌 완료! (다음 ${Math.min(5, f.floor + 1)}-1 던전 개방)`;
   document.getElementById('result-rewards').innerHTML = `
-    <div>💰 콜(Col): <strong>+${f.rewardCol}</strong> | 💎 강화석: <strong>+${f.rewardStone}</strong> | ✨ EXP: <strong>+${expGain}</strong></div>
+    <div>💰 콜: <strong>+${f.rewardCol}</strong> | 💎 강화석: <strong>+${f.rewardStone}</strong> | ♦️ 루비: <strong>+${rewardRuby}</strong> | ✨ EXP: <strong>+${expGain}</strong></div>
     ${matHtml}
     ${consHtml}
     ${lvUpHtml}
@@ -1847,6 +1871,8 @@ function updateHud() {
   document.getElementById('hud-cdr').textContent = `${Math.round(stats.cdr * 100)}%`;
   document.getElementById('hud-col').textContent = save.col.toLocaleString();
   document.getElementById('hud-stone').textContent = save.stone;
+  const rubyEl = document.getElementById('hud-ruby');
+  if (rubyEl) rubyEl.textContent = (save.ruby || 0).toLocaleString();
 
   const hpPct = Math.max(0, (state.player.hp / state.player.maxHp) * 100);
   const shPct = Math.min(100, (state.player.shield / state.player.maxHp) * 100);
@@ -1866,6 +1892,8 @@ function updateHud() {
   const buffsRow = document.getElementById('active-buffs-row');
   const buffEntries = Object.entries(state.player.activeBuffs || {}).filter(([, b]) => b && b.remaining > 0);
   const boosterPills = [];
+  const eqPet = getEquippedPetBonuses(save);
+  if (eqPet.pet) boosterPills.push(`<span class="buff-pill pet-pill">${eqPet.pet.icon} ${eqPet.pet.name}${eqPet.dupLv > 0 ? `+${eqPet.dupLv}` : ''}</span>`);
   if ((save.boosters?.expBattles || 0) > 0) boosterPills.push(`<span class="buff-pill booster">✨ EXP+30% (${save.boosters.expBattles}판)</span>`);
   if ((save.boosters?.luckBattles || 0) > 0) boosterPills.push(`<span class="buff-pill booster">🍀 행운x1.5 (${save.boosters.luckBattles}판)</span>`);
   buffsRow.innerHTML =
@@ -1994,8 +2022,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v11Note = {
+    version: 'v1.1.0 (현재 버전)',
+    date: '2026-12-01',
+    items: [
+      '[루비 재화 & 펫 뽑기 신설] 상점에 [🐾 펫 뽑기] 탭 추가 — 루비 10개당 1회 소환 (10회 연속 뽑기 지원, 30회 전설+ 확정 천장 시스템)',
+      '[등급별 펫 15종 & 장착 버프] 일반~유일한 5등급 펫 15종 구현 — 장착 시 능력치 실시간 상승, 중복 획득 시 최대 +5 돌파(+15%/단계)',
+      '[루비 수급처] 접속 시 체험용 100루비 지급, 던전·층 보스 클리어 보상 루비 추가 및 상점 [편의·교환] 콜→루비 교환 지원'
+    ]
+  };
   const v10Note = {
-    version: 'v1.0.0 (현재 버전)',
+    version: 'v1.0.0',
     date: '2026-12-01',
     items: [
       '[아인크라드 상점 신설] 거점 우측 [🏪 상점] 버튼 추가 — 소모품 · 성장/버프 · 오늘의 특가 · 편의/교환 4개 탭 구성',
@@ -2036,7 +2073,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
