@@ -563,14 +563,12 @@ function initTownStationLabels() {
     tag.dataset.theme = st.theme || 'shop';
     tag.style.display = 'none';
 
-    const promptWord = st.comingSoon ? '터치해 확인' : '키를 눌러 대화';
     tag.innerHTML = `
       <div class="town-npc-emblem">
         <span>${st.icon}</span>
         <span class="town-npc-dot hidden" data-tag-dot="${st.id}">!</span>
       </div>
       <div class="town-npc-name">${st.label}</div>
-      <div class="town-npc-prompt"><span class="town-npc-key">E</span><span>${promptWord}</span></div>
     `;
 
     tag.addEventListener('click', (e) => {
@@ -2349,7 +2347,7 @@ function showToast(msg) {
 function updateHud() {
   if (!save) return;
   const stats = getPlayerStats();
-  document.getElementById('hud-class-badge').textContent = `Lv.${save.level || 1} ${stats.job.name}`;
+  document.getElementById('hud-class-badge').textContent = `Lv.${save.level || 1}`;
   document.getElementById('hud-player-name').textContent = save.name;
   const dmgBadge = document.getElementById('hud-dmg-badge');
   dmgBadge.textContent = stats.wepType.dmgType === 'mag' ? '마공' : '물공';
@@ -2611,8 +2609,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v154Note = {
+    version: 'v1.5.4 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[좌측 상단 HUD 슬림화] 정보칸을 Lv · 체력(HP) · 마나(MP)만 남기도록 축소해 모바일 시야 확보',
+      '[상호작용 UI 정리] 3D 이름표 아래 [E 키를 눌러 대화] 및 버튼의 [E / 터치] 표기를 제거하고, 근접 상호작용 버튼과 NPC 아이콘 크기를 아담하게 축소'
+    ]
+  };
   const v153Note = {
-    version: 'v1.5.3 (현재 버전)',
+    version: 'v1.5.3',
     date: '2026-12-02',
     items: [
       '[3D 마을 광장 2단계 — NPC 이름표 & 근접 상호작용] 대장장이·상점·층 공략 게이트·길드 관리인·퀘스트 게시판·결투장/거래소(준비중) 머리 위에 3D 좌표 연동 아이콘 이름표와 알림 점 표시',
@@ -2753,7 +2759,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
