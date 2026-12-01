@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import {
   JOB_CLASSES,
   STAT_POINTS_PER_LEVEL,
+  SKILL_POINTS_PER_LEVEL,
   getExpRequired,
+  getScaledSkill,
+  checkSkillUnlock,
   RARITIES,
   RARITY_ORDER,
   DROP_RATES_BY_TIER,
@@ -154,9 +157,14 @@ function createCharacterData(name, jobId) {
   return {
     id: uid('char'),
     name: name.trim() || `${job.name}_${Math.floor(10 + Math.random() * 89)}`,
-    jobId, level: 1, exp: 0, unlockedFloor: 1, col: 600, stone: 8, aiSquad: true,
+    jobId, level: 1, exp: 0, unlockedFloor: 1,
+    clearedFloors: [],
+    bossKills: 0,
+    col: 600, stone: 8, aiSquad: true,
     statPoints: STAT_POINTS_PER_LEVEL,
+    skillPoints: SKILL_POINTS_PER_LEVEL,
     allocStats: { str: 0, vit: 0, agi: 0, dex: 0, res: 0, wil: 0 },
+    skillLevels: {},
     equipped: {
       weapon: starterWeapon, head: null, chest: starterChest, legs: starterLegs,
       boots: null, cloak: null, necklace: null, accessory: null
@@ -188,6 +196,16 @@ function loadAccount() {
             c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0, wil: 0 };
             c.statPoints = c.level * STAT_POINTS_PER_LEVEL;
           }
+          // Migrate skillPoints, skillLevels, clearedFloors, bossKills cleanly
+          if (c.skillPoints === undefined) {
+            c.skillPoints = Math.max(1, c.level || 1) * SKILL_POINTS_PER_LEVEL;
+          }
+          if (!c.skillLevels) c.skillLevels = {};
+          if (!Array.isArray(c.clearedFloors)) {
+            c.clearedFloors = [];
+            for (let fl = 1; fl < (c.unlockedFloor || 1); fl++) c.clearedFloors.push(fl);
+          }
+          if (c.bossKills === undefined) c.bossKills = c.clearedFloors.length;
           Object.values(c.equipped || {}).forEach(ensureItemLevel);
           (c.bag || []).forEach(ensureItemLevel);
           (c.storage || []).forEach(ensureItemLevel);
@@ -202,6 +220,7 @@ function loadAccount() {
 function persistAccount() { try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {} }
 function persistSave() { persistAccount(); }
 
+// Grant EXP & Level Up (+3 Trait Points & +1 Skill Point per Level)
 function grantExp(amount) {
   save.exp = (save.exp || 0) + amount;
   const startLv = save.level || 1;
@@ -210,13 +229,21 @@ function grantExp(amount) {
     save.exp -= getExpRequired(save.level);
     save.level += 1;
     save.statPoints += STAT_POINTS_PER_LEVEL;
+    save.skillPoints = (save.skillPoints || 0) + SKILL_POINTS_PER_LEVEL;
     gainedLevels += 1;
   }
-  return { startLv, endLv: save.level, gainedLevels, gainedPts: gainedLevels * STAT_POINTS_PER_LEVEL };
+  return {
+    startLv,
+    endLv: save.level,
+    gainedLevels,
+    gainedPts: gainedLevels * STAT_POINTS_PER_LEVEL,
+    gainedSp: gainedLevels * SKILL_POINTS_PER_LEVEL
+  };
 }
 
+// Returns the 2 Scaled Active Skills for the Equipped Weapon
 function getEquippedWeaponSkills() {
-  if (!save) return [SKILLS.shield_bash, SKILLS.guardian_sanctuary];
+  if (!save) return [getScaledSkill(SKILLS.shield_bash, 1), getScaledSkill(SKILLS.guardian_sanctuary, 1)];
   const eqWep = save.equipped.weapon;
   const wTypeId = eqWep ? eqWep.weaponTypeId : 'sword_shield';
   const wt = WEAPON_TYPES[wTypeId] || WEAPON_TYPES.sword_shield;
@@ -225,7 +252,7 @@ function getEquippedWeaponSkills() {
     saved && saved.length === 2 && SKILLS[saved[0]] && SKILLS[saved[1]]
       ? saved
       : [wt.skillPool[0], wt.skillPool[1]];
-  return [SKILLS[ids[0]], SKILLS[ids[1]]];
+  return ids.map((sid) => getScaledSkill(SKILLS[sid], (save.skillLevels && save.skillLevels[sid]) || 1));
 }
 
 function getActiveSetSummary() {
@@ -511,12 +538,12 @@ function renderCreateClassUI() {
   const job = JOB_CLASSES[state.createJobId];
   const wepNames = job.allowedWeapons.map((wid) => WEAPON_TYPES[wid].name).join(' · ');
   const starterWt = WEAPON_TYPES[job.starterWeapon];
-  const starterSkills = starterWt.skillPool.map((sid) => SKILLS[sid].name).join(' / ');
+  const starterSkills = starterWt.skillPool.slice(0, 2).map((sid) => SKILLS[sid].name).join(' / ');
 
   document.getElementById('create-class-detail').innerHTML = `
     <h4>${job.icon} ${job.name} <span class="dmg-type-badge ${job.dmgType}" style="margin-left:4px">${job.dmgLabel} 특화</span></h4>
     <div class="create-detail-meta">${job.desc}</div>
-    <div class="create-detail-stats">기본 능력치: ${formatStatBadges(job.baseStats)} (시작 Lv.1 · 특성 3pt)</div>
+    <div class="create-detail-stats">기본 능력치: ${formatStatBadges(job.baseStats)} (시작 Lv.1 · 특성 3pt · 스킬 1 SP)</div>
     <div class="create-detail-weps">전용 무기군: ${wepNames} (시작 스킬: ${starterSkills})</div>
   `;
   setPreviewMesh(job.starterWeapon, job.dmgType === 'mag' ? 0xc084fc : 0x38bdf8);
@@ -760,14 +787,14 @@ function performAttack(skillObj = null) {
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
 
   state.player.swingTimer = 0.2;
-  if (skillObj?.healParty) { grantPartyHeal(skillObj.healParty); showToast(`💚 ${skillObj.name}! 파티 회복!`); }
-  if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); showToast(`💠 ${skillObj.name}! 보호막 전개!`); }
+  if (skillObj?.healParty) { grantPartyHeal(skillObj.healParty); showToast(`💚 ${skillObj.name} (Lv.${skillObj.level})! 파티 회복!`); }
+  if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); showToast(`💠 ${skillObj.name} (Lv.${skillObj.level})! 보호막 전개!`); }
   if (skillObj?.blinkToBoss) {
     state.player.x = state.boss.x - Math.sin(state.boss.rotY) * 2.1;
     state.player.z = state.boss.z - Math.cos(state.boss.rotY) * 2.1;
     clampArenaPos(state.player);
     state.player.invulnTimer = 0.4;
-    showToast('👤 그림자 습격!');
+    showToast(`👤 ${skillObj.name}! 후방 급습!`);
   }
 
   let targetEntity = state.boss, isTotemTarget = false;
@@ -858,15 +885,34 @@ function damagePlayer(rawDmg) {
 
 function handleVictory() {
   const f = state.boss.data;
+  const statsBefore = getPlayerStats();
+  const job = JOB_CLASSES[save.jobId] || JOB_CLASSES.warrior;
+
+  // Snapshot unlocked job skills before rewards to announce newly unlocked skills!
+  const jobSkillIds = job.allowedWeapons.flatMap((wid) => WEAPON_TYPES[wid].skillPool);
+  const unlockedBefore = new Set(
+    jobSkillIds.filter((sid) => checkSkillUnlock(SKILLS[sid], save, statsBefore.totalStats).unlocked)
+  );
+
   clearCombatEntities();
   state.mode = 'town';
 
   save.col += f.rewardCol;
   save.stone += f.rewardStone;
+  save.bossKills = (save.bossKills || 0) + 1;
+  if (!Array.isArray(save.clearedFloors)) save.clearedFloors = [];
+  if (!save.clearedFloors.includes(f.floor)) save.clearedFloors.push(f.floor);
+
   const expGain = f.rewardExp || 115;
   const lvRes = grantExp(expGain);
 
   if (f.floor >= save.unlockedFloor && f.floor < 5) save.unlockedFloor = f.floor + 1;
+
+  // Check newly unlocked skills
+  const statsAfter = getPlayerStats();
+  const newlyUnlocked = jobSkillIds.filter(
+    (sid) => !unlockedBefore.has(sid) && checkSkillUnlock(SKILLS[sid], save, statsAfter.totalStats).unlocked
+  );
 
   const gearSlots = ['head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
   const drops = [
@@ -880,14 +926,19 @@ function handleVictory() {
   persistSave();
 
   const lvUpHtml = lvRes.gainedLevels > 0
-    ? `<div style="margin-top:4px;color:#fde047;font-weight:900">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 포인트 +${lvRes.gainedPts}pt 획득!)</div>`
+    ? `<div style="margin-top:4px;color:#fde047;font-weight:900">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · 스킬 +${lvRes.gainedSp} SP!)</div>`
     : `<div style="margin-top:4px;color:#7dd3fc">현재 Lv.${save.level} (EXP ${save.exp} / ${getExpRequired(save.level)})</div>`;
+
+  const unlockHtml = newlyUnlocked.length > 0
+    ? `<div style="margin-top:5px;color:#c084fc;font-weight:900">⚡ 신규 스킬 해금: ${newlyUnlocked.map((sid) => SKILLS[sid].name).join(', ')}!</div>`
+    : '';
 
   document.getElementById('result-title').textContent = `FLOOR 0${f.floor} CLEAR!`;
   document.getElementById('result-desc').textContent = `${f.name} 토벌 완료! (Lv.${f.minLv}~${f.maxLv} 장비 드랍)`;
   document.getElementById('result-rewards').innerHTML = `
     <div>💰 콜(Col): <strong>+${f.rewardCol}</strong> | 💎 강화석: <strong>+${f.rewardStone}</strong> | ✨ EXP: <strong>+${expGain}</strong></div>
     ${lvUpHtml}
+    ${unlockHtml}
   `;
   document.getElementById('result-loot-list').innerHTML = drops
     .map((item) => {
@@ -905,8 +956,8 @@ function handleVictory() {
 function handleDefeat() {
   clearCombatEntities(); state.mode = 'town';
   document.getElementById('result-title').textContent = 'PARTY WIPED';
-  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 레벨을 올리고 장비를 강화해 재도전하세요.';
-  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 하위 층 보스를 처치해 레벨업(+3 특성 포인트)과 고등급 장비를 확보하세요!</div>';
+  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 레벨을 올리고 스킬과 장비를 강화해 재도전하세요.';
+  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 레벨업으로 얻은 특성(+3)과 스킬 포인트(+1 SP)를 투자해 보세요!</div>';
   document.getElementById('result-loot-list').innerHTML = '';
   document.getElementById('modal-result').classList.remove('hidden');
 }
