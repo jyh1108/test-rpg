@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./elements.css" />
   <link rel="stylesheet" href="./cloud.css" />
   <link rel="stylesheet" href="./guild.css" />
+  <link rel="stylesheet" href="./town.css" />
   <script type="importmap">
     {
       "imports": {
@@ -117,7 +118,42 @@
       <div id="boss-mechanic-banner" class="mechanic-banner hidden">⚠️ 보스 기믹 경고</div>
     </div>
 
+    <div id="town-labels-layer"></div>
     <div id="floating-layer"></div>
+
+    <!-- Top-Right Collapsible < / > Quick Menu Drawer (Visible in Town) -->
+    <div id="quick-drawer" class="quick-drawer hidden">
+      <button id="btn-quick-toggle" class="quick-toggle-btn" title="퀵메뉴 열기/접기">
+        <span id="quick-toggle-arrow">&lt;</span>
+        <span id="quick-drawer-alert" class="quick-alert-dot hidden">!</span>
+      </button>
+      <div id="quick-drawer-tray" class="quick-drawer-tray">
+        <button class="qd-btn primary" data-qaction="tower">
+          <span class="qd-icon">⚔️</span><span class="qd-lbl">층 공략</span>
+        </button>
+        <button class="qd-btn" data-qaction="inventory">
+          <span class="qd-icon">🎒</span><span class="qd-lbl">인벤토리</span>
+        </button>
+        <button class="qd-btn" data-qaction="skills">
+          <span class="qd-icon">⚡</span><span class="qd-lbl">스킬</span>
+        </button>
+        <button class="qd-btn" data-qaction="forge">
+          <span class="qd-icon">🔨</span><span class="qd-lbl">대장간</span>
+        </button>
+        <button class="qd-btn shop" data-qaction="shop">
+          <span class="qd-icon">🏪</span><span class="qd-lbl">상점</span>
+          <span id="qd-badge-shop" class="qd-mini-dot hidden"></span>
+        </button>
+        <button class="qd-btn guild" data-qaction="guild">
+          <span class="qd-icon">🏰</span><span class="qd-lbl">길드</span>
+          <span id="qd-badge-guild" class="qd-mini-dot hidden"></span>
+        </button>
+        <button class="qd-btn" data-qaction="quest">
+          <span class="qd-icon">📋</span><span class="qd-lbl">퀘스트</span>
+          <span id="qd-badge-quest" class="qd-mini-dot hidden"></span>
+        </button>
+      </div>
+    </div>
     <div id="toast-banner" class="toast-banner hidden"></div>
 
     <!-- Floating Town Guild Button (Right Side above Shop, Hidden in Combat) -->
