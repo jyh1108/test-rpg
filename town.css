@@ -224,268 +224,34 @@
   touch-action: none;
 }
 
-/* === V15.3 3D FLOATING NPC LABELS & PROXIMITY INTERACTION UI === */
-.town-npc-tag {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  pointer-events: none;
-  user-select: none;
-  will-change: transform, opacity;
-  transform-origin: center bottom;
-}
-
-.town-npc-tag.active {
-  pointer-events: auto;
-  cursor: pointer;
-  z-index: 16;
-}
-
-.town-npc-emblem {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #f59e0b, #b45309);
-  border: 2px solid #fef08a;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 17px;
-  line-height: 1;
-  box-shadow: 0 0 12px rgba(251, 191, 36, 0.65), 0 4px 10px rgba(0, 0, 0, 0.6);
-  position: relative;
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
-}
-
-.town-npc-tag[data-theme="tower"] .town-npc-emblem {
-  background: radial-gradient(circle at 35% 30%, #38bdf8, #0369a1);
-  border-color: #bae6fd;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.8), 0 4px 10px rgba(0, 0, 0, 0.6);
-}
-
-.town-npc-tag[data-theme="forge"] .town-npc-emblem {
-  background: radial-gradient(circle at 35% 30%, #fb923c, #c2410c);
-  border-color: #fed7aa;
-  box-shadow: 0 0 13px rgba(249, 115, 22, 0.78), 0 4px 10px rgba(0, 0, 0, 0.6);
-}
-
-.town-npc-tag[data-theme="guild"] .town-npc-emblem {
-  background: radial-gradient(circle at 35% 30%, #818cf8, #3730a3);
-  border-color: #c7d2fe;
-  box-shadow: 0 0 13px rgba(129, 140, 248, 0.75), 0 4px 10px rgba(0, 0, 0, 0.6);
-}
-
-.town-npc-tag[data-theme="quest"] .town-npc-emblem {
-  background: radial-gradient(circle at 35% 30%, #34d399, #047857);
-  border-color: #a7f3d0;
-  box-shadow: 0 0 13px rgba(16, 185, 129, 0.75), 0 4px 10px rgba(0, 0, 0, 0.6);
-}
-
-.town-npc-tag[data-theme="soon"] .town-npc-emblem {
-  background: radial-gradient(circle at 35% 30%, #64748b, #334155);
-  border-color: #cbd5e1;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
-}
-
-.town-npc-tag.active .town-npc-emblem {
-  transform: scale(1.16);
-}
-
-.town-npc-dot {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ef4444;
-  border: 1.5px solid #fef08a;
-  color: #fff;
-  font-size: 9px;
-  font-weight: 900;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 6px rgba(239, 68, 68, 0.9);
-}
-
-.town-npc-dot.hidden {
-  display: none;
-}
-
-.town-npc-name {
-  background: rgba(15, 23, 42, 0.84);
-  border: 1.5px solid rgba(226, 232, 240, 0.42);
-  color: #f8fafc;
-  font-size: 11px;
-  font-weight: 900;
-  padding: 2px 9px;
-  border-radius: 7px;
-  white-space: nowrap;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
-}
-
-.town-npc-tag.active .town-npc-name {
-  border-color: #fde047;
-  background: rgba(15, 23, 42, 0.95);
-  color: #fef9c3;
-}
-
-.town-npc-prompt {
-  display: none;
-  align-items: center;
-  gap: 5px;
-  background: rgba(15, 23, 42, 0.94);
-  border: 1.5px solid #38bdf8;
-  color: #e0f2fe;
-  font-size: 10px;
-  font-weight: 800;
-  padding: 3px 8px;
-  border-radius: 7px;
-  white-space: nowrap;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.45), 0 4px 12px rgba(0, 0, 0, 0.7);
-  animation: tiPulse 1.4s ease-in-out infinite;
-}
-
-.town-npc-tag.active .town-npc-prompt {
-  display: inline-flex;
-}
-
-.town-npc-key {
-  background: #f8fafc;
-  color: #0f172a;
-  font-size: 9.5px;
-  font-weight: 900;
-  padding: 0 5px;
-  border-radius: 4px;
-  line-height: 15px;
-}
-
-@keyframes tiPulse {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
-}
-
-/* Bottom-Right Proximity Interaction Action Button */
-.town-interact-btn {
+/* Compact Camera Reset Button below < / > Drawer */
+.cam-reset-btn {
   pointer-events: auto;
   position: fixed;
-  right: 14px;
-  bottom: 76px;
-  z-index: 23;
+  top: 110px;
+  right: 10px;
+  z-index: 20;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1.5px solid rgba(125, 211, 252, 0.6);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 800;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 14px 9px 10px;
-  border-radius: 15px;
-  background: linear-gradient(150deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.94));
-  border: 2px solid #fbbf24;
-  color: #f8fafc;
+  gap: 4px;
   cursor: pointer;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 0 22px rgba(251, 191, 36, 0.45), 0 8px 22px rgba(0, 0, 0, 0.72);
-  transition: transform 0.14s ease, opacity 0.18s ease;
-  animation: tiPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  transition: transform 0.12s ease;
 }
 
-.town-interact-btn:active {
-  transform: scale(0.94);
+.cam-reset-btn:active {
+  transform: scale(0.93);
 }
 
-.town-interact-btn.hidden {
+.cam-reset-btn.hidden {
   display: none;
-}
-
-.town-interact-btn[data-theme="tower"] {
-  border-color: #38bdf8;
-  box-shadow: 0 0 22px rgba(56, 189, 248, 0.55), 0 8px 22px rgba(0, 0, 0, 0.72);
-}
-
-.town-interact-btn[data-theme="forge"] {
-  border-color: #fb923c;
-  box-shadow: 0 0 22px rgba(249, 115, 22, 0.52), 0 8px 22px rgba(0, 0, 0, 0.72);
-}
-
-.town-interact-btn[data-theme="guild"] {
-  border-color: #818cf8;
-  box-shadow: 0 0 22px rgba(129, 140, 248, 0.52), 0 8px 22px rgba(0, 0, 0, 0.72);
-}
-
-.town-interact-btn[data-theme="quest"] {
-  border-color: #34d399;
-  box-shadow: 0 0 22px rgba(52, 211, 153, 0.5), 0 8px 22px rgba(0, 0, 0, 0.72);
-}
-
-.town-interact-btn[data-theme="soon"] {
-  border-color: #94a3b8;
-  box-shadow: 0 0 16px rgba(148, 163, 184, 0.35), 0 8px 20px rgba(0, 0, 0, 0.7);
-}
-
-.ti-icon-wrap {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1.5px solid rgba(255, 255, 255, 0.28);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 21px;
-  flex-shrink: 0;
-}
-
-.ti-text-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  text-align: left;
-}
-
-.ti-title-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ti-title-row strong {
-  font-size: 13.5px;
-  font-weight: 900;
-  color: #ffffff;
-}
-
-.ti-key-pill {
-  font-size: 9.5px;
-  font-weight: 900;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: rgba(250, 204, 21, 0.22);
-  border: 1px solid #fde047;
-  color: #fef08a;
-  white-space: nowrap;
-}
-
-.ti-sub {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: #cbd5e1;
-  white-space: nowrap;
-}
-
-@keyframes tiPopIn {
-  from { opacity: 0; transform: translateY(10px) scale(0.92); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@media (min-width: 601px) {
-  .town-interact-btn {
-    bottom: 24px;
-    right: 22px;
-  }
 }
