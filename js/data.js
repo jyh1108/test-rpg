@@ -1,49 +1,29 @@
 // --- 0. 4 Playable Classes for Character Creation ---
 export const JOB_CLASSES = {
   warrior: {
-    id: 'warrior',
-    name: '검사',
-    icon: '⚔️',
-    dmgType: 'phys',
-    dmgLabel: '물리공격',
-    starterWeapon: 'sword_shield',
-    starterSet: 'f1_kobold',
+    id: 'warrior', name: '검사', icon: '⚔️', dmgType: 'phys', dmgLabel: '물리공격',
+    starterWeapon: 'sword_shield', starterSet: 'f1_kobold',
     allowedWeapons: ['sword_shield', 'dual_blade', 'battle_axe'],
     baseStats: { str: 8, vit: 10, agi: 3, dex: 4, res: 2, wil: 0 },
     desc: '최전방에서 파티를 이끄는 근접 직업. 드랍 무기에 따라 방패 탱커, 이도류 연격, 양손 도끼 한방 빌드로 전환합니다.'
   },
   ranger: {
-    id: 'ranger',
-    name: '레인저',
-    icon: '🏹',
-    dmgType: 'phys',
-    dmgLabel: '물리공격',
-    starterWeapon: 'longbow',
-    starterSet: 'f1_midnight',
+    id: 'ranger', name: '레인저', icon: '🏹', dmgType: 'phys', dmgLabel: '물리공격',
+    starterWeapon: 'longbow', starterSet: 'f1_midnight',
     allowedWeapons: ['longbow', 'crossbow'],
     baseStats: { str: 3, vit: 4, agi: 10, dex: 10, res: 3, wil: 0 },
     desc: '안전한 원거리에서 초고속 화살과 치명타 석궁을 퍼붓는 기동형 사수입니다.'
   },
   mage: {
-    id: 'mage',
-    name: '마법사',
-    icon: '🔮',
-    dmgType: 'mag',
-    dmgLabel: '마법공격',
-    starterWeapon: 'fire_staff',
-    starterSet: 'f1_tolbana',
+    id: 'mage', name: '마법사', icon: '🔮', dmgType: 'mag', dmgLabel: '마법공격',
+    starterWeapon: 'fire_staff', starterSet: 'f1_tolbana',
     allowedWeapons: ['fire_staff', 'grimoire'],
     baseStats: { str: 0, vit: 4, agi: 3, dex: 2, res: 8, wil: 12 },
     desc: '높은 마법공격력으로 파이어볼·메테오를 날리거나, 마법서로 파티에 치유와 보호막을 부여합니다.'
   },
   assassin: {
-    id: 'assassin',
-    name: '암살자',
-    icon: '🗡️',
-    dmgType: 'phys',
-    dmgLabel: '물리공격',
-    starterWeapon: 'twin_daggers',
-    starterSet: 'f1_midnight',
+    id: 'assassin', name: '암살자', icon: '🗡️', dmgType: 'phys', dmgLabel: '물리공격',
+    starterWeapon: 'twin_daggers', starterSet: 'f1_midnight',
     allowedWeapons: ['twin_daggers', 'shadow_kunai'],
     baseStats: { str: 5, vit: 3, agi: 12, dex: 10, res: 4, wil: 0 },
     desc: '보스의 등 뒤로 파고드는 최상위 이동속도와 치명타 연타를 자랑하는 고속 암살자입니다.'
@@ -85,9 +65,10 @@ export const STAT_DEFS = [
   { key: 'wil', name: '의지 (WIL)', effect: '마법공격력 +1%' }
 ];
 
-// --- 3. 7 Equipment Slots ---
+// --- 3. 8 Equipment Slots (Added 'head' 머리 방어구) ---
 export const EQUIP_SLOTS = [
   { id: 'weapon',    name: '무기',       icon: '⚔️', group: 'weapon' },
+  { id: 'head',      name: '머리 방어구', icon: '🪖', group: 'armor' },
   { id: 'chest',     name: '몸통 방어구', icon: '🥋', group: 'armor' },
   { id: 'legs',      name: '다리 방어구', icon: '👖', group: 'armor' },
   { id: 'boots',     name: '신발 방어구', icon: '🥾', group: 'armor' },
@@ -97,12 +78,23 @@ export const EQUIP_SLOTS = [
 ];
 
 export const SLOT_BASE_STATS = {
-  chest: { hp: 180, def: 12 }, legs: { hp: 135, def: 9 }, boots: { hp: 100, def: 6 },
-  cloak: { hp: 90, def: 5 }, necklace: { hp: 65, def: 3 }, accessory: { hp: 65, def: 3 }
+  head: { hp: 145, def: 10 },
+  chest: { hp: 180, def: 12 },
+  legs: { hp: 135, def: 9 },
+  boots: { hp: 100, def: 6 },
+  cloak: { hp: 90, def: 5 },
+  necklace: { hp: 65, def: 3 },
+  accessory: { hp: 65, def: 3 }
 };
 
 export const SLOT_ITEM_SUFFIX = {
-  chest: '아머', legs: '그리브', boots: '부츠', cloak: '망토', necklace: '목걸이', accessory: '반지'
+  head: '투구',
+  chest: '아머',
+  legs: '그리브',
+  boots: '부츠',
+  cloak: '망토',
+  necklace: '목걸이',
+  accessory: '반지'
 };
 
 // --- 4. Weapon-Linked Skills Registry ---
@@ -170,13 +162,26 @@ export const FLOORS = [
 // --- 8. Patch Notes ---
 export const PATCH_NOTES = [
   {
-    version: 'v0.5.0-step1 (현재 버전)',
+    version: 'v0.5.0-step3 (현재 버전)',
     date: '2026-12-01',
     items: [
-      '[캐릭터 생성창] 게임 시작 시 최대 3개 슬롯의 캐릭터 선택/생성 화면 도입',
-      '[직업 선택 & 3D 프리뷰] 생성창에서 4대 직업(검사·레인저·마법사·암살자) 선택 시 3D 모델과 무기 실시간 미리보기 지원',
-      '[직업별 독립 세이브] 캐릭터 슬롯별로 직업·닉네임·드랍 장비·강화·스탯·층수가 독립 저장되며, 보스 무기 드랍도 해당 직업 전용 무기로 정교화',
-      '[다음 예고] v0.5.0-step2에서 인벤토리를 좌측 장착창 + 우측 정사각형 아이콘 그리드 UI로 전면 개편 예정'
+      '[장비칸 통합] 던전 무기 탭을 제거하고 모든 무기·방어구·장신구를 단일 장비 그리드로 통합 (부위 필터로 개별 검색 가능)',
+      '[머리 방어구 추가] 투구(머리 방어구) 슬롯 및 드랍 아이템 추가 — 총 8개 장착 부위(머리·몸통·다리·신발·목걸이·장신구·무기·망토) 완성',
+      '[스킬탭 분리 준비] 인벤토리 상단/좌측에서 스킬 탭과 스킬 슬롯을 제거해 추후 독립 스킬창으로 분리할 기반 마련'
+    ]
+  },
+  {
+    version: 'v0.5.0-step2',
+    date: '2026-12-01',
+    items: [
+      '[그리드 인벤토리] 5열 정사각형 아이콘 그리드, 창고 보관, 선택 분해 및 장비 비교 팝업 UI 적용'
+    ]
+  },
+  {
+    version: 'v0.5.0-step1',
+    date: '2026-12-01',
+    items: [
+      '[캐릭터 생성창] 최대 3슬롯 캐릭터 선택/생성 화면 및 4대 직업 실시간 3D 프리뷰 도입'
     ]
   },
   {
@@ -184,13 +189,6 @@ export const PATCH_NOTES = [
     date: '2026-12-01',
     items: [
       '[파밍 개편] 보스 처치 시 7단계 등급(초라한~유물[예정]) 장비 확률 드랍, 개별 장비 강화, SAO 1~5층 13종 세트 및 패치노트 추가'
-    ]
-  },
-  {
-    version: 'v0.3.0',
-    date: '2026-11-30',
-    items: [
-      '[6대 능력치 & 공력 분리] 힘·활력·민첩·재주·수완·의지 스탯 공식 및 물리/마법공격력 분리'
     ]
   }
 ];

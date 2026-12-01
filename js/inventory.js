@@ -4,25 +4,20 @@ import {
   RARITY_ORDER,
   STAT_DEFS,
   EQUIP_SLOTS,
-  SKILLS,
-  WEAPON_TYPES,
   GEAR_SETS
 } from './data.js';
 
 let ctx = null;
 
 const uiState = {
-  sideMode: 'bag',      // 'bag' | 'storage' | 'skills' | 'salvage' | 'stats'
-  catTab: 'gear',       // 'weapon' | 'gear'
+  sideMode: 'bag',      // 'bag' | 'storage' | 'salvage' | 'stats'
   rarityFilter: 'all',
   slotFilter: 'all',
   selectedSalvage: new Set(),
   inspectTarget: null   // { item, source: 'equipped'|'bag'|'storage' }
 };
 
-// Crisp Inline SVG RPG Icons for Square Grid Cells
 function getItemSvgIcon(item) {
-  const rar = RARITIES[item.rarityId] || RARITIES.common;
   const colMap = {
     shabby: '#94a3b8', common: '#e2e8f0', rare: '#38bdf8',
     epic: '#c084fc', legendary: '#fbbf24', unique: '#fb7185', relic: '#2dd4bf'
@@ -46,10 +41,12 @@ function getItemSvgIcon(item) {
     if (wt === 'twin_daggers' || wt === 'shadow_kunai' || wt === 'dual_blade') {
       return `<svg class="rpg-slot-svg" viewBox="0 0 48 48"><path d="M10 38 L22 10 L26 14 L14 40 Z" fill="${c}" stroke="#fff" stroke-width="1.2"/><path d="M24 38 L36 10 L40 14 L28 40 Z" fill="${c}" stroke="#fff" stroke-width="1.2"/></svg>`;
     }
-    // sword_shield default
     return `<svg class="rpg-slot-svg" viewBox="0 0 48 48"><path d="M12 36 L34 10 L38 14 L16 40 Z" fill="${c}" stroke="#fff" stroke-width="1.5"/><path d="M24 22 L38 22 L38 33 C38 39 31 43 31 43 C31 43 24 39 24 33 Z" fill="#f59e0b" stroke="#fef3c7" stroke-width="1.5"/></svg>`;
   }
 
+  if (item.slot === 'head') {
+    return `<svg class="rpg-slot-svg" viewBox="0 0 48 48"><path d="M12 29 C12 15, 36 15, 36 29 L38 38 L29 35 L24 39 L19 35 L10 38 Z" fill="${c}" stroke="#0f172a" stroke-width="2"/><path d="M18 27 L30 27" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/><polygon points="24,8 27,16 21,16" fill="#fde047"/></svg>`;
+  }
   if (item.slot === 'chest') {
     return `<svg class="rpg-slot-svg" viewBox="0 0 48 48"><path d="M14 10 L20 14 L28 14 L34 10 L41 18 L36 24 L34 22 L34 40 L14 40 L14 22 L12 24 L7 18 Z" fill="${c}" stroke="#0f172a" stroke-width="2"/></svg>`;
   }
@@ -65,7 +62,6 @@ function getItemSvgIcon(item) {
   if (item.slot === 'necklace') {
     return `<svg class="rpg-slot-svg" viewBox="0 0 48 48"><path d="M12 12 C12 28, 36 28, 36 12" fill="none" stroke="#e2e8f0" stroke-width="2.5"/><polygon points="24,22 30,31 24,40 18,31" fill="${c}" stroke="#fff" stroke-width="1.5"/></svg>`;
   }
-  // accessory (ring)
   return `<svg class="rpg-slot-svg" viewBox="0 0 48 48"><circle cx="24" cy="27" r="11" fill="none" stroke="#e2e8f0" stroke-width="4"/><polygon points="24,8 30,15 24,21 18,15" fill="${c}" stroke="#fff" stroke-width="1.5"/></svg>`;
 }
 
@@ -91,6 +87,7 @@ export function initInventoryUI(callbacks) {
 export function openInventoryModal(initialMode = 'bag') {
   const save = ctx.getSave();
   if (!Array.isArray(save.storage)) save.storage = [];
+  if (save.equipped.head === undefined) save.equipped.head = null;
   uiState.sideMode = initialMode;
   uiState.inspectTarget = null;
   uiState.selectedSalvage.clear();
@@ -103,31 +100,31 @@ function renderInventory() {
   if (!root || !ctx) return;
   const save = ctx.getSave();
   if (!Array.isArray(save.storage)) save.storage = [];
+  if (save.equipped.head === undefined) save.equipped.head = null;
   const stats = ctx.getPlayerStats();
-  const [sk1, sk2] = ctx.getEquippedWeaponSkills();
 
   const atkScore = Math.max(stats.patk, stats.matk);
   const survScore = Math.round(stats.maxHp * 0.5 + stats.def * 12);
 
-  // Left 3 slots: chest, cloak, legs | Right 3 slots: necklace, accessory, boots
+  // Left 3 slots: 머리(head), 몸통(chest), 다리(legs)
   const leftSlotsHtml = [
+    renderSlotCell(save.equipped.head, '머리', 'data-eqslot="head"'),
     renderSlotCell(save.equipped.chest, '몸통', 'data-eqslot="chest"'),
-    renderSlotCell(save.equipped.cloak, '망토', 'data-eqslot="cloak"'),
     renderSlotCell(save.equipped.legs, '다리', 'data-eqslot="legs"')
   ].join('');
 
+  // Right 3 slots: 목걸이(necklace), 장신구(accessory), 신발(boots)
   const rightSlotsHtml = [
     renderSlotCell(save.equipped.necklace, '목걸이', 'data-eqslot="necklace"'),
     renderSlotCell(save.equipped.accessory, '장신구', 'data-eqslot="accessory"'),
     renderSlotCell(save.equipped.boots, '신발', 'data-eqslot="boots"')
   ].join('');
 
-  // Top active set for bottom-left box
   const topSetEntry = stats.activeSets[0] || null;
   let setTitle = '장착된 세트 없음';
   let setLinesHtml = '<div class="inv-set-line off"><span class="req-desc">같은 층 세트 장비 2/4/6개를 모으면 효과가 발동합니다.</span></div>';
   if (topSetEntry) {
-    setTitle = `${topSetEntry.set.name} (${topSetEntry.count}/7)`;
+    setTitle = `${topSetEntry.set.name} (${topSetEntry.count}/8)`;
     setLinesHtml = topSetEntry.set.bonuses
       .map((b) => {
         const on = topSetEntry.count >= b.req;
@@ -138,11 +135,10 @@ function renderInventory() {
 
   root.innerHTML = `
     <div class="inv-rpg-layout">
-      <!-- Left Vertical Sidebar -->
+      <!-- Left Vertical Sidebar (가방 / 창고 / 분해 — 스킬탭 제거됨) -->
       <div class="inv-side-rail">
         <button class="inv-rail-btn ${uiState.sideMode === 'bag' ? 'active' : ''}" data-rail="bag"><span>🎒</span><span>가방</span></button>
         <button class="inv-rail-btn ${uiState.sideMode === 'storage' ? 'active' : ''}" data-rail="storage"><span>📦</span><span>창고</span></button>
-        <button class="inv-rail-btn ${uiState.sideMode === 'skills' ? 'active' : ''}" data-rail="skills"><span>⚡</span><span>스킬</span></button>
         <button class="inv-rail-btn ${uiState.sideMode === 'salvage' ? 'active' : ''}" data-rail="salvage"><span>🔥</span><span>분해</span></button>
       </div>
 
@@ -180,11 +176,13 @@ function renderInventory() {
           <div class="inv-slot-col">${rightSlotsHtml}</div>
         </div>
 
-        <!-- Weapon + Skill1 + Skill2 + Trait/Stats -->
+        <!-- Bottom Row: 무기 / 망토 / 유물(예정) / 특성 -->
         <div class="inv-weapon-row">
           ${renderSlotCell(save.equipped.weapon, '무기', 'data-eqslot="weapon"')}
-          <button class="inv-mini-skill-slot" id="inv-btn-sk1"><span>${sk1.icon}</span><span>${sk1.name.slice(0, 5)}</span></button>
-          <button class="inv-mini-skill-slot" id="inv-btn-sk2"><span>${sk2.icon}</span><span>${sk2.name.slice(0, 5)}</span></button>
+          ${renderSlotCell(save.equipped.cloak, '망토', 'data-eqslot="cloak"')}
+          <div class="inv-mini-skill-slot locked-slot" title="추후 유물 슬롯 개방 예정">
+            <span>🔒</span><span>유물 예정</span>
+          </div>
           <button class="inv-mini-skill-slot trait-btn" id="inv-btn-trait"><span>📊</span><span>특성(${save.statPoints})</span></button>
         </div>
 
@@ -198,19 +196,19 @@ function renderInventory() {
         </div>
       </div>
 
-      <!-- Right Dynamic Panel (Grid Bag / Storage / Salvage / Skills / Stats) -->
+      <!-- Right Unified Equipment Grid / Stats Panel -->
       <div class="inv-right-panel" id="inv-right-panel">
-        ${buildRightPanelHtml(save, stats, sk1, sk2)}
+        ${buildRightPanelHtml(save, stats)}
       </div>
     </div>
     ${uiState.inspectTarget ? buildItemDetailOverlay(save, uiState.inspectTarget) : ''}
   `;
 
-  bindInventoryEvents(save, stats, sk1, sk2);
+  bindInventoryEvents(save);
 }
 
-function buildRightPanelHtml(save, stats, sk1, sk2) {
-  // 1. STATS PANEL
+function buildRightPanelHtml(save, stats) {
+  // STATS PANEL
   if (uiState.sideMode === 'stats') {
     const allocRows = STAT_DEFS.map((st) => {
       const invested = save.allocStats[st.key] || 0;
@@ -231,10 +229,8 @@ function buildRightPanelHtml(save, stats, sk1, sk2) {
     }).join('');
 
     return `
-      <div class="inv-right-top">
-        <div class="inv-cat-tabs">
-          <button class="inv-cat-tab active">📊 현재 능력치 &amp; 특성 투자</button>
-        </div>
+      <div class="inv-right-header">
+        <span>📊 현재 능력치 &amp; 특성 투자</span>
         <button class="mini-pill-btn" id="inv-back-bag">← 가방으로</button>
       </div>
       <div class="inv-right-body">
@@ -256,54 +252,15 @@ function buildRightPanelHtml(save, stats, sk1, sk2) {
       </div>`;
   }
 
-  // 2. SKILLS PANEL
-  if (uiState.sideMode === 'skills') {
-    const wt = stats.wepType;
-    const poolHtml = wt.skillPool
-      .map((sid) => {
-        const sk = SKILLS[sid];
-        const scaleText = sk.scale.mag > 0 ? `마공 ${(sk.scale.mag * 100).toFixed(0)}%` : `물공 ${(sk.scale.phys * 100).toFixed(0)}%`;
-        const effCd = Math.max(0.8, sk.cd * (1 - stats.cdr)).toFixed(1);
-        return `
-          <div class="skill-pool-card">
-            <div class="skill-pool-info">
-              <h4>${sk.icon} ${sk.name} <small style="color:#fbbf24">(${scaleText} · ${effCd}s)</small></h4>
-              <p>${sk.desc}</p>
-            </div>
-            <div class="skill-pool-btns">
-              <button class="mini-pill-btn inv-set-sk" data-slot="0" data-sid="${sid}">1번</button>
-              <button class="mini-pill-btn inv-set-sk" data-slot="1" data-sid="${sid}">2번</button>
-            </div>
-          </div>`;
-      })
-      .join('');
-
-    return `
-      <div class="inv-right-top">
-        <div class="inv-cat-tabs">
-          <button class="inv-cat-tab active">⚡ 장착 무기 전용 스킬</button>
-        </div>
-        <button class="mini-pill-btn" id="inv-back-bag">← 가방으로</button>
-      </div>
-      <div class="inv-right-body">
-        <div class="skill-weapon-banner" style="margin-bottom:4px">
-          <strong>${wt.atkIcon} ${stats.wepItem.name} (${wt.name})</strong>
-          <div style="font-size:11px;color:#94a3b8;margin-top:2px">1번: ${sk1.name} / 2번: ${sk2.name} (쿨감 ${Math.round(stats.cdr * 100)}% 적용)</div>
-        </div>
-        <div class="weapon-skill-pool">${poolHtml}</div>
-      </div>`;
-  }
-
-  // 3. BAG / STORAGE / SALVAGE 5-COLUMN SQUARE GRID
+  // UNIFIED EQUIPMENT GRID (Weapons + Armor + Accessories all together)
   const isStorage = uiState.sideMode === 'storage';
   const isSalvage = uiState.sideMode === 'salvage';
   const sourceArr = isStorage ? save.storage : save.bag;
 
   const filtered = sourceArr.filter((it) => {
-    const matchCat = uiState.catTab === 'weapon' ? it.slot === 'weapon' : it.slot !== 'weapon';
     const matchRar = uiState.rarityFilter === 'all' || it.rarityId === uiState.rarityFilter;
     const matchSlot = uiState.slotFilter === 'all' || it.slot === uiState.slotFilter;
-    return matchCat && matchRar && matchSlot;
+    return matchRar && matchSlot;
   });
 
   const minCells = 25;
@@ -323,11 +280,9 @@ function buildRightPanelHtml(save, stats, sk1, sk2) {
     .map((rid) => `<option value="${rid}" ${uiState.rarityFilter === rid ? 'selected' : ''}>${RARITIES[rid].name}</option>`)
     .join('');
 
-  const slotOpts = uiState.catTab === 'weapon'
-    ? `<option value="all">전체 무기</option>`
-    : `<option value="all">전체 부위</option>` + EQUIP_SLOTS.filter((s) => s.id !== 'weapon')
-        .map((s) => `<option value="${s.id}" ${uiState.slotFilter === s.id ? 'selected' : ''}>${s.name}</option>`)
-        .join('');
+  const slotOpts = `<option value="all">전체 부위 (무기 포함)</option>` + EQUIP_SLOTS
+    .map((s) => `<option value="${s.id}" ${uiState.slotFilter === s.id ? 'selected' : ''}>${s.name}</option>`)
+    .join('');
 
   const salvageBarHtml = isSalvage
     ? `<div class="inv-salvage-bar">
@@ -336,20 +291,17 @@ function buildRightPanelHtml(save, stats, sk1, sk2) {
        </div>`
     : '';
 
-  const tabPrefix = isStorage ? '창고' : isSalvage ? '분해' : '던전';
+  const headerTitle = isStorage ? '📦 창고 보관 장비' : isSalvage ? '🔥 장비 분해 (터치하여 다중 선택)' : '🎒 던전 장비 (무기 · 방어구 · 장신구 통합)';
 
   return `
-    <div class="inv-right-top">
-      <div class="inv-cat-tabs">
-        <button class="inv-cat-tab ${uiState.catTab === 'weapon' ? 'active' : ''}" data-cattab="weapon">${tabPrefix} 무기</button>
-        <button class="inv-cat-tab ${uiState.catTab === 'gear' ? 'active' : ''}" data-cattab="gear">${tabPrefix} 장비</button>
-      </div>
+    <div class="inv-right-header">
+      <span>${headerTitle}</span>
+      <span class="inv-cap-count">${sourceArr.length}/60</span>
     </div>
     <div class="inv-right-body">
       <div class="inv-filter-bar">
         <select class="inv-select" id="inv-filter-rarity">${rarityOpts}</select>
         <select class="inv-select" id="inv-filter-slot">${slotOpts}</select>
-        <span class="inv-cap-count">${sourceArr.length}/60</span>
       </div>
       ${salvageBarHtml}
       <div class="inv-grid-5">${gridHtml}</div>
@@ -360,7 +312,7 @@ function buildItemDetailOverlay(save, target) {
   const { item, source } = target;
   const rar = RARITIES[item.rarityId] || RARITIES.common;
   const setObj = GEAR_SETS[item.setId];
-  const slotMeta = EQUIP_SLOTS.find((s) => s.id === item.slot);
+  const slotMeta = EQUIP_SLOTS.find((s) => s.id === item.slot) || { name: '장비' };
   const eff = ctx.getEffectiveItemValues(item);
   const curEquipped = save.equipped[item.slot];
   const curEff = curEquipped ? ctx.getEffectiveItemValues(curEquipped) : { patk: 0, matk: 0, hp: 0, def: 0 };
@@ -415,22 +367,18 @@ function buildItemDetailOverlay(save, target) {
           <div>추가 능력치: <strong>${ctx.formatStatBadges(item.stats) || '없음'}</strong></div>
           <div style="color:#7dd3fc;margin-top:4px;font-size:10.5px">세트: ${setObj ? `${setObj.name} (${setObj.tag})` : '없음'}</div>
         </div>
-        <div class="inv-detail-actions">
-          ${actionBtns}
-        </div>
+        <div class="inv-detail-actions">${actionBtns}</div>
         <button class="sao-btn full" style="background:#334155;margin-top:7px;padding:7px" id="det-close">닫기</button>
       </div>
     </div>`;
 }
 
-function bindInventoryEvents(save, stats, sk1, sk2) {
+function bindInventoryEvents(save) {
   const root = document.getElementById('inv-root');
 
-  // Close button
   const closeBtn = document.getElementById('inv-close-left');
   if (closeBtn) closeBtn.addEventListener('click', () => ctx.closeAllModals());
 
-  // Left vertical rail tabs
   root.querySelectorAll('.inv-rail-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       uiState.sideMode = btn.dataset.rail;
@@ -439,7 +387,6 @@ function bindInventoryEvents(save, stats, sk1, sk2) {
     });
   });
 
-  // Equipped slots click -> inspect
   root.querySelectorAll('[data-eqslot]').forEach((el) => {
     el.addEventListener('click', () => {
       const item = save.equipped[el.dataset.eqslot];
@@ -449,35 +396,19 @@ function bindInventoryEvents(save, stats, sk1, sk2) {
     });
   });
 
-  // Skill & Stats shortcut buttons on left panel
-  const sk1Btn = document.getElementById('inv-btn-sk1');
-  const sk2Btn = document.getElementById('inv-btn-sk2');
   const traitBtn = document.getElementById('inv-btn-trait');
   const statsBtn = document.getElementById('inv-btn-stats');
-  if (sk1Btn) sk1Btn.addEventListener('click', () => { uiState.sideMode = 'skills'; renderInventory(); });
-  if (sk2Btn) sk2Btn.addEventListener('click', () => { uiState.sideMode = 'skills'; renderInventory(); });
   if (traitBtn) traitBtn.addEventListener('click', () => { uiState.sideMode = 'stats'; renderInventory(); });
   if (statsBtn) statsBtn.addEventListener('click', () => { uiState.sideMode = 'stats'; renderInventory(); });
 
   const backBag = document.getElementById('inv-back-bag');
   if (backBag) backBag.addEventListener('click', () => { uiState.sideMode = 'bag'; renderInventory(); });
 
-  // Category tabs (무기 / 장비)
-  root.querySelectorAll('.inv-cat-tab[data-cattab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      uiState.catTab = btn.dataset.cattab;
-      uiState.slotFilter = 'all';
-      renderInventory();
-    });
-  });
-
-  // Dropdown filters
   const rarSel = document.getElementById('inv-filter-rarity');
   if (rarSel) rarSel.addEventListener('change', (e) => { uiState.rarityFilter = e.target.value; renderInventory(); });
   const slotSel = document.getElementById('inv-filter-slot');
   if (slotSel) slotSel.addEventListener('change', (e) => { uiState.slotFilter = e.target.value; renderInventory(); });
 
-  // Grid item clicks
   root.querySelectorAll('[data-griduid]').forEach((el) => {
     el.addEventListener('click', () => {
       const uid = el.dataset.griduid;
@@ -490,14 +421,10 @@ function bindInventoryEvents(save, stats, sk1, sk2) {
       const source = uiState.sideMode === 'storage' ? 'storage' : 'bag';
       const arr = source === 'storage' ? save.storage : save.bag;
       const item = arr.find((x) => x.uid === uid);
-      if (item) {
-        uiState.inspectTarget = { item, source };
-        renderInventory();
-      }
+      if (item) { uiState.inspectTarget = { item, source }; renderInventory(); }
     });
   });
 
-  // Salvage mode buttons
   const salvSelBtn = document.getElementById('inv-salvage-selected');
   if (salvSelBtn) {
     salvSelBtn.addEventListener('click', () => {
@@ -512,6 +439,7 @@ function bindInventoryEvents(save, stats, sk1, sk2) {
         return true;
       });
       uiState.selectedSalvage.clear();
+      save.col += colGain; save.stone += stoneGain;
       ctx.persistSave(); ctx.updateHud(); renderInventory();
       ctx.showToast(`🔥 선택 장비 ${count}개 분해! (+${colGain} Col, 강화석 +${stoneGain})`);
     });
@@ -536,20 +464,6 @@ function bindInventoryEvents(save, stats, sk1, sk2) {
     });
   }
 
-  // Skills pane bindings
-  root.querySelectorAll('.inv-set-sk').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const slotIdx = Number(btn.dataset.slot), sid = btn.dataset.sid;
-      const cur = [sk1.id, sk2.id], otherIdx = slotIdx === 0 ? 1 : 0;
-      if (cur[otherIdx] === sid) cur[otherIdx] = cur[slotIdx];
-      cur[slotIdx] = sid;
-      save.weaponSkillLoadout[stats.wepType.id] = cur;
-      ctx.persistSave(); renderInventory();
-      ctx.showToast(`⚡ 스킬 슬롯 ${slotIdx + 1}번: ${SKILLS[sid].name}`);
-    });
-  });
-
-  // Stats pane bindings
   root.querySelectorAll('.stat-step-btn.plus').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (save.statPoints <= 0) return ctx.showToast('❌ 잔여 포인트가 부족합니다.');
@@ -578,7 +492,6 @@ function bindInventoryEvents(save, stats, sk1, sk2) {
     });
   }
 
-  // Detail popup bindings
   if (uiState.inspectTarget) {
     const { item, source } = uiState.inspectTarget;
     const closeDet = () => { uiState.inspectTarget = null; renderInventory(); };
@@ -619,10 +532,7 @@ function bindInventoryEvents(save, stats, sk1, sk2) {
 
     const btnForge = document.getElementById('det-forge');
     if (btnForge) {
-      btnForge.addEventListener('click', () => {
-        uiState.inspectTarget = null;
-        ctx.openForgeForItem(item.uid);
-      });
+      btnForge.addEventListener('click', () => { uiState.inspectTarget = null; ctx.openForgeForItem(item.uid); });
     }
 
     const btnToStorage = document.getElementById('det-to-storage');
@@ -630,10 +540,8 @@ function bindInventoryEvents(save, stats, sk1, sk2) {
       btnToStorage.addEventListener('click', () => {
         const idx = save.bag.findIndex((x) => x.uid === item.uid);
         if (idx !== -1) {
-          save.bag.splice(idx, 1);
-          save.storage.unshift(item);
-          uiState.inspectTarget = null;
-          ctx.persistSave(); renderInventory();
+          save.bag.splice(idx, 1); save.storage.unshift(item);
+          uiState.inspectTarget = null; ctx.persistSave(); renderInventory();
           ctx.showToast(`📦 [${item.name}] 창고에 보관됨`);
         }
       });
@@ -644,10 +552,8 @@ function bindInventoryEvents(save, stats, sk1, sk2) {
       btnToBag.addEventListener('click', () => {
         const idx = save.storage.findIndex((x) => x.uid === item.uid);
         if (idx !== -1) {
-          save.storage.splice(idx, 1);
-          save.bag.unshift(item);
-          uiState.inspectTarget = null;
-          ctx.persistSave(); renderInventory();
+          save.storage.splice(idx, 1); save.bag.unshift(item);
+          uiState.inspectTarget = null; ctx.persistSave(); renderInventory();
           ctx.showToast(`🎒 [${item.name}] 가방으로 이동됨`);
         }
       });
@@ -662,8 +568,7 @@ function bindInventoryEvents(save, stats, sk1, sk2) {
           arr.splice(idx, 1);
           const r = RARITIES[item.rarityId];
           save.col += r.salvageCol; save.stone += r.salvageStone;
-          uiState.inspectTarget = null;
-          ctx.persistSave(); ctx.updateHud(); renderInventory();
+          uiState.inspectTarget = null; ctx.persistSave(); ctx.updateHud(); renderInventory();
           ctx.showToast(`🔥 [${item.name}] 분해 (+${r.salvageCol} Col, 강화석 +${r.salvageStone})`);
         }
       });

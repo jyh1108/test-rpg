@@ -17,7 +17,6 @@ import {
 import { createHeroMesh, createBossMesh, createTotemMesh } from './models.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
 
-// --- Helpers ---
 function uid(prefix = 'it') {
   return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
 }
@@ -47,7 +46,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
   const rarity = RARITIES[rarityId];
   const floorScale = 1 + (floorNum - 1) * 0.42;
 
-  const slotPool = ['weapon', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
+  const slotPool = ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
   const slot = forcedSlot || slotPool[Math.floor(Math.random() * slotPool.length)];
   const setId =
     forcedSetId ||
@@ -85,7 +84,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
       name: `${setObj.name} ${wt.shortName}`, patk, matk, hp: 0, def, stats, plus: 0, pity: 0
     };
   } else {
-    const base = SLOT_BASE_STATS[slot];
+    const base = SLOT_BASE_STATS[slot] || SLOT_BASE_STATS.chest;
     const hp = Math.round(base.hp * floorScale * rarity.mult * (0.94 + Math.random() * 0.12));
     const def = Math.round(base.def * floorScale * rarity.mult * (0.94 + Math.random() * 0.12));
 
@@ -97,7 +96,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
 
     return {
       uid: uid('gr'), slot, rarityId, floor: floorNum, setId,
-      name: `${setObj.name} ${SLOT_ITEM_SUFFIX[slot]}`, patk: 0, matk: 0, hp, def, stats, plus: 0, pity: 0
+      name: `${setObj.name} ${SLOT_ITEM_SUFFIX[slot] || '장비'}`, patk: 0, matk: 0, hp, def, stats, plus: 0, pity: 0
     };
   }
 }
@@ -141,28 +140,20 @@ function createCharacterData(name, jobId) {
       forcedWeaponType: job.allowedWeapons[1], forcedRarity: 'shabby', forcedSetId: job.starterSet
     }));
   }
-  // Add a couple starter boots/necklace pieces in bag so grid inventory looks lively right away
+  bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'head', forcedRarity: 'common', forcedSetId: job.starterSet }));
   bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'boots', forcedRarity: 'common', forcedSetId: job.starterSet }));
   bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'necklace', forcedRarity: 'rare', forcedSetId: job.starterSet }));
 
   return {
     id: uid('char'),
     name: name.trim() || `${job.name}_${Math.floor(10 + Math.random() * 89)}`,
-    jobId,
-    level: 1,
-    unlockedFloor: 1,
-    col: 600,
-    stone: 8,
-    aiSquad: true,
-    statPoints: 20,
+    jobId, level: 1, unlockedFloor: 1, col: 600, stone: 8, aiSquad: true, statPoints: 20,
     allocStats: { str: 0, vit: 0, agi: 0, dex: 0, res: 0, wil: 0 },
     equipped: {
-      weapon: starterWeapon, chest: starterChest, legs: starterLegs,
+      weapon: starterWeapon, head: null, chest: starterChest, legs: starterLegs,
       boots: null, cloak: null, necklace: null, accessory: null
     },
-    bag,
-    storage: [],
-    weaponSkillLoadout: {}
+    bag, storage: [], weaponSkillLoadout: {}
   };
 }
 
@@ -175,7 +166,10 @@ function loadAccount() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.characters)) {
-        parsed.characters.forEach((c) => { if (!Array.isArray(c.storage)) c.storage = []; });
+        parsed.characters.forEach((c) => {
+          if (!Array.isArray(c.storage)) c.storage = [];
+          if (c.equipped && c.equipped.head === undefined) c.equipped.head = null;
+        });
         return parsed;
       }
     }
@@ -185,23 +179,18 @@ function loadAccount() {
       const wType = WEAPON_TYPES[v4.equipped?.weapon?.weaponTypeId] || WEAPON_TYPES.sword_shield;
       const migrated = {
         ...createCharacterData(v4.name || 'KIRITO', wType.archetype || 'warrior'),
-        ...v4,
-        id: uid('char'),
-        jobId: wType.archetype || 'warrior',
-        storage: []
+        ...v4, id: uid('char'), jobId: wType.archetype || 'warrior', storage: []
       };
+      if (migrated.equipped.head === undefined) migrated.equipped.head = null;
       return { characters: [migrated], lastCharId: migrated.id };
     }
   } catch {}
   return { characters: [], lastCharId: null };
 }
 
-function persistAccount() {
-  try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {}
-}
+function persistAccount() { try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {} }
 function persistSave() { persistAccount(); }
 
-// --- Active Character Computed Stats ---
 function getEquippedWeaponSkills() {
   if (!save) return [SKILLS.shield_bash, SKILLS.guardian_sanctuary];
   const eqWep = save.equipped.weapon;
@@ -352,12 +341,10 @@ const state = {
   shakeTimer: 0
 };
 
-// Initialize Dedicated RPG Inventory Module
 initInventoryUI({
   getSave: () => save,
   getPlayerStats,
   getEffectiveItemValues,
-  getEquippedWeaponSkills,
   persistSave,
   rebuildPlayerMesh,
   syncPlayerMaxHp,
@@ -845,7 +832,7 @@ function handleVictory() {
   save.col += f.rewardCol; save.stone += f.rewardStone; save.statPoints += f.rewardStatPts || 5;
   if (f.floor >= save.unlockedFloor && f.floor < 5) save.unlockedFloor = f.floor + 1;
 
-  const armorAccSlots = ['chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
+  const armorAccSlots = ['head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
   const drops = [
     generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: 'weapon' }),
     generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: armorAccSlots[Math.floor(Math.random() * armorAccSlots.length)] }),
@@ -881,7 +868,6 @@ function handleDefeat() {
   document.getElementById('modal-result').classList.remove('hidden');
 }
 
-// --- Boss AI & AI Squad ---
 function updateBoss(dt) {
   const b = state.boss;
   if (!b || b.hp <= 0) return;
@@ -1257,17 +1243,7 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
-  const extraNote = {
-    version: 'v0.5.0-step2 (현재 버전)',
-    date: '2026-12-01',
-    items: [
-      '[그리드 인벤토리] 좌측 세로 탭(가방·창고·스킬·분해), 3+3 장착창(중앙 문양), 하단 무기/스킬/특성 & 세트효과 + 우측 5열 정사각형 아이콘 그리드 UI 적용',
-      '[창고 & 선택 분해] 예비 장비를 보관하는 창고 기능과 터치 다중 선택 분해 모드 추가',
-      '[장비 비교 팝업] 아이템 터치 시 현재 장착 장비와의 공격력/체력/방어력 증감(+/-) 자동 비교'
-    ]
-  };
-
-  notesPane.innerHTML = [extraNote, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = PATCH_NOTES.map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
