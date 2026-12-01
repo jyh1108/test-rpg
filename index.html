@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AINCRAD RAID v0.7 // MP &amp; Consumables 3D Co-op Action RPG</title>
+  <title>AINCRAD RAID v0.8 // Blacksmith &amp; 3D Co-op Action RPG</title>
   <link rel="stylesheet" href="./style.css" />
   <link rel="stylesheet" href="./inventory.css" />
   <link rel="stylesheet" href="./skills.css" />
   <link rel="stylesheet" href="./consumables.css" />
+  <link rel="stylesheet" href="./forge.css" />
   <script type="importmap">
     {
       "imports": {
@@ -141,7 +142,6 @@
         <button class="ping-btn" data-ping="아군 부활 지원!">💚 살려!</button>
       </div>
 
-      <!-- 3 Potion Quickslots (Keys 1, 2, 3 or Touch) -->
       <div id="quickslot-bar" class="quickslot-bar">
         <button id="qslot-0" class="qslot-btn" data-qidx="0">
           <span class="qslot-key">1</span>
@@ -206,6 +206,11 @@
       <div id="skills-root" class="skill-modal-shell"></div>
     </div>
 
+    <!-- MODAL: NEW RPG Blacksmith / Forge (Rendered by js/forge.js) -->
+    <div id="modal-forge" class="modal hidden">
+      <div id="forge-root" class="forge-modal-shell"></div>
+    </div>
+
     <!-- MODAL: Tower Floor Select -->
     <div id="modal-tower" class="modal hidden">
       <div class="modal-panel">
@@ -218,20 +223,6 @@
         </div>
         <p class="modal-sub">각 층 *-1 던전을 클리어하면 해당 층 보스가 해금됩니다. (잡몹/보스 처치 시 포션 및 선물상자도 드랍!)</p>
         <div id="floor-list" class="floor-list"></div>
-      </div>
-    </div>
-
-    <!-- MODAL: Forge -->
-    <div id="modal-forge" class="modal hidden">
-      <div class="modal-panel">
-        <div class="modal-head">
-          <h3>🔨 리즈벳의 대장간 (개별 장비 강화)</h3>
-          <button class="close-modal">✕</button>
-        </div>
-        <p class="modal-sub">보유 장비 중 강화할 아이템을 선택하세요. (+3까지 100%, 실패 시 천장 +15%)</p>
-        <div id="forge-selected-panel" class="forge-selected-panel"></div>
-        <div class="slot-picker-header" style="margin-top:8px"><span>강화할 보유 장비 선택</span></div>
-        <div id="forge-item-list" class="slot-items-list"></div>
       </div>
     </div>
 

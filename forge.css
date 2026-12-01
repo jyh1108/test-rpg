@@ -1,0 +1,593 @@
+/* === V8 RPG BLACKSMITH / FORGE UI (장비 성장) === */
+.forge-modal-shell {
+  width: min(98vw, 940px);
+  max-height: 93vh;
+  background:
+    radial-gradient(circle at 22% 45%, rgba(245, 158, 11, 0.14), transparent 52%),
+    radial-gradient(circle at 52% 62%, rgba(56, 189, 248, 0.14), transparent 48%),
+    linear-gradient(180deg, #1b1729 0%, #100e1c 100%);
+  border: 2px solid #8a6d3b;
+  border-radius: 14px;
+  box-shadow: 0 0 36px rgba(245, 158, 11, 0.22), 0 20px 46px rgba(0, 0, 0, 0.88);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Top Header Bar */
+.fg-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(15, 23, 42, 0.72));
+  border-bottom: 1px solid rgba(251, 191, 36, 0.28);
+  flex-shrink: 0;
+}
+
+.fg-top-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fg-back-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: #1e293b;
+  border: 1px solid #64748b;
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.fg-title {
+  font-size: 15px;
+  font-weight: 900;
+  color: #fef3c7;
+  letter-spacing: 0.4px;
+}
+
+.fg-help-btn {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid #f59e0b;
+  color: #fde68a;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.fg-top-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.fg-curr-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid #475569;
+  border-radius: 14px;
+  padding: 3px 9px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.fg-curr-pill strong {
+  color: #fde047;
+  font-size: 12px;
+}
+
+/* Main 3-Column Body */
+.fg-body {
+  display: grid;
+  grid-template-columns: 112px 1fr 310px;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Left Mode Tabs (강화 / 장비 제작) */
+.fg-left-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.fg-mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 9px;
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1.5px solid #475569;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.fg-mode-btn.active {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  border-color: #f59e0b;
+  color: #1e1b2e;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
+}
+
+.fg-blacksmith-note {
+  margin-top: auto;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 10px;
+  color: #94a3b8;
+  line-height: 1.45;
+}
+
+.fg-blacksmith-note strong {
+  color: #fde68a;
+  display: block;
+  margin-bottom: 3px;
+}
+
+/* Center Stage: Stat Card + Glowing Pedestal + Name & Enhance Bar */
+.fg-center-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  position: relative;
+  min-width: 0;
+}
+
+.fg-stage-toprow {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.fg-source-pill {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #1e293b;
+  border: 1px solid #475569;
+  color: #e2e8f0;
+}
+.fg-source-pill.equipped { background: rgba(16, 185, 129, 0.22); border-color: #34d399; color: #a7f3d0; }
+.fg-source-pill.bag { background: rgba(56, 189, 248, 0.18); border-color: #38bdf8; color: #bae6fd; }
+.fg-source-pill.storage { background: rgba(168, 85, 247, 0.22); border-color: #c084fc; color: #e9d5ff; }
+
+.fg-rate-btn {
+  background: rgba(248, 250, 252, 0.94);
+  color: #0f172a;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 3px 10px;
+  font-size: 10.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+/* Screenshot-style Contrasted Stat Card */
+.fg-stat-card {
+  width: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1.5px solid #64748b;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+
+.fg-stat-primary {
+  background: linear-gradient(180deg, #1e2436, #141926);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fg-stat-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.fg-stat-diff {
+  color: #4ade80;
+  font-size: 11px;
+  margin-left: 5px;
+}
+
+.fg-stat-secondary {
+  background: rgba(241, 245, 249, 0.94);
+  color: #1e293b;
+  padding: 7px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fg-sub-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.fg-sub-line strong {
+  color: #0f172a;
+}
+
+.fg-sub-set {
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px dashed #cbd5e1;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #4338ca;
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Circular Glowing Enhancement Pedestal */
+.fg-pedestal-wrap {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px 0;
+}
+
+.fg-pedestal-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.35), inset 0 0 18px rgba(168, 85, 247, 0.35);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.16), rgba(15, 23, 42, 0.72) 70%);
+}
+
+.fg-pedestal-ring.flash-ok {
+  animation: fgFlashOk 0.55s ease;
+}
+
+.fg-pedestal-ring.flash-fail {
+  animation: fgFlashFail 0.45s ease;
+}
+
+@keyframes fgFlashOk {
+  0% { box-shadow: 0 0 5px #fde047; transform: scale(0.95); }
+  50% { box-shadow: 0 0 42px #fde047, inset 0 0 28px #38bdf8; transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+@keyframes fgFlashFail {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); border-color: #ef4444; }
+  75% { transform: translateX(6px); border-color: #ef4444; }
+}
+
+.fg-pedestal-slot {
+  width: 78px;
+  height: 78px;
+  z-index: 2;
+}
+
+/* Item Name Banner & Enhance Action Box */
+.fg-action-box {
+  width: 100%;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid #475569;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: center;
+}
+
+.fg-item-title-bar {
+  font-size: 13.5px;
+  font-weight: 900;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.fg-chance-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.fg-chance-row strong {
+  color: #fde047;
+}
+
+.fg-pity-track {
+  height: 6px;
+  background: #1e293b;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.fg-pity-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  transition: width 0.2s ease;
+}
+
+.fg-cost-row {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.fg-cost-row .lack {
+  color: #f87171;
+}
+
+.fg-enhance-btn {
+  width: 100%;
+  padding: 11px;
+  border-radius: 8px;
+  border: 1.5px solid #fde68a;
+  background: linear-gradient(180deg, #f59e0b, #b45309);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35);
+}
+
+.fg-enhance-btn:disabled {
+  background: #334155;
+  border-color: #475569;
+  color: #94a3b8;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.fg-max-msg {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fde68a;
+  padding: 8px 0;
+}
+
+/* Craft Pane inside Center Stage */
+.fg-craft-grid {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fg-craft-card {
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid #523f7d;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fg-craft-info h4 { font-size: 13px; color: #f8fafc; margin-bottom: 3px; }
+.fg-craft-info p { font-size: 11px; color: #94a3b8; line-height: 1.35; }
+.fg-craft-cost { font-size: 10.5px; color: #fde047; font-weight: 800; margin-top: 3px; }
+
+/* Right Panel: Category Icon Tabs + Filters + Equipped/Bag/Storage Unified Grid */
+.fg-right-panel {
+  background: rgba(15, 18, 30, 0.92);
+  border: 1.5px solid #475569;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fg-cat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: #0f172a;
+  border-bottom: 1px solid #334155;
+}
+
+.fg-cat-btn {
+  padding: 8px 4px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #94a3b8;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fg-cat-btn.active {
+  background: linear-gradient(180deg, rgba(254, 243, 199, 0.16), rgba(245, 158, 11, 0.08));
+  color: #fef3c7;
+  border-bottom-color: #fbbf24;
+}
+
+.fg-filter-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 8px;
+  border-bottom: 1px solid #1e293b;
+}
+
+.fg-src-select {
+  flex: 1;
+  background: #1e293b;
+  border: 1px solid #475569;
+  color: #f8fafc;
+  border-radius: 6px;
+  padding: 5px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.fg-toggle-btn {
+  background: #1e293b;
+  border: 1px solid #475569;
+  color: #cbd5e1;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fg-toggle-btn.active {
+  background: #0284c7;
+  border-color: #7dd3fc;
+  color: #fff;
+}
+
+.fg-grid-wrap {
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  overflow-y: auto;
+  max-height: 365px;
+  align-content: start;
+}
+
+.fg-tile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: radial-gradient(circle at 50% 45%, #241d38, #0e0b18);
+  border: 2px solid #475569;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.1s ease;
+}
+
+.fg-tile:active { transform: scale(0.94); }
+
+.fg-tile.selected {
+  outline: 2.5px solid #fde047;
+  outline-offset: -1px;
+  box-shadow: 0 0 14px rgba(253, 224, 71, 0.65);
+}
+
+.fg-tile-src {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  font-size: 8.5px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 3px;
+  line-height: 1.15;
+  z-index: 2;
+}
+
+.fg-tile-src.equipped { background: #10b981; color: #052e16; }
+.fg-tile-src.bag { background: #0284c7; color: #e0f2fe; }
+.fg-tile-src.storage { background: #7c3aed; color: #f3e8ff; }
+
+.fg-right-footer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #0b1120;
+  border-top: 1px solid #1e293b;
+  font-size: 11px;
+  color: #cbd5e1;
+  font-weight: 800;
+}
+
+/* Rate Info Popup */
+.fg-rate-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 8, 18, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  z-index: 60;
+  backdrop-filter: blur(3px);
+}
+
+.fg-rate-card {
+  width: min(92vw, 390px);
+  max-height: 80vh;
+  overflow-y: auto;
+  background: #0f172a;
+  border: 2px solid #f59e0b;
+  border-radius: 12px;
+  padding: 14px;
+}
+
+/* Mobile Portrait Responsive Layout */
+@media (max-width: 720px) {
+  .fg-body {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 8px;
+  }
+  .fg-left-menu {
+    flex-direction: row;
+  }
+  .fg-mode-btn {
+    flex: 1;
+    justify-content: center;
+    padding: 8px 6px;
+  }
+  .fg-blacksmith-note {
+    display: none;
+  }
+  .fg-pedestal-wrap {
+    width: 102px;
+    height: 102px;
+  }
+  .fg-pedestal-slot {
+    width: 68px;
+    height: 68px;
+  }
+  .fg-grid-wrap {
+    grid-template-columns: repeat(5, 1fr);
+    max-height: 225px;
+  }
+}
