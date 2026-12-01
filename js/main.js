@@ -65,6 +65,7 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
+import { createTownWorld } from './town.js';
 import {
   CONSUMABLE_ITEMS,
   STAT_KR_LABELS,
@@ -502,6 +503,52 @@ const gridHelper = new THREE.GridHelper(32, 16, 0x38bdf8, 0x1e293b);
 gridHelper.position.y = 0.02;
 arenaGroup.add(gridHelper);
 
+const townWorld = createTownWorld(scene);
+
+function resetMovementInput() {
+  joy.active = false;
+  joy.dx = 0;
+  joy.dz = 0;
+  if (joyStick) joyStick.style.transform = 'translate(0px, 0px)';
+  Object.keys(keys).forEach((k) => { keys[k] = false; });
+}
+
+function isAnyModalOpen() {
+  return Array.from(document.querySelectorAll('.modal')).some((m) => !m.classList.contains('hidden'));
+}
+
+function setTownEnvironment(isTown) {
+  townWorld.setVisible(isTown);
+  arenaGroup.visible = !isTown;
+  const uiLayer = document.getElementById('ui-layer');
+  const combatCtrl = document.getElementById('combat-controls');
+  const qDrawer = document.getElementById('quick-drawer');
+
+  if (isTown) {
+    scene.background.setHex(0x7fb5e6);
+    scene.fog.color.setHex(0x9bc7ec);
+    scene.fog.density = 0.014;
+    if (uiLayer) uiLayer.classList.add('town-3d-active');
+    if (combatCtrl) {
+      combatCtrl.classList.remove('hidden');
+      combatCtrl.classList.add('town-move-only');
+    }
+    if (qDrawer) qDrawer.classList.remove('hidden');
+  } else {
+    scene.background.setHex(0x090f1d);
+    scene.fog.color.setHex(0x090f1d);
+    scene.fog.density = 0.022;
+    if (uiLayer) uiLayer.classList.remove('town-3d-active');
+    if (combatCtrl) combatCtrl.classList.remove('town-move-only');
+    if (qDrawer) {
+      qDrawer.classList.add('hidden');
+      qDrawer.classList.remove('open');
+      const arrow = document.getElementById('quick-toggle-arrow');
+      if (arrow) arrow.textContent = '<';
+    }
+  }
+}
+
 // --- Runtime State ---
 const state = {
   mode: 'char_select',
@@ -637,6 +684,8 @@ function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8) {
 function openCharacterScreen(forceCreate = false) {
   clearCombatEntities();
   closeAllModals();
+  resetMovementInput();
+  setTownEnvironment(false);
   document.getElementById('ui-layer').classList.add('hidden');
   document.getElementById('char-screen').classList.remove('hidden');
   floorMesh.material.color.setHex(0x131d33);
@@ -882,6 +931,8 @@ function spawnAiSquad(stats) {
 }
 
 function setupCommonCombatHud(stats, floorData) {
+  resetMovementInput();
+  setTownEnvironment(false);
   document.getElementById('town-dock').classList.add('hidden');
   document.getElementById('combat-controls').classList.remove('hidden');
   document.getElementById('boss-hud').classList.remove('hidden');
@@ -900,18 +951,15 @@ function setupCommonCombatHud(stats, floorData) {
 function enterTown() {
   state.mode = 'town';
   clearCombatEntities();
+  resetMovementInput();
   const stats = getPlayerStats();
-  state.player.x = 0; state.player.z = 2;
+  state.player.x = 0; state.player.z = 4.6; state.player.rotY = Math.PI;
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
   state.player.shield = 0; state.player.downed = false; state.player.potionCd = 0;
   rebuildPlayerMesh();
 
-  floorMesh.material.color.setHex(0x1e293b);
-  gridHelper.material.color.setHex(0x38bdf8);
-
-  document.getElementById('town-dock').classList.remove('hidden');
-  document.getElementById('combat-controls').classList.add('hidden');
+  setTownEnvironment(true);
   document.getElementById('boss-hud').classList.add('hidden');
   if (syncDailyShop(save, generateLootItem, true)) persistSave();
   document.getElementById('hud-floor-tag').textContent = `TOWN // ${save.unlockedFloor}F`;
@@ -1837,15 +1885,19 @@ const joyStick = document.getElementById('joystick-stick');
 const keys = {};
 
 window.addEventListener('keydown', (e) => {
-  if (state.mode !== 'combat') return;
+  if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  if (state.mode !== 'combat' && state.mode !== 'town') return;
+  if (state.mode === 'town' && isAnyModalOpen()) return;
   keys[e.code] = true;
-  if (e.code === 'Space') triggerAttack();
-  if (e.code === 'ShiftLeft') triggerDodge();
-  if (e.code === 'KeyQ') triggerSkill1();
-  if (e.code === 'KeyE') triggerSkill2();
-  if (e.code === 'Digit1') triggerQuickSlot(0);
-  if (e.code === 'Digit2') triggerQuickSlot(1);
-  if (e.code === 'Digit3') triggerQuickSlot(2);
+  if (state.mode === 'combat') {
+    if (e.code === 'Space') triggerAttack();
+    if (e.code === 'ShiftLeft') triggerDodge();
+    if (e.code === 'KeyQ') triggerSkill1();
+    if (e.code === 'KeyE') triggerSkill2();
+    if (e.code === 'Digit1') triggerQuickSlot(0);
+    if (e.code === 'Digit2') triggerQuickSlot(1);
+    if (e.code === 'Digit3') triggerQuickSlot(2);
+  }
 });
 window.addEventListener('keyup', (e) => (keys[e.code] = false));
 
@@ -1861,6 +1913,13 @@ function handleJoyMove(clientX, clientY) {
 joyZone.addEventListener('touchstart', (e) => { e.preventDefault(); joy.active = true; handleJoyMove(e.touches[0].clientX, e.touches[0].clientY); });
 joyZone.addEventListener('touchmove', (e) => { e.preventDefault(); if (joy.active) handleJoyMove(e.touches[0].clientX, e.touches[0].clientY); });
 joyZone.addEventListener('touchend', () => { joy.active = false; joy.dx = 0; joy.dz = 0; joyStick.style.transform = 'translate(0px, 0px)'; });
+joyZone.addEventListener('mousedown', (e) => { e.preventDefault(); joy.active = true; handleJoyMove(e.clientX, e.clientY); });
+window.addEventListener('mousemove', (e) => { if (joy.active) handleJoyMove(e.clientX, e.clientY); });
+window.addEventListener('mouseup', () => {
+  if (!joy.active) return;
+  joy.active = false; joy.dx = 0; joy.dz = 0;
+  joyStick.style.transform = 'translate(0px, 0px)';
+});
 
 function triggerAttack() { if (state.player.atkCd > 0) return; state.player.atkCd = getPlayerStats().effectiveAtkCd; performAttack(null); }
 
@@ -2124,6 +2183,15 @@ function updateHud() {
   updateShopHudWidget(save, state.mode === 'town');
   updateGuildHudWidget(save, state.mode === 'town');
 
+  // Mirror Quest / Guild / Shop alerts to the collapsible < / > Quick Drawer
+  const hasQuestAlert = !document.getElementById('quest-dock-badge')?.classList.contains('hidden');
+  const hasGuildAlert = !document.getElementById('guild-alert-badge')?.classList.contains('hidden');
+  const hasShopAlert = !document.getElementById('shop-fresh-badge')?.classList.contains('hidden');
+  document.getElementById('qd-badge-quest')?.classList.toggle('hidden', !hasQuestAlert);
+  document.getElementById('qd-badge-guild')?.classList.toggle('hidden', !hasGuildAlert);
+  document.getElementById('qd-badge-shop')?.classList.toggle('hidden', !hasShopAlert);
+  document.getElementById('quick-drawer-alert')?.classList.toggle('hidden', !(hasQuestAlert || hasGuildAlert || hasShopAlert));
+
   updateCdOverlay('cd-dodge', state.player.dodgeCd);
   updateCdOverlay('cd-skill1', state.player.sk1Cd);
   updateCdOverlay('cd-skill2', state.player.sk2Cd);
@@ -2157,6 +2225,43 @@ document.getElementById('town-quest-bar').addEventListener('click', () => openQu
 document.getElementById('btn-open-shop').addEventListener('click', () => openShopModal());
 document.getElementById('btn-open-guild').addEventListener('click', () => openGuildModal());
 
+const quickDrawerEl = document.getElementById('quick-drawer');
+const quickToggleBtn = document.getElementById('btn-quick-toggle');
+const quickToggleArrow = document.getElementById('quick-toggle-arrow');
+if (quickToggleBtn && quickDrawerEl) {
+  quickToggleBtn.addEventListener('click', () => {
+    const isOpen = quickDrawerEl.classList.toggle('open');
+    if (quickToggleArrow) quickToggleArrow.textContent = isOpen ? '>' : '<';
+  });
+}
+
+function openTownMenuAction(actionId) {
+  if (quickDrawerEl) {
+    quickDrawerEl.classList.remove('open');
+    if (quickToggleArrow) quickToggleArrow.textContent = '<';
+  }
+  if (actionId === 'tower') {
+    renderTowerModal();
+    document.getElementById('modal-tower').classList.remove('hidden');
+  } else if (actionId === 'inventory') {
+    openInventoryModal('bag');
+  } else if (actionId === 'skills') {
+    openSkillsModal();
+  } else if (actionId === 'forge') {
+    openForgeModal(null);
+  } else if (actionId === 'shop') {
+    openShopModal();
+  } else if (actionId === 'guild') {
+    openGuildModal();
+  } else if (actionId === 'quest') {
+    openQuestModal();
+  }
+}
+
+document.querySelectorAll('[data-qaction]').forEach((btn) => {
+  btn.addEventListener('click', () => openTownMenuAction(btn.dataset.qaction));
+});
+
 document.getElementById('btn-open-patch').addEventListener('click', () => {
   renderPatchModal(); document.getElementById('modal-patch').classList.remove('hidden');
 });
@@ -2183,8 +2288,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v151Note = {
+    version: 'v1.5.1 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[3D 시작의 마을 광장 1단계] 코드 기반 석재 광장 · 중앙 푸른 크리스탈 게이트 · 대장간 · 상점 · 길드 본부 · 퀘스트 게시판 · 결투장/거래소 예정지 구축',
+      '[대기실 자유 이동] 조이스틱(모바일/마우스) 및 WASD·방향키로 광장을 자유롭게 돌아다니고 건물 충돌 처리 및 3인칭 팔로우 카메라 적용',
+      '[우측 상단 < / > 접이식 퀵메뉴] 기존 하단 도크·우측 버튼을 깔끔하게 숨기고 우측 상단 < 버튼으로 7개 메뉴(층 공략·인벤토리·스킬·대장간·상점·길드·퀘스트)를 펼치고 접는 서랍 UI 추가'
+    ]
+  };
   const v141Note = {
-    version: 'v1.4.1 (현재 버전)',
+    version: 'v1.4.1',
     date: '2026-12-01',
     items: [
       '[길드 가입 방식 설정] 길드 창설 및 [홈·출석] 설정에서 [⚡ 자동가입 / ✋ 승인가입] 전환 지원 (길드장·부길드장 권한)',
@@ -2299,7 +2413,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -2511,9 +2625,46 @@ function animate(now) {
   }
 
   if (state.mode === 'town') {
-    if (state.player.mesh) state.player.mesh.rotation.y += dt * 0.8;
-    camera.position.lerp(new THREE.Vector3(0, 7.5, 9.5), 0.08);
-    camera.lookAt(0, 1.1, 2);
+    const modalOpen = isAnyModalOpen();
+    let mx = modalOpen ? 0 : joy.dx;
+    let mz = modalOpen ? 0 : joy.dz;
+    if (!modalOpen) {
+      if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+    }
+
+    const len = Math.hypot(mx, mz);
+    const townSpeed = 6.2;
+    if (len > 0.05) {
+      mx /= Math.max(1, len);
+      mz /= Math.max(1, len);
+      state.player.x += mx * townSpeed * dt;
+      state.player.z += mz * townSpeed * dt;
+      townWorld.clampTownPosition(state.player);
+      state.player.rotY = Math.atan2(mx, mz);
+    }
+
+    if (state.player.mesh) {
+      const bobY = len > 0.05 ? Math.abs(Math.sin(now * 0.014)) * 0.14 : 0;
+      state.player.mesh.position.set(state.player.x, bobY, state.player.z);
+      state.player.mesh.rotation.y = state.player.rotY;
+      state.player.mesh.rotation.z = 0;
+      if (state.player.mesh.userData?.weaponPivot) {
+        state.player.mesh.userData.weaponPivot.rotation.x = len > 0.05 ? Math.sin(now * 0.014) * 0.22 : 0;
+      }
+    }
+
+    townWorld.update(dt, now * 0.001, state.player);
+
+    const camTargetPos = new THREE.Vector3(
+      state.player.x * 0.92,
+      5.9,
+      state.player.z + 8.6
+    );
+    camera.position.lerp(camTargetPos, 0.1);
+    camera.lookAt(state.player.x * 0.85, 1.55, state.player.z - 3.2);
   } else if (state.mode === 'combat') {
     const stats = getPlayerStats();
 
