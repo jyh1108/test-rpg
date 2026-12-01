@@ -1,5 +1,6 @@
 import {
   RARITIES,
+  RARITY_ORDER,
   EQUIP_SLOTS,
   GEAR_SETS,
   WEAPON_TYPES
@@ -8,17 +9,29 @@ import {
   CONSUMABLE_ITEMS,
   addConsumable
 } from './consumables.js';
+import {
+  CRAFT_MATERIALS,
+  CRAFT_MATERIAL_ORDER,
+  CRAFT_RARITY_RATES,
+  getMaterialForFloor,
+  ensureMaterialsSave,
+  getMaterialCount,
+  consumeMaterial,
+  getCraftRecipesForFloor
+} from './materials.js';
 
 let ctx = null;
 
 const uiState = {
-  mode: 'enhance',      // 'enhance' | 'craft'
-  catFilter: 'all',     // 'all' | 'weapon' | 'armor' | 'acc'
-  srcFilter: 'all',     // 'all' | 'equipped' | 'bag' | 'storage'
+  mode: 'enhance',       // 'enhance' | 'craft'
+  craftFloor: 1,         // Selected floor tier (1~5) for crafting
+  catFilter: 'all',      // 'all' | 'weapon' | 'armor' | 'acc'
+  srcFilter: 'all',      // 'all' | 'equipped' | 'bag' | 'storage'
   hideUnequipped: false,
-  selectedUid: null,    // Starts null (NO auto-selection)
+  selectedUid: null,     // Starts null (NO auto-selection)
   showRateModal: false,
-  lastAnim: null        // 'ok' | 'fail' | null
+  craftedResult: null,   // Newly crafted item for showcase modal
+  lastAnim: null         // 'ok' | 'fail' | null
 };
 
 const STAT_KR = { str: '힘', vit: '활력', agi: '민첩', dex: '재주', res: '수완', wil: '의지' };
@@ -102,10 +115,13 @@ export function initForgeUI(callbacks) {
 
 export function openForgeModal(targetUid = null) {
   if (!ctx) return;
+  const save = ctx.getSave();
+  ensureMaterialsSave(save);
   uiState.mode = 'enhance';
+  uiState.craftFloor = Math.min(5, Math.max(1, save.unlockedFloor || 1));
   uiState.showRateModal = false;
+  uiState.craftedResult = null;
   uiState.lastAnim = null;
-  // Explicitly clear selection when opened from dock (no auto-select), only select if targetUid was passed from inventory
   uiState.selectedUid = targetUid || null;
   renderForge();
   document.getElementById('modal-forge').classList.remove('hidden');
@@ -116,6 +132,7 @@ function renderForge(scrollToTop = false) {
   if (!root || !ctx) return;
 
   const save = ctx.getSave();
+  ensureMaterialsSave(save);
   const allItems = collectAllItems(save);
 
   const filtered = allItems.filter(({ item, source }) => {
@@ -128,7 +145,6 @@ function renderForge(scrollToTop = false) {
     return true;
   });
 
-  // NO auto-selection: only resolve if user explicitly picked an item
   const selectedEntry = uiState.selectedUid
     ? (allItems.find((e) => e.item.uid === uiState.selectedUid) || null)
     : null;
@@ -142,6 +158,10 @@ function renderForge(scrollToTop = false) {
   const rightPanelHtml = isCraft
     ? ''
     : `<div class="fg-right-panel">${buildRightGridHtml(allItems.length, filtered, selectedEntry)}</div>`;
+
+  let overlayHtml = '';
+  if (uiState.craftedResult) overlayHtml = buildCraftedResultOverlay(uiState.craftedResult);
+  else if (uiState.showRateModal) overlayHtml = buildRateInfoOverlay();
 
   root.innerHTML = `
     <div class="fg-topbar">
@@ -157,7 +177,6 @@ function renderForge(scrollToTop = false) {
     </div>
 
     <div class="fg-body ${isCraft ? 'craft-layout' : ''}" id="fg-scroll-body">
-      <!-- Left Sub-Menu -->
       <div class="fg-left-menu">
         <button class="fg-mode-btn ${uiState.mode === 'enhance' ? 'active' : ''}" data-fgmode="enhance">
           <span>🔨</span><span>장비 강화</span>
@@ -167,21 +186,19 @@ function renderForge(scrollToTop = false) {
         </button>
         <div class="fg-blacksmith-note">
           <strong>대장간 안내</strong>
-          • 착용·가방·창고의 장비를 자유롭게 선택해 강화하세요.<br/>
-          • +3까지 100% 성공, 실패 시 파괴 없이 천장 +15% 누적!
+          • 보스·중간보스 전용 재료로 해당 층 구간 장비를 랜덤 제작하세요.<br/>
+          • 강화는 +3까지 100%, 실패 시 파괴 없이 천장 +15% 누적!
         </div>
       </div>
 
-      <!-- Center Stage -->
       <div class="fg-center-stage">
         ${centerHtml}
       </div>
 
-      <!-- Right Unified Equipment Grid (Hidden in Craft Mode) -->
       ${rightPanelHtml}
     </div>
 
-    ${uiState.showRateModal ? buildRateInfoOverlay() : ''}
+    ${overlayHtml}
   `;
 
   uiState.lastAnim = null;
@@ -318,43 +335,122 @@ function buildEnhanceCenterHtml(save, entry) {
     </div>`;
 }
 
+// === FLOOR-MATERIAL BASED RANDOM CRAFTING ===
 function buildCraftCenterHtml(save) {
-  const fl = Math.max(1, save.unlockedFloor || 1);
-  const wCostCol = 250 + fl * 120;
-  const gCostCol = 200 + fl * 100;
+  const maxUnlocked = Math.min(5, Math.max(1, save.unlockedFloor || 1));
+  if (uiState.craftFloor > maxUnlocked) uiState.craftFloor = maxUnlocked;
+
+  const fl = uiState.craftFloor;
+  const mat = getMaterialForFloor(fl);
+  const ownedMat = getMaterialCount(save, mat.id);
+  const recipes = getCraftRecipesForFloor(fl);
+
+  const floorTabsHtml = CRAFT_MATERIAL_ORDER.map((mid) => {
+    const m = CRAFT_MATERIALS[mid];
+    const cnt = getMaterialCount(save, mid);
+    const locked = m.floor > maxUnlocked;
+    return `
+      <button class="fg-floor-tab ${m.floor === fl ? 'active' : ''} ${locked ? 'locked' : ''}" data-cfloor="${m.floor}" ${locked ? 'disabled' : ''}>
+        <span>${locked ? '🔒' : `${m.floor}F`}</span>
+        <span class="fg-floor-tab-icon">${m.icon}</span>
+        <span class="fg-floor-tab-cnt">${locked ? '잠김' : `x${cnt}`}</span>
+      </button>`;
+  }).join('');
+
+  const recipeCardsHtml = recipes.map((r) => {
+    const lackMat = ownedMat < r.matQty;
+    const lackCol = save.col < r.colCost;
+    const canCraft = !lackMat && !lackCol;
+    return `
+      <div class="fg-craft-card">
+        <div class="fg-craft-info">
+          <h4>${r.title}</h4>
+          <p>${r.desc}</p>
+          <div class="fg-craft-cost">
+            <span class="${lackMat ? 'lack' : ''}">${mat.icon} ${mat.shortName} ${ownedMat}/${r.matQty}</span>
+            <span class="${lackCol ? 'lack' : ''}">💰 ${r.colCost.toLocaleString()} Col</span>
+          </div>
+        </div>
+        <button class="sao-btn ${canCraft ? r.btnClass : 'disabled'} fg-craft-btn" data-craftid="${r.id}" ${canCraft ? '' : 'disabled'}>
+          제작
+        </button>
+      </div>`;
+  }).join('');
+
   const potCostCol = 150;
+  const lackPotCol = save.col < potCostCol;
 
   return `
     <div class="fg-stage-toprow">
-      <span class="fg-source-pill equipped">현재 해금 층: ${fl}F 제작 가능</span>
-      <button class="fg-rate-btn" id="fg-rate-pill">% 강화 확률표</button>
+      <span class="fg-source-pill equipped">전용 재료 제작 (Lv.${mat.minLv}~${mat.maxLv} 구간)</span>
+      <button class="fg-rate-btn" id="fg-rate-pill">% 제작·강화 확률</button>
     </div>
+
+    <div class="fg-floor-tabs">${floorTabsHtml}</div>
+
+    <div class="fg-mat-banner">
+      <div class="fg-mat-banner-left">
+        <div class="fg-mat-icon-box rarity-${mat.rarityId}">${mat.icon}</div>
+        <div class="fg-mat-banner-info">
+          <h4 class="text-${mat.rarityId}">[${fl}층 전용 재료] ${mat.name}</h4>
+          <p>${mat.sourceDesc} · Lv.${mat.minLv}~${mat.maxLv} 랜덤 등급 제작</p>
+        </div>
+      </div>
+      <div class="fg-mat-owned-pill">
+        <small>보유 수량</small>
+        <strong>${ownedMat}개</strong>
+      </div>
+    </div>
+
     <div class="fg-craft-grid">
-      <div class="fg-craft-card">
-        <div class="fg-craft-info">
-          <h4>⚔️ ${fl}층 전용 무기 랜덤 제작</h4>
-          <p>현재 직업이 사용할 수 있는 ${fl}층 세트 무기를 제작합니다. (2단계에서 층별 보스 전용 재료 제작으로 개편 예정)</p>
-          <div class="fg-craft-cost">비용: 💰 ${wCostCol.toLocaleString()} Col + 💎 강화석 3개</div>
-        </div>
-        <button class="sao-btn orange fg-craft-btn" id="fg-craft-wep">제작</button>
-      </div>
+      ${recipeCardsHtml}
 
-      <div class="fg-craft-card">
+      <div class="fg-craft-card" style="border-color:#0f766e">
         <div class="fg-craft-info">
-          <h4>🛡️ ${fl}층 방어구/장신구 랜덤 제작</h4>
-          <p>머리·몸통·다리·신발·망토·목걸이·반지 중 ${fl}층 세트 장비를 제작합니다.</p>
-          <div class="fg-craft-cost">비용: 💰 ${gCostCol.toLocaleString()} Col + 💎 강화석 2개</div>
+          <h4>🧪 ${fl}층 전투 포션 보급 세트</h4>
+          <p>${fl}층 구간에 맞는 체력 포션 3개 + 마나 포션 3개를 콜로 즉시 제작합니다.</p>
+          <div class="fg-craft-cost">
+            <span class="${lackPotCol ? 'lack' : ''}">💰 ${potCostCol} Col</span>
+          </div>
         </div>
-        <button class="sao-btn cyan fg-craft-btn" id="fg-craft-gear">제작</button>
+        <button class="sao-btn fg-craft-btn" style="background:#0d9488" id="fg-craft-pot" ${lackPotCol ? 'disabled' : ''}>제작</button>
       </div>
+    </div>`;
+}
 
-      <div class="fg-craft-card">
-        <div class="fg-craft-info">
-          <h4>🧪 전투 포션 보급 세트 제작</h4>
-          <p>현재 층수에 맞는 체력 포션 3개 + 마나 포션 3개를 즉시 제작합니다.</p>
-          <div class="fg-craft-cost">비용: 💰 ${potCostCol} Col</div>
+function buildCraftedResultOverlay(item) {
+  const rar = RARITIES[item.rarityId] || RARITIES.common;
+  const setObj = GEAR_SETS[item.setId];
+  const slotMeta = EQUIP_SLOTS.find((s) => s.id === item.slot) || { name: '장비' };
+  const eff = ctx.getEffectiveItemValues(item);
+  const mainStat = item.slot === 'weapon'
+    ? `물리공격력 ${eff.patk} · 마법공격력 ${eff.matk}`
+    : `최대 체력 +${eff.hp} · 방어력 +${eff.def}`;
+  const subTxt = Object.entries(item.stats || {})
+    .filter(([, v]) => v > 0)
+    .map(([k, v]) => `${STAT_KR[k] || k}+${v}`)
+    .join(' · ');
+
+  return `
+    <div class="fg-rate-overlay" id="fg-craft-res-backdrop">
+      <div class="fg-rate-card rarity-${item.rarityId}">
+        <div class="fg-craft-res-head">
+          <span class="fg-source-pill equipped">⚒️ 장비 제작 성공!</span>
+          <div class="rpg-slot fg-pedestal-slot rarity-${item.rarityId}">
+            ${getItemSvgIcon(item)}
+            <span class="rpg-badge-lv">Lv.${item.itemLevel || 1}</span>
+          </div>
+          <h4 class="text-${item.rarityId}" style="font-size:15px">[${rar.name}] ${item.name}</h4>
+          <div style="font-size:11px;color:#94a3b8">${slotMeta.name} · 요구 Lv.${item.itemLevel || 1} · ${setObj ? setObj.name : ''}</div>
         </div>
-        <button class="sao-btn fg-craft-btn" style="background:#0d9488" id="fg-craft-pot">제작</button>
+        <div style="background:#0b1120;border:1px solid #334155;border-radius:8px;padding:9px;font-size:11.5px;line-height:1.5;margin-bottom:10px;text-align:center">
+          <div><strong>${mainStat}</strong></div>
+          <div style="color:#7dd3fc">추가 능력치: ${subTxt || '없음'}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+          <button class="sao-btn orange" id="fg-res-go-enhance">🔨 바로 강화하기</button>
+          <button class="sao-btn cyan" id="fg-res-close">확인 (가방 보관)</button>
+        </div>
       </div>
     </div>`;
 }
@@ -404,24 +500,38 @@ function buildRightGridHtml(totalCount, filtered, selectedEntry) {
 }
 
 function buildRateInfoOverlay() {
-  let rows = '';
+  const craftRows = RARITY_ORDER.filter((rid) => rid !== 'relic').map((rid) => {
+    const r = RARITIES[rid];
+    const rate = CRAFT_RARITY_RATES[rid] || 0;
+    return `<tr><td class="text-${rid}" style="font-weight:800">${r.name}</td><td style="font-weight:800">${rate.toFixed(1)}%</td></tr>`;
+  }).join('');
+
+  let enhRows = '';
   for (let p = 0; p < 15; p++) {
     const rate = p < 3 ? 100 : Math.max(25, 90 - p * 7);
     const col = 100 + p * 60;
     const stone = 1 + Math.floor(p / 3);
-    rows += `<tr><td>+${p} → +${p + 1}</td><td style="color:#fde047;font-weight:800">${rate}%</td><td>${col} Col</td><td>${stone}개</td></tr>`;
+    enhRows += `<tr><td>+${p} → +${p + 1}</td><td style="color:#fde047;font-weight:800">${rate}%</td><td>${col}</td><td>${stone}개</td></tr>`;
   }
+
   return `
     <div class="fg-rate-overlay" id="fg-rate-backdrop">
       <div class="fg-rate-card">
         <div class="modal-head">
-          <h3>% 장비 강화 확률표</h3>
+          <h3>% 대장간 제작 · 강화 확률표</h3>
           <button class="close-modal" id="fg-close-rate">✕</button>
         </div>
-        <p class="modal-sub">실패 시 장비가 파괴되거나 단계가 하락하지 않으며, 해당 장비의 천장 보정 확률이 <strong>+15%</strong>씩 누적됩니다.</p>
+
+        <h4 style="font-size:12px;color:#7dd3fc;margin:6px 0 4px">⚒️ 전용 재료 장비 제작 등급 확률 (하향 적용)</h4>
+        <table class="rate-table" style="margin-bottom:10px">
+          <thead><tr><th>제작 등급</th><th>등장 확률</th></tr></thead>
+          <tbody>${craftRows}</tbody>
+        </table>
+
+        <h4 style="font-size:12px;color:#fde68a;margin:6px 0 4px">🔨 장비 강화 확률 (실패 시 파괴 없음 · 천장 +15%)</h4>
         <table class="rate-table">
-          <thead><tr><th>강화 단계</th><th>기본 성공률</th><th>비용(Col)</th><th>강화석</th></tr></thead>
-          <tbody>${rows}</tbody>
+          <thead><tr><th>단계</th><th>성공률</th><th>콜</th><th>강화석</th></tr></thead>
+          <tbody>${enhRows}</tbody>
         </table>
       </div>
     </div>`;
@@ -444,16 +554,35 @@ function bindForgeEvents(save, selectedEntry) {
   if (rBackdrop) rBackdrop.addEventListener('click', (e) => { if (e.target === rBackdrop) { uiState.showRateModal = false; renderForge(); } });
   if (rClose) rClose.addEventListener('click', () => { uiState.showRateModal = false; renderForge(); });
 
+  // Crafted Result Popup Events
+  const crBackdrop = document.getElementById('fg-craft-res-backdrop');
+  const crClose = document.getElementById('fg-res-close');
+  const crGoEnh = document.getElementById('fg-res-go-enhance');
+  if (crBackdrop) crBackdrop.addEventListener('click', (e) => { if (e.target === crBackdrop) { uiState.craftedResult = null; renderForge(); } });
+  if (crClose) crClose.addEventListener('click', () => { uiState.craftedResult = null; renderForge(); });
+  if (crGoEnh && uiState.craftedResult) {
+    crGoEnh.addEventListener('click', () => {
+      uiState.selectedUid = uiState.craftedResult.uid;
+      uiState.craftedResult = null;
+      uiState.mode = 'enhance';
+      renderForge(true);
+    });
+  }
+
   const deselectBtn = document.getElementById('fg-deselect');
   if (deselectBtn) {
-    deselectBtn.addEventListener('click', () => {
-      uiState.selectedUid = null;
-      renderForge();
-    });
+    deselectBtn.addEventListener('click', () => { uiState.selectedUid = null; renderForge(); });
   }
 
   root.querySelectorAll('.fg-mode-btn').forEach((btn) => {
     btn.addEventListener('click', () => { uiState.mode = btn.dataset.fgmode; renderForge(true); });
+  });
+
+  root.querySelectorAll('.fg-floor-tab[data-cfloor]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      uiState.craftFloor = Number(btn.dataset.cfloor);
+      renderForge();
+    });
   });
 
   root.querySelectorAll('.fg-cat-btn').forEach((btn) => {
@@ -474,6 +603,7 @@ function bindForgeEvents(save, selectedEntry) {
     });
   });
 
+  // Execute Enhancement
   const doBtn = document.getElementById('fg-do-enhance');
   if (doBtn && selectedEntry) {
     doBtn.addEventListener('click', () => {
@@ -504,38 +634,48 @@ function bindForgeEvents(save, selectedEntry) {
     });
   }
 
-  // Crafting Actions (Temporary until Step 2 boss-material crafting replaces them)
-  const fl = Math.max(1, save.unlockedFloor || 1);
-  const craftRates = { shabby: 0, common: 42, rare: 38, epic: 16, legendary: 4, unique: 0, relic: 0 };
+  // Execute Material-Based Floor Tier Crafting
+  const fl = uiState.craftFloor;
+  const recipes = getCraftRecipesForFloor(fl);
+  root.querySelectorAll('[data-craftid]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const r = recipes.find((x) => x.id === btn.dataset.craftid);
+      if (!r) return;
+      if (getMaterialCount(save, r.matId) < r.matQty) {
+        return ctx.showToast(`❌ [${CRAFT_MATERIALS[r.matId].name}] 재료가 부족합니다! (${r.matQty}개 필요)`);
+      }
+      if (save.col < r.colCost) {
+        return ctx.showToast(`❌ 콜(${r.colCost} Col)이 부족합니다.`);
+      }
 
-  const craftWep = document.getElementById('fg-craft-wep');
-  if (craftWep) {
-    craftWep.addEventListener('click', () => {
-      const costCol = 250 + fl * 120;
-      if (save.col < costCol || save.stone < 3) return ctx.showToast('❌ 콜 또는 강화석(3개)이 부족합니다.');
-      save.col -= costCol; save.stone -= 3;
-      const newItem = ctx.generateLootItem({ floorNum: fl, jobId: save.jobId, forcedSlot: 'weapon', customRates: craftRates });
+      consumeMaterial(save, r.matId, r.matQty);
+      save.col -= r.colCost;
+
+      let chosenSlot = null;
+      if (r.forcedSlot === 'weapon') {
+        chosenSlot = 'weapon';
+      } else if (r.forcedSlot === 'armor_acc') {
+        const pool = ['head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
+        chosenSlot = pool[Math.floor(Math.random() * pool.length)];
+      }
+
+      const newItem = ctx.generateLootItem({
+        floorNum: fl,
+        jobId: save.jobId,
+        forcedSlot: chosenSlot,
+        customRates: CRAFT_RARITY_RATES
+      });
       save.bag.unshift(newItem);
-      ctx.persistSave(); ctx.updateHud(); renderForge();
-      ctx.showToast(`⚒️ [${RARITIES[newItem.rarityId].name} Lv.${newItem.itemLevel}] ${newItem.name} 제작 완료! (가방 보관)`);
-    });
-  }
+      uiState.craftedResult = newItem;
 
-  const craftGear = document.getElementById('fg-craft-gear');
-  if (craftGear) {
-    craftGear.addEventListener('click', () => {
-      const costCol = 200 + fl * 100;
-      if (save.col < costCol || save.stone < 2) return ctx.showToast('❌ 콜 또는 강화석(2개)이 부족합니다.');
-      save.col -= costCol; save.stone -= 2;
-      const gearSlots = ['head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
-      const slot = gearSlots[Math.floor(Math.random() * gearSlots.length)];
-      const newItem = ctx.generateLootItem({ floorNum: fl, jobId: save.jobId, forcedSlot: slot, customRates: craftRates });
-      save.bag.unshift(newItem);
-      ctx.persistSave(); ctx.updateHud(); renderForge();
-      ctx.showToast(`⚒️ [${RARITIES[newItem.rarityId].name} Lv.${newItem.itemLevel}] ${newItem.name} 제작 완료! (가방 보관)`);
+      ctx.persistSave();
+      ctx.updateHud();
+      renderForge();
+      ctx.showToast(`⚒️ [${RARITIES[newItem.rarityId].name} Lv.${newItem.itemLevel}] ${newItem.name} 제작!`);
     });
-  }
+  });
 
+  // Potion Supply Craft
   const craftPot = document.getElementById('fg-craft-pot');
   if (craftPot) {
     craftPot.addEventListener('click', () => {
