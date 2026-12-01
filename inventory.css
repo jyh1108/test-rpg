@@ -1,4 +1,4 @@
-/* === V5-STEP3 RPG GRID INVENTORY UI === */
+/* === V5-STEP4 RPG GRID INVENTORY UI (Lv System, Ring Slot, No Relic Slot) === */
 .inv-modal-shell {
   width: min(98vw, 860px);
   max-height: 92vh;
@@ -74,17 +74,61 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 4px;
+  padding-bottom: 5px;
   border-bottom: 1px solid rgba(167, 139, 250, 0.22);
+  gap: 6px;
+}
+
+.inv-char-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
 }
 
 .inv-char-title {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 900;
   color: #f8fafc;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.inv-lv-pill {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #111827;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.inv-exp-track {
+  position: relative;
+  height: 10px;
+  background: #0e0a1a;
+  border: 1px solid #4c3a75;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.inv-exp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  transition: width 0.2s ease;
+}
+
+.inv-exp-text {
+  position: absolute;
+  inset: 0;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  text-align: center;
+  line-height: 9px;
+  text-shadow: 0 1px 2px #000;
 }
 
 .inv-close-red {
@@ -132,8 +176,8 @@
 }
 
 .inv-crest-svg {
-  width: 104px;
-  height: 104px;
+  width: 102px;
+  height: 102px;
   filter: drop-shadow(0 0 14px rgba(168, 85, 247, 0.75));
 }
 
@@ -177,6 +221,10 @@
   background: rgba(185, 28, 28, 0.35);
 }
 
+.rpg-slot.lv-locked-item {
+  filter: saturate(0.75);
+}
+
 .rpg-slot-svg {
   width: 68%;
   height: 68%;
@@ -210,8 +258,12 @@
   font-size: 9.5px;
   font-weight: 800;
   color: #f8fafc;
-  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.78));
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.82));
   padding-bottom: 1px;
+}
+
+.rpg-badge-lv.req-high {
+  color: #f87171;
 }
 
 .rpg-badge-check {
@@ -226,7 +278,16 @@
   border-radius: 3px;
 }
 
-/* Bottom Row: Weapon + Cloak + Locked Relic + Trait */
+.rpg-badge-lock {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 9.5px;
+  line-height: 1;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* Bottom Row: 무기 + 망토 + 넓은 특성 버튼 (유물 슬롯 제거됨) */
 .inv-weapon-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -237,39 +298,24 @@
   padding: 6px;
 }
 
-.inv-mini-skill-slot {
-  aspect-ratio: 1 / 1;
-  background: linear-gradient(180deg, #271d40, #120d1f);
-  border: 1.5px solid #58438a;
+.inv-trait-wide-btn {
+  grid-column: span 2;
+  background: linear-gradient(160deg, #4c358a, #26184a);
+  border: 1.5px solid #a78bfa;
   border-radius: 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   cursor: pointer;
-  color: #e2e8f0;
-  font-size: 9.5px;
-  font-weight: 800;
-  text-align: center;
-  padding: 2px;
+  color: #f8fafc;
+  padding: 6px;
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.25);
 }
 
-.inv-mini-skill-slot span:first-child { font-size: 19px; line-height: 1; }
-
-.inv-mini-skill-slot.locked-slot {
-  background: rgba(15, 11, 24, 0.85);
-  border-color: #3b2d52;
-  color: #f87171;
-  opacity: 0.75;
-  cursor: not-allowed;
-}
-
-.inv-mini-skill-slot.trait-btn {
-  background: linear-gradient(180deg, #43307a, #241845);
-  border-color: #a78bfa;
-  color: #e0f2fe;
-}
+.inv-trait-wide-btn strong { font-size: 12px; color: #fde68a; }
+.inv-trait-wide-btn small { font-size: 10px; color: #c4b5fd; }
 
 /* Bottom Set Option Box */
 .inv-set-panel {
@@ -391,7 +437,7 @@
 }
 
 .inv-detail-card {
-  width: min(92vw, 350px);
+  width: min(92vw, 355px);
   background: #171128;
   border: 2px solid #7c5cbf;
   border-radius: 12px;
@@ -413,6 +459,17 @@
   line-height: 1.5;
   color: #e2e8f0;
   margin-bottom: 10px;
+}
+
+.inv-req-warn {
+  margin-top: 5px;
+  padding: 4px 7px;
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid #ef4444;
+  border-radius: 5px;
+  color: #fca5a5;
+  font-size: 11px;
+  font-weight: 800;
 }
 
 .inv-diff-pos { color: #4ade80; font-weight: 800; }
