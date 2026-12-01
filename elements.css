@@ -243,3 +243,14 @@
   text-align: center;
   line-height: 1.4;
 }
+
+/* === V12.2 HUD COMBAT POWER PILL === */
+.hud-cp-pill {
+  color: #fde68a !important;
+  font-weight: 800;
+}
+
+.hud-cp-pill strong {
+  color: #fbbf24 !important;
+  text-shadow: 0 0 6px rgba(251, 191, 36, 0.55);
+}
