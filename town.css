@@ -1,3 +1,52 @@
+/* === V15.4 COMPACT TOP-LEFT HUD (LV + HP + MP ONLY) === */
+.player-status-box {
+  width: min(44vw, 172px) !important;
+  min-width: 132px !important;
+  padding: 5px 7px !important;
+  gap: 3px !important;
+}
+
+.player-status-box .status-header {
+  gap: 4px !important;
+  margin-bottom: 1px !important;
+}
+
+#hud-player-name,
+#hud-dmg-badge,
+#hud-elem-badge,
+#hud-floor-tag,
+#hud-cloud-status,
+.player-status-box .atk-mini-line,
+.player-status-box #active-buffs-row {
+  display: none !important;
+}
+
+#hud-class-badge {
+  font-size: 10.5px !important;
+  padding: 1px 7px !important;
+  line-height: 1.35 !important;
+}
+
+.player-status-box .hp-bar-wrap {
+  height: 14px !important;
+}
+
+.player-status-box .hp-text {
+  font-size: 9.5px !important;
+}
+
+.player-status-box .mp-bar-wrap {
+  height: 11px !important;
+}
+
+.player-status-box .mp-text {
+  font-size: 8.5px !important;
+}
+
+.player-status-box .party-mini-list:empty {
+  display: none !important;
+}
+
 /* === V15.1 3D TOWN SQUARE & COLLAPSIBLE < / > QUICK DRAWER === */
 
 /* Hide legacy bottom dock & side floating buttons while 3D Town is active */
@@ -246,15 +295,15 @@
 }
 
 .town-npc-emblem {
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #f59e0b, #b45309);
   border: 2px solid #fef08a;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 17px;
+  font-size: 14px;
   line-height: 1;
   box-shadow: 0 0 12px rgba(251, 191, 36, 0.65), 0 4px 10px rgba(0, 0, 0, 0.6);
   position: relative;
@@ -337,59 +386,24 @@
   color: #fef9c3;
 }
 
-.town-npc-prompt {
-  display: none;
-  align-items: center;
-  gap: 5px;
-  background: rgba(15, 23, 42, 0.94);
-  border: 1.5px solid #38bdf8;
-  color: #e0f2fe;
-  font-size: 10px;
-  font-weight: 800;
-  padding: 3px 8px;
-  border-radius: 7px;
-  white-space: nowrap;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.45), 0 4px 12px rgba(0, 0, 0, 0.7);
-  animation: tiPulse 1.4s ease-in-out infinite;
-}
-
-.town-npc-tag.active .town-npc-prompt {
-  display: inline-flex;
-}
-
-.town-npc-key {
-  background: #f8fafc;
-  color: #0f172a;
-  font-size: 9.5px;
-  font-weight: 900;
-  padding: 0 5px;
-  border-radius: 4px;
-  line-height: 15px;
-}
-
-@keyframes tiPulse {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
-}
-
-/* Bottom-Right Proximity Interaction Action Button */
+/* Compact Proximity Interaction Action Button */
 .town-interact-btn {
   pointer-events: auto;
   position: fixed;
-  right: 14px;
-  bottom: 76px;
+  right: 12px;
+  bottom: 62px;
   z-index: 23;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 14px 9px 10px;
-  border-radius: 15px;
-  background: linear-gradient(150deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.94));
-  border: 2px solid #fbbf24;
+  gap: 7px;
+  padding: 6px 11px 6px 7px;
+  border-radius: 12px;
+  background: linear-gradient(150deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.92));
+  border: 1.5px solid #fbbf24;
   color: #f8fafc;
   cursor: pointer;
   backdrop-filter: blur(8px);
-  box-shadow: 0 0 22px rgba(251, 191, 36, 0.45), 0 8px 22px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 16px rgba(251, 191, 36, 0.4), 0 6px 16px rgba(0, 0, 0, 0.68);
   transition: transform 0.14s ease, opacity 0.18s ease;
   animation: tiPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -404,39 +418,39 @@
 
 .town-interact-btn[data-theme="tower"] {
   border-color: #38bdf8;
-  box-shadow: 0 0 22px rgba(56, 189, 248, 0.55), 0 8px 22px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.48), 0 6px 16px rgba(0, 0, 0, 0.68);
 }
 
 .town-interact-btn[data-theme="forge"] {
   border-color: #fb923c;
-  box-shadow: 0 0 22px rgba(249, 115, 22, 0.52), 0 8px 22px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 16px rgba(249, 115, 22, 0.46), 0 6px 16px rgba(0, 0, 0, 0.68);
 }
 
 .town-interact-btn[data-theme="guild"] {
   border-color: #818cf8;
-  box-shadow: 0 0 22px rgba(129, 140, 248, 0.52), 0 8px 22px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 16px rgba(129, 140, 248, 0.46), 0 6px 16px rgba(0, 0, 0, 0.68);
 }
 
 .town-interact-btn[data-theme="quest"] {
   border-color: #34d399;
-  box-shadow: 0 0 22px rgba(52, 211, 153, 0.5), 0 8px 22px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.44), 0 6px 16px rgba(0, 0, 0, 0.68);
 }
 
 .town-interact-btn[data-theme="soon"] {
   border-color: #94a3b8;
-  box-shadow: 0 0 16px rgba(148, 163, 184, 0.35), 0 8px 20px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 0 12px rgba(148, 163, 184, 0.32), 0 6px 16px rgba(0, 0, 0, 0.66);
 }
 
 .ti-icon-wrap {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.1);
-  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 21px;
+  font-size: 16px;
   flex-shrink: 0;
 }
 
@@ -444,35 +458,24 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: 1px;
   text-align: left;
 }
 
 .ti-title-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .ti-title-row strong {
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 900;
   color: #ffffff;
 }
 
-.ti-key-pill {
-  font-size: 9.5px;
-  font-weight: 900;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: rgba(250, 204, 21, 0.22);
-  border: 1px solid #fde047;
-  color: #fef08a;
-  white-space: nowrap;
-}
-
 .ti-sub {
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #cbd5e1;
   white-space: nowrap;
