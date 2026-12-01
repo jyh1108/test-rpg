@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AINCRAD RAID v0.5 // Skill &amp; Grid Inventory 3D Co-op Action RPG</title>
+  <title>AINCRAD RAID v0.7 // MP &amp; Consumables 3D Co-op Action RPG</title>
   <link rel="stylesheet" href="./style.css" />
   <link rel="stylesheet" href="./inventory.css" />
   <link rel="stylesheet" href="./skills.css" />
+  <link rel="stylesheet" href="./consumables.css" />
   <script type="importmap">
     {
       "imports": {
@@ -61,12 +62,17 @@
           <div id="hud-shield-fill" class="shield-bar-fill" style="width:0%"></div>
           <span id="hud-hp-text" class="hp-text">1000 / 1000</span>
         </div>
+        <div class="mp-bar-wrap">
+          <div id="hud-mp-fill" class="mp-bar-fill"></div>
+          <span id="hud-mp-text" class="mp-text">MP 120 / 120</span>
+        </div>
         <div class="atk-mini-line">
           <span>물공 <strong id="hud-patk">50</strong></span>
           <span>마공 <strong id="hud-matk">20</strong></span>
           <span>공속 <strong id="hud-aspd">+0%</strong></span>
           <span>쿨감 <strong id="hud-cdr">0%</strong></span>
         </div>
+        <div class="active-buffs-row" id="active-buffs-row"></div>
         <div class="party-mini-list" id="party-mini-list"></div>
       </div>
 
@@ -102,7 +108,7 @@
     <div id="floating-layer"></div>
     <div id="toast-banner" class="toast-banner hidden"></div>
 
-    <!-- Town Lobby Dock (5 Buttons: 층 공략 / 인벤토리 / 스킬 / 대장간 / 패치노트) -->
+    <!-- Town Lobby Dock -->
     <div id="town-dock" class="town-dock">
       <button class="sao-dock-btn primary" data-modal="modal-tower">
         <span class="dock-icon">⚔️</span><span>층 공략</span>
@@ -135,11 +141,44 @@
         <button class="ping-btn" data-ping="아군 부활 지원!">💚 살려!</button>
       </div>
 
+      <!-- 3 Potion Quickslots (Keys 1, 2, 3 or Touch) -->
+      <div id="quickslot-bar" class="quickslot-bar">
+        <button id="qslot-0" class="qslot-btn" data-qidx="0">
+          <span class="qslot-key">1</span>
+          <span class="qslot-qty" id="qslot-qty-0">0</span>
+          <span class="qslot-icon" id="qslot-icon-0">🧪</span>
+          <span class="qslot-label" id="qslot-lbl-0">HP</span>
+          <div class="qslot-cd" id="qslot-cd-0"></div>
+        </button>
+        <button id="qslot-1" class="qslot-btn" data-qidx="1">
+          <span class="qslot-key">2</span>
+          <span class="qslot-qty" id="qslot-qty-1">0</span>
+          <span class="qslot-icon" id="qslot-icon-1">💧</span>
+          <span class="qslot-label" id="qslot-lbl-1">MP</span>
+          <div class="qslot-cd" id="qslot-cd-1"></div>
+        </button>
+        <button id="qslot-2" class="qslot-btn" data-qidx="2">
+          <span class="qslot-key">3</span>
+          <span class="qslot-qty" id="qslot-qty-2">0</span>
+          <span class="qslot-icon" id="qslot-icon-2">💪</span>
+          <span class="qslot-label" id="qslot-lbl-2">버프</span>
+          <div class="qslot-cd" id="qslot-cd-2"></div>
+        </button>
+      </div>
+
       <div class="action-cluster">
         <button id="btn-revive" class="act-btn revive hidden"><span>💚</span><small>부활</small></button>
         <button id="btn-dodge" class="act-btn dodge"><span>💨</span><small>회피</small><div id="cd-dodge" class="cd-overlay"></div></button>
-        <button id="btn-skill1" class="act-btn skill1"><span id="sk1-icon">⚡</span><small id="sk1-label">스킬1</small><div id="cd-skill1" class="cd-overlay"></div></button>
-        <button id="btn-skill2" class="act-btn skill2"><span id="sk2-icon">🌀</span><small id="sk2-label">스킬2</small><div id="cd-skill2" class="cd-overlay"></div></button>
+        <button id="btn-skill1" class="act-btn skill1">
+          <div id="sk1-mp" class="sk-mp-tag">20</div>
+          <span id="sk1-icon">⚡</span><small id="sk1-label">스킬1</small>
+          <div id="cd-skill1" class="cd-overlay"></div>
+        </button>
+        <button id="btn-skill2" class="act-btn skill2">
+          <div id="sk2-mp" class="sk-mp-tag">30</div>
+          <span id="sk2-icon">🌀</span><small id="sk2-label">스킬2</small>
+          <div id="cd-skill2" class="cd-overlay"></div>
+        </button>
         <button id="btn-attack" class="act-btn attack"><span id="atk-icon">⚔️</span><small>공격</small></button>
       </div>
     </div>
@@ -157,12 +196,12 @@
       </div>
     </div>
 
-    <!-- MODAL: RPG Grid Inventory (js/inventory.js) -->
+    <!-- MODAL: RPG Grid Inventory -->
     <div id="modal-inventory" class="modal hidden">
       <div id="inv-root" class="inv-modal-shell"></div>
     </div>
 
-    <!-- MODAL: Dedicated Job & Weapon Skill Window (js/skills.js) -->
+    <!-- MODAL: Dedicated Job & Weapon Skill Window -->
     <div id="modal-skills" class="modal hidden">
       <div id="skills-root" class="skill-modal-shell"></div>
     </div>
@@ -177,7 +216,7 @@
             <button class="close-modal">✕</button>
           </div>
         </div>
-        <p class="modal-sub">보스 처치 시 현재 직업 전용 무기 + 층별 SAO 세트 방어구/목걸이/반지가 확률 드랍됩니다.</p>
+        <p class="modal-sub">각 층 *-1 던전을 클리어하면 해당 층 보스가 해금됩니다. (잡몹/보스 처치 시 포션 및 선물상자도 드랍!)</p>
         <div id="floor-list" class="floor-list"></div>
       </div>
     </div>

@@ -1,0 +1,172 @@
+/* === V7-STEP1 MP BAR, ACTIVE BUFFS & COMBAT POTION QUICKSLOTS === */
+.mp-bar-wrap {
+  position: relative;
+  height: 11px;
+  margin-top: 3px;
+  background: #172033;
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.mp-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #2563eb, #38bdf8);
+  transition: width 0.15s ease;
+}
+
+.mp-bar-fill.low {
+  background: linear-gradient(90deg, #1d4ed8, #818cf8);
+  animation: pulseWarn 0.8s infinite alternate;
+}
+
+.mp-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #e0f2fe;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* Active Buff Badges */
+.active-buffs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.active-buffs-row:empty {
+  display: none;
+}
+
+.buff-pill {
+  background: rgba(88, 28, 135, 0.78);
+  border: 1px solid #c084fc;
+  color: #f3e8ff;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+/* Skill Button MP Cost Tag */
+.sk-mp-tag {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid #38bdf8;
+  color: #7dd3fc;
+  font-size: 8px;
+  font-weight: 900;
+  padding: 0 4px;
+  border-radius: 6px;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.act-btn.no-mp {
+  filter: grayscale(0.65) brightness(0.75);
+  border-color: rgba(148, 163, 184, 0.5);
+}
+
+/* Combat Potion Quickslots (3 Slots above Action Cluster) */
+.quickslot-bar {
+  pointer-events: auto;
+  position: fixed;
+  right: 16px;
+  bottom: 194px;
+  display: flex;
+  gap: 7px;
+  z-index: 15;
+}
+
+.qslot-btn {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid #475569;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  transition: transform 0.1s ease;
+}
+
+.qslot-btn:active {
+  transform: scale(0.93);
+}
+
+.qslot-btn.empty {
+  opacity: 0.45;
+  border-style: dashed;
+}
+
+.qslot-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.qslot-label {
+  font-size: 8px;
+  font-weight: 800;
+  color: #cbd5e1;
+  margin-top: 2px;
+  max-width: 44px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qslot-qty {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  background: rgba(2, 6, 23, 0.85);
+  color: #fde047;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 0 3px;
+  border-radius: 4px;
+}
+
+.qslot-key {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 8px;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.qslot-cd {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+  color: #f8fafc;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.qslot-cd.active {
+  opacity: 1;
+}
