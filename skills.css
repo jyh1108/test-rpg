@@ -1,61 +1,88 @@
 /* === MOBILE HUD & 5-BUTTON DOCK RESPONSIVE POLISH === */
-.top-bar {
-  padding: 8px 8px;
-  gap: 6px;
+.top-bar { padding: 8px 8px; gap: 6px; }
+.player-status-box { min-width: 0; flex: 1; padding: 6px 8px; }
+.status-header { gap: 4px; flex-wrap: nowrap; }
+.class-badge, .dmg-type-badge, .floor-tag { white-space: nowrap; flex-shrink: 0; }
+.player-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.atk-mini-line { flex-wrap: wrap; gap: 4px 7px; }
+.currency-box { flex-shrink: 0; gap: 4px; padding: 5px 6px; }
+.town-dock { width: min(96vw, 420px); gap: 6px; padding: 7px; }
+.sao-dock-btn { flex: 1; width: auto; min-width: 0; height: 58px; font-size: 10.5px; }
+.sao-dock-btn .dock-icon { font-size: 19px; }
+
+/* === V6 TOWER FLOOR CARD (X-1 DUNGEON + X FLOOR BOSS) === */
+.floor-item-v6 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #1a152e;
+  border: 1.5px solid #3f3166;
+  border-radius: 10px;
+  padding: 9px 10px;
 }
 
-.player-status-box {
-  min-width: 0;
-  flex: 1;
-  padding: 6px 8px;
+.floor-v6-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-.status-header {
-  gap: 4px;
-  flex-wrap: nowrap;
-}
-
-.class-badge,
-.dmg-type-badge,
-.floor-tag {
-  white-space: nowrap;
+.floor-v6-top img {
+  width: 52px;
+  height: 52px;
+  border-radius: 7px;
+  border: 1.5px solid #634d99;
+  object-fit: cover;
   flex-shrink: 0;
 }
 
-.player-name {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.atk-mini-line {
-  flex-wrap: wrap;
-  gap: 4px 7px;
-}
-
-.currency-box {
-  flex-shrink: 0;
-  gap: 4px;
-  padding: 5px 6px;
-}
-
-.town-dock {
-  width: min(96vw, 420px);
+.floor-v6-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
-  padding: 7px;
 }
 
-.sao-dock-btn {
-  flex: 1;
-  width: auto;
-  min-width: 0;
-  height: 58px;
-  font-size: 10.5px;
+.floor-stage-btn {
+  border: 1.5px solid transparent;
+  border-radius: 7px;
+  padding: 8px 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.2;
 }
 
-.sao-dock-btn .dock-icon {
-  font-size: 19px;
+.floor-stage-btn small {
+  font-size: 9.5px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.floor-stage-btn.dungeon {
+  background: linear-gradient(135deg, #0d9488, #0f766e);
+  border-color: #5eead4;
+}
+
+.floor-stage-btn.dungeon.cleared {
+  background: linear-gradient(135deg, #1e3a5f, #0f4c5c);
+  border-color: #38bdf8;
+}
+
+.floor-stage-btn.boss {
+  background: linear-gradient(135deg, #e11d48, #9f1239);
+  border-color: #fda4af;
+}
+
+.floor-stage-btn:disabled {
+  background: #1e293b;
+  border-color: #334155;
+  color: #64748b;
+  cursor: not-allowed;
 }
 
 /* === V5-STEP6 SKILL LEVEL, SKILL POINT & UNLOCK MODAL === */
@@ -73,368 +100,55 @@
   overflow-y: auto;
 }
 
-.sk-modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(167, 139, 250, 0.28);
-}
+.sk-modal-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid rgba(167, 139, 250, 0.28); }
+.sk-head-title { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 900; color: #f8fafc; }
+.sk-job-pill { background: linear-gradient(135deg, #0284c7, #6d28d9); border: 1px solid #a78bfa; color: #fff; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 5px; }
 
-.sk-head-title {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 15px;
-  font-weight: 900;
-  color: #f8fafc;
-}
+.sk-sp-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: rgba(245, 158, 11, 0.14); border: 1px solid #f59e0b; border-radius: 8px; padding: 7px 10px; font-size: 11.5px; color: #fef3c7; }
+.sk-sp-bar strong { color: #fde047; font-size: 14px; }
 
-.sk-job-pill {
-  background: linear-gradient(135deg, #0284c7, #6d28d9);
-  border: 1px solid #a78bfa;
-  color: #fff;
-  font-size: 10.5px;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 5px;
-}
-
-/* Skill Point Bar */
-.sk-sp-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid #f59e0b;
-  border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 11.5px;
-  color: #fef3c7;
-}
-
-.sk-sp-bar strong {
-  color: #fde047;
-  font-size: 14px;
-}
-
-/* Weapon Tabs */
-.sk-wep-tabs {
-  display: flex;
-  gap: 6px;
-}
-
-.sk-wep-tab {
-  flex: 1;
-  background: #1c1530;
-  border: 1.5px solid #493870;
-  border-radius: 9px;
-  padding: 8px 6px;
-  color: #cbd5e1;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  position: relative;
-  transition: 0.15s;
-}
-
-.sk-wep-tab.active {
-  background: linear-gradient(180deg, #5b3da8, #352166);
-  border-color: #c4b5fd;
-  color: #fff;
-  box-shadow: 0 0 12px rgba(167, 139, 250, 0.4);
-}
-
+.sk-wep-tabs { display: flex; gap: 6px; }
+.sk-wep-tab { flex: 1; background: #1c1530; border: 1.5px solid #493870; border-radius: 9px; padding: 8px 6px; color: #cbd5e1; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; transition: 0.15s; }
+.sk-wep-tab.active { background: linear-gradient(180deg, #5b3da8, #352166); border-color: #c4b5fd; color: #fff; box-shadow: 0 0 12px rgba(167, 139, 250, 0.4); }
 .sk-wep-tab-icon { font-size: 20px; line-height: 1; }
 .sk-wep-tab-name { font-size: 11px; font-weight: 800; text-align: center; }
+.sk-equipped-tag { position: absolute; top: -6px; right: 4px; background: #22c55e; color: #052e16; font-size: 8.5px; font-weight: 900; padding: 1px 5px; border-radius: 4px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5); }
 
-.sk-equipped-tag {
-  position: absolute;
-  top: -6px;
-  right: 4px;
-  background: #22c55e;
-  color: #052e16;
-  font-size: 8.5px;
-  font-weight: 900;
-  padding: 1px 5px;
-  border-radius: 4px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
-}
+.sk-wep-summary { background: rgba(15, 11, 28, 0.85); border: 1px solid #4c3a75; border-left: 3px solid #38bdf8; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
+.sk-wep-summary-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.sk-wep-summary-top strong { font-size: 13px; color: #f8fafc; display: flex; align-items: center; gap: 5px; }
+.sk-wep-status-pill { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 4px; }
+.sk-wep-status-pill.on { background: rgba(34, 197, 94, 0.2); border: 1px solid #4ade80; color: #86efac; }
+.sk-wep-status-pill.off { background: rgba(148, 163, 184, 0.14); border: 1px solid #64748b; color: #cbd5e1; }
+.sk-wep-meta { font-size: 10.8px; color: #94a3b8; }
 
-/* Weapon Summary Banner */
-.sk-wep-summary {
-  background: rgba(15, 11, 28, 0.85);
-  border: 1px solid #4c3a75;
-  border-left: 3px solid #38bdf8;
-  border-radius: 8px;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
+.sk-section-title { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 900; color: #7dd3fc; }
+.sk-section-title small { color: #94a3b8; font-weight: 600; font-size: 10px; }
 
-.sk-wep-summary-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  flex-wrap: wrap;
-}
+.sk-active-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sk-active-card { background: linear-gradient(180deg, #271d42, #151026); border: 1.5px solid #38bdf8; border-radius: 9px; padding: 9px; display: flex; flex-direction: column; gap: 4px; }
+.sk-slot-num { display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; font-weight: 900; color: #38bdf8; }
+.sk-lv-badge { background: #312e81; border: 1px solid #818cf8; color: #fde047; font-size: 9.5px; font-weight: 900; padding: 1px 5px; border-radius: 4px; }
+.sk-active-head { display: flex; align-items: center; gap: 6px; }
+.sk-active-icon { width: 30px; height: 30px; border-radius: 7px; background: #0e0a1a; border: 1px solid #634d99; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.sk-active-head h4 { font-size: 12px; color: #f8fafc; }
+.sk-active-stats { font-size: 10px; color: #fbbf24; font-weight: 800; }
+.sk-active-desc { font-size: 10px; color: #cbd5e1; line-height: 1.35; }
 
-.sk-wep-summary-top strong {
-  font-size: 13px;
-  color: #f8fafc;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.sk-wep-status-pill {
-  font-size: 10px;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 4px;
-}
-
-.sk-wep-status-pill.on {
-  background: rgba(34, 197, 94, 0.2);
-  border: 1px solid #4ade80;
-  color: #86efac;
-}
-
-.sk-wep-status-pill.off {
-  background: rgba(148, 163, 184, 0.14);
-  border: 1px solid #64748b;
-  color: #cbd5e1;
-}
-
-.sk-wep-meta {
-  font-size: 10.8px;
-  color: #94a3b8;
-}
-
-/* Active 2 Combat Skill Slots */
-.sk-section-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 11.5px;
-  font-weight: 900;
-  color: #7dd3fc;
-}
-
-.sk-section-title small {
-  color: #94a3b8;
-  font-weight: 600;
-  font-size: 10px;
-}
-
-.sk-active-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.sk-active-card {
-  background: linear-gradient(180deg, #271d42, #151026);
-  border: 1.5px solid #38bdf8;
-  border-radius: 9px;
-  padding: 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.sk-slot-num {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 9.5px;
-  font-weight: 900;
-  color: #38bdf8;
-}
-
-.sk-lv-badge {
-  background: #312e81;
-  border: 1px solid #818cf8;
-  color: #fde047;
-  font-size: 9.5px;
-  font-weight: 900;
-  padding: 1px 5px;
-  border-radius: 4px;
-}
-
-.sk-active-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sk-active-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  background: #0e0a1a;
-  border: 1px solid #634d99;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-
-.sk-active-head h4 {
-  font-size: 12px;
-  color: #f8fafc;
-}
-
-.sk-active-stats {
-  font-size: 10px;
-  color: #fbbf24;
-  font-weight: 800;
-}
-
-.sk-active-desc {
-  font-size: 10px;
-  color: #cbd5e1;
-  line-height: 1.35;
-}
-
-/* Weapon Skill Pool List */
-.sk-pool-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.sk-pool-item {
-  background: #1a132c;
-  border: 1.5px solid #493870;
-  border-radius: 9px;
-  padding: 9px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.sk-pool-item.is-equipped {
-  border-color: #7c5cbf;
-  background: rgba(91, 61, 168, 0.22);
-}
-
-.sk-pool-item.is-locked {
-  background: rgba(15, 11, 24, 0.78);
-  border-color: #3f2f4d;
-  border-style: dashed;
-}
-
-.sk-pool-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.sk-pool-left {
-  flex: 1;
-  min-width: 0;
-}
-
-.sk-pool-left h4 {
-  font-size: 12.5px;
-  color: #f8fafc;
-  margin-bottom: 3px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-
-.sk-pool-left p {
-  font-size: 10.5px;
-  color: #94a3b8;
-  line-height: 1.38;
-}
-
-.sk-next-preview {
-  margin-top: 3px;
-  font-size: 10px;
-  color: #4ade80;
-  font-weight: 700;
-}
-
-.sk-unlock-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  background: rgba(239, 68, 68, 0.14);
-  border: 1px solid rgba(248, 113, 113, 0.5);
-  border-radius: 6px;
-  padding: 5px 8px;
-  font-size: 10.5px;
-  color: #fca5a5;
-  font-weight: 800;
-}
-
-.sk-unlock-tag {
-  font-size: 9.5px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: #450a0a;
-  color: #fecaca;
-}
-
-.sk-pool-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding-top: 5px;
-  border-top: 1px solid rgba(167, 139, 250, 0.15);
-}
-
-.sk-assign-group {
-  display: flex;
-  gap: 5px;
-}
-
-.sk-assign-btn {
-  background: #2b2045;
-  border: 1px solid #634d99;
-  color: #e2e8f0;
-  font-size: 10px;
-  font-weight: 800;
-  padding: 4px 8px;
-  border-radius: 5px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.sk-assign-btn.active {
-  background: #0284c7;
-  border-color: #7dd3fc;
-  color: #fff;
-}
-
-.sk-lvup-btn {
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-  border: 1px solid #fde047;
-  color: #111827;
-  font-size: 10.5px;
-  font-weight: 900;
-  padding: 4px 10px;
-  border-radius: 5px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.sk-lvup-btn:disabled {
-  background: #334155;
-  border-color: #475569;
-  color: #94a3b8;
-  cursor: not-allowed;
-}
+.sk-pool-list { display: flex; flex-direction: column; gap: 7px; }
+.sk-pool-item { background: #1a132c; border: 1.5px solid #493870; border-radius: 9px; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; }
+.sk-pool-item.is-equipped { border-color: #7c5cbf; background: rgba(91, 61, 168, 0.22); }
+.sk-pool-item.is-locked { background: rgba(15, 11, 24, 0.78); border-color: #3f2f4d; border-style: dashed; }
+.sk-pool-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.sk-pool-left { flex: 1; min-width: 0; }
+.sk-pool-left h4 { font-size: 12.5px; color: #f8fafc; margin-bottom: 3px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.sk-pool-left p { font-size: 10.5px; color: #94a3b8; line-height: 1.38; }
+.sk-next-preview { margin-top: 3px; font-size: 10px; color: #4ade80; font-weight: 700; }
+.sk-unlock-banner { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(248, 113, 113, 0.5); border-radius: 6px; padding: 5px 8px; font-size: 10.5px; color: #fca5a5; font-weight: 800; }
+.sk-unlock-tag { font-size: 9.5px; padding: 1px 5px; border-radius: 4px; background: #450a0a; color: #fecaca; }
+.sk-pool-controls { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 5px; border-top: 1px solid rgba(167, 139, 250, 0.15); }
+.sk-assign-group { display: flex; gap: 5px; }
+.sk-assign-btn { background: #2b2045; border: 1px solid #634d99; color: #e2e8f0; font-size: 10px; font-weight: 800; padding: 4px 8px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.sk-assign-btn.active { background: #0284c7; border-color: #7dd3fc; color: #fff; }
+.sk-lvup-btn { background: linear-gradient(135deg, #f59e0b, #d97706); border: 1px solid #fde047; color: #111827; font-size: 10.5px; font-weight: 900; padding: 4px 10px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.sk-lvup-btn:disabled { background: #334155; border-color: #475569; color: #94a3b8; cursor: not-allowed; }
