@@ -30,7 +30,14 @@ export const JOB_CLASSES = {
   }
 };
 
-// --- 1. 7-Tier Equipment Rarity System ---
+// --- Level & EXP Progression (1 Lv = 3 Trait/Stat Points) ---
+export const STAT_POINTS_PER_LEVEL = 3;
+
+export function getExpRequired(level) {
+  return 100 + (Math.max(1, level) - 1) * 55;
+}
+
+// --- 1. 7-Tier Equipment Rarity System (초라한 ~ 유일한 ~ 유물[추후 전용 아이템 추가]) ---
 export const RARITIES = {
   shabby:    { id: 'shabby',    name: '초라한', mult: 0.75, subStats: 0, salvageCol: 30,  salvageStone: 1, glow: 0x94a3b8 },
   common:    { id: 'common',    name: '일반',   mult: 1.00, subStats: 1, salvageCol: 55,  salvageStone: 1, glow: 0xe2e8f0 },
@@ -65,7 +72,7 @@ export const STAT_DEFS = [
   { key: 'wil', name: '의지 (WIL)', effect: '마법공격력 +1%' }
 ];
 
-// --- 3. 8 Equipment Slots (Added 'head' 머리 방어구) ---
+// --- 3. 8 Equipment Slots (장신구 -> 반지 변경) ---
 export const EQUIP_SLOTS = [
   { id: 'weapon',    name: '무기',       icon: '⚔️', group: 'weapon' },
   { id: 'head',      name: '머리 방어구', icon: '🪖', group: 'armor' },
@@ -74,7 +81,7 @@ export const EQUIP_SLOTS = [
   { id: 'boots',     name: '신발 방어구', icon: '🥾', group: 'armor' },
   { id: 'cloak',     name: '망토',       icon: '🧣', group: 'acc' },
   { id: 'necklace',  name: '목걸이',     icon: '📿', group: 'acc' },
-  { id: 'accessory', name: '장신구',     icon: '💍', group: 'acc' }
+  { id: 'accessory', name: '반지',       icon: '💍', group: 'acc' }
 ];
 
 export const SLOT_BASE_STATS = {
@@ -149,25 +156,32 @@ export const GEAR_SETS = {
   f5_aincrad: { id: 'f5_aincrad', floor: 5, name: '아인크라드 성유물', tag: '5F · 하이브리드 올스탯', statBias: ['str', 'wil', 'res'], bonuses: [ { req: 2, desc: '모든 능력치 +12', stats: { str: 12, vit: 12, agi: 12, dex: 12, res: 12, wil: 12 } }, { req: 4, desc: '물공 +22%, 마공 +22%', patkPct: 0.22, matkPct: 0.22 }, { req: 6, desc: '쿨감 +15%, 공속 +18%, 치명타 +18%', cdrPct: 0.15, aspdPct: 0.18, critFlat: 0.18 } ] }
 };
 
-// --- 7. 1F~5F Floors ---
+// --- 7. 1F~5F Floors (5-Level Equipment Drop Bands per Floor + EXP Rewards) ---
 export const FLOORS = [
-  { floor: 1, name: '일팡 더 코볼트 로드', theme: '1층 톨바나 유적', portrait: './assets/boss1.svg', floorColor: 0x1e293b, gridColor: 0x38bdf8, maxHp: 1700, atk: 60, dropSets: ['f1_kobold', 'f1_midnight', 'f1_tolbana'], gimmick: '부채꼴 강공격 회피 후 후방 타격 | 드랍: 코볼트·미드나잇 코트·톨바나 세트', mechanicType: 'cone_dash', rewardCol: 280, rewardStone: 3, rewardStatPts: 5 },
-  { floor: 2, name: '아스테리우스 더 타우로스 킹', theme: '2층 울부스 용암 광산', portrait: './assets/boss2.svg', floorColor: 0x292524, gridColor: 0xf59e0b, maxHp: 2800, atk: 90, dropSets: ['f2_taurus', 'f2_urbus'], gimmick: '광폭화 시전 시 무력화 스킬로 차단 | 드랍: 타우로스·울부스 광전사 세트', mechanicType: 'stagger_check', rewardCol: 450, rewardStone: 4, rewardStatPts: 6 },
-  { floor: 3, name: '네리우스 이블 트렌트 히드라', theme: '3층 다크 엘프의 독안개 숲', portrait: './assets/boss3.svg', floorColor: 0x052e16, gridColor: 0xa855f7, maxHp: 4100, atk: 120, dropSets: ['f3_darkelf', 'f3_forestelf', 'f3_venom'], gimmick: '외곽 맹독 토템 2개 파괴 | 드랍: 다크 엘프·포레스트 엘프·맹독 비술사 세트', mechanicType: 'totems', rewardCol: 680, rewardStone: 5, rewardStatPts: 7 },
-  { floor: 4, name: '위스코그 홍련의 세라프', theme: '4층 로벨리아 화염 성채', portrait: './assets/boss4.svg', floorColor: 0x450a0a, gridColor: 0xf97316, maxHp: 5700, atk: 160, dropSets: ['f4_seraph', 'f4_phoenix'], gimmick: '주황색 쉐어(집결) 장판 합류 | 드랍: 홍련의 세라프·불사조 기사단 세트', mechanicType: 'share_stack', rewardCol: 980, rewardStone: 6, rewardStatPts: 8 },
-  { floor: 5, name: '푸스쿨루스 빙결 군주', theme: '5층 카를루인 얼음 왕좌', portrait: './assets/boss5.svg', floorColor: 0x0c4a6e, gridColor: 0x7dd3fc, maxHp: 8000, atk: 205, dropSets: ['f5_frost', 'f5_blackswordsman', 'f5_aincrad'], gimmick: 'HP 50% 이하 2페이즈 각성! | 드랍: 빙결 군주·흑검사·아인크라드 성유물 세트', mechanicType: 'emperor_phase2', rewardCol: 1600, rewardStone: 10, rewardStatPts: 10 },
-  { floor: 6, name: '6층~10층 (다음 5층 확장 업데이트 예정)', theme: '상층부 개방 준비중', portrait: './assets/boss5.svg', floorColor: 0x1e1b4b, gridColor: 0x818cf8, maxHp: 99999, atk: 999, lockedFuture: true, dropSets: [], gimmick: '5층 단위 정기 업데이트로 6~10층 보스, 신규 세트 및 유물 등급이 추가됩니다.' }
+  { floor: 1, name: '일팡 더 코볼트 로드', theme: '1층 톨바나 유적', portrait: './assets/boss1.svg', floorColor: 0x1e293b, gridColor: 0x38bdf8, maxHp: 1700, atk: 60, dropSets: ['f1_kobold', 'f1_midnight', 'f1_tolbana'], minLv: 1, maxLv: 5, rewardExp: 115, gimmick: '드랍 장비: Lv.1~5 | 코볼트·미드나잇 코트·톨바나 세트', mechanicType: 'cone_dash', rewardCol: 280, rewardStone: 3 },
+  { floor: 2, name: '아스테리우스 더 타우로스 킹', theme: '2층 울부스 용암 광산', portrait: './assets/boss2.svg', floorColor: 0x292524, gridColor: 0xf59e0b, maxHp: 2800, atk: 90, dropSets: ['f2_taurus', 'f2_urbus'], minLv: 6, maxLv: 10, rewardExp: 260, gimmick: '드랍 장비: Lv.6~10 | 광폭화 무력화 차단 · 타우로스·울부스 세트', mechanicType: 'stagger_check', rewardCol: 450, rewardStone: 4 },
+  { floor: 3, name: '네리우스 이블 트렌트 히드라', theme: '3층 다크 엘프의 독안개 숲', portrait: './assets/boss3.svg', floorColor: 0x052e16, gridColor: 0xa855f7, maxHp: 4100, atk: 120, dropSets: ['f3_darkelf', 'f3_forestelf', 'f3_venom'], minLv: 11, maxLv: 15, rewardExp: 480, gimmick: '드랍 장비: Lv.11~15 | 외곽 토템 파괴 · 다크엘프·포레스트·맹독 세트', mechanicType: 'totems', rewardCol: 680, rewardStone: 5 },
+  { floor: 4, name: '위스코그 홍련의 세라프', theme: '4층 로벨리아 화염 성채', portrait: './assets/boss4.svg', floorColor: 0x450a0a, gridColor: 0xf97316, maxHp: 5700, atk: 160, dropSets: ['f4_seraph', 'f4_phoenix'], minLv: 16, maxLv: 20, rewardExp: 800, gimmick: '드랍 장비: Lv.16~20 | 주황 쉐어 장판 합류 · 세라프·불사조 세트', mechanicType: 'share_stack', rewardCol: 980, rewardStone: 6 },
+  { floor: 5, name: '푸스쿨루스 빙결 군주', theme: '5층 카를루인 얼음 왕좌', portrait: './assets/boss5.svg', floorColor: 0x0c4a6e, gridColor: 0x7dd3fc, maxHp: 8000, atk: 205, dropSets: ['f5_frost', 'f5_blackswordsman', 'f5_aincrad'], minLv: 21, maxLv: 25, rewardExp: 1350, gimmick: '드랍 장비: Lv.21~25 | HP 50% 2페이즈 · 빙결군주·흑검사·성유물 세트', mechanicType: 'emperor_phase2', rewardCol: 1600, rewardStone: 10 },
+  { floor: 6, name: '6층~10층 (다음 5층 확장 업데이트 예정)', theme: '상층부 개방 준비중', portrait: './assets/boss5.svg', floorColor: 0x1e1b4b, gridColor: 0x818cf8, maxHp: 99999, atk: 999, lockedFuture: true, dropSets: [], minLv: 26, maxLv: 30, rewardExp: 0, gimmick: '5층 단위 정기 업데이트로 6~10층 보스(Lv.26~50) 및 유물 등급 아이템이 추가됩니다.' }
 ];
 
 // --- 8. Patch Notes ---
 export const PATCH_NOTES = [
   {
-    version: 'v0.5.0-step3 (현재 버전)',
+    version: 'v0.5.0-step4 (현재 버전)',
     date: '2026-12-01',
     items: [
-      '[장비칸 통합] 던전 무기 탭을 제거하고 모든 무기·방어구·장신구를 단일 장비 그리드로 통합 (부위 필터로 개별 검색 가능)',
-      '[머리 방어구 추가] 투구(머리 방어구) 슬롯 및 드랍 아이템 추가 — 총 8개 장착 부위(머리·몸통·다리·신발·목걸이·장신구·무기·망토) 완성',
-      '[스킬탭 분리 준비] 인벤토리 상단/좌측에서 스킬 탭과 스킬 슬롯을 제거해 추후 독립 스킬창으로 분리할 기반 마련'
+      '[레벨 & 경험치 시스템] 보스 토벌로 경험치(EXP)를 획득해 레벨업하며, 1레벨당 특성 포인트 3pt 지급 (초기 Lv.1 = 3pt)',
+      '[장비 레벨 제한 & 스케일링] 층별 보스가 5레벨 구간의 장비 드랍 (1F: Lv.1~5 / 2F: Lv.6~10 / 3F: Lv.11~15 / 4F: Lv.16~20 / 5F: Lv.21~25), 레벨과 등급에 따라 능력치 차등 적용',
+      '[슬롯 정비] 기존 "장신구" 부위를 "반지"로 변경하고, 유물 전용 잠금 슬롯을 제거 (유물은 유일한 다음 등급으로 추후 전용 아이템 추가 예정)'
+    ]
+  },
+  {
+    version: 'v0.5.0-step3',
+    date: '2026-12-01',
+    items: [
+      '[장비칸 통합 & 머리 방어구] 던전 무기/장비 탭 통합, 투구(머리 방어구) 8슬롯 완성, 인벤토리 내 스킬탭 제거'
     ]
   },
   {
@@ -182,13 +196,6 @@ export const PATCH_NOTES = [
     date: '2026-12-01',
     items: [
       '[캐릭터 생성창] 최대 3슬롯 캐릭터 선택/생성 화면 및 4대 직업 실시간 3D 프리뷰 도입'
-    ]
-  },
-  {
-    version: 'v0.4.0',
-    date: '2026-12-01',
-    items: [
-      '[파밍 개편] 보스 처치 시 7단계 등급(초라한~유물[예정]) 장비 확률 드랍, 개별 장비 강화, SAO 1~5층 13종 세트 및 패치노트 추가'
     ]
   }
 ];

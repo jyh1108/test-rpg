@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {
   JOB_CLASSES,
+  STAT_POINTS_PER_LEVEL,
+  getExpRequired,
   RARITIES,
   RARITY_ORDER,
   DROP_RATES_BY_TIER,
@@ -39,12 +41,19 @@ function rollRarity(floorNum) {
   return 'common';
 }
 
-function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, forcedSetId = null }) {
+// Item Generator: Scales dynamically by BOTH itemLevel (Floor 1F=1~5, 2F=6~10...) AND rarity
+function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, forcedSetId = null, forcedLevel = null }) {
   const floorData = FLOORS.find((f) => f.floor === floorNum) || FLOORS[0];
   const job = JOB_CLASSES[jobId] || JOB_CLASSES.warrior;
   const rarityId = forcedRarity || rollRarity(floorNum);
   const rarity = RARITIES[rarityId];
-  const floorScale = 1 + (floorNum - 1) * 0.42;
+
+  const minLv = floorData.minLv || 1;
+  const maxLv = floorData.maxLv || 5;
+  const itemLevel = forcedLevel !== null ? forcedLevel : (minLv + Math.floor(Math.random() * (maxLv - minLv + 1)));
+
+  // Level Scaling: Lv.1 = 1.00x, Lv.5 = 1.64x, Lv.10 = 2.44x, Lv.25 = 4.84x
+  const lvScale = 1 + (itemLevel - 1) * 0.16;
 
   const slotPool = ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
   const slot = forcedSlot || slotPool[Math.floor(Math.random() * slotPool.length)];
@@ -69,33 +78,33 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     const wTypeId = forcedWeaponType || wepPool[Math.floor(Math.random() * wepPool.length)];
     const wt = WEAPON_TYPES[wTypeId];
 
-    const patk = Math.round(wt.basePatk * floorScale * rarity.mult * (0.94 + Math.random() * 0.12));
-    const matk = Math.round(wt.baseMatk * floorScale * rarity.mult * (0.94 + Math.random() * 0.12));
-    const def = Math.round((wt.defBonus || 0) * floorScale * rarity.mult);
+    const patk = Math.round(wt.basePatk * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
+    const matk = Math.round(wt.baseMatk * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
+    const def = Math.round((wt.defBonus || 0) * lvScale * rarity.mult);
 
     const numSubs = Math.max(1, rarity.subStats);
     for (let i = 0; i < numSubs; i++) {
       const k = pickStat(wt.mainStats);
-      stats[k] = (stats[k] || 0) + Math.max(1, Math.round((2 + floorNum * 1.6) * rarity.mult));
+      stats[k] = (stats[k] || 0) + Math.max(1, Math.round((1.5 + itemLevel * 0.65) * rarity.mult));
     }
 
     return {
-      uid: uid('wp'), slot: 'weapon', weaponTypeId: wTypeId, rarityId, floor: floorNum, setId,
+      uid: uid('wp'), slot: 'weapon', weaponTypeId: wTypeId, rarityId, floor: floorNum, itemLevel, setId,
       name: `${setObj.name} ${wt.shortName}`, patk, matk, hp: 0, def, stats, plus: 0, pity: 0
     };
   } else {
     const base = SLOT_BASE_STATS[slot] || SLOT_BASE_STATS.chest;
-    const hp = Math.round(base.hp * floorScale * rarity.mult * (0.94 + Math.random() * 0.12));
-    const def = Math.round(base.def * floorScale * rarity.mult * (0.94 + Math.random() * 0.12));
+    const hp = Math.round(base.hp * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
+    const def = Math.round(base.def * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
 
     const numSubs = Math.max(1, rarity.subStats);
     for (let i = 0; i < numSubs; i++) {
       const k = pickStat(setObj.statBias);
-      stats[k] = (stats[k] || 0) + Math.max(1, Math.round((2 + floorNum * 1.5) * rarity.mult));
+      stats[k] = (stats[k] || 0) + Math.max(1, Math.round((1.4 + itemLevel * 0.6) * rarity.mult));
     }
 
     return {
-      uid: uid('gr'), slot, rarityId, floor: floorNum, setId,
+      uid: uid('gr'), slot, rarityId, floor: floorNum, itemLevel, setId,
       name: `${setObj.name} ${SLOT_ITEM_SUFFIX[slot] || '장비'}`, patk: 0, matk: 0, hp, def, stats, plus: 0, pity: 0
     };
   }
@@ -127,27 +136,34 @@ const ACCOUNT_KEY = 'aincrad_raid_account_v5';
 function createCharacterData(name, jobId) {
   const job = JOB_CLASSES[jobId] || JOB_CLASSES.warrior;
   const starterWeapon = generateLootItem({
-    floorNum: 1, jobId, forcedSlot: 'weapon',
+    floorNum: 1, jobId, forcedSlot: 'weapon', forcedLevel: 1,
     forcedWeaponType: job.starterWeapon, forcedRarity: 'common', forcedSetId: job.starterSet
   });
-  const starterChest = generateLootItem({ floorNum: 1, jobId, forcedSlot: 'chest', forcedRarity: 'shabby', forcedSetId: job.starterSet });
-  const starterLegs = generateLootItem({ floorNum: 1, jobId, forcedSlot: 'legs', forcedRarity: 'shabby', forcedSetId: job.starterSet });
+  const starterChest = generateLootItem({ floorNum: 1, jobId, forcedSlot: 'chest', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet });
+  const starterLegs = generateLootItem({ floorNum: 1, jobId, forcedSlot: 'legs', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet });
 
   const bag = [];
   if (job.allowedWeapons.length > 1) {
     bag.push(generateLootItem({
-      floorNum: 1, jobId, forcedSlot: 'weapon',
+      floorNum: 1, jobId, forcedSlot: 'weapon', forcedLevel: 1,
       forcedWeaponType: job.allowedWeapons[1], forcedRarity: 'shabby', forcedSetId: job.starterSet
     }));
   }
-  bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'head', forcedRarity: 'common', forcedSetId: job.starterSet }));
-  bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'boots', forcedRarity: 'common', forcedSetId: job.starterSet }));
-  bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'necklace', forcedRarity: 'rare', forcedSetId: job.starterSet }));
+  bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'head', forcedLevel: 1, forcedRarity: 'common', forcedSetId: job.starterSet }));
+  bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'boots', forcedLevel: 1, forcedRarity: 'common', forcedSetId: job.starterSet }));
+  bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'accessory', forcedLevel: 2, forcedRarity: 'rare', forcedSetId: job.starterSet }));
 
   return {
     id: uid('char'),
     name: name.trim() || `${job.name}_${Math.floor(10 + Math.random() * 89)}`,
-    jobId, level: 1, unlockedFloor: 1, col: 600, stone: 8, aiSquad: true, statPoints: 20,
+    jobId,
+    level: 1,
+    exp: 0,
+    unlockedFloor: 1,
+    col: 600,
+    stone: 8,
+    aiSquad: true,
+    statPoints: STAT_POINTS_PER_LEVEL, // Lv.1 -> 3pt
     allocStats: { str: 0, vit: 0, agi: 0, dex: 0, res: 0, wil: 0 },
     equipped: {
       weapon: starterWeapon, head: null, chest: starterChest, legs: starterLegs,
@@ -160,6 +176,11 @@ function createCharacterData(name, jobId) {
 let account = loadAccount();
 let save = null;
 
+function ensureItemLevel(it) {
+  if (!it) return;
+  if (!it.itemLevel) it.itemLevel = Math.max(1, ((it.floor || 1) - 1) * 5 + 1);
+}
+
 function loadAccount() {
   try {
     const raw = localStorage.getItem(ACCOUNT_KEY);
@@ -169,20 +190,19 @@ function loadAccount() {
         parsed.characters.forEach((c) => {
           if (!Array.isArray(c.storage)) c.storage = [];
           if (c.equipped && c.equipped.head === undefined) c.equipped.head = null;
+          // Migrate old characters to the new Lv/EXP + 1Lv=3pt system cleanly
+          if (c.exp === undefined) {
+            c.level = Math.max(1, c.level || 1);
+            c.exp = 0;
+            c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0, wil: 0 };
+            c.statPoints = c.level * STAT_POINTS_PER_LEVEL;
+          }
+          Object.values(c.equipped || {}).forEach(ensureItemLevel);
+          (c.bag || []).forEach(ensureItemLevel);
+          (c.storage || []).forEach(ensureItemLevel);
         });
         return parsed;
       }
-    }
-    const v4Raw = localStorage.getItem('aincrad_raid_save_v4');
-    if (v4Raw) {
-      const v4 = JSON.parse(v4Raw);
-      const wType = WEAPON_TYPES[v4.equipped?.weapon?.weaponTypeId] || WEAPON_TYPES.sword_shield;
-      const migrated = {
-        ...createCharacterData(v4.name || 'KIRITO', wType.archetype || 'warrior'),
-        ...v4, id: uid('char'), jobId: wType.archetype || 'warrior', storage: []
-      };
-      if (migrated.equipped.head === undefined) migrated.equipped.head = null;
-      return { characters: [migrated], lastCharId: migrated.id };
     }
   } catch {}
   return { characters: [], lastCharId: null };
@@ -190,6 +210,20 @@ function loadAccount() {
 
 function persistAccount() { try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {} }
 function persistSave() { persistAccount(); }
+
+// Grant EXP & Process Multi-Level Ups (+3 statPoints per Lv)
+function grantExp(amount) {
+  save.exp = (save.exp || 0) + amount;
+  const startLv = save.level || 1;
+  let gainedLevels = 0;
+  while (save.exp >= getExpRequired(save.level)) {
+    save.exp -= getExpRequired(save.level);
+    save.level += 1;
+    save.statPoints += STAT_POINTS_PER_LEVEL;
+    gainedLevels += 1;
+  }
+  return { startLv, endLv: save.level, gainedLevels, gainedPts: gainedLevels * STAT_POINTS_PER_LEVEL };
+}
 
 function getEquippedWeaponSkills() {
   if (!save) return [SKILLS.shield_bash, SKILLS.guardian_sanctuary];
@@ -401,10 +435,10 @@ function showCharSelectView() {
           <div class="char-slot-info">
             <h4>
               <span>${job.icon} ${c.name}</span>
-              <span class="class-badge">${job.name}</span>
+              <span class="class-badge">Lv.${c.level || 1} ${job.name}</span>
               <span class="dmg-type-badge ${job.dmgType}">${job.dmgLabel}</span>
             </h4>
-            <p>최고 도달: ${c.unlockedFloor}F | 장착 무기: ${wep ? wep.name : '없음'} | 보유 콜: ${c.col.toLocaleString()}</p>
+            <p>최고 도달: ${c.unlockedFloor}F | 장착 무기: ${wep ? wep.name : '없음'} | 콜: ${c.col.toLocaleString()}</p>
           </div>
           <button class="char-del-btn" data-delid="${c.id}">삭제</button>
         </div>`;
@@ -484,7 +518,7 @@ function renderCreateClassUI() {
   document.getElementById('create-class-detail').innerHTML = `
     <h4>${job.icon} ${job.name} <span class="dmg-type-badge ${job.dmgType}" style="margin-left:4px">${job.dmgLabel} 특화</span></h4>
     <div class="create-detail-meta">${job.desc}</div>
-    <div class="create-detail-stats">기본 능력치: ${formatStatBadges(job.baseStats)}</div>
+    <div class="create-detail-stats">기본 능력치: ${formatStatBadges(job.baseStats)} (시작 Lv.1 · 특성 3pt)</div>
     <div class="create-detail-weps">전용 무기군: ${wepNames} (시작 스킬: ${starterSkills})</div>
   `;
   setPreviewMesh(job.starterWeapon, job.dmgType === 'mag' ? 0xc084fc : 0x38bdf8);
@@ -516,7 +550,7 @@ function loginCharacter(charObj) {
   document.getElementById('char-screen').classList.add('hidden');
   document.getElementById('ui-layer').classList.remove('hidden');
   enterTown();
-  showToast(`⚔️ [${JOB_CLASSES[save.jobId].name}] ${save.name} 접속 완료!`);
+  showToast(`⚔️ [Lv.${save.level} ${JOB_CLASSES[save.jobId].name}] ${save.name} 접속!`);
 }
 
 // --- BroadcastChannel Realtime Sync ---
@@ -829,29 +863,40 @@ function handleVictory() {
   clearCombatEntities();
   state.mode = 'town';
 
-  save.col += f.rewardCol; save.stone += f.rewardStone; save.statPoints += f.rewardStatPts || 5;
+  save.col += f.rewardCol;
+  save.stone += f.rewardStone;
+  const expGain = f.rewardExp || 115;
+  const lvRes = grantExp(expGain);
+
   if (f.floor >= save.unlockedFloor && f.floor < 5) save.unlockedFloor = f.floor + 1;
 
-  const armorAccSlots = ['head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
+  const gearSlots = ['head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
   const drops = [
     generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: 'weapon' }),
-    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: armorAccSlots[Math.floor(Math.random() * armorAccSlots.length)] }),
-    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: armorAccSlots[Math.floor(Math.random() * armorAccSlots.length)] })
+    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: gearSlots[Math.floor(Math.random() * gearSlots.length)] }),
+    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: gearSlots[Math.floor(Math.random() * gearSlots.length)] })
   ];
   if (Math.random() < 0.25) drops.push(generateLootItem({ floorNum: f.floor, jobId: save.jobId }));
 
   drops.forEach((item) => save.bag.unshift(item));
   persistSave();
 
+  const lvUpHtml = lvRes.gainedLevels > 0
+    ? `<div style="margin-top:4px;color:#fde047;font-weight:900">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 포인트 +${lvRes.gainedPts}pt 획득!)</div>`
+    : `<div style="margin-top:4px;color:#7dd3fc">현재 Lv.${save.level} (EXP ${save.exp} / ${getExpRequired(save.level)})</div>`;
+
   document.getElementById('result-title').textContent = `FLOOR 0${f.floor} CLEAR!`;
-  document.getElementById('result-desc').textContent = `${f.name} 토벌 완료! 전리품이 가방에 보관되었습니다.`;
-  document.getElementById('result-rewards').innerHTML = `<div>💰 콜(Col): <strong>+${f.rewardCol}</strong> | 💎 강화석: <strong>+${f.rewardStone}</strong> | 📊 스탯: <strong>+${f.rewardStatPts || 5}pt</strong></div>`;
+  document.getElementById('result-desc').textContent = `${f.name} 토벌 완료! (Lv.${f.minLv}~${f.maxLv} 장비 드랍)`;
+  document.getElementById('result-rewards').innerHTML = `
+    <div>💰 콜(Col): <strong>+${f.rewardCol}</strong> | 💎 강화석: <strong>+${f.rewardStone}</strong> | ✨ EXP: <strong>+${expGain}</strong></div>
+    ${lvUpHtml}
+  `;
   document.getElementById('result-loot-list').innerHTML = drops
     .map((item) => {
       const rar = RARITIES[item.rarityId], setObj = GEAR_SETS[item.setId];
       const slotMeta = EQUIP_SLOTS.find((s) => s.id === item.slot), eff = getEffectiveItemValues(item);
       const mainLine = item.slot === 'weapon' ? `물공 ${eff.patk} / 마공 ${eff.matk}` : `HP +${eff.hp} / 방어 +${eff.def}`;
-      return `<div class="gear-item-card rarity-${item.rarityId}"><div class="gear-top"><h4 class="text-${item.rarityId}">[${rar.name}] ${slotMeta.icon} ${item.name}</h4><span class="gear-badge">${setObj.name}</span></div><div class="gear-stats">${mainLine} | ${formatStatBadges(item.stats)}</div></div>`;
+      return `<div class="gear-item-card rarity-${item.rarityId}"><div class="gear-top"><h4 class="text-${item.rarityId}">[${rar.name} Lv.${item.itemLevel}] ${slotMeta.icon} ${item.name}</h4><span class="gear-badge">${setObj.name}</span></div><div class="gear-stats">${mainLine} | ${formatStatBadges(item.stats)}</div></div>`;
     })
     .join('');
 
@@ -862,8 +907,8 @@ function handleVictory() {
 function handleDefeat() {
   clearCombatEntities(); state.mode = 'town';
   document.getElementById('result-title').textContent = 'PARTY WIPED';
-  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 장비를 강화하거나 세트 옵션을 맞춰 재도전하세요.';
-  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 인벤토리에서 스탯을 투자하고 세트 효과를 맞춰보세요!</div>';
+  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 레벨을 올리고 장비를 강화해 재도전하세요.';
+  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 하위 층 보스를 처치해 레벨업(+3 특성 포인트)과 고등급 장비를 확보하세요!</div>';
   document.getElementById('result-loot-list').innerHTML = '';
   document.getElementById('modal-result').classList.remove('hidden');
 }
@@ -1094,7 +1139,7 @@ function showToast(msg) {
 function updateHud() {
   if (!save) return;
   const stats = getPlayerStats();
-  document.getElementById('hud-class-badge').textContent = stats.job.name;
+  document.getElementById('hud-class-badge').textContent = `Lv.${save.level || 1} ${stats.job.name}`;
   document.getElementById('hud-player-name').textContent = save.name;
   const dmgBadge = document.getElementById('hud-dmg-badge');
   dmgBadge.textContent = stats.wepType.dmgType === 'mag' ? '마공' : '물공';
@@ -1199,7 +1244,7 @@ function renderForgeModal() {
     panel.className = `forge-selected-panel rarity-${it.rarityId}`;
     panel.innerHTML = `
       <div class="gear-top">
-        <h4 class="text-${it.rarityId}">[${rar.name}] +${it.plus} ${it.name} ${targetEntry.equipped ? '(장착중)' : '(가방)'}</h4>
+        <h4 class="text-${it.rarityId}">[${rar.name} Lv.${it.itemLevel || 1}] +${it.plus} ${it.name} ${targetEntry.equipped ? '(장착중)' : '(가방)'}</h4>
         <span class="gear-badge">성공률 ${finalRate}% (천장 +${it.pity || 0}%)</span>
       </div>
       <div class="forge-preview-grid">${statDiffHtml}</div>
@@ -1223,7 +1268,7 @@ function renderForgeModal() {
   const listEl = document.getElementById('forge-item-list');
   listEl.innerHTML = all.map(({ item, equipped }) => {
     const rar = RARITIES[item.rarityId], isSel = item.uid === state.forgeTargetUid;
-    return `<div class="gear-item-card rarity-${item.rarityId}" style="${isSel ? 'background:rgba(14,165,233,0.2)' : ''};cursor:pointer" data-fuid="${item.uid}"><div class="gear-top"><h4 class="text-${item.rarityId}">[${rar.name}] +${item.plus} ${item.name}</h4><span class="gear-badge">${equipped ? '장착중' : '가방'} · ${item.floor}F</span></div></div>`;
+    return `<div class="gear-item-card rarity-${item.rarityId}" style="${isSel ? 'background:rgba(14,165,233,0.2)' : ''};cursor:pointer" data-fuid="${item.uid}"><div class="gear-top"><h4 class="text-${item.rarityId}">[${rar.name} Lv.${item.itemLevel || 1}] +${item.plus} ${item.name}</h4><span class="gear-badge">${equipped ? '장착중' : '가방'} · ${item.floor}F</span></div></div>`;
   }).join('');
 
   listEl.querySelectorAll('[data-fuid]').forEach((el) => {
@@ -1256,8 +1301,12 @@ function renderPatchModal() {
 
   ratesPane.innerHTML = `
     <div class="patch-card">
-      <div class="patch-card-head"><span class="patch-ver">보스 처치 장비 등급 드랍 확률표</span></div>
-      <p style="font-size:11px;color:#cbd5e1;line-height:1.45">보스 1회 토벌 시 <strong>직업 전용 무기 1개 + 방어구/장신구 2개 확정 드랍</strong> (+25% 보너스 1개).</p>
+      <div class="patch-card-head"><span class="patch-ver">보스 처치 장비 등급 &amp; 레벨 드랍표</span></div>
+      <p style="font-size:11px;color:#cbd5e1;line-height:1.45">
+        보스 처치 시 <strong>직업 전용 무기 1개 + 방어구/목걸이/반지 2개 확정</strong> (+25% 보너스 1개).<br/>
+        장비 레벨 구간: 1F(Lv.1~5) · 2F(Lv.6~10) · 3F(Lv.11~15) · 4F(Lv.16~20) · 5F(Lv.21~25)<br/>
+        <strong>유물(Relic)</strong>은 유일한 등급의 상위 등급으로 추후 전용 아이템 추가 시 개방됩니다.
+      </p>
       <table class="rate-table">
         <thead><tr><th>등급</th><th>배율</th><th>1~2층</th><th>3~4층</th><th>5층</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -1286,7 +1335,7 @@ function renderPartyModal() {
   const peers = Object.values(state.remotePeers);
   const job = JOB_CLASSES[save.jobId];
   document.getElementById('party-roster').innerHTML = `
-    <div class="roster-row"><span>👑 ${save.name} (나)</span><span>${job.name} · ${save.equipped.weapon?.name || ''}</span></div>
+    <div class="roster-row"><span>👑 ${save.name} (Lv.${save.level || 1} 나)</span><span>${job.name} · ${save.equipped.weapon?.name || ''}</span></div>
     ${peers.map((p) => `<div class="roster-row"><span>🌐 ${p.name}</span><span>${WEAPON_TYPES[p.weaponTypeId]?.shortName || '무기'}</span></div>`).join('')}
     ${save.aiSquad ? '<div class="roster-row"><span>🤖 AI 스쿼드 (검&방패 · 쌍단검 · 마법서)</span><span>자동 편성</span></div>' : ''}
   `;
