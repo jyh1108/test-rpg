@@ -789,6 +789,7 @@ function loginCharacter(charObj) {
   document.getElementById('char-screen').classList.add('hidden');
   document.getElementById('ui-layer').classList.remove('hidden');
   enterTown();
+  syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
   showToast(`⚔️ [Lv.${save.level} ${JOB_CLASSES[save.jobId].name}] ${save.name} 접속!`);
 }
 
@@ -2182,8 +2183,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v141Note = {
+    version: 'v1.4.1 (현재 버전)',
+    date: '2026-12-01',
+    items: [
+      '[길드 가입 방식 설정] 길드 창설 및 [홈·출석] 설정에서 [⚡ 자동가입 / ✋ 승인가입] 전환 지원 (길드장·부길드장 권한)',
+      '[승인가입 신청 및 심사] 승인가입 길드는 [📩 가입신청 / ⏳ 신청 취소]로 동작하며, 길드장·부길드장은 [👥 길드원] 탭 상단에서 신청자의 직업·레벨·전투력을 보고 [✅ 승인 / 거절] 가능',
+      '[Firestore 필드 삭제 안정화] 추방·탈퇴·가입신청 승인/거절 시 deleteField() 원자적 삭제 적용 및 승인 완료 시 신청자 접속/길드 오픈 시 자동 합류 알림'
+    ]
+  };
   const v140Note = {
-    version: 'v1.4.0 (현재 버전)',
+    version: 'v1.4.0',
     date: '2026-12-01',
     items: [
       '[길드 시스템 오픈] 거점 우측 [🏰 길드] 버튼 추가 — Firebase 서버 연동 기반 길드 창설 · 길드 검색/가입 지원',
@@ -2289,7 +2299,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -2588,7 +2598,7 @@ initFirebaseCloud({
   onReady: () => {
     if (save) {
       updateHud();
-      if (save.guildId) syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
+      syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
     }
   },
   onCloudAccountLoaded: (remoteAcc) => {

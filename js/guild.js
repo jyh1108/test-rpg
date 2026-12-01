@@ -1,15 +1,22 @@
 import { JOB_CLASSES } from './data.js';
-import { addConsumable, getConsumableCount } from './consumables.js';
+import { addConsumable } from './consumables.js';
 import {
   getCloudStatus,
   listGuilds,
   fetchGuild,
-  saveGuildDoc,
+  createGuildDoc,
+  updateGuildDoc,
+  guildDeleteField,
   deleteGuildDoc
 } from './cloud.js';
 
 export const GUILD_CREATE_COST = 500;
 export const GUILD_EMBLEMS = ['⚔️', '🛡️', '🐉', '🔥', '❄️', '👑', '🌟', '🦅'];
+
+export const GUILD_JOIN_MODES = {
+  auto:     { id: 'auto',     label: '자동가입', icon: '⚡', desc: '누구나 신청 즉시 바로 가입' },
+  approval: { id: 'approval', label: '승인가입', icon: '✋', desc: '길드장·부길드장 승인 후 가입' }
+};
 
 export const GUILD_RANKS = {
   master: { id: 'master', name: '길드장',     icon: '👑', order: 4 },
@@ -57,12 +64,13 @@ export const GUILD_SHOP_CATALOG = [
 let ctx = null;
 
 const uiState = {
-  noGuildTab: 'find',   // 'find' | 'create'
-  tab: 'home',          // 'home' | 'members' | 'missions' | 'shop' | 'raid'
+  noGuildTab: 'find',     // 'find' | 'create'
+  tab: 'home',            // 'home' | 'members' | 'missions' | 'shop' | 'raid'
   loading: false,
   guildList: [],
   searchQuery: '',
   selectedEmblem: '⚔️',
+  selectedJoinMode: 'auto', // 'auto' | 'approval'
   createName: '',
   createNotice: '',
   currentGuild: null,
@@ -92,6 +100,15 @@ export function getGuildLevelInfo(totalExp = 0) {
   return { level: 10, curExp: rem, reqExp: 9999, maxMembers: 42 };
 }
 
+function getGuildJoinMode(g) {
+  return g && g.joinMode === 'approval' ? 'approval' : 'auto';
+}
+
+function renderJoinModeBadge(modeId) {
+  const m = GUILD_JOIN_MODES[modeId === 'approval' ? 'approval' : 'auto'];
+  return `<span class="gd-mode-badge ${m.id}">${m.icon} ${m.label}</span>`;
+}
+
 // Synchronous passive stat bonus applied inside getPlayerStats()
 export function getGuildPassiveBonuses(save) {
   if (!save || !save.guildId) {
@@ -113,6 +130,7 @@ export function ensureGuildSave(charObj) {
   if (charObj.guildName === undefined) charObj.guildName = '';
   if (typeof charObj.guildLevel !== 'number') charObj.guildLevel = 0;
   if (typeof charObj.guildCoins !== 'number') charObj.guildCoins = 0;
+  if (!Array.isArray(charObj.pendingGuildIds)) charObj.pendingGuildIds = [];
 
   const today = getGuildDateKey();
   if (!charObj.guildDaily || charObj.guildDaily.date !== today) {
@@ -143,6 +161,12 @@ export function hasGuildClaimableAlert(save) {
     const claimed = save.guildDaily.claimedMissions.includes(m.id);
     if (!claimed && prog >= m.target) return true;
   }
+  const g = uiState.currentGuild;
+  if (g && g.id === save.guildId) {
+    const myRank = g.members?.[save.id]?.rank;
+    const reqCount = Object.keys(g.joinRequests || {}).length;
+    if ((myRank === 'master' || myRank === 'vice') && reqCount > 0) return true;
+  }
   return false;
 }
 
@@ -160,15 +184,61 @@ export function initGuildUI(callbacks) {
   ctx = callbacks;
 }
 
-// Keep member snapshot (level, CP, job) updated in Firestore when entering town or opening guild
+// Cleanup any leftover join requests from other guilds when this character joins/creates a guild
+async function clearOtherPendingRequests(save, exceptGuildId = null) {
+  const ids = [...(save.pendingGuildIds || [])];
+  save.pendingGuildIds = [];
+  for (const gid of ids) {
+    if (!gid || gid === exceptGuildId) continue;
+    try {
+      await updateGuildDoc(gid, { [`joinRequests.${save.id}`]: guildDeleteField() });
+    } catch {}
+  }
+}
+
+// Sync current guild membership OR detect if any pending approval request was accepted!
 export async function syncMyGuildSnapshot(save) {
-  if (!save || !save.guildId) return null;
+  if (!save) return null;
+  ensureGuildSave(save);
   const cs = getCloudStatus();
   if (cs.status !== 'online') return null;
+
   try {
+    // Case A: Not currently in a guild -> check if a pending request was approved!
+    if (!save.guildId) {
+      const checkIds = [...(save.pendingGuildIds || [])];
+      for (const gid of checkIds) {
+        const g = await fetchGuild(gid);
+        if (!g) {
+          save.pendingGuildIds = save.pendingGuildIds.filter((x) => x !== gid);
+          continue;
+        }
+        if (g.members && g.members[save.id]) {
+          const lvInfo = getGuildLevelInfo(g.exp || 0);
+          save.guildId = g.id;
+          save.guildName = g.name;
+          save.guildLevel = lvInfo.level;
+          uiState.currentGuild = g;
+          await clearOtherPendingRequests(save, g.id);
+          if (ctx) {
+            ctx.persistSave();
+            ctx.syncPlayerMaxHp();
+            ctx.updateHud();
+            ctx.showToast(`🎉 [${g.name}] 길드 가입이 승인되었습니다!`);
+          }
+          return g;
+        }
+        // If neither member nor in joinRequests, the request was rejected or canceled
+        if (!g.joinRequests || !g.joinRequests[save.id]) {
+          save.pendingGuildIds = save.pendingGuildIds.filter((x) => x !== gid);
+        }
+      }
+      return null;
+    }
+
+    // Case B: Already in a guild -> refresh snapshot & keep member stats up to date
     const g = await fetchGuild(save.guildId);
     if (!g || !g.members || !g.members[save.id]) {
-      // Guild was disbanded or player was kicked
       save.guildId = null;
       save.guildName = '';
       save.guildLevel = 0;
@@ -184,8 +254,9 @@ export async function syncMyGuildSnapshot(save) {
     const newCp = save.lastCp || 100;
     const newLv = save.level || 1;
     if (m.level !== newLv || m.cp !== newCp || m.name !== save.name || m.jobId !== save.jobId) {
-      g.members[save.id] = { ...m, name: save.name, jobId: save.jobId, level: newLv, cp: newCp };
-      await saveGuildDoc(g.id, { members: g.members });
+      const updatedM = { ...m, name: save.name, jobId: save.jobId, level: newLv, cp: newCp };
+      g.members[save.id] = updatedM;
+      await updateGuildDoc(g.id, { [`members.${save.id}`]: updatedM });
     }
     uiState.currentGuild = g;
     return g;
@@ -207,13 +278,26 @@ export async function openGuildModal(initialTab = null) {
 
   const cs = getCloudStatus();
   if (cs.status === 'online') {
+    // First check membership or newly approved join requests
+    await syncMyGuildSnapshot(save);
     if (save.guildId) {
-      await syncMyGuildSnapshot(save);
       ctx.syncPlayerMaxHp();
       ctx.updateHud();
     } else {
       try {
         uiState.guildList = await listGuilds(30);
+        // Fallback check: even if pendingGuildIds was lost, detect approval directly from guildList
+        const approvedGuild = uiState.guildList.find((g) => g.members && g.members[save.id]);
+        if (approvedGuild) {
+          const lvInfo = getGuildLevelInfo(approvedGuild.exp || 0);
+          save.guildId = approvedGuild.id;
+          save.guildName = approvedGuild.name;
+          save.guildLevel = lvInfo.level;
+          uiState.currentGuild = approvedGuild;
+          await clearOtherPendingRequests(save, approvedGuild.id);
+          ctx.persistSave(); ctx.syncPlayerMaxHp(); ctx.updateHud();
+          ctx.showToast(`🎉 [${approvedGuild.name}] 길드 가입이 승인되었습니다!`);
+        }
       } catch (err) {
         console.warn('List guilds failed:', err);
         uiState.guildList = [];
@@ -293,6 +377,21 @@ function buildFindGuildTab(save) {
         const totalCp = membersArr.reduce((s, m) => s + (m.cp || 0), 0);
         const isFull = membersArr.length >= lvInfo.maxMembers;
         const masterObj = membersArr.find((m) => m.rank === 'master');
+        const joinMode = getGuildJoinMode(g);
+        const isPending = Boolean(g.joinRequests && g.joinRequests[save.id]);
+
+        let actionBtnHtml = '';
+        if (isFull) {
+          actionBtnHtml = `<button class="gd-btn-sm" disabled>정원 마감</button>`;
+        } else if (joinMode === 'approval') {
+          if (isPending) {
+            actionBtnHtml = `<button class="gd-btn-sm pending" data-cancelreq="${g.id}">⏳ 신청 취소</button>`;
+          } else {
+            actionBtnHtml = `<button class="gd-btn-sm" data-applyguild="${g.id}">📩 가입신청</button>`;
+          }
+        } else {
+          actionBtnHtml = `<button class="gd-btn-sm gold" data-joinguild="${g.id}">⚡ 즉시가입</button>`;
+        }
 
         return `
           <div class="gd-card">
@@ -303,14 +402,13 @@ function buildFindGuildTab(save) {
                   <h5 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
                     <span>${g.name}</span>
                     <span class="gd-lv-badge">Lv.${lvInfo.level}</span>
+                    ${renderJoinModeBadge(joinMode)}
                   </h5>
                   <p>길드장: ${masterObj ? masterObj.name : '-'} · 인원 ${membersArr.length}/${lvInfo.maxMembers} · 총 전투력 ${totalCp.toLocaleString()}</p>
                   <p style="color:#c7d2fe;margin-top:2px">${g.notice || '함께 아인크라드를 공략할 길드원을 모집합니다!'}</p>
                 </div>
               </div>
-              <button class="gd-btn-sm gold" data-joinguild="${g.id}" ${isFull ? 'disabled' : ''}>
-                ${isFull ? '정원 마감' : '가입하기'}
-              </button>
+              ${actionBtnHtml}
             </div>
           </div>`;
       }).join('');
@@ -336,7 +434,21 @@ function buildCreateGuildTab(save) {
     </div>
 
     <div class="gd-card">
-      <h5>2. 길드 이름 &amp; 소개글</h5>
+      <h5>2. 가입 방식 설정</h5>
+      <div class="gd-mode-toggle">
+        <button type="button" class="gd-mode-btn auto ${uiState.selectedJoinMode === 'auto' ? 'active' : ''}" data-create-mode="auto">
+          <strong>⚡ 자동가입</strong>
+          <small>누구나 즉시 길드 가입</small>
+        </button>
+        <button type="button" class="gd-mode-btn approval ${uiState.selectedJoinMode === 'approval' ? 'active' : ''}" data-create-mode="approval">
+          <strong>✋ 승인가입</strong>
+          <small>길드장·부길드장 승인 필요</small>
+        </button>
+      </div>
+    </div>
+
+    <div class="gd-card">
+      <h5>3. 길드 이름 &amp; 소개글</h5>
       <input class="gd-input" id="gd-create-name" type="text" maxlength="12" placeholder="길드 이름 (2~12자)" value="${uiState.createName.replace(/"/g, '&quot;')}" />
       <input class="gd-input" id="gd-create-notice" type="text" maxlength="40" placeholder="길드 소개 / 공지 (선택, 최대 40자)" value="${uiState.createNotice.replace(/"/g, '&quot;')}" />
       <div style="font-size:11px;color:${lackCol ? '#f87171' : '#fde68a'};font-weight:800">
@@ -354,6 +466,9 @@ function renderInGuildView(root, save, isOnline) {
   const missionAlert = GUILD_DAILY_MISSIONS.some(
     (m) => !save.guildDaily.claimedMissions.includes(m.id) && (save.guildDaily.progress[m.type] || 0) >= m.target
   );
+  const myRank = g?.members?.[save.id]?.rank;
+  const pendingReqCount = Object.keys(g?.joinRequests || {}).length;
+  const memberReqAlert = (myRank === 'master' || myRank === 'vice') && pendingReqCount > 0;
 
   let bodyHtml = '';
   if (!isOnline && !g) {
@@ -387,7 +502,7 @@ function renderInGuildView(root, save, isOnline) {
         <span>🏰</span><span>홈·출석</span>${checkinAlert ? '<span class="gd-tab-dot"></span>' : ''}
       </button>
       <button class="gd-tab-btn ${uiState.tab === 'members' ? 'active' : ''}" data-gdtab="members">
-        <span>👥</span><span>길드원</span>
+        <span>👥</span><span>길드원${memberReqAlert ? `(${pendingReqCount})` : ''}</span>${memberReqAlert ? '<span class="gd-tab-dot"></span>' : ''}
       </button>
       <button class="gd-tab-btn ${uiState.tab === 'missions' ? 'active' : ''}" data-gdtab="missions">
         <span>📋</span><span>미션</span>${missionAlert ? '<span class="gd-tab-dot"></span>' : ''}
@@ -414,7 +529,8 @@ function buildGuildHomeTab(save, g) {
   const totalCp = membersArr.reduce((s, m) => s + (m.cp || 0), 0);
   const myMember = g.members?.[save.id];
   const myRank = GUILD_RANKS[myMember?.rank] || GUILD_RANKS.member;
-  const canEditNotice = myRank.id === 'master' || myRank.id === 'vice';
+  const canManage = myRank.id === 'master' || myRank.id === 'vice';
+  const joinMode = getGuildJoinMode(g);
 
   const attCountToday = g.attendanceDate === today ? (g.attendanceCharIds?.length || 0) : 0;
   const checkedIn = Boolean(save.guildDaily.checkedIn);
@@ -429,7 +545,17 @@ function buildGuildHomeTab(save, g) {
          <button class="gd-btn-sm" id="gd-notice-cancel">취소</button>
        </div>`
     : `<span style="flex:1;min-width:0">📢 ${g.notice || '길드 공지가 없습니다.'}</span>
-       ${canEditNotice ? '<button class="mini-pill-btn" id="gd-notice-edit">✏️ 수정</button>' : ''}`;
+       ${canManage ? '<button class="mini-pill-btn" id="gd-notice-edit">✏️ 수정</button>' : ''}`;
+
+  const joinSettingHtml = canManage
+    ? `<div class="gd-setting-row">
+         <span style="font-size:11px;font-weight:800;color:#e2e8f0">⚙️ 가입 설정</span>
+         <div class="gd-setting-pills">
+           <button class="gd-pill-opt auto ${joinMode === 'auto' ? 'active' : ''}" data-set-joinmode="auto">⚡ 자동가입</button>
+           <button class="gd-pill-opt approval ${joinMode === 'approval' ? 'active' : ''}" data-set-joinmode="approval">✋ 승인가입</button>
+         </div>
+       </div>`
+    : '';
 
   const tiersHtml = GUILD_ATTENDANCE_TIERS.map((t) => {
     const claimed = save.guildDaily.attTierClaimed.includes(t.id);
@@ -452,6 +578,7 @@ function buildGuildHomeTab(save, g) {
           <h4>
             <span>${g.name}</span>
             <span class="gd-lv-badge">Lv.${lvInfo.level}</span>
+            ${renderJoinModeBadge(joinMode)}
             <span class="gd-rank-badge gd-rank-${myRank.id}">${myRank.icon} ${myRank.name}</span>
           </h4>
           <div class="gd-banner-sub">
@@ -469,6 +596,7 @@ function buildGuildHomeTab(save, g) {
       </div>
 
       <div class="gd-notice-box">${noticeInner}</div>
+      ${joinSettingHtml}
     </div>
 
     <div class="gd-buff-strip">
@@ -502,7 +630,39 @@ function buildGuildMembersTab(save, g) {
 
   const myMember = g.members?.[save.id];
   const myRankId = myMember?.rank || 'member';
+  const canManage = myRankId === 'master' || myRankId === 'vice';
   const attIds = g.attendanceDate === today ? (g.attendanceCharIds || []) : [];
+
+  // Pending Join Requests Panel (Visible to Master & Vice Master)
+  const reqList = Object.values(g.joinRequests || {}).sort((a, b) => (a.requestedAt || 0) - (b.requestedAt || 0));
+  let reqPanelHtml = '';
+  if (canManage && (reqList.length > 0 || getGuildJoinMode(g) === 'approval')) {
+    const reqCards = reqList.length === 0
+      ? `<div style="font-size:10.5px;color:#cbd5e1;text-align:center;padding:5px">현재 대기 중인 가입 신청이 없습니다.</div>`
+      : reqList.map((r) => {
+          const jb = JOB_CLASSES[r.jobId] || JOB_CLASSES.warrior;
+          return `
+            <div class="gd-req-card">
+              <div class="gd-req-info">
+                <strong>${jb.icon} ${r.name}</strong> <span style="color:#94a3b8">Lv.${r.level || 1}</span>
+                <small>⚔️ 전투력 ${(r.cp || 0).toLocaleString()}</small>
+              </div>
+              <div class="gd-req-actions">
+                <button class="gd-btn-sm ok" data-approve-req="${r.charId}">✅ 승인</button>
+                <button class="gd-btn-sm danger" data-reject-req="${r.charId}">거절</button>
+              </div>
+            </div>`;
+        }).join('');
+
+    reqPanelHtml = `
+      <div class="gd-req-panel">
+        <div class="gd-req-head">
+          <span>📩 가입 신청 대기 (${reqList.length}명)</span>
+          ${renderJoinModeBadge(getGuildJoinMode(g))}
+        </div>
+        ${reqCards}
+      </div>`;
+  }
 
   const cardsHtml = membersArr.map((m) => {
     const r = GUILD_RANKS[m.rank] || GUILD_RANKS.member;
@@ -558,9 +718,10 @@ function buildGuildMembersTab(save, g) {
 
   return `
     <div class="sh-sub-bar">
-      <span>등급 체계: 👑 길드장 · ⭐ 부길드장 · 🎖️ 명예길드원 · 🛡️ 길드원</span>
+      <span>등급: 👑 길드장 · ⭐ 부길드장 · 🎖️ 명예 · 🛡️ 길드원</span>
       <button class="mini-pill-btn" id="gd-refresh-cur">🔄</button>
     </div>
+    ${reqPanelHtml}
     ${cardsHtml}
     <button class="gd-btn-sm danger" id="gd-btn-leave" style="margin-top:4px;padding:8px">
       ${leaveLabel}
@@ -694,12 +855,15 @@ function bindNoGuildEvents(save) {
   if (refBtn) {
     refBtn.addEventListener('click', async () => {
       uiState.loading = true; renderGuild();
-      try { uiState.guildList = await listGuilds(30); } catch { uiState.guildList = []; }
+      await syncMyGuildSnapshot(save);
+      if (!save.guildId) {
+        try { uiState.guildList = await listGuilds(30); } catch { uiState.guildList = []; }
+      }
       uiState.loading = false; renderGuild();
     });
   }
 
-  // Join existing guild
+  // Instant Join (Auto-Join Guild)
   root.querySelectorAll('[data-joinguild]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const gid = btn.dataset.joinguild;
@@ -708,12 +872,16 @@ function bindNoGuildEvents(save) {
       try {
         const g = await fetchGuild(gid);
         if (!g) return ctx.showToast('❌ 이미 해산된 길드입니다.');
+        if (getGuildJoinMode(g) === 'approval') {
+          uiState.guildList = await listGuilds(30);
+          renderGuild();
+          return ctx.showToast('✋ 해당 길드가 [승인가입]으로 변경되었습니다. 가입신청을 눌러주세요.');
+        }
         const lvInfo = getGuildLevelInfo(g.exp || 0);
         const count = Object.keys(g.members || {}).length;
         if (count >= lvInfo.maxMembers) return ctx.showToast('❌ 길드 정원이 가득 찼습니다.');
 
-        const members = { ...(g.members || {}) };
-        members[save.id] = {
+        const newMember = {
           charId: save.id,
           ownerUid: cs.uid,
           name: save.name,
@@ -724,15 +892,22 @@ function bindNoGuildEvents(save) {
           contribution: 0,
           joinedAt: Date.now()
         };
-        await saveGuildDoc(gid, { members });
+        await updateGuildDoc(gid, {
+          [`members.${save.id}`]: newMember,
+          [`joinRequests.${save.id}`]: guildDeleteField()
+        });
+
+        g.members = { ...(g.members || {}), [save.id]: newMember };
+        if (g.joinRequests) delete g.joinRequests[save.id];
 
         save.guildId = gid;
         save.guildName = g.name;
         save.guildLevel = lvInfo.level;
-        uiState.currentGuild = { ...g, members };
+        await clearOtherPendingRequests(save, gid);
+        uiState.currentGuild = g;
         uiState.tab = 'home';
         ctx.persistSave(); ctx.syncPlayerMaxHp(); ctx.updateHud(); renderGuild();
-        ctx.showToast(`🎉 [${g.name}] 길드에 가입했습니다!`);
+        ctx.showToast(`🎉 [${g.name}] 길드에 즉시 가입했습니다!`);
       } catch (err) {
         console.warn('Join guild error:', err);
         ctx.showToast('⚠️ 길드 가입 실패 (네트워크 확인)');
@@ -740,10 +915,81 @@ function bindNoGuildEvents(save) {
     });
   });
 
-  // Emblem selection
+  // Apply to Approval-Join Guild
+  root.querySelectorAll('[data-applyguild]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const gid = btn.dataset.applyguild;
+      const cs = getCloudStatus();
+      if (cs.status !== 'online') return ctx.showToast('☁️ 서버 연결 후 이용해 주세요.');
+      try {
+        const g = await fetchGuild(gid);
+        if (!g) return ctx.showToast('❌ 이미 해산된 길드입니다.');
+        const lvInfo = getGuildLevelInfo(g.exp || 0);
+        if (Object.keys(g.members || {}).length >= lvInfo.maxMembers) {
+          return ctx.showToast('❌ 길드 정원이 가득 찼습니다.');
+        }
+
+        const reqObj = {
+          charId: save.id,
+          ownerUid: cs.uid,
+          name: save.name,
+          jobId: save.jobId,
+          level: save.level || 1,
+          cp: save.lastCp || 100,
+          requestedAt: Date.now()
+        };
+        await updateGuildDoc(gid, { [`joinRequests.${save.id}`]: reqObj });
+
+        if (!save.pendingGuildIds.includes(gid)) save.pendingGuildIds.push(gid);
+        uiState.guildList = (uiState.guildList || []).map((item) =>
+          item.id === gid
+            ? { ...item, joinRequests: { ...(item.joinRequests || {}), [save.id]: reqObj } }
+            : item
+        );
+        ctx.persistSave();
+        renderGuild();
+        ctx.showToast(`📩 [${g.name}] 길드에 가입 신청을 보냈습니다! (승인 대기중)`);
+      } catch (err) {
+        console.warn('Apply guild error:', err);
+        ctx.showToast('⚠️ 가입 신청 실패 (네트워크 확인)');
+      }
+    });
+  });
+
+  // Cancel Pending Join Request
+  root.querySelectorAll('[data-cancelreq]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const gid = btn.dataset.cancelreq;
+      try {
+        await updateGuildDoc(gid, { [`joinRequests.${save.id}`]: guildDeleteField() });
+        save.pendingGuildIds = (save.pendingGuildIds || []).filter((x) => x !== gid);
+        uiState.guildList = (uiState.guildList || []).map((item) => {
+          if (item.id !== gid) return item;
+          const nextReq = { ...(item.joinRequests || {}) };
+          delete nextReq[save.id];
+          return { ...item, joinRequests: nextReq };
+        });
+        ctx.persistSave();
+        renderGuild();
+        ctx.showToast('↩️ 길드 가입 신청을 취소했습니다.');
+      } catch (err) {
+        console.warn('Cancel request error:', err);
+        ctx.showToast('⚠️ 신청 취소 실패');
+      }
+    });
+  });
+
+  // Emblem & Create Join Mode selection
   root.querySelectorAll('[data-emblem]').forEach((btn) => {
     btn.addEventListener('click', () => {
       uiState.selectedEmblem = btn.dataset.emblem;
+      renderGuild();
+    });
+  });
+
+  root.querySelectorAll('[data-create-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      uiState.selectedJoinMode = btn.dataset.createMode === 'approval' ? 'approval' : 'auto';
       renderGuild();
     });
   });
@@ -779,12 +1025,14 @@ function bindNoGuildEvents(save) {
           id: gid,
           name: gName,
           emblem: uiState.selectedEmblem || '⚔️',
+          joinMode: uiState.selectedJoinMode || 'auto',
           notice: gNotice,
           exp: 0,
           createdAt: Date.now(),
           masterCharId: save.id,
           attendanceDate: '',
           attendanceCharIds: [],
+          joinRequests: {},
           members: {
             [save.id]: {
               charId: save.id,
@@ -800,18 +1048,20 @@ function bindNoGuildEvents(save) {
           }
         };
 
-        await saveGuildDoc(gid, newGuild);
+        await createGuildDoc(gid, newGuild);
         save.col -= GUILD_CREATE_COST;
         save.guildId = gid;
         save.guildName = gName;
         save.guildLevel = 1;
+        await clearOtherPendingRequests(save, gid);
         uiState.currentGuild = newGuild;
         uiState.createName = '';
         uiState.createNotice = '';
         uiState.tab = 'home';
 
         ctx.persistSave(); ctx.syncPlayerMaxHp(); ctx.updateHud(); renderGuild();
-        ctx.showToast(`🏰 [${gName}] 길드를 창설했습니다! (👑 길드장 취임)`);
+        const modeInfo = GUILD_JOIN_MODES[newGuild.joinMode];
+        ctx.showToast(`🏰 [${gName}] 창설 완료! (${modeInfo.icon} ${modeInfo.label})`);
       } catch (err) {
         console.warn('Create guild error:', err);
         ctx.showToast('⚠️ 길드 창설 중 오류가 발생했습니다.');
@@ -845,12 +1095,30 @@ function bindInGuildEvents(save, g) {
     saveNotice.addEventListener('click', async () => {
       const val = (document.getElementById('gd-notice-input')?.value || '').trim();
       g.notice = val || '길드 공지가 없습니다.';
-      await saveGuildDoc(g.id, { notice: g.notice });
+      await updateGuildDoc(g.id, { notice: g.notice });
       uiState.editingNotice = false;
       renderGuild();
       ctx.showToast('📢 길드 공지가 수정되었습니다.');
     });
   }
+
+  // Toggle Guild Join Mode (Auto <-> Approval)
+  root.querySelectorAll('[data-set-joinmode]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const nextMode = btn.dataset.setJoinmode === 'approval' ? 'approval' : 'auto';
+      if (getGuildJoinMode(g) === nextMode) return;
+      try {
+        g.joinMode = nextMode;
+        await updateGuildDoc(g.id, { joinMode: nextMode });
+        renderGuild();
+        const mInfo = GUILD_JOIN_MODES[nextMode];
+        ctx.showToast(`⚙️ 길드 가입 방식이 [${mInfo.icon} ${mInfo.label}](으)로 변경되었습니다.`);
+      } catch (err) {
+        console.warn('Join mode update error:', err);
+        ctx.showToast('⚠️ 설정 변경 실패');
+      }
+    });
+  });
 
   // Daily Check-in
   const checkinBtn = document.getElementById('gd-btn-checkin');
@@ -873,12 +1141,13 @@ function bindInGuildEvents(save, g) {
         fresh.attendanceCharIds = attIds;
         if (myM) myM.contribution = (myM.contribution || 0) + 30;
 
-        await saveGuildDoc(fresh.id, {
+        const patch = {
           exp: fresh.exp,
           attendanceDate: fresh.attendanceDate,
-          attendanceCharIds: fresh.attendanceCharIds,
-          members: fresh.members
-        });
+          attendanceCharIds: fresh.attendanceCharIds
+        };
+        if (myM) patch[`members.${save.id}.contribution`] = myM.contribution;
+        await updateGuildDoc(fresh.id, patch);
 
         const lvInfo = getGuildLevelInfo(fresh.exp);
         save.guildLevel = lvInfo.level;
@@ -929,6 +1198,70 @@ function bindInGuildEvents(save, g) {
     });
   }
 
+  // Approve Join Request
+  root.querySelectorAll('[data-approve-req]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const targetId = btn.dataset.approveReq;
+      try {
+        const fresh = (await fetchGuild(g.id)) || g;
+        const req = fresh.joinRequests?.[targetId];
+        if (!req) {
+          uiState.currentGuild = fresh;
+          renderGuild();
+          return ctx.showToast('이미 처리되었거나 취소된 신청입니다.');
+        }
+        const lvInfo = getGuildLevelInfo(fresh.exp || 0);
+        if (Object.keys(fresh.members || {}).length >= lvInfo.maxMembers) {
+          return ctx.showToast('❌ 길드 정원이 가득 차 승인할 수 없습니다.');
+        }
+
+        const newMember = {
+          charId: req.charId,
+          ownerUid: req.ownerUid || '',
+          name: req.name,
+          jobId: req.jobId,
+          level: req.level || 1,
+          cp: req.cp || 100,
+          rank: 'member',
+          contribution: 0,
+          joinedAt: Date.now()
+        };
+        await updateGuildDoc(fresh.id, {
+          [`members.${targetId}`]: newMember,
+          [`joinRequests.${targetId}`]: guildDeleteField()
+        });
+
+        fresh.members = { ...(fresh.members || {}), [targetId]: newMember };
+        delete fresh.joinRequests[targetId];
+        uiState.currentGuild = fresh;
+        ctx.updateHud();
+        renderGuild();
+        ctx.showToast(`✅ [${req.name}]님의 길드 가입을 승인했습니다!`);
+      } catch (err) {
+        console.warn('Approve request error:', err);
+        ctx.showToast('⚠️ 승인 처리 실패');
+      }
+    });
+  });
+
+  // Reject Join Request
+  root.querySelectorAll('[data-reject-req]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const targetId = btn.dataset.rejectReq;
+      const reqName = g.joinRequests?.[targetId]?.name || '신청자';
+      try {
+        await updateGuildDoc(g.id, { [`joinRequests.${targetId}`]: guildDeleteField() });
+        if (g.joinRequests) delete g.joinRequests[targetId];
+        ctx.updateHud();
+        renderGuild();
+        ctx.showToast(`❌ [${reqName}]님의 가입 신청을 거절했습니다.`);
+      } catch (err) {
+        console.warn('Reject request error:', err);
+        ctx.showToast('⚠️ 거절 처리 실패');
+      }
+    });
+  });
+
   // Member Rank Change Dropdown
   root.querySelectorAll('[data-rank-target]').forEach((sel) => {
     sel.addEventListener('change', async (e) => {
@@ -936,7 +1269,7 @@ function bindInGuildEvents(save, g) {
       const newRank = e.target.value;
       if (!g.members?.[targetId] || !GUILD_RANKS[newRank]) return;
       g.members[targetId].rank = newRank;
-      await saveGuildDoc(g.id, { members: g.members });
+      await updateGuildDoc(g.id, { [`members.${targetId}.rank`]: newRank });
       renderGuild();
       ctx.showToast(`🎖️ [${g.members[targetId].name}] 등급을 [${GUILD_RANKS[newRank].name}](으)로 변경했습니다.`);
     });
@@ -952,13 +1285,17 @@ function bindInGuildEvents(save, g) {
       g.members[targetId].rank = 'master';
       if (g.members[save.id]) g.members[save.id].rank = 'vice';
       g.masterCharId = targetId;
-      await saveGuildDoc(g.id, { members: g.members, masterCharId: targetId });
+      await updateGuildDoc(g.id, {
+        [`members.${targetId}.rank`]: 'master',
+        [`members.${save.id}.rank`]: 'vice',
+        masterCharId: targetId
+      });
       renderGuild();
       ctx.showToast(`👑 [${targetM.name}]님에게 길드장을 위임했습니다.`);
     });
   });
 
-  // Kick Member
+  // Kick Member (Atomic Field Delete)
   root.querySelectorAll('[data-kick-member]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const targetId = btn.dataset.kickMember;
@@ -966,7 +1303,7 @@ function bindInGuildEvents(save, g) {
       if (!targetM) return;
       if (!confirm(`[${targetM.name}]님을 길드에서 추방할까요?`)) return;
       delete g.members[targetId];
-      await saveGuildDoc(g.id, { members: g.members });
+      await updateGuildDoc(g.id, { [`members.${targetId}`]: guildDeleteField() });
       renderGuild();
       ctx.showToast(`🚪 [${targetM.name}]님을 길드에서 추방했습니다.`);
     });
@@ -991,7 +1328,7 @@ function bindInGuildEvents(save, g) {
           await deleteGuildDoc(g.id);
         } else {
           delete g.members[save.id];
-          await saveGuildDoc(g.id, { members: g.members });
+          await updateGuildDoc(g.id, { [`members.${save.id}`]: guildDeleteField() });
         }
         save.guildId = null;
         save.guildName = '';
@@ -1025,10 +1362,12 @@ function bindInGuildEvents(save, g) {
       try {
         const fresh = (await fetchGuild(g.id)) || g;
         fresh.exp = (fresh.exp || 0) + m.guildExp;
+        const patch = { exp: fresh.exp };
         if (fresh.members?.[save.id]) {
           fresh.members[save.id].contribution = (fresh.members[save.id].contribution || 0) + m.guildExp;
+          patch[`members.${save.id}.contribution`] = fresh.members[save.id].contribution;
         }
-        await saveGuildDoc(fresh.id, { exp: fresh.exp, members: fresh.members });
+        await updateGuildDoc(fresh.id, patch);
         save.guildLevel = getGuildLevelInfo(fresh.exp).level;
         uiState.currentGuild = fresh;
       } catch {}

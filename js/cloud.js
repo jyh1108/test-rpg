@@ -9,7 +9,9 @@ import {
   doc,
   getDoc,
   setDoc,
+  updateDoc,
   deleteDoc,
+  deleteField,
   collection,
   getDocs,
   query,
@@ -160,6 +162,28 @@ export async function fetchGuild(guildId) {
   const snap = await getDoc(doc(db, 'guilds', guildId));
   if (!snap.exists()) return null;
   return { id: snap.id, ...snap.data() };
+}
+
+export async function createGuildDoc(guildId, guildData) {
+  if (!cloudState.uid || !guildId || !guildData) return false;
+  await setDoc(doc(db, 'guilds', guildId), {
+    ...guildData,
+    updatedAt: Date.now()
+  });
+  return true;
+}
+
+export async function updateGuildDoc(guildId, patchData) {
+  if (!cloudState.uid || !guildId || !patchData) return false;
+  await updateDoc(doc(db, 'guilds', guildId), {
+    ...patchData,
+    updatedAt: Date.now()
+  });
+  return true;
+}
+
+export function guildDeleteField() {
+  return deleteField();
 }
 
 export async function saveGuildDoc(guildId, guildData) {
