@@ -27,6 +27,7 @@ import {
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
+import { initForgeUI, openForgeModal } from './forge.js';
 import {
   CONSUMABLE_ITEMS,
   STAT_KR_LABELS,
@@ -412,7 +413,6 @@ const state = {
   dungeonExp: 0,
   dungeonCol: 0,
   mobs: [],
-  forgeTargetUid: null,
   patchTab: 'notes',
   roomCode: Math.random().toString(36).substring(2, 6).toUpperCase(),
   player: {
@@ -434,6 +434,7 @@ const state = {
   shakeTimer: 0
 };
 
+// Initialize Dedicated Modules (Inventory, Skills, Forge)
 initInventoryUI({
   getSave: () => save,
   getPlayerStats,
@@ -454,10 +455,8 @@ initInventoryUI({
   closeAllModals,
   formatStatBadges,
   openForgeForItem: (itemUid) => {
-    state.forgeTargetUid = itemUid;
     closeAllModals();
-    renderForgeModal();
-    document.getElementById('modal-forge').classList.remove('hidden');
+    openForgeModal(itemUid);
   }
 });
 
@@ -465,6 +464,17 @@ initSkillsUI({
   getSave: () => save,
   getPlayerStats,
   persistSave,
+  showToast,
+  closeAllModals
+});
+
+initForgeUI({
+  getSave: () => save,
+  getEffectiveItemValues,
+  generateLootItem,
+  persistSave,
+  syncPlayerMaxHp,
+  updateHud,
   showToast,
   closeAllModals
 });
@@ -620,7 +630,6 @@ function loginCharacter(charObj) {
   ensureConsumablesSave(save);
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
-  state.forgeTargetUid = save.equipped.weapon?.uid || null;
   state.player.activeBuffs = {};
   persistAccount();
   if (state.previewMesh) { scene.remove(state.previewMesh); state.previewMesh = null; }
@@ -1335,8 +1344,8 @@ function handleVictory() {
 function handleDefeat() {
   clearCombatEntities(); state.mode = 'town';
   document.getElementById('result-title').textContent = 'PARTY WIPED';
-  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 포션을 활용하고 장비·스킬을 강화해 재도전하세요.';
-  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 인벤토리 [소모품] 탭에서 포션을 퀵슬롯에 장착하고 선물상자를 개봉해 보세요!</div>';
+  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 대장간에서 장비를 강화하고 포션을 준비해 재도전하세요.';
+  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 대장간에서 착용·가방·창고 장비를 한눈에 보고 강화·제작할 수 있습니다!</div>';
   document.getElementById('result-loot-list').innerHTML = '';
   document.getElementById('modal-result').classList.remove('hidden');
 }
@@ -1839,8 +1848,8 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
     const target = btn.dataset.modal;
     if (target === 'modal-inventory') { openInventoryModal('bag'); return; }
     if (target === 'modal-skills') { openSkillsModal(); return; }
+    if (target === 'modal-forge') { openForgeModal(null); return; }
     if (target === 'modal-tower') renderTowerModal();
-    if (target === 'modal-forge') renderForgeModal();
     if (target === 'modal-patch') renderPatchModal();
     document.getElementById(target).classList.remove('hidden');
   });
@@ -1860,68 +1869,6 @@ document.getElementById('btn-open-menu').addEventListener('click', () => {
 
 document.getElementById('btn-goto-char-select').addEventListener('click', () => openCharacterScreen(false));
 
-// --- FORGE MODAL ---
-function getAllOwnedItems() {
-  const arr = [];
-  Object.values(save.equipped).forEach((it) => { if (it) arr.push({ item: it, equipped: true }); });
-  save.bag.forEach((it) => arr.push({ item: it, equipped: false }));
-  return arr;
-}
-
-function renderForgeModal() {
-  const all = getAllOwnedItems();
-  let targetEntry = all.find((e) => e.item.uid === state.forgeTargetUid) || all[0];
-  if (targetEntry) state.forgeTargetUid = targetEntry.item.uid;
-
-  const panel = document.getElementById('forge-selected-panel');
-  if (!targetEntry) {
-    panel.innerHTML = '<div>보유한 장비가 없습니다.</div>';
-  } else {
-    const it = targetEntry.item, rar = RARITIES[it.rarityId];
-    const curEff = getEffectiveItemValues(it), nextEff = getEffectiveItemValues({ ...it, plus: it.plus + 1 });
-    const costCol = 100 + it.plus * 60, costStone = 1 + Math.floor(it.plus / 3);
-    const baseRate = it.plus < 3 ? 100 : Math.max(25, 90 - it.plus * 7);
-    const finalRate = Math.min(100, baseRate + (it.pity || 0));
-
-    const statDiffHtml = it.slot === 'weapon'
-      ? `<div>물공: <strong>${curEff.patk} → ${nextEff.patk}</strong></div><div>마공: <strong>${curEff.matk} → ${nextEff.matk}</strong></div>`
-      : `<div>체력: <strong>+${curEff.hp} → +${nextEff.hp}</strong></div><div>방어: <strong>+${curEff.def} → +${nextEff.def}</strong></div>`;
-
-    panel.className = `forge-selected-panel rarity-${it.rarityId}`;
-    panel.innerHTML = `
-      <div class="gear-top">
-        <h4 class="text-${it.rarityId}">[${rar.name} Lv.${it.itemLevel || 1}] +${it.plus} ${it.name} ${targetEntry.equipped ? '(장착중)' : '(가방)'}</h4>
-        <span class="gear-badge">성공률 ${finalRate}% (천장 +${it.pity || 0}%)</span>
-      </div>
-      <div class="forge-preview-grid">${statDiffHtml}</div>
-      <button id="btn-do-enhance" class="sao-btn orange full" style="margin-top:4px">
-        ${it.plus >= 15 ? '최대 강화(+15) 달성' : `강화 실행 (${costCol} Col + 강화석 ${costStone})`}
-      </button>
-    `;
-
-    const doBtn = document.getElementById('btn-do-enhance');
-    if (it.plus >= 15) doBtn.disabled = true;
-    doBtn.addEventListener('click', () => {
-      if (it.plus >= 15) return;
-      if (save.col < costCol || save.stone < costStone) return showToast('❌ 콜 또는 강화석이 부족합니다.');
-      save.col -= costCol; save.stone -= costStone;
-      if (Math.random() * 100 < finalRate) { it.plus++; it.pity = 0; showToast(`✨ [+${it.plus} ${it.name}] 강화 성공!`); }
-      else { it.pity = (it.pity || 0) + 15; showToast('💦 강화 실패 (개별 천장 +15%)'); }
-      persistSave(); syncPlayerMaxHp(); updateHud(); renderForgeModal();
-    });
-  }
-
-  const listEl = document.getElementById('forge-item-list');
-  listEl.innerHTML = all.map(({ item, equipped }) => {
-    const rar = RARITIES[item.rarityId], isSel = item.uid === state.forgeTargetUid;
-    return `<div class="gear-item-card rarity-${item.rarityId}" style="${isSel ? 'background:rgba(14,165,233,0.2)' : ''};cursor:pointer" data-fuid="${item.uid}"><div class="gear-top"><h4 class="text-${item.rarityId}">[${rar.name} Lv.${item.itemLevel || 1}] +${item.plus} ${item.name}</h4><span class="gear-badge">${equipped ? '장착중' : '가방'} · ${item.floor}F</span></div></div>`;
-  }).join('');
-
-  listEl.querySelectorAll('[data-fuid]').forEach((el) => {
-    el.addEventListener('click', () => { state.forgeTargetUid = el.dataset.fuid; renderForgeModal(); });
-  });
-}
-
 // --- PATCH NOTES & FULL DROP RATE TABLE ---
 document.querySelectorAll('.patch-tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => { state.patchTab = btn.dataset.ptab; renderPatchModal(); });
@@ -1934,24 +1881,24 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
-  const v7Step2Note = {
-    version: 'v0.7.0-step2 (현재 버전)',
+  const v8Note = {
+    version: 'v0.8.0 (현재 버전)',
     date: '2026-12-01',
     items: [
-      '[인벤토리 소모품 탭] 좌측 레일에 [🧪 소모품] 탭 신설 — 보유 포션·버프·선물상자를 5열 아이콘 그리드로 관리',
-      '[퀵슬롯 자유 장착 & 즉시 사용] 원하는 포션을 전투 Q1~Q3 슬롯에 자유롭게 배치·해제하거나 거점에서 버프 포션 즉시 사용 가능',
-      '[선물상자 개봉] 모험가 보급상자·영웅 선물상자·아인크라드 보물상자를 1개 또는 모두 개봉해 콜·강화석·포션·고등급 장비 획득'
+      '[대장간 UI 전면 개편] 좌측 강화/제작 메뉴, 중앙 능력치 증감 카드·원형 강화 제단·확률 정보표, 우측 착용+가방+창고 통합 아이콘 그리드 구현',
+      '[위치 통합 & 필터] 착용·가방·창고 장비에 위치 뱃지를 표시하고 부위 탭(전체/무기/방어/악세), 위치 필터, [미착용 장비 숨김] 토글 지원',
+      '[장비 제작 탭] 대장간에서 현재 해금 층의 전용 무기·방어구·포션 보급 세트 제작 기능 추가'
     ]
   };
-  const v7Step1Note = {
-    version: 'v0.7.0-step1',
+  const v7Note = {
+    version: 'v0.7.0',
     date: '2026-12-01',
     items: [
-      '[MP 시스템 & 전투 퀵슬롯] 스킬 MP 소모·자연 회복·평타 회복 및 전투 중 3칸 포션 퀵슬롯(1·2·3) 구현'
+      '[MP & 소모품] MP 게이지·스킬 MP 소모, 전투 퀵슬롯 3칸, 인벤토리 [🧪 소모품] 탭, 등급별 체력/마나/능력치 버프 포션 및 선물상자 개봉 추가'
     ]
   };
 
-  notesPane.innerHTML = [v7Step2Note, v7Step1Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
