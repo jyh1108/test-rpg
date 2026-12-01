@@ -62,6 +62,18 @@ export const CONSUMABLE_ITEMS = {
   box_legend: {
     id: 'box_legend', category: 'box', rarityId: 'legendary', name: '아인크라드 보물상자', shortName: '전설상자', icon: '👑',
     desc: '개봉 시 영웅~유일한 등급 장비 1개 확정 + 최상급 비약과 대량의 콜을 획득합니다.'
+  },
+
+  // === 부스터 포션 (인벤토리 [소모품] 탭에서 즉시 사용 가능!) ===
+  pot_exp: {
+    id: 'pot_exp', category: 'booster', boosterType: 'exp', battles: 3, rarityId: 'rare',
+    name: '경험치 포션 (3판)', shortName: 'EXP포션', icon: '✨',
+    desc: '인벤토리에서 즉시 사용 가능! 다음 던전·보스 클리어 3회 동안 획득 경험치(EXP)가 +30% 증가합니다.'
+  },
+  pot_luck: {
+    id: 'pot_luck', category: 'booster', boosterType: 'luck', battles: 3, rarityId: 'epic',
+    name: '행운 포션 (3판)', shortName: '행운포션', icon: '🍀',
+    desc: '인벤토리에서 즉시 사용 가능! 다음 던전·보스 3회 동안 장비 및 전용 재료 드랍 확률이 1.5배 상승합니다.'
   }
 };
 
@@ -150,8 +162,29 @@ export function useConsumableItem(save, player, itemId, { onStatChange, spawnTex
   const def = CONSUMABLE_ITEMS[itemId];
   if (!def) return false;
   if (def.category === 'box') {
-    showToast('🎁 선물상자는 2단계 인벤토리 [소모품] 탭에서 개봉할 수 있습니다!');
+    showToast('🎁 선물상자는 인벤토리 [소모품] 탭에서 개봉할 수 있습니다!');
     return false;
+  }
+  if (def.category === 'booster') {
+    const qtyB = getConsumableCount(save, itemId);
+    if (qtyB <= 0) {
+      showToast(`❌ [${def.name}] 보유 수량이 부족합니다.`);
+      return false;
+    }
+    if (!save.boosters || typeof save.boosters !== 'object') {
+      save.boosters = { expBattles: 0, luckBattles: 0 };
+    }
+    save.consumables[itemId] -= 1;
+    if (def.boosterType === 'exp') {
+      save.boosters.expBattles = (save.boosters.expBattles || 0) + (def.battles || 3);
+      showToast(`✨ ${def.name} 사용! (EXP +30% · 남은 ${save.boosters.expBattles}판)`);
+    } else if (def.boosterType === 'luck') {
+      save.boosters.luckBattles = (save.boosters.luckBattles || 0) + (def.battles || 3);
+      showToast(`🍀 ${def.name} 사용! (드랍률 1.5배 · 남은 ${save.boosters.luckBattles}판)`);
+    }
+    if (onStatChange) onStatChange();
+    persistSave();
+    return true;
   }
   const qty = getConsumableCount(save, itemId);
   if (qty <= 0) {

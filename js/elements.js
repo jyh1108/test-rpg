@@ -130,8 +130,46 @@ export function getPairElementMult(atkElemId, defElemId) {
   return { mult: 1.0, relation: 'neutral' };
 }
 
-// --- 4. Full Player Attack Elemental Calculation (Weapon + Pet Synergy) ---
-export function calcElementalCombatResult(weaponElemId, petElemId, targetElemId) {
+// --- 3.5 Per-Element Power Stat Calculation (Displayed in Current Stats & Applied in Combat) ---
+const WEP_RARITY_ELEM_BONUS = {
+  shabby: 0, common: 2, rare: 5, epic: 10, legendary: 16, unique: 24, relic: 35
+};
+const PET_RARITY_ELEM_BONUS = {
+  common: 2, rare: 6, epic: 12, legendary: 20, unique: 32
+};
+
+export function calcPlayerElementPowers(wepItem, petObj, petDupLv = 0) {
+  const powers = {
+    none: 0, fire: 0, water: 0, wind: 0, lightning: 0, light: 0, dark: 0
+  };
+  let wepElem = 'none';
+  let petElem = 'none';
+
+  if (wepItem && wepItem.slot === 'weapon') {
+    wepElem = ELEMENTS[wepItem.element] ? wepItem.element : 'none';
+    const rarAdd = WEP_RARITY_ELEM_BONUS[wepItem.rarityId] || 0;
+    const wepPower = 10 + (wepItem.itemLevel || 1) + (wepItem.plus || 0) * 3 + rarAdd;
+    powers[wepElem] += wepPower;
+  }
+
+  if (petObj) {
+    petElem = ELEMENTS[petObj.element] ? petObj.element : 'none';
+    const petRarAdd = PET_RARITY_ELEM_BONUS[petObj.rarityId] || 0;
+    const petPower = 8 + petRarAdd + (petDupLv || 0) * 4;
+    powers[petElem] += petPower;
+  }
+
+  let resonanceElem = null;
+  if (wepElem !== 'none' && wepElem === petElem && petObj) {
+    resonanceElem = wepElem;
+    powers[wepElem] += 15;
+  }
+
+  return { powers, resonanceElem };
+}
+
+// --- 4. Full Player Attack Elemental Calculation (Weapon + Pet Synergy + Element Power) ---
+export function calcElementalCombatResult(weaponElemId, petElemId, targetElemId, elementPowers = null) {
   const wepId = ELEMENTS[weaponElemId] ? weaponElemId : 'none';
   const petId = ELEMENTS[petElemId] ? petElemId : 'none';
   const tgtId = ELEMENTS[targetElemId] ? targetElemId : 'none';
@@ -158,6 +196,13 @@ export function calcElementalCombatResult(weaponElemId, petElemId, targetElemId)
     }
   }
 
+  // 3. Per-Element Power Bonus (+0.5% damage per 1 point of active weapon element power)
+  let powerBonusPct = 0;
+  if (elementPowers && typeof elementPowers[wepId] === 'number' && elementPowers[wepId] > 0) {
+    powerBonusPct = elementPowers[wepId] * 0.005;
+    mult *= (1 + powerBonusPct);
+  }
+
   mult = Number(mult.toFixed(3));
   const atkColor = getElementDef(wepId !== 'none' ? wepId : petId).color;
 
@@ -166,6 +211,7 @@ export function calcElementalCombatResult(weaponElemId, petElemId, targetElemId)
     relation,      // 'advantage' | 'assist' | 'neutral' | 'disadvantage'
     resonance,
     petAssist,
+    powerBonusPct,
     atkColor,
     weaponElem: getElementDef(wepId),
     petElem: getElementDef(petId),

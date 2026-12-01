@@ -21,6 +21,8 @@ import {
   formatPetEffectSummary
 } from './pets.js';
 import {
+  ELEMENTS,
+  ELEMENT_ORDER,
   getElementDef,
   renderElementBadge,
   getElementHintText
@@ -327,6 +329,24 @@ function buildRightPanelHtml(save, stats, charLv) {
           <div class="derived-row"><span>스킬 쿨감</span><strong>${Math.round(stats.cdr * 100)}%</strong></div>
           <div class="derived-row"><span>치명타</span><strong>${Math.round(stats.crit * 100)}%</strong></div>
         </div>
+        <div class="elem-stats-panel">
+          <div class="elem-stats-head">
+            <span>⚔️ 속성별 능력치 (속성 강화)</span>
+            <span class="elem-stats-sub">${stats.resonanceElem ? `✨ ${getElementDef(stats.resonanceElem).name} 공명 +15` : '무기+펫 합산 · 1당 +0.5%'}</span>
+          </div>
+          <div class="elem-stats-grid">
+            ${ELEMENT_ORDER.map((eid) => {
+              const e = ELEMENTS[eid];
+              const val = (stats.elementPowers && stats.elementPowers[eid]) || 0;
+              const pct = (val * 0.5).toFixed(1);
+              return `
+                <div class="elem-stat-row ${val > 0 ? 'active' : ''}">
+                  <span>${renderElementBadge(eid)}</span>
+                  <span class="elem-stat-val">${val}${val > 0 ? `<span class="elem-stat-pct">(+${pct}%)</span>` : ''}</span>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
       </div>`;
   }
 
@@ -373,7 +393,8 @@ function buildRightPanelHtml(save, stats, charLv) {
       { id: 'hp', label: '체력' },
       { id: 'mp', label: '마나' },
       { id: 'buff', label: '능력치' },
-      { id: 'box', label: '선물상자' }
+      { id: 'booster', label: '부스터' },
+      { id: 'box', label: '상자' }
     ];
 
     return `
@@ -526,7 +547,7 @@ function buildConsumableDetailOverlay(save, itemId) {
   const rar = RARITIES[def.rarityId] || RARITIES.common;
   const qty = getConsumableCount(save, itemId);
   const qSlots = save.quickSlots || [null, null, null];
-  const catLabel = { hp: '체력 포션', mp: '마나 포션', buff: '일시적 능력치 포션', box: '선물상자' }[def.category] || '소모품';
+  const catLabel = { hp: '체력 포션', mp: '마나 포션', buff: '일시적 능력치 포션', booster: '성장/부스터 포션', box: '선물상자' }[def.category] || '소모품';
 
   let actionArea = '';
   if (def.category === 'box') {
@@ -535,6 +556,10 @@ function buildConsumableDetailOverlay(save, itemId) {
         <button class="sao-btn orange" id="cons-open-one">🎁 1개 개봉</button>
         <button class="sao-btn cyan" id="cons-open-all" ${qty <= 1 ? 'disabled' : ''}>🎁 모두 개봉 (${qty}개)</button>
       </div>`;
+  } else if (def.category === 'booster') {
+    actionArea = `
+      <button class="sao-btn orange full" style="padding:9px" id="cons-use-now">✨ 즉시 사용하기 (보유 ${qty}개)</button>
+    `;
   } else {
     actionArea = `
       <div style="font-size:10.5px;color:#7dd3fc;font-weight:800;margin-bottom:4px">전투 퀵슬롯 장착</div>
@@ -543,7 +568,7 @@ function buildConsumableDetailOverlay(save, itemId) {
         <button class="cons-qassign-btn ${qSlots[1] === itemId ? 'active' : ''}" data-qassign="1">2번 슬롯</button>
         <button class="cons-qassign-btn ${qSlots[2] === itemId ? 'active' : ''}" data-qassign="2">3번 슬롯</button>
       </div>
-      <button class="sao-btn orange full" style="margin-top:2px;padding:8px" id="cons-use-now">✨ 즉시 사용하기 (남은 수량: ${qty}개)</button>
+      <div class="cons-town-hint">💡 대기실에서는 항상 풀피이므로, 전투 중 퀵슬롯(1·2·3)으로 사용합니다.</div>
     `;
   }
 

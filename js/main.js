@@ -39,6 +39,7 @@ import {
   getDungeonMobElement,
   rollWeaponElement,
   ensureWeaponElement,
+  calcPlayerElementPowers,
   calcElementalCombatResult,
   calcIncomingElementMult,
   getBossWeaknessHint
@@ -409,11 +410,12 @@ function getPlayerStats() {
 
   const weaponElement = eqWep?.element || 'none';
   const petElement = petB.pet?.element || 'none';
+  const { powers: elementPowers, resonanceElem } = calcPlayerElementPowers(eqWep, petB.pet, petB.dupLv);
   return {
     job, totalStats, activeSets,
     patk, matk, maxHp, maxMp, mpRegen, def, crit,
     moveSpeed, moveSpeedPct, atkSpeedPct, effectiveAtkCd, cdr,
-    weaponElement, petElement,
+    weaponElement, petElement, elementPowers, resonanceElem,
     wepType: wt, wepItem: eqWep, wepGlow: rar.glow, sk1, sk2
   };
 }
@@ -1295,7 +1297,7 @@ function performAttack(skillObj = null) {
           ? state.mobs.filter((m) => Math.hypot(m.x - nearest.x, m.z - nearest.z) <= splashRadius)
           : [nearest];
         if (!targets.includes(nearest) && nearest.hp > 0) targets.push(nearest);
-        targets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none')));
+        targets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers)));
         if (!wt.isRanged) state.hitstopTimer = 0.025;
         if (skillObj) state.shakeTimer = 0.12;
       };
@@ -1344,7 +1346,7 @@ function performAttack(skillObj = null) {
           }
         }
       } else if (state.boss) {
-        const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none');
+        const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
         let finalDmg = Math.max(1, Math.round(dmg * elemInfo.mult));
         if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
         if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
@@ -1991,7 +1993,7 @@ function updateHud() {
       bElemEl.className = `elem-badge elem-${te.id}`;
     }
     if (bAffEl) {
-      const res = calcElementalCombatResult(stats.weaponElement, stats.petElement, te.id);
+      const res = calcElementalCombatResult(stats.weaponElement, stats.petElement, te.id, stats.elementPowers);
       const pctDiff = Math.round((res.mult - 1) * 100);
       if (pctDiff > 0) {
         bAffEl.textContent = `${res.relation === 'advantage' ? '▲약점' : res.relation === 'assist' ? '🐾지원' : '✨공명'} +${pctDiff}%`;
@@ -2098,8 +2100,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v121Note = {
+    version: 'v1.2.1 (현재 버전)',
+    date: '2026-12-01',
+    items: [
+      '[상단 HUD 겹침 수정] 모바일 화면에서 좌측 상태창(TOWN 태그·닉네임·속성)과 우측 재화창(COL/STONE/RUBY)이 겹치던 레이아웃 정리',
+      '[소모품 사용 규칙 정비] 대기실 풀피 상태에 맞춰 체력·마나·능력치 포션은 인벤토리 즉시사용 제거(전투 퀵슬롯 장착 전용), 경험치 포션·행운 포션은 인벤토리에서 즉시 사용 가능하도록 분리',
+      '[현재 능력치 속성별 수치 표시] 인벤토리 [현재 능력치 🔍] 화면에 7종 속성별 강화 수치(무기+펫+공명 합산 및 속성 피해 보너스 %) 표시 및 전투 대미지 연동'
+    ]
+  };
   const v12Note = {
-    version: 'v1.2.0 (현재 버전)',
+    version: 'v1.2.0',
     date: '2026-12-01',
     items: [
       '[7속성 체계 도입] 무속성(⚪) · 화(🔥) · 수(💧) · 풍(🍃) · 뇌(⚡) · 빛(✨) · 암(🌑) 속성을 모든 무기·펫·보스·던전에 적용',
@@ -2168,7 +2179,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

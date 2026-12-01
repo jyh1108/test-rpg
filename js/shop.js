@@ -62,8 +62,8 @@ const GROWTH_CATALOG = [
   { id: 'stone_5',  type: 'stone', qty: 5,  price: 380, minFloor: 1, icon: '💎', rarityId: 'rare',      name: '강화석 5개 묶음', desc: '강화석 5개를 소폭 할인된 가격에 구매합니다.' },
   { id: 'stone_10', type: 'stone', qty: 10, price: 720, minFloor: 2, icon: '💠', rarityId: 'epic',      name: '강화석 10개 묶음', desc: '고강화 도전용 대용량 강화석 묶음입니다.' },
   { id: 'scroll_1', type: 'scroll', qty: 1, price: 260, minFloor: 1, icon: '📜', rarityId: 'epic',      name: '강화 보조 주문서', desc: '대장간 강화 시 체크하여 사용하면 강화 성공률이 +10% 증가합니다.' },
-  { id: 'exp_boost', type: 'exp_boost', battles: 3, price: 240, minFloor: 1, icon: '✨', rarityId: 'rare', name: '경험치 부스터 (3판)', desc: '던전·보스 클리어 3회 동안 획득 경험치(EXP) +30% 증가!' },
-  { id: 'luck_boost', type: 'luck_boost', battles: 3, price: 320, minFloor: 1, icon: '🍀', rarityId: 'epic', name: '행운 부스터 (3판)', desc: '던전·보스 3회 동안 장비 및 전용 재료 드랍 확률 1.5배 상승!' },
+  { id: 'exp_boost', type: 'exp_boost', itemId: 'pot_exp', battles: 3, price: 240, minFloor: 1, icon: '✨', rarityId: 'rare', name: '경험치 포션 (3판)', desc: '인벤토리 [소모품]에서 사용 시 3판 동안 획득 경험치(EXP) +30% 증가!' },
+  { id: 'luck_boost', type: 'luck_boost', itemId: 'pot_luck', battles: 3, price: 320, minFloor: 1, icon: '🍀', rarityId: 'epic', name: '행운 포션 (3판)', desc: '인벤토리 [소모품]에서 사용 시 3판 동안 장비·재료 드랍률 1.5배 상승!' },
   { id: 'box_supply', type: 'box', itemId: 'box_supply', price: 350, minFloor: 1, icon: '🎁', rarityId: 'common', name: '모험가 보급 상자', desc: '인벤토리 [소모품] 탭에서 개봉해 콜·강화석·포션·장비를 획득합니다.' },
   { id: 'box_hero',   type: 'box', itemId: 'box_hero',   price: 950, minFloor: 3, icon: '🎁', rarityId: 'epic',   name: '영웅의 선물상자', desc: '개봉 시 희귀~전설 장비 1개 확정 + 상급 포션·강화석 획득!' }
 ];
@@ -378,8 +378,8 @@ function buildGrowthTab(save) {
     const lack = save.col < g.price;
     let ownedBadge = '';
     if (g.type === 'scroll') ownedBadge = `<span class="sh-owned-tag">보유 ${scrolls}장</span>`;
-    else if (g.type === 'exp_boost' && expLeft > 0) ownedBadge = `<span class="sh-owned-tag">적용중 ${expLeft}판</span>`;
-    else if (g.type === 'luck_boost' && luckLeft > 0) ownedBadge = `<span class="sh-owned-tag">적용중 ${luckLeft}판</span>`;
+    else if (g.type === 'exp_boost') ownedBadge = `<span class="sh-owned-tag">보유 ${getConsumableCount(save, 'pot_exp')}${expLeft > 0 ? ` · 적용 ${expLeft}판` : ''}</span>`;
+    else if (g.type === 'luck_boost') ownedBadge = `<span class="sh-owned-tag">보유 ${getConsumableCount(save, 'pot_luck')}${luckLeft > 0 ? ` · 적용 ${luckLeft}판` : ''}</span>`;
     else if (g.type === 'box') ownedBadge = `<span class="sh-owned-tag">보유 ${getConsumableCount(save, g.itemId)}</span>`;
 
     return `
@@ -707,11 +707,11 @@ function bindShopEvents(save) {
         save.enhanceScrolls = (save.enhanceScrolls || 0) + g.qty;
         ctx.showToast(`📜 강화 보조 주문서 +${g.qty} 구매! (대장간 강화에서 사용)`);
       } else if (g.type === 'exp_boost') {
-        save.boosters.expBattles = (save.boosters.expBattles || 0) + g.battles;
-        ctx.showToast(`✨ 경험치 부스터 +${g.battles}판 적용! (총 ${save.boosters.expBattles}판)`);
+        addConsumable(save, 'pot_exp', 1);
+        ctx.showToast('✨ 경험치 포션 구매! 인벤토리 [소모품]에서 필요할 때 사용하세요.');
       } else if (g.type === 'luck_boost') {
-        save.boosters.luckBattles = (save.boosters.luckBattles || 0) + g.battles;
-        ctx.showToast(`🍀 행운 부스터 +${g.battles}판 적용! (총 ${save.boosters.luckBattles}판)`);
+        addConsumable(save, 'pot_luck', 1);
+        ctx.showToast('🍀 행운 포션 구매! 인벤토리 [소모품]에서 필요할 때 사용하세요.');
       } else if (g.type === 'box') {
         addConsumable(save, g.itemId, 1);
         ctx.showToast(`🎁 [${g.name}] 구매! (인벤토리 [소모품] 탭에서 개봉)`);
