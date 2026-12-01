@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./forge.css" />
   <link rel="stylesheet" href="./quests.css" />
   <link rel="stylesheet" href="./shop.css" />
+  <link rel="stylesheet" href="./elements.css" />
   <script type="importmap">
     {
       "imports": {
@@ -58,6 +59,7 @@
           <span id="hud-class-badge" class="class-badge">Lv.1 검사</span>
           <span id="hud-player-name" class="player-name">KIRITO</span>
           <span id="hud-dmg-badge" class="dmg-type-badge phys">물공</span>
+          <span id="hud-elem-badge" class="elem-badge elem-none">⚪ 무</span>
           <span id="hud-floor-tag" class="floor-tag">TOWN // 1F</span>
         </div>
         <div class="hp-bar-wrap">
@@ -94,7 +96,9 @@
         <div class="boss-title-wrap">
           <div class="boss-name-row">
             <span id="boss-hud-floor" class="boss-floor-pill">1F BOSS</span>
+            <span id="boss-hud-elem" class="elem-badge elem-none">⚪ 무</span>
             <span id="boss-hud-name" class="boss-name">일팡 더 코볼트 로드</span>
+            <span id="boss-hud-affinity" class="boss-aff-pill hidden"></span>
           </div>
           <div class="boss-hp-wrap">
             <div id="boss-hp-fill" class="boss-hp-fill"></div>
