@@ -27,6 +27,19 @@ import {
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
+import {
+  CONSUMABLE_ITEMS,
+  STAT_KR_LABELS,
+  createStarterConsumables,
+  ensureConsumablesSave,
+  addConsumable,
+  getConsumableCount,
+  getSkillMpCost,
+  getActiveBuffStatBonuses,
+  tickActiveBuffs,
+  useConsumableItem,
+  rollConsumableDrop
+} from './consumables.js';
 
 function uid(prefix = 'it') {
   return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
@@ -162,6 +175,8 @@ function createCharacterData(name, jobId) {
   bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'boots', forcedLevel: 1, forcedRarity: 'common', forcedSetId: job.starterSet }));
   bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'accessory', forcedLevel: 2, forcedRarity: 'rare', forcedSetId: job.starterSet }));
 
+  const starterCons = createStarterConsumables(jobId);
+
   return {
     id: uid('char'),
     name: name.trim() || `${job.name}_${Math.floor(10 + Math.random() * 89)}`,
@@ -179,7 +194,10 @@ function createCharacterData(name, jobId) {
       weapon: starterWeapon, head: null, chest: starterChest, legs: starterLegs,
       boots: null, cloak: null, necklace: null, accessory: null
     },
-    bag, storage: [], weaponSkillLoadout: {}
+    bag, storage: [],
+    consumables: starterCons.consumables,
+    quickSlots: starterCons.quickSlots,
+    weaponSkillLoadout: {}
   };
 }
 
@@ -218,6 +236,7 @@ function loadAccount() {
           }
           if (c.bossKills === undefined) c.bossKills = c.clearedFloors.length;
           if (c.mobKills === undefined) c.mobKills = 0;
+          ensureConsumablesSave(c);
           Object.values(c.equipped || {}).forEach(ensureItemLevel);
           (c.bag || []).forEach(ensureItemLevel);
           (c.storage || []).forEach(ensureItemLevel);
@@ -274,19 +293,21 @@ function getActiveSetSummary() {
     .map(([setId, count]) => ({ set: GEAR_SETS[setId], count }));
 }
 
+// Includes Active Temporary Buff Potions + Max MP Calculation
 function getPlayerStats() {
   const job = JOB_CLASSES[save.jobId] || JOB_CLASSES.warrior;
   const eqWep = save.equipped.weapon;
   const wt = WEAPON_TYPES[eqWep?.weaponTypeId] || WEAPON_TYPES[job.starterWeapon];
   const rar = RARITIES[eqWep?.rarityId] || RARITIES.common;
+  const buffBonus = getActiveBuffStatBonuses(state.player.activeBuffs);
 
   const totalStats = {
-    str: (job.baseStats.str || 0) + (save.allocStats.str || 0),
-    vit: (job.baseStats.vit || 0) + (save.allocStats.vit || 0),
-    agi: (job.baseStats.agi || 0) + (save.allocStats.agi || 0),
-    dex: (job.baseStats.dex || 0) + (save.allocStats.dex || 0),
-    res: (job.baseStats.res || 0) + (save.allocStats.res || 0),
-    wil: (job.baseStats.wil || 0) + (save.allocStats.wil || 0)
+    str: (job.baseStats.str || 0) + (save.allocStats.str || 0) + buffBonus.str,
+    vit: (job.baseStats.vit || 0) + (save.allocStats.vit || 0) + buffBonus.vit,
+    agi: (job.baseStats.agi || 0) + (save.allocStats.agi || 0) + buffBonus.agi,
+    dex: (job.baseStats.dex || 0) + (save.allocStats.dex || 0) + buffBonus.dex,
+    res: (job.baseStats.res || 0) + (save.allocStats.res || 0) + buffBonus.res,
+    wil: (job.baseStats.wil || 0) + (save.allocStats.wil || 0) + buffBonus.wil
   };
 
   const addStatObj = (obj) => {
@@ -323,6 +344,8 @@ function getPlayerStats() {
   const patk = Math.round(rawPatk * (1 + totalStats.str * 0.01 + setPatkPct));
   const matk = Math.round(rawMatk * (1 + totalStats.wil * 0.01 + setMatkPct));
   const maxHp = Math.round(450 + gearHp + totalStats.str * 1 + totalStats.vit * 2 + setHpFlat);
+  const maxMp = Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 2 + totalStats.res * 2);
+  const mpRegen = 5.5 + totalStats.res * 0.15 + totalStats.wil * 0.08;
   const def = Math.round(gearDef + setDefFlat);
 
   const moveSpeedPct = totalStats.agi * 0.01 + setMspdPct;
@@ -335,7 +358,7 @@ function getPlayerStats() {
 
   return {
     job, totalStats, activeSets,
-    patk, matk, maxHp, def, crit,
+    patk, matk, maxHp, maxMp, mpRegen, def, crit,
     moveSpeed, moveSpeedPct, atkSpeedPct, effectiveAtkCd, cdr,
     wepType: wt, wepItem: eqWep, wepGlow: rar.glow, sk1, sk2
   };
@@ -386,6 +409,7 @@ const state = {
   dungeonWave: 0,
   dungeonWaveDelay: 0,
   dungeonLoot: [],
+  dungeonConsumables: [],
   dungeonExp: 0,
   dungeonCol: 0,
   mobs: [],
@@ -394,8 +418,11 @@ const state = {
   roomCode: Math.random().toString(36).substring(2, 6).toUpperCase(),
   player: {
     x: 0, z: 4, rotY: Math.PI,
-    hp: 1000, maxHp: 1000, shield: 0, downed: false,
-    invulnTimer: 0, dodgeCd: 0, sk1Cd: 0, sk2Cd: 0, atkCd: 0,
+    hp: 1000, maxHp: 1000,
+    mp: 120, maxMp: 120,
+    shield: 0, downed: false,
+    invulnTimer: 0, dodgeCd: 0, sk1Cd: 0, sk2Cd: 0, atkCd: 0, potionCd: 0,
+    activeBuffs: {},
     swingTimer: 0, reviveProgress: 0, mesh: null
   },
   allies: [],
@@ -583,9 +610,11 @@ document.getElementById('btn-confirm-create').addEventListener('click', () => {
 
 function loginCharacter(charObj) {
   save = charObj;
+  ensureConsumablesSave(save);
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
   state.forgeTargetUid = save.equipped.weapon?.uid || null;
+  state.player.activeBuffs = {};
   persistAccount();
   if (state.previewMesh) { scene.remove(state.previewMesh); state.previewMesh = null; }
   document.getElementById('char-screen').classList.add('hidden');
@@ -632,8 +661,19 @@ function rebuildPlayerMesh() {
 function syncPlayerMaxHp() {
   if (!save) return;
   const stats = getPlayerStats();
+  const prevMaxHp = state.player.maxHp || stats.maxHp;
+  const prevMaxMp = state.player.maxMp || stats.maxMp;
   state.player.maxHp = stats.maxHp;
-  if (state.mode === 'town' || state.player.hp > stats.maxHp) state.player.hp = stats.maxHp;
+  state.player.maxMp = stats.maxMp;
+  if (state.mode === 'town') {
+    state.player.hp = stats.maxHp;
+    state.player.mp = stats.maxMp;
+  } else {
+    if (stats.maxHp > prevMaxHp) state.player.hp += (stats.maxHp - prevMaxHp);
+    if (stats.maxMp > prevMaxMp) state.player.mp += (stats.maxMp - prevMaxMp);
+    state.player.hp = Math.min(state.player.hp, stats.maxHp);
+    state.player.mp = Math.min(state.player.mp, stats.maxMp);
+  }
 }
 
 function clearCombatEntities() {
@@ -681,8 +721,10 @@ function setupCommonCombatHud(stats, floorData) {
   document.getElementById('atk-icon').textContent = stats.wepType.atkIcon;
   document.getElementById('sk1-icon').textContent = stats.sk1.icon;
   document.getElementById('sk1-label').textContent = stats.sk1.name.slice(0, 4);
+  document.getElementById('sk1-mp').textContent = getSkillMpCost(stats.sk1);
   document.getElementById('sk2-icon').textContent = stats.sk2.icon;
   document.getElementById('sk2-label').textContent = stats.sk2.name.slice(0, 4);
+  document.getElementById('sk2-mp').textContent = getSkillMpCost(stats.sk2);
 }
 
 function enterTown() {
@@ -691,7 +733,8 @@ function enterTown() {
   const stats = getPlayerStats();
   state.player.x = 0; state.player.z = 2;
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
-  state.player.shield = 0; state.player.downed = false;
+  state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
+  state.player.shield = 0; state.player.downed = false; state.player.potionCd = 0;
   rebuildPlayerMesh();
 
   floorMesh.material.color.setHex(0x1e293b);
@@ -719,14 +762,16 @@ function startDungeonCombat(dungeonId) {
   state.dungeonWave = 1;
   state.dungeonWaveDelay = 0;
   state.dungeonLoot = [];
+  state.dungeonConsumables = [];
   state.dungeonExp = 0;
   state.dungeonCol = 0;
 
   const stats = getPlayerStats();
   state.player.x = 0; state.player.z = 8; state.player.rotY = Math.PI;
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
+  state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
   state.player.shield = 0; state.player.downed = false;
-  state.player.dodgeCd = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0;
+  state.player.dodgeCd = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.potionCd = 0;
   rebuildPlayerMesh();
 
   floorMesh.material.color.setHex(floorData.floorColor);
@@ -772,7 +817,7 @@ function spawnDungeonWave(waveNum) {
       });
     });
 
-    setMechanicBanner(`⚠️ WAVE 3/3 — 중간보스 [${dg.midBossName}] 출현! (낮은 확률로 전설 드랍)`);
+    setMechanicBanner(`⚠️ WAVE 3/3 — 중간보스 [${dg.midBossName}] 출현!`);
     showToast(`⚠️ 중간보스 [${dg.midBossName}] 출현!`);
   } else {
     const count = Number(waveDef) || 4;
@@ -812,8 +857,9 @@ function startFloorCombat(floorNum) {
   const stats = getPlayerStats();
   state.player.x = 0; state.player.z = 8; state.player.rotY = Math.PI;
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
+  state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
   state.player.shield = 0; state.player.downed = false;
-  state.player.dodgeCd = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0;
+  state.player.dodgeCd = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.potionCd = 0;
   rebuildPlayerMesh();
 
   floorMesh.material.color.setHex(floorData.floorColor);
@@ -899,6 +945,15 @@ function grantPartyShield(ratio) {
   state.allies.forEach((a) => { if (!a.downed) a.shield = Math.min(a.maxHp * 0.65, a.shield + Math.round(a.maxHp * ratio)); });
 }
 
+function mergeConsumableSummary(list) {
+  const map = {};
+  list.forEach((c) => { map[c.itemId] = (map[c.itemId] || 0) + c.qty; });
+  return Object.entries(map).map(([itemId, qty]) => {
+    const d = CONSUMABLE_ITEMS[itemId];
+    return `${d.icon} ${d.name} x${qty}`;
+  });
+}
+
 // --- Damage & Drop Handler for Dungeon Mobs / Mid-Boss ---
 function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys') {
   if (!mob || mob.hp <= 0) return;
@@ -927,21 +982,21 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys') 
     save.mobKills = (save.mobKills || 0) + 1;
 
     if (mob.isMidBoss) {
-      // Mid-Boss: 45% drop chance (55% no-drop), max rarity = Legendary
       if (Math.random() < MIDBOSS_DROP_CHANCE) {
         const d1 = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MIDBOSS_DROP_RATES });
         state.dungeonLoot.push(d1);
         save.bag.unshift(d1);
         showToast(`🎁 중간보스 드랍: [${RARITIES[d1.rarityId].name} Lv.${d1.itemLevel}] ${d1.name}!`);
       } else {
-        showToast('💨 중간보스 처치! (이번에는 장비가 드랍되지 않았습니다)');
+        showToast('💨 중간보스 처치! (장비 미드랍)');
       }
+      const cDrops = rollConsumableDrop(dg.floor, 'midboss') || [];
+      cDrops.forEach((c) => { addConsumable(save, c.itemId, c.qty); state.dungeonConsumables.push(c); });
       state.dungeonExp += Math.round(dg.mobExp * 3.5);
       state.dungeonCol += Math.round(dg.mobCol * 3);
     } else {
       state.dungeonExp += dg.mobExp;
       state.dungeonCol += dg.mobCol;
-      // Trash Mob: 7% drop chance (93% no-drop), max rarity = Epic
       if (Math.random() < MOB_DROP_CHANCE) {
         const drop = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MOB_DROP_RATES });
         state.dungeonLoot.push(drop);
@@ -949,6 +1004,11 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys') 
         const r = RARITIES[drop.rarityId];
         spawnFloatingText(`+${r.name} 드랍!`, mob.x, mob.z, '#38bdf8');
         showToast(`✨ 잡몹 드랍: [${r.name} Lv.${drop.itemLevel}] ${drop.name}!`);
+      }
+      const cDrop = rollConsumableDrop(dg.floor, 'mob');
+      if (cDrop) {
+        addConsumable(save, cDrop.itemId, cDrop.qty);
+        state.dungeonConsumables.push(cDrop);
       }
     }
 
@@ -977,6 +1037,7 @@ function handleDungeonVictory() {
   const totalCol = state.dungeonCol + dg.clearCol;
   const totalStone = dg.clearStone;
   const lootSnapshot = [...state.dungeonLoot];
+  const consSummary = mergeConsumableSummary(state.dungeonConsumables);
 
   clearCombatEntities();
   state.mode = 'town';
@@ -997,11 +1058,12 @@ function handleDungeonVictory() {
   const bossUnlockHtml = firstClear
     ? `<div style="margin-top:5px;color:#fb7185;font-weight:900">🔓 [${dg.floor}층 보스 레이드] 출격 버튼이 해금되었습니다!</div>`
     : '';
-
+  const consHtml = consSummary.length > 0
+    ? `<div style="margin-top:4px;color:#86efac;font-size:11.5px">🧪 소모품 획득: ${consSummary.join(', ')}</div>`
+    : '';
   const lvUpHtml = lvRes.gainedLevels > 0
     ? `<div style="margin-top:4px;color:#fde047;font-weight:900">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · 스킬 +${lvRes.gainedSp} SP!)</div>`
     : `<div style="margin-top:4px;color:#7dd3fc">현재 Lv.${save.level} (EXP ${save.exp} / ${getExpRequired(save.level)})</div>`;
-
   const unlockHtml = newlyUnlocked.length > 0
     ? `<div style="margin-top:5px;color:#c084fc;font-weight:900">⚡ 신규 스킬 해금: ${newlyUnlocked.map((sid) => SKILLS[sid].name).join(', ')}!</div>`
     : '';
@@ -1010,6 +1072,7 @@ function handleDungeonVictory() {
   document.getElementById('result-desc').textContent = `${dg.name} 정복 완료!`;
   document.getElementById('result-rewards').innerHTML = `
     <div>💰 콜(Col): <strong>+${totalCol}</strong> | 💎 강화석: <strong>+${totalStone}</strong> | ✨ EXP: <strong>+${totalExp}</strong></div>
+    ${consHtml}
     ${bossUnlockHtml}
     ${lvUpHtml}
     ${unlockHtml}
@@ -1044,6 +1107,12 @@ function performAttack(skillObj = null) {
   if (skillObj?.healParty) { grantPartyHeal(skillObj.healParty); showToast(`💚 ${skillObj.name} (Lv.${skillObj.level})! 파티 회복!`); }
   if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); showToast(`💠 ${skillObj.name} (Lv.${skillObj.level})! 보호막 전개!`); }
 
+  const onBasicAttackMpGain = () => {
+    if (!skillObj) {
+      state.player.mp = Math.min(state.player.maxMp, state.player.mp + 4);
+    }
+  };
+
   if (state.combatType === 'dungeon') {
     if (state.mobs.length === 0) return;
     let nearest = null, bestDist = Infinity;
@@ -1070,6 +1139,7 @@ function performAttack(skillObj = null) {
       const splashRadius = skillObj ? 3.4 : (wt.isRanged ? 0 : 2.1);
 
       const resolveDungeonHit = () => {
+        onBasicAttackMpGain();
         const targets = splashRadius > 0
           ? state.mobs.filter((m) => Math.hypot(m.x - nearest.x, m.z - nearest.z) <= splashRadius)
           : [nearest];
@@ -1110,6 +1180,7 @@ function performAttack(skillObj = null) {
     const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.7 : 1.0)));
 
     const resolveHit = () => {
+      onBasicAttackMpGain();
       if (isTotemTarget) {
         const idx = state.totems.indexOf(targetEntity);
         if (idx !== -1) {
@@ -1218,14 +1289,20 @@ function handleVictory() {
     generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: gearSlots[Math.floor(Math.random() * gearSlots.length)] })
   ];
   if (Math.random() < 0.25) drops.push(generateLootItem({ floorNum: f.floor, jobId: save.jobId }));
-
   drops.forEach((item) => save.bag.unshift(item));
+
+  const consDrops = rollConsumableDrop(f.floor, 'boss') || [];
+  consDrops.forEach((c) => addConsumable(save, c.itemId, c.qty));
+  const consSummary = mergeConsumableSummary(consDrops);
+
   persistSave();
 
+  const consHtml = consSummary.length > 0
+    ? `<div style="margin-top:4px;color:#86efac;font-size:11.5px">🧪 소모품 획득: ${consSummary.join(', ')}</div>`
+    : '';
   const lvUpHtml = lvRes.gainedLevels > 0
     ? `<div style="margin-top:4px;color:#fde047;font-weight:900">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · 스킬 +${lvRes.gainedSp} SP!)</div>`
     : `<div style="margin-top:4px;color:#7dd3fc">현재 Lv.${save.level} (EXP ${save.exp} / ${getExpRequired(save.level)})</div>`;
-
   const unlockHtml = newlyUnlocked.length > 0
     ? `<div style="margin-top:5px;color:#c084fc;font-weight:900">⚡ 신규 스킬 해금: ${newlyUnlocked.map((sid) => SKILLS[sid].name).join(', ')}!</div>`
     : '';
@@ -1234,6 +1311,7 @@ function handleVictory() {
   document.getElementById('result-desc').textContent = `${f.name} 토벌 완료! (다음 ${Math.min(5, f.floor + 1)}-1 던전 개방)`;
   document.getElementById('result-rewards').innerHTML = `
     <div>💰 콜(Col): <strong>+${f.rewardCol}</strong> | 💎 강화석: <strong>+${f.rewardStone}</strong> | ✨ EXP: <strong>+${expGain}</strong></div>
+    ${consHtml}
     ${lvUpHtml}
     ${unlockHtml}
   `;
@@ -1253,8 +1331,8 @@ function handleVictory() {
 function handleDefeat() {
   clearCombatEntities(); state.mode = 'town';
   document.getElementById('result-title').textContent = 'PARTY WIPED';
-  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 던전에서 파밍하고 장비·스킬을 강화해 재도전하세요.';
-  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 레벨업으로 얻은 특성(+3)과 스킬 포인트(+1 SP)를 투자해 보세요!</div>';
+  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 포션을 활용하고 장비·스킬을 강화해 재도전하세요.';
+  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 전투 중 우측 퀵슬롯(1·2·3)으로 체력/마나/능력치 버프 포션을 즉시 사용할 수 있습니다!</div>';
   document.getElementById('result-loot-list').innerHTML = '';
   document.getElementById('modal-result').classList.remove('hidden');
 }
@@ -1506,7 +1584,7 @@ function updateAllies(dt) {
   });
 }
 
-// --- Input Controls ---
+// --- Input Controls & Potion Quickslots ---
 const joy = { active: false, dx: 0, dz: 0 };
 const joyZone = document.getElementById('joystick-zone');
 const joyStick = document.getElementById('joystick-stick');
@@ -1519,6 +1597,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'ShiftLeft') triggerDodge();
   if (e.code === 'KeyQ') triggerSkill1();
   if (e.code === 'KeyE') triggerSkill2();
+  if (e.code === 'Digit1') triggerQuickSlot(0);
+  if (e.code === 'Digit2') triggerQuickSlot(1);
+  if (e.code === 'Digit3') triggerQuickSlot(2);
 });
 window.addEventListener('keyup', (e) => (keys[e.code] = false));
 
@@ -1536,6 +1617,7 @@ joyZone.addEventListener('touchmove', (e) => { e.preventDefault(); if (joy.activ
 joyZone.addEventListener('touchend', () => { joy.active = false; joy.dx = 0; joy.dz = 0; joyStick.style.transform = 'translate(0px, 0px)'; });
 
 function triggerAttack() { if (state.player.atkCd > 0) return; state.player.atkCd = getPlayerStats().effectiveAtkCd; performAttack(null); }
+
 function triggerDodge() {
   if (state.player.dodgeCd > 0 || state.player.downed) return;
   const stats = getPlayerStats();
@@ -1546,13 +1628,54 @@ function triggerDodge() {
   clampArenaPos(state.player);
   spawnFloatingText('DODGE', state.player.x, state.player.z, '#34d399');
 }
-function triggerSkill1() { if (state.player.sk1Cd > 0 || state.player.downed) return; const s = getPlayerStats(); state.player.sk1Cd = Math.max(0.8, s.sk1.cd * (1 - s.cdr)); performAttack(s.sk1); }
-function triggerSkill2() { if (state.player.sk2Cd > 0 || state.player.downed) return; const s = getPlayerStats(); state.player.sk2Cd = Math.max(0.8, s.sk2.cd * (1 - s.cdr)); performAttack(s.sk2); }
+
+function triggerSkill1() {
+  if (state.player.sk1Cd > 0 || state.player.downed) return;
+  const s = getPlayerStats();
+  const mpCost = getSkillMpCost(s.sk1);
+  if (state.player.mp < mpCost) {
+    showToast(`💧 마나(MP)가 부족합니다! (필요 MP: ${mpCost})`);
+    return;
+  }
+  state.player.mp -= mpCost;
+  state.player.sk1Cd = Math.max(0.8, s.sk1.cd * (1 - s.cdr));
+  performAttack(s.sk1);
+}
+
+function triggerSkill2() {
+  if (state.player.sk2Cd > 0 || state.player.downed) return;
+  const s = getPlayerStats();
+  const mpCost = getSkillMpCost(s.sk2);
+  if (state.player.mp < mpCost) {
+    showToast(`💧 마나(MP)가 부족합니다! (필요 MP: ${mpCost})`);
+    return;
+  }
+  state.player.mp -= mpCost;
+  state.player.sk2Cd = Math.max(0.8, s.sk2.cd * (1 - s.cdr));
+  performAttack(s.sk2);
+}
+
+function triggerQuickSlot(idx) {
+  if (!save || state.mode !== 'combat' || state.player.downed) return;
+  if (state.player.potionCd > 0) return;
+  const itemId = save.quickSlots?.[idx];
+  if (!itemId) return showToast('비어있는 퀵슬롯입니다.');
+  useConsumableItem(save, state.player, itemId, {
+    onStatChange: () => { syncPlayerMaxHp(); updateHud(); },
+    spawnText: spawnFloatingText,
+    showToast,
+    persistSave
+  });
+}
 
 document.getElementById('btn-attack').addEventListener('click', triggerAttack);
 document.getElementById('btn-dodge').addEventListener('click', triggerDodge);
 document.getElementById('btn-skill1').addEventListener('click', triggerSkill1);
 document.getElementById('btn-skill2').addEventListener('click', triggerSkill2);
+document.querySelectorAll('.qslot-btn').forEach((btn) => {
+  btn.addEventListener('click', () => triggerQuickSlot(Number(btn.dataset.qidx)));
+});
+
 document.getElementById('btn-revive').addEventListener('click', () => {
   state.allies.forEach((a) => {
     if (a.downed && Math.hypot(a.x - state.player.x, a.z - state.player.z) < 2.8) {
@@ -1611,6 +1734,7 @@ function updateHud() {
   document.getElementById('hud-col').textContent = save.col.toLocaleString();
   document.getElementById('hud-stone').textContent = save.stone;
 
+  // HP Bar
   const hpPct = Math.max(0, (state.player.hp / state.player.maxHp) * 100);
   const shPct = Math.min(100, (state.player.shield / state.player.maxHp) * 100);
   const hpFill = document.getElementById('hud-hp-fill');
@@ -1620,10 +1744,53 @@ function updateHud() {
     ? `${state.player.hp} (+${state.player.shield}) / ${state.player.maxHp}`
     : `${state.player.hp} / ${state.player.maxHp}`;
 
+  // MP Bar
+  const mpPct = Math.max(0, (state.player.mp / Math.max(1, state.player.maxMp)) * 100);
+  const mpFill = document.getElementById('hud-mp-fill');
+  mpFill.style.width = `${mpPct}%`;
+  mpFill.classList.toggle('low', mpPct < 25);
+  document.getElementById('hud-mp-text').textContent = `MP ${Math.floor(state.player.mp)} / ${state.player.maxMp}`;
+
+  // Active Buff Pills
+  const buffsRow = document.getElementById('active-buffs-row');
+  const buffEntries = Object.entries(state.player.activeBuffs || {}).filter(([, b]) => b && b.remaining > 0);
+  buffsRow.innerHTML = buffEntries
+    .map(([k, b]) => `<span class="buff-pill">${b.icon} ${STAT_KR_LABELS[k]}+${b.amount} (${Math.ceil(b.remaining)}s)</span>`)
+    .join('');
+
+  // Party Mini List
   document.getElementById('party-mini-list').innerHTML = state.allies
     .map((a) => `<div class="party-mini-item"><span>${a.name.split('_')[0]}</span><div class="mini-hp-track"><div class="mini-hp-fill" style="width:${Math.max(0, (a.hp / a.maxHp) * 100)}%"></div></div></div>`)
     .join('');
 
+  // Combat Quickslots & Skill MP Indicator
+  if (state.mode === 'combat') {
+    const sk1Cost = getSkillMpCost(stats.sk1);
+    const sk2Cost = getSkillMpCost(stats.sk2);
+    document.getElementById('btn-skill1').classList.toggle('no-mp', state.player.mp < sk1Cost);
+    document.getElementById('btn-skill2').classList.toggle('no-mp', state.player.mp < sk2Cost);
+
+    for (let i = 0; i < 3; i++) {
+      const btn = document.getElementById(`qslot-${i}`);
+      const itemId = save.quickSlots?.[i];
+      const def = itemId ? CONSUMABLE_ITEMS[itemId] : null;
+      const qty = def ? getConsumableCount(save, itemId) : 0;
+      const rarCls = def ? `rarity-${def.rarityId}` : '';
+      btn.className = `qslot-btn ${rarCls} ${!def || qty <= 0 ? 'empty' : ''}`;
+      document.getElementById(`qslot-icon-${i}`).textContent = def ? def.icon : '➕';
+      document.getElementById(`qslot-lbl-${i}`).textContent = def ? def.shortName : '비움';
+      document.getElementById(`qslot-qty-${i}`).textContent = def ? qty : '';
+      const cdEl = document.getElementById(`qslot-cd-${i}`);
+      if (state.player.potionCd > 0.05 && def && qty > 0) {
+        cdEl.textContent = state.player.potionCd.toFixed(1);
+        cdEl.classList.add('active');
+      } else {
+        cdEl.classList.remove('active');
+      }
+    }
+  }
+
+  // Boss / Dungeon Top Bar
   if (state.mode === 'combat' && state.combatType === 'dungeon' && state.currentDungeon) {
     const dg = state.currentDungeon;
     const midBoss = state.mobs.find((m) => m.isMidBoss);
@@ -1769,7 +1936,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
-  notesPane.innerHTML = PATCH_NOTES.map((p) => `
+  const v7Note = {
+    version: 'v0.7.0-step1 (현재 버전)',
+    date: '2026-12-01',
+    items: [
+      '[MP 시스템 추가] 상단 상태창에 MP 게이지 추가, 스킬 사용 시 MP 소모 (자연 회복 + 기본 공격 시 MP +4 회복)',
+      '[전투 포션 퀵슬롯 3칸] 전투 화면 우측에 퀵슬롯(1·2·3) 배치 — 등급별 체력/마나 포션 및 60초 일시적 능력치 버프 포션(힘·활력·민첩·재주·수완·의지) 실시간 사용 가능',
+      '[소모품 드랍] 던전 잡몹·중간보스·층 보스 처치 시 등급별 포션과 선물상자 드랍 추가 (2단계에서 인벤토리 소모품 탭 & 상자 개봉 연결 예정)'
+    ]
+  };
+
+  notesPane.innerHTML = [v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -1793,7 +1970,7 @@ function renderPatchModal() {
         • <strong>던전 잡몹:</strong> 드랍 <strong>7%</strong> / 미드랍 <strong>93%</strong> (최대 <span class="text-epic">영웅</span>)<br/>
         • <strong>중간보스:</strong> 드랍 <strong>45%</strong> / 미드랍 <strong>55%</strong> (최대 <span class="text-legendary">전설</span>)<br/>
         • <strong>층 보스:</strong> 3개 확정 + 25% 추가 드랍 (최대 <span class="text-unique">유일한</span>)<br/>
-        • <strong>유물(Relic):</strong> 추후 전용 아이템 추가 시 개방 예정
+        • <strong>소모품:</strong> 처치 시 등급별 HP/MP/버프 포션 및 선물상자 별도 드랍
       </p>
       <table class="rate-table">
         <thead><tr><th>드랍 시 등급</th><th>잡몹</th><th>중간보스</th><th>1~2F보스</th><th>5F보스</th></tr></thead>
@@ -1908,13 +2085,26 @@ function animate(now) {
   state.player.sk1Cd = Math.max(0, state.player.sk1Cd - dt);
   state.player.sk2Cd = Math.max(0, state.player.sk2Cd - dt);
   state.player.atkCd = Math.max(0, state.player.atkCd - dt);
+  state.player.potionCd = Math.max(0, state.player.potionCd - dt);
   state.player.invulnTimer = Math.max(0, state.player.invulnTimer - dt);
+
+  // Tick Active Stat Buff Potions
+  if (tickActiveBuffs(state.player.activeBuffs, dt)) {
+    syncPlayerMaxHp();
+  }
 
   if (state.mode === 'town') {
     if (state.player.mesh) state.player.mesh.rotation.y += dt * 0.8;
     camera.position.lerp(new THREE.Vector3(0, 7.5, 9.5), 0.08);
     camera.lookAt(0, 1.1, 2);
   } else if (state.mode === 'combat') {
+    const stats = getPlayerStats();
+
+    // Passive MP Regeneration during Combat
+    if (!state.player.downed && state.player.mp < state.player.maxMp) {
+      state.player.mp = Math.min(state.player.maxMp, state.player.mp + stats.mpRegen * dt);
+    }
+
     let mx = joy.dx, mz = joy.dz;
     if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
     if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
@@ -1923,7 +2113,6 @@ function animate(now) {
 
     const len = Math.hypot(mx, mz);
     if (len > 0.05 && !state.player.downed) {
-      const stats = getPlayerStats();
       mx /= Math.max(1, len); mz /= Math.max(1, len);
       state.player.x += mx * stats.moveSpeed * dt;
       state.player.z += mz * stats.moveSpeed * dt;
