@@ -41,6 +41,12 @@ import {
   useConsumableItem,
   rollConsumableDrop
 } from './consumables.js';
+import {
+  CRAFT_MATERIALS,
+  ensureMaterialsSave,
+  addMaterial,
+  rollMaterialDrop
+} from './materials.js';
 
 function uid(prefix = 'it') {
   return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
@@ -198,6 +204,7 @@ function createCharacterData(name, jobId) {
     bag, storage: [],
     consumables: starterCons.consumables,
     quickSlots: starterCons.quickSlots,
+    materials: {},
     weaponSkillLoadout: {}
   };
 }
@@ -238,6 +245,7 @@ function loadAccount() {
           if (c.bossKills === undefined) c.bossKills = c.clearedFloors.length;
           if (c.mobKills === undefined) c.mobKills = 0;
           ensureConsumablesSave(c);
+          ensureMaterialsSave(c);
           Object.values(c.equipped || {}).forEach(ensureItemLevel);
           (c.bag || []).forEach(ensureItemLevel);
           (c.storage || []).forEach(ensureItemLevel);
@@ -410,6 +418,7 @@ const state = {
   dungeonWaveDelay: 0,
   dungeonLoot: [],
   dungeonConsumables: [],
+  dungeonMaterials: [],
   dungeonExp: 0,
   dungeonCol: 0,
   mobs: [],
@@ -628,6 +637,7 @@ document.getElementById('btn-confirm-create').addEventListener('click', () => {
 function loginCharacter(charObj) {
   save = charObj;
   ensureConsumablesSave(save);
+  ensureMaterialsSave(save);
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
   state.player.activeBuffs = {};
@@ -779,6 +789,7 @@ function startDungeonCombat(dungeonId) {
   state.dungeonWaveDelay = 0;
   state.dungeonLoot = [];
   state.dungeonConsumables = [];
+  state.dungeonMaterials = [];
   state.dungeonExp = 0;
   state.dungeonCol = 0;
 
@@ -970,6 +981,15 @@ function mergeConsumableSummary(list) {
   });
 }
 
+function mergeMaterialSummary(list) {
+  const map = {};
+  list.forEach((m) => { map[m.matId] = (map[m.matId] || 0) + m.qty; });
+  return Object.entries(map).map(([matId, qty]) => {
+    const d = CRAFT_MATERIALS[matId];
+    return d ? `${d.icon} ${d.name} x${qty}` : `${matId} x${qty}`;
+  });
+}
+
 function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys') {
   if (!mob || mob.hp <= 0) return;
   let finalDmg = dmg;
@@ -1005,6 +1025,19 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys') 
       } else {
         showToast('💨 중간보스 처치! (장비 미드랍)');
       }
+
+      // Mid-Boss Exclusive Floor Crafting Material Drop (65% for 1~2)
+      const mDrop = rollMaterialDrop(dg.floor, 'midboss');
+      if (mDrop) {
+        addMaterial(save, mDrop.matId, mDrop.qty);
+        state.dungeonMaterials.push(mDrop);
+        const md = CRAFT_MATERIALS[mDrop.matId];
+        if (md) {
+          spawnFloatingText(`${md.icon} +${mDrop.qty}`, mob.x, mob.z, '#fde047');
+          showToast(`⚒️ 전용 재료 획득: ${md.icon} ${md.name} x${mDrop.qty}`);
+        }
+      }
+
       const cDrops = rollConsumableDrop(dg.floor, 'midboss') || [];
       cDrops.forEach((c) => { addConsumable(save, c.itemId, c.qty); state.dungeonConsumables.push(c); });
       state.dungeonExp += Math.round(dg.mobExp * 3.5);
@@ -1053,6 +1086,7 @@ function handleDungeonVictory() {
   const totalStone = dg.clearStone;
   const lootSnapshot = [...state.dungeonLoot];
   const consSummary = mergeConsumableSummary(state.dungeonConsumables);
+  const matSummary = mergeMaterialSummary(state.dungeonMaterials);
 
   clearCombatEntities();
   state.mode = 'town';
@@ -1073,6 +1107,9 @@ function handleDungeonVictory() {
   const bossUnlockHtml = firstClear
     ? `<div style="margin-top:5px;color:#fb7185;font-weight:900">🔓 [${dg.floor}층 보스 레이드] 출격 버튼이 해금되었습니다!</div>`
     : '';
+  const matHtml = matSummary.length > 0
+    ? `<div style="margin-top:4px;color:#fde68a;font-size:11.5px;font-weight:800">⚒️ 전용 재료 획득: ${matSummary.join(', ')}</div>`
+    : '';
   const consHtml = consSummary.length > 0
     ? `<div style="margin-top:4px;color:#86efac;font-size:11.5px">🧪 소모품 획득: ${consSummary.join(', ')}</div>`
     : '';
@@ -1087,6 +1124,7 @@ function handleDungeonVictory() {
   document.getElementById('result-desc').textContent = `${dg.name} 정복 완료!`;
   document.getElementById('result-rewards').innerHTML = `
     <div>💰 콜(Col): <strong>+${totalCol}</strong> | 💎 강화석: <strong>+${totalStone}</strong> | ✨ EXP: <strong>+${totalExp}</strong></div>
+    ${matHtml}
     ${consHtml}
     ${bossUnlockHtml}
     ${lvUpHtml}
@@ -1304,12 +1342,24 @@ function handleVictory() {
   if (Math.random() < 0.25) drops.push(generateLootItem({ floorNum: f.floor, jobId: save.jobId }));
   drops.forEach((item) => save.bag.unshift(item));
 
+  // Floor Boss Exclusive Crafting Material Drop (Guaranteed 2~3)
+  const matDrops = [];
+  const mDrop = rollMaterialDrop(f.floor, 'boss');
+  if (mDrop) {
+    addMaterial(save, mDrop.matId, mDrop.qty);
+    matDrops.push(mDrop);
+  }
+  const matSummary = mergeMaterialSummary(matDrops);
+
   const consDrops = rollConsumableDrop(f.floor, 'boss') || [];
   consDrops.forEach((c) => addConsumable(save, c.itemId, c.qty));
   const consSummary = mergeConsumableSummary(consDrops);
 
   persistSave();
 
+  const matHtml = matSummary.length > 0
+    ? `<div style="margin-top:4px;color:#fde68a;font-size:11.5px;font-weight:800">⚒️ 전용 재료 획득: ${matSummary.join(', ')}</div>`
+    : '';
   const consHtml = consSummary.length > 0
     ? `<div style="margin-top:4px;color:#86efac;font-size:11.5px">🧪 소모품 획득: ${consSummary.join(', ')}</div>`
     : '';
@@ -1324,6 +1374,7 @@ function handleVictory() {
   document.getElementById('result-desc').textContent = `${f.name} 토벌 완료! (다음 ${Math.min(5, f.floor + 1)}-1 던전 개방)`;
   document.getElementById('result-rewards').innerHTML = `
     <div>💰 콜(Col): <strong>+${f.rewardCol}</strong> | 💎 강화석: <strong>+${f.rewardStone}</strong> | ✨ EXP: <strong>+${expGain}</strong></div>
+    ${matHtml}
     ${consHtml}
     ${lvUpHtml}
     ${unlockHtml}
@@ -1344,8 +1395,8 @@ function handleVictory() {
 function handleDefeat() {
   clearCombatEntities(); state.mode = 'town';
   document.getElementById('result-title').textContent = 'PARTY WIPED';
-  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 대장간에서 장비를 강화하고 포션을 준비해 재도전하세요.';
-  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 대장간에서 착용·가방·창고 장비를 한눈에 보고 강화·제작할 수 있습니다!</div>';
+  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 대장간에서 전용 재료로 장비를 제작·강화하고 재도전하세요.';
+  document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 중간보스와 층 보스에게 얻은 전용 재료로 대장간에서 구간 장비를 제작할 수 있습니다!</div>';
   document.getElementById('result-loot-list').innerHTML = '';
   document.getElementById('modal-result').classList.remove('hidden');
 }
@@ -1881,13 +1932,20 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
-  const v8Note = {
-    version: 'v0.8.0 (현재 버전)',
+  const v81Note = {
+    version: 'v0.8.1 (현재 버전)',
     date: '2026-12-01',
     items: [
-      '[대장간 UI 전면 개편] 좌측 강화/제작 메뉴, 중앙 능력치 증감 카드·원형 강화 제단·확률 정보표, 우측 착용+가방+창고 통합 아이콘 그리드 구현',
-      '[위치 통합 & 필터] 착용·가방·창고 장비에 위치 뱃지를 표시하고 부위 탭(전체/무기/방어/악세), 위치 필터, [미착용 장비 숨김] 토글 지원',
-      '[장비 제작 탭] 대장간에서 현재 해금 층의 전용 무기·방어구·포션 보급 세트 제작 기능 추가'
+      '[전용 재료 드랍 & 제작 연결] 중간보스(65% 확률 1~2개) 및 층 보스(확정 2~3개) 처치 시 해당 층 전용 제작 재료(1F 코볼트 정수 ~ 5F 빙결 군주의 파편) 드랍',
+      '[대장간 제작 개편] 전용 재료로 해당 층 레벨 구간(Lv.1~5 ~ Lv.21~25) 장비를 랜덤 제작 (등급 확률 하향: 초라한 28% / 일반 44% / 희귀 20% / 영웅 6.5% / 전설 1.5%)',
+      '[대장간 모바일 UX 개선] 강화 장비 자동 선택 해제, 상단바 줄바꿈 및 하단 그리드 잘림·찌그러짐 현상 완벽 수정'
+    ]
+  };
+  const v8Note = {
+    version: 'v0.8.0',
+    date: '2026-12-01',
+    items: [
+      '[대장간 UI 개편] 착용·가방·창고 통합 장비 그리드, 능력치 대비 카드 및 원형 강화 제단 도입'
     ]
   };
   const v7Note = {
@@ -1898,7 +1956,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -1917,11 +1975,11 @@ function renderPatchModal() {
 
   ratesPane.innerHTML = `
     <div class="patch-card">
-      <div class="patch-card-head"><span class="patch-ver">몬스터별 장비 드랍 &amp; 미드랍 확률표</span></div>
+      <div class="patch-card-head"><span class="patch-ver">몬스터별 장비 · 전용 재료 드랍 확률표</span></div>
       <p style="font-size:10.8px;color:#cbd5e1;line-height:1.45">
-        • <strong>던전 잡몹:</strong> 드랍 <strong>7%</strong> / 미드랍 <strong>93%</strong> (최대 <span class="text-epic">영웅</span>)<br/>
-        • <strong>중간보스:</strong> 드랍 <strong>45%</strong> / 미드랍 <strong>55%</strong> (최대 <span class="text-legendary">전설</span>)<br/>
-        • <strong>층 보스:</strong> 3개 확정 + 25% 추가 드랍 (최대 <span class="text-unique">유일한</span>)<br/>
+        • <strong>던전 잡몹:</strong> 장비 <strong>7%</strong> / 미드랍 <strong>93%</strong> (최대 <span class="text-epic">영웅</span>)<br/>
+        • <strong>중간보스:</strong> 장비 <strong>45%</strong> (최대 <span class="text-legendary">전설</span>) · 전용 재료 <strong>65%</strong> (1~2개)<br/>
+        • <strong>층 보스:</strong> 장비 3개+25% 추가 (최대 <span class="text-unique">유일한</span>) · 전용 재료 <strong>100%</strong> (2~3개)<br/>
         • <strong>소모품:</strong> 처치 시 등급별 HP/MP/버프 포션 및 선물상자 별도 드랍
       </p>
       <table class="rate-table">
@@ -1942,6 +2000,7 @@ function renderTowerModal() {
     const dgObj = dgId ? DUNGEONS[dgId] : null;
     const dgCleared = dgId ? clearedDg.includes(dgId) : false;
     const bossOpen = floorReached && dgCleared;
+    const fMat = CRAFT_MATERIALS[`mat_f${f.floor}`];
 
     if (f.lockedFuture) {
       return `
@@ -1959,7 +2018,7 @@ function renderTowerModal() {
           <img src="${f.portrait}" alt="${f.name}" />
           <div class="floor-meta">
             <h4>${f.floor}층 · ${f.theme}</h4>
-            <p>보스: ${f.name} (Lv.${f.minLv}~${f.maxLv} 장비)</p>
+            <p>보스: ${f.name} (Lv.${f.minLv}~${f.maxLv} · ${fMat ? `${fMat.icon}${fMat.shortName}` : '재료'})</p>
           </div>
         </div>
         <div class="floor-v6-actions">
