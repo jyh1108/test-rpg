@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AINCRAD RAID v0.5 // Character Creation &amp; 3D Co-op Action RPG</title>
+  <title>AINCRAD RAID v0.5 // RPG Grid Inventory &amp; 3D Co-op Action RPG</title>
   <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./inventory.css" />
   <script type="importmap">
     {
       "imports": {
@@ -23,7 +24,6 @@
       <div class="game-subtitle" id="char-screen-subtitle">캐릭터 선택 (최대 3슬롯)</div>
     </div>
 
-    <!-- Sub-view A: Character Slot List -->
     <div id="char-select-view" class="char-bottom-sheet">
       <div id="char-slots-list" class="char-slots-list"></div>
       <div class="char-action-row">
@@ -31,20 +31,13 @@
       </div>
     </div>
 
-    <!-- Sub-view B: Character Creation (Class Selection + Nickname) -->
     <div id="char-create-view" class="char-bottom-sheet hidden">
       <div class="create-top-bar">
         <span class="create-step-title">✨ 새 캐릭터 생성 — 직업 선택</span>
         <button id="btn-back-select" class="mini-pill-btn">← 목록으로</button>
       </div>
-
-      <!-- 4 Main Classes Selector -->
       <div id="create-class-grid" class="create-class-grid"></div>
-
-      <!-- Selected Class Info & Base Stats -->
       <div id="create-class-detail" class="create-class-detail"></div>
-
-      <!-- Nickname Input & Confirm -->
       <div class="create-footer">
         <input id="input-char-name" type="text" maxlength="12" placeholder="캐릭터 닉네임 (최대 12자)" />
         <button id="btn-confirm-create" class="sao-btn orange">생성 및 시작</button>
@@ -52,9 +45,8 @@
     </div>
   </div>
 
-  <!-- MAIN GAME HUD OVERLAY (Hidden while in Character Screen) -->
+  <!-- MAIN GAME HUD OVERLAY -->
   <div id="ui-layer" class="hidden">
-    <!-- Top Bar -->
     <header class="top-bar">
       <div class="player-status-box">
         <div class="status-header">
@@ -85,7 +77,6 @@
       </div>
     </header>
 
-    <!-- Boss Top HUD -->
     <div id="boss-hud" class="boss-hud hidden">
       <div class="boss-header">
         <img id="boss-hud-icon" src="./assets/boss1.svg" alt="Boss" />
@@ -113,20 +104,16 @@
     <!-- Town Lobby Dock -->
     <div id="town-dock" class="town-dock">
       <button class="sao-dock-btn primary" data-modal="modal-tower">
-        <span class="dock-icon">⚔️</span>
-        <span>층 공략</span>
+        <span class="dock-icon">⚔️</span><span>층 공략</span>
       </button>
       <button class="sao-dock-btn" data-modal="modal-inventory">
-        <span class="dock-icon">🎒</span>
-        <span>인벤토리</span>
+        <span class="dock-icon">🎒</span><span>인벤토리</span>
       </button>
       <button class="sao-dock-btn" data-modal="modal-forge">
-        <span class="dock-icon">🔨</span>
-        <span>대장간</span>
+        <span class="dock-icon">🔨</span><span>대장간</span>
       </button>
       <button class="sao-dock-btn" data-modal="modal-patch">
-        <span class="dock-icon">📜</span>
-        <span>패치노트</span>
+        <span class="dock-icon">📜</span><span>패치노트</span>
       </button>
     </div>
 
@@ -166,55 +153,9 @@
       </div>
     </div>
 
-    <!-- MODAL: Inventory -->
+    <!-- MODAL: NEW RPG Grid Inventory (Rendered by js/inventory.js) -->
     <div id="modal-inventory" class="modal hidden">
-      <div class="modal-panel inv-panel">
-        <div class="modal-head">
-          <h3>🎒 장비 인벤토리 &amp; 빌드</h3>
-          <button class="close-modal">✕</button>
-        </div>
-
-        <div class="inv-tabs">
-          <button class="inv-tab-btn active" data-invtab="equip">🛡️ 장착·가방</button>
-          <button class="inv-tab-btn" data-invtab="skills">⚡ 무기 스킬</button>
-          <button class="inv-tab-btn" data-invtab="stats">📊 능력치</button>
-        </div>
-
-        <div id="inv-pane-equip" class="inv-pane">
-          <div id="equip-slots-grid" class="equip-slots-grid"></div>
-          <div id="active-sets-box" class="active-sets-box"></div>
-          <div class="bag-toolbar">
-            <div class="bag-filters">
-              <button class="filter-chip active" data-filter="all">전체</button>
-              <button class="filter-chip" data-filter="weapon">무기</button>
-              <button class="filter-chip" data-filter="armor">방어구</button>
-              <button class="filter-chip" data-filter="acc">장신구</button>
-            </div>
-            <button id="btn-salvage-junk" class="mini-pill-btn warn">초라한~일반 일괄분해</button>
-          </div>
-          <div class="bag-count-line">
-            <span id="bag-count-text">보유 장비: 0개</span>
-            <small>다음 단계에서 그리드형 UI로 개편 예정</small>
-          </div>
-          <div id="bag-items-list" class="slot-items-list"></div>
-        </div>
-
-        <div id="inv-pane-skills" class="inv-pane hidden">
-          <div id="skill-weapon-banner" class="skill-weapon-banner"></div>
-          <div id="equipped-skill-slots" class="equipped-skill-slots"></div>
-          <div class="slot-picker-header"><span>장착 무기 전용 스킬 풀</span><small>슬롯 교체 가능</small></div>
-          <div id="weapon-skill-pool" class="weapon-skill-pool"></div>
-        </div>
-
-        <div id="inv-pane-stats" class="inv-pane hidden">
-          <div class="stat-points-bar">
-            <span>잔여 능력치 포인트: <strong id="stat-points-left">20</strong> pt</span>
-            <button id="btn-reset-stats" class="mini-pill-btn">스탯 초기화</button>
-          </div>
-          <div id="stat-alloc-list" class="stat-alloc-list"></div>
-          <div id="derived-stats-box" class="derived-stats-box"></div>
-        </div>
-      </div>
+      <div id="inv-root" class="inv-modal-shell"></div>
     </div>
 
     <!-- MODAL: Tower Floor Select -->
