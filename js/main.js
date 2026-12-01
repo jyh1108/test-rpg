@@ -8,6 +8,10 @@ import {
   checkSkillUnlock,
   RARITIES,
   RARITY_ORDER,
+  MOB_DROP_CHANCE,
+  MOB_DROP_RATES,
+  MIDBOSS_BONUS_CHANCE,
+  MIDBOSS_DROP_RATES,
   DROP_RATES_BY_TIER,
   getDropRateTierForFloor,
   EQUIP_SLOTS,
@@ -16,10 +20,11 @@ import {
   SKILLS,
   WEAPON_TYPES,
   GEAR_SETS,
+  DUNGEONS,
   FLOORS,
   PATCH_NOTES
 } from './data.js';
-import { createHeroMesh, createBossMesh, createTotemMesh } from './models.js';
+import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
 
@@ -33,9 +38,7 @@ function formatStatBadges(obj) {
   return Object.entries(obj).filter(([, v]) => v > 0).map(([k, v]) => `${labels[k]}+${v}`).join(' · ');
 }
 
-function rollRarity(floorNum) {
-  const tierKey = getDropRateTierForFloor(floorNum);
-  const rates = DROP_RATES_BY_TIER[tierKey].rates;
+function rollRarityFromRates(rates) {
   const r = Math.random() * 100;
   let acc = 0;
   for (const key of RARITY_ORDER) {
@@ -45,10 +48,15 @@ function rollRarity(floorNum) {
   return 'common';
 }
 
-function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, forcedSetId = null, forcedLevel = null }) {
+function rollRarity(floorNum) {
+  const tierKey = getDropRateTierForFloor(floorNum);
+  return rollRarityFromRates(DROP_RATES_BY_TIER[tierKey].rates);
+}
+
+function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, customRates = null, forcedSetId = null, forcedLevel = null }) {
   const floorData = FLOORS.find((f) => f.floor === floorNum) || FLOORS[0];
   const job = JOB_CLASSES[jobId] || JOB_CLASSES.warrior;
-  const rarityId = forcedRarity || rollRarity(floorNum);
+  const rarityId = forcedRarity || (customRates ? rollRarityFromRates(customRates) : rollRarity(floorNum));
   const rarity = RARITIES[rarityId];
 
   const minLv = floorData.minLv || 1;
@@ -158,8 +166,10 @@ function createCharacterData(name, jobId) {
     id: uid('char'),
     name: name.trim() || `${job.name}_${Math.floor(10 + Math.random() * 89)}`,
     jobId, level: 1, exp: 0, unlockedFloor: 1,
+    clearedDungeons: [],
     clearedFloors: [],
     bossKills: 0,
+    mobKills: 0,
     col: 600, stone: 8, aiSquad: true,
     statPoints: STAT_POINTS_PER_LEVEL,
     skillPoints: SKILL_POINTS_PER_LEVEL,
@@ -196,16 +206,19 @@ function loadAccount() {
             c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0, wil: 0 };
             c.statPoints = c.level * STAT_POINTS_PER_LEVEL;
           }
-          // Migrate skillPoints, skillLevels, clearedFloors, bossKills cleanly
-          if (c.skillPoints === undefined) {
-            c.skillPoints = Math.max(1, c.level || 1) * SKILL_POINTS_PER_LEVEL;
-          }
+          if (c.skillPoints === undefined) c.skillPoints = Math.max(1, c.level || 1) * SKILL_POINTS_PER_LEVEL;
           if (!c.skillLevels) c.skillLevels = {};
           if (!Array.isArray(c.clearedFloors)) {
             c.clearedFloors = [];
             for (let fl = 1; fl < (c.unlockedFloor || 1); fl++) c.clearedFloors.push(fl);
           }
+          if (!Array.isArray(c.clearedDungeons)) {
+            c.clearedDungeons = [];
+            // For players who already cleared floors before v0.6, mark their already-beaten floor dungeons cleared
+            c.clearedFloors.forEach((fl) => c.clearedDungeons.push(`${fl}-1`));
+          }
           if (c.bossKills === undefined) c.bossKills = c.clearedFloors.length;
+          if (c.mobKills === undefined) c.mobKills = 0;
           Object.values(c.equipped || {}).forEach(ensureItemLevel);
           (c.bag || []).forEach(ensureItemLevel);
           (c.storage || []).forEach(ensureItemLevel);
@@ -220,7 +233,6 @@ function loadAccount() {
 function persistAccount() { try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {} }
 function persistSave() { persistAccount(); }
 
-// Grant EXP & Level Up (+3 Trait Points & +1 Skill Point per Level)
 function grantExp(amount) {
   save.exp = (save.exp || 0) + amount;
   const startLv = save.level || 1;
@@ -233,15 +245,12 @@ function grantExp(amount) {
     gainedLevels += 1;
   }
   return {
-    startLv,
-    endLv: save.level,
-    gainedLevels,
+    startLv, endLv: save.level, gainedLevels,
     gainedPts: gainedLevels * STAT_POINTS_PER_LEVEL,
     gainedSp: gainedLevels * SKILL_POINTS_PER_LEVEL
   };
 }
 
-// Returns the 2 Scaled Active Skills for the Equipped Weapon
 function getEquippedWeaponSkills() {
   if (!save) return [getScaledSkill(SKILLS.shield_bash, 1), getScaledSkill(SKILLS.guardian_sanctuary, 1)];
   const eqWep = save.equipped.weapon;
@@ -369,10 +378,18 @@ arenaGroup.add(gridHelper);
 // --- Runtime State ---
 const state = {
   mode: 'char_select',
+  combatType: 'boss', // 'boss' | 'dungeon'
   selectedCharId: account.lastCharId || (account.characters[0]?.id || null),
   createJobId: 'warrior',
   previewMesh: null,
   currentFloor: 1,
+  currentDungeon: null,
+  dungeonWave: 0,
+  dungeonWaveDelay: 0,
+  dungeonLoot: [],
+  dungeonExp: 0,
+  dungeonCol: 0,
+  mobs: [],
   forgeTargetUid: null,
   patchTab: 'notes',
   roomCode: Math.random().toString(36).substring(2, 6).toUpperCase(),
@@ -623,9 +640,50 @@ function syncPlayerMaxHp() {
 function clearCombatEntities() {
   state.allies.forEach((a) => scene.remove(a.mesh)); state.allies = [];
   if (state.boss) { scene.remove(state.boss.mesh); state.boss = null; }
+  state.mobs.forEach((m) => scene.remove(m.mesh)); state.mobs = [];
   state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
   state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
   state.projectiles.forEach((p) => scene.remove(p.mesh)); state.projectiles = [];
+  state.currentDungeon = null;
+  state.dungeonWave = 0;
+  state.dungeonWaveDelay = 0;
+}
+
+function spawnAiSquad(stats) {
+  if (!save.aiSquad) return;
+  const refAtk = Math.max(stats.patk, stats.matk);
+  [
+    { name: 'KLEIN_탱커', weaponTypeId: 'sword_shield', x: -2.5, z: 7.5 },
+    { name: 'ASUNA_암살', weaponTypeId: 'twin_daggers', x: 2.5, z: 7.5 },
+    { name: 'SILICA_서폿', weaponTypeId: 'grimoire', x: 0, z: 9.8 }
+  ].forEach((p) => {
+    const wt = WEAPON_TYPES[p.weaponTypeId];
+    const mesh = createHeroMesh(p.weaponTypeId, 0x22c55e, true);
+    mesh.position.set(p.x, 0, p.z);
+    scene.add(mesh);
+    state.allies.push({
+      name: p.name, weaponTypeId: p.weaponTypeId, wep: wt,
+      x: p.x, z: p.z,
+      hp: Math.round(stats.maxHp * (p.weaponTypeId === 'sword_shield' ? 1.25 : 0.9)),
+      maxHp: Math.round(stats.maxHp * (p.weaponTypeId === 'sword_shield' ? 1.25 : 0.9)),
+      shield: 0, atk: Math.round(refAtk * 0.65),
+      downed: false, atkTimer: Math.random(), supportTimer: 4.5, mesh
+    });
+  });
+}
+
+function setupCommonCombatHud(stats, floorData) {
+  document.getElementById('town-dock').classList.add('hidden');
+  document.getElementById('combat-controls').classList.remove('hidden');
+  document.getElementById('boss-hud').classList.remove('hidden');
+  document.getElementById('boss-hud-icon').src = floorData.portrait;
+  document.getElementById('boss-mechanic-banner').classList.add('hidden');
+
+  document.getElementById('atk-icon').textContent = stats.wepType.atkIcon;
+  document.getElementById('sk1-icon').textContent = stats.sk1.icon;
+  document.getElementById('sk1-label').textContent = stats.sk1.name.slice(0, 4);
+  document.getElementById('sk2-icon').textContent = stats.sk2.icon;
+  document.getElementById('sk2-label').textContent = stats.sk2.name.slice(0, 4);
 }
 
 function enterTown() {
@@ -647,6 +705,102 @@ function enterTown() {
   updateHud();
 }
 
+// === NEW: START X-1 DUNGEON COMBAT (WAVES + TRASH MOBS + MID-BOSS) ===
+function startDungeonCombat(dungeonId) {
+  const dg = DUNGEONS[dungeonId];
+  if (!dg) return;
+  const floorData = FLOORS.find((f) => f.floor === dg.floor) || FLOORS[0];
+
+  closeAllModals();
+  clearCombatEntities();
+  state.mode = 'combat';
+  state.combatType = 'dungeon';
+  state.currentFloor = dg.floor;
+  state.currentDungeon = dg;
+  state.dungeonWave = 1;
+  state.dungeonWaveDelay = 0;
+  state.dungeonLoot = [];
+  state.dungeonExp = 0;
+  state.dungeonCol = 0;
+
+  const stats = getPlayerStats();
+  state.player.x = 0; state.player.z = 8; state.player.rotY = Math.PI;
+  state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
+  state.player.shield = 0; state.player.downed = false;
+  state.player.dodgeCd = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0;
+  rebuildPlayerMesh();
+
+  floorMesh.material.color.setHex(floorData.floorColor);
+  gridHelper.material.color.setHex(floorData.gridColor);
+  spawnAiSquad(stats);
+
+  setupCommonCombatHud(stats, floorData);
+  document.getElementById('hud-floor-tag').textContent = `DUNGEON // ${dg.id}`;
+  spawnDungeonWave(1);
+  updateHud();
+}
+
+function spawnDungeonWave(waveNum) {
+  const dg = state.currentDungeon;
+  if (!dg) return;
+  state.dungeonWave = waveNum;
+  const waveDef = dg.waves[waveNum - 1];
+
+  if (waveDef === 'midboss') {
+    // Mid-Boss + 2 Escort Mobs
+    const mbMesh = createMobMesh(dg.floor, true);
+    mbMesh.position.set(0, 0, -5);
+    scene.add(mbMesh);
+    state.mobs.push({
+      id: uid('mb'), name: dg.midBossName, isMidBoss: true,
+      x: 0, z: -5, rotY: 0,
+      hp: dg.midBossHp, maxHp: dg.midBossHp,
+      atk: dg.midBossAtk, speed: 3.0, range: 3.0,
+      atkTimer: 1.8, stagger: 0, staggeredTimer: 0,
+      mesh: mbMesh
+    });
+
+    [-4.5, 4.5].forEach((mx) => {
+      const mMesh = createMobMesh(dg.floor, false);
+      mMesh.position.set(mx, 0, -4.5);
+      scene.add(mMesh);
+      state.mobs.push({
+        id: uid('mb'), name: dg.mobName, isMidBoss: false,
+        x: mx, z: -4.5, rotY: 0,
+        hp: dg.mobHp, maxHp: dg.mobHp,
+        atk: dg.mobAtk, speed: 3.3, range: 2.2,
+        atkTimer: 1.2 + Math.random(), stagger: 0, staggeredTimer: 0,
+        mesh: mMesh
+      });
+    });
+
+    setMechanicBanner(`⚠️ WAVE 3/3 — 중간보스 [${dg.midBossName}] 출현! (최대 전설 등급 드랍)`);
+    showToast(`⚠️ 중간보스 [${dg.midBossName}] 출현!`);
+  } else {
+    const count = Number(waveDef) || 4;
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI * 0.72 + (i / Math.max(1, count - 1)) * (Math.PI * 0.44);
+      const dist = 5.5 + (i % 2) * 2.2;
+      const mx = Math.cos(ang) * dist;
+      const mz = -3.5 + Math.sin(ang) * 2.5;
+      const mMesh = createMobMesh(dg.floor, false);
+      mMesh.position.set(mx, 0, mz);
+      scene.add(mMesh);
+      state.mobs.push({
+        id: uid('mb'), name: dg.mobName, isMidBoss: false,
+        x: mx, z: mz, rotY: 0,
+        hp: dg.mobHp, maxHp: dg.mobHp,
+        atk: dg.mobAtk, speed: 3.2 + Math.random() * 0.4, range: 2.2,
+        atkTimer: 1.1 + Math.random() * 1.1, stagger: 0, staggeredTimer: 0,
+        mesh: mMesh
+      });
+    }
+    setMechanicBanner(`⚔️ ${dg.name} — WAVE ${waveNum}/${dg.waves.length} (잡몹 처치 시 최대 영웅 등급 드랍)`);
+    showToast(`⚔️ WAVE ${waveNum}/${dg.waves.length} 시작!`);
+  }
+}
+
+// === START FLOOR BOSS COMBAT ===
 function startFloorCombat(floorNum) {
   const floorData = FLOORS.find((f) => f.floor === floorNum);
   if (!floorData || floorData.lockedFuture) return;
@@ -654,6 +808,7 @@ function startFloorCombat(floorNum) {
   closeAllModals();
   clearCombatEntities();
   state.mode = 'combat';
+  state.combatType = 'boss';
   state.currentFloor = floorNum;
 
   const stats = getPlayerStats();
@@ -665,28 +820,7 @@ function startFloorCombat(floorNum) {
 
   floorMesh.material.color.setHex(floorData.floorColor);
   gridHelper.material.color.setHex(floorData.gridColor);
-
-  if (save.aiSquad) {
-    const refAtk = Math.max(stats.patk, stats.matk);
-    [
-      { name: 'KLEIN_탱커', weaponTypeId: 'sword_shield', x: -2.5, z: 7.5 },
-      { name: 'ASUNA_암살', weaponTypeId: 'twin_daggers', x: 2.5, z: 7.5 },
-      { name: 'SILICA_서폿', weaponTypeId: 'grimoire', x: 0, z: 9.8 }
-    ].forEach((p) => {
-      const wt = WEAPON_TYPES[p.weaponTypeId];
-      const mesh = createHeroMesh(p.weaponTypeId, 0x22c55e, true);
-      mesh.position.set(p.x, 0, p.z);
-      scene.add(mesh);
-      state.allies.push({
-        name: p.name, weaponTypeId: p.weaponTypeId, wep: wt,
-        x: p.x, z: p.z,
-        hp: Math.round(stats.maxHp * (p.weaponTypeId === 'sword_shield' ? 1.25 : 0.9)),
-        maxHp: Math.round(stats.maxHp * (p.weaponTypeId === 'sword_shield' ? 1.25 : 0.9)),
-        shield: 0, atk: Math.round(refAtk * 0.65),
-        downed: false, atkTimer: Math.random(), supportTimer: 4.5, mesh
-      });
-    });
-  }
+  spawnAiSquad(stats);
 
   const bossMesh = createBossMesh(floorNum);
   bossMesh.position.set(0, 0, -5);
@@ -709,20 +843,10 @@ function startFloorCombat(floorNum) {
   cutin.classList.remove('hidden');
   setTimeout(() => cutin.classList.add('hidden'), 2400);
 
-  document.getElementById('town-dock').classList.add('hidden');
-  document.getElementById('combat-controls').classList.remove('hidden');
-  document.getElementById('boss-hud').classList.remove('hidden');
-  document.getElementById('boss-hud-icon').src = floorData.portrait;
+  setupCommonCombatHud(stats, floorData);
   document.getElementById('boss-hud-floor').textContent = `${floorNum}F BOSS`;
   document.getElementById('boss-hud-name').textContent = floorData.name;
-  document.getElementById('boss-mechanic-banner').classList.add('hidden');
   document.getElementById('hud-floor-tag').textContent = `BATTLE // ${floorNum}F`;
-
-  document.getElementById('atk-icon').textContent = stats.wepType.atkIcon;
-  document.getElementById('sk1-icon').textContent = stats.sk1.icon;
-  document.getElementById('sk1-label').textContent = stats.sk1.name.slice(0, 4);
-  document.getElementById('sk2-icon').textContent = stats.sk2.icon;
-  document.getElementById('sk2-label').textContent = stats.sk2.name.slice(0, 4);
   updateHud();
 }
 
@@ -777,8 +901,143 @@ function grantPartyShield(ratio) {
   state.allies.forEach((a) => { if (!a.downed) a.shield = Math.min(a.maxHp * 0.65, a.shield + Math.round(a.maxHp * ratio)); });
 }
 
+// --- Damage & Drop Handler for Dungeon Mobs / Mid-Boss ---
+function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys') {
+  if (!mob || mob.hp <= 0) return;
+  let finalDmg = dmg;
+  if (mob.isMidBoss && mob.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+  mob.hp = Math.max(0, mob.hp - finalDmg);
+
+  const color = isCrit ? '#fbbf24' : dmgType === 'mag' ? '#c084fc' : '#ffffff';
+  spawnFloatingText(isCrit ? `CRIT ${finalDmg}!` : `${finalDmg}`, mob.x + (Math.random() - 0.5) * 0.6, mob.z, color);
+
+  if (mob.isMidBoss && mob.staggeredTimer <= 0 && staggerGain > 0) {
+    mob.stagger = Math.min(100, mob.stagger + staggerGain);
+    if (mob.stagger >= 100) {
+      mob.stagger = 0; mob.staggeredTimer = 3.5;
+      showToast('💥 중간보스 무력화(STAGGER BREAK)!');
+    }
+  }
+
+  if (mob.hp <= 0) {
+    scene.remove(mob.mesh);
+    const idx = state.mobs.indexOf(mob);
+    if (idx !== -1) state.mobs.splice(idx, 1);
+
+    const dg = state.currentDungeon;
+    if (!dg) return;
+    save.mobKills = (save.mobKills || 0) + 1;
+
+    if (mob.isMidBoss) {
+      // Mid-Boss guaranteed 1 drop (up to Legendary) + 35% bonus 2nd drop
+      const d1 = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MIDBOSS_DROP_RATES });
+      state.dungeonLoot.push(d1);
+      save.bag.unshift(d1);
+      showToast(`🎁 중간보스 드랍: [${RARITIES[d1.rarityId].name}] ${d1.name}!`);
+      if (Math.random() < MIDBOSS_BONUS_CHANCE) {
+        const d2 = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MIDBOSS_DROP_RATES });
+        state.dungeonLoot.push(d2);
+        save.bag.unshift(d2);
+      }
+      state.dungeonExp += Math.round(dg.mobExp * 3.5);
+      state.dungeonCol += Math.round(dg.mobCol * 3);
+    } else {
+      state.dungeonExp += dg.mobExp;
+      state.dungeonCol += dg.mobCol;
+      // Trash Mob low chance (18%) to drop item up to Epic
+      if (Math.random() < MOB_DROP_CHANCE) {
+        const drop = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MOB_DROP_RATES });
+        state.dungeonLoot.push(drop);
+        save.bag.unshift(drop);
+        const r = RARITIES[drop.rarityId];
+        spawnFloatingText(`+${r.name} 드랍!`, mob.x, mob.z, '#38bdf8');
+        showToast(`✨ 잡몹 드랍: [${r.name} Lv.${drop.itemLevel}] ${drop.name}!`);
+      }
+    }
+
+    // Check if current wave cleared
+    if (state.mobs.length === 0) {
+      if (state.dungeonWave < dg.waves.length) {
+        state.dungeonWaveDelay = 1.0;
+        showToast(`✅ WAVE ${state.dungeonWave} 클리어! 다음 웨이브 접근 중...`);
+      } else {
+        handleDungeonVictory();
+      }
+    }
+  }
+}
+
+function handleDungeonVictory() {
+  const dg = state.currentDungeon;
+  if (!dg) return;
+  const statsBefore = getPlayerStats();
+  const job = JOB_CLASSES[save.jobId] || JOB_CLASSES.warrior;
+  const jobSkillIds = job.allowedWeapons.flatMap((wid) => WEAPON_TYPES[wid].skillPool);
+  const unlockedBefore = new Set(
+    jobSkillIds.filter((sid) => checkSkillUnlock(SKILLS[sid], save, statsBefore.totalStats).unlocked)
+  );
+
+  const totalExp = state.dungeonExp + dg.clearExp;
+  const totalCol = state.dungeonCol + dg.clearCol;
+  const totalStone = dg.clearStone;
+  const lootSnapshot = [...state.dungeonLoot];
+
+  clearCombatEntities();
+  state.mode = 'town';
+
+  save.col += totalCol;
+  save.stone += totalStone;
+  if (!Array.isArray(save.clearedDungeons)) save.clearedDungeons = [];
+  const firstClear = !save.clearedDungeons.includes(dg.id);
+  if (firstClear) save.clearedDungeons.push(dg.id);
+
+  const lvRes = grantExp(totalExp);
+  const statsAfter = getPlayerStats();
+  const newlyUnlocked = jobSkillIds.filter(
+    (sid) => !unlockedBefore.has(sid) && checkSkillUnlock(SKILLS[sid], save, statsAfter.totalStats).unlocked
+  );
+  persistSave();
+
+  const bossUnlockHtml = firstClear
+    ? `<div style="margin-top:5px;color:#fb7185;font-weight:900">🔓 [${dg.floor}층 보스 레이드] 출격 버튼이 해금되었습니다!</div>`
+    : '';
+
+  const lvUpHtml = lvRes.gainedLevels > 0
+    ? `<div style="margin-top:4px;color:#fde047;font-weight:900">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · 스킬 +${lvRes.gainedSp} SP!)</div>`
+    : `<div style="margin-top:4px;color:#7dd3fc">현재 Lv.${save.level} (EXP ${save.exp} / ${getExpRequired(save.level)})</div>`;
+
+  const unlockHtml = newlyUnlocked.length > 0
+    ? `<div style="margin-top:5px;color:#c084fc;font-weight:900">⚡ 신규 스킬 해금: ${newlyUnlocked.map((sid) => SKILLS[sid].name).join(', ')}!</div>`
+    : '';
+
+  document.getElementById('result-title').textContent = `DUNGEON ${dg.id} CLEAR!`;
+  document.getElementById('result-desc').textContent = `${dg.name} 정복 완료!`;
+  document.getElementById('result-rewards').innerHTML = `
+    <div>💰 콜(Col): <strong>+${totalCol}</strong> | 💎 강화석: <strong>+${totalStone}</strong> | ✨ EXP: <strong>+${totalExp}</strong></div>
+    ${bossUnlockHtml}
+    ${lvUpHtml}
+    ${unlockHtml}
+  `;
+
+  document.getElementById('result-loot-list').innerHTML =
+    lootSnapshot.length === 0
+      ? '<div class="gear-item-card" style="text-align:center;color:#94a3b8">획득한 드랍 장비가 없습니다.</div>'
+      : lootSnapshot
+          .map((item) => {
+            const rar = RARITIES[item.rarityId], setObj = GEAR_SETS[item.setId];
+            const slotMeta = EQUIP_SLOTS.find((s) => s.id === item.slot), eff = getEffectiveItemValues(item);
+            const mainLine = item.slot === 'weapon' ? `물공 ${eff.patk} / 마공 ${eff.matk}` : `HP +${eff.hp} / 방어 +${eff.def}`;
+            return `<div class="gear-item-card rarity-${item.rarityId}"><div class="gear-top"><h4 class="text-${item.rarityId}">[${rar.name} Lv.${item.itemLevel}] ${slotMeta.icon} ${item.name}</h4><span class="gear-badge">${setObj.name}</span></div><div class="gear-stats">${mainLine} | ${formatStatBadges(item.stats)}</div></div>`;
+          })
+          .join('');
+
+  document.getElementById('modal-result').classList.remove('hidden');
+  updateHud();
+}
+
+// --- Combat Actions (Handles BOTH Boss & Dungeon Mobs) ---
 function performAttack(skillObj = null) {
-  if (state.mode !== 'combat' || state.player.downed || !state.boss) return;
+  if (state.mode !== 'combat' || state.player.downed) return;
   const stats = getPlayerStats();
   const wt = stats.wepType;
   const range = skillObj?.range || wt.range;
@@ -789,6 +1048,54 @@ function performAttack(skillObj = null) {
   state.player.swingTimer = 0.2;
   if (skillObj?.healParty) { grantPartyHeal(skillObj.healParty); showToast(`💚 ${skillObj.name} (Lv.${skillObj.level})! 파티 회복!`); }
   if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); showToast(`💠 ${skillObj.name} (Lv.${skillObj.level})! 보호막 전개!`); }
+
+  // === DUNGEON MODE TARGETING (Mobs & Mid-Boss with AoE Splash) ===
+  if (state.combatType === 'dungeon') {
+    if (state.mobs.length === 0) return;
+    let nearest = null, bestDist = Infinity;
+    state.mobs.forEach((m) => {
+      const d = Math.hypot(m.x - state.player.x, m.z - state.player.z);
+      if (d < bestDist) { bestDist = d; nearest = m; }
+    });
+    if (!nearest) return;
+
+    if (skillObj?.blinkToBoss) {
+      state.player.x = nearest.x - Math.sin(nearest.rotY) * 1.8;
+      state.player.z = nearest.z - Math.cos(nearest.rotY) * 1.8;
+      clampArenaPos(state.player);
+      state.player.invulnTimer = 0.4;
+      bestDist = Math.hypot(nearest.x - state.player.x, nearest.z - state.player.z);
+      showToast(`👤 ${skillObj.name}! 후방 급습!`);
+    }
+
+    if (bestDist <= range + 1.5) {
+      state.player.rotY = Math.atan2(nearest.x - state.player.x, nearest.z - state.player.z);
+      const isCrit = Math.random() < stats.crit;
+      const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
+      const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.7 : 1.0)));
+      const splashRadius = skillObj ? 3.4 : (wt.isRanged ? 0 : 2.1);
+
+      const resolveDungeonHit = () => {
+        const targets = splashRadius > 0
+          ? state.mobs.filter((m) => Math.hypot(m.x - nearest.x, m.z - nearest.z) <= splashRadius)
+          : [nearest];
+        if (!targets.includes(nearest) && nearest.hp > 0) targets.push(nearest);
+        targets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType));
+        if (!wt.isRanged) state.hitstopTimer = 0.025;
+        if (skillObj) state.shakeTimer = 0.12;
+      };
+
+      if (wt.isRanged) spawnProjectile(state.player.x, state.player.z, nearest.x, nearest.z, skillObj?.projColor || wt.projColor || 0x38bdf8, resolveDungeonHit);
+      else resolveDungeonHit();
+    } else if (!wt.isRanged) {
+      state.player.x += Math.sin(state.player.rotY) * 0.45;
+      state.player.z += Math.cos(state.player.rotY) * 0.45;
+    }
+    return;
+  }
+
+  // === BOSS RAID MODE TARGETING ===
+  if (!state.boss) return;
   if (skillObj?.blinkToBoss) {
     state.player.x = state.boss.x - Math.sin(state.boss.rotY) * 2.1;
     state.player.z = state.boss.z - Math.cos(state.boss.rotY) * 2.1;
@@ -866,8 +1173,8 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
 function damagePlayer(rawDmg) {
   if (state.player.downed || state.player.invulnTimer > 0) return;
   const stats = getPlayerStats();
-  let actual = Math.max(15, Math.round(rawDmg - stats.def * 0.65));
-  state.shakeTimer = 0.16;
+  let actual = Math.max(12, Math.round(rawDmg - stats.def * 0.65));
+  state.shakeTimer = 0.14;
   if (state.player.shield > 0) {
     const absorbed = Math.min(state.player.shield, actual);
     state.player.shield -= absorbed; actual -= absorbed;
@@ -887,8 +1194,6 @@ function handleVictory() {
   const f = state.boss.data;
   const statsBefore = getPlayerStats();
   const job = JOB_CLASSES[save.jobId] || JOB_CLASSES.warrior;
-
-  // Snapshot unlocked job skills before rewards to announce newly unlocked skills!
   const jobSkillIds = job.allowedWeapons.flatMap((wid) => WEAPON_TYPES[wid].skillPool);
   const unlockedBefore = new Set(
     jobSkillIds.filter((sid) => checkSkillUnlock(SKILLS[sid], save, statsBefore.totalStats).unlocked)
@@ -908,7 +1213,6 @@ function handleVictory() {
 
   if (f.floor >= save.unlockedFloor && f.floor < 5) save.unlockedFloor = f.floor + 1;
 
-  // Check newly unlocked skills
   const statsAfter = getPlayerStats();
   const newlyUnlocked = jobSkillIds.filter(
     (sid) => !unlockedBefore.has(sid) && checkSkillUnlock(SKILLS[sid], save, statsAfter.totalStats).unlocked
@@ -934,7 +1238,7 @@ function handleVictory() {
     : '';
 
   document.getElementById('result-title').textContent = `FLOOR 0${f.floor} CLEAR!`;
-  document.getElementById('result-desc').textContent = `${f.name} 토벌 완료! (Lv.${f.minLv}~${f.maxLv} 장비 드랍)`;
+  document.getElementById('result-desc').textContent = `${f.name} 토벌 완료! (다음 ${Math.min(5, f.floor + 1)}-1 던전 개방)`;
   document.getElementById('result-rewards').innerHTML = `
     <div>💰 콜(Col): <strong>+${f.rewardCol}</strong> | 💎 강화석: <strong>+${f.rewardStone}</strong> | ✨ EXP: <strong>+${expGain}</strong></div>
     ${lvUpHtml}
@@ -956,10 +1260,101 @@ function handleVictory() {
 function handleDefeat() {
   clearCombatEntities(); state.mode = 'town';
   document.getElementById('result-title').textContent = 'PARTY WIPED';
-  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 레벨을 올리고 스킬과 장비를 강화해 재도전하세요.';
+  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 던전에서 파밍하고 장비·스킬을 강화해 재도전하세요.';
   document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 레벨업으로 얻은 특성(+3)과 스킬 포인트(+1 SP)를 투자해 보세요!</div>';
   document.getElementById('result-loot-list').innerHTML = '';
   document.getElementById('modal-result').classList.remove('hidden');
+}
+
+// --- Dungeon Mob & Mid-Boss AI ---
+function updateMobs(dt) {
+  if (state.dungeonWaveDelay > 0) {
+    state.dungeonWaveDelay -= dt;
+    if (state.dungeonWaveDelay <= 0 && state.currentDungeon) {
+      spawnDungeonWave(state.dungeonWave + 1);
+    }
+    return;
+  }
+
+  const candidates = [];
+  if (!state.player.downed) candidates.push({ isPlayer: true, ref: state.player });
+  state.allies.forEach((a) => { if (!a.downed) candidates.push({ isPlayer: false, ref: a }); });
+  if (candidates.length === 0) return handleDefeat();
+
+  state.mobs.forEach((m) => {
+    if (m.staggeredTimer > 0) {
+      m.staggeredTimer -= dt;
+      m.mesh.rotation.z = Math.sin(performance.now() * 0.03) * 0.14;
+      if (m.staggeredTimer <= 0) m.mesh.rotation.z = 0;
+      return;
+    }
+
+    // Pick nearest living target
+    let target = candidates[0], bestD = Infinity;
+    candidates.forEach((c) => {
+      const d = Math.hypot(c.ref.x - m.x, c.ref.z - m.z);
+      if (d < bestD) { bestD = d; target = c; }
+    });
+
+    const dx = target.ref.x - m.x, dz = target.ref.z - m.z;
+    const dist = Math.hypot(dx, dz);
+    m.rotY = Math.atan2(dx, dz);
+    m.mesh.rotation.y = m.rotY;
+
+    if (dist > m.range) {
+      m.x += (dx / dist) * m.speed * dt;
+      m.z += (dz / dist) * m.speed * dt;
+    }
+
+    // Soft separation between mobs
+    state.mobs.forEach((other) => {
+      if (other === m) return;
+      const ox = m.x - other.x, oz = m.z - other.z;
+      const od = Math.hypot(ox, oz);
+      if (od > 0.01 && od < 1.5) {
+        m.x += (ox / od) * 1.8 * dt;
+        m.z += (oz / od) * 1.8 * dt;
+      }
+    });
+    clampArenaPos(m);
+    m.mesh.position.set(m.x, 0, m.z);
+
+    m.atkTimer -= dt;
+    if (m.atkTimer <= 0 && dist <= m.range + 1.1) {
+      m.atkTimer = m.isMidBoss ? 2.5 : 2.1;
+      if (m.isMidBoss) {
+        createTelegraph({
+          type: 'cone', x: m.x, z: m.z, radius: 4.5, angle: m.rotY, duration: 1.25, color: 0xf59e0b,
+          onResolve: () => {
+            if (Math.hypot(state.player.x - m.x, state.player.z - m.z) <= 4.5) damagePlayer(m.atk);
+            state.allies.forEach((a) => {
+              if (!a.downed && Math.hypot(a.x - m.x, a.z - m.z) <= 4.5) {
+                const dmg = Math.max(8, Math.round(m.atk * 0.7) - a.shield);
+                a.shield = Math.max(0, a.shield - Math.round(m.atk * 0.7));
+                a.hp = Math.max(0, a.hp - dmg);
+                if (a.hp <= 0) a.downed = true;
+              }
+            });
+          }
+        });
+      } else {
+        createTelegraph({
+          type: 'circle', x: target.ref.x, z: target.ref.z, radius: 1.8, duration: 0.85, color: 0xef4444,
+          onResolve: () => {
+            if (Math.hypot(state.player.x - target.ref.x, state.player.z - target.ref.z) <= 1.9) damagePlayer(m.atk);
+            state.allies.forEach((a) => {
+              if (!a.downed && Math.hypot(a.x - target.ref.x, a.z - target.ref.z) <= 1.9) {
+                const dmg = Math.max(6, Math.round(m.atk * 0.65) - a.shield);
+                a.shield = Math.max(0, a.shield - Math.round(m.atk * 0.65));
+                a.hp = Math.max(0, a.hp - dmg);
+                if (a.hp <= 0) a.downed = true;
+              }
+            });
+          }
+        });
+      }
+    }
+  });
 }
 
 function updateBoss(dt) {
@@ -1042,7 +1437,9 @@ function updateBoss(dt) {
 }
 
 function updateAllies(dt) {
-  if (state.mode !== 'combat' || !state.boss) return;
+  if (state.mode !== 'combat') return;
+  if (state.combatType === 'boss' && !state.boss) return;
+
   let nearDowned = null;
   state.allies.forEach((a) => { if (a.downed && Math.hypot(a.x - state.player.x, a.z - state.player.z) < 2.5) nearDowned = a; });
   document.getElementById('btn-revive').classList.toggle('hidden', !(nearDowned && !state.player.downed));
@@ -1071,6 +1468,31 @@ function updateAllies(dt) {
       a.mesh.position.set(a.x, 0, a.z); return;
     }
 
+    // Dungeon Ally Targeting
+    if (state.combatType === 'dungeon') {
+      if (state.mobs.length === 0) return;
+      let targetMob = state.mobs[0], bestD = Infinity;
+      state.mobs.forEach((m) => {
+        const d = Math.hypot(m.x - a.x, m.z - a.z);
+        if (d < bestD) { bestD = d; targetMob = m; }
+      });
+      const dx = targetMob.x - a.x, dz = targetMob.z - a.z, dist = Math.hypot(dx, dz);
+      if (dist > a.wep.range) { a.x += (dx / dist) * 5.6 * dt; a.z += (dz / dist) * 5.6 * dt; }
+      a.mesh.position.set(a.x, 0, a.z); a.mesh.rotation.y = Math.atan2(dx, dz);
+
+      a.atkTimer -= dt;
+      if (a.atkTimer <= 0 && dist <= a.wep.range + 1.2) {
+        a.atkTimer = a.wep.atkCd * 2.2;
+        if (a.wep.isRanged) {
+          spawnProjectile(a.x, a.z, targetMob.x, targetMob.z, a.wep.projColor, () => damageMob(targetMob, a.atk, false, 6, a.wep.dmgType));
+        } else {
+          damageMob(targetMob, a.atk, false, a.weaponTypeId === 'sword_shield' ? 14 : 6, a.wep.dmgType);
+        }
+      }
+      return;
+    }
+
+    // Boss Ally Targeting
     const shareTg = state.telegraphs.find((tg) => tg.type === 'share');
     let goalX = state.boss.x, goalZ = state.boss.z, targetTotem = null;
     if (shareTg) { goalX = shareTg.x; goalZ = shareTg.z; }
@@ -1214,7 +1636,28 @@ function updateHud() {
     .map((a) => `<div class="party-mini-item"><span>${a.name.split('_')[0]}</span><div class="mini-hp-track"><div class="mini-hp-fill" style="width:${Math.max(0, (a.hp / a.maxHp) * 100)}%"></div></div></div>`)
     .join('');
 
-  if (state.boss) {
+  if (state.mode === 'combat' && state.combatType === 'dungeon' && state.currentDungeon) {
+    const dg = state.currentDungeon;
+    const midBoss = state.mobs.find((m) => m.isMidBoss);
+    if (midBoss) {
+      const pct = Math.max(0, (midBoss.hp / midBoss.maxHp) * 100);
+      document.getElementById('boss-hud-floor').textContent = `${dg.id} MID-BOSS`;
+      document.getElementById('boss-hud-name').textContent = midBoss.name;
+      document.getElementById('boss-hp-fill').style.width = `${pct}%`;
+      document.getElementById('boss-hp-text').textContent = `${midBoss.hp.toLocaleString()} (${pct.toFixed(1)}%)`;
+      document.getElementById('boss-stagger-fill').style.width = `${midBoss.stagger}%`;
+      document.getElementById('boss-stagger-text').textContent = `STAGGER ${Math.round(midBoss.stagger)}%`;
+    } else {
+      const totHp = state.mobs.reduce((s, m) => s + m.hp, 0);
+      const maxHp = Math.max(1, state.mobs.reduce((s, m) => s + m.maxHp, 0));
+      document.getElementById('boss-hud-floor').textContent = `${dg.id} WAVE ${state.dungeonWave}/${dg.waves.length}`;
+      document.getElementById('boss-hud-name').textContent = dg.name;
+      document.getElementById('boss-hp-fill').style.width = `${(totHp / maxHp) * 100}%`;
+      document.getElementById('boss-hp-text').textContent = `남은 몬스터: ${state.mobs.length}마리`;
+      document.getElementById('boss-stagger-fill').style.width = `${(state.dungeonWave / dg.waves.length) * 100}%`;
+      document.getElementById('boss-stagger-text').textContent = `WAVE ${state.dungeonWave} / ${dg.waves.length}`;
+    }
+  } else if (state.boss) {
     const bPct = Math.max(0, (state.boss.hp / state.boss.maxHp) * 100);
     document.getElementById('boss-hp-fill').style.width = `${bPct}%`;
     document.getElementById('boss-hp-text').textContent = `${state.boss.hp.toLocaleString()} (${bPct.toFixed(1)}%)`;
@@ -1326,7 +1769,7 @@ function renderForgeModal() {
   });
 }
 
-// --- PATCH NOTES ---
+// --- PATCH NOTES & FULL DROP RATE TABLE (Mob + Mid-Boss + Floor Boss) ---
 document.querySelectorAll('.patch-tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => { state.patchTab = btn.dataset.ptab; renderPatchModal(); });
 });
@@ -1346,37 +1789,89 @@ function renderPatchModal() {
 
   const rows = RARITY_ORDER.map((rid) => {
     const r = RARITIES[rid];
-    return `<tr><td class="text-${rid}" style="font-weight:800">${r.name}</td><td>${r.mult.toFixed(2)}x</td><td>${DROP_RATES_BY_TIER.low.rates[rid].toFixed(1)}%</td><td>${DROP_RATES_BY_TIER.mid.rates[rid].toFixed(1)}%</td><td>${DROP_RATES_BY_TIER.high.rates[rid].toFixed(1)}%</td></tr>`;
+    return `<tr>
+      <td class="text-${rid}" style="font-weight:800">${r.name}</td>
+      <td>${MOB_DROP_RATES[rid].toFixed(1)}%</td>
+      <td>${MIDBOSS_DROP_RATES[rid].toFixed(1)}%</td>
+      <td>${DROP_RATES_BY_TIER.low.rates[rid].toFixed(1)}%</td>
+      <td>${DROP_RATES_BY_TIER.high.rates[rid].toFixed(1)}%</td>
+    </tr>`;
   }).join('');
 
   ratesPane.innerHTML = `
     <div class="patch-card">
-      <div class="patch-card-head"><span class="patch-ver">보스 처치 장비 등급 &amp; 레벨 드랍표</span></div>
-      <p style="font-size:11px;color:#cbd5e1;line-height:1.45">
-        보스 처치 시 <strong>직업 전용 무기 1개 + 방어구/목걸이/반지 2개 확정</strong> (+25% 보너스 1개).<br/>
-        장비 레벨 구간: 1F(Lv.1~5) · 2F(Lv.6~10) · 3F(Lv.11~15) · 4F(Lv.16~20) · 5F(Lv.21~25)<br/>
-        <strong>유물(Relic)</strong>은 유일한 등급의 상위 등급으로 추후 전용 아이템 추가 시 개방됩니다.
+      <div class="patch-card-head"><span class="patch-ver">몬스터별 장비 등급 드랍 확률표</span></div>
+      <p style="font-size:10.8px;color:#cbd5e1;line-height:1.45">
+        • <strong>던전 잡몹:</strong> 처치 시 18% 확률로 드랍 (최대 <span class="text-epic">영웅</span>)<br/>
+        • <strong>중간보스:</strong> 1개 확정 + 35% 추가 드랍 (최대 <span class="text-legendary">전설</span>)<br/>
+        • <strong>층 보스:</strong> 3개 확정 + 25% 추가 드랍 (최대 <span class="text-unique">유일한</span>)<br/>
+        • <strong>유물(Relic):</strong> 추후 전용 아이템 추가 시 개방 예정
       </p>
       <table class="rate-table">
-        <thead><tr><th>등급</th><th>배율</th><th>1~2층</th><th>3~4층</th><th>5층</th></tr></thead>
+        <thead><tr><th>등급</th><th>잡몹</th><th>중간보스</th><th>1~2F보스</th><th>5F보스</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>`;
 }
 
-// --- Tower & Party ---
+// --- TOWER MODAL (Each Floor has X-1 Dungeon -> Unlocks X Floor Boss) ---
 function renderTowerModal() {
   const list = document.getElementById('floor-list');
+  const clearedDg = Array.isArray(save.clearedDungeons) ? save.clearedDungeons : [];
+
   list.innerHTML = FLOORS.map((f) => {
-    const unlocked = !f.lockedFuture && f.floor <= save.unlockedFloor;
-    return `<div class="floor-item"><img src="${f.portrait}" alt="${f.name}" /><div class="floor-meta"><h4>${f.floor}층 - ${f.name}</h4><p>${f.gimmick}</p></div><button class="sao-btn ${unlocked ? 'cyan' : 'disabled'}" data-floor="${f.floor}" ${unlocked ? '' : 'disabled'}>${f.lockedFuture ? '준비중' : unlocked ? '출격' : '잠김'}</button></div>`;
+    const floorReached = !f.lockedFuture && f.floor <= save.unlockedFloor;
+    const dgId = f.dungeonId;
+    const dgObj = dgId ? DUNGEONS[dgId] : null;
+    const dgCleared = dgId ? clearedDg.includes(dgId) : false;
+    const bossOpen = floorReached && dgCleared;
+
+    if (f.lockedFuture) {
+      return `
+        <div class="floor-item-v6" style="opacity:0.65">
+          <div class="floor-v6-top">
+            <img src="${f.portrait}" alt="${f.name}" />
+            <div class="floor-meta"><h4>${f.name}</h4><p>${f.gimmick}</p></div>
+          </div>
+        </div>`;
+    }
+
+    return `
+      <div class="floor-item-v6">
+        <div class="floor-v6-top">
+          <img src="${f.portrait}" alt="${f.name}" />
+          <div class="floor-meta">
+            <h4>${f.floor}층 · ${f.theme}</h4>
+            <p>보스: ${f.name} (Lv.${f.minLv}~${f.maxLv} 장비)</p>
+          </div>
+        </div>
+        <div class="floor-v6-actions">
+          <button class="floor-stage-btn dungeon ${dgCleared ? 'cleared' : ''}" data-dungeon="${dgId}" ${floorReached ? '' : 'disabled'}>
+            <span>${dgCleared ? '✔ ' : '🗺️ '}${dgId} 던전</span>
+            <small>${floorReached ? (dgObj ? `${dgObj.mobName} · 중간보스` : '입장') : '이전 층 보스 필요'}</small>
+          </button>
+          <button class="floor-stage-btn boss" data-floor="${f.floor}" ${bossOpen ? '' : 'disabled'}>
+            <span>${bossOpen ? '💀 ' : '🔒 '}${f.floor}층 보스</span>
+            <small>${bossOpen ? '보스 레이드 출격' : `${dgId} 클리어 시 해금`}</small>
+          </button>
+        </div>
+      </div>`;
   }).join('');
-  list.querySelectorAll('button[data-floor]').forEach((btn) => btn.addEventListener('click', () => startFloorCombat(Number(btn.dataset.floor))));
+
+  list.querySelectorAll('button[data-dungeon]').forEach((btn) => {
+    btn.addEventListener('click', () => startDungeonCombat(btn.dataset.dungeon));
+  });
+  list.querySelectorAll('button[data-floor]').forEach((btn) => {
+    btn.addEventListener('click', () => startFloorCombat(Number(btn.dataset.floor)));
+  });
 }
 
 document.getElementById('btn-unlock-demo').addEventListener('click', () => {
-  save.unlockedFloor = 5; persistSave(); renderTowerModal();
-  showToast('🔓 1~5층 보스 레이드가 모두 해금되었습니다!');
+  save.unlockedFloor = 5;
+  save.clearedDungeons = ['1-1', '2-1', '3-1', '4-1', '5-1'];
+  persistSave();
+  renderTowerModal();
+  showToast('🔓 1~5층 모든 던전(1-1~5-1)과 층 보스가 체험 해금되었습니다!');
 });
 
 function renderPartyModal() {
@@ -1475,7 +1970,8 @@ function animate(now) {
       if (tg.timer <= 0) { scene.remove(tg.mesh); state.telegraphs.splice(i, 1); if (tg.onResolve) tg.onResolve(); }
     }
 
-    updateBoss(dt);
+    if (state.combatType === 'dungeon') updateMobs(dt);
+    else updateBoss(dt);
     updateAllies(dt);
 
     let shakeX = 0, shakeZ = 0;

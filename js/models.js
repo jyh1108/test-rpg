@@ -20,34 +20,25 @@ export function createHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = fals
   });
 
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 1.15, 8), armorMat);
-  torso.position.y = 0.72;
-  group.add(torso);
+  torso.position.y = 0.72; group.add(torso);
 
   const trim = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.45), accentMat);
-  trim.position.y = 1.05;
-  group.add(trim);
+  trim.position.y = 1.05; group.add(trim);
 
   const cloak = new THREE.Mesh(
     new THREE.BoxGeometry(0.62, 0.95, 0.08),
     new THREE.MeshStandardMaterial({ color: isAlly ? 0x1e293b : accentColors[arch], roughness: 0.7 })
   );
-  cloak.position.set(0, 0.78, -0.34);
-  cloak.rotation.x = 0.14;
-  group.add(cloak);
+  cloak.position.set(0, 0.78, -0.34); cloak.rotation.x = 0.14; group.add(cloak);
 
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.28, 12, 12),
-    new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 })
-  );
-  head.position.y = 1.52;
-  group.add(head);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 }));
+  head.position.y = 1.52; group.add(head);
 
   const hair = new THREE.Mesh(
     new THREE.SphereGeometry(0.31, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
     new THREE.MeshStandardMaterial({ color: arch === 'assassin' ? 0x1e1b4b : 0x0f172a })
   );
-  hair.position.y = 1.56;
-  group.add(hair);
+  hair.position.y = 1.56; group.add(hair);
 
   const weaponPivot = new THREE.Group();
   weaponPivot.position.set(0.45, 0.95, 0.15);
@@ -59,59 +50,44 @@ export function createHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = fals
 
   if (weaponTypeId === 'sword_shield') {
     const sword = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.25, 0.17), bladeMat);
-    sword.position.set(0, 0.4, 0.32); sword.rotation.x = Math.PI * 0.26;
-    weaponPivot.add(sword);
+    sword.position.set(0, 0.4, 0.32); sword.rotation.x = Math.PI * 0.26; weaponPivot.add(sword);
     const shield = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.98, 0.72), new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.75, roughness: 0.25 }));
-    shield.position.set(-0.9, 0.05, 0.35);
-    weaponPivot.add(shield);
+    shield.position.set(-0.9, 0.05, 0.35); weaponPivot.add(shield);
   } else if (weaponTypeId === 'dual_blade') {
     const bladeR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.28, 0.15), bladeMat);
-    bladeR.position.set(0, 0.42, 0.35); bladeR.rotation.x = Math.PI * 0.28;
-    weaponPivot.add(bladeR);
+    bladeR.position.set(0, 0.42, 0.35); bladeR.rotation.x = Math.PI * 0.28; weaponPivot.add(bladeR);
     const bladeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.28, 0.15), bladeMat);
-    bladeL.position.set(-0.9, 0.42, 0.35); bladeL.rotation.x = Math.PI * 0.28;
-    weaponPivot.add(bladeL);
+    bladeL.position.set(-0.9, 0.42, 0.35); bladeL.rotation.x = Math.PI * 0.28; weaponPivot.add(bladeL);
   } else if (weaponTypeId === 'battle_axe') {
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.85, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
-    shaft.position.set(-0.15, 0.45, 0.35); shaft.rotation.x = Math.PI * 0.28;
-    weaponPivot.add(shaft);
+    shaft.position.set(-0.15, 0.45, 0.35); shaft.rotation.x = Math.PI * 0.28; weaponPivot.add(shaft);
     const axeHead = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.48, 0.12), bladeMat);
-    axeHead.position.set(-0.15, 1.05, 0.85); axeHead.rotation.x = Math.PI * 0.28;
-    weaponPivot.add(axeHead);
+    axeHead.position.set(-0.15, 1.05, 0.85); axeHead.rotation.x = Math.PI * 0.28; weaponPivot.add(axeHead);
   } else if (weaponTypeId === 'longbow') {
     const bow = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.045, 8, 20, Math.PI), new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: glowColor, emissiveIntensity: 0.5 }));
-    bow.position.set(-0.45, 0.1, 0.45); bow.rotation.y = Math.PI / 2;
-    weaponPivot.add(bow);
+    bow.position.set(-0.45, 0.1, 0.45); bow.rotation.y = Math.PI / 2; weaponPivot.add(bow);
   } else if (weaponTypeId === 'crossbow') {
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.85), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7 }));
-    body.position.set(-0.2, 0.05, 0.45);
-    weaponPivot.add(body);
+    body.position.set(-0.2, 0.05, 0.45); weaponPivot.add(body);
     const prod = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.08, 0.12), bladeMat);
-    prod.position.set(-0.2, 0.05, 0.78);
-    weaponPivot.add(prod);
+    prod.position.set(-0.2, 0.05, 0.78); weaponPivot.add(prod);
   } else if (weaponTypeId === 'fire_staff') {
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.75, 8), new THREE.MeshStandardMaterial({ color: 0x7f1d1d }));
-    staff.position.set(0, 0.35, 0.25); staff.rotation.x = Math.PI * 0.18;
-    weaponPivot.add(staff);
+    staff.position.set(0, 0.35, 0.25); staff.rotation.x = Math.PI * 0.18; weaponPivot.add(staff);
     const fireOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24), new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: glowColor, emissiveIntensity: 1.1 }));
-    fireOrb.position.set(0, 1.2, 0.52);
-    weaponPivot.add(fireOrb);
+    fireOrb.position.set(0, 1.2, 0.52); weaponPivot.add(fireOrb);
   } else if (weaponTypeId === 'grimoire') {
     const tome = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.12), new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: glowColor, emissiveIntensity: 0.75 }));
-    tome.position.set(0.1, 0.35, 0.55); tome.rotation.x = -0.45;
-    weaponPivot.add(tome);
+    tome.position.set(0.1, 0.35, 0.55); tome.rotation.x = -0.45; weaponPivot.add(tome);
   } else if (weaponTypeId === 'twin_daggers') {
     const dagR = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.72, 4), bladeMat);
-    dagR.position.set(0, 0.15, 0.38); dagR.rotation.x = Math.PI * 0.48;
-    weaponPivot.add(dagR);
+    dagR.position.set(0, 0.15, 0.38); dagR.rotation.x = Math.PI * 0.48; weaponPivot.add(dagR);
     const dagL = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.72, 4), bladeMat);
-    dagL.position.set(-0.9, 0.15, 0.38); dagL.rotation.x = Math.PI * 0.48;
-    weaponPivot.add(dagL);
+    dagL.position.set(-0.9, 0.15, 0.38); dagL.rotation.x = Math.PI * 0.48; weaponPivot.add(dagL);
   } else if (weaponTypeId === 'shadow_kunai') {
     [-0.18, 0, 0.18].forEach((ox, idx) => {
       const kunai = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.58, 4), bladeMat);
-      kunai.position.set(ox, 0.25 + (idx === 1 ? 0.12 : 0), 0.5); kunai.rotation.x = Math.PI * 0.5;
-      weaponPivot.add(kunai);
+      kunai.position.set(ox, 0.25 + (idx === 1 ? 0.12 : 0), 0.5); kunai.rotation.x = Math.PI * 0.5; weaponPivot.add(kunai);
     });
   }
 
@@ -119,11 +95,69 @@ export function createHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = fals
     new THREE.RingGeometry(0.52, 0.64, 24),
     new THREE.MeshBasicMaterial({ color: isAlly ? 0x22c55e : glowColor, side: THREE.DoubleSide })
   );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; group.add(ring);
+
+  group.userData.weaponPivot = weaponPivot;
+  return group;
+}
+
+// NEW: Dungeon Trash Mob & Mid-Boss 3D Mesh
+export function createMobMesh(floorNum, isMidBoss = false) {
+  const group = new THREE.Group();
+  const palette = {
+    1: { main: 0x64748b, accent: 0xef4444 },
+    2: { main: 0x57534e, accent: 0xf59e0b },
+    3: { main: 0x065f46, accent: 0xc084fc },
+    4: { main: 0x7f1d1d, accent: 0xf97316 },
+    5: { main: 0x1e3a8a, accent: 0x38bdf8 }
+  }[floorNum] || { main: 0x64748b, accent: 0xef4444 };
+
+  const scale = isMidBoss ? 1.55 : 0.88;
+
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42 * scale, 0.54 * scale, 1.2 * scale, 8),
+    new THREE.MeshStandardMaterial({ color: palette.main, metalness: 0.45, roughness: 0.45 })
+  );
+  body.position.y = 0.65 * scale;
+  group.add(body);
+
+  const head = new THREE.Mesh(
+    isMidBoss ? new THREE.OctahedronGeometry(0.44 * scale) : new THREE.DodecahedronGeometry(0.36 * scale),
+    new THREE.MeshStandardMaterial({
+      color: isMidBoss ? palette.accent : 0x334155,
+      emissive: palette.accent,
+      emissiveIntensity: isMidBoss ? 0.65 : 0.25
+    })
+  );
+  head.position.y = 1.45 * scale;
+  group.add(head);
+
+  const weapon = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14 * scale, 1.15 * scale, 0.22 * scale),
+    new THREE.MeshStandardMaterial({ color: palette.accent, emissive: palette.accent, emissiveIntensity: 0.55 })
+  );
+  weapon.position.set(0.62 * scale, 0.9 * scale, 0.35 * scale);
+  weapon.rotation.x = 0.45;
+  group.add(weapon);
+
+  if (isMidBoss) {
+    const crown = new THREE.Mesh(
+      new THREE.TorusGeometry(0.45 * scale, 0.06 * scale, 8, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+    );
+    crown.rotation.x = Math.PI / 2;
+    crown.position.y = 1.95 * scale;
+    group.add(crown);
+  }
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.6 * scale, 0.74 * scale, 24),
+    new THREE.MeshBasicMaterial({ color: isMidBoss ? 0xf59e0b : 0xef4444, side: THREE.DoubleSide })
+  );
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.03;
   group.add(ring);
 
-  group.userData.weaponPivot = weaponPivot;
   return group;
 }
 

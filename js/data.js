@@ -39,8 +39,6 @@ export function getExpRequired(level) {
   return 100 + (Math.max(1, level) - 1) * 55;
 }
 
-// Compute effective skill values at a given skill level (Lv.1 ~ Lv.10)
-// Per skill Lv: +10% Damage Scale, +2 Stagger, +2%p Heal/Shield, -0.1s Base CD
 export function getScaledSkill(baseSkill, skillLv = 1) {
   const lv = Math.max(1, Math.min(MAX_SKILL_LEVEL, skillLv || 1));
   const dmgBoost = 1 + (lv - 1) * 0.10;
@@ -58,47 +56,51 @@ export function getScaledSkill(baseSkill, skillLv = 1) {
   };
 }
 
-// Evaluate Skill Unlock Condition (Supports Level, Floor Clear, Boss Kills, Stat Threshold)
-export function checkSkillUnlock(skill, save, totalStats = null) {
-  const req = skill?.unlockReq;
-  if (!req || req.type === 'none') {
-    return { unlocked: true, reqText: '기본 해금', progressText: '' };
-  }
+// Extensible Unlock Condition Engine (Supports single condition or array of custom conditions for future expansion)
+export function checkSingleUnlock(req, save, totalStats = null) {
+  if (!req || req.type === 'none') return { unlocked: true, reqText: '기본 해금', progressText: '' };
   if (req.type === 'level') {
     const cur = save.level || 1;
-    return {
-      unlocked: cur >= req.value,
-      reqText: `캐릭터 Lv.${req.value} 달성`,
-      progressText: `Lv.${cur}/${req.value}`
-    };
+    return { unlocked: cur >= req.value, reqText: `캐릭터 Lv.${req.value} 달성`, progressText: `Lv.${cur}/${req.value}` };
+  }
+  if (req.type === 'dungeon_clear') {
+    const dList = Array.isArray(save.clearedDungeons) ? save.clearedDungeons : [];
+    const ok = dList.includes(req.value);
+    return { unlocked: ok, reqText: `${req.value} 던전 클리어`, progressText: ok ? '달성' : '미달성' };
   }
   if (req.type === 'floor_clear') {
     const cleared = Array.isArray(save.clearedFloors) ? save.clearedFloors : [];
     const ok = cleared.includes(req.value) || (save.unlockedFloor || 1) > req.value;
-    return {
-      unlocked: ok,
-      reqText: `${req.value}층 보스 토벌`,
-      progressText: ok ? '달성' : '미달성'
-    };
+    return { unlocked: ok, reqText: `${req.value}층 보스 토벌`, progressText: ok ? '달성' : '미달성' };
   }
   if (req.type === 'boss_kills') {
     const cur = save.bossKills || 0;
-    return {
-      unlocked: cur >= req.value,
-      reqText: `보스 누적 ${req.value}회 처치`,
-      progressText: `${Math.min(cur, req.value)}/${req.value}회`
-    };
+    return { unlocked: cur >= req.value, reqText: `보스 누적 ${req.value}회 처치`, progressText: `${Math.min(cur, req.value)}/${req.value}회` };
+  }
+  if (req.type === 'mob_kills') {
+    const cur = save.mobKills || 0;
+    return { unlocked: cur >= req.value, reqText: `몬스터 누적 ${req.value}마리 처치`, progressText: `${Math.min(cur, req.value)}/${req.value}` };
   }
   if (req.type === 'stat' && totalStats) {
     const labels = { str: '힘', vit: '활력', agi: '민첩', dex: '재주', res: '수완', wil: '의지' };
     const cur = totalStats[req.stat] || 0;
-    return {
-      unlocked: cur >= req.value,
-      reqText: `${labels[req.stat] || req.stat} ${req.value} 이상`,
-      progressText: `${cur}/${req.value}`
-    };
+    return { unlocked: cur >= req.value, reqText: `${labels[req.stat] || req.stat} ${req.value} 이상`, progressText: `${cur}/${req.value}` };
   }
   return { unlocked: true, reqText: '', progressText: '' };
+}
+
+export function checkSkillUnlock(skill, save, totalStats = null) {
+  const req = skill?.unlockReq;
+  if (!req) return { unlocked: true, reqText: '기본 해금', progressText: '' };
+  if (Array.isArray(req)) {
+    const results = req.map((r) => checkSingleUnlock(r, save, totalStats));
+    return {
+      unlocked: results.every((x) => x.unlocked),
+      reqText: results.map((x) => x.reqText).join(' + '),
+      progressText: results.map((x) => x.progressText).filter(Boolean).join(' / ')
+    };
+  }
+  return checkSingleUnlock(req, save, totalStats);
 }
 
 // --- 1. 7-Tier Equipment Rarity System ---
@@ -114,6 +116,19 @@ export const RARITIES = {
 
 export const RARITY_ORDER = ['shabby', 'common', 'rare', 'epic', 'legendary', 'unique', 'relic'];
 
+// Dungeon Trash Mob Drop Table (Low chance 18% per kill, max rarity = Epic)
+export const MOB_DROP_CHANCE = 0.18;
+export const MOB_DROP_RATES = {
+  shabby: 45.0, common: 38.0, rare: 14.0, epic: 3.0, legendary: 0.0, unique: 0.0, relic: 0.0
+};
+
+// Dungeon Mid-Boss Drop Table (1 guaranteed + 35% bonus 2nd item, max rarity = Legendary)
+export const MIDBOSS_BONUS_CHANCE = 0.35;
+export const MIDBOSS_DROP_RATES = {
+  shabby: 20.0, common: 35.0, rare: 28.0, epic: 13.5, legendary: 3.5, unique: 0.0, relic: 0.0
+};
+
+// Floor Boss Drop Tables (Max rarity = Unique, Relic reserved for future)
 export const DROP_RATES_BY_TIER = {
   low:  { label: '1~2층 보스', rates: { shabby: 35.0, common: 38.0, rare: 18.0, epic: 6.5,  legendary: 2.0,  unique: 0.5, relic: 0.0 } },
   mid:  { label: '3~4층 보스', rates: { shabby: 20.0, common: 34.0, rare: 26.0, epic: 13.5, legendary: 5.2,  unique: 1.3, relic: 0.0 } },
@@ -157,208 +172,55 @@ export const SLOT_ITEM_SUFFIX = {
   head: '투구', chest: '아머', legs: '그리브', boots: '부츠', cloak: '망토', necklace: '목걸이', accessory: '반지'
 };
 
-// --- 4. Weapon-Linked Skills Registry (4 Skills per Weapon: 2 Base + 1 Level Unlock + 1 Condition Unlock) ---
+// --- 4. Weapon-Linked Skills Registry ---
 export const SKILLS = {
-  // === 1. 한손검 & 방패 ===
-  shield_bash: {
-    id: 'shield_bash', name: '실드 배시', icon: '🛡️', cd: 4.0, dmgType: 'phys', scale: { phys: 1.9, mag: 0 }, stagger: 58, range: 3.3,
-    unlockReq: { type: 'none' },
-    desc: '방패로 강하게 쳐 물리 피해와 대량의 무력화를 가합니다.'
-  },
-  guardian_sanctuary: {
-    id: 'guardian_sanctuary', name: '수호의 성역', icon: '🔰', cd: 7.5, dmgType: 'phys', scale: { phys: 1.3, mag: 0 }, stagger: 16, range: 5.2, shieldParty: 0.28,
-    unlockReq: { type: 'none' },
-    desc: '물리 충격파와 함께 파티 전원에게 보호막을 부여합니다.'
-  },
-  holy_smite: {
-    id: 'holy_smite', name: '성광 강타', icon: '⚔️', cd: 5.5, dmgType: 'phys', scale: { phys: 2.55, mag: 0 }, stagger: 42, range: 3.8, healParty: 0.14,
-    unlockReq: { type: 'level', value: 3 },
-    desc: '빛이 담긴 검격으로 물리 피해를 주고 파티 HP를 소량 회복합니다.'
-  },
-  aegis_fortress: {
-    id: 'aegis_fortress', name: '이지스의 요새', icon: '🏰', cd: 9.0, dmgType: 'phys', scale: { phys: 2.1, mag: 0 }, stagger: 68, range: 5.5, shieldParty: 0.45,
-    unlockReq: { type: 'floor_clear', value: 2 },
-    desc: '거대 방패 충격파로 극대화 무력화와 강력한 파티 보호막을 전개합니다.'
-  },
+  shield_bash: { id: 'shield_bash', name: '실드 배시', icon: '🛡️', cd: 4.0, dmgType: 'phys', scale: { phys: 1.9, mag: 0 }, stagger: 58, range: 3.3, unlockReq: { type: 'none' }, desc: '방패로 강하게 쳐 물리 피해와 대량의 무력화를 가합니다.' },
+  guardian_sanctuary: { id: 'guardian_sanctuary', name: '수호의 성역', icon: '🔰', cd: 7.5, dmgType: 'phys', scale: { phys: 1.3, mag: 0 }, stagger: 16, range: 5.2, shieldParty: 0.28, unlockReq: { type: 'none' }, desc: '물리 충격파와 함께 파티 전원에게 보호막을 부여합니다.' },
+  holy_smite: { id: 'holy_smite', name: '성광 강타', icon: '⚔️', cd: 5.5, dmgType: 'phys', scale: { phys: 2.55, mag: 0 }, stagger: 42, range: 3.8, healParty: 0.14, unlockReq: { type: 'level', value: 3 }, desc: '빛이 담긴 검격으로 물리 피해를 주고 파티 HP를 소량 회복합니다.' },
+  aegis_fortress: { id: 'aegis_fortress', name: '이지스의 요새', icon: '🏰', cd: 9.0, dmgType: 'phys', scale: { phys: 2.1, mag: 0 }, stagger: 68, range: 5.5, shieldParty: 0.45, unlockReq: { type: 'floor_clear', value: 2 }, desc: '거대 방패 충격파로 극대화 무력화와 강력한 파티 보호막을 전개합니다.' },
 
-  // === 2. 이도류 (쌍검) ===
-  double_cleave: {
-    id: 'double_cleave', name: '더블 클리브', icon: '⚡', cd: 3.8, dmgType: 'phys', scale: { phys: 2.25, mag: 0 }, stagger: 30, range: 3.3,
-    unlockReq: { type: 'none' },
-    desc: '양손 검으로 2연속 교차 베기 물리 피해를 입힙니다.'
-  },
-  starburst_stream: {
-    id: 'starburst_stream', name: '스타버스트 연격', icon: '☄️', cd: 6.2, dmgType: 'phys', scale: { phys: 3.2, mag: 0 }, stagger: 26, range: 3.8,
-    unlockReq: { type: 'none' },
-    desc: '고속 연속 참격으로 폭발적인 물리 피해를 가합니다.'
-  },
-  crimson_cyclone: {
-    id: 'crimson_cyclone', name: '크림슨 사이클론', icon: '🌪️', cd: 5.4, dmgType: 'phys', scale: { phys: 2.9, mag: 0 }, stagger: 36, range: 4.5,
-    unlockReq: { type: 'level', value: 3 },
-    desc: '쌍검을 고속 회전시켜 주변 넓은 범위에 강력한 물리 참격을 날립니다.'
-  },
-  eclipse_combo: {
-    id: 'eclipse_combo', name: '더 이클립스 (27연격)', icon: '🌑', cd: 8.5, dmgType: 'phys', scale: { phys: 4.45, mag: 0 }, stagger: 40, range: 4.0,
-    unlockReq: { type: 'floor_clear', value: 2 },
-    desc: '이도류 최상위 오의. 눈으로 쫓을 수 없는 초연격으로 보스를 베어냅니다.'
-  },
+  double_cleave: { id: 'double_cleave', name: '더블 클리브', icon: '⚡', cd: 3.8, dmgType: 'phys', scale: { phys: 2.25, mag: 0 }, stagger: 30, range: 3.3, unlockReq: { type: 'none' }, desc: '양손 검으로 2연속 교차 베기 물리 피해를 입힙니다.' },
+  starburst_stream: { id: 'starburst_stream', name: '스타버스트 연격', icon: '☄️', cd: 6.2, dmgType: 'phys', scale: { phys: 3.2, mag: 0 }, stagger: 26, range: 3.8, unlockReq: { type: 'none' }, desc: '고속 연속 참격으로 폭발적인 물리 피해를 가합니다.' },
+  crimson_cyclone: { id: 'crimson_cyclone', name: '크림슨 사이클론', icon: '🌪️', cd: 5.4, dmgType: 'phys', scale: { phys: 2.9, mag: 0 }, stagger: 36, range: 4.5, unlockReq: { type: 'level', value: 3 }, desc: '쌍검을 고속 회전시켜 주변 넓은 범위에 강력한 물리 참격을 날립니다.' },
+  eclipse_combo: { id: 'eclipse_combo', name: '더 이클립스 (27연격)', icon: '🌑', cd: 8.5, dmgType: 'phys', scale: { phys: 4.45, mag: 0 }, stagger: 40, range: 4.0, unlockReq: { type: 'floor_clear', value: 2 }, desc: '이도류 최상위 오의. 눈으로 쫓을 수 없는 초연격으로 적을 베어냅니다.' },
 
-  // === 3. 양손 전투 도끼 ===
-  earth_shatter: {
-    id: 'earth_shatter', name: '대지 분쇄', icon: '💥', cd: 4.8, dmgType: 'phys', scale: { phys: 3.4, mag: 0 }, stagger: 48, range: 4.0,
-    unlockReq: { type: 'none' },
-    desc: '거대 도끼로 지면을 내려찍어 막대한 물리 피해와 무력화를 줍니다.'
-  },
-  berserk_cleave: {
-    id: 'berserk_cleave', name: '광전사 일도양단', icon: '🪓', cd: 7.0, dmgType: 'phys', scale: { phys: 4.35, mag: 0 }, stagger: 35, range: 4.3,
-    unlockReq: { type: 'none' },
-    desc: '단일 최대 위력의 물리 일격을 내리칩니다.'
-  },
-  warlord_roar: {
-    id: 'warlord_roar', name: '전쟁군주의 포효', icon: '🦁', cd: 6.2, dmgType: 'phys', scale: { phys: 2.9, mag: 0 }, stagger: 62, range: 5.0, shieldParty: 0.22,
-    unlockReq: { type: 'level', value: 3 },
-    desc: '전장을 울리는 일격으로 보스를 크게 흔들고 파티에 보호막을 부여합니다.'
-  },
-  titan_execution: {
-    id: 'titan_execution', name: '타이탄 처형', icon: '🌋', cd: 9.2, dmgType: 'phys', scale: { phys: 5.4, mag: 0 }, stagger: 55, range: 4.5,
-    unlockReq: { type: 'floor_clear', value: 2 },
-    desc: '모든 힘을 담아 보스를 일격에 분쇄하는 최강의 물리 처형기입니다.'
-  },
+  earth_shatter: { id: 'earth_shatter', name: '대지 분쇄', icon: '💥', cd: 4.8, dmgType: 'phys', scale: { phys: 3.4, mag: 0 }, stagger: 48, range: 4.0, unlockReq: { type: 'none' }, desc: '거대 도끼로 지면을 내려찍어 막대한 물리 피해와 무력화를 줍니다.' },
+  berserk_cleave: { id: 'berserk_cleave', name: '광전사 일도양단', icon: '🪓', cd: 7.0, dmgType: 'phys', scale: { phys: 4.35, mag: 0 }, stagger: 35, range: 4.3, unlockReq: { type: 'none' }, desc: '단일 최대 위력의 물리 일격을 내리칩니다.' },
+  warlord_roar: { id: 'warlord_roar', name: '전쟁군주의 포효', icon: '🦁', cd: 6.2, dmgType: 'phys', scale: { phys: 2.9, mag: 0 }, stagger: 62, range: 5.0, shieldParty: 0.22, unlockReq: { type: 'level', value: 3 }, desc: '전장을 울리는 일격으로 적을 크게 흔들고 파티에 보호막을 부여합니다.' },
+  titan_execution: { id: 'titan_execution', name: '타이탄 처형', icon: '🌋', cd: 9.2, dmgType: 'phys', scale: { phys: 5.4, mag: 0 }, stagger: 55, range: 4.5, unlockReq: { type: 'floor_clear', value: 2 }, desc: '모든 힘을 담아 적을 일격에 분쇄하는 최강의 물리 처형기입니다.' },
 
-  // === 4. 엘븐 장궁 (활) ===
-  rapid_volley: {
-    id: 'rapid_volley', name: '연속 속사', icon: '🏹', cd: 3.5, dmgType: 'phys', scale: { phys: 2.3, mag: 0 }, stagger: 24, range: 8.5, projColor: 0x86efac,
-    unlockReq: { type: 'none' },
-    desc: '빠른 속도로 화살을 연사해 물리 피해를 입힙니다.'
-  },
-  arrow_rain: {
-    id: 'arrow_rain', name: '천공의 화살비', icon: '🌧️', cd: 6.0, dmgType: 'phys', scale: { phys: 3.05, mag: 0 }, stagger: 30, range: 9.0, projColor: 0x22c55e,
-    unlockReq: { type: 'none' },
-    desc: '하늘에서 화살비를 쏟아부어 넓은 범위에 물리 피해를 가합니다.'
-  },
-  wind_piercer: {
-    id: 'wind_piercer', name: '질풍 관통시', icon: '💨', cd: 5.0, dmgType: 'phys', scale: { phys: 3.35, mag: 0 }, stagger: 38, range: 9.5, projColor: 0x34d399,
-    unlockReq: { type: 'level', value: 3 },
-    desc: '바람을 두른 초장거리 화살로 보스와 토템을 단숨에 꿰뚫습니다.'
-  },
-  starlight_barrage: {
-    id: 'starlight_barrage', name: '성광 폭풍 사격', icon: '🌠', cd: 8.0, dmgType: 'phys', scale: { phys: 4.3, mag: 0 }, stagger: 42, range: 9.5, projColor: 0x4ade80,
-    unlockReq: { type: 'boss_kills', value: 3 },
-    desc: '별빛 화살을 폭풍처럼 퍼붓는 레인저의 궁극 연사 기술입니다.'
-  },
+  rapid_volley: { id: 'rapid_volley', name: '연속 속사', icon: '🏹', cd: 3.5, dmgType: 'phys', scale: { phys: 2.3, mag: 0 }, stagger: 24, range: 8.5, projColor: 0x86efac, unlockReq: { type: 'none' }, desc: '빠른 속도로 화살을 연사해 물리 피해를 입힙니다.' },
+  arrow_rain: { id: 'arrow_rain', name: '천공의 화살비', icon: '🌧️', cd: 6.0, dmgType: 'phys', scale: { phys: 3.05, mag: 0 }, stagger: 30, range: 9.0, projColor: 0x22c55e, unlockReq: { type: 'none' }, desc: '하늘에서 화살비를 쏟아부어 넓은 범위에 물리 피해를 가합니다.' },
+  wind_piercer: { id: 'wind_piercer', name: '질풍 관통시', icon: '💨', cd: 5.0, dmgType: 'phys', scale: { phys: 3.35, mag: 0 }, stagger: 38, range: 9.5, projColor: 0x34d399, unlockReq: { type: 'level', value: 3 }, desc: '바람을 두른 초장거리 화살로 적을 단숨에 꿰뚫습니다.' },
+  starlight_barrage: { id: 'starlight_barrage', name: '성광 폭풍 사격', icon: '🌠', cd: 8.0, dmgType: 'phys', scale: { phys: 4.3, mag: 0 }, stagger: 42, range: 9.5, projColor: 0x4ade80, unlockReq: { type: 'boss_kills', value: 3 }, desc: '별빛 화살을 폭풍처럼 퍼붓는 레인저의 궁극 연사 기술입니다.' },
 
-  // === 5. 헤비 석궁 ===
-  piercing_bolt: {
-    id: 'piercing_bolt', name: '관통 볼트', icon: '🎯', cd: 4.2, dmgType: 'phys', scale: { phys: 2.65, mag: 0 }, stagger: 36, range: 8.0, projColor: 0x7dd3fc,
-    unlockReq: { type: 'none' },
-    desc: '장갑을 꿰뚫는 강력한 물리 관통 볼트를 발사합니다.'
-  },
-  explosive_shot: {
-    id: 'explosive_shot', name: '폭발 화살탄', icon: '💣', cd: 6.5, dmgType: 'phys', scale: { phys: 3.35, mag: 0 }, stagger: 28, range: 8.0, projColor: 0xf97316,
-    unlockReq: { type: 'none' },
-    desc: '착탄 시 폭발하는 특수 물리 탄두를 발사합니다.'
-  },
-  rail_bolt: {
-    id: 'rail_bolt', name: '초전도 레일볼트', icon: '⚡', cd: 5.6, dmgType: 'phys', scale: { phys: 3.65, mag: 0 }, stagger: 46, range: 9.0, projColor: 0x38bdf8,
-    unlockReq: { type: 'level', value: 3 },
-    desc: '극한까지 압축된 철갑 볼트를 초음속으로 발사합니다.'
-  },
-  siege_annihilation: {
-    id: 'siege_annihilation', name: '공성 파쇄 포격', icon: '🚀', cd: 8.4, dmgType: 'phys', scale: { phys: 4.6, mag: 0 }, stagger: 54, range: 9.2, projColor: 0xfbbf24,
-    unlockReq: { type: 'floor_clear', value: 2 },
-    desc: '거대 공성 탄두를 발사해 보스의 장갑과 무력화 게이지를 산산조각 냅니다.'
-  },
+  piercing_bolt: { id: 'piercing_bolt', name: '관통 볼트', icon: '🎯', cd: 4.2, dmgType: 'phys', scale: { phys: 2.65, mag: 0 }, stagger: 36, range: 8.0, projColor: 0x7dd3fc, unlockReq: { type: 'none' }, desc: '장갑을 꿰뚫는 강력한 물리 관통 볼트를 발사합니다.' },
+  explosive_shot: { id: 'explosive_shot', name: '폭발 화살탄', icon: '💣', cd: 6.5, dmgType: 'phys', scale: { phys: 3.35, mag: 0 }, stagger: 28, range: 8.0, projColor: 0xf97316, unlockReq: { type: 'none' }, desc: '착탄 시 폭발하는 특수 물리 탄두를 발사합니다.' },
+  rail_bolt: { id: 'rail_bolt', name: '초전도 레일볼트', icon: '⚡', cd: 5.6, dmgType: 'phys', scale: { phys: 3.65, mag: 0 }, stagger: 46, range: 9.0, projColor: 0x38bdf8, unlockReq: { type: 'level', value: 3 }, desc: '극한까지 압축된 철갑 볼트를 초음속으로 발사합니다.' },
+  siege_annihilation: { id: 'siege_annihilation', name: '공성 파쇄 포격', icon: '🚀', cd: 8.4, dmgType: 'phys', scale: { phys: 4.6, mag: 0 }, stagger: 54, range: 9.2, projColor: 0xfbbf24, unlockReq: { type: 'floor_clear', value: 2 }, desc: '거대 공성 탄두를 발사해 적의 장갑과 무력화 게이지를 산산조각 냅니다.' },
 
-  // === 6. 홍련의 지팡이 ===
-  fireball_burst: {
-    id: 'fireball_burst', name: '파이어볼 폭발', icon: '🔥', cd: 4.0, dmgType: 'mag', scale: { phys: 0, mag: 2.95 }, stagger: 32, range: 8.5, projColor: 0xef4444,
-    unlockReq: { type: 'none' },
-    desc: '거대한 화염구를 날려 강력한 마법 폭발 피해를 입힙니다.'
-  },
-  meteor_strike: {
-    id: 'meteor_strike', name: '메테오 스트라이크', icon: '☄️', cd: 6.8, dmgType: 'mag', scale: { phys: 0, mag: 3.95 }, stagger: 42, range: 9.0, projColor: 0xfbbf24,
-    unlockReq: { type: 'none' },
-    desc: '운석을 소환해 전장을 초토화하는 최상위 마법 공격입니다.'
-  },
-  inferno_nova: {
-    id: 'inferno_nova', name: '인페르노 노바', icon: '💥', cd: 5.8, dmgType: 'mag', scale: { phys: 0, mag: 3.55 }, stagger: 38, range: 8.5, projColor: 0xf97316,
-    unlockReq: { type: 'level', value: 3 },
-    desc: '초고열 화염 파동을 터뜨려 보스에게 막대한 마법 화상을 입힙니다.'
-  },
-  solar_cataclysm: {
-    id: 'solar_cataclysm', name: '태양 붕괴 (대마법)', icon: '☀️', cd: 9.0, dmgType: 'mag', scale: { phys: 0, mag: 5.15 }, stagger: 50, range: 9.5, projColor: 0xfef08a,
-    unlockReq: { type: 'floor_clear', value: 2 },
-    desc: '고대 태양 마력을 응축해 폭발시키는 화염 마법사의 궁극 대마법입니다.'
-  },
+  fireball_burst: { id: 'fireball_burst', name: '파이어볼 폭발', icon: '🔥', cd: 4.0, dmgType: 'mag', scale: { phys: 0, mag: 2.95 }, stagger: 32, range: 8.5, projColor: 0xef4444, unlockReq: { type: 'none' }, desc: '거대한 화염구를 날려 강력한 마법 폭발 피해를 입힙니다.' },
+  meteor_strike: { id: 'meteor_strike', name: '메테오 스트라이크', icon: '☄️', cd: 6.8, dmgType: 'mag', scale: { phys: 0, mag: 3.95 }, stagger: 42, range: 9.0, projColor: 0xfbbf24, unlockReq: { type: 'none' }, desc: '운석을 소환해 전장을 초토화하는 최상위 마법 공격입니다.' },
+  inferno_nova: { id: 'inferno_nova', name: '인페르노 노바', icon: '💥', cd: 5.8, dmgType: 'mag', scale: { phys: 0, mag: 3.55 }, stagger: 38, range: 8.5, projColor: 0xf97316, unlockReq: { type: 'level', value: 3 }, desc: '초고열 화염 파동을 터뜨려 적에게 막대한 마법 피해를 입힙니다.' },
+  solar_cataclysm: { id: 'solar_cataclysm', name: '태양 붕괴 (대마법)', icon: '☀️', cd: 9.0, dmgType: 'mag', scale: { phys: 0, mag: 5.15 }, stagger: 50, range: 9.5, projColor: 0xfef08a, unlockReq: { type: 'floor_clear', value: 2 }, desc: '고대 태양 마력을 응축해 폭발시키는 화염 마법사의 궁극 대마법입니다.' },
 
-  // === 7. 성스러운 마법서 ===
-  holy_heal: {
-    id: 'holy_heal', name: '성스러운 치유', icon: '💚', cd: 5.5, dmgType: 'mag', scale: { phys: 0, mag: 1.45 }, stagger: 12, range: 7.5, healParty: 0.32, projColor: 0x4ade80,
-    unlockReq: { type: 'none' },
-    desc: '빛의 마법으로 적을 타격하며 파티 전체 HP를 회복합니다.'
-  },
-  arcane_barrier: {
-    id: 'arcane_barrier', name: '아케인 보호막', icon: '💠', cd: 7.5, dmgType: 'mag', scale: { phys: 0, mag: 1.55 }, stagger: 15, range: 7.5, shieldParty: 0.38, projColor: 0x38bdf8,
-    unlockReq: { type: 'none' },
-    desc: '마법 피해를 가하고 파티 전원에게 두터운 보호막을 씌웁니다.'
-  },
-  radiant_judgment: {
-    id: 'radiant_judgment', name: '성광의 심판', icon: '✨', cd: 5.2, dmgType: 'mag', scale: { phys: 0, mag: 2.75 }, stagger: 36, range: 8.0, healParty: 0.16, projColor: 0xfde047,
-    unlockReq: { type: 'level', value: 3 },
-    desc: '성스러운 빛줄기로 강력한 마법 피해와 함께 아군 체력을 회복합니다.'
-  },
-  divine_miracle: {
-    id: 'divine_miracle', name: '신의 기적 (대성역)', icon: '🕊️', cd: 9.5, dmgType: 'mag', scale: { phys: 0, mag: 2.2 }, stagger: 25, range: 8.5, healParty: 0.42, shieldParty: 0.42, projColor: 0x7dd3fc,
-    unlockReq: { type: 'boss_kills', value: 3 },
-    desc: '파티 전원의 체력을 대량 회복하고 강력한 보호막을 동시에 전개합니다.'
-  },
+  holy_heal: { id: 'holy_heal', name: '성스러운 치유', icon: '💚', cd: 5.5, dmgType: 'mag', scale: { phys: 0, mag: 1.45 }, stagger: 12, range: 7.5, healParty: 0.32, projColor: 0x4ade80, unlockReq: { type: 'none' }, desc: '빛의 마법으로 적을 타격하며 파티 전체 HP를 회복합니다.' },
+  arcane_barrier: { id: 'arcane_barrier', name: '아케인 보호막', icon: '💠', cd: 7.5, dmgType: 'mag', scale: { phys: 0, mag: 1.55 }, stagger: 15, range: 7.5, shieldParty: 0.38, projColor: 0x38bdf8, unlockReq: { type: 'none' }, desc: '마법 피해를 가하고 파티 전원에게 두터운 보호막을 씌웁니다.' },
+  radiant_judgment: { id: 'radiant_judgment', name: '성광의 심판', icon: '✨', cd: 5.2, dmgType: 'mag', scale: { phys: 0, mag: 2.75 }, stagger: 36, range: 8.0, healParty: 0.16, projColor: 0xfde047, unlockReq: { type: 'level', value: 3 }, desc: '성스러운 빛줄기로 강력한 마법 피해와 함께 아군 체력을 회복합니다.' },
+  divine_miracle: { id: 'divine_miracle', name: '신의 기적 (대성역)', icon: '🕊️', cd: 9.5, dmgType: 'mag', scale: { phys: 0, mag: 2.2 }, stagger: 25, range: 8.5, healParty: 0.42, shieldParty: 0.42, projColor: 0x7dd3fc, unlockReq: { type: 'boss_kills', value: 3 }, desc: '파티 전원의 체력을 대량 회복하고 강력한 보호막을 동시에 전개합니다.' },
 
-  // === 8. 그림자 쌍단검 ===
-  shadow_step: {
-    id: 'shadow_step', name: '그림자 습격', icon: '👤', cd: 4.0, dmgType: 'phys', scale: { phys: 2.55, mag: 0 }, stagger: 25, range: 6.5, blinkToBoss: true,
-    unlockReq: { type: 'none' },
-    desc: '보스의 등 뒤로 순간이동해 치명적인 물리 급습을 가합니다.'
-  },
-  vital_flurry: {
-    id: 'vital_flurry', name: '급소 난무', icon: '💀', cd: 6.0, dmgType: 'phys', scale: { phys: 3.45, mag: 0 }, stagger: 22, range: 3.2,
-    unlockReq: { type: 'none' },
-    desc: '단검으로 급소를 연속 난타해 폭딜 물리 피해를 넣습니다.'
-  },
-  phantom_slash: {
-    id: 'phantom_slash', name: '환영 절단', icon: '🌙', cd: 4.8, dmgType: 'phys', scale: { phys: 3.15, mag: 0 }, stagger: 32, range: 4.0,
-    unlockReq: { type: 'level', value: 3 },
-    desc: '분신과 함께 교차 참격을 날려 높은 물리 피해를 가합니다.'
-  },
-  nightmare_execute: {
-    id: 'nightmare_execute', name: '악몽의 암살', icon: '🩸', cd: 8.0, dmgType: 'phys', scale: { phys: 4.65, mag: 0 }, stagger: 35, range: 7.0, blinkToBoss: true,
-    unlockReq: { type: 'floor_clear', value: 2 },
-    desc: '순식간에 보스 후방으로 이동해 치명적인 극딜 암살기를 꽂아 넣습니다.'
-  },
+  shadow_step: { id: 'shadow_step', name: '그림자 습격', icon: '👤', cd: 4.0, dmgType: 'phys', scale: { phys: 2.55, mag: 0 }, stagger: 25, range: 6.5, blinkToBoss: true, unlockReq: { type: 'none' }, desc: '적의 등 뒤로 순간이동해 치명적인 물리 급습을 가합니다.' },
+  vital_flurry: { id: 'vital_flurry', name: '급소 난무', icon: '💀', cd: 6.0, dmgType: 'phys', scale: { phys: 3.45, mag: 0 }, stagger: 22, range: 3.2, unlockReq: { type: 'none' }, desc: '단검으로 급소를 연속 난타해 폭딜 물리 피해를 넣습니다.' },
+  phantom_slash: { id: 'phantom_slash', name: '환영 절단', icon: '🌙', cd: 4.8, dmgType: 'phys', scale: { phys: 3.15, mag: 0 }, stagger: 32, range: 4.0, unlockReq: { type: 'level', value: 3 }, desc: '분신과 함께 교차 참격을 날려 높은 물리 피해를 가합니다.' },
+  nightmare_execute: { id: 'nightmare_execute', name: '악몽의 암살', icon: '🩸', cd: 8.0, dmgType: 'phys', scale: { phys: 4.65, mag: 0 }, stagger: 35, range: 7.0, blinkToBoss: true, unlockReq: { type: 'floor_clear', value: 2 }, desc: '순식간에 적 후방으로 이동해 치명적인 극딜 암살기를 꽂아 넣습니다.' },
 
-  // === 9. 암살 비수 ===
-  venom_kunai: {
-    id: 'venom_kunai', name: '독침 3연투', icon: '💜', cd: 3.8, dmgType: 'phys', scale: { phys: 2.45, mag: 0 }, stagger: 24, range: 6.8, projColor: 0xa855f7,
-    unlockReq: { type: 'none' },
-    desc: '독이 발린 비수 3자루를 빠르게 투척해 물리 피해를 줍니다.'
-  },
-  smoke_ambush: {
-    id: 'smoke_ambush', name: '연막 급습', icon: '🌪️', cd: 5.8, dmgType: 'phys', scale: { phys: 3.15, mag: 0 }, stagger: 26, range: 6.8, projColor: 0xe879f9,
-    unlockReq: { type: 'none' },
-    desc: '연막 속에서 비수 세례를 퍼부어 높은 물리 피해를 가합니다.'
-  },
-  crimson_shuriken: {
-    id: 'crimson_shuriken', name: '혈월 대수리검', icon: '✴️', cd: 5.2, dmgType: 'phys', scale: { phys: 3.45, mag: 0 }, stagger: 36, range: 7.5, projColor: 0xf43f5e,
-    unlockReq: { type: 'level', value: 3 },
-    desc: '거대 회전 수리검을 투척해 보스를 관통하며 큰 무력화를 줍니다.'
-  },
-  thousand_blades: {
-    id: 'thousand_blades', name: '천본 맹독 비수', icon: '🌌', cd: 8.2, dmgType: 'phys', scale: { phys: 4.55, mag: 0 }, stagger: 40, range: 7.8, projColor: 0xc084fc,
-    unlockReq: { type: 'boss_kills', value: 3 },
-    desc: '수십 개의 맹독 비수를 전방에 난사하는 암살 비수 최상위 비기입니다.'
-  }
+  venom_kunai: { id: 'venom_kunai', name: '독침 3연투', icon: '💜', cd: 3.8, dmgType: 'phys', scale: { phys: 2.45, mag: 0 }, stagger: 24, range: 6.8, projColor: 0xa855f7, unlockReq: { type: 'none' }, desc: '독이 발린 비수 3자루를 빠르게 투척해 물리 피해를 줍니다.' },
+  smoke_ambush: { id: 'smoke_ambush', name: '연막 급습', icon: '🌪️', cd: 5.8, dmgType: 'phys', scale: { phys: 3.15, mag: 0 }, stagger: 26, range: 6.8, projColor: 0xe879f9, unlockReq: { type: 'none' }, desc: '연막 속에서 비수 세례를 퍼부어 높은 물리 피해를 가합니다.' },
+  crimson_shuriken: { id: 'crimson_shuriken', name: '혈월 대수리검', icon: '✴️', cd: 5.2, dmgType: 'phys', scale: { phys: 3.45, mag: 0 }, stagger: 36, range: 7.5, projColor: 0xf43f5e, unlockReq: { type: 'level', value: 3 }, desc: '거대 회전 수리검을 투척해 적을 관통하며 큰 무력화를 줍니다.' },
+  thousand_blades: { id: 'thousand_blades', name: '천본 맹독 비수', icon: '🌌', cd: 8.2, dmgType: 'phys', scale: { phys: 4.55, mag: 0 }, stagger: 40, range: 7.8, projColor: 0xc084fc, unlockReq: { type: 'boss_kills', value: 3 }, desc: '수십 개의 맹독 비수를 전방에 난사하는 암살 비수 최상위 비기입니다.' }
 };
 
-// --- 5. Weapon Types (4 Skills per Weapon) ---
+// --- 5. Weapon Types ---
 export const WEAPON_TYPES = {
   sword_shield: { id: 'sword_shield', name: '한손검 & 방패', shortName: '검&방패', archetype: 'warrior', dmgType: 'phys', scale: { phys: 1, mag: 0 }, atkIcon: '🛡️', basePatk: 44, baseMatk: 10, atkCd: 0.36, range: 2.8, isRanged: false, dodgeCd: 2.3, defBonus: 16, critBonus: 0.02, mainStats: ['str', 'vit'], skillPool: ['shield_bash', 'guardian_sanctuary', 'holy_smite', 'aegis_fortress'] },
   dual_blade:   { id: 'dual_blade',   name: '이도류 (쌍검)', shortName: '이도류',  archetype: 'warrior', dmgType: 'phys', scale: { phys: 1, mag: 0 }, atkIcon: '⚔️', basePatk: 52, baseMatk: 10, atkCd: 0.25, range: 2.7, isRanged: false, dodgeCd: 1.8, defBonus: 4,  critBonus: 0.08, mainStats: ['str', 'dex'], skillPool: ['double_cleave', 'starburst_stream', 'crimson_cyclone', 'eclipse_combo'] },
@@ -388,45 +250,78 @@ export const GEAR_SETS = {
   f5_aincrad: { id: 'f5_aincrad', floor: 5, name: '아인크라드 성유물', tag: '5F · 하이브리드 올스탯', statBias: ['str', 'wil', 'res'], bonuses: [ { req: 2, desc: '모든 능력치 +12', stats: { str: 12, vit: 12, agi: 12, dex: 12, res: 12, wil: 12 } }, { req: 4, desc: '물공 +22%, 마공 +22%', patkPct: 0.22, matkPct: 0.22 }, { req: 6, desc: '쿨감 +15%, 공속 +18%, 치명타 +18%', cdrPct: 0.15, aspdPct: 0.18, critFlat: 0.18 } ] }
 };
 
-// --- 7. 1F~5F Floors ---
+// --- 7. 1F~5F Field Dungeons (*-1 per floor, expandable to *-2, *-3) ---
+export const DUNGEONS = {
+  '1-1': {
+    id: '1-1', floor: 1, stage: 1, name: '1-1 톨바나 초원 외곽',
+    mobName: '루인 코볼트 병사', midBossName: '코볼트 정찰대장',
+    mobHp: 210, mobAtk: 28, midBossHp: 920, midBossAtk: 46,
+    mobExp: 14, mobCol: 22, clearExp: 75, clearCol: 140, clearStone: 2,
+    waves: [4, 5, 'midboss'] // Wave 1: 4 mobs, Wave 2: 5 mobs, Wave 3: Mid-Boss + 2 escorts
+  },
+  '2-1': {
+    id: '2-1', floor: 2, stage: 1, name: '2-1 울부스 광산 갱도',
+    mobName: '황소머리 광부', midBossName: '강철 뿔 타우로스 중위',
+    mobHp: 380, mobAtk: 42, midBossHp: 1600, midBossAtk: 70,
+    mobExp: 28, mobCol: 36, clearExp: 150, clearCol: 240, clearStone: 3,
+    waves: [4, 5, 'midboss']
+  },
+  '3-1': {
+    id: '3-1', floor: 3, stage: 1, name: '3-1 다크 엘프 독안개 숲길',
+    mobName: '맹독 숲 식인식물', midBossName: '부패한 숲의 감시자',
+    mobHp: 580, mobAtk: 58, midBossHp: 2450, midBossAtk: 95,
+    mobExp: 48, mobCol: 54, clearExp: 270, clearCol: 360, clearStone: 4,
+    waves: [4, 5, 'midboss']
+  },
+  '4-1': {
+    id: '4-1', floor: 4, stage: 1, name: '4-1 로벨리아 화염 회랑',
+    mobName: '불꽃 성채 기사', midBossName: '홍련의 화염 지휘관',
+    mobHp: 850, mobAtk: 78, midBossHp: 3500, midBossAtk: 128,
+    mobExp: 75, mobCol: 78, clearExp: 420, clearCol: 520, clearStone: 5,
+    waves: [4, 5, 'midboss']
+  },
+  '5-1': {
+    id: '5-1', floor: 5, stage: 1, name: '5-1 카를루인 빙결 통로',
+    mobName: '얼음 결정 수호병', midBossName: '빙결 기사단 부단장',
+    mobHp: 1220, mobAtk: 105, midBossHp: 4950, midBossAtk: 165,
+    mobExp: 115, mobCol: 115, clearExp: 680, clearCol: 820, clearStone: 7,
+    waves: [4, 5, 'midboss']
+  }
+};
+
+// --- 8. 1F~5F Floors (Each Floor requires clearing X-1 Dungeon to unlock X Floor Boss) ---
 export const FLOORS = [
-  { floor: 1, name: '일팡 더 코볼트 로드', theme: '1층 톨바나 유적', portrait: './assets/boss1.svg', floorColor: 0x1e293b, gridColor: 0x38bdf8, maxHp: 1700, atk: 60, dropSets: ['f1_kobold', 'f1_midnight', 'f1_tolbana'], minLv: 1, maxLv: 5, rewardExp: 115, gimmick: '드랍 장비: Lv.1~5 | 코볼트·미드나잇 코트·톨바나 세트', mechanicType: 'cone_dash', rewardCol: 280, rewardStone: 3 },
-  { floor: 2, name: '아스테리우스 더 타우로스 킹', theme: '2층 울부스 용암 광산', portrait: './assets/boss2.svg', floorColor: 0x292524, gridColor: 0xf59e0b, maxHp: 2800, atk: 90, dropSets: ['f2_taurus', 'f2_urbus'], minLv: 6, maxLv: 10, rewardExp: 260, gimmick: '드랍 장비: Lv.6~10 | 광폭화 무력화 차단 · 타우로스·울부스 세트', mechanicType: 'stagger_check', rewardCol: 450, rewardStone: 4 },
-  { floor: 3, name: '네리우스 이블 트렌트 히드라', theme: '3층 다크 엘프의 독안개 숲', portrait: './assets/boss3.svg', floorColor: 0x052e16, gridColor: 0xa855f7, maxHp: 4100, atk: 120, dropSets: ['f3_darkelf', 'f3_forestelf', 'f3_venom'], minLv: 11, maxLv: 15, rewardExp: 480, gimmick: '드랍 장비: Lv.11~15 | 외곽 토템 파괴 · 다크엘프·포레스트·맹독 세트', mechanicType: 'totems', rewardCol: 680, rewardStone: 5 },
-  { floor: 4, name: '위스코그 홍련의 세라프', theme: '4층 로벨리아 화염 성채', portrait: './assets/boss4.svg', floorColor: 0x450a0a, gridColor: 0xf97316, maxHp: 5700, atk: 160, dropSets: ['f4_seraph', 'f4_phoenix'], minLv: 16, maxLv: 20, rewardExp: 800, gimmick: '드랍 장비: Lv.16~20 | 주황 쉐어 장판 합류 · 세라프·불사조 세트', mechanicType: 'share_stack', rewardCol: 980, rewardStone: 6 },
-  { floor: 5, name: '푸스쿨루스 빙결 군주', theme: '5층 카를루인 얼음 왕좌', portrait: './assets/boss5.svg', floorColor: 0x0c4a6e, gridColor: 0x7dd3fc, maxHp: 8000, atk: 205, dropSets: ['f5_frost', 'f5_blackswordsman', 'f5_aincrad'], minLv: 21, maxLv: 25, rewardExp: 1350, gimmick: '드랍 장비: Lv.21~25 | HP 50% 2페이즈 · 빙결군주·흑검사·성유물 세트', mechanicType: 'emperor_phase2', rewardCol: 1600, rewardStone: 10 },
-  { floor: 6, name: '6층~10층 (다음 5층 확장 업데이트 예정)', theme: '상층부 개방 준비중', portrait: './assets/boss5.svg', floorColor: 0x1e1b4b, gridColor: 0x818cf8, maxHp: 99999, atk: 999, lockedFuture: true, dropSets: [], minLv: 26, maxLv: 30, rewardExp: 0, gimmick: '5층 단위 정기 업데이트로 6~10층 보스(Lv.26~50) 및 유물 등급 아이템이 추가됩니다.' }
+  { floor: 1, dungeonId: '1-1', name: '일팡 더 코볼트 로드', theme: '1층 톨바나 유적', portrait: './assets/boss1.svg', floorColor: 0x1e293b, gridColor: 0x38bdf8, maxHp: 1700, atk: 60, dropSets: ['f1_kobold', 'f1_midnight', 'f1_tolbana'], minLv: 1, maxLv: 5, rewardExp: 115, gimmick: '드랍 Lv.1~5 | 1-1 던전 클리어 후 1층 보스 개방', mechanicType: 'cone_dash', rewardCol: 280, rewardStone: 3 },
+  { floor: 2, dungeonId: '2-1', name: '아스테리우스 더 타우로스 킹', theme: '2층 울부스 용암 광산', portrait: './assets/boss2.svg', floorColor: 0x292524, gridColor: 0xf59e0b, maxHp: 2800, atk: 90, dropSets: ['f2_taurus', 'f2_urbus'], minLv: 6, maxLv: 10, rewardExp: 260, gimmick: '드랍 Lv.6~10 | 2-1 던전 클리어 후 2층 보스 개방', mechanicType: 'stagger_check', rewardCol: 450, rewardStone: 4 },
+  { floor: 3, dungeonId: '3-1', name: '네리우스 이블 트렌트 히드라', theme: '3층 다크 엘프의 독안개 숲', portrait: './assets/boss3.svg', floorColor: 0x052e16, gridColor: 0xa855f7, maxHp: 4100, atk: 120, dropSets: ['f3_darkelf', 'f3_forestelf', 'f3_venom'], minLv: 11, maxLv: 15, rewardExp: 480, gimmick: '드랍 Lv.11~15 | 3-1 던전 클리어 후 3층 보스 개방', mechanicType: 'totems', rewardCol: 680, rewardStone: 5 },
+  { floor: 4, dungeonId: '4-1', name: '위스코그 홍련의 세라프', theme: '4층 로벨리아 화염 성채', portrait: './assets/boss4.svg', floorColor: 0x450a0a, gridColor: 0xf97316, maxHp: 5700, atk: 160, dropSets: ['f4_seraph', 'f4_phoenix'], minLv: 16, maxLv: 20, rewardExp: 800, gimmick: '드랍 Lv.16~20 | 4-1 던전 클리어 후 4층 보스 개방', mechanicType: 'share_stack', rewardCol: 980, rewardStone: 6 },
+  { floor: 5, dungeonId: '5-1', name: '푸스쿨루스 빙결 군주', theme: '5층 카를루인 얼음 왕좌', portrait: './assets/boss5.svg', floorColor: 0x0c4a6e, gridColor: 0x7dd3fc, maxHp: 8000, atk: 205, dropSets: ['f5_frost', 'f5_blackswordsman', 'f5_aincrad'], minLv: 21, maxLv: 25, rewardExp: 1350, gimmick: '드랍 Lv.21~25 | 5-1 던전 클리어 후 5층 보스 개방', mechanicType: 'emperor_phase2', rewardCol: 1600, rewardStone: 10 },
+  { floor: 6, dungeonId: null, name: '6층~10층 (다음 5층 확장 업데이트 예정)', theme: '상층부 개방 준비중', portrait: './assets/boss5.svg', floorColor: 0x1e1b4b, gridColor: 0x818cf8, maxHp: 99999, atk: 999, lockedFuture: true, dropSets: [], minLv: 26, maxLv: 30, rewardExp: 0, gimmick: '5층 단위 정기 업데이트로 6~10층 던전·보스 및 유물 등급이 추가됩니다.' }
 ];
 
-// --- 8. Patch Notes ---
+// --- 9. Patch Notes ---
 export const PATCH_NOTES = [
   {
-    version: 'v0.5.0-step6 (현재 버전)',
+    version: 'v0.6.0 (현재 버전)',
     date: '2026-12-01',
     items: [
-      '[스킬 포인트 & 스킬 레벨업] 캐릭터 레벨업 시 스킬 포인트(SP) +1 지급! 스킬당 최대 Lv.10까지 강화 시 계수 +10%·무력화 +2·힐/보호막 +2%p·기본 쿨타임 -0.1s 강화 (스킬 초기화 지원)',
-      '[레벨 & 조건부 스킬 해금] 무기 9종 전체에 각 2종씩 신규 스킬(총 18종 추가, 무기당 4스킬) 도입 — Lv.3 달성 해금 스킬 + 2층 보스 토벌/보스 누적 3회 처치 조건 해금 궁극기 추가'
+      '[층별 던전 시스템] 1~5층 각 층마다 *-1 던전(1-1 ~ 5-1) 추가 — 3웨이브(잡몹 2웨이브 + 중간보스) 클리어 시 해당 층 보스 출격 버튼 해금!',
+      '[잡몹 & 중간보스 차등 드랍] 잡몹은 마리당 18% 확률로 최대 영웅 등급까지, 중간보스는 확정 1개(+35% 추가) 최대 전설 등급까지 드랍',
+      '[다중 적 전투] 근접/스킬 범위 타격(스플래시) 및 잡몹·중간보스 전용 3D 모델링 추가'
     ]
   },
   {
-    version: 'v0.5.0-step5',
+    version: 'v0.5.0-step6',
     date: '2026-12-01',
     items: [
-      '[독립 스킬창 추가] 거점 하단에 [⚡ 스킬] 버튼 신설 — 캐릭터 직업 전용 무기별 스킬 탭 및 모바일 HUD 개선'
+      '[스킬 레벨업 & 해금] 레벨업당 스킬 포인트 +1 SP, Lv.1~10 스킬 강화 및 무기당 4스킬(레벨/특수조건 해금) 구현'
     ]
   },
   {
-    version: 'v0.5.0-step4',
+    version: 'v0.5.0-step1~5',
     date: '2026-12-01',
     items: [
-      '[레벨 & 경험치] 1레벨당 특성 포인트 3pt 지급, 층별 5레벨 구간 장비 드랍 및 장착 레벨 제한, 반지 슬롯 정비'
-    ]
-  },
-  {
-    version: 'v0.5.0-step1~3',
-    date: '2026-12-01',
-    items: [
-      '[캐릭터 생성 & 그리드 인벤토리] 3슬롯 캐릭터 생성, 5열 정사각형 아이콘 그리드, 투구(머리) 추가, 창고·선택분해·장비비교 팝업'
+      '[캐릭터 생성·인벤토리·스킬창] 3슬롯 캐릭터 생성, 5열 아이콘 그리드 인벤토리, 1Lv=3특성/장비 Lv제한, 직업별 독립 스킬창 완성'
     ]
   }
 ];
