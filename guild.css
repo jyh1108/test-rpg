@@ -1,0 +1,589 @@
+/* === V14 GUILD SYSTEM UI & FLOATING BUTTON === */
+.guild-float-btn {
+  pointer-events: auto;
+  position: fixed;
+  right: 12px;
+  bottom: 216px;
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #4f46e5, #312e81);
+  border: 2px solid #a5b4fc;
+  color: #eef2ff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  z-index: 14;
+  box-shadow: 0 0 18px rgba(99, 102, 241, 0.5), 0 6px 16px rgba(0, 0, 0, 0.72);
+  transition: transform 0.12s ease;
+}
+
+.guild-float-btn:active {
+  transform: scale(0.93);
+}
+
+.guild-float-btn.hidden {
+  display: none;
+}
+
+.guild-float-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.guild-float-label {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+}
+
+.guild-alert-badge {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  background: #ef4444;
+  border: 1.5px solid #fef08a;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+}
+
+.guild-alert-badge.hidden {
+  display: none;
+}
+
+/* Guild Modal Shell */
+.guild-modal-shell {
+  width: min(97vw, 570px);
+  max-height: 90vh;
+  background: linear-gradient(180deg, #1b1738 0%, #100c22 100%);
+  border: 2px solid #818cf8;
+  border-radius: 13px;
+  padding: 12px;
+  box-shadow: 0 0 34px rgba(99, 102, 241, 0.35), 0 18px 44px rgba(0, 0, 0, 0.88);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  overflow: hidden;
+  position: relative;
+}
+
+.gd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(129, 140, 248, 0.35);
+  flex-shrink: 0;
+}
+
+.gd-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #e0e7ff;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gd-curr-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.gd-curr-pill {
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #6366f1;
+  border-radius: 12px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.gd-curr-pill strong {
+  color: #fde047;
+}
+
+/* Guild Tabs */
+.gd-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.gd-tabs.two-col {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.gd-tab-btn {
+  background: #1a1533;
+  border: 1.5px solid #433878;
+  border-radius: 8px;
+  padding: 6px 2px;
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+  white-space: nowrap;
+}
+
+.gd-tab-btn span:first-child {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.gd-tab-btn.active {
+  background: linear-gradient(180deg, #4f46e5, #312e81);
+  border-color: #c7d2fe;
+  color: #fff;
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.42);
+}
+
+.gd-tab-dot {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 6px #ef4444;
+}
+
+/* Scrollable Guild Body */
+.gd-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  flex: 1;
+  min-height: 0;
+  padding-right: 2px;
+}
+
+/* Search & Create Guild */
+.gd-search-row {
+  display: flex;
+  gap: 6px;
+}
+
+.gd-input {
+  flex: 1;
+  min-width: 0;
+  background: #0f172a;
+  border: 1.5px solid #475569;
+  border-radius: 8px;
+  color: #f8fafc;
+  padding: 8px 10px;
+  font-size: 12px;
+  outline: none;
+}
+
+.gd-input:focus {
+  border-color: #818cf8;
+}
+
+.gd-emblem-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.gd-emblem-opt {
+  background: #171230;
+  border: 1.5px solid #433878;
+  border-radius: 8px;
+  padding: 9px 4px;
+  font-size: 22px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.gd-emblem-opt.active {
+  background: rgba(79, 70, 229, 0.35);
+  border-color: #fde047;
+  box-shadow: 0 0 10px rgba(253, 224, 71, 0.35);
+}
+
+/* Cards & Banner */
+.gd-banner {
+  background:
+    radial-gradient(circle at 85% 20%, rgba(99, 102, 241, 0.28), transparent 55%),
+    linear-gradient(145deg, #241d4d, #130f2b);
+  border: 1.5px solid #6366f1;
+  border-radius: 10px;
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gd-banner-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gd-emblem-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 11px;
+  background: radial-gradient(circle, #3730a3, #1e1b4b);
+  border: 2px solid #a5b4fc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  flex-shrink: 0;
+}
+
+.gd-banner-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.gd-banner-meta h4 {
+  font-size: 14.5px;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.gd-lv-badge {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #111827;
+}
+
+.gd-banner-sub {
+  font-size: 10.8px;
+  color: #c7d2fe;
+  margin-top: 3px;
+}
+
+.gd-exp-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.gd-exp-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #cbd5e1;
+  font-weight: 800;
+}
+
+.gd-exp-track {
+  height: 7px;
+  background: #0f172a;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.gd-exp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6366f1, #38bdf8);
+  transition: width 0.25s ease;
+}
+
+.gd-notice-box {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 11px;
+  color: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gd-buff-strip {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 11px;
+  color: #a7f3d0;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* Check-in Card */
+.gd-card {
+  background: #171230;
+  border: 1.5px solid #3f356e;
+  border-radius: 9px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.gd-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gd-card h5 {
+  font-size: 12.5px;
+  color: #f8fafc;
+}
+
+.gd-card p {
+  font-size: 10.8px;
+  color: #94a3b8;
+  line-height: 1.38;
+}
+
+.gd-att-tiers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.gd-att-tier {
+  background: #0f172a;
+  border: 1.5px solid #334155;
+  border-radius: 7px;
+  padding: 7px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.gd-att-tier.ready {
+  border-color: #fbbf24;
+  background: rgba(180, 83, 9, 0.25);
+  cursor: pointer;
+}
+
+.gd-att-tier.claimed {
+  border-color: #10b981;
+  opacity: 0.6;
+}
+
+.gd-att-tier strong {
+  color: #fde68a;
+  font-size: 10.5px;
+}
+
+/* Member Roster & Rank Badges */
+.gd-member-card {
+  background: #171230;
+  border: 1.5px solid #3f356e;
+  border-radius: 9px;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gd-member-card.me {
+  border-color: #38bdf8;
+  background: rgba(2, 132, 199, 0.16);
+}
+
+.gd-member-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.gd-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.gd-rank-master { background: rgba(245, 158, 11, 0.28); border: 1px solid #fbbf24; color: #fef08a; }
+.gd-rank-vice   { background: rgba(168, 85, 247, 0.28); border: 1px solid #c084fc; color: #f3e8ff; }
+.gd-rank-honor  { background: rgba(56, 189, 248, 0.24); border: 1px solid #38bdf8; color: #bae6fd; }
+.gd-rank-member { background: rgba(100, 116, 139, 0.28); border: 1px solid #94a3b8; color: #e2e8f0; }
+
+.gd-member-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(100, 116, 139, 0.35);
+}
+
+.gd-rank-select {
+  flex: 1;
+  min-width: 105px;
+  background: #0f172a;
+  border: 1px solid #6366f1;
+  border-radius: 6px;
+  color: #f8fafc;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 4px 6px;
+}
+
+/* Guild Missions */
+.gd-mission-card {
+  background: #171230;
+  border: 1.5px solid #433878;
+  border-radius: 9px;
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gd-mission-card.done {
+  border-color: #fbbf24;
+  background: rgba(180, 83, 9, 0.16);
+}
+
+.gd-mission-card.claimed {
+  opacity: 0.55;
+}
+
+.gd-mission-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gd-mission-left h5 {
+  font-size: 12px;
+  color: #f8fafc;
+}
+
+.gd-mission-reward {
+  font-size: 10.3px;
+  color: #fde68a;
+  font-weight: 800;
+}
+
+/* Guild Raid Coming Soon Card */
+.gd-raid-hero {
+  background:
+    radial-gradient(circle at 50% 20%, rgba(225, 29, 72, 0.35), transparent 60%),
+    linear-gradient(160deg, #2d1229, #120b1e);
+  border: 2px solid #f43f5e;
+  border-radius: 11px;
+  padding: 16px 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.gd-raid-badge {
+  background: #e11d48;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 10px;
+  letter-spacing: 0.5px;
+}
+
+.gd-raid-emoji {
+  font-size: 46px;
+  line-height: 1;
+  filter: drop-shadow(0 0 14px rgba(244, 63, 94, 0.7));
+}
+
+.gd-raid-hero h4 {
+  font-size: 15px;
+  color: #ffe4e6;
+}
+
+.gd-raid-hero p {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.45;
+  max-width: 360px;
+}
+
+.gd-btn-sm {
+  background: linear-gradient(135deg, #4f46e5, #3730a3);
+  border: 1px solid #a5b4fc;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 5px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.gd-btn-sm.gold {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  border-color: #fef08a;
+  color: #111827;
+}
+
+.gd-btn-sm.danger {
+  background: linear-gradient(135deg, #dc2626, #991b1b);
+  border-color: #fca5a5;
+  color: #fff;
+}
+
+.gd-btn-sm:disabled {
+  background: #334155;
+  border-color: #475569;
+  color: #94a3b8;
+  cursor: not-allowed;
+}

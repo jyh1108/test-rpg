@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="./shop.css" />
   <link rel="stylesheet" href="./elements.css" />
   <link rel="stylesheet" href="./cloud.css" />
+  <link rel="stylesheet" href="./guild.css" />
   <script type="importmap">
     {
       "imports": {
@@ -74,6 +75,7 @@
           <span id="hud-mp-text" class="mp-text">MP 120 / 120</span>
         </div>
         <div class="atk-mini-line">
+          <span class="hud-cp-pill">전투력 <strong id="hud-cp">0</strong></span>
           <span>물공 <strong id="hud-patk">50</strong></span>
           <span>마공 <strong id="hud-matk">20</strong></span>
           <span>공속 <strong id="hud-aspd">+0%</strong></span>
@@ -117,6 +119,13 @@
 
     <div id="floating-layer"></div>
     <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- Floating Town Guild Button (Right Side above Shop, Hidden in Combat) -->
+    <button id="btn-open-guild" class="guild-float-btn" title="길드">
+      <span id="guild-alert-badge" class="guild-alert-badge hidden">!</span>
+      <span class="guild-float-icon">🏰</span>
+      <span class="guild-float-label">길드</span>
+    </button>
 
     <!-- Floating Town Shop Button (Right Side, Hidden in Combat) -->
     <button id="btn-open-shop" class="shop-float-btn" title="상점">
@@ -239,6 +248,11 @@
     <!-- MODAL: Shop Window (Rendered by js/shop.js) -->
     <div id="modal-shop" class="modal hidden">
       <div id="shop-root" class="shop-modal-shell"></div>
+    </div>
+
+    <!-- MODAL: Guild Window (Rendered by js/guild.js) -->
+    <div id="modal-guild" class="modal hidden">
+      <div id="guild-root" class="guild-modal-shell"></div>
     </div>
 
     <!-- MODAL: Tower Floor Select -->
