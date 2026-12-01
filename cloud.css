@@ -1,0 +1,95 @@
+/* === V13 FIREBASE CLOUD STATUS & LIVE LEADERBOARD === */
+.cloud-status-pill {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.cloud-status-pill.online {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #34d399;
+  color: #86efac;
+}
+
+.cloud-status-pill.connecting {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
+.cloud-status-pill.offline {
+  background: rgba(100, 116, 139, 0.25);
+  border-color: #64748b;
+  color: #cbd5e1;
+}
+
+.cloud-lb-box {
+  margin-top: 10px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid #475569;
+  border-radius: 9px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cloud-lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #fde68a;
+}
+
+.cloud-lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 175px;
+  overflow-y: auto;
+}
+
+.cloud-lb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #161029;
+  border: 1px solid #352754;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.cloud-lb-row.me {
+  border-color: #38bdf8;
+  background: rgba(2, 132, 199, 0.18);
+}
+
+.cloud-lb-rank {
+  font-weight: 900;
+  color: #fbbf24;
+  min-width: 24px;
+}
+
+.cloud-lb-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.cloud-lb-cp {
+  font-weight: 900;
+  color: #7dd3fc;
+  white-space: nowrap;
+}
