@@ -18,6 +18,7 @@ import {
 } from './data.js';
 import { createHeroMesh, createBossMesh, createTotemMesh } from './models.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
+import { initSkillsUI, openSkillsModal } from './skills.js';
 
 function uid(prefix = 'it') {
   return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
@@ -41,7 +42,6 @@ function rollRarity(floorNum) {
   return 'common';
 }
 
-// Item Generator: Scales dynamically by BOTH itemLevel (Floor 1F=1~5, 2F=6~10...) AND rarity
 function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, forcedSetId = null, forcedLevel = null }) {
   const floorData = FLOORS.find((f) => f.floor === floorNum) || FLOORS[0];
   const job = JOB_CLASSES[jobId] || JOB_CLASSES.warrior;
@@ -51,8 +51,6 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
   const minLv = floorData.minLv || 1;
   const maxLv = floorData.maxLv || 5;
   const itemLevel = forcedLevel !== null ? forcedLevel : (minLv + Math.floor(Math.random() * (maxLv - minLv + 1)));
-
-  // Level Scaling: Lv.1 = 1.00x, Lv.5 = 1.64x, Lv.10 = 2.44x, Lv.25 = 4.84x
   const lvScale = 1 + (itemLevel - 1) * 0.16;
 
   const slotPool = ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
@@ -156,14 +154,8 @@ function createCharacterData(name, jobId) {
   return {
     id: uid('char'),
     name: name.trim() || `${job.name}_${Math.floor(10 + Math.random() * 89)}`,
-    jobId,
-    level: 1,
-    exp: 0,
-    unlockedFloor: 1,
-    col: 600,
-    stone: 8,
-    aiSquad: true,
-    statPoints: STAT_POINTS_PER_LEVEL, // Lv.1 -> 3pt
+    jobId, level: 1, exp: 0, unlockedFloor: 1, col: 600, stone: 8, aiSquad: true,
+    statPoints: STAT_POINTS_PER_LEVEL,
     allocStats: { str: 0, vit: 0, agi: 0, dex: 0, res: 0, wil: 0 },
     equipped: {
       weapon: starterWeapon, head: null, chest: starterChest, legs: starterLegs,
@@ -190,7 +182,6 @@ function loadAccount() {
         parsed.characters.forEach((c) => {
           if (!Array.isArray(c.storage)) c.storage = [];
           if (c.equipped && c.equipped.head === undefined) c.equipped.head = null;
-          // Migrate old characters to the new Lv/EXP + 1Lv=3pt system cleanly
           if (c.exp === undefined) {
             c.level = Math.max(1, c.level || 1);
             c.exp = 0;
@@ -211,7 +202,6 @@ function loadAccount() {
 function persistAccount() { try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {} }
 function persistSave() { persistAccount(); }
 
-// Grant EXP & Process Multi-Level Ups (+3 statPoints per Lv)
 function grantExp(amount) {
   save.exp = (save.exp || 0) + amount;
   const startLv = save.level || 1;
@@ -230,7 +220,7 @@ function getEquippedWeaponSkills() {
   const eqWep = save.equipped.weapon;
   const wTypeId = eqWep ? eqWep.weaponTypeId : 'sword_shield';
   const wt = WEAPON_TYPES[wTypeId] || WEAPON_TYPES.sword_shield;
-  const saved = save.weaponSkillLoadout[wTypeId];
+  const saved = save.weaponSkillLoadout?.[wTypeId];
   const ids =
     saved && saved.length === 2 && SKILLS[saved[0]] && SKILLS[saved[1]]
       ? saved
@@ -392,6 +382,14 @@ initInventoryUI({
     renderForgeModal();
     document.getElementById('modal-forge').classList.remove('hidden');
   }
+});
+
+initSkillsUI({
+  getSave: () => save,
+  getPlayerStats,
+  persistSave,
+  showToast,
+  closeAllModals
 });
 
 // === CHARACTER SELECT & CREATION ===
@@ -1193,6 +1191,7 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.modal;
     if (target === 'modal-inventory') { openInventoryModal('bag'); return; }
+    if (target === 'modal-skills') { openSkillsModal(); return; }
     if (target === 'modal-tower') renderTowerModal();
     if (target === 'modal-forge') renderForgeModal();
     if (target === 'modal-patch') renderPatchModal();

@@ -37,7 +37,7 @@ export function getExpRequired(level) {
   return 100 + (Math.max(1, level) - 1) * 55;
 }
 
-// --- 1. 7-Tier Equipment Rarity System (초라한 ~ 유일한 ~ 유물[추후 전용 아이템 추가]) ---
+// --- 1. 7-Tier Equipment Rarity System ---
 export const RARITIES = {
   shabby:    { id: 'shabby',    name: '초라한', mult: 0.75, subStats: 0, salvageCol: 30,  salvageStone: 1, glow: 0x94a3b8 },
   common:    { id: 'common',    name: '일반',   mult: 1.00, subStats: 1, salvageCol: 55,  salvageStone: 1, glow: 0xe2e8f0 },
@@ -72,7 +72,7 @@ export const STAT_DEFS = [
   { key: 'wil', name: '의지 (WIL)', effect: '마법공격력 +1%' }
 ];
 
-// --- 3. 8 Equipment Slots (장신구 -> 반지 변경) ---
+// --- 3. 8 Equipment Slots ---
 export const EQUIP_SLOTS = [
   { id: 'weapon',    name: '무기',       icon: '⚔️', group: 'weapon' },
   { id: 'head',      name: '머리 방어구', icon: '🪖', group: 'armor' },
@@ -95,13 +95,7 @@ export const SLOT_BASE_STATS = {
 };
 
 export const SLOT_ITEM_SUFFIX = {
-  head: '투구',
-  chest: '아머',
-  legs: '그리브',
-  boots: '부츠',
-  cloak: '망토',
-  necklace: '목걸이',
-  accessory: '반지'
+  head: '투구', chest: '아머', legs: '그리브', boots: '부츠', cloak: '망토', necklace: '목걸이', accessory: '반지'
 };
 
 // --- 4. Weapon-Linked Skills Registry ---
@@ -156,7 +150,7 @@ export const GEAR_SETS = {
   f5_aincrad: { id: 'f5_aincrad', floor: 5, name: '아인크라드 성유물', tag: '5F · 하이브리드 올스탯', statBias: ['str', 'wil', 'res'], bonuses: [ { req: 2, desc: '모든 능력치 +12', stats: { str: 12, vit: 12, agi: 12, dex: 12, res: 12, wil: 12 } }, { req: 4, desc: '물공 +22%, 마공 +22%', patkPct: 0.22, matkPct: 0.22 }, { req: 6, desc: '쿨감 +15%, 공속 +18%, 치명타 +18%', cdrPct: 0.15, aspdPct: 0.18, critFlat: 0.18 } ] }
 };
 
-// --- 7. 1F~5F Floors (5-Level Equipment Drop Bands per Floor + EXP Rewards) ---
+// --- 7. 1F~5F Floors ---
 export const FLOORS = [
   { floor: 1, name: '일팡 더 코볼트 로드', theme: '1층 톨바나 유적', portrait: './assets/boss1.svg', floorColor: 0x1e293b, gridColor: 0x38bdf8, maxHp: 1700, atk: 60, dropSets: ['f1_kobold', 'f1_midnight', 'f1_tolbana'], minLv: 1, maxLv: 5, rewardExp: 115, gimmick: '드랍 장비: Lv.1~5 | 코볼트·미드나잇 코트·톨바나 세트', mechanicType: 'cone_dash', rewardCol: 280, rewardStone: 3 },
   { floor: 2, name: '아스테리우스 더 타우로스 킹', theme: '2층 울부스 용암 광산', portrait: './assets/boss2.svg', floorColor: 0x292524, gridColor: 0xf59e0b, maxHp: 2800, atk: 90, dropSets: ['f2_taurus', 'f2_urbus'], minLv: 6, maxLv: 10, rewardExp: 260, gimmick: '드랍 장비: Lv.6~10 | 광폭화 무력화 차단 · 타우로스·울부스 세트', mechanicType: 'stagger_check', rewardCol: 450, rewardStone: 4 },
@@ -169,12 +163,20 @@ export const FLOORS = [
 // --- 8. Patch Notes ---
 export const PATCH_NOTES = [
   {
-    version: 'v0.5.0-step4 (현재 버전)',
+    version: 'v0.5.0-step5 (현재 버전)',
     date: '2026-12-01',
     items: [
-      '[레벨 & 경험치 시스템] 보스 토벌로 경험치(EXP)를 획득해 레벨업하며, 1레벨당 특성 포인트 3pt 지급 (초기 Lv.1 = 3pt)',
-      '[장비 레벨 제한 & 스케일링] 층별 보스가 5레벨 구간의 장비 드랍 (1F: Lv.1~5 / 2F: Lv.6~10 / 3F: Lv.11~15 / 4F: Lv.16~20 / 5F: Lv.21~25), 레벨과 등급에 따라 능력치 차등 적용',
-      '[슬롯 정비] 기존 "장신구" 부위를 "반지"로 변경하고, 유물 전용 잠금 슬롯을 제거 (유물은 유일한 다음 등급으로 추후 전용 아이템 추가 예정)'
+      '[독립 스킬창 추가] 거점 하단에 [⚡ 스킬] 버튼 신설 — 캐릭터 생성 시 선택한 직업의 스킬만 표시',
+      '[무기별 스킬 탭] 직업 전용 무기 탭(예: 검사 → 검&방패 / 이도류 / 전투 도끼)으로 분리되어 무기별 1·2번 전투 스킬 슬롯 개별 설정 가능',
+      '[모바일 HUD 최적화] 좁은 모바일 화면에서 상단 상태창 줄바꿈과 우측 메뉴(☰) 잘림 현상 개선'
+    ]
+  },
+  {
+    version: 'v0.5.0-step4',
+    date: '2026-12-01',
+    items: [
+      '[레벨 & 경험치] 1레벨당 특성 포인트 3pt 지급, 층별 5레벨 구간(1F Lv.1~5 ~ 5F Lv.21~25) 장비 드랍 및 장착 레벨 제한 도입',
+      '[슬롯 정비] 장신구 → 반지 변경 및 유물 잠금 슬롯 제거'
     ]
   },
   {
