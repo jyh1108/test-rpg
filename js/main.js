@@ -545,6 +545,142 @@ gridHelper.position.y = 0.02;
 arenaGroup.add(gridHelper);
 
 const townWorld = createTownWorld(scene);
+let activeTownStation = null;
+const _townProjVec = new THREE.Vector3();
+const _townWorldVec = new THREE.Vector3();
+const townLabelElements = new Map();
+
+function initTownStationLabels() {
+  const layer = document.getElementById('town-labels-layer');
+  if (!layer) return;
+  layer.innerHTML = '';
+  townLabelElements.clear();
+
+  townWorld.stations.forEach((st) => {
+    const tag = document.createElement('div');
+    tag.className = 'town-npc-tag';
+    tag.dataset.stationId = st.id;
+    tag.dataset.theme = st.theme || 'shop';
+    tag.style.display = 'none';
+
+    const promptWord = st.comingSoon ? '터치해 확인' : '키를 눌러 대화';
+    tag.innerHTML = `
+      <div class="town-npc-emblem">
+        <span>${st.icon}</span>
+        <span class="town-npc-dot hidden" data-tag-dot="${st.id}">!</span>
+      </div>
+      <div class="town-npc-name">${st.label}</div>
+      <div class="town-npc-prompt"><span class="town-npc-key">E</span><span>${promptWord}</span></div>
+    `;
+
+    tag.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.mode === 'town' && !isAnyModalOpen()) {
+        interactWithTownStation(st);
+      }
+    });
+
+    layer.appendChild(tag);
+    townLabelElements.set(st.id, tag);
+  });
+}
+
+function interactWithTownStation(st) {
+  if (!st) return;
+  resetMovementInput();
+  if (st.comingSoon) {
+    if (st.id === 'arena') {
+      showToast('🚧 PvP 결투장은 현재 준비중입니다! (추후 업데이트 예정)');
+    } else if (st.id === 'market') {
+      showToast('🚧 유저 거래소는 현재 준비중입니다! (추후 업데이트 예정)');
+    } else {
+      showToast(`🚧 ${st.label} 콘텐츠는 현재 준비중입니다!`);
+    }
+    return;
+  }
+  openTownMenuAction(st.id);
+}
+
+function updateTownProximityAndLabels(modalOpen) {
+  const interactBtn = document.getElementById('btn-town-interact');
+  const layer = document.getElementById('town-labels-layer');
+
+  if (state.mode !== 'town' || modalOpen) {
+    activeTownStation = null;
+    if (interactBtn) interactBtn.classList.add('hidden');
+    if (layer) layer.style.display = 'none';
+    return;
+  }
+
+  if (layer) layer.style.display = 'block';
+  const nearest = townWorld.getNearestStation(state.player);
+  const prevId = activeTownStation ? activeTownStation.id : null;
+  activeTownStation = nearest;
+
+  // Update Bottom-Right Proximity Action Button
+  if (interactBtn) {
+    if (nearest) {
+      if (prevId !== nearest.id || interactBtn.classList.contains('hidden')) {
+        interactBtn.dataset.theme = nearest.theme || 'shop';
+        const ic = document.getElementById('ti-icon');
+        const tt = document.getElementById('ti-title');
+        const sub = document.getElementById('ti-sub');
+        if (ic) ic.textContent = nearest.icon;
+        if (tt) tt.textContent = nearest.label;
+        if (sub) sub.textContent = nearest.actionText;
+        interactBtn.classList.remove('hidden');
+      }
+    } else {
+      interactBtn.classList.add('hidden');
+    }
+  }
+
+  // Project 3D world anchor points onto 2D screen for each NPC / Building label
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const hasQuestAlert = !document.getElementById('quest-dock-badge')?.classList.contains('hidden');
+  const hasGuildAlert = !document.getElementById('guild-alert-badge')?.classList.contains('hidden');
+  const hasShopAlert = !document.getElementById('shop-fresh-badge')?.classList.contains('hidden');
+
+  townWorld.stations.forEach((st) => {
+    const tag = townLabelElements.get(st.id);
+    if (!tag) return;
+
+    _townWorldVec.set(st.labelX, st.labelY, st.labelZ);
+    _townProjVec.copy(_townWorldVec).project(camera);
+
+    const inFront = _townProjVec.z > -1 && _townProjVec.z < 1;
+    const inBounds = Math.abs(_townProjVec.x) <= 1.12 && Math.abs(_townProjVec.y) <= 1.12;
+    if (!inFront || !inBounds) {
+      tag.style.display = 'none';
+      return;
+    }
+
+    const sx = (_townProjVec.x * 0.5 + 0.5) * w;
+    const sy = (-_townProjVec.y * 0.5 + 0.5) * h;
+    const camDist = camera.position.distanceTo(_townWorldVec);
+    const isNear = Boolean(nearest && nearest.id === st.id);
+    const scale = isNear
+      ? 1.04
+      : Math.max(0.72, Math.min(1.0, 17.5 / Math.max(9.0, camDist)));
+
+    tag.style.display = 'flex';
+    tag.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
+    tag.style.opacity = isNear ? '1' : String(Math.max(0.58, Math.min(0.96, 26 / Math.max(10, camDist))).toFixed(2));
+    tag.classList.toggle('active', isNear);
+
+    const dot = tag.querySelector(`[data-tag-dot="${st.id}"]`);
+    if (dot) {
+      const showDot =
+        (st.id === 'quest' && hasQuestAlert) ||
+        (st.id === 'guild' && hasGuildAlert) ||
+        (st.id === 'shop' && hasShopAlert);
+      dot.classList.toggle('hidden', !showDot);
+    }
+  });
+}
+
+initTownStationLabels();
 
 function resetMovementInput() {
   joy.active = false;
@@ -565,7 +701,8 @@ function setTownEnvironment(isTown) {
   const uiLayer = document.getElementById('ui-layer');
   const combatCtrl = document.getElementById('combat-controls');
   const qDrawer = document.getElementById('quick-drawer');
-  const camResetBtn = document.getElementById('btn-cam-reset');
+  const labelsLayer = document.getElementById('town-labels-layer');
+  const interactBtn = document.getElementById('btn-town-interact');
   applyTownCameraFov(isTown);
 
   if (isTown) {
@@ -580,7 +717,7 @@ function setTownEnvironment(isTown) {
       combatCtrl.classList.add('town-move-only');
     }
     if (qDrawer) qDrawer.classList.remove('hidden');
-    if (camResetBtn) camResetBtn.classList.remove('hidden');
+    if (labelsLayer) labelsLayer.style.display = 'block';
   } else {
     scene.background.setHex(0x090f1d);
     scene.fog.color.setHex(0x090f1d);
@@ -589,6 +726,7 @@ function setTownEnvironment(isTown) {
     dirLight.intensity = 1.3;
     townCam.dragging = false;
     townCam.touchId = null;
+    activeTownStation = null;
     if (uiLayer) uiLayer.classList.remove('town-3d-active');
     if (combatCtrl) combatCtrl.classList.remove('town-move-only');
     if (qDrawer) {
@@ -597,7 +735,8 @@ function setTownEnvironment(isTown) {
       const arrow = document.getElementById('quick-toggle-arrow');
       if (arrow) arrow.textContent = '<';
     }
-    if (camResetBtn) camResetBtn.classList.add('hidden');
+    if (labelsLayer) labelsLayer.style.display = 'none';
+    if (interactBtn) interactBtn.classList.add('hidden');
   }
 }
 
@@ -1943,7 +2082,12 @@ window.addEventListener('keydown', (e) => {
   if (state.mode !== 'combat' && state.mode !== 'town') return;
   if (state.mode === 'town' && isAnyModalOpen()) return;
   keys[e.code] = true;
-  if (state.mode === 'combat') {
+  if (state.mode === 'town') {
+    if ((e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Space') && activeTownStation) {
+      e.preventDefault();
+      interactWithTownStation(activeTownStation);
+    }
+  } else if (state.mode === 'combat') {
     if (e.code === 'Space') triggerAttack();
     if (e.code === 'ShiftLeft') triggerDodge();
     if (e.code === 'KeyQ') triggerSkill1();
@@ -2091,11 +2235,12 @@ function endCamTouch(e) {
 gameCanvas.addEventListener('touchend', endCamTouch);
 gameCanvas.addEventListener('touchcancel', endCamTouch);
 
-const camResetBtnEl = document.getElementById('btn-cam-reset');
-if (camResetBtnEl) {
-  camResetBtnEl.addEventListener('click', () => {
-    resetTownCamera();
-    showToast('🎥 카메라 시야를 정면으로 맞췄습니다.');
+const townInteractBtnEl = document.getElementById('btn-town-interact');
+if (townInteractBtnEl) {
+  townInteractBtnEl.addEventListener('click', () => {
+    if (activeTownStation && state.mode === 'town' && !isAnyModalOpen()) {
+      interactWithTownStation(activeTownStation);
+    }
   });
 }
 
@@ -2466,8 +2611,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v153Note = {
+    version: 'v1.5.3 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[3D 마을 광장 2단계 — NPC 이름표 & 근접 상호작용] 대장장이·상점·층 공략 게이트·길드 관리인·퀘스트 게시판·결투장/거래소(준비중) 머리 위에 3D 좌표 연동 아이콘 이름표와 알림 점 표시',
+      '[근접 대화 팝업 & 우측 하단 상호작용 버튼] 건물·NPC 바닥 링 근처로 걸어가면 이름표 아래 [E 키를 눌러 대화] 팝업과 우측 하단 전용 상호작용 버튼이 활성화되어 터치 또는 E/F/Space 키로 즉시 입장',
+      '[HUD 정리] 우측 상단 [🎥 정면] 버튼을 제거해 3D 광장 화면을 한층 깔끔하게 개선'
+    ]
+  };
   const v152Note = {
-    version: 'v1.5.2 (현재 버전)',
+    version: 'v1.5.2',
     date: '2026-12-02',
     items: [
       '[광각 시야 & 360° 자유 회전 카메라] 대기실 시야각(FOV 66°~74°)과 카메라 거리를 대폭 확장하고, 화면 드래그(모바일 멀티터치·PC 마우스) 및 핀치/휠 줌·카메라 기준 이동·[🎥 정면] 초기화 버튼 구현',
@@ -2599,7 +2753,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -2821,10 +2975,10 @@ function animate(now) {
       if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
     }
 
-    // Optional keyboard camera rotation (Q / E) in town
+    // Optional keyboard camera rotation (Q / R) in town (E is Interact)
     if (!modalOpen) {
       if (keys['KeyQ']) townCam.yaw += 1.8 * dt;
-      if (keys['KeyE']) townCam.yaw -= 1.8 * dt;
+      if (keys['KeyR']) townCam.yaw -= 1.8 * dt;
     }
 
     const len = Math.hypot(mx, mz);
@@ -2866,6 +3020,8 @@ function animate(now) {
     const lookAheadX = state.player.x - Math.sin(townCam.yaw) * 1.4;
     const lookAheadZ = state.player.z - Math.cos(townCam.yaw) * 1.4;
     camera.lookAt(lookAheadX, 1.75, lookAheadZ);
+    camera.updateMatrixWorld();
+    updateTownProximityAndLabels(modalOpen);
   } else if (state.mode === 'combat') {
     const stats = getPlayerStats();
 

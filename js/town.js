@@ -751,10 +751,11 @@ export function createTownWorld(scene) {
     actionText: '던전 · 보스 출격',
     x: 0,
     z: -1.65,
+    theme: 'tower',
     labelX: 0,
-    labelY: 7.2,
+    labelY: 6.1,
     labelZ: -5.8,
-    radius: 2.4,
+    radius: 2.55,
     ring: portalRing
   });
 
@@ -855,10 +856,11 @@ export function createTownWorld(scene) {
     actionText: '장비 강화 · 제작',
     x: -5.8,
     z: -0.8,
-    labelX: -8.8,
-    labelY: 3.3,
-    labelZ: -0.5,
-    radius: 2.3,
+    theme: 'forge',
+    labelX: -9.1,
+    labelY: 2.75,
+    labelZ: -0.3,
+    radius: 2.5,
     ring: forgeRing
   });
 
@@ -941,10 +943,11 @@ export function createTownWorld(scene) {
     actionText: '포션 · 펫 소환',
     x: 5.8,
     z: -0.8,
-    labelX: 8.8,
-    labelY: 3.3,
+    theme: 'shop',
+    labelX: 9.2,
+    labelY: 2.75,
     labelZ: -1.1,
-    radius: 2.3,
+    radius: 2.5,
     ring: shopRing
   });
 
@@ -1006,10 +1009,11 @@ export function createTownWorld(scene) {
     actionText: '길드 · 출석 · 미션',
     x: -7.2,
     z: -6.5,
+    theme: 'guild',
     labelX: -7.6,
-    labelY: 3.4,
+    labelY: 2.95,
     labelZ: -7.8,
-    radius: 2.25,
+    radius: 2.45,
     ring: guildRing
   });
 
@@ -1063,10 +1067,11 @@ export function createTownWorld(scene) {
     actionText: '퀘스트 확인 · 보상',
     x: 7.2,
     z: -6.5,
+    theme: 'quest',
     labelX: 7.6,
-    labelY: 3.3,
-    labelZ: -8.2,
-    radius: 2.25,
+    labelY: 3.05,
+    labelZ: -8.4,
+    radius: 2.45,
     ring: questRing
   });
 
@@ -1101,10 +1106,11 @@ export function createTownWorld(scene) {
     comingSoon: true,
     x: -7.2,
     z: 6.4,
-    labelX: -9.5,
-    labelY: 4.3,
+    theme: 'soon',
+    labelX: -9.8,
+    labelY: 4.1,
     labelZ: 6.4,
-    radius: 2.15,
+    radius: 2.35,
     ring: arenaRing
   });
 
@@ -1138,10 +1144,11 @@ export function createTownWorld(scene) {
     comingSoon: true,
     x: 7.2,
     z: 6.4,
-    labelX: 9.5,
-    labelY: 3.5,
+    theme: 'soon',
+    labelX: 9.8,
+    labelY: 3.2,
     labelZ: 6.4,
-    radius: 2.15,
+    radius: 2.35,
     ring: marketRing
   });
 
@@ -1350,12 +1357,27 @@ export function createTownWorld(scene) {
     });
   }
 
+  function getNearestStation(playerPos) {
+    if (!playerPos) return null;
+    let best = null;
+    let bestDist = Infinity;
+    for (const st of stations) {
+      const d = Math.hypot(playerPos.x - st.x, playerPos.z - st.z);
+      if (d <= st.radius && d < bestDist) {
+        best = st;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
   return {
     group,
     stations,
     setVisible(v) {
       group.visible = Boolean(v);
     },
+    getNearestStation,
     clampTownPosition,
     update
   };
