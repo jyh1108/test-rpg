@@ -155,8 +155,17 @@
       </div>
     </div>
 
-    <!-- Camera Reset Button (Visible in Town; Drag screen to rotate 360°) -->
-    <button id="btn-cam-reset" class="cam-reset-btn hidden" title="카메라 정면 초기화">🎥 정면</button>
+    <!-- Proximity Interaction Button (Bottom-Right, Appears near Town NPCs/Buildings) -->
+    <button id="btn-town-interact" class="town-interact-btn hidden" data-theme="forge">
+      <div class="ti-icon-wrap" id="ti-icon">🔨</div>
+      <div class="ti-text-wrap">
+        <div class="ti-title-row">
+          <strong id="ti-title">대장장이</strong>
+          <span class="ti-key-pill">E / 터치</span>
+        </div>
+        <span class="ti-sub" id="ti-sub">장비 강화 · 제작</span>
+      </div>
+    </button>
     <div id="toast-banner" class="toast-banner hidden"></div>
 
     <!-- Floating Town Guild Button (Right Side above Shop, Hidden in Combat) -->
