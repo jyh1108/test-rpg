@@ -57,6 +57,15 @@ import {
   fetchCpLeaderboard
 } from './cloud.js';
 import {
+  initGuildUI,
+  openGuildModal,
+  ensureGuildSave,
+  getGuildPassiveBonuses,
+  recordGuildActivity,
+  updateGuildHudWidget,
+  syncMyGuildSnapshot
+} from './guild.js';
+import {
   CONSUMABLE_ITEMS,
   STAT_KR_LABELS,
   createStarterConsumables,
@@ -250,6 +259,10 @@ function createCharacterData(name, jobId) {
     presets: [null, null, null],
     activePresetIdx: 0,
     lastCp: 0,
+    guildId: null,
+    guildName: '',
+    guildLevel: 0,
+    guildCoins: 0,
     weaponSkillLoadout: {}
   };
 }
@@ -298,6 +311,7 @@ function hydrateCharacter(c) {
   ensureShopSave(c);
   ensurePetsSave(c);
   ensurePresetsSave(c);
+  ensureGuildSave(c);
   Object.values(c.equipped || {}).forEach(ensureItemLevel);
   (c.bag || []).forEach(ensureItemLevel);
   (c.storage || []).forEach(ensureItemLevel);
@@ -417,6 +431,13 @@ function getPlayerStats() {
   setMspdPct += petB.mspdPct || 0;
   setCdrPct += petB.cdrPct || 0;
   setCritFlat += petB.critFlat || 0;
+
+  // Apply Guild Level Passive Bonuses
+  const guildB = getGuildPassiveBonuses(save);
+  setPatkPct += guildB.patkPct || 0;
+  setMatkPct += guildB.matkPct || 0;
+  setHpFlat += guildB.hpFlat || 0;
+  setDefFlat += guildB.defFlat || 0;
 
   const patk = Math.round(rawPatk * (1 + totalStats.str * 0.01 + setPatkPct));
   const matk = Math.round(rawMatk * (1 + totalStats.wil * 0.01 + setMatkPct));
@@ -595,6 +616,15 @@ initShopUI({
   }
 });
 
+initGuildUI({
+  getSave: () => save,
+  persistSave,
+  syncPlayerMaxHp,
+  updateHud,
+  showToast,
+  closeAllModals
+});
+
 // === CHARACTER SELECT & CREATION ===
 function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8) {
   if (state.previewMesh) scene.remove(state.previewMesh);
@@ -749,6 +779,7 @@ function loginCharacter(charObj) {
   ensureShopSave(save);
   ensurePetsSave(save);
   ensurePresetsSave(save);
+  ensureGuildSave(save);
   syncDailyShop(save, generateLootItem, true);
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
@@ -1136,6 +1167,7 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
     const dg = state.currentDungeon;
     if (!dg) return;
     save.mobKills = (save.mobKills || 0) + 1;
+    recordGuildActivity(save, 'mob', 1);
 
     const luckMult = (save.boosters?.luckBattles || 0) > 0 ? 1.5 : 1.0;
 
@@ -1224,6 +1256,7 @@ function handleDungeonVictory() {
   if (!Array.isArray(save.clearedDungeons)) save.clearedDungeons = [];
   const firstClear = !save.clearedDungeons.includes(dg.id);
   if (firstClear) save.clearedDungeons.push(dg.id);
+  recordGuildActivity(save, 'dungeon', 1);
 
   if (expBoostActive) save.boosters.expBattles = Math.max(0, save.boosters.expBattles - 1);
   if (luckBoostActive) save.boosters.luckBattles = Math.max(0, save.boosters.luckBattles - 1);
@@ -1462,6 +1495,7 @@ function handleVictory() {
   save.stone += f.rewardStone;
   save.ruby = (save.ruby || 0) + rewardRuby;
   save.bossKills = (save.bossKills || 0) + 1;
+  recordGuildActivity(save, 'boss', 1);
   if (!Array.isArray(save.clearedFloors)) save.clearedFloors = [];
   if (!save.clearedFloors.includes(f.floor)) save.clearedFloors.push(f.floor);
 
@@ -2087,6 +2121,7 @@ function updateHud() {
 
   updateQuestHudWidgets(save, state.mode === 'town');
   updateShopHudWidget(save, state.mode === 'town');
+  updateGuildHudWidget(save, state.mode === 'town');
 
   updateCdOverlay('cd-dodge', state.player.dodgeCd);
   updateCdOverlay('cd-skill1', state.player.sk1Cd);
@@ -2119,6 +2154,7 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
 
 document.getElementById('town-quest-bar').addEventListener('click', () => openQuestModal());
 document.getElementById('btn-open-shop').addEventListener('click', () => openShopModal());
+document.getElementById('btn-open-guild').addEventListener('click', () => openGuildModal());
 
 document.getElementById('btn-open-patch').addEventListener('click', () => {
   renderPatchModal(); document.getElementById('modal-patch').classList.remove('hidden');
@@ -2146,8 +2182,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v140Note = {
+    version: 'v1.4.0 (현재 버전)',
+    date: '2026-12-01',
+    items: [
+      '[길드 시스템 오픈] 거점 우측 [🏰 길드] 버튼 추가 — Firebase 서버 연동 기반 길드 창설 · 길드 검색/가입 지원',
+      '[4단계 길드 등급 관리] 👑 길드장 · ⭐ 부길드장 · 🎖️ 명예길드원(출석 코인 +10%) · 🛡️ 길드원 체계 및 등급 변경·공지 수정·위임·추방 기능 구현',
+      '[출석체크 · 길드 미션 · 길드 상점] 일일 출석 & 누적 출석 보상, 일일 길드 미션 4종, 길드 코인(🪙) 전용 상점 및 길드 레벨 패시브 버프 추가',
+      '[길드 전용 레이드] 레이드 탭 선공개 (클릭 시 준비중 안내 · 추후 협동 레이드 업데이트 예정)'
+    ]
+  };
   const v130Note = {
-    version: 'v1.3.0 (현재 버전)',
+    version: 'v1.3.0',
     date: '2026-12-01',
     items: [
       '[Firebase 서버 연동] 익명 인증 및 Cloud Firestore 연동으로 캐릭터·장비·펫·재화 클라우드 자동 저장/복구 구현',
@@ -2243,7 +2289,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -2540,7 +2586,10 @@ window.addEventListener('resize', () => {
 
 initFirebaseCloud({
   onReady: () => {
-    if (save) updateHud();
+    if (save) {
+      updateHud();
+      if (save.guildId) syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
+    }
   },
   onCloudAccountLoaded: (remoteAcc) => {
     if (!remoteAcc || !Array.isArray(remoteAcc.characters)) return;

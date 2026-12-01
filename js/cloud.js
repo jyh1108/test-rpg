@@ -9,6 +9,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  deleteDoc,
   collection,
   getDocs,
   query,
@@ -143,4 +144,39 @@ export async function fetchCpLeaderboard(maxCount = 20) {
   const rows = [];
   snap.forEach((d) => rows.push(d.data()));
   return rows;
+}
+
+// === V14 GUILD FIRESTORE APIS ===
+export async function listGuilds(maxCount = 30) {
+  const q = query(collection(db, 'guilds'), orderBy('exp', 'desc'), limit(maxCount));
+  const snap = await getDocs(q);
+  const list = [];
+  snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+  return list;
+}
+
+export async function fetchGuild(guildId) {
+  if (!guildId) return null;
+  const snap = await getDoc(doc(db, 'guilds', guildId));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...snap.data() };
+}
+
+export async function saveGuildDoc(guildId, guildData) {
+  if (!cloudState.uid || !guildId || !guildData) return false;
+  await setDoc(
+    doc(db, 'guilds', guildId),
+    {
+      ...guildData,
+      updatedAt: Date.now()
+    },
+    { merge: true }
+  );
+  return true;
+}
+
+export async function deleteGuildDoc(guildId) {
+  if (!cloudState.uid || !guildId) return false;
+  await deleteDoc(doc(db, 'guilds', guildId));
+  return true;
 }
