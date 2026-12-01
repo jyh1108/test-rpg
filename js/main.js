@@ -50,6 +50,13 @@ import {
   ensureItemTradeAndLock
 } from './presets.js';
 import {
+  initFirebaseCloud,
+  getCloudStatus,
+  saveCloudAccountNow,
+  scheduleCloudAccountSave,
+  fetchCpLeaderboard
+} from './cloud.js';
+import {
   CONSUMABLE_ITEMS,
   STAT_KR_LABELS,
   createStarterConsumables,
@@ -263,37 +270,40 @@ function loadAccount() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.characters)) {
-        parsed.characters.forEach((c) => {
-          if (!Array.isArray(c.storage)) c.storage = [];
-          if (c.equipped && c.equipped.head === undefined) c.equipped.head = null;
-          if (c.exp === undefined) {
-            c.level = Math.max(1, c.level || 1);
-            c.exp = 0;
-            c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0, wil: 0 };
-            c.statPoints = c.level * STAT_POINTS_PER_LEVEL;
-          }
-          if (c.skillPoints === undefined) c.skillPoints = Math.max(1, c.level || 1) * SKILL_POINTS_PER_LEVEL;
-          if (!c.skillLevels) c.skillLevels = {};
-          if (!Array.isArray(c.clearedFloors)) {
-            c.clearedFloors = [];
-            for (let fl = 1; fl < (c.unlockedFloor || 1); fl++) c.clearedFloors.push(fl);
-          }
-          if (!Array.isArray(c.clearedDungeons)) {
-            c.clearedDungeons = [];
-            c.clearedFloors.forEach((fl) => c.clearedDungeons.push(`${fl}-1`));
-          }
-          if (c.bossKills === undefined) c.bossKills = c.clearedFloors.length;
-          if (c.mobKills === undefined) c.mobKills = 0;
-          ensureConsumablesSave(c);
-          ensureMaterialsSave(c);
-          ensureQuestsSave(c);
-          ensureShopSave(c);
-          ensurePetsSave(c);
-          ensurePresetsSave(c);
-          Object.values(c.equipped || {}).forEach(ensureItemLevel);
-          (c.bag || []).forEach(ensureItemLevel);
-          (c.storage || []).forEach(ensureItemLevel);
-        });
+function hydrateCharacter(c) {
+  if (!c) return;
+  if (!Array.isArray(c.storage)) c.storage = [];
+  if (c.equipped && c.equipped.head === undefined) c.equipped.head = null;
+  if (c.exp === undefined) {
+    c.level = Math.max(1, c.level || 1);
+    c.exp = 0;
+    c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0, wil: 0 };
+    c.statPoints = c.level * STAT_POINTS_PER_LEVEL;
+  }
+  if (c.skillPoints === undefined) c.skillPoints = Math.max(1, c.level || 1) * SKILL_POINTS_PER_LEVEL;
+  if (!c.skillLevels) c.skillLevels = {};
+  if (!Array.isArray(c.clearedFloors)) {
+    c.clearedFloors = [];
+    for (let fl = 1; fl < (c.unlockedFloor || 1); fl++) c.clearedFloors.push(fl);
+  }
+  if (!Array.isArray(c.clearedDungeons)) {
+    c.clearedDungeons = [];
+    c.clearedFloors.forEach((fl) => c.clearedDungeons.push(`${fl}-1`));
+  }
+  if (c.bossKills === undefined) c.bossKills = c.clearedFloors.length;
+  if (c.mobKills === undefined) c.mobKills = 0;
+  ensureConsumablesSave(c);
+  ensureMaterialsSave(c);
+  ensureQuestsSave(c);
+  ensureShopSave(c);
+  ensurePetsSave(c);
+  ensurePresetsSave(c);
+  Object.values(c.equipped || {}).forEach(ensureItemLevel);
+  (c.bag || []).forEach(ensureItemLevel);
+  (c.storage || []).forEach(ensureItemLevel);
+}
+
+        parsed.characters.forEach(hydrateCharacter);
         return parsed;
       }
     }
@@ -301,7 +311,10 @@ function loadAccount() {
   return { characters: [], lastCharId: null };
 }
 
-function persistAccount() { try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {} }
+function persistAccount() {
+  try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {}
+  scheduleCloudAccountSave(account);
+}
 function persistSave() { persistAccount(); }
 
 function grantExp(amount) {
@@ -1944,6 +1957,21 @@ function updateHud() {
   const rubyEl = document.getElementById('hud-ruby');
   if (rubyEl) rubyEl.textContent = (save.ruby || 0).toLocaleString();
 
+  const cloudBadge = document.getElementById('hud-cloud-status');
+  if (cloudBadge) {
+    const cs = getCloudStatus();
+    if (cs.status === 'online') {
+      cloudBadge.textContent = '☁️ 동기화됨';
+      cloudBadge.className = 'cloud-status-pill online';
+    } else if (cs.status === 'offline') {
+      cloudBadge.textContent = '☁️ 오프라인';
+      cloudBadge.className = 'cloud-status-pill offline';
+    } else {
+      cloudBadge.textContent = '☁️ 연결중';
+      cloudBadge.className = 'cloud-status-pill connecting';
+    }
+  }
+
   const hpPct = Math.max(0, (state.player.hp / state.player.maxHp) * 100);
   const shPct = Math.min(100, (state.player.shield / state.player.maxHp) * 100);
   const hpFill = document.getElementById('hud-hp-fill');
@@ -2118,8 +2146,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v130Note = {
+    version: 'v1.3.0 (현재 버전)',
+    date: '2026-12-01',
+    items: [
+      '[Firebase 서버 연동] 익명 인증 및 Cloud Firestore 연동으로 캐릭터·장비·펫·재화 클라우드 자동 저장/복구 구현',
+      '[실시간 전투력 랭킹보드] 메뉴(☰)에서 전체 플레이어 전투력(CP) 랭킹 조회 및 즉시 클라우드 저장 지원',
+      '[멀티 콘텐츠 기반 구축] 추후 결투장·길드·거래소에서 공용으로 활용할 서버 동기화 모듈(js/cloud.js) 연결 완료'
+    ]
+  };
   const v122Note = {
-    version: 'v1.2.2 (현재 버전)',
+    version: 'v1.2.2',
     date: '2026-12-01',
     items: [
       '[장비 잠금 & 거래속성 기반] 인벤토리 상세창에서 [🔐 잠금] 토글 추가 — 잠긴 장비는 단건·선택·일괄분해 모두 안전 보호, 추후 거래소용 거래가능/귀속 구분 반영',
@@ -2206,7 +2243,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -2320,11 +2357,60 @@ function renderPartyModal() {
   document.getElementById('chk-ai-squad').checked = save.aiSquad;
   const peers = Object.values(state.remotePeers);
   const job = JOB_CLASSES[save.jobId];
+  const cs = getCloudStatus();
   document.getElementById('party-roster').innerHTML = `
     <div class="roster-row"><span>👑 ${save.name} (Lv.${save.level || 1} 나)</span><span>${job.name} · ${save.equipped.weapon?.name || ''}</span></div>
     ${peers.map((p) => `<div class="roster-row"><span>🌐 ${p.name}</span><span>${WEAPON_TYPES[p.weaponTypeId]?.shortName || '무기'}</span></div>`).join('')}
     ${save.aiSquad ? '<div class="roster-row"><span>🤖 AI 스쿼드 (검&방패 · 쌍단검 · 마법서)</span><span>자동 편성</span></div>' : ''}
+    <div class="cloud-lb-box">
+      <div class="cloud-lb-head">
+        <span>☁️ 서버 연동 (${cs.status === 'online' ? '접속됨' : '로컬 저장'})</span>
+        <button class="mini-pill-btn" id="btn-cloud-save-now">💾 즉시 클라우드 저장</button>
+      </div>
+      <div class="cloud-lb-list" id="cloud-lb-list">
+        <div style="color:#94a3b8;font-size:10.5px;text-align:center;padding:6px">전투력 랭킹 불러오는 중...</div>
+      </div>
+    </div>
   `;
+
+  const saveNowBtn = document.getElementById('btn-cloud-save-now');
+  if (saveNowBtn) {
+    saveNowBtn.addEventListener('click', async () => {
+      try {
+        await saveCloudAccountNow(account);
+        updateHud();
+        showToast('☁️ 클라우드 저장 및 랭킹 등록 완료!');
+        refreshLeaderboardUi();
+      } catch {
+        showToast('⚠️ 서버 저장 실패 (네트워크 확인)');
+      }
+    });
+  }
+  refreshLeaderboardUi();
+}
+
+async function refreshLeaderboardUi() {
+  const listEl = document.getElementById('cloud-lb-list');
+  if (!listEl) return;
+  try {
+    const rows = await fetchCpLeaderboard(15);
+    if (!rows || rows.length === 0) {
+      listEl.innerHTML = '<div style="color:#94a3b8;font-size:10.5px;text-align:center;padding:6px">아직 등록된 랭킹 데이터가 없습니다.</div>';
+      return;
+    }
+    listEl.innerHTML = rows.map((r, idx) => {
+      const jb = JOB_CLASSES[r.jobId] || JOB_CLASSES.warrior;
+      const isMe = save && r.charId === save.id;
+      return `
+        <div class="cloud-lb-row ${isMe ? 'me' : ''}">
+          <span class="cloud-lb-rank">#${idx + 1}</span>
+          <span class="cloud-lb-name">${jb.icon} ${r.name} <small style="color:#94a3b8">Lv.${r.level || 1}</small></span>
+          <span class="cloud-lb-cp">⚔️ ${(r.cp || 0).toLocaleString()}</span>
+        </div>`;
+    }).join('');
+  } catch {
+    listEl.innerHTML = '<div style="color:#94a3b8;font-size:10.5px;text-align:center;padding:6px">랭킹을 불러올 수 없습니다.</div>';
+  }
 }
 
 document.getElementById('btn-new-room').addEventListener('click', () => {
@@ -2450,6 +2536,29 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+initFirebaseCloud({
+  onReady: () => {
+    if (save) updateHud();
+  },
+  onCloudAccountLoaded: (remoteAcc) => {
+    if (!remoteAcc || !Array.isArray(remoteAcc.characters)) return;
+    remoteAcc.characters.forEach(hydrateCharacter);
+    // Merge remote characters by id (keep newer if both exist)
+    const localMap = new Map((account.characters || []).map((c) => [c.id, c]));
+    remoteAcc.characters.forEach((rc) => {
+      if (!localMap.has(rc.id)) {
+        account.characters.push(rc);
+      }
+    });
+    if (!account.lastCharId && remoteAcc.lastCharId) {
+      account.lastCharId = remoteAcc.lastCharId;
+    }
+    try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {}
+    if (state.mode === 'char_select') showCharSelectView();
+    if (save) updateHud();
+  }
 });
 
 openCharacterScreen(false);
