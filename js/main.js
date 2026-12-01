@@ -45,6 +45,11 @@ import {
   getBossWeaknessHint
 } from './elements.js';
 import {
+  calcCombatPower,
+  ensurePresetsSave,
+  ensureItemTradeAndLock
+} from './presets.js';
+import {
   CONSUMABLE_ITEMS,
   STAT_KR_LABELS,
   createStarterConsumables,
@@ -136,7 +141,8 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     const element = forcedElement || rollWeaponElement(wTypeId, floorNum, isStarter);
     return {
       uid: uid('wp'), slot: 'weapon', weaponTypeId: wTypeId, element, rarityId, floor: floorNum, itemLevel, setId,
-      name: `${setObj.name} ${wt.shortName}`, patk, matk, hp: 0, def, stats, plus: 0, pity: 0
+      name: `${setObj.name} ${wt.shortName}`, patk, matk, hp: 0, def, stats, plus: 0, pity: 0,
+      locked: false, tradeable: !isStarter
     };
   } else {
     const base = SLOT_BASE_STATS[slot] || SLOT_BASE_STATS.chest;
@@ -151,7 +157,8 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
 
     return {
       uid: uid('gr'), slot, rarityId, floor: floorNum, itemLevel, setId,
-      name: `${setObj.name} ${SLOT_ITEM_SUFFIX[slot] || '장비'}`, patk: 0, matk: 0, hp, def, stats, plus: 0, pity: 0
+      name: `${setObj.name} ${SLOT_ITEM_SUFFIX[slot] || '장비'}`, patk: 0, matk: 0, hp, def, stats, plus: 0, pity: 0,
+      locked: false, tradeable: !isStarter
     };
   }
 }
@@ -185,8 +192,8 @@ function createCharacterData(name, jobId) {
     floorNum: 1, jobId, forcedSlot: 'weapon', forcedLevel: 1, isStarter: true,
     forcedWeaponType: job.starterWeapon, forcedRarity: 'common', forcedSetId: job.starterSet
   });
-  const starterChest = generateLootItem({ floorNum: 1, jobId, forcedSlot: 'chest', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet });
-  const starterLegs = generateLootItem({ floorNum: 1, jobId, forcedSlot: 'legs', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet });
+  const starterChest = generateLootItem({ floorNum: 1, jobId, forcedSlot: 'chest', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet, isStarter: true });
+  const starterLegs = generateLootItem({ floorNum: 1, jobId, forcedSlot: 'legs', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet, isStarter: true });
 
   const bag = [];
   if (job.allowedWeapons.length > 1) {
@@ -233,6 +240,9 @@ function createCharacterData(name, jobId) {
     pets: {},
     equippedPetId: null,
     petPity: 0,
+    presets: [null, null, null],
+    activePresetIdx: 0,
+    lastCp: 0,
     weaponSkillLoadout: {}
   };
 }
@@ -244,6 +254,7 @@ function ensureItemLevel(it) {
   if (!it) return;
   if (!it.itemLevel) it.itemLevel = Math.max(1, ((it.floor || 1) - 1) * 5 + 1);
   ensureWeaponElement(it);
+  ensureItemTradeAndLock(it, false);
 }
 
 function loadAccount() {
@@ -278,6 +289,7 @@ function loadAccount() {
           ensureQuestsSave(c);
           ensureShopSave(c);
           ensurePetsSave(c);
+          ensurePresetsSave(c);
           Object.values(c.equipped || {}).forEach(ensureItemLevel);
           (c.bag || []).forEach(ensureItemLevel);
           (c.storage || []).forEach(ensureItemLevel);
@@ -411,13 +423,16 @@ function getPlayerStats() {
   const weaponElement = eqWep?.element || 'none';
   const petElement = petB.pet?.element || 'none';
   const { powers: elementPowers, resonanceElem } = calcPlayerElementPowers(eqWep, petB.pet, petB.dupLv);
-  return {
+  const result = {
     job, totalStats, activeSets,
     patk, matk, maxHp, maxMp, mpRegen, def, crit,
     moveSpeed, moveSpeedPct, atkSpeedPct, effectiveAtkCd, cdr,
     weaponElement, petElement, elementPowers, resonanceElem,
     wepType: wt, wepItem: eqWep, wepGlow: rar.glow, sk1, sk2
   };
+  result.combatPower = calcCombatPower(result, save);
+  save.lastCp = result.combatPower;
+  return result;
 }
 
 // --- Three.js Scene ---
@@ -611,7 +626,7 @@ function showCharSelectView() {
               <span class="class-badge">Lv.${c.level || 1} ${job.name}</span>
               <span class="dmg-type-badge ${job.dmgType}">${job.dmgLabel}</span>
             </h4>
-            <p>최고 도달: ${c.unlockedFloor}F | 장착 무기: ${wep ? wep.name : '없음'} | 콜: ${c.col.toLocaleString()}</p>
+            <p>${c.lastCp ? `⚔️ 전투력 ${c.lastCp.toLocaleString()} | ` : ''}최고 도달: ${c.unlockedFloor}F | 무기: ${wep ? wep.name : '없음'}</p>
           </div>
           <button class="char-del-btn" data-delid="${c.id}">삭제</button>
         </div>`;
@@ -720,6 +735,7 @@ function loginCharacter(charObj) {
   ensureQuestsSave(save);
   ensureShopSave(save);
   ensurePetsSave(save);
+  ensurePresetsSave(save);
   syncDailyShop(save, generateLootItem, true);
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
@@ -1917,6 +1933,8 @@ function updateHud() {
     elemBadge.className = `elem-badge elem-${we.id}`;
   }
 
+  const cpEl = document.getElementById('hud-cp');
+  if (cpEl) cpEl.textContent = (stats.combatPower || 0).toLocaleString();
   document.getElementById('hud-patk').textContent = stats.patk;
   document.getElementById('hud-matk').textContent = stats.matk;
   document.getElementById('hud-aspd').textContent = `+${(stats.atkSpeedPct * 100).toFixed(1)}%`;
@@ -2100,8 +2118,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v122Note = {
+    version: 'v1.2.2 (현재 버전)',
+    date: '2026-12-01',
+    items: [
+      '[장비 잠금 & 거래속성 기반] 인벤토리 상세창에서 [🔐 잠금] 토글 추가 — 잠긴 장비는 단건·선택·일괄분해 모두 안전 보호, 추후 거래소용 거래가능/귀속 구분 반영',
+      '[종합 전투력(CP)] 공격력·생존·치명/공속/쿨감·속성 강화/공명·스킬 레벨을 합산한 단일 전투력을 상단 HUD · 인벤토리 중앙 · 현재 능력치 · 캐릭터 선택창에 표시',
+      '[3슬롯 원터치 프리셋] 인벤토리에 [프리셋 1·2·3 + 💾 저장] 추가 — 층별 보스 속성 맞춤 세팅(장비 8부위 + 펫 + 스킬)을 터치 한 번으로 교체'
+    ]
+  };
   const v121Note = {
-    version: 'v1.2.1 (현재 버전)',
+    version: 'v1.2.1',
     date: '2026-12-01',
     items: [
       '[상단 HUD 겹침 수정] 모바일 화면에서 좌측 상태창(TOWN 태그·닉네임·속성)과 우측 재화창(COL/STONE/RUBY)이 겹치던 레이아웃 정리',
@@ -2179,7 +2206,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

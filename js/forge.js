@@ -330,7 +330,8 @@ function buildEnhanceCenterHtml(save, entry) {
 
     <div class="fg-pedestal-wrap">
       <div class="fg-pedestal-ring ${flashCls}"></div>
-      <div class="rpg-slot fg-pedestal-slot rarity-${item.rarityId}">
+      <div class="rpg-slot fg-pedestal-slot rarity-${item.rarityId} ${item.locked ? 'item-locked' : ''}">
+        ${item.locked ? '<span class="rpg-badge-itemlock">🔐</span>' : ''}
         ${info.plus > 0 ? `<span class="rpg-badge-plus">+${info.plus}</span>` : ''}
         ${item.slot === 'weapon' ? `<span class="slot-elem-dot">${getElementDef(item.element).icon}</span>` : ''}
         ${getItemSvgIcon(item)}
@@ -464,7 +465,7 @@ function buildRightGridHtml(totalCount, filtered, selectedEntry) {
           const isSel = selectedEntry && selectedEntry.item.uid === item.uid;
           return `
             <div class="fg-tile rarity-${item.rarityId} ${isSel ? 'selected' : ''}" data-fguid="${item.uid}" title="${item.name}">
-              <span class="fg-tile-src ${source}">${sourceLabel}</span>
+              <span class="fg-tile-src ${source}">${item.locked ? "🔐" : ""}${sourceLabel}</span>
               ${item.plus > 0 ? `<span class="rpg-badge-plus">+${item.plus}</span>` : ''}
               ${item.slot === 'weapon' ? `<span class="slot-elem-dot">${getElementDef(item.element).icon}</span>` : ''}
               ${getItemSvgIcon(item)}

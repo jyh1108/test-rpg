@@ -27,6 +27,13 @@ import {
   renderElementBadge,
   getElementHintText
 } from './elements.js';
+import {
+  PRESET_COUNT,
+  ensurePresetsSave,
+  saveCurrentToPreset,
+  applyPresetToSave,
+  toggleItemLock
+} from './presets.js';
 
 let ctx = null;
 
@@ -98,14 +105,16 @@ function renderSlotCell(item, placeholderLabel, charLevel = 1, extraAttrs = '', 
   const plusHtml = item.plus > 0 ? `<span class="rpg-badge-plus">+${item.plus}</span>` : '';
   const checkHtml = isSelectedSalvage
     ? `<span class="rpg-badge-check">✔</span>`
-    : tooHigh
-      ? `<span class="rpg-badge-lock">🔒</span>`
-      : '';
+    : item.locked
+      ? `<span class="rpg-badge-itemlock" title="잠긴 장비">🔐</span>`
+      : tooHigh
+        ? `<span class="rpg-badge-lock">🔒</span>`
+        : '';
   const elemDot = item.slot === 'weapon'
     ? `<span class="slot-elem-dot">${getElementDef(item.element).icon}</span>`
     : '';
   return `
-    <div class="rpg-slot rarity-${item.rarityId} ${isSelectedSalvage ? 'selected-salvage' : ''} ${tooHigh ? 'lv-locked-item' : ''}" ${extraAttrs}>
+    <div class="rpg-slot rarity-${item.rarityId} ${isSelectedSalvage ? 'selected-salvage' : ''} ${tooHigh ? 'lv-locked-item' : ''} ${item.locked ? 'item-locked' : ''}" ${extraAttrs}>
       ${checkHtml}
       ${plusHtml}
       ${elemDot}
@@ -171,6 +180,18 @@ function renderInventory() {
   ].join('');
 
   ensurePetsSave(save);
+  ensurePresetsSave(save);
+  const presetBtnsHtml = Array.from({ length: PRESET_COUNT }, (_, idx) => {
+    const p = save.presets[idx];
+    const isAct = save.activePresetIdx === idx;
+    const elemIcon = p ? getElementDef(p.wepElem || 'none').icon : '➕';
+    const petIc = p && p.petIcon ? p.petIcon : '';
+    return `
+      <button class="inv-preset-btn ${isAct ? 'active' : ''} ${p ? '' : 'empty'}" data-preset-load="${idx}" title="${p ? `프리셋 ${idx + 1} 불러오기` : `빈 프리셋 ${idx + 1}`}">
+        <span class="inv-preset-title">프리셋 ${idx + 1}</span>
+        <span class="inv-preset-meta">${p ? `${elemIcon}${petIc} ${p.cp ? p.cp.toLocaleString() : ''}` : '비어있음'}</span>
+      </button>`;
+  }).join('');
   const eqPet = getEquippedPetBonuses(save);
   const eqPetSlotHtml = eqPet.pet
     ? `<div class="rpg-slot rarity-${eqPet.pet.rarityId}" id="inv-eq-pet-slot" title="${eqPet.pet.name}">
@@ -245,6 +266,10 @@ function renderInventory() {
               <path d="M60 12 L70 50 L108 60 L70 70 L60 108 L50 70 L12 60 L50 50 Z" fill="#9333ea" stroke="#e9d5ff" stroke-width="1.8"/>
               <circle cx="60" cy="60" r="7" fill="#38bdf8"/>
             </svg>
+            <div class="inv-cp-top">
+              <span>⚔️ 전투력</span>
+              <strong>${(stats.combatPower || 0).toLocaleString()}</strong>
+            </div>
             <div class="inv-crest-scores">
               <div><span>공격</span><strong>${atkScore}</strong></div>
               <div><span>생존</span><strong>${survScore}</strong></div>
@@ -263,6 +288,12 @@ function renderInventory() {
             <strong>특성</strong>
             <small>${save.statPoints}pt</small>
           </button>
+        </div>
+
+        <!-- 3-Slot One-Touch Loadout Presets (Gear + Pet + Skills) -->
+        <div class="inv-preset-bar">
+          ${presetBtnsHtml}
+          <button class="inv-preset-save-btn" id="inv-btn-preset-save" title="현재 세팅을 선택된 프리셋에 저장">💾 저장</button>
         </div>
 
         <!-- Active Set Option & Current Stats Button -->
@@ -313,6 +344,10 @@ function buildRightPanelHtml(save, stats, charLv) {
         <button class="mini-pill-btn" id="inv-back-bag">← 가방으로</button>
       </div>
       <div class="inv-right-body">
+        <div class="inv-cp-summary-bar">
+          <span>⚔️ 종합 전투력 (CP)</span>
+          <strong>${(stats.combatPower || 0).toLocaleString()}</strong>
+        </div>
         <div class="stat-points-bar" style="margin-bottom:4px">
           <span>잔여 특성 포인트: <strong>${save.statPoints}</strong> pt (총 ${charLv * 3}pt)</span>
           <button id="inv-reset-stats" class="mini-pill-btn">초기화</button>
@@ -676,24 +711,32 @@ function buildItemDetailOverlay(save, target, charLv) {
       </button>
       <button class="sao-btn orange" id="det-forge">🔨 강화하기</button>
       <button class="sao-btn" style="background:#4338ca" id="det-to-storage">📦 창고 보관</button>
-      <button class="sao-btn danger" id="det-salvage">🔥 분해 (+${rar.salvageStone}석)</button>
+      <button class="sao-btn ${item.locked ? 'disabled' : 'danger'}" id="det-salvage" ${item.locked ? 'disabled' : ''}>${item.locked ? '🔐 잠김 (분해불가)' : `🔥 분해 (+${rar.salvageStone}석)`}</button>
     `;
   } else {
     actionBtns = `
       <button class="sao-btn cyan" id="det-to-bag">🎒 가방으로 꺼내기</button>
-      <button class="sao-btn danger" id="det-salvage">🔥 분해 (+${rar.salvageStone}석)</button>
+      <button class="sao-btn ${item.locked ? 'disabled' : 'danger'}" id="det-salvage" ${item.locked ? 'disabled' : ''}>${item.locked ? '🔐 잠김 (분해불가)' : `🔥 분해 (+${rar.salvageStone}석)`}</button>
     `;
   }
 
   return `
     <div class="inv-detail-overlay" id="inv-detail-backdrop">
       <div class="inv-detail-card rarity-${item.rarityId}">
-        <div class="inv-detail-head">
-          <div class="inv-detail-icon-box">${renderSlotCell(item, '', charLv)}</div>
-          <div class="inv-detail-title">
-            <h4 class="text-${item.rarityId}">[${rar.name}] ${item.plus > 0 ? `+${item.plus} ` : ''}${item.name}</h4>
-            <div class="inv-detail-sub">${slotMeta.name} · 요구 Lv.${reqLv} · ${item.floor}F 드랍</div>
+        <div class="inv-detail-head-row">
+          <div class="inv-detail-head" style="margin-bottom:8px;flex:1;min-width:0">
+            <div class="inv-detail-icon-box">${renderSlotCell(item, '', charLv)}</div>
+            <div class="inv-detail-title">
+              <h4 class="text-${item.rarityId}">[${rar.name}] ${item.plus > 0 ? `+${item.plus} ` : ''}${item.name}</h4>
+              <div class="inv-detail-sub">
+                ${slotMeta.name} · Lv.${reqLv} · ${item.floor}F
+                <span class="inv-trade-pill ${item.tradeable === false ? 'bound' : 'ok'}">${item.tradeable === false ? '귀속' : '거래가능'}</span>
+              </div>
+            </div>
           </div>
+          <button class="inv-lock-btn ${item.locked ? 'locked' : ''}" id="det-toggle-lock">
+            ${item.locked ? '🔐 잠금중' : '🔓 잠금'}
+          </button>
         </div>
         <div class="inv-detail-body">
           ${mainLines}
@@ -732,6 +775,44 @@ function bindInventoryEvents(save, charLv) {
       renderInventory();
     });
   });
+
+  // Preset 1~3 Load & Save Events
+  root.querySelectorAll('[data-preset-load]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.presetLoad);
+      ensurePresetsSave(save);
+      if (!save.presets[idx]) {
+        save.activePresetIdx = idx;
+        ctx.persistSave();
+        renderInventory();
+        ctx.showToast(`📌 프리셋 ${idx + 1} 선택됨! 우측 [💾 저장]을 눌러 현재 세팅을 저장하세요.`);
+        return;
+      }
+      const res = applyPresetToSave(save, idx, charLv);
+      if (res.ok) {
+        ctx.persistSave();
+        ctx.rebuildPlayerMesh();
+        ctx.syncPlayerMaxHp();
+        ctx.updateHud();
+        renderInventory();
+        const extra = res.missingCount > 0 ? ` (미보유 장비 ${res.missingCount}개 제외)` : '';
+        ctx.showToast(`⚡ 프리셋 ${idx + 1} 적용 완료! (${res.elemDef.icon}${res.elemDef.name}${extra})`);
+      }
+    });
+  });
+
+  const presetSaveBtn = document.getElementById('inv-btn-preset-save');
+  if (presetSaveBtn) {
+    presetSaveBtn.addEventListener('click', () => {
+      ensurePresetsSave(save);
+      const idx = save.activePresetIdx || 0;
+      const curStats = ctx.getPlayerStats();
+      saveCurrentToPreset(save, idx, curStats);
+      ctx.persistSave();
+      renderInventory();
+      ctx.showToast(`💾 현재 장비·펫·스킬 세팅을 [프리셋 ${idx + 1}]에 저장했습니다!`);
+    });
+  }
 
   const eqPetSlotEl = document.getElementById('inv-eq-pet-slot');
   if (eqPetSlotEl) eqPetSlotEl.addEventListener('click', () => { uiState.sideMode = 'pets'; renderInventory(); });
@@ -813,6 +894,10 @@ function bindInventoryEvents(save, charLv) {
     el.addEventListener('click', () => {
       const uid = el.dataset.griduid;
       if (uiState.sideMode === 'salvage') {
+        const targetIt = save.bag.find((x) => x.uid === uid);
+        if (targetIt && targetIt.locked) {
+          return ctx.showToast('🔐 잠긴 장비는 분해할 수 없습니다! 가방에서 잠금을 해제하세요.');
+        }
         if (uiState.selectedSalvage.has(uid)) uiState.selectedSalvage.delete(uid);
         else uiState.selectedSalvage.add(uid);
         renderInventory();
@@ -832,7 +917,7 @@ function bindInventoryEvents(save, charLv) {
       if (uiState.selectedSalvage.size === 0) return ctx.showToast('분해할 장비를 먼저 터치해 선택하세요.');
       let count = 0, colGain = 0, stoneGain = 0;
       save.bag = save.bag.filter((it) => {
-        if (uiState.selectedSalvage.has(it.uid)) {
+        if (uiState.selectedSalvage.has(it.uid) && !it.locked) {
           const r = RARITIES[it.rarityId];
           count++; colGain += r.salvageCol; stoneGain += r.salvageStone;
           return false;
@@ -849,19 +934,23 @@ function bindInventoryEvents(save, charLv) {
   const salvJunkBtn = document.getElementById('inv-salvage-junk');
   if (salvJunkBtn) {
     salvJunkBtn.addEventListener('click', () => {
-      let count = 0, colGain = 0, stoneGain = 0;
+      let count = 0, skippedLocked = 0, colGain = 0, stoneGain = 0;
       save.bag = save.bag.filter((it) => {
         if (it.rarityId === 'shabby' || it.rarityId === 'common') {
+          if (it.locked) { skippedLocked++; return true; }
           const r = RARITIES[it.rarityId];
           count++; colGain += r.salvageCol; stoneGain += r.salvageStone;
           return false;
         }
         return true;
       });
-      if (count === 0) return ctx.showToast('분해할 초라한~일반 장비가 없습니다.');
+      if (count === 0) {
+        return ctx.showToast(skippedLocked > 0 ? `🔐 잠긴 장비 ${skippedLocked}개 보호됨 (분해 대상 없음)` : '분해할 초라한~일반 장비가 없습니다.');
+      }
       save.col += colGain; save.stone += stoneGain;
       ctx.persistSave(); ctx.updateHud(); renderInventory();
-      ctx.showToast(`♻️ 초라한~일반 ${count}개 일괄분해! (+${colGain} Col, 강화석 +${stoneGain})`);
+      const lockNote = skippedLocked > 0 ? ` · 🔐${skippedLocked}개 보호` : '';
+      ctx.showToast(`♻️ 초라한~일반 ${count}개 일괄분해! (+${colGain} Col, 강화석 +${stoneGain}${lockNote})`);
     });
   }
 
@@ -1024,9 +1113,21 @@ function bindInventoryEvents(save, charLv) {
       });
     }
 
+    const btnToggleLock = document.getElementById('det-toggle-lock');
+    if (btnToggleLock) {
+      btnToggleLock.addEventListener('click', () => {
+        const nowLocked = toggleItemLock(item);
+        if (nowLocked) uiState.selectedSalvage.delete(item.uid);
+        ctx.persistSave();
+        renderInventory();
+        ctx.showToast(nowLocked ? `🔐 [${item.name}] 잠금 설정 (분해 방지)` : `🔓 [${item.name}] 잠금 해제`);
+      });
+    }
+
     const btnSalvage = document.getElementById('det-salvage');
     if (btnSalvage) {
       btnSalvage.addEventListener('click', () => {
+        if (item.locked) return ctx.showToast('🔐 잠긴 장비는 분해할 수 없습니다!');
         const arr = source === 'storage' ? save.storage : save.bag;
         const idx = arr.findIndex((x) => x.uid === item.uid);
         if (idx !== -1) {
