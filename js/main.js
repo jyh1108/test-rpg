@@ -42,6 +42,8 @@ import {
   preloadGlbAssets,
   isGlbEnabled,
   setGlbEnabled,
+  getHeroModelMode,
+  setHeroModelMode,
   setGlbShadowMode,
   createAnimatedGlbModel,
   createCombatVfxManager
@@ -673,9 +675,19 @@ const townWorld = createTownWorld(scene);
 const floor1Arena = createFloor1Arena(scene);
 const combatVfx = createCombatVfxManager(scene);
 
-// Smart Hero Builder: Uses warrior_sword_shield.glb when weapon is sword_shield (falls back safely to procedural)
+// Smart Hero Builder: Supports Kirito GLB (all weapons), Original Warrior GLB (revert), or Procedural Basic
 function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false) {
-  if (weaponTypeId === 'sword_shield') {
+  const mode = getHeroModelMode();
+  if (mode === 'kirito') {
+    const kirito = createAnimatedGlbModel('kirito', {
+      scale: 0.92,
+      weaponTypeId,
+      isAlly,
+      glowColor
+    });
+    if (kirito) return kirito;
+  }
+  if (mode !== 'basic' && weaponTypeId === 'sword_shield') {
     const glb = createAnimatedGlbModel('warrior_sword_shield', {
       scale: 1.05,
       isAlly,
@@ -3617,8 +3629,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v204Note = {
+    version: 'v2.0.4 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[키리토 3D 캐릭터 & 29종 전투 모션 적용] 미사용 모션 123종을 경량화(9.2MB → 2.99MB)한 키리토 모델(assets/models/kirito.glb) 적용 — 무기 8종 손 부착 외형 + 달리기·연격·스킬·회피 구르기·피격·쓰러짐 실모션 연동',
+      '[원클릭 모델 원상복구 기능] ☰ 메뉴에 [⚔️ 키리토 · 🛡️ 기본 검방(원복) · 🧊 도형] 선택 버튼을 추가해 파일 교체 없이 언제든 즉시 이전 모델로 되돌릴 수 있도록 지원'
+    ]
+  };
   const v203Note = {
-    version: 'v2.0.3 (현재 버전)',
+    version: 'v2.0.3',
     date: '2026-12-02',
     items: [
       '[던전 적 개별 머리 위 체력바] 던전 입장 시 모든 일반 몬스터와 중간보스 머리 위에 각자의 실시간 체력바를 표시해 남은 체력을 직관적으로 확인',
@@ -3888,7 +3908,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -4060,7 +4080,18 @@ document.getElementById('btn-unlock-demo').addEventListener('click', () => {
 function renderPartyModal() {
   document.getElementById('room-code-display').textContent = state.roomCode;
   document.getElementById('chk-ai-squad').checked = save.aiSquad;
-  const glbChk = document.getElementById('chk-use-glb'); if (glbChk) glbChk.checked = isGlbEnabled();
+  const curHeroModel = getHeroModelMode();
+  document.querySelectorAll('[data-heromodel]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.heromodel === curHeroModel);
+  });
+  const hmDesc = document.getElementById('hero-model-desc');
+  if (hmDesc) {
+    hmDesc.textContent = curHeroModel === 'kirito'
+      ? '키리토 3D + 29종 전투 모션'
+      : curHeroModel === 'warrior'
+        ? '기존 검방 3D 모델 (원복됨)'
+        : '초경량 도형 모델';
+  }
   document.querySelectorAll('[data-gfx]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.gfx === perfConfig.presetId);
   });
@@ -4172,17 +4203,31 @@ document.querySelectorAll('[data-gfx]').forEach((btn) => {
   btn.addEventListener('click', () => applyGraphicsPreset(btn.dataset.gfx, true));
 });
 
-const chkUseGlb = document.getElementById('chk-use-glb');
-if (chkUseGlb) {
-  chkUseGlb.checked = isGlbEnabled();
-  chkUseGlb.addEventListener('change', (e) => {
-    setGlbEnabled(e.target.checked);
+document.querySelectorAll('[data-heromodel]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextMode = btn.dataset.heromodel;
+    setHeroModelMode(nextMode);
+    document.querySelectorAll('[data-heromodel]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.heromodel === nextMode);
+    });
+    const hmDesc = document.getElementById('hero-model-desc');
+    if (hmDesc) {
+      hmDesc.textContent = nextMode === 'kirito'
+        ? '키리토 3D + 29종 전투 모션'
+        : nextMode === 'warrior'
+          ? '기존 검방 3D 모델 (원복됨)'
+          : '초경량 도형 모델';
+    }
     if (save) rebuildPlayerMesh();
-    showToast(e.target.checked
-      ? '✨ 3D 리얼 모델(검방 검사 · 1층 고블린)이 활성화되었습니다!'
-      : '📦 기존 도형 모델로 되돌렸습니다.');
+    showToast(
+      nextMode === 'kirito'
+        ? '⚔️ 키리토 3D 모델이 적용되었습니다!'
+        : nextMode === 'warrior'
+          ? '🛡️ 기존 기본 검방 3D 모델로 원상복구했습니다!'
+          : '🧊 초경량 도형 모델로 전환했습니다.'
+    );
   });
-}
+});
 
 preloadGlbAssets({
   onLoaded: () => {

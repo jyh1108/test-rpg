@@ -3,8 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const TOGGLE_KEY = 'aincrad_use_glb_v17';
+const HERO_MODEL_KEY = 'aincrad_hero_model_v204';
 
 export const GLB_PATHS = {
+  kirito: './assets/models/kirito.glb',
   warrior_sword_shield: './assets/models/warrior_sword_shield.glb',
   goblin_dual: './assets/models/goblin_dual.glb'
 };
@@ -35,19 +37,30 @@ function getBlobShadowTexture() {
   return sharedBlobShadowTex;
 }
 
-export function isGlbEnabled() {
+export function getHeroModelMode() {
   try {
-    const val = localStorage.getItem(TOGGLE_KEY);
-    return val === null ? true : val === '1';
-  } catch {
-    return true;
-  }
+    const val = localStorage.getItem(HERO_MODEL_KEY);
+    if (val === 'kirito' || val === 'warrior' || val === 'basic') return val;
+    const legacy = localStorage.getItem(TOGGLE_KEY);
+    if (legacy === '0') return 'basic';
+  } catch {}
+  return 'kirito';
+}
+
+export function setHeroModelMode(mode) {
+  const clean = mode === 'warrior' || mode === 'basic' ? mode : 'kirito';
+  try {
+    localStorage.setItem(HERO_MODEL_KEY, clean);
+    localStorage.setItem(TOGGLE_KEY, clean === 'basic' ? '0' : '1');
+  } catch {}
+}
+
+export function isGlbEnabled() {
+  return getHeroModelMode() !== 'basic';
 }
 
 export function setGlbEnabled(flag) {
-  try {
-    localStorage.setItem(TOGGLE_KEY, flag ? '1' : '0');
-  } catch {}
+  setHeroModelMode(flag ? 'kirito' : 'basic');
 }
 
 export function isGlbReady(key) {
@@ -74,19 +87,422 @@ function loadSingleGlb(key, url) {
   });
 }
 
+const loadListeners = [];
+
 export function preloadGlbAssets({ onLoaded } = {}) {
+  if (onLoaded) loadListeners.push(onLoaded);
   if (!preloadPromise) {
     preloadPromise = Promise.all(
-      Object.entries(GLB_PATHS).map(([k, url]) => loadSingleGlb(k, url))
-    ).then((results) => {
-      const anyOk = results.some(Boolean);
-      if (anyOk && onLoaded) onLoaded();
-      return anyOk;
-    });
+      Object.entries(GLB_PATHS).map(([k, url]) =>
+        loadSingleGlb(k, url).then((ok) => {
+          if (ok) loadListeners.forEach((fn) => { try { fn(k); } catch {} });
+          return ok;
+        })
+      )
+    ).then((results) => results.some(Boolean));
   } else if (onLoaded) {
     preloadPromise.then((anyOk) => { if (anyOk) onLoaded(); });
   }
   return preloadPromise;
+}
+
+// === KIRITO HAND-ATTACHED 3D WEAPONS (Aligned to Kirito's hand_r / hand_l +Z forward fist axis) ===
+function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
+  const rightHand = bones.hand_r;
+  const leftHand = bones.hand_l;
+  if (!rightHand) return;
+
+  const bladeMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    emissive: glowColor,
+    emissiveIntensity: 0.28,
+    metalness: 0.72,
+    roughness: 0.24
+  });
+  const darkBladeMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    emissive: glowColor,
+    emissiveIntensity: 0.35,
+    metalness: 0.82,
+    roughness: 0.22
+  });
+  const cyanBladeMat = new THREE.MeshStandardMaterial({
+    color: 0x67e8f9,
+    emissive: 0x06b6d4,
+    emissiveIntensity: 0.45,
+    metalness: 0.52,
+    roughness: 0.22
+  });
+  const handleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.4 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.3 });
+
+  const makeHandMount = () => {
+    const mount = new THREE.Group();
+    mount.name = '__kiritoWeaponMount';
+    // Palm grip center; rotate X +90° so +Y blade geometry extends straight forward along +Z out of fist!
+    mount.position.set(0, 0.085, 0.025);
+    mount.rotation.set(Math.PI / 2, 0, 0);
+    return mount;
+  };
+
+  const rMount = makeHandMount();
+
+  if (weaponTypeId === 'sword_shield' || weaponTypeId === 'one_hand_sword') {
+    const isOneHand = weaponTypeId === 'one_hand_sword';
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.24, 6), handleMat);
+    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), goldMat);
+    pommel.position.y = -0.13;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.06), isOneHand ? handleMat : goldMat);
+    guard.position.y = 0.12;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.085, 1.05, 0.026), isOneHand ? darkBladeMat : bladeMat);
+    blade.position.y = 0.66;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 4), isOneHand ? darkBladeMat : bladeMat);
+    tip.rotation.y = Math.PI / 4;
+    tip.position.y = 1.26;
+    rMount.add(grip, pommel, guard, blade, tip);
+    rightHand.add(rMount);
+
+    if (weaponTypeId === 'sword_shield' && leftHand) {
+      const shieldGrp = new THREE.Group();
+      shieldGrp.name = '__kiritoShieldMount';
+      shieldGrp.position.set(-0.065, 0.06, 0.02);
+      shieldGrp.rotation.set(0, -Math.PI / 2, 0);
+      const disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.34, 0.045, 16),
+        new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.55, roughness: 0.35 })
+      );
+      disc.rotation.x = Math.PI / 2;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.032, 8, 24), goldMat);
+      const boss = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 10, 8),
+        new THREE.MeshBasicMaterial({ color: glowColor })
+      );
+      boss.position.z = 0.02;
+      shieldGrp.add(disc, rim, boss);
+      leftHand.add(shieldGrp);
+    }
+  } else if (weaponTypeId === 'rapier') {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.22, 6), handleMat);
+    const cup = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), bladeMat);
+    cup.rotation.x = Math.PI;
+    cup.position.y = 0.15;
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.026, 0.03), goldMat);
+    cross.position.y = 0.12;
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.032, 1.28, 6), bladeMat);
+    blade.position.y = 0.78;
+    rMount.add(grip, cup, cross, blade);
+    rightHand.add(rMount);
+  } else if (weaponTypeId === 'dagger') {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 6), handleMat);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.05), handleMat);
+    guard.position.y = 0.10;
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.58, 4), bladeMat);
+    blade.scale.set(1, 1, 0.45);
+    blade.position.y = 0.40;
+    rMount.add(grip, guard, blade);
+    rightHand.add(rMount);
+  } else if (weaponTypeId === 'greatsword') {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.36, 6), handleMat);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.09), handleMat);
+    guard.position.y = 0.18;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.55, 0.045), darkBladeMat);
+    blade.position.y = 0.98;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.155, 0.28, 4), darkBladeMat);
+    tip.rotation.y = Math.PI / 4;
+    tip.position.y = 1.89;
+    rMount.add(grip, guard, blade, tip);
+    rightHand.add(rMount);
+  } else if (weaponTypeId === 'axe_mace') {
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.034, 1.35, 8),
+      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.78 })
+    );
+    shaft.position.y = 0.52;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.36, 0.09), bladeMat);
+    head.position.y = 1.08;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 6), bladeMat);
+    spike.position.y = 1.36;
+    rMount.add(shaft, head, spike);
+    rightHand.add(rMount);
+  } else if (weaponTypeId === 'staff') {
+    const rod = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.028, 0.032, 1.65, 8),
+      new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.5 })
+    );
+    rod.position.y = 0.52;
+    const orb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.16, 0),
+      new THREE.MeshBasicMaterial({ color: glowColor || 0xc084fc })
+    );
+    orb.position.y = 1.44;
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.24, 0.024, 6, 20),
+      new THREE.MeshBasicMaterial({ color: 0xe9d5ff })
+    );
+    ring.position.y = 1.44;
+    rMount.add(rod, orb, ring);
+    rightHand.add(rMount);
+  } else if (weaponTypeId === 'dual_blades') {
+    const makeBlade = (mat) => {
+      const m = makeHandMount();
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.24, 6), handleMat);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.06), handleMat);
+      guard.position.y = 0.12;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.085, 1.06, 0.026), mat);
+      blade.position.y = 0.66;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 4), mat);
+      tip.rotation.y = Math.PI / 4;
+      tip.position.y = 1.26;
+      m.add(grip, guard, blade, tip);
+      return m;
+    };
+    rightHand.add(makeBlade(darkBladeMat));
+    if (leftHand) leftHand.add(makeBlade(cyanBladeMat));
+  }
+}
+
+function createKiritoController(cloned, asset, bones, uniqueMats, opts) {
+  const { weaponTypeId = 'sword_shield', glowColor = 0x38bdf8 } = opts;
+
+  attachKiritoWeapons(bones, weaponTypeId, glowColor);
+
+  const mixer = new THREE.AnimationMixer(cloned);
+  const actions = {};
+  const durations = {};
+  asset.animations.forEach((clip) => {
+    const k = clip.name.toLowerCase();
+    const act = mixer.clipAction(clip);
+    actions[k] = act;
+    durations[k] = clip.duration || 1.0;
+  });
+
+  const getIdleClipName = () => {
+    if (weaponTypeId === 'sword_shield' && actions.idle_shield) return 'idle_shield';
+    if ((weaponTypeId === 'one_hand_sword' || weaponTypeId === 'rapier' || weaponTypeId === 'dual_blades') && actions.idle_sword) return 'idle_sword';
+    if (weaponTypeId === 'dagger' && actions.one_hand_weapon_idle) return 'one_hand_weapon_idle';
+    return actions.idle_a ? 'idle_a' : Object.keys(actions)[0];
+  };
+
+  let activeLoco = null;
+  let activeOneShot = null;
+  let desiredLocoMode = 'idle';
+  let desiredLocoSpeed = 1.0;
+
+  const playLoco = (mode, speedScale = 1.0) => {
+    desiredLocoMode = mode;
+    desiredLocoSpeed = speedScale;
+    let clipKey = getIdleClipName();
+    if (mode === 'run') clipKey = actions.run_anime ? 'run_anime' : (actions.sprint ? 'sprint' : 'jog');
+    else if (mode === 'walk') clipKey = actions.walk ? 'walk' : 'jog';
+    else if (mode === 'dizzy') clipKey = actions.dizzy ? 'dizzy' : getIdleClipName();
+
+    const target = actions[clipKey] || actions.idle_a || Object.values(actions)[0];
+    if (!target) return;
+    target.setLoop(THREE.LoopRepeat, Infinity);
+    target.timeScale = mode === 'run' ? speedScale * 1.15 : speedScale;
+    if (activeOneShot) return; // Wait until one-shot action finishes before crossfading back
+    if (activeLoco === target && target.isRunning()) return;
+    if (activeLoco && activeLoco !== target) {
+      target.reset().setEffectiveWeight(1).play();
+      activeLoco.crossFadeTo(target, 0.14, false);
+    } else {
+      target.reset().setEffectiveWeight(1).play();
+    }
+    activeLoco = target;
+  };
+
+  const playOneShot = (clipNames, targetDuration = 0.42, clamp = false) => {
+    const names = Array.isArray(clipNames) ? clipNames : [clipNames];
+    let pickedKey = null;
+    for (const nm of names) {
+      if (actions[nm]) { pickedKey = nm; break; }
+    }
+    if (!pickedKey) return targetDuration;
+
+    const nextAct = actions[pickedKey];
+    const clipDur = Math.max(0.25, durations[pickedKey] || 0.8);
+    const speed = clamp ? 1.35 : Math.max(1.1, Math.min(2.6, clipDur / Math.max(0.28, targetDuration)));
+    const actualDur = clipDur / speed;
+
+    if (activeOneShot && activeOneShot !== nextAct) {
+      activeOneShot.fadeOut(0.06);
+    }
+    if (activeLoco && !clamp) {
+      activeLoco.fadeOut(0.08);
+    } else if (activeLoco && clamp) {
+      activeLoco.stop();
+    }
+
+    nextAct.reset();
+    nextAct.setLoop(THREE.LoopOnce, 1);
+    nextAct.clampWhenFinished = clamp;
+    nextAct.timeScale = speed;
+    nextAct.setEffectiveWeight(1);
+    nextAct.fadeIn(0.06).play();
+    activeOneShot = nextAct;
+    return actualDur;
+  };
+
+  playLoco('idle', 1.0);
+
+  const attackPools = {
+    sword_shield:   ['sword_regular_a', 'sword_regular_b', 'shield_oneshot'],
+    one_hand_sword: ['sword_regular_a', 'sword_regular_b', 'sword_regular_c'],
+    rapier:         ['spear_thrust', 'sword_regular_a', 'sword_regular_b'],
+    dagger:         ['dagger_stab', 'sword_regular_a', 'dual_wield_cross_slash'],
+    greatsword:     ['two_handed_horizontal_swing', 'two_handed_overhead_slam', 'sword_regular_c'],
+    axe_mace:       ['two_handed_overhead_slam', 'two_handed_horizontal_swing', 'attack_ground_pound'],
+    staff:          ['two-hand_blast', 'power_burst', 'two-hand_blast'],
+    dual_blades:    ['dual_wield_combo', 'dual_wield_cross_slash', 'sword_regular_a']
+  };
+
+  const skill1Map = {
+    sword_shield:   ['shield_oneshot', 'sword_regular_c'],
+    one_hand_sword: ['one_hand_slash_combo', 'sword_attack'],
+    rapier:         ['spear_thrust', 'sword_attack'],
+    dagger:         ['dagger_stab', 'dual_wield_cross_slash'],
+    greatsword:     ['two_handed_overhead_slam', 'two_handed_horizontal_swing'],
+    axe_mace:       ['two_handed_overhead_slam', 'attack_ground_pound'],
+    staff:          ['two-hand_blast', 'power_burst'],
+    dual_blades:    ['dual_wield_cross_slash', 'dual_wield_combo']
+  };
+
+  const skill2Map = {
+    sword_shield:   ['defend', 'attack_jump'],
+    one_hand_sword: ['attack_jump', 'sword_attack'],
+    rapier:         ['sword_attack', 'spear_thrust'],
+    dagger:         ['dual_wield_cross_slash', 'dagger_stab'],
+    greatsword:     ['attack_ground_pound', 'two_handed_overhead_slam'],
+    axe_mace:       ['attack_ground_pound', 'two_handed_horizontal_swing'],
+    staff:          ['power_burst', 'two-hand_blast'],
+    dual_blades:    ['dual_wield_combo', 'attack_jump']
+  };
+
+  let wasDowned = false;
+
+  return {
+    key: 'kirito',
+    mixer,
+    bones,
+    cloned,
+    actionType: null,
+    actionTimer: 0,
+    actionDuration: 0.38,
+    comboIndex: 0,
+    hitFlash: 0,
+    hitFlinch: 0,
+    staggered: false,
+    downed: false,
+    dead: false,
+
+    setLocomotion(mode, speedScale = 1.0) {
+      if (this.dead || this.downed) return;
+      playLoco(mode, speedScale);
+    },
+
+    triggerAttack(comboStep = null) {
+      if (this.dead || this.downed) return null;
+      const pool = attackPools[weaponTypeId] || attackPools.sword_shield;
+      if (typeof comboStep === 'number') this.comboIndex = ((comboStep % pool.length) + pool.length) % pool.length;
+      else this.comboIndex = (this.comboIndex + 1) % pool.length;
+      const clipName = pool[this.comboIndex];
+      const dur = playOneShot([clipName, 'sword_regular_a'], 0.42, false);
+      this.actionType = 'attack';
+      this.actionDuration = Math.min(0.68, dur);
+      this.actionTimer = this.actionDuration;
+      return { variant: this.comboIndex, duration: this.actionDuration };
+    },
+
+    triggerSkill(slot = 1) {
+      if (this.dead || this.downed) return;
+      const list = slot === 2 ? (skill2Map[weaponTypeId] || ['attack_jump']) : (skill1Map[weaponTypeId] || ['one_hand_slash_combo']);
+      const dur = playOneShot(list, slot === 2 ? 0.65 : 0.55, false);
+      this.actionType = slot === 2 ? 'skill2' : 'skill1';
+      this.actionDuration = Math.min(0.85, dur);
+      this.actionTimer = this.actionDuration;
+    },
+
+    triggerDodge() {
+      if (this.dead || this.downed) return;
+      const dur = playOneShot(['roll', 'dodge_back'], 0.46, false);
+      this.actionType = 'dodge';
+      this.actionDuration = Math.min(0.55, dur);
+      this.actionTimer = this.actionDuration;
+    },
+
+    triggerWindup(duration = 0.85) {
+      this.actionType = 'windup';
+      this.actionDuration = duration;
+      this.actionTimer = duration;
+    },
+
+    triggerHit() {
+      if (this.dead) return;
+      this.hitFlash = 0.18;
+      if (!activeOneShot && !this.downed) {
+        const dur = playOneShot(['hit_chest'], 0.24, false);
+        this.actionType = 'hit';
+        this.actionDuration = Math.min(0.28, dur);
+        this.actionTimer = this.actionDuration;
+      }
+    },
+
+    triggerDeath() {
+      this.dead = true;
+      this.actionType = 'death';
+      playOneShot(['death_a'], 1.2, true);
+    },
+
+    update(dt) {
+      if (this.downed && !wasDowned && !this.dead) {
+        wasDowned = true;
+        playOneShot(['death_a'], 1.0, true);
+      } else if (!this.downed && wasDowned && !this.dead) {
+        wasDowned = false;
+        if (activeOneShot) { activeOneShot.stop(); activeOneShot = null; }
+        activeLoco = null;
+        playLoco('idle', 1.0);
+      }
+
+      mixer.update(dt);
+
+      // Hit flash emissive feedback
+      if (this.hitFlash > 0) {
+        this.hitFlash = Math.max(0, this.hitFlash - dt);
+        const f = this.hitFlash / 0.18;
+        uniqueMats.forEach((m) => {
+          m.emissive.setRGB(0.85 * f, 0.18 * f, 0.12 * f);
+          m.emissiveIntensity = 0.25 + f * 0.85;
+        });
+      } else {
+        uniqueMats.forEach((m) => {
+          m.emissive.setHex(0x000000);
+          m.emissiveIntensity = 0;
+        });
+      }
+
+      if (this.dead || this.downed) return;
+
+      if (this.staggered && !activeOneShot) {
+        playLoco('dizzy', 1.0);
+        return;
+      }
+
+      if (this.actionTimer > 0) {
+        this.actionTimer = Math.max(0, this.actionTimer - dt);
+        if (this.actionTimer <= 0) {
+          this.actionType = null;
+          if (activeOneShot) {
+            const prev = activeOneShot;
+            activeOneShot = null;
+            activeLoco = null;
+            playLoco(desiredLocoMode, desiredLocoSpeed);
+            prev.fadeOut(0.12);
+          }
+        }
+      }
+    }
+  };
 }
 
 // Reusable scratch math objects (zero per-frame GC allocation)
@@ -130,7 +546,9 @@ export function createAnimatedGlbModel(key, opts = {}) {
       if (
         ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head',
          'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand',
-         'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'].includes(obj.name)
+         'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand',
+         'pelvis', 'spine_01', 'spine_02', 'spine_03', 'head',
+         'hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r'].includes(obj.name)
       ) {
         bones[obj.name] = obj;
       }
@@ -146,11 +564,16 @@ export function createAnimatedGlbModel(key, opts = {}) {
         let instMat = matMap.get(origMat);
         if (!instMat) {
           instMat = origMat.clone();
-          instMat.roughness = Math.min(0.78, instMat.roughness ?? 0.8);
-          const nm = (obj.name || '').toLowerCase();
-          instMat.metalness = (nm.includes('sword') || nm.includes('cleaver') || nm.includes('chainmail') || nm.includes('pauldron') || nm.includes('helmet'))
-            ? 0.42
-            : (instMat.metalness ?? 0.05);
+          if (key === 'kirito') {
+            instMat.roughness = Math.max(0.58, Math.min(0.88, instMat.roughness ?? 0.72));
+            instMat.metalness = 0.04;
+          } else {
+            instMat.roughness = Math.min(0.78, instMat.roughness ?? 0.8);
+            const nm = (obj.name || '').toLowerCase();
+            instMat.metalness = (nm.includes('sword') || nm.includes('cleaver') || nm.includes('chainmail') || nm.includes('pauldron') || nm.includes('helmet'))
+              ? 0.42
+              : (instMat.metalness ?? 0.05);
+          }
           if (isMidBoss) {
             instMat.emissive = new THREE.Color(0x3a0f08);
             instMat.emissiveIntensity = 0.25;
@@ -201,6 +624,18 @@ export function createAnimatedGlbModel(key, opts = {}) {
     allyRing.rotation.x = -Math.PI / 2;
     allyRing.position.y = 0.04;
     wrapper.add(allyRing);
+  }
+
+  // Dedicated Kirito Native Animation & Weapon-Attachment Controller
+  if (key === 'kirito') {
+    const kCtrl = createKiritoController(cloned, asset, bones, uniqueMats, opts);
+    wrapper.userData = {
+      isGlb: true,
+      glbKey: 'kirito',
+      animCtrl: kCtrl,
+      weaponPivot: { rotation: { x: 0, y: 0, z: 0 } }
+    };
+    return wrapper;
   }
 
   // Baked GLB AnimationMixer (Idle / Walk / Run)
