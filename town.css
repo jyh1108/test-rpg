@@ -334,6 +334,18 @@
   box-shadow: 0 0 13px rgba(16, 185, 129, 0.75), 0 4px 10px rgba(0, 0, 0, 0.6);
 }
 
+.town-npc-tag[data-theme="inventory"] .town-npc-emblem {
+  background: radial-gradient(circle at 35% 30%, #2dd4bf, #0f766e);
+  border-color: #99f6e4;
+  box-shadow: 0 0 13px rgba(20, 184, 166, 0.78), 0 4px 10px rgba(0, 0, 0, 0.6);
+}
+
+.town-npc-tag[data-theme="skills"] .town-npc-emblem {
+  background: radial-gradient(circle at 35% 30%, #e879f9, #6b21a8);
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.8), 0 4px 10px rgba(0, 0, 0, 0.6);
+}
+
 .town-npc-tag[data-theme="soon"] .town-npc-emblem {
   background: radial-gradient(circle at 35% 30%, #64748b, #334155);
   border-color: #cbd5e1;
@@ -434,6 +446,16 @@
 .town-interact-btn[data-theme="quest"] {
   border-color: #34d399;
   box-shadow: 0 0 16px rgba(52, 211, 153, 0.44), 0 6px 16px rgba(0, 0, 0, 0.68);
+}
+
+.town-interact-btn[data-theme="inventory"] {
+  border-color: #2dd4bf;
+  box-shadow: 0 0 16px rgba(20, 184, 166, 0.48), 0 6px 16px rgba(0, 0, 0, 0.68);
+}
+
+.town-interact-btn[data-theme="skills"] {
+  border-color: #c084fc;
+  box-shadow: 0 0 16px rgba(192, 132, 252, 0.5), 0 6px 16px rgba(0, 0, 0, 0.68);
 }
 
 .town-interact-btn[data-theme="soon"] {
