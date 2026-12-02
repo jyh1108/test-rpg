@@ -1508,6 +1508,12 @@ function loginCharacter(charObj) {
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
   state.player.activeBuffs = {};
+  let grantedTestRuby = false;
+  if (!save.v181TestRubyGranted) {
+    save.ruby = (save.ruby || 0) + 1000;
+    save.v181TestRubyGranted = true;
+    grantedTestRuby = true;
+  }
   persistAccount();
   if (state.previewMesh) { scene.remove(state.previewMesh); state.previewMesh = null; }
   document.getElementById('char-screen').classList.add('hidden');
@@ -1515,7 +1521,9 @@ function loginCharacter(charObj) {
   enterTown();
   syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
   syncMyOnlineParty(save).then(() => updateHud());
-  showToast(`⚔️ [Lv.${save.level} ${JOB_CLASSES[save.jobId].name}] ${save.name} 접속!`);
+  showToast(grantedTestRuby
+    ? `🎁 테스트 지원 ♦️ 루비 +1,000 지급! (보유: ${(save.ruby || 0).toLocaleString()} 루비)`
+    : `⚔️ [Lv.${save.level} ${JOB_CLASSES[save.jobId].name}] ${save.name} 접속!`);
 }
 
 // --- BroadcastChannel Realtime Sync ---
@@ -3286,6 +3294,22 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
 
 document.getElementById('town-quest-bar').addEventListener('click', () => openQuestModal());
 document.getElementById('btn-open-shop').addEventListener('click', () => openShopModal());
+
+// Failsafe: Ensure Pet 10-Pull Overlay always starts scrolled to top & supports ESC close
+const shopRootEl = document.getElementById('shop-root');
+if (shopRootEl && typeof MutationObserver !== 'undefined') {
+  const petOverlayObs = new MutationObserver(() => {
+    const grid = shopRootEl.querySelector('.pet-res-grid');
+    if (grid) grid.scrollTop = 0;
+  });
+  petOverlayObs.observe(shopRootEl, { childList: true });
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') {
+    const closePet = document.getElementById('pet-res-close-x') || document.getElementById('pet-rate-close');
+    if (closePet) closePet.click();
+  }
+});
 document.getElementById('btn-open-guild').addEventListener('click', () => openGuildModal());
 
 const quickDrawerEl = document.getElementById('quick-drawer');
@@ -3358,8 +3382,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v181Note = {
+    version: 'v1.8.1 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[펫 10회 뽑기 결과창 스크롤 & 닫기 수정] 결과 팝업을 화면 고정(fixed · 82dvh) Flex 구조로 변경해 상단 빨간 [✕] 닫기 버튼과 하단 [확인] 버튼을 항상 고정 노출하고, 중앙 10연뽑 목록만 부드럽게 터치 스크롤되도록 해결',
+      '[테스트용 루비 지원] 접속 시 캐릭터당 ♦️ 1,000 루비 자동 지급 및 우측 상단 ☰ 메뉴에 [🎁 테스트 루비 +500 받기] 버튼 추가'
+    ]
+  };
   const v180Note = {
-    version: 'v1.8.0 (현재 버전)',
+    version: 'v1.8.0',
     date: '2026-12-02',
     items: [
       '[초고속 실시간 멀티 동기화(js/netSync.js)] WebRTC P2P 직결(20Hz·약 20~40ms)을 기본 통신으로 연결해 지연 시간을 대폭 단축하고, 모바일 통신망 차단 시 무대기 고속 클라우드 동기화로 자동 전환',
@@ -3569,7 +3601,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -3758,6 +3790,11 @@ function renderPartyModal() {
         <div style="color:#94a3b8;font-size:10.5px;text-align:center;padding:6px">전투력 랭킹 불러오는 중...</div>
       </div>
     </div>
+    <div style="display:flex;gap:6px;margin-top:8px">
+      <button class="mini-pill-btn" id="btn-test-ruby-500" style="flex:1;padding:7px 8px;background:rgba(225,29,72,0.24);border-color:#fb7185;color:#ffe4e6;font-weight:900">
+        🎁 테스트 루비 +500 받기 (현재 ♦️ ${(save.ruby || 0).toLocaleString()})
+      </button>
+    </div>
   `;
 
   const saveNowBtn = document.getElementById('btn-cloud-save-now');
@@ -3771,6 +3808,17 @@ function renderPartyModal() {
       } catch {
         showToast('⚠️ 서버 저장 실패 (네트워크 확인)');
       }
+    });
+  }
+  const testRubyBtn = document.getElementById('btn-test-ruby-500');
+  if (testRubyBtn) {
+    testRubyBtn.addEventListener('click', () => {
+      if (!save) return;
+      save.ruby = (save.ruby || 0) + 500;
+      persistSave();
+      updateHud();
+      renderPartyModal();
+      showToast(`🎁 테스트 루비 +500 지급 완료! (보유: ♦️ ${save.ruby.toLocaleString()})`);
     });
   }
   refreshLeaderboardUi();
