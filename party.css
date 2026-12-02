@@ -722,20 +722,49 @@ body.perf-no-blur *::after {
   gap: 8px;
 }
 
-/* === V20.0 CLASSLESS WEAPON-SKILL-PRESET WINDOW STYLES === */
+/* === V20.2 CLASSLESS WEAPON-SKILL-PRESET WINDOW STYLES (CENTERED, NO HORIZONTAL SCROLL) === */
+#modal-skills {
+  padding: 8px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+#skills-root.skill-modal-shell {
+  width: min(95vw, 540px) !important;
+  max-width: 95vw !important;
+  max-height: 88vh !important;
+  max-height: 88dvh !important;
+  padding: 0 !important;
+  margin: 0 auto !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  box-sizing: border-box !important;
+}
+
+.wsk-shell,
+.wsk-shell * {
+  box-sizing: border-box;
+}
+
 .wsk-shell {
-  width: min(97vw, 560px);
+  width: 100%;
+  max-width: 100%;
   max-height: 88vh;
   max-height: 88dvh;
   background: linear-gradient(180deg, #131c34 0%, #090f1d 100%);
   border: 2px solid #38bdf8;
   border-radius: 13px;
-  padding: 12px;
-  box-shadow: 0 0 32px rgba(56, 189, 248, 0.3), 0 18px 44px rgba(0, 0, 0, 0.9);
+  padding: 10px;
+  box-shadow: 0 0 28px rgba(56, 189, 248, 0.3), 0 18px 44px rgba(0, 0, 0, 0.9);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   overflow: hidden;
+  touch-action: pan-y;
 }
 
 .wsk-head {
@@ -743,28 +772,34 @@ body.perf-no-blur *::after {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding-bottom: 7px;
+  padding-bottom: 6px;
   border-bottom: 1px solid rgba(56, 189, 248, 0.35);
   flex-shrink: 0;
+  min-width: 0;
 }
 
 .wsk-title {
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 900;
   color: #e0f2fe;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .wsk-head-right {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .wsk-sp-pill {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
-  padding: 3px 7px;
-  border-radius: 7px;
+  padding: 2px 6px;
+  border-radius: 6px;
   background: rgba(14, 165, 233, 0.22);
   border: 1px solid #38bdf8;
   color: #bae6fd;
@@ -808,11 +843,15 @@ body.perf-no-blur *::after {
 .wsk-body {
   flex: 1 1 auto;
   min-height: 0;
+  width: 100%;
   overflow-y: auto;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   padding-right: 2px;
 }
 
@@ -1090,15 +1129,16 @@ body.perf-no-blur *::after {
 
 .wsk-btn {
   flex: 1;
-  min-width: 82px;
+  min-width: 0;
   background: #17263f;
   border: 1px solid #3b557c;
   border-radius: 7px;
   color: #e2e8f0;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
-  padding: 6px 6px;
+  padding: 6px 4px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .wsk-btn.active-s1 {
