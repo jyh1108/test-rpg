@@ -50,6 +50,119 @@ export function getActiveOnlineParty() {
   return ui.currentParty;
 }
 
+export function getPartyRoleInfo(save) {
+  const room = ui.currentParty;
+  if (!save || !save.partyId || !room || !room.members || !room.members[save.id]) {
+    return {
+      inParty: false,
+      isHost: false,
+      isMemberOnly: false,
+      party: null,
+      hostName: '',
+      memberCount: 0,
+      maxMembers: 4
+    };
+  }
+  const members = Object.values(room.members || {});
+  const hostObj = room.members[room.hostCharId] || members[0];
+  const isHost = room.hostCharId === save.id;
+  return {
+    inParty: true,
+    isHost,
+    isMemberOnly: !isHost,
+    party: room,
+    hostName: hostObj?.name || '파티장',
+    memberCount: members.length,
+    maxMembers: room.maxMembers || 4
+  };
+}
+
+let towerLaunchBusy = false;
+export async function launchPartyFromTowerGate({ floor, contentType, dungeonId }) {
+  if (!ctx) return false;
+  const save = ctx.getSave();
+  const role = getPartyRoleInfo(save);
+  if (!role.inParty || !role.isHost || !role.party) return false;
+
+  const cs = getCloudStatus();
+  if (cs.status !== 'online') {
+    ctx.showToast('☁️ 서버 연결 후 파티 출격을 시도해 주세요.');
+    return false;
+  }
+  if (towerLaunchBusy) return false;
+  towerLaunchBusy = true;
+
+  try {
+    const fresh = (await fetchPartyRoom(role.party.id)) || role.party;
+    if (!fresh || fresh.hostCharId !== save.id) {
+      ctx.showToast('🔒 파티장만 파티 출격을 시작할 수 있습니다.');
+      return false;
+    }
+
+    const targetFloor = Number(floor) || 1;
+    const targetType = contentType === 'boss' ? 'boss' : 'dungeon';
+    const floorObj = FLOORS.find((x) => x.floor === targetFloor) || FLOORS[0];
+    const targetDgId = dungeonId || floorObj.dungeonId || `${targetFloor}-1`;
+    const nextSeq = (fresh.launchSeq || 0) + 1;
+    const label = getFloorLabel(targetFloor, targetType);
+    const nextChat = [
+      ...(Array.isArray(fresh.chat) ? fresh.chat : []),
+      { sender: '시스템', text: `⚔️ 파티장(${save.name})이 [${label}] 동시 출격을 시작했습니다!`, ts: Date.now() }
+    ].slice(-14);
+
+    ctx.closeAllModals();
+    ctx.showToast(`⚔️ [${label}] 파티 전원 동시 출격 중...`);
+
+    await updatePartyRoom(fresh.id, {
+      floor: targetFloor,
+      contentType: targetType,
+      dungeonId: targetDgId,
+      status: 'in_combat',
+      launchSeq: nextSeq,
+      live: {},
+      chat: nextChat
+    });
+    return true;
+  } catch (err) {
+    console.warn('launchPartyFromTowerGate error:', err);
+    ctx.showToast(formatPartyError(err));
+    return false;
+  } finally {
+    setTimeout(() => { towerLaunchBusy = false; }, 500);
+  }
+}
+
+export async function leaveOnlinePartyQuick(save) {
+  if (!ctx || !save) return false;
+  const role = getPartyRoleInfo(save);
+  if (!role.inParty || !role.party) return false;
+
+  const room = role.party;
+  const isHost = role.isHost;
+  const msg = isHost ? `[${room.title}] 파티를 해산할까요?` : `[${room.title}] 파티에서 탈퇴할까요?`;
+  if (!confirm(msg)) return false;
+
+  try {
+    detachPartyListener();
+    if (isHost) {
+      await deletePartyRoom(room.id);
+    } else {
+      await updatePartyRoom(room.id, { [`members.${save.id}`]: guildDeleteField() });
+    }
+    save.partyId = null;
+    ui.currentParty = null;
+    lastHandledLaunchSeq = 0;
+    ctx.persistSave();
+    ctx.updateHud();
+    if (ctx.onPartyChanged) ctx.onPartyChanged();
+    ctx.showToast(isHost ? '🗑️ 파티를 해산했습니다.' : '🚪 파티에서 탈퇴했습니다. 이제 단독 입장이 가능합니다.');
+    return true;
+  } catch (err) {
+    ctx.showToast(formatPartyError(err));
+    return false;
+  }
+}
+
 export function hasPartyBoardAlert(save) {
   if (!save) return false;
   const p = ui.currentParty;
@@ -139,6 +252,7 @@ function attachPartyListener(partyId) {
         if (!document.getElementById('modal-partyboard')?.classList.contains('hidden')) {
           refreshPartyList().then(renderPartyBoard);
         }
+        if (ctx.onPartyChanged) ctx.onPartyChanged();
         ctx.updateHud();
         return;
       }
@@ -165,10 +279,11 @@ function attachPartyListener(partyId) {
         ctx.onReceivePartyLiveState(room, myCombatLaunchSeq);
       }
 
-      // 3) Re-render party modal if open
+      // 3) Re-render party modal & tower modal if open
       if (!document.getElementById('modal-partyboard')?.classList.contains('hidden')) {
         renderPartyBoard();
       }
+      if (ctx.onPartyChanged) ctx.onPartyChanged();
       ctx.updateHud();
     },
     (err) => {
@@ -1092,6 +1207,7 @@ function bindLobbyEvents(save, room) {
         ui.currentParty = null;
         lastHandledLaunchSeq = 0;
         ctx.persistSave(); ctx.updateHud();
+        if (ctx.onPartyChanged) ctx.onPartyChanged();
         await refreshPartyList();
         renderPartyBoard();
         ctx.showToast(isHost ? '🗑️ 파티를 해산했습니다.' : '🚪 파티에서 나왔습니다.');

@@ -81,6 +81,9 @@ import {
   syncMyOnlineParty,
   detachOnlinePartyOnLogout,
   getActiveOnlineParty,
+  getPartyRoleInfo,
+  launchPartyFromTowerGate,
+  leaveOnlinePartyQuick,
   hasPartyBoardAlert,
   reportOnlinePartyDamage,
   syncOnlinePartyCombatTick,
@@ -946,14 +949,22 @@ initPartyBoardUI({
   updateHud,
   showToast,
   closeAllModals,
+  onPartyChanged: () => {
+    if (!document.getElementById('modal-tower')?.classList.contains('hidden')) {
+      renderTowerModal();
+    }
+  },
   onLaunchPartyCombat: (room) => {
     if (!room || !save) return;
     closeAllModals();
-    showToast(`⚔️ [${room.title}] 파티 출격!`);
+    const label = room.contentType === 'boss'
+      ? `${room.floor || 1}층 보스`
+      : `${room.dungeonId || `${room.floor || 1}-1`} 던전`;
+    showToast(`⚔️ [${room.title}] ${label} 파티 동시 출격!`);
     if (room.contentType === 'boss') {
-      startFloorCombat(Number(room.floor) || 1);
+      startFloorCombat(Number(room.floor) || 1, { fromPartyLaunch: true });
     } else {
-      startDungeonCombat(room.dungeonId || `${room.floor || 1}-1`);
+      startDungeonCombat(room.dungeonId || `${room.floor || 1}-1`, { fromPartyLaunch: true });
     }
   },
   onReceivePartyLiveState: (room, activeSeq) => {
@@ -1311,9 +1322,21 @@ function enterTown() {
 }
 
 // === START X-1 DUNGEON COMBAT ===
-function startDungeonCombat(dungeonId) {
+function startDungeonCombat(dungeonId, opts = {}) {
   const dg = DUNGEONS[dungeonId];
   if (!dg) return;
+
+  if (!opts.fromPartyLaunch) {
+    const pr = getPartyRoleInfo(save);
+    if (pr.isMemberOnly) {
+      showToast(`🔒 파티장(${pr.hostName})만 던전에 입장할 수 있습니다. (파티 탈퇴 후 가능)`);
+      return;
+    }
+    if (pr.isHost) {
+      launchPartyFromTowerGate({ floor: dg.floor, contentType: 'dungeon', dungeonId: dg.id });
+      return;
+    }
+  }
   const floorData = FLOORS.find((f) => f.floor === dg.floor) || FLOORS[0];
 
   closeAllModals();
@@ -1409,9 +1432,21 @@ function spawnDungeonWave(waveNum) {
 }
 
 // === START FLOOR BOSS COMBAT ===
-function startFloorCombat(floorNum) {
+function startFloorCombat(floorNum, opts = {}) {
   const floorData = FLOORS.find((f) => f.floor === floorNum);
   if (!floorData || floorData.lockedFuture) return;
+
+  if (!opts.fromPartyLaunch) {
+    const pr = getPartyRoleInfo(save);
+    if (pr.isMemberOnly) {
+      showToast(`🔒 파티장(${pr.hostName})만 보스 레이드에 입장할 수 있습니다. (파티 탈퇴 후 가능)`);
+      return;
+    }
+    if (pr.isHost) {
+      launchPartyFromTowerGate({ floor: floorNum, contentType: 'boss', dungeonId: floorData.dungeonId || `${floorNum}-1` });
+      return;
+    }
+  }
 
   closeAllModals();
   clearCombatEntities();
@@ -2811,6 +2846,11 @@ function openTownMenuAction(actionId) {
   if (actionId === 'tower') {
     renderTowerModal();
     document.getElementById('modal-tower').classList.remove('hidden');
+    if (save && (save.partyId || (save.pendingPartyIds && save.pendingPartyIds.length > 0))) {
+      syncMyOnlineParty(save).then(() => {
+        if (!document.getElementById('modal-tower')?.classList.contains('hidden')) renderTowerModal();
+      });
+    }
   } else if (actionId === 'inventory') {
     openInventoryModal('bag');
   } else if (actionId === 'skills') {
@@ -2858,8 +2898,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v172Note = {
+    version: 'v1.7.2 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[파티 던전 입장 권한 분리] 파티 참가 중에는 파티장만 던전·층 보스에 입장할 수 있도록 잠금 처리하고, 파티원은 층 공략 창 상단의 [🚪 탈퇴] 버튼이나 파티실에서 탈퇴 후 단독 입장 가능',
+      '[파티장 층 공략 게이트 동시 출격] 파티장이 마을의 [⚔️ 층 공략 게이트]에서 직접 던전이나 층 보스를 눌러도 대기 중인 파티원 전원에게 즉시 신호를 보내 다 같이 동시 출격하도록 연동'
+    ]
+  };
   const v171Note = {
-    version: 'v1.7.1 (현재 버전)',
+    version: 'v1.7.1',
     date: '2026-12-02',
     items: [
       '[전투 히트 범위 표시 제거] 플레이어 일반/스킬 공격·회피 링 및 던전 몬스터 공격 시 뜨던 바닥 히트 범위(빨간/주황 장판)를 제거하고, 층 보스 특수 패턴에서만 장판이 표시되도록 정리',
@@ -3052,7 +3100,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -3099,17 +3147,44 @@ function renderPatchModal() {
 // --- TOWER MODAL ---
 function renderTowerModal() {
   const list = document.getElementById('floor-list');
+  const shortcutBox = document.getElementById('tower-party-shortcut');
   const ptStatusEl = document.getElementById('tower-party-status-text');
-  const activePt = getActiveOnlineParty();
-  if (ptStatusEl) {
-    if (activePt) {
-      const mCnt = Object.keys(activePt.members || {}).length;
-      ptStatusEl.textContent = `참가중: [${activePt.title}] (${mCnt}/${activePt.maxMembers || 4}명)`;
+  const openPartyBtn = document.getElementById('btn-tower-open-party');
+  const pr = getPartyRoleInfo(save);
+
+  // Clean up any previously injected quick-leave button
+  document.getElementById('btn-tower-quick-leave')?.remove();
+
+  if (ptStatusEl && shortcutBox) {
+    if (pr.isMemberOnly) {
+      shortcutBox.style.borderColor = '#f59e0b';
+      shortcutBox.style.background = 'linear-gradient(135deg, rgba(180, 83, 9, 0.28), rgba(120, 53, 15, 0.25))';
+      ptStatusEl.innerHTML = `<span style="color:#fde68a;font-weight:800">🔒 파티원 대기중 (${pr.party.title} · 파티장: ${pr.hostName})</span><br/>파티장만 던전 입장이 가능합니다. 단독 입장은 파티 탈퇴 후 이용해 주세요.`;
+      if (openPartyBtn) {
+        openPartyBtn.textContent = '파티실';
+        const leaveQuick = document.createElement('button');
+        leaveQuick.id = 'btn-tower-quick-leave';
+        leaveQuick.className = 'pt-btn danger';
+        leaveQuick.textContent = '🚪 탈퇴';
+        leaveQuick.style.marginLeft = '4px';
+        leaveQuick.addEventListener('click', () => leaveOnlinePartyQuick(save));
+        openPartyBtn.insertAdjacentElement('afterend', leaveQuick);
+      }
+    } else if (pr.isHost) {
+      shortcutBox.style.borderColor = '#38bdf8';
+      shortcutBox.style.background = 'linear-gradient(135deg, rgba(14, 165, 233, 0.26), rgba(79, 70, 229, 0.24))';
+      ptStatusEl.innerHTML = `<span style="color:#7dd3fc;font-weight:800">👑 파티장 모드 — [${pr.party.title}] (${pr.memberCount}/${pr.maxMembers}명)</span><br/>아래 던전·보스를 누르면 파티원 전원과 함께 즉시 출격합니다!`;
+      if (openPartyBtn) openPartyBtn.textContent = '파티실';
     } else {
+      shortcutBox.style.borderColor = '';
+      shortcutBox.style.background = '';
       ptStatusEl.textContent = '다른 유저와 함께 던전·보스를 공략해 보세요!';
+      if (openPartyBtn) openPartyBtn.textContent = '게시판 열기';
     }
   }
+
   const clearedDg = Array.isArray(save.clearedDungeons) ? save.clearedDungeons : [];
+  const memberLocked = pr.isMemberOnly;
 
   list.innerHTML = FLOORS.map((f) => {
     const floorReached = !f.lockedFuture && f.floor <= save.unlockedFloor;
@@ -3129,8 +3204,23 @@ function renderTowerModal() {
         </div>`;
     }
 
+    const canEnterDg = floorReached && !memberLocked;
+    const canEnterBoss = bossOpen && !memberLocked;
+
+    const dgSubText = memberLocked
+      ? '🔒 파티장만 입장 가능'
+      : floorReached
+        ? (pr.isHost ? `👥 파티 전원 출격 (${pr.memberCount}명)` : (dgObj ? `${dgObj.mobName} · 중간보스` : '입장'))
+        : '이전 층 보스 필요';
+
+    const bossSubText = memberLocked
+      ? '🔒 파티장만 입장 가능'
+      : bossOpen
+        ? (pr.isHost ? `👥 파티 전원 보스 출격 (${pr.memberCount}명)` : '보스 레이드 출격')
+        : `${dgId} 클리어 시 해금`;
+
     return `
-      <div class="floor-item-v6">
+      <div class="floor-item-v6" ${memberLocked ? 'style="opacity:0.82"' : ''}>
         <div class="floor-v6-top">
           <img src="${f.portrait}" alt="${f.name}" />
           <div class="floor-meta">
@@ -3143,13 +3233,13 @@ function renderTowerModal() {
           </div>
         </div>
         <div class="floor-v6-actions">
-          <button class="floor-stage-btn dungeon ${dgCleared ? 'cleared' : ''}" data-dungeon="${dgId}" ${floorReached ? '' : 'disabled'}>
-            <span>${dgCleared ? '✔ ' : '🗺️ '}${dgId} 던전</span>
-            <small>${floorReached ? (dgObj ? `${dgObj.mobName} · 중간보스` : '입장') : '이전 층 보스 필요'}</small>
+          <button class="floor-stage-btn dungeon ${dgCleared ? 'cleared' : ''}" data-dungeon="${dgId}" ${canEnterDg ? '' : 'disabled'}>
+            <span>${memberLocked ? '🔒 ' : (dgCleared ? '✔ ' : '🗺️ ')}${dgId} 던전</span>
+            <small>${dgSubText}</small>
           </button>
-          <button class="floor-stage-btn boss" data-floor="${f.floor}" ${bossOpen ? '' : 'disabled'}>
-            <span>${bossOpen ? '💀 ' : '🔒 '}${f.floor}층 보스</span>
-            <small>${bossOpen ? '보스 레이드 출격' : `${dgId} 클리어 시 해금`}</small>
+          <button class="floor-stage-btn boss" data-floor="${f.floor}" ${canEnterBoss ? '' : 'disabled'}>
+            <span>${!canEnterBoss ? '🔒 ' : '💀 '}${f.floor}층 보스</span>
+            <small>${bossSubText}</small>
           </button>
         </div>
       </div>`;
