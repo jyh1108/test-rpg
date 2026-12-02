@@ -19,7 +19,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
       }
     }
   </script>
@@ -369,6 +370,9 @@
           </div>
           <div class="ai-toggle-row">
             <label><input type="checkbox" id="chk-ai-squad" checked /> AI 협동 파티원(검&amp;방패 · 쌍단검 · 마법서) 동행</label>
+          </div>
+          <div class="ai-toggle-row" style="margin-top:4px">
+            <label><input type="checkbox" id="chk-use-glb" checked /> ✨ 3D 리얼 모델(검방 검사 · 1층 고블린) 사용 <small style="color:#94a3b8">(해제 시 기존 도형 복귀)</small></label>
           </div>
           <div id="party-roster" class="party-roster"></div>
           <hr style="border:none;border-top:1px solid #334155;margin:12px 0" />
