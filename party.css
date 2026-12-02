@@ -1,0 +1,382 @@
+/* === V16.0 ONLINE PARTY RECRUITMENT BOARD & CO-OP LOBBY === */
+.party-modal-shell {
+  width: min(97vw, 570px);
+  max-height: 90vh;
+  background: linear-gradient(180deg, #0f2438 0%, #091322 100%);
+  border: 2px solid #38bdf8;
+  border-radius: 13px;
+  padding: 12px;
+  box-shadow: 0 0 34px rgba(56, 189, 248, 0.32), 0 18px 44px rgba(0, 0, 0, 0.88);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  overflow: hidden;
+  position: relative;
+}
+
+.pt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.35);
+  flex-shrink: 0;
+}
+
+.pt-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #e0f2fe;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pt-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pt-tab-btn {
+  background: #0f1d31;
+  border: 1.5px solid #294669;
+  border-radius: 8px;
+  padding: 7px 6px;
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.pt-tab-btn.active {
+  background: linear-gradient(180deg, #0284c7, #0369a1);
+  border-color: #bae6fd;
+  color: #fff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.38);
+}
+
+.pt-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  flex: 1;
+  min-height: 0;
+  padding-right: 2px;
+}
+
+/* Floor Filter Bar */
+.pt-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.pt-filter-pill {
+  background: #0f172a;
+  border: 1px solid #334155;
+  color: #94a3b8;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.pt-filter-pill.active {
+  background: rgba(14, 165, 233, 0.28);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+/* Party Listing Card */
+.pt-card {
+  background: #112036;
+  border: 1.5px solid #2a476b;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pt-card.fighting {
+  opacity: 0.72;
+  border-color: #475569;
+}
+
+.pt-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pt-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.pt-badge {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.pt-badge.floor { background: rgba(56, 189, 248, 0.22); border: 1px solid #38bdf8; color: #bae6fd; }
+.pt-badge.boss  { background: rgba(244, 63, 94, 0.24); border: 1px solid #fb7185; color: #fecdd3; }
+.pt-badge.dg    { background: rgba(16, 185, 129, 0.22); border: 1px solid #34d399; color: #a7f3d0; }
+.pt-badge.auto  { background: rgba(16, 185, 129, 0.2); border: 1px solid #34d399; color: #86efac; }
+.pt-badge.appr  { background: rgba(245, 158, 11, 0.22); border: 1px solid #fbbf24; color: #fde68a; }
+.pt-badge.live  { background: rgba(239, 68, 68, 0.25); border: 1px solid #f87171; color: #fecaca; }
+
+.pt-card h5 {
+  font-size: 13px;
+  color: #f8fafc;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.pt-meta {
+  font-size: 10.5px;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pt-slots-mini {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pt-slot-chip {
+  font-size: 10px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid #334155;
+  color: #e2e8f0;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.pt-slot-chip.empty {
+  border-style: dashed;
+  color: #64748b;
+}
+
+/* Create Party Form */
+.pt-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.pt-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #bae6fd;
+  margin-bottom: 3px;
+  display: block;
+}
+
+.pt-select,
+.pt-input {
+  width: 100%;
+  background: #0a1424;
+  border: 1.5px solid #334155;
+  border-radius: 8px;
+  color: #f8fafc;
+  padding: 7px 9px;
+  font-size: 12px;
+  outline: none;
+}
+
+.pt-select:focus,
+.pt-input:focus {
+  border-color: #38bdf8;
+}
+
+.pt-btn {
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  border: 1px solid #7dd3fc;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 6px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pt-btn.gold {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  border-color: #fef08a;
+  color: #111827;
+}
+
+.pt-btn.ok {
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-color: #6ee7b7;
+  color: #022c22;
+}
+
+.pt-btn.pending {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
+.pt-btn.danger {
+  background: linear-gradient(135deg, #dc2626, #991b1b);
+  border-color: #fca5a5;
+  color: #fff;
+}
+
+.pt-btn:disabled {
+  background: #334155;
+  border-color: #475569;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+/* Waiting Room Banner & Member List */
+.pt-lobby-banner {
+  background:
+    radial-gradient(circle at 85% 20%, rgba(56, 189, 248, 0.25), transparent 55%),
+    linear-gradient(145deg, #163052, #0d1a2e);
+  border: 1.5px solid #38bdf8;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pt-member-row {
+  background: #112036;
+  border: 1.5px solid #2b4568;
+  border-radius: 9px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pt-member-row.me {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.14);
+}
+
+.pt-member-row.empty {
+  border-style: dashed;
+  border-color: #334155;
+  background: rgba(15, 23, 42, 0.45);
+  justify-content: center;
+  color: #64748b;
+  font-size: 11px;
+  padding: 10px;
+}
+
+.pt-ready-pill {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.pt-ready-pill.host { background: rgba(245, 158, 11, 0.25); border: 1px solid #fbbf24; color: #fef08a; }
+.pt-ready-pill.yes  { background: rgba(16, 185, 129, 0.25); border: 1px solid #34d399; color: #86efac; }
+.pt-ready-pill.no   { background: rgba(100, 116, 139, 0.25); border: 1px solid #64748b; color: #cbd5e1; }
+
+/* Party Quick Chat */
+.pt-chat-box {
+  background: rgba(9, 17, 30, 0.85);
+  border: 1px solid #2a476b;
+  border-radius: 9px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pt-chat-log {
+  max-height: 92px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: #e2e8f0;
+}
+
+.pt-chat-line strong {
+  color: #7dd3fc;
+}
+
+.pt-quick-chips {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pt-quick-chip {
+  background: #172a45;
+  border: 1px solid #335580;
+  color: #bae6fd;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.pt-chat-input-row {
+  display: flex;
+  gap: 5px;
+}
+
+/* Shortcut Banner inside Tower Modal */
+.tower-party-banner {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(79, 70, 229, 0.2));
+  border: 1.5px solid #38bdf8;
+  border-radius: 9px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tower-party-banner-info {
+  font-size: 11px;
+  color: #e0f2fe;
+  line-height: 1.35;
+}
+
+.tower-party-banner-info strong {
+  color: #fef08a;
+  font-size: 12px;
+}

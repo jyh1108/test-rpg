@@ -514,3 +514,21 @@
     right: 22px;
   }
 }
+
+/* Party Recruitment Board Theme (Town Tag, Interact Button, Quick Drawer) */
+.qd-btn.party {
+  background: linear-gradient(180deg, #0ea5e9, #0369a1);
+  border-color: #bae6fd;
+  color: #f0f9ff;
+}
+
+.town-npc-tag[data-theme="partyboard"] .town-npc-emblem {
+  background: radial-gradient(circle at 35% 30%, #38bdf8, #0284c7);
+  border-color: #fde047;
+  box-shadow: 0 0 15px rgba(56, 189, 248, 0.85), 0 4px 10px rgba(0, 0, 0, 0.6);
+}
+
+.town-interact-btn[data-theme="partyboard"] {
+  border-color: #38bdf8;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.55), 0 6px 16px rgba(0, 0, 0, 0.68);
+}

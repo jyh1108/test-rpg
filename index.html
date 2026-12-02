@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="./cloud.css" />
   <link rel="stylesheet" href="./guild.css" />
   <link rel="stylesheet" href="./town.css" />
+  <link rel="stylesheet" href="./party.css" />
   <script type="importmap">
     {
       "imports": {
@@ -130,6 +131,10 @@
       <div id="quick-drawer-tray" class="quick-drawer-tray">
         <button class="qd-btn primary" data-qaction="tower">
           <span class="qd-icon">⚔️</span><span class="qd-lbl">층 공략</span>
+        </button>
+        <button class="qd-btn party" data-qaction="partyboard">
+          <span class="qd-icon">👥</span><span class="qd-lbl">파티모집</span>
+          <span id="qd-badge-party" class="qd-mini-dot hidden"></span>
         </button>
         <button class="qd-btn" data-qaction="inventory">
           <span class="qd-icon">🎒</span><span class="qd-lbl">인벤토리</span>
@@ -302,6 +307,11 @@
       <div id="guild-root" class="guild-modal-shell"></div>
     </div>
 
+    <!-- MODAL: Online Party Recruitment Board (Rendered by js/party.js) -->
+    <div id="modal-partyboard" class="modal hidden">
+      <div id="partyboard-root" class="party-modal-shell"></div>
+    </div>
+
     <!-- MODAL: Tower Floor Select -->
     <div id="modal-tower" class="modal hidden">
       <div class="modal-panel">
@@ -313,6 +323,13 @@
           </div>
         </div>
         <p class="modal-sub">각 층 *-1 던전을 클리어하면 해당 층 보스가 해금됩니다. (잡몹/보스 처치 시 포션 및 선물상자도 드랍!)</p>
+        <div id="tower-party-shortcut" class="tower-party-banner">
+          <div class="tower-party-banner-info">
+            <strong>👥 멀티 파티 모집 게시판</strong><br/>
+            <span id="tower-party-status-text">다른 유저와 함께 던전·보스를 공략해 보세요!</span>
+          </div>
+          <button id="btn-tower-open-party" class="pt-btn gold">게시판 열기</button>
+        </div>
         <div id="floor-list" class="floor-list"></div>
       </div>
     </div>
