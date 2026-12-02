@@ -1501,3 +1501,92 @@ body.perf-no-blur *::after {
 .mob-hp-bar.midboss .mob-hp-fill {
   background: linear-gradient(90deg, #ea580c, #fbbf24);
 }
+
+/* === v20.5: CHARACTER CREATION GENDER SELECTOR === */
+.gender-select-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.gender-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.16s, background 0.16s, transform 0.12s, box-shadow 0.16s;
+}
+.gender-card:active {
+  transform: scale(0.98);
+}
+.gender-card .gender-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+.gender-card.male .gender-ico {
+  background: rgba(56, 189, 248, 0.18);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+.gender-card.female .gender-ico {
+  background: rgba(232, 121, 249, 0.18);
+  color: #e879f9;
+  border: 1px solid rgba(232, 121, 249, 0.45);
+}
+.gender-card .gender-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.gender-card .gender-txt strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.gender-card .gender-txt small {
+  font-size: 10px;
+  color: #94a3b8;
+}
+.gender-card.male.selected {
+  border-color: #38bdf8;
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.35), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35), 0 4px 14px rgba(14, 165, 233, 0.25);
+}
+.gender-card.female.selected {
+  border-color: #e879f9;
+  background: linear-gradient(135deg, rgba(134, 25, 143, 0.36), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 0 0 1px rgba(232, 121, 249, 0.35), 0 4px 14px rgba(192, 132, 252, 0.28);
+}
+.gender-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+.gender-badge.male {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+}
+.gender-badge.female {
+  background: rgba(232, 121, 249, 0.2);
+  color: #f5d0fe;
+  border: 1px solid rgba(232, 121, 249, 0.48);
+}
