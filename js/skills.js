@@ -58,9 +58,15 @@ function renderSkillsWindow() {
   ensureWeaponSystemSave(save);
   const stats = ctx.getPlayerStats();
 
-  const bodyHtml = ui.mainTab === 'presets'
-    ? buildPresetsTabHtml(save, stats)
-    : buildWeaponSkillsTabHtml(save, stats);
+  let pinnedWepBarHtml = '';
+  let bodyHtml = '';
+  if (ui.mainTab === 'presets') {
+    bodyHtml = buildPresetsTabHtml(save, stats);
+  } else {
+    const built = buildWeaponSkillsTabHtml(save, stats);
+    pinnedWepBarHtml = built.wepBarHtml;
+    bodyHtml = built.bodyHtml;
+  }
 
   root.innerHTML = `
     <div class="wsk-shell">
@@ -82,6 +88,7 @@ function renderSkillsWindow() {
         </button>
       </div>
 
+      ${pinnedWepBarHtml}
       <div class="wsk-body">${bodyHtml}</div>
     </div>
   `;
@@ -203,11 +210,10 @@ function buildWeaponSkillsTabHtml(save, stats) {
       </div>`;
   }).join('');
 
-  return `
-    <div class="wsk-wep-bar">${pillsHtml}</div>
-    ${summaryBanner}
-    <div class="wsk-skill-list">${skillsListHtml}</div>
-  `;
+  return {
+    wepBarHtml: `<div class="wsk-wep-bar">${pillsHtml}</div>`,
+    bodyHtml: `${summaryBanner}<div class="wsk-skill-list">${skillsListHtml}</div>`
+  };
 }
 
 function buildPresetsTabHtml(save, stats) {

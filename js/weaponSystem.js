@@ -856,8 +856,17 @@ export function ensureWeaponSystemSave(charObj) {
     const wt = WEAPON_TYPES[wid];
     if (!wt) return;
     const cur = charObj.weaponSkillLoadout[wid];
-    if (!Array.isArray(cur) || cur.length !== 2 || !SKILLS[cur[0]] || !SKILLS[cur[1]]) {
-      charObj.weaponSkillLoadout[wid] = [wt.skillPool[0], wt.skillPool[1]];
+    const pool = wt.skillPool || [];
+    if (
+      !Array.isArray(cur) ||
+      cur.length !== 2 ||
+      !SKILLS[cur[0]] ||
+      !SKILLS[cur[1]] ||
+      !pool.includes(cur[0]) ||
+      !pool.includes(cur[1]) ||
+      cur[0] === cur[1]
+    ) {
+      charObj.weaponSkillLoadout[wid] = [pool[0], pool[1]];
     }
   });
 }
@@ -896,17 +905,20 @@ export function scaleWeaponSkill(skill, level = 1) {
 
 export function getWeaponLoadoutIds(save, weaponTypeId) {
   const wt = WEAPON_TYPES[weaponTypeId] || WEAPON_TYPES.sword_shield;
+  const pool = wt.skillPool || [];
   const saved = save?.weaponSkillLoadout?.[wt.id];
   if (
     Array.isArray(saved) &&
     saved.length === 2 &&
     SKILLS[saved[0]] &&
     SKILLS[saved[1]] &&
+    pool.includes(saved[0]) &&
+    pool.includes(saved[1]) &&
     saved[0] !== saved[1]
   ) {
     return [saved[0], saved[1]];
   }
-  return [wt.skillPool[0], wt.skillPool[1]];
+  return [pool[0], pool[1]];
 }
 
 // === FULL WEAPON-SKILL-STAT PRESET SYSTEM (3 SLOTS) ===
