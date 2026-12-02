@@ -930,22 +930,111 @@ export function createTownWorld(scene) {
     group.add(lineGlow);
   });
 
-  // 4 Low Ornate SAO Teleport Plaza Corner Obelisks around the central circle (keeps view wide open!)
+  // Restored Iconic Central Blue Crystal Fountain (0, 0.8) inside SAO Teleport Square
+  const fountainGroup = new THREE.Group();
+  fountainGroup.position.set(0, 0, 0.8);
+  group.add(fountainGroup);
+
+  const fStepBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.0, 3.25, 0.22, 24),
+    ivoryStoneMat
+  );
+  fStepBase.position.y = 0.11;
+  fountainGroup.add(fStepBase);
+
+  const fBasinOuter = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.45, 2.7, 0.68, 24),
+    warmMarbleMat
+  );
+  fBasinOuter.position.y = 0.45;
+  fountainGroup.add(fBasinOuter);
+
+  const fWaterMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.15, 2.15, 0.6, 24),
+    new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.52,
+      roughness: 0.14,
+      metalness: 0.25
+    })
+  );
+  fWaterMesh.position.y = 0.46;
+  fountainGroup.add(fWaterMesh);
+
+  const fWaterRipple = new THREE.Mesh(
+    new THREE.RingGeometry(0.95, 1.15, 32),
+    new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.62, side: THREE.DoubleSide })
+  );
+  fWaterRipple.rotation.x = -Math.PI / 2;
+  fWaterRipple.position.y = 0.78;
+  fountainGroup.add(fWaterRipple);
+
+  for (let i = 0; i < 4; i++) {
+    const ang = (i * Math.PI) / 2 + Math.PI / 4;
+    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, 2.85, 8), ivoryStoneMat);
+    sp.position.set(Math.cos(ang) * 1.62, 1.62, Math.sin(ang) * 1.62);
+    fountainGroup.add(sp);
+  }
+
+  const fPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.15, 1.85, 12), ivoryStoneMat);
+  fPedestal.position.y = 1.22;
+  fountainGroup.add(fPedestal);
+
+  const fCrystal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(1.28, 0),
+    new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.9,
+      roughness: 0.1,
+      metalness: 0.35
+    })
+  );
+  fCrystal.scale.set(0.72, 1.75, 0.72);
+  fCrystal.position.y = 4.35;
+  fountainGroup.add(fCrystal);
+
+  const fOrbit1 = new THREE.Mesh(
+    new THREE.TorusGeometry(1.85, 0.055, 10, 40),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 })
+  );
+  fOrbit1.rotation.x = Math.PI / 2.25;
+  fOrbit1.position.y = 4.15;
+  fountainGroup.add(fOrbit1);
+
+  const fOrbit2 = new THREE.Mesh(
+    new THREE.TorusGeometry(2.2, 0.038, 8, 40),
+    new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.65 })
+  );
+  fOrbit2.rotation.x = Math.PI / 2.6;
+  fOrbit2.rotation.y = 0.5;
+  fOrbit2.position.y = 3.88;
+  fountainGroup.add(fOrbit2);
+
+  enableShadow(fountainGroup, true, true);
+  colliders.push({ x: 0, z: 0.8, hw: 2.75, hd: 2.75 });
+
+  const fountainLight = new THREE.PointLight(0x38bdf8, 2.2, 14);
+  fountainLight.position.set(0, 4.5, 0.8);
+  group.add(fountainLight);
+
+  // 4 Low Ornate SAO Teleport Plaza Corner Obelisks around the central fountain
   const obeliskCrystals = [];
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2 + Math.PI / 4;
-    const ox = Math.cos(a) * 5.6;
-    const oz = 0.8 + Math.sin(a) * 5.6;
+    const ox = Math.cos(a) * 5.65;
+    const oz = 0.8 + Math.sin(a) * 5.65;
     const ob = new THREE.Group();
     ob.position.set(ox, 0, oz);
-    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.5, 0.72), ivoryStoneMat);
-    ped.position.y = 0.75;
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.35, 0.68), ivoryStoneMat);
+    ped.position.y = 0.675;
     ob.add(ped);
     const cry = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.32, 0),
+      new THREE.OctahedronGeometry(0.28, 0),
       new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
     );
-    cry.position.y = 2.05;
+    cry.position.y = 1.88;
     ob.add(cry);
     obeliskCrystals.push(cry);
     group.add(enableShadow(ob, true, true));
@@ -1291,7 +1380,7 @@ export function createTownWorld(scene) {
   // 7. SOUTH-WEST & SOUTH-EAST FUTURE ZONES: DUEL ARENA & AUCTION HOUSE
   // =========================================================================
   const arenaGate = new THREE.Group();
-  arenaGate.position.set(-10.6, 0, 6.8);
+  arenaGate.position.set(-11.4, 0, 5.4);
   group.add(arenaGate);
   [-1.25, 1.25].forEach((px) => {
     const p = new THREE.Mesh(
@@ -1309,8 +1398,8 @@ export function createTownWorld(scene) {
   arenaGate.add(arenaArch);
   enableShadow(arenaGate, true, true);
 
-  colliders.push({ x: -10.6, z: 6.8, hw: 1.2, hd: 2.0 });
-  const arenaRing = createInteractRing(-7.4, 6.8, 1.35, 0xf43f5e);
+  colliders.push({ x: -11.4, z: 5.4, hw: 1.2, hd: 2.0 });
+  const arenaRing = createInteractRing(-8.3, 5.4, 1.3, 0xf43f5e);
   group.add(arenaRing);
   stations.push({
     id: 'arena',
@@ -1319,17 +1408,17 @@ export function createTownWorld(scene) {
     actionText: 'PvP 결투장 (준비중)',
     theme: 'soon',
     comingSoon: true,
-    x: -7.4,
-    z: 6.8,
-    labelX: -10.0,
+    x: -8.3,
+    z: 5.4,
+    labelX: -10.8,
     labelY: 4.3,
-    labelZ: 6.8,
-    radius: 2.35,
+    labelZ: 5.4,
+    radius: 2.25,
     ring: arenaRing
   });
 
   const marketBooth = new THREE.Group();
-  marketBooth.position.set(10.6, 0, 6.8);
+  marketBooth.position.set(11.4, 0, 5.4);
   group.add(marketBooth);
   const marketBase = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 3.4), woodMat);
   marketBase.position.y = 0.55;
@@ -1347,8 +1436,8 @@ export function createTownWorld(scene) {
   });
   enableShadow(marketBooth, true, true);
 
-  colliders.push({ x: 10.6, z: 6.8, hw: 1.4, hd: 2.0 });
-  const marketRing = createInteractRing(7.4, 6.8, 1.35, 0x10b981);
+  colliders.push({ x: 11.4, z: 5.4, hw: 1.4, hd: 2.0 });
+  const marketRing = createInteractRing(8.3, 5.4, 1.3, 0x10b981);
   group.add(marketRing);
   stations.push({
     id: 'market',
@@ -1357,13 +1446,186 @@ export function createTownWorld(scene) {
     actionText: '유저 거래소 (준비중)',
     theme: 'soon',
     comingSoon: true,
-    x: 7.4,
-    z: 6.8,
-    labelX: 10.0,
+    x: 8.3,
+    z: 5.4,
+    labelX: 10.8,
     labelY: 3.4,
-    labelZ: 6.8,
-    radius: 2.35,
+    labelZ: 5.4,
+    radius: 2.25,
     ring: marketRing
+  });
+
+  // =========================================================================
+  // 7.5 SOUTH PLAZA: INVENTORY ARMORY VAULT (-4.6, 11.3) & SKILL TRAINING DOJO (4.6, 11.3)
+  // =========================================================================
+  const invGroup = new THREE.Group();
+  invGroup.position.set(-4.6, 0, 11.3);
+  group.add(invGroup);
+
+  // Stone platform + Timber Canopy
+  const invBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.24, 2.5), ivoryStoneMat);
+  invBase.position.y = 0.12;
+  invGroup.add(invBase);
+
+  [-1.75, 1.75].forEach((px) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.1, 0.22), woodMat);
+    post.position.set(px, 1.55, 0.85);
+    invGroup.add(post);
+  });
+
+  const invRoof = new THREE.Mesh(
+    new THREE.BoxGeometry(4.6, 0.24, 2.8),
+    new THREE.MeshStandardMaterial({ map: createAwningTexture('#0d9488', '#f0fdfa'), roughness: 0.65 })
+  );
+  invRoof.position.set(0, 3.18, 0.15);
+  invRoof.rotation.x = -0.18;
+  invGroup.add(invRoof);
+
+  // Adventurer's Golden-Trimmed Vault Chest
+  const chestBody = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 0.95), woodMat);
+  chestBody.position.set(-0.95, 0.66, 0.25);
+  invGroup.add(chestBody);
+
+  const chestGold = new THREE.Mesh(
+    new THREE.BoxGeometry(1.56, 0.14, 1.0),
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.72, roughness: 0.28 })
+  );
+  chestGold.position.set(-0.95, 0.95, 0.25);
+  invGroup.add(chestGold);
+
+  const chestClasp = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.3, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.8, roughness: 0.2 })
+  );
+  chestClasp.position.set(-0.95, 0.82, -0.25);
+  invGroup.add(chestClasp);
+
+  // Armor & Shield Mannequin Stand
+  const standPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.7, 8), woodMat);
+  standPole.position.set(1.15, 1.05, 0.35);
+  invGroup.add(standPole);
+  const standArmor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.68, 0.78, 0.36),
+    new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.32 })
+  );
+  standArmor.position.set(1.15, 1.38, 0.35);
+  invGroup.add(standArmor);
+  const standShield = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.7, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.45, roughness: 0.4 })
+  );
+  standShield.position.set(1.15, 1.35, 0.1);
+  invGroup.add(standShield);
+
+  enableShadow(invGroup, true, true);
+
+  const invNpc = createNpcMesh({ tunicColor: 0x0f766e, apronColor: 0xfef3c7, hairColor: 0x3f2314 });
+  invNpc.position.set(0.1, 0.24, -0.25);
+  invNpc.rotation.y = Math.PI;
+  invGroup.add(invNpc);
+  npcs.push(invNpc);
+
+  colliders.push({ x: -4.6, z: 11.4, hw: 2.3, hd: 1.45 });
+  const invRing = createInteractRing(-4.6, 8.75, 1.4, 0x14b8a6);
+  group.add(invRing);
+  stations.push({
+    id: 'inventory',
+    label: '장비 보관함',
+    icon: '🎒',
+    actionText: '인벤토리 · 장비 장착',
+    theme: 'inventory',
+    x: -4.6,
+    z: 8.75,
+    labelX: -4.6,
+    labelY: 3.35,
+    labelZ: 10.9,
+    radius: 2.35,
+    ring: invRing
+  });
+
+  // --- Skill Training Corner (South-East, 4.6, 11.3) ---
+  const skillGroup = new THREE.Group();
+  skillGroup.position.set(4.6, 0, 11.3);
+  group.add(skillGroup);
+
+  const skillDais = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.24, 2.5), ivoryStoneMat);
+  skillDais.position.y = 0.12;
+  skillGroup.add(skillDais);
+
+  // Wooden SAO Sword-Skill Training Dummy
+  const dummyPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.85, 8), woodMat);
+  dummyPost.position.set(-1.15, 1.05, 0.25);
+  skillGroup.add(dummyPost);
+  const dummyBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.28, 0.85, 10),
+    new THREE.MeshStandardMaterial({ color: 0xd6b078, roughness: 0.9 })
+  );
+  dummyBody.position.set(-1.15, 1.32, 0.25);
+  skillGroup.add(dummyBody);
+  const dummyArm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 0.14), woodMat);
+  dummyArm.position.set(-1.15, 1.45, 0.25);
+  skillGroup.add(dummyArm);
+  const dummyHead = new THREE.Mesh(
+    new THREE.SphereGeometry(0.24, 10, 10),
+    new THREE.MeshStandardMaterial({ color: 0xd6b078, roughness: 0.9 })
+  );
+  dummyHead.position.set(-1.15, 1.98, 0.25);
+  skillGroup.add(dummyHead);
+
+  // Glowing Skill Mastery Crystal Pedestal
+  const skillPed = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 1.15, 8), darkIronMat);
+  skillPed.position.set(1.15, 0.75, 0.25);
+  skillGroup.add(skillPed);
+
+  const skillCrystal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.45, 0),
+    new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xa855f7,
+      emissiveIntensity: 0.85,
+      roughness: 0.15,
+      metalness: 0.4
+    })
+  );
+  skillCrystal.position.set(1.15, 1.95, 0.25);
+  skillGroup.add(skillCrystal);
+
+  const skillHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.72, 0.045, 8, 28),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 })
+  );
+  skillHalo.rotation.x = Math.PI / 2.2;
+  skillHalo.position.set(1.15, 1.95, 0.25);
+  skillGroup.add(skillHalo);
+
+  enableShadow(skillGroup, true, true);
+
+  const skillNpc = createNpcMesh({ tunicColor: 0x3b0764, apronColor: 0xfbbf24, hairColor: 0xe2e8f0, capeColor: 0x581c87 });
+  skillNpc.position.set(-0.05, 0.24, -0.25);
+  skillNpc.rotation.y = Math.PI;
+  skillGroup.add(skillNpc);
+  npcs.push(skillNpc);
+
+  const skillLight = new THREE.PointLight(0xc084fc, 1.8, 9);
+  skillLight.position.set(5.75, 2.2, 11.55);
+  group.add(skillLight);
+
+  colliders.push({ x: 4.6, z: 11.4, hw: 2.3, hd: 1.45 });
+  const skillRing = createInteractRing(4.6, 8.75, 1.4, 0xc084fc);
+  group.add(skillRing);
+  stations.push({
+    id: 'skills',
+    label: '스킬 훈련장',
+    icon: '⚡',
+    actionText: '스킬 · 특성 · 마스터리',
+    theme: 'skills',
+    x: 4.6,
+    z: 8.75,
+    labelX: 4.6,
+    labelY: 3.25,
+    labelZ: 10.9,
+    radius: 2.35,
+    ring: skillRing
   });
 
   // =========================================================================
@@ -1423,19 +1685,19 @@ export function createTownWorld(scene) {
     }
   }
 
-  // South Terrace Stone Balustrade (clean open boulevard)
-  [-9.4, 9.4].forEach((fx) => {
+  // South Terrace Stone Balustrade (clean open boulevard behind Inventory & Skill stations)
+  [-9.8, 9.8].forEach((fx) => {
     const lowWall = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.85, 0.65), ivoryStoneMat);
-    lowWall.position.set(fx, 0.425, 12.6);
+    lowWall.position.set(fx, 0.425, 13.5);
     const topCap = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.18, 0.8), warmMarbleMat);
-    topCap.position.set(fx, 0.92, 12.6);
+    topCap.position.set(fx, 0.92, 13.5);
     group.add(enableShadow(lowWall, true, true));
     group.add(enableShadow(topCap, true, true));
   });
 
   // Streetlamps & Royal Aincrad / Knights of the Blood Banners lining the Boulevard
   [
-    [-4.8, 5.2], [4.8, 5.2],
+    [-5.4, 4.6], [5.4, 4.6],
     [-4.8, -4.6], [4.8, -4.6],
     [-4.6, -10.8], [4.6, -10.8]
   ].forEach(([lx, lz]) => group.add(createLampPost(lx, lz)));
@@ -1443,7 +1705,7 @@ export function createTownWorld(scene) {
   [
     [-3.1, -3.5, 0x1d4ed8, 0xe0f2fe], [3.1, -3.5, 0x1d4ed8, 0xe0f2fe],
     [-3.1, -8.5, 0xb91c1c, 0xfef3c7], [3.1, -8.5, 0xb91c1c, 0xfef3c7],
-    [-4.5, 9.6, 0x1d4ed8, 0xe0f2fe],  [4.5, 9.6, 0x1d4ed8, 0xe0f2fe]
+    [-2.0, 10.6, 0x1d4ed8, 0xe0f2fe], [2.0, 10.6, 0x1d4ed8, 0xe0f2fe]
   ].forEach(([bx, bz, c1, c2]) => group.add(createSaoBanner(bx, bz, c1, c2)));
 
   // =========================================================================
@@ -1518,10 +1780,24 @@ export function createTownWorld(scene) {
     tu.portalCore.material.opacity = 0.64 + Math.sin(elapsed * 3.2) * 0.14;
     tu.summitBeacon.rotation.y += dt * 1.2;
 
+    // Restored Central Blue Crystal Fountain animation
+    fCrystal.rotation.y += dt * 0.85;
+    fCrystal.position.y = 4.35 + Math.sin(elapsed * 2.0) * 0.22;
+    fOrbit1.rotation.z -= dt * 1.25;
+    fOrbit2.rotation.z += dt * 0.9;
+    const ripScale = 1 + ((elapsed * 0.75) % 1) * 0.82;
+    fWaterRipple.scale.setScalar(ripScale);
+    fWaterRipple.material.opacity = Math.max(0, 0.62 * (1 - ((elapsed * 0.75) % 1)));
+
+    // Skill Training Dojo crystal float
+    skillCrystal.rotation.y += dt * 1.3;
+    skillCrystal.position.y = 1.95 + Math.sin(elapsed * 2.6) * 0.12;
+    skillHalo.rotation.z += dt * 1.6;
+
     // Central plaza corner crystals gentle float
     obeliskCrystals.forEach((cry, idx) => {
       cry.rotation.y += dt * 1.1;
-      cry.position.y = 2.05 + Math.sin(elapsed * 2.4 + idx * 1.5) * 0.14;
+      cry.position.y = 1.88 + Math.sin(elapsed * 2.4 + idx * 1.5) * 0.14;
     });
 
     // Forge hearth flame flicker
@@ -1530,7 +1806,8 @@ export function createTownWorld(scene) {
 
     // Stationary NPC subtle breathing
     npcs.forEach((npc, idx) => {
-      npc.position.y = (idx === 2 ? 0.32 : 0) + Math.sin(elapsed * 2.2 + idx * 1.1) * 0.03;
+      const baseY = idx === 2 ? 0.32 : (idx === 4 || idx === 5 ? 0.24 : 0);
+      npc.position.y = baseY + Math.sin(elapsed * 2.2 + idx * 1.1) * 0.03;
     });
 
     // Strolling SAO adventurers around the central Teleport Square

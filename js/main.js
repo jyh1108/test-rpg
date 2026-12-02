@@ -639,6 +639,7 @@ function updateTownProximityAndLabels(modalOpen) {
   const hasQuestAlert = !document.getElementById('quest-dock-badge')?.classList.contains('hidden');
   const hasGuildAlert = !document.getElementById('guild-alert-badge')?.classList.contains('hidden');
   const hasShopAlert = !document.getElementById('shop-fresh-badge')?.classList.contains('hidden');
+  const hasSkillAlert = Boolean(save && ((save.statPoints || 0) > 0 || (save.skillPoints || 0) > 0));
 
   townWorld.stations.forEach((st) => {
     const tag = townLabelElements.get(st.id);
@@ -672,7 +673,8 @@ function updateTownProximityAndLabels(modalOpen) {
       const showDot =
         (st.id === 'quest' && hasQuestAlert) ||
         (st.id === 'guild' && hasGuildAlert) ||
-        (st.id === 'shop' && hasShopAlert);
+        (st.id === 'shop' && hasShopAlert) ||
+        (st.id === 'skills' && hasSkillAlert);
       dot.classList.toggle('hidden', !showDot);
     }
   });
@@ -1143,7 +1145,7 @@ function enterTown() {
   clearCombatEntities();
   resetMovementInput();
   const stats = getPlayerStats();
-  state.player.x = 0; state.player.z = 5.8; state.player.rotY = Math.PI;
+  state.player.x = 0; state.player.z = 6.2; state.player.rotY = Math.PI;
   resetTownCamera();
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
@@ -2609,8 +2611,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v156Note = {
+    version: 'v1.5.6 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[중앙 푸른 크리스탈 분수 복원] 시작의 마을 전이 광장 한가운데에 물결·회전 크리스탈·4기둥 분수를 복원해 100층 거대 탑과 함께 상징적 랜드마크 구성',
+      '[마을 인벤토리 · 스킬 전용 구역 추가] 광장 남측 좌·우에 [🎒 장비 보관함(인벤토리)]과 [⚡ 스킬 훈련장(스킬·특성)] 부스 및 NPC 배치 — 걸어가서 바로 열기 지원 (미사용 스킬/특성 포인트 보유 시 ! 알림 표시)'
+    ]
+  };
   const v155Note = {
-    version: 'v1.5.5 (현재 버전)',
+    version: 'v1.5.5',
     date: '2026-12-02',
     items: [
       '[소아온 1층 시작의 마을 리뉴얼] 기존 초록 숲·나무·산악 배경을 전면 제거하고, 부유성 아인크라드 1층 석조 도시·아치형 회랑·외곽 성벽·구름바다·상층부 실루엣으로 교체',
@@ -2768,7 +2778,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
