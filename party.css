@@ -380,3 +380,84 @@
   color: #fef08a;
   font-size: 12px;
 }
+
+/* === V18.0 REALTIME MULTIPLAYER NAMEPLATES & SYNC PILL === */
+.peer-nameplate {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  will-change: transform;
+  transform-origin: center bottom;
+}
+
+.peer-np-name {
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.75);
+  color: #e0f2fe;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+.peer-np-name.host {
+  border-color: #fbbf24;
+  color: #fef08a;
+}
+
+.peer-np-hp-track {
+  width: 48px;
+  height: 5px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.peer-np-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #22c55e, #4ade80);
+  transition: width 0.12s linear;
+}
+
+.peer-np-hp-fill.low {
+  background: linear-gradient(90deg, #ef4444, #f97316);
+}
+
+.sync-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.sync-mode-pill.p2p {
+  background: rgba(16, 185, 129, 0.24);
+  border: 1px solid #34d399;
+  color: #86efac;
+}
+
+.sync-mode-pill.cloud {
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid #38bdf8;
+  color: #bae6fd;
+}
+
+.sync-mode-pill.connecting {
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid #fbbf24;
+  color: #fde68a;
+}
