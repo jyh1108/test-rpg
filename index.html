@@ -379,8 +379,25 @@
           <div class="ai-toggle-row">
             <label><input type="checkbox" id="chk-ai-squad" checked /> AI 협동 파티원(검&amp;방패 · 쌍단검 · 마법서) 동행</label>
           </div>
-          <div class="ai-toggle-row" style="margin-top:4px">
-            <label><input type="checkbox" id="chk-use-glb" checked /> ✨ 3D 리얼 모델(검방 검사 · 1층 고블린) 사용 <small style="color:#94a3b8">(해제 시 기존 도형 복귀)</small></label>
+          <div class="gfx-preset-box" style="margin-top:6px">
+            <div class="gfx-preset-head">
+              <span>✨ 캐릭터 3D 모델 (원클릭 원복 가능)</span>
+              <small id="hero-model-desc">키리토 3D + 29종 모션</small>
+            </div>
+            <div class="gfx-preset-grid">
+              <button type="button" class="gfx-preset-btn active" data-heromodel="kirito">
+                <strong>⚔️ 키리토</strong>
+                <small>신규 3D · 풀모션</small>
+              </button>
+              <button type="button" class="gfx-preset-btn" data-heromodel="warrior">
+                <strong>🛡️ 기본 검방</strong>
+                <small>이전 모델 원복</small>
+              </button>
+              <button type="button" class="gfx-preset-btn" data-heromodel="basic">
+                <strong>🧊 도형</strong>
+                <small>초경량 기본</small>
+              </button>
+            </div>
           </div>
           <div class="gfx-preset-box">
             <div class="gfx-preset-head">
