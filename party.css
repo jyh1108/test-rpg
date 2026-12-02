@@ -589,3 +589,135 @@
     grid-template-columns: 1fr !important;
   }
 }
+
+/* === V18.2 THERMAL OPTIMIZATION (DISABLE EXPENSIVE GPU BLUR IN LOW/MED MODES) === */
+body.perf-no-blur *,
+body.perf-no-blur *::before,
+body.perf-no-blur *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Graphics / Thermal Preset Selector inside Menu */
+.gfx-preset-box {
+  margin-top: 8px;
+  padding: 8px 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid #334155;
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gfx-preset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.gfx-preset-head small {
+  font-size: 10px;
+  color: #7dd3fc;
+  font-weight: 700;
+}
+
+.gfx-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.gfx-preset-btn {
+  background: #0f172a;
+  border: 1.5px solid #334155;
+  border-radius: 8px;
+  padding: 6px 4px;
+  color: #94a3b8;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.gfx-preset-btn strong {
+  font-size: 11px;
+  color: #e2e8f0;
+}
+
+.gfx-preset-btn small {
+  font-size: 9px;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.gfx-preset-btn.active {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.28);
+}
+
+.gfx-preset-btn.active strong {
+  color: #bae6fd;
+}
+
+/* Mobile Back-Button Exit Confirmation Overlay */
+.exit-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(2, 6, 23, 0.84);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: auto;
+}
+
+.exit-confirm-overlay.hidden {
+  display: none;
+}
+
+.exit-confirm-card {
+  width: min(90vw, 330px);
+  background: linear-gradient(180deg, #16243a 0%, #0b1322 100%);
+  border: 2px solid #38bdf8;
+  border-radius: 14px;
+  padding: 18px 16px 15px;
+  text-align: center;
+  box-shadow: 0 0 32px rgba(56, 189, 248, 0.32), 0 16px 40px rgba(0, 0, 0, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.exit-confirm-icon {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.exit-confirm-card h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.exit-confirm-card p {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  color: #94a3b8;
+  line-height: 1.45;
+}
+
+.exit-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}

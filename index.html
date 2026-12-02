@@ -374,6 +374,26 @@
           <div class="ai-toggle-row" style="margin-top:4px">
             <label><input type="checkbox" id="chk-use-glb" checked /> ✨ 3D 리얼 모델(검방 검사 · 1층 고블린) 사용 <small style="color:#94a3b8">(해제 시 기존 도형 복귀)</small></label>
           </div>
+          <div class="gfx-preset-box">
+            <div class="gfx-preset-head">
+              <span>🔋 그래픽 · 발열 최적화</span>
+              <small id="gfx-preset-desc">모바일 균형 (45fps)</small>
+            </div>
+            <div class="gfx-preset-grid">
+              <button type="button" class="gfx-preset-btn" data-gfx="low">
+                <strong>🔋 절전</strong>
+                <small>30fps · 발열최소</small>
+              </button>
+              <button type="button" class="gfx-preset-btn active" data-gfx="med">
+                <strong>⚖️ 보통</strong>
+                <small>45fps · 추천</small>
+              </button>
+              <button type="button" class="gfx-preset-btn" data-gfx="high">
+                <strong>✨ 최고</strong>
+                <small>60fps · 그림자ON</small>
+              </button>
+            </div>
+          </div>
           <div id="party-roster" class="party-roster"></div>
           <hr style="border:none;border-top:1px solid #334155;margin:12px 0" />
           <button id="btn-goto-char-select" class="sao-btn orange full">👤 캐릭터 선택 / 새 직업 생성 화면으로</button>
@@ -389,6 +409,19 @@
         <div id="result-rewards" class="reward-box"></div>
         <div id="result-loot-list" class="loot-drop-list"></div>
         <button id="btn-return-town" class="sao-btn cyan full">거점 마을로 귀환</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE BACK-BUTTON EXIT CONFIRMATION MODAL -->
+  <div id="modal-exit-confirm" class="exit-confirm-overlay hidden">
+    <div class="exit-confirm-card">
+      <div class="exit-confirm-icon">🚪</div>
+      <h3>게임을 종료하시겠습니까?</h3>
+      <p>종료 전 현재 캐릭터 데이터가 안전하게 저장됩니다.</p>
+      <div class="exit-confirm-actions">
+        <button id="btn-exit-cancel" class="sao-btn cyan">계속 플레이</button>
+        <button id="btn-exit-ok" class="sao-btn orange">종료하기</button>
       </div>
     </div>
   </div>
