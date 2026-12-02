@@ -1068,6 +1068,74 @@ function clearAllRemotePeers() {
   Object.keys(state.remotePeers).forEach(removeRemotePeer);
 }
 
+const _mobProjVec = new THREE.Vector3();
+
+function removeMobHpBar(mob) {
+  if (mob && mob.hpBarEl) {
+    mob.hpBarEl.remove();
+    mob.hpBarEl = null;
+  }
+}
+
+function clearAllMobHpBars() {
+  state.mobs.forEach(removeMobHpBar);
+  const layer = document.getElementById('floating-layer');
+  if (layer) {
+    layer.querySelectorAll('.mob-hp-bar').forEach((el) => el.remove());
+  }
+}
+
+function ensureMobHpBar(mob) {
+  if (mob.hpBarEl) return mob.hpBarEl;
+  const layer = document.getElementById('floating-layer');
+  if (!layer) return null;
+  const el = document.createElement('div');
+  el.className = `mob-hp-bar${mob.isMidBoss ? ' midboss' : ''}`;
+  el.style.display = 'none';
+  el.innerHTML = `
+    ${mob.isMidBoss ? `<span class="mob-hp-tag">👑 ${mob.name}</span>` : ''}
+    <div class="mob-hp-track"><div class="mob-hp-fill" style="width:100%"></div></div>
+  `;
+  layer.appendChild(el);
+  mob.hpBarEl = el;
+  return el;
+}
+
+function updateMobHpBarsFrame() {
+  if (state.mode !== 'combat' || state.combatType !== 'dungeon') return;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const modalOpen = isAnyModalOpen();
+
+  state.mobs.forEach((m) => {
+    if (!m || m.hp <= 0) {
+      removeMobHpBar(m);
+      return;
+    }
+    const el = ensureMobHpBar(m);
+    if (!el) return;
+    if (modalOpen) {
+      el.style.display = 'none';
+      return;
+    }
+    const headY = m.isMidBoss ? 2.55 : 1.85;
+    _mobProjVec.set(m.x, headY, m.z).project(camera);
+    if (_mobProjVec.z > -1 && _mobProjVec.z < 1) {
+      const sx = (_mobProjVec.x * 0.5 + 0.5) * w;
+      const sy = (-_mobProjVec.y * 0.5 + 0.5) * h;
+      el.style.display = 'flex';
+      el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+      const fill = el.querySelector('.mob-hp-fill');
+      if (fill) {
+        const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
+        fill.style.width = `${pct.toFixed(1)}%`;
+      }
+    } else {
+      el.style.display = 'none';
+    }
+  });
+}
+
 function ensurePeerLabel(peer, isHostPeer) {
   if (peer.labelEl) return peer.labelEl;
   const layer = document.getElementById('floating-layer');
@@ -1212,7 +1280,7 @@ function applyClientWorldSnapshot(ws) {
         setMechanicBanner(`⚠️ WAVE ${ws.w}/${dg.waves.length} — 중간보스 [${dg.midBossName}] 출현!`);
         showToast(`⚠️ 중간보스 [${dg.midBossName}] 출현!`);
       } else {
-        setMechanicBanner(`⚔️ ${dg.name} — WAVE ${ws.w}/${dg.waves.length}`);
+        setMechanicBanner('');
         showToast(`⚔️ WAVE ${ws.w}/${dg.waves.length} 시작!`);
       }
     }
@@ -1275,6 +1343,7 @@ function applyClientWorldSnapshot(ws) {
     for (let i = state.mobs.length - 1; i >= 0; i--) {
       const lm = state.mobs[i];
       if (!seenIds.has(lm.id)) {
+        removeMobHpBar(lm);
         state.mobs.splice(i, 1);
         combatVfx.addDyingMesh(lm.mesh, 0.52);
         grantPersonalMobKillReward(lm);
@@ -1681,6 +1750,7 @@ function clearCombatEntities() {
   state.allies.forEach((a) => scene.remove(a.mesh)); state.allies = [];
   clearAllRemotePeers();
   if (state.boss) { scene.remove(state.boss.mesh); state.boss = null; }
+  clearAllMobHpBars();
   state.mobs.forEach((m) => scene.remove(m.mesh)); state.mobs = [];
   state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
   state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
@@ -1864,7 +1934,7 @@ function spawnDungeonWave(waveNum) {
         mesh: mMesh
       });
     }
-    setMechanicBanner(`⚔️ ${dg.name} — WAVE ${waveNum}/${dg.waves.length}`);
+    setMechanicBanner('');
     showToast(`⚔️ WAVE ${waveNum}/${dg.waves.length} 시작!`);
   }
 }
@@ -2110,6 +2180,7 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
   }
 
   if (mob.hp <= 0) {
+    removeMobHpBar(mob);
     combatVfx.addDyingMesh(mob.mesh, 0.52);
     const idx = state.mobs.indexOf(mob);
     if (idx !== -1) state.mobs.splice(idx, 1);
@@ -3321,34 +3392,93 @@ function updateHud() {
     }
   };
 
+  const bossHudEl = document.getElementById('boss-hud');
+  const bossUnderEl = document.getElementById('boss-hp-under');
+  const bossFillEl = document.getElementById('boss-hp-fill');
+  const bossBarsBadge = document.getElementById('boss-hp-bars-badge');
+  const bossPipsEl = document.getElementById('boss-sao-pips');
+
   if (state.mode === 'combat' && state.combatType === 'dungeon' && state.currentDungeon) {
     const dg = state.currentDungeon;
     const midBoss = state.mobs.find((m) => m.isMidBoss);
+    if (bossUnderEl) bossUnderEl.style.width = '0%';
+    if (bossBarsBadge) bossBarsBadge.classList.add('hidden');
+    if (bossPipsEl) bossPipsEl.classList.add('hidden');
+
     if (midBoss) {
+      if (bossHudEl) bossHudEl.classList.remove('dungeon-wave-mode');
       const pct = Math.max(0, (midBoss.hp / midBoss.maxHp) * 100);
-      document.getElementById('boss-hud-floor').textContent = `${dg.id} MID-BOSS`;
+      document.getElementById('boss-hud-floor').textContent = `${dg.id} 중간보스`;
       document.getElementById('boss-hud-name').textContent = midBoss.name;
       updateEnemyElemHud(midBoss.element || 'none');
-      document.getElementById('boss-hp-fill').style.width = `${pct}%`;
+      if (bossFillEl) {
+        bossFillEl.style.background = 'linear-gradient(90deg, #dc2626, #f97316)';
+        bossFillEl.style.width = `${pct}%`;
+      }
       document.getElementById('boss-hp-text').textContent = `${midBoss.hp.toLocaleString()} (${pct.toFixed(1)}%)`;
       document.getElementById('boss-stagger-fill').style.width = `${midBoss.stagger}%`;
       document.getElementById('boss-stagger-text').textContent = `STAGGER ${Math.round(midBoss.stagger)}%`;
     } else {
+      if (bossHudEl) bossHudEl.classList.add('dungeon-wave-mode');
       const totHp = state.mobs.reduce((s, m) => s + m.hp, 0);
       const maxHp = Math.max(1, state.mobs.reduce((s, m) => s + m.maxHp, 0));
-      document.getElementById('boss-hud-floor').textContent = `${dg.id} WAVE ${state.dungeonWave}/${dg.waves.length}`;
+      document.getElementById('boss-hud-floor').textContent = `${dg.id} W${state.dungeonWave}/${dg.waves.length}`;
       document.getElementById('boss-hud-name').textContent = dg.name;
       updateEnemyElemHud(getDungeonMobElement(dg.floor, false));
-      document.getElementById('boss-hp-fill').style.width = `${(totHp / maxHp) * 100}%`;
-      document.getElementById('boss-hp-text').textContent = `남은 몬스터: ${state.mobs.length}마리`;
+      if (bossFillEl) {
+        bossFillEl.style.background = 'linear-gradient(90deg, #e11d48, #fb7185)';
+        bossFillEl.style.width = `${(totHp / maxHp) * 100}%`;
+      }
+      document.getElementById('boss-hp-text').textContent = `남은 적 ${state.mobs.length}마리`;
       document.getElementById('boss-stagger-fill').style.width = `${(state.dungeonWave / dg.waves.length) * 100}%`;
       document.getElementById('boss-stagger-text').textContent = `WAVE ${state.dungeonWave} / ${dg.waves.length}`;
     }
   } else if (state.boss) {
-    const bPct = Math.max(0, (state.boss.hp / state.boss.maxHp) * 100);
+    // SAO 4-Layered Boss HP Bar (Floor Bosses ONLY!)
+    if (bossHudEl) bossHudEl.classList.remove('dungeon-wave-mode');
+    const bMax = Math.max(1, state.boss.maxHp);
+    const bHp = Math.max(0, state.boss.hp);
+    const bPct = (bHp / bMax) * 100;
+    const totalBars = 4;
+    const barSize = bMax / totalBars;
+    const currentBar = bHp <= 0 ? 0 : Math.min(totalBars, Math.ceil(bHp / barSize));
+    const inBarHp = currentBar > 0 ? bHp - (currentBar - 1) * barSize : 0;
+    const inBarPct = currentBar > 0 ? Math.max(0, Math.min(100, (inBarHp / barSize) * 100)) : 0;
+
+    // Bar 1: Red -> Bar 2: Orange -> Bar 3: Yellow -> Bar 4: Emerald Green
+    const saoBarGrads = [
+      'transparent',
+      'linear-gradient(90deg, #dc2626, #f87171)',
+      'linear-gradient(90deg, #ea580c, #fb923c)',
+      'linear-gradient(90deg, #ca8a04, #facc15)',
+      'linear-gradient(90deg, #16a34a, #4ade80)'
+    ];
+
     updateEnemyElemHud(state.boss.element || 'none');
-    document.getElementById('boss-hp-fill').style.width = `${bPct}%`;
-    document.getElementById('boss-hp-text').textContent = `${state.boss.hp.toLocaleString()} (${bPct.toFixed(1)}%)`;
+    if (bossUnderEl) {
+      if (currentBar > 1) {
+        bossUnderEl.style.width = '100%';
+        bossUnderEl.style.background = saoBarGrads[currentBar - 1];
+      } else {
+        bossUnderEl.style.width = '0%';
+      }
+    }
+    if (bossFillEl) {
+      bossFillEl.style.background = saoBarGrads[currentBar] || saoBarGrads[1];
+      bossFillEl.style.width = `${inBarPct}%`;
+    }
+    if (bossBarsBadge) {
+      bossBarsBadge.textContent = `×${currentBar}`;
+      bossBarsBadge.classList.remove('hidden');
+    }
+    if (bossPipsEl) {
+      bossPipsEl.classList.remove('hidden');
+      const pips = bossPipsEl.querySelectorAll('.sao-pip');
+      pips.forEach((pip, idx) => {
+        pip.classList.toggle('on', idx < currentBar);
+      });
+    }
+    document.getElementById('boss-hp-text').textContent = `${bHp.toLocaleString()} (${bPct.toFixed(1)}%)`;
     document.getElementById('boss-stagger-fill').style.width = `${state.boss.stagger}%`;
     document.getElementById('boss-stagger-text').textContent = `STAGGER ${Math.round(state.boss.stagger)}%`;
   }
@@ -3487,8 +3617,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v203Note = {
+    version: 'v2.0.3 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[던전 적 개별 머리 위 체력바] 던전 입장 시 모든 일반 몬스터와 중간보스 머리 위에 각자의 실시간 체력바를 표시해 남은 체력을 직관적으로 확인',
+      '[상단 상대 정보창 대폭 슬림화] 화면을 크게 가리던 상단 던전/보스 HUD의 크기·여백·글자를 콤팩트하게 줄이고 일반 웨이브 중복 배너를 제거해 전투 시야 확보',
+      '[층 보스 SAO 4줄 체력바] 층 보스(중간보스 제외)의 체력을 소아온 스타일 4줄(초록 → 노랑 → 주황 → 빨강) + ×4 표기 및 4칸 게이지로 구현'
+    ]
+  };
   const v201Note = {
-    version: 'v2.0.1 (현재 버전)',
+    version: 'v2.0.1',
     date: '2026-12-02',
     items: [
       '[신규 무기군 2종 추가: 레이피어 & 단검] 🤺 레이피어(리니어 · 쿼드러플 페인 · 플래싱 페네트레이터 · 스타 스플래시) 및 🔪 단검(그림자 습격 · 맹독 송곳니 · 혈영 난무 · 팬텀 암살) 추가',
@@ -3749,7 +3888,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -4251,6 +4390,7 @@ function animate(now) {
 
     camera.updateMatrixWorld();
     updateRemotePeersFrame(dt);
+    updateMobHpBarsFrame();
     floor1Arena.update(now * 0.001);
     combatVfx.update(dt);
     syncOnlinePartyFrame(save, state.player, 'combat', cvx, cvz, false);
