@@ -1,4 +1,4 @@
-import { FLOORS, DUNGEONS, JOB_CLASSES } from './data.js';
+import { FLOORS, DUNGEONS, JOB_CLASSES, WEAPON_TYPES } from './data.js';
 import { createPartyNetSync } from './netSync.js';
 import {
   getCloudStatus,
@@ -650,7 +650,7 @@ function buildBrowseTabHtml(save) {
         for (let i = 0; i < maxM; i++) {
           const m = members[i];
           if (m) {
-            const jb = JOB_CLASSES[m.jobId] || JOB_CLASSES.warrior;
+            const jb = WEAPON_TYPES[m.weaponTypeId] || JOB_CLASSES[m.jobId] || JOB_CLASSES.warrior;
             slotChips.push(`<span class="pt-slot-chip">${jb.icon} ${m.name} <small style="color:#7dd3fc">Lv.${m.level || 1}</small></span>`);
           } else {
             slotChips.push(`<span class="pt-slot-chip empty">+ 모집중</span>`);
@@ -800,7 +800,7 @@ function renderPartyLobbyView(root, save, room) {
       memberRows.push(`<div class="pt-member-row empty">＋ 파티원 모집 대기중...</div>`);
       continue;
     }
-    const jb = JOB_CLASSES[m.jobId] || JOB_CLASSES.warrior;
+    const jb = WEAPON_TYPES[m.weaponTypeId] || JOB_CLASSES[m.jobId] || JOB_CLASSES.warrior;
     const isMe = m.charId === save.id;
     const isMemberHost = m.charId === room.hostCharId;
     const statusPill = isMemberHost
@@ -830,7 +830,7 @@ function renderPartyLobbyView(root, save, room) {
     const reqCards = reqList.length === 0
       ? `<div style="font-size:10.5px;color:#cbd5e1;text-align:center;padding:4px">대기 중인 참가 신청이 없습니다.</div>`
       : reqList.map((req) => {
-          const jb = JOB_CLASSES[req.jobId] || JOB_CLASSES.warrior;
+          const jb = WEAPON_TYPES[req.weaponTypeId] || JOB_CLASSES[req.jobId] || JOB_CLASSES.warrior;
           return `
             <div class="gd-req-card">
               <div class="gd-req-info">

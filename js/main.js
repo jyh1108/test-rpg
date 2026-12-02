@@ -24,6 +24,19 @@ import {
   FLOORS,
   PATCH_NOTES
 } from './data.js';
+import {
+  installWeaponSystem,
+  ACTIVE_WEAPON_ORDER,
+  REGULAR_WEAPON_IDS,
+  ensureWeaponSystemSave,
+  getDroppableWeaponPool,
+  getAllVisibleSkillIds,
+  checkWeaponSkillUnlock,
+  scaleWeaponSkill,
+  getWeaponLoadoutIds,
+  createWeaponHeroMesh
+} from './weaponSystem.js';
+installWeaponSystem();
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
 import {
   preloadGlbAssets,
@@ -174,7 +187,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
   };
 
   if (slot === 'weapon') {
-    const wepPool = job.allowedWeapons || Object.keys(WEAPON_TYPES);
+    const wepPool = getDroppableWeaponPool(save);
     const wTypeId = forcedWeaponType || wepPool[Math.floor(Math.random() * wepPool.length)];
     const wt = WEAPON_TYPES[wTypeId];
 
@@ -236,32 +249,34 @@ function getEffectiveItemValues(item) {
 // --- Multi-Character Account Save Store ---
 const ACCOUNT_KEY = 'aincrad_raid_account_v5';
 
-function createCharacterData(name, jobId) {
-  const job = JOB_CLASSES[jobId] || JOB_CLASSES.warrior;
+function createCharacterData(name, jobId = 'adventurer') {
+  const job = JOB_CLASSES.adventurer || JOB_CLASSES.warrior;
   const starterWeapon = generateLootItem({
-    floorNum: 1, jobId, forcedSlot: 'weapon', forcedLevel: 1, isStarter: true,
-    forcedWeaponType: job.starterWeapon, forcedRarity: 'common', forcedSetId: job.starterSet
+    floorNum: 1, jobId: 'adventurer', forcedSlot: 'weapon', forcedLevel: 1, isStarter: true,
+    forcedWeaponType: 'sword_shield', forcedRarity: 'common', forcedSetId: job.starterSet
   });
-  const starterChest = generateLootItem({ floorNum: 1, jobId, forcedSlot: 'chest', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet, isStarter: true });
-  const starterLegs = generateLootItem({ floorNum: 1, jobId, forcedSlot: 'legs', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet, isStarter: true });
+  const starterChest = generateLootItem({ floorNum: 1, jobId: 'adventurer', forcedSlot: 'chest', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet, isStarter: true });
+  const starterLegs = generateLootItem({ floorNum: 1, jobId: 'adventurer', forcedSlot: 'legs', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet, isStarter: true });
 
-  const bag = [];
-  if (job.allowedWeapons.length > 1) {
-    bag.push(generateLootItem({
-      floorNum: 1, jobId, forcedSlot: 'weapon', forcedLevel: 1,
-      forcedWeaponType: job.allowedWeapons[1], forcedRarity: 'shabby', forcedSetId: job.starterSet
-    }));
-  }
-  bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'head', forcedLevel: 1, forcedRarity: 'common', forcedSetId: job.starterSet }));
-  bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'boots', forcedLevel: 1, forcedRarity: 'common', forcedSetId: job.starterSet }));
-  bag.push(generateLootItem({ floorNum: 1, jobId, forcedSlot: 'accessory', forcedLevel: 2, forcedRarity: 'rare', forcedSetId: job.starterSet }));
+  const bag = [
+    generateLootItem({
+      floorNum: 1, jobId: 'adventurer', forcedSlot: 'weapon', forcedLevel: 1,
+      forcedWeaponType: 'one_hand_sword', forcedRarity: 'shabby', forcedSetId: job.starterSet
+    }),
+    generateLootItem({ floorNum: 1, jobId: 'adventurer', forcedSlot: 'head', forcedLevel: 1, forcedRarity: 'common', forcedSetId: job.starterSet }),
+    generateLootItem({ floorNum: 1, jobId: 'adventurer', forcedSlot: 'boots', forcedLevel: 1, forcedRarity: 'common', forcedSetId: job.starterSet }),
+    generateLootItem({ floorNum: 1, jobId: 'adventurer', forcedSlot: 'accessory', forcedLevel: 2, forcedRarity: 'rare', forcedSetId: job.starterSet })
+  ];
 
-  const starterCons = createStarterConsumables(jobId);
+  const starterCons = createStarterConsumables('warrior');
 
   return {
     id: uid('char'),
-    name: name.trim() || `${job.name}_${Math.floor(10 + Math.random() * 89)}`,
-    jobId, level: 1, exp: 0, unlockedFloor: 1,
+    name: name.trim() || `모험가_${Math.floor(10 + Math.random() * 89)}`,
+    jobId: 'adventurer', level: 1, exp: 0, unlockedFloor: 1,
+    unlockedHiddenWeapons: [],
+    weaponPresets: [null, null, null],
+    activeWeaponPresetIdx: 0,
     clearedDungeons: [],
     clearedFloors: [],
     bossKills: 0,
@@ -349,6 +364,7 @@ function hydrateCharacter(c) {
   ensurePresetsSave(c);
   ensureGuildSave(c);
   ensurePartySave(c);
+  ensureWeaponSystemSave(c);
   Object.values(c.equipped || {}).forEach(ensureItemLevel);
   (c.bag || []).forEach(ensureItemLevel);
   (c.storage || []).forEach(ensureItemLevel);
@@ -387,16 +403,11 @@ function grantExp(amount) {
 }
 
 function getEquippedWeaponSkills() {
-  if (!save) return [getScaledSkill(SKILLS.shield_bash, 1), getScaledSkill(SKILLS.guardian_sanctuary, 1)];
+  if (!save) return [scaleWeaponSkill(SKILLS.shield_bash, 1), scaleWeaponSkill(SKILLS.guardian_sanctuary, 1)];
   const eqWep = save.equipped.weapon;
   const wTypeId = eqWep ? eqWep.weaponTypeId : 'sword_shield';
-  const wt = WEAPON_TYPES[wTypeId] || WEAPON_TYPES.sword_shield;
-  const saved = save.weaponSkillLoadout?.[wTypeId];
-  const ids =
-    saved && saved.length === 2 && SKILLS[saved[0]] && SKILLS[saved[1]]
-      ? saved
-      : [wt.skillPool[0], wt.skillPool[1]];
-  return ids.map((sid) => getScaledSkill(SKILLS[sid], (save.skillLevels && save.skillLevels[sid]) || 1));
+  const ids = getWeaponLoadoutIds(save, wTypeId);
+  return ids.map((sid) => scaleWeaponSkill(SKILLS[sid], (save.skillLevels && save.skillLevels[sid]) || 1));
 }
 
 function getActiveSetSummary() {
@@ -671,6 +682,9 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false) {
       glowColor
     });
     if (glb) return glb;
+  }
+  if (ACTIVE_WEAPON_ORDER.includes(weaponTypeId) && weaponTypeId !== 'sword_shield') {
+    return createWeaponHeroMesh(weaponTypeId, glowColor, isAlly, perfConfig.shadows);
   }
   const mesh = createHeroMesh(weaponTypeId, glowColor, isAlly);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
@@ -980,8 +994,12 @@ initSkillsUI({
   getSave: () => save,
   getPlayerStats,
   persistSave,
+  rebuildPlayerMesh,
+  syncPlayerMaxHp,
+  updateHud,
   showToast,
-  closeAllModals
+  closeAllModals,
+  openInventoryStats: () => openInventoryModal('stats')
 });
 
 initForgeUI({
@@ -1461,18 +1479,18 @@ function showCharSelectView() {
   const listEl = document.getElementById('char-slots-list');
   let html = account.characters
     .map((c) => {
-      const job = JOB_CLASSES[c.jobId] || JOB_CLASSES.warrior;
       const wep = c.equipped?.weapon;
+      const wt = WEAPON_TYPES[wep?.weaponTypeId || 'sword_shield'] || WEAPON_TYPES.sword_shield;
       const isSel = c.id === state.selectedCharId;
       return `
         <div class="char-slot-card ${isSel ? 'selected' : ''}" data-cid="${c.id}">
           <div class="char-slot-info">
             <h4>
-              <span>${job.icon} ${c.name}</span>
-              <span class="class-badge">Lv.${c.level || 1} ${job.name}</span>
-              <span class="dmg-type-badge ${job.dmgType}">${job.dmgLabel}</span>
+              <span>${wt.icon} ${c.name}</span>
+              <span class="class-badge">Lv.${c.level || 1} ${wt.shortName}</span>
+              <span class="dmg-type-badge ${wt.dmgType}">${wt.dmgType === 'mag' ? '마공' : '물공'}</span>
             </h4>
-            <p>${c.lastCp ? `⚔️ 전투력 ${c.lastCp.toLocaleString()} | ` : ''}최고 도달: ${c.unlockedFloor}F | 무기: ${wep ? wep.name : '없음'}</p>
+            <p>${c.lastCp ? `⚔️ 전투력 ${c.lastCp.toLocaleString()} | ` : ''}최고 도달: ${c.unlockedFloor}F | 무기: ${wep ? wep.name : wt.name}</p>
           </div>
           <button class="char-del-btn" data-delid="${c.id}">삭제</button>
         </div>`;
@@ -1520,7 +1538,7 @@ function showCharSelectView() {
 
 function showCharCreateView() {
   state.mode = 'char_create';
-  document.getElementById('char-screen-subtitle').textContent = '신규 캐릭터 생성 — 직업을 선택하세요';
+  document.getElementById('char-screen-subtitle').textContent = '신규 모험가 생성 — 닉네임을 입력하세요';
   document.getElementById('char-select-view').classList.add('hidden');
   document.getElementById('char-create-view').classList.remove('hidden');
   document.getElementById('btn-back-select').classList.toggle('hidden', account.characters.length === 0);
@@ -1529,33 +1547,30 @@ function showCharCreateView() {
 
 function renderCreateClassUI() {
   const grid = document.getElementById('create-class-grid');
-  grid.innerHTML = Object.values(JOB_CLASSES)
-    .map(
-      (j) => `
-      <div class="create-cls-card ${state.createJobId === j.id ? 'selected' : ''}" data-job="${j.id}">
-        <span class="create-cls-icon">${j.icon}</span>
-        <span class="create-cls-name">${j.name}</span>
-        <span class="create-cls-type dmg-type-badge ${j.dmgType}">${j.dmgType === 'mag' ? '마공' : '물공'}</span>
-      </div>`
-    )
-    .join('');
-
-  grid.querySelectorAll('.create-cls-card').forEach((card) => {
-    card.addEventListener('click', () => { state.createJobId = card.dataset.job; renderCreateClassUI(); });
-  });
-
-  const job = JOB_CLASSES[state.createJobId];
-  const wepNames = job.allowedWeapons.map((wid) => WEAPON_TYPES[wid].name).join(' · ');
-  const starterWt = WEAPON_TYPES[job.starterWeapon];
-  const starterSkills = starterWt.skillPool.slice(0, 2).map((sid) => SKILLS[sid].name).join(' / ');
-
-  document.getElementById('create-class-detail').innerHTML = `
-    <h4>${job.icon} ${job.name} <span class="dmg-type-badge ${job.dmgType}" style="margin-left:4px">${job.dmgLabel} 특화</span></h4>
-    <div class="create-detail-meta">${job.desc}</div>
-    <div class="create-detail-stats">기본 능력치: ${formatStatBadges(job.baseStats)} (시작 Lv.1 · 특성 3pt · 스킬 1 SP)</div>
-    <div class="create-detail-weps">전용 무기군: ${wepNames} (시작 스킬: ${starterSkills})</div>
-  `;
-  setPreviewMesh(job.starterWeapon, job.dmgType === 'mag' ? 0xc084fc : 0x38bdf8);
+  if (grid) {
+    grid.innerHTML = '';
+    grid.style.display = 'none';
+  }
+  const detail = document.getElementById('create-class-detail');
+  if (detail) {
+    detail.innerHTML = `
+      <div class="adv-create-box">
+        <h4 style="margin:0;color:#e0f2fe;font-size:13.5px">⚔️ 아인크라드 모험가 <span class="dmg-type-badge phys" style="margin-left:4px">자유 무기 시스템</span></h4>
+        <div class="create-detail-meta" style="font-size:11px;color:#cbd5e1;line-height:1.45">
+          고정 직업 없이 <strong>손에 쥔 무기</strong>에 따라 3D 외형과 소드 스킬이 바뀝니다.<br/>
+          시작 무기로 <strong>🛡️ 한손검 &amp; 방패</strong>(가방에 ⚔️ 한손검 1개 추가)가 지급되며, 던전·대장간에서 새 무기를 얻어 스킬과 프리셋을 자유롭게 조합할 수 있습니다.
+        </div>
+        <div class="adv-wep-chips">
+          <span class="adv-wep-chip starter">🛡️ 한손검&amp;방패 (시작)</span>
+          <span class="adv-wep-chip">⚔️ 한손검</span>
+          <span class="adv-wep-chip">🗡️ 대검</span>
+          <span class="adv-wep-chip">🪓 둔기(도끼)</span>
+          <span class="adv-wep-chip">🔮 지팡이</span>
+          <span class="adv-wep-chip hidden-tag">🔒 이도류 (히든)</span>
+        </div>
+      </div>`;
+  }
+  setPreviewMesh('sword_shield', 0x38bdf8);
 }
 
 document.getElementById('btn-back-select').addEventListener('click', showCharSelectView);
@@ -1566,7 +1581,7 @@ document.getElementById('btn-enter-world').addEventListener('click', () => {
 document.getElementById('btn-confirm-create').addEventListener('click', () => {
   if (account.characters.length >= 3) return alert('캐릭터 슬롯(최대 3개)이 가득 찼습니다.');
   const inputEl = document.getElementById('input-char-name');
-  const newChar = createCharacterData(inputEl.value.trim(), state.createJobId);
+  const newChar = createCharacterData(inputEl.value.trim(), 'adventurer');
   account.characters.push(newChar);
   account.lastCharId = newChar.id;
   persistAccount();
@@ -1584,6 +1599,7 @@ function loginCharacter(charObj) {
   ensurePresetsSave(save);
   ensureGuildSave(save);
   ensurePartySave(save);
+  ensureWeaponSystemSave(save);
   syncDailyShop(save, generateLootItem, true);
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
@@ -1677,9 +1693,9 @@ function spawnAiSquad(stats) {
   if (!save.aiSquad || isOnlineMultiParty(save)) return;
   const refAtk = Math.max(stats.patk, stats.matk);
   [
-    { name: 'KLEIN_탱커', weaponTypeId: 'sword_shield', x: -2.5, z: 7.5 },
-    { name: 'ASUNA_암살', weaponTypeId: 'twin_daggers', x: 2.5, z: 7.5 },
-    { name: 'SILICA_서폿', weaponTypeId: 'grimoire', x: 0, z: 9.8 }
+    { name: 'KLEIN_검방', weaponTypeId: 'sword_shield', x: -2.5, z: 7.5 },
+    { name: 'ASUNA_검객', weaponTypeId: 'one_hand_sword', x: 2.5, z: 7.5 },
+    { name: 'SILICA_지팡이', weaponTypeId: 'staff', x: 0, z: 9.8 }
   ].forEach((p) => {
     const wt = WEAPON_TYPES[p.weaponTypeId];
     const mesh = buildHeroMesh(p.weaponTypeId, 0x22c55e, true);
@@ -2116,10 +2132,9 @@ function handleDungeonVictory() {
   const dg = state.currentDungeon;
   if (!dg) return;
   const statsBefore = getPlayerStats();
-  const job = JOB_CLASSES[save.jobId] || JOB_CLASSES.warrior;
-  const jobSkillIds = job.allowedWeapons.flatMap((wid) => WEAPON_TYPES[wid].skillPool);
+  const jobSkillIds = getAllVisibleSkillIds(save);
   const unlockedBefore = new Set(
-    jobSkillIds.filter((sid) => checkSkillUnlock(SKILLS[sid], save, statsBefore.totalStats).unlocked)
+    jobSkillIds.filter((sid) => checkWeaponSkillUnlock(SKILLS[sid], save, statsBefore.totalStats).unlocked)
   );
 
   const expBoostActive = (save.boosters?.expBattles || 0) > 0;
@@ -2150,7 +2165,7 @@ function handleDungeonVictory() {
   const lvRes = grantExp(totalExp);
   const statsAfter = getPlayerStats();
   const newlyUnlocked = jobSkillIds.filter(
-    (sid) => !unlockedBefore.has(sid) && checkSkillUnlock(SKILLS[sid], save, statsAfter.totalStats).unlocked
+    (sid) => !unlockedBefore.has(sid) && checkWeaponSkillUnlock(SKILLS[sid], save, statsAfter.totalStats).unlocked
   );
   persistSave();
 
@@ -2395,10 +2410,9 @@ function damagePlayer(rawDmg, attackerElem = 'none') {
 function handleVictory() {
   const f = state.boss.data;
   const statsBefore = getPlayerStats();
-  const job = JOB_CLASSES[save.jobId] || JOB_CLASSES.warrior;
-  const jobSkillIds = job.allowedWeapons.flatMap((wid) => WEAPON_TYPES[wid].skillPool);
+  const jobSkillIds = getAllVisibleSkillIds(save);
   const unlockedBefore = new Set(
-    jobSkillIds.filter((sid) => checkSkillUnlock(SKILLS[sid], save, statsBefore.totalStats).unlocked)
+    jobSkillIds.filter((sid) => checkWeaponSkillUnlock(SKILLS[sid], save, statsBefore.totalStats).unlocked)
   );
 
   clearCombatEntities();
@@ -2425,7 +2439,7 @@ function handleVictory() {
 
   const statsAfter = getPlayerStats();
   const newlyUnlocked = jobSkillIds.filter(
-    (sid) => !unlockedBefore.has(sid) && checkSkillUnlock(SKILLS[sid], save, statsAfter.totalStats).unlocked
+    (sid) => !unlockedBefore.has(sid) && checkWeaponSkillUnlock(SKILLS[sid], save, statsAfter.totalStats).unlocked
   );
 
   const gearSlots = ['head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
@@ -2800,7 +2814,7 @@ function updateAllies(dt) {
     }
     if (aCtrl) aCtrl.downed = false;
     else a.mesh.rotation.z = 0;
-    if (a.weaponTypeId === 'grimoire') {
+    if (a.weaponTypeId === 'staff' || a.weaponTypeId === 'grimoire') {
       a.supportTimer -= dt;
       if (a.supportTimer <= 0) {
         a.supportTimer = 8.5;
@@ -3471,8 +3485,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v200Note = {
+    version: 'v2.0.0 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[직업 고정제 삭제 → 자유 무기 시스템 전환] 캐릭터 생성 시 직업 선택을 없애고 모험가로 시작(시작 무기: 🛡️ 한손검&방패)하며, 획득한 무기를 갈아끼면 3D 외형·평타·스킬이 즉시 전환',
+      '[6종 무기군 & 24종 소드 스킬] 한손검&방패 · 한손검 · 대검 · 둔기(도끼) · 지팡이 5종 정규 무기 + 🔒 이도류(히든 무기) 구조 완성 (각 무기당 4종 스킬 보유, 원하는 2종 자유 장착 및 SP 강화)',
+      '[무기·스킬·특성 통합 프리셋 3슬롯] 스킬 창 [🗂️ 전투 프리셋] 탭에서 무기·방어구·펫·무기 스킬·투자 특성까지 한 번에 저장 및 원터치 교체 지원 + 무료 특성 초기화 제공'
+    ]
+  };
   const v191Note = {
-    version: 'v1.9.1 (현재 버전)',
+    version: 'v1.9.1',
     date: '2026-12-02',
     items: [
       '[게이트 입구 아치 매몰 버그 수정] 거대 탑 하단 반경을 슬림화(15.6 → 11.2)하고 아치형 입구·계단·푸른 포탈을 탑 전방(+12.1)으로 완전히 돌출시켜 입구와 내부 포탈이 선명하게 보이도록 수정',
@@ -3716,7 +3739,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -3895,7 +3918,7 @@ function renderPartyModal() {
   const gfxDescEl = document.getElementById('gfx-preset-desc');
   if (gfxDescEl && GFX_PRESETS[perfConfig.presetId]) gfxDescEl.textContent = GFX_PRESETS[perfConfig.presetId].label;
   const peers = Object.values(state.remotePeers);
-  const job = JOB_CLASSES[save.jobId];
+  const job = WEAPON_TYPES[save.equipped?.weapon?.weaponTypeId || 'sword_shield'] || JOB_CLASSES.adventurer;
   const cs = getCloudStatus();
   document.getElementById('party-roster').innerHTML = `
     <div class="roster-row"><span>👑 ${save.name} (Lv.${save.level || 1} 나)</span><span>${job.name} · ${save.equipped.weapon?.name || ''}</span></div>
@@ -3910,9 +3933,12 @@ function renderPartyModal() {
         <div style="color:#94a3b8;font-size:10.5px;text-align:center;padding:6px">전투력 랭킹 불러오는 중...</div>
       </div>
     </div>
-    <div style="display:flex;gap:6px;margin-top:8px">
-      <button class="mini-pill-btn" id="btn-test-ruby-500" style="flex:1;padding:7px 8px;background:rgba(225,29,72,0.24);border-color:#fb7185;color:#ffe4e6;font-weight:900">
-        🎁 테스트 루비 +500 받기 (현재 ♦️ ${(save.ruby || 0).toLocaleString()})
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+      <button class="mini-pill-btn" id="btn-test-ruby-500" style="flex:1;min-width:130px;padding:7px 8px;background:rgba(225,29,72,0.24);border-color:#fb7185;color:#ffe4e6;font-weight:900">
+        🎁 테스트 루비 +500 (♦️ ${(save.ruby || 0).toLocaleString()})
+      </button>
+      <button class="mini-pill-btn" id="btn-test-weapons-5" style="flex:1;min-width:130px;padding:7px 8px;background:rgba(14,165,233,0.24);border-color:#38bdf8;color:#e0f2fe;font-weight:900">
+        ⚔️ 무기 5종 체험 지급
       </button>
     </div>
   `;
@@ -3939,6 +3965,20 @@ function renderPartyModal() {
       updateHud();
       renderPartyModal();
       showToast(`🎁 테스트 루비 +500 지급 완료! (보유: ♦️ ${save.ruby.toLocaleString()})`);
+    });
+  }
+  const testWepBtn = document.getElementById('btn-test-weapons-5');
+  if (testWepBtn) {
+    testWepBtn.addEventListener('click', () => {
+      if (!save) return;
+      const fl = Math.max(1, Math.min(5, save.unlockedFloor || 1));
+      REGULAR_WEAPON_IDS.forEach((wid) => {
+        const it = generateLootItem({ floorNum: fl, forcedSlot: 'weapon', forcedWeaponType: wid, forcedRarity: 'rare' });
+        save.bag.unshift(it);
+      });
+      persistSave();
+      updateHud();
+      showToast('⚔️ 무기 5종(검방·한손검·대검·둔기·지팡이)을 가방에 지급했습니다!');
     });
   }
   refreshLeaderboardUi();

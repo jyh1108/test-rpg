@@ -1,0 +1,1016 @@
+import * as THREE from 'three';
+import { JOB_CLASSES, WEAPON_TYPES, SKILLS } from './data.js';
+
+export const ACTIVE_WEAPON_ORDER = [
+  'sword_shield',
+  'one_hand_sword',
+  'greatsword',
+  'axe_mace',
+  'staff',
+  'dual_blades'
+];
+
+export const REGULAR_WEAPON_IDS = [
+  'sword_shield',
+  'one_hand_sword',
+  'greatsword',
+  'axe_mace',
+  'staff'
+];
+
+export const HIDDEN_WEAPON_IDS = ['dual_blades'];
+
+const LEGACY_WEAPON_MIGRATION = {
+  twin_daggers: 'one_hand_sword',
+  dual_swords: 'one_hand_sword',
+  throwing_knife: 'one_hand_sword',
+  bow: 'one_hand_sword',
+  longbow: 'one_hand_sword',
+  crossbow: 'one_hand_sword',
+  two_hand_axe: 'axe_mace',
+  battle_axe: 'axe_mace',
+  grimoire: 'staff'
+};
+
+const NEW_SKILLS = {
+  // === 1. 한손검 & 방패 (sword_shield) ===
+  shield_bash: {
+    id: 'shield_bash',
+    name: '실드 배시',
+    icon: '🛡️',
+    weaponTypeId: 'sword_shield',
+    dmgType: 'phys',
+    cd: 4.5,
+    mpCost: 18,
+    range: 3.1,
+    stagger: 52,
+    scale: { phys: 1.85, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '방패로 전방을 강하게 가격해 큰 무력화 피해를 입힙니다.'
+  },
+  guardian_sanctuary: {
+    id: 'guardian_sanctuary',
+    name: '수호의 성역',
+    icon: '💠',
+    weaponTypeId: 'sword_shield',
+    dmgType: 'phys',
+    cd: 9.0,
+    mpCost: 26,
+    range: 3.4,
+    stagger: 22,
+    scale: { phys: 1.35, mag: 0 },
+    shieldParty: 0.28,
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '파티 전원에게 최대 HP 28% 보호막을 전개하며 주변 적을 밀어냅니다.'
+  },
+  vertical_arc: {
+    id: 'vertical_arc',
+    name: '버티컬 아크',
+    icon: '⚡',
+    weaponTypeId: 'sword_shield',
+    dmgType: 'phys',
+    cd: 5.8,
+    mpCost: 22,
+    range: 3.3,
+    stagger: 32,
+    scale: { phys: 2.35, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 3,
+    desc: '검을 V자 궤적으로 베어 올리고 내려찍는 2연속 소드 스킬입니다.'
+  },
+  aegis_counter: {
+    id: 'aegis_counter',
+    name: '이지스 카운터',
+    icon: '🌟',
+    weaponTypeId: 'sword_shield',
+    dmgType: 'phys',
+    cd: 8.0,
+    mpCost: 30,
+    range: 3.5,
+    stagger: 65,
+    scale: { phys: 2.55, mag: 0 },
+    shieldParty: 0.18,
+    maxLevel: 5,
+    reqLevel: 5,
+    desc: '방패 보호막(18%)을 두른 뒤 폭발적인 반격 일격으로 보스 무력화를 파괴합니다.'
+  },
+
+  // === 2. 한손검 (one_hand_sword) ===
+  sonic_leap: {
+    id: 'sonic_leap',
+    name: '소닉 리프',
+    icon: '💨',
+    weaponTypeId: 'one_hand_sword',
+    dmgType: 'phys',
+    cd: 5.0,
+    mpCost: 20,
+    range: 4.2,
+    stagger: 26,
+    scale: { phys: 2.15, mag: 0 },
+    blinkToBoss: true,
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '적의 등 뒤로 순식간에 도약해 급습하는 고속 돌진 소드 스킬입니다.'
+  },
+  horizontal_square: {
+    id: 'horizontal_square',
+    name: '호리존탈 스퀘어',
+    icon: '🔷',
+    weaponTypeId: 'one_hand_sword',
+    dmgType: 'phys',
+    cd: 6.2,
+    mpCost: 24,
+    range: 3.6,
+    stagger: 28,
+    scale: { phys: 2.55, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '마름모 궤적으로 4연속 참격을 그려 주변 적들을 베어냅니다.'
+  },
+  vorpal_strike: {
+    id: 'vorpal_strike',
+    name: '보팔 스트라이크',
+    icon: '☄️',
+    weaponTypeId: 'one_hand_sword',
+    dmgType: 'phys',
+    cd: 7.2,
+    mpCost: 28,
+    range: 4.4,
+    stagger: 42,
+    scale: { phys: 3.15, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 3,
+    desc: '검끝에 심홍빛 기운을 모아 전방을 꿰뚫는 중거리 고위력 찌르기입니다.'
+  },
+  nova_ascension: {
+    id: 'nova_ascension',
+    name: '노바 어센션',
+    icon: '✨',
+    weaponTypeId: 'one_hand_sword',
+    dmgType: 'phys',
+    cd: 8.8,
+    mpCost: 34,
+    range: 3.8,
+    stagger: 38,
+    scale: { phys: 3.55, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 5,
+    desc: '빛의 궤적을 그리며 10연격을 쏟아붓는 한손검 상급 오의입니다.'
+  },
+
+  // === 3. 대검 (greatsword) ===
+  avalanche_cleave: {
+    id: 'avalanche_cleave',
+    name: '애벌랜치 클리브',
+    icon: '🗡️',
+    weaponTypeId: 'greatsword',
+    dmgType: 'phys',
+    cd: 5.5,
+    mpCost: 22,
+    range: 4.0,
+    stagger: 38,
+    scale: { phys: 2.65, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '대검을 크게 휘둘러 전방 광역에 묵직한 참격 피해를 가합니다.'
+  },
+  cyclone_blade: {
+    id: 'cyclone_blade',
+    name: '사이클론 블레이드',
+    icon: '🌀',
+    weaponTypeId: 'greatsword',
+    dmgType: 'phys',
+    cd: 7.0,
+    mpCost: 28,
+    range: 4.3,
+    stagger: 34,
+    scale: { phys: 2.95, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '대검과 함께 360도 회전하며 사방의 적들을 휩쓸어 버립니다.'
+  },
+  earth_shatter: {
+    id: 'earth_shatter',
+    name: '대지 가르기',
+    icon: '💥',
+    weaponTypeId: 'greatsword',
+    dmgType: 'phys',
+    cd: 7.8,
+    mpCost: 30,
+    range: 4.4,
+    stagger: 56,
+    scale: { phys: 3.25, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 3,
+    desc: '대검을 지면에 내리꽂아 거대한 충격파와 높은 무력화를 일으킵니다.'
+  },
+  crimson_execution: {
+    id: 'crimson_execution',
+    name: '크림슨 처형',
+    icon: '🔥',
+    weaponTypeId: 'greatsword',
+    dmgType: 'phys',
+    cd: 9.5,
+    mpCost: 38,
+    range: 4.2,
+    stagger: 48,
+    scale: { phys: 4.15, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 5,
+    desc: '온 힘을 실어 단숨에 내려찍는 대검 최강의 필살 일격입니다.'
+  },
+
+  // === 4. 둔기(도끼) (axe_mace) ===
+  skull_crusher: {
+    id: 'skull_crusher',
+    name: '스컬 크러셔',
+    icon: '🪓',
+    weaponTypeId: 'axe_mace',
+    dmgType: 'phys',
+    cd: 5.0,
+    mpCost: 20,
+    range: 3.5,
+    stagger: 62,
+    scale: { phys: 2.35, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '적의 방어를 분쇄하며 막대한 무력화(STAGGER) 수치를 누적시킵니다.'
+  },
+  seismic_slam: {
+    id: 'seismic_slam',
+    name: '지진 강타',
+    icon: '🌋',
+    weaponTypeId: 'axe_mace',
+    dmgType: 'phys',
+    cd: 7.5,
+    mpCost: 26,
+    range: 4.0,
+    stagger: 54,
+    scale: { phys: 2.45, mag: 0 },
+    shieldParty: 0.16,
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '지면 강타로 충격파를 일으키고 파티에 전투 보호막(16%)을 부여합니다.'
+  },
+  berserk_whirl: {
+    id: 'berserk_whirl',
+    name: '광전사 회전',
+    icon: '🌪️',
+    weaponTypeId: 'axe_mace',
+    dmgType: 'phys',
+    cd: 7.2,
+    mpCost: 30,
+    range: 4.0,
+    stagger: 46,
+    scale: { phys: 3.15, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 3,
+    desc: '무거운 전투 도끼를 고속으로 휘두르며 주변 적을 연속 분쇄합니다.'
+  },
+  titan_breaker: {
+    id: 'titan_breaker',
+    name: '타이탄 브레이커',
+    icon: '⚡',
+    weaponTypeId: 'axe_mace',
+    dmgType: 'phys',
+    cd: 9.2,
+    mpCost: 36,
+    range: 3.9,
+    stagger: 82,
+    scale: { phys: 3.85, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 5,
+    desc: '보스의 광폭화 게이지를 단숨에 깨뜨리는 최상급 파쇄 일격입니다.'
+  },
+
+  // === 5. 지팡이 (staff) ===
+  arcane_bolt: {
+    id: 'arcane_bolt',
+    name: '아케인 볼트',
+    icon: '🔮',
+    weaponTypeId: 'staff',
+    dmgType: 'mag',
+    cd: 4.2,
+    mpCost: 18,
+    range: 7.5,
+    stagger: 22,
+    scale: { phys: 0, mag: 2.25 },
+    projColor: 0xc084fc,
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '응축된 마력탄을 장거리에서 발사해 안정적으로 마법 피해를 입힙니다.'
+  },
+  meteor_burst: {
+    id: 'meteor_burst',
+    name: '메테오 버스트',
+    icon: '☄️',
+    weaponTypeId: 'staff',
+    dmgType: 'mag',
+    cd: 7.8,
+    mpCost: 32,
+    range: 7.8,
+    stagger: 36,
+    scale: { phys: 0, mag: 3.35 },
+    projColor: 0xf97316,
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '적 무리 한가운데 원소 운석을 떨어뜨려 폭발적인 광역 마법 피해를 줍니다.'
+  },
+  holy_sanctuary: {
+    id: 'holy_sanctuary',
+    name: '성스러운 치유',
+    icon: '💚',
+    weaponTypeId: 'staff',
+    dmgType: 'mag',
+    cd: 8.5,
+    mpCost: 30,
+    range: 7.2,
+    stagger: 16,
+    scale: { phys: 0, mag: 1.55 },
+    healParty: 0.28,
+    projColor: 0x4ade80,
+    maxLevel: 5,
+    reqLevel: 3,
+    desc: '파티 전체 HP를 28% 즉시 회복시키며 적에게 성광 마력을 날립니다.'
+  },
+  aegis_barrier: {
+    id: 'aegis_barrier',
+    name: '아케인 보호막',
+    icon: '✨',
+    weaponTypeId: 'staff',
+    dmgType: 'mag',
+    cd: 9.0,
+    mpCost: 34,
+    range: 7.5,
+    stagger: 24,
+    scale: { phys: 0, mag: 2.45 },
+    shieldParty: 0.30,
+    projColor: 0x38bdf8,
+    maxLevel: 5,
+    reqLevel: 5,
+    desc: '파티 전원에게 30% 마력 보호막을 씌우고 적에게 고출력 마력파를 쏩니다.'
+  },
+
+  // === 6. 이도류 [히든] (dual_blades) ===
+  double_circular: {
+    id: 'double_circular',
+    name: '더블 서큘러',
+    icon: '⚔️',
+    weaponTypeId: 'dual_blades',
+    dmgType: 'phys',
+    cd: 4.5,
+    mpCost: 20,
+    range: 4.0,
+    stagger: 30,
+    scale: { phys: 2.55, mag: 0 },
+    blinkToBoss: true,
+    maxLevel: 5,
+    reqLevel: 1,
+    hiddenWeapon: 'dual_blades',
+    desc: '[히든] 쌍검을 교차 회전시키며 적에게 순간 돌진하는 2연속 회전 베기입니다.'
+  },
+  starburst_stream: {
+    id: 'starburst_stream',
+    name: '스타버스트 스트림',
+    icon: '🌌',
+    weaponTypeId: 'dual_blades',
+    dmgType: 'phys',
+    cd: 7.5,
+    mpCost: 32,
+    range: 3.8,
+    stagger: 46,
+    scale: { phys: 3.95, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 1,
+    hiddenWeapon: 'dual_blades',
+    desc: '[히든] 16연격의 청광 검기를 몰아치는 전설의 이도류 상징 소드 스킬입니다.'
+  },
+  phantom_rush: {
+    id: 'phantom_rush',
+    name: '팬텀 러시',
+    icon: '⚡',
+    weaponTypeId: 'dual_blades',
+    dmgType: 'phys',
+    cd: 6.0,
+    mpCost: 26,
+    range: 4.4,
+    stagger: 34,
+    scale: { phys: 3.25, mag: 0 },
+    blinkToBoss: true,
+    maxLevel: 5,
+    reqLevel: 3,
+    hiddenWeapon: 'dual_blades',
+    desc: '[히든] 잔상을 남기며 후방으로 파고들어 치명 연타를 꽂아 넣습니다.'
+  },
+  the_eclipse: {
+    id: 'the_eclipse',
+    name: '디 이클립스',
+    icon: '🌑',
+    weaponTypeId: 'dual_blades',
+    dmgType: 'phys',
+    cd: 9.5,
+    mpCost: 40,
+    range: 4.2,
+    stagger: 58,
+    scale: { phys: 4.65, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 5,
+    hiddenWeapon: 'dual_blades',
+    desc: '[히든] 27연격의 광속 연타로 모든 것을 베어 가르는 이도류 최상위 오의입니다.'
+  }
+};
+
+const NEW_WEAPON_TYPES = {
+  sword_shield: {
+    id: 'sword_shield',
+    name: '한손검 & 방패',
+    shortName: '검방',
+    icon: '🛡️',
+    atkIcon: '🛡️',
+    dmgType: 'phys',
+    isRanged: false,
+    range: 2.8,
+    atkCd: 0.36,
+    dodgeCd: 2.0,
+    basePatk: 44,
+    baseMatk: 12,
+    defBonus: 18,
+    critBonus: 0.04,
+    scale: { phys: 1.0, mag: 0 },
+    mainStats: ['vit', 'str', 'res'],
+    roleTag: '밸런스 · 수호',
+    desc: '안정적인 방어력과 높은 무력화로 전열을 지키는 기본 무기입니다.',
+    skillPool: ['shield_bash', 'guardian_sanctuary', 'vertical_arc', 'aegis_counter'],
+    hidden: false
+  },
+  one_hand_sword: {
+    id: 'one_hand_sword',
+    name: '한손검',
+    shortName: '한손검',
+    icon: '⚔️',
+    atkIcon: '⚔️',
+    dmgType: 'phys',
+    isRanged: false,
+    range: 3.0,
+    atkCd: 0.27,
+    dodgeCd: 1.65,
+    basePatk: 50,
+    baseMatk: 14,
+    defBonus: 4,
+    critBonus: 0.10,
+    scale: { phys: 1.05, mag: 0 },
+    mainStats: ['str', 'agi', 'dex'],
+    roleTag: '기동 · 소드스킬',
+    desc: '방패 없이 민첩하게 휘두르며 빠른 소드 스킬 연계를 펼치는 직검입니다.',
+    skillPool: ['sonic_leap', 'horizontal_square', 'vorpal_strike', 'nova_ascension'],
+    hidden: false
+  },
+  greatsword: {
+    id: 'greatsword',
+    name: '대검',
+    shortName: '대검',
+    icon: '🗡️',
+    atkIcon: '🗡️',
+    dmgType: 'phys',
+    isRanged: false,
+    range: 3.6,
+    atkCd: 0.56,
+    dodgeCd: 2.25,
+    basePatk: 76,
+    baseMatk: 10,
+    defBonus: 8,
+    critBonus: 0.08,
+    scale: { phys: 1.32, mag: 0 },
+    mainStats: ['str', 'vit', 'dex'],
+    roleTag: '중량 · 광역 폭딜',
+    desc: '묵직한 한 방과 넓은 베기 범위로 적 무리를 단숨에 쓸어버리는 대검입니다.',
+    skillPool: ['avalanche_cleave', 'cyclone_blade', 'earth_shatter', 'crimson_execution'],
+    hidden: false
+  },
+  axe_mace: {
+    id: 'axe_mace',
+    name: '둔기(도끼)',
+    shortName: '둔기/도끼',
+    icon: '🪓',
+    atkIcon: '🪓',
+    dmgType: 'phys',
+    isRanged: false,
+    range: 3.2,
+    atkCd: 0.50,
+    dodgeCd: 2.15,
+    basePatk: 70,
+    baseMatk: 10,
+    defBonus: 12,
+    critBonus: 0.06,
+    scale: { phys: 1.24, mag: 0 },
+    mainStats: ['str', 'vit', 'res'],
+    roleTag: '파쇄 · 무력화 특화',
+    desc: '압도적인 파괴력과 최상급 무력화로 보스 패턴을 차단하는 전투 도끼·둔기입니다.',
+    skillPool: ['skull_crusher', 'seismic_slam', 'berserk_whirl', 'titan_breaker'],
+    hidden: false
+  },
+  staff: {
+    id: 'staff',
+    name: '지팡이',
+    shortName: '지팡이',
+    icon: '🔮',
+    atkIcon: '✨',
+    dmgType: 'mag',
+    isRanged: true,
+    projColor: 0xc084fc,
+    range: 7.0,
+    atkCd: 0.42,
+    dodgeCd: 2.0,
+    basePatk: 12,
+    baseMatk: 64,
+    defBonus: 2,
+    critBonus: 0.08,
+    scale: { phys: 0, mag: 1.12 },
+    mainStats: ['wil', 'res', 'dex'],
+    roleTag: '원거리 · 마법/지원',
+    desc: '장거리 마력 투사체와 광역 폭격, 파티 회복·보호막을 다루는 마도 지팡이입니다.',
+    skillPool: ['arcane_bolt', 'meteor_burst', 'holy_sanctuary', 'aegis_barrier'],
+    hidden: false
+  },
+  dual_blades: {
+    id: 'dual_blades',
+    name: '이도류',
+    shortName: '이도류',
+    icon: '⚔️',
+    atkIcon: '⚔️',
+    dmgType: 'phys',
+    isRanged: false,
+    range: 3.1,
+    atkCd: 0.21,
+    dodgeCd: 1.45,
+    basePatk: 60,
+    baseMatk: 18,
+    defBonus: 4,
+    critBonus: 0.16,
+    scale: { phys: 1.15, mag: 0 },
+    mainStats: ['str', 'agi', 'dex'],
+    roleTag: '히든 · 초고속 극딜',
+    desc: '오직 히든 조건을 달성한 모험가만 개방할 수 있는 전설의 쌍검 무기군입니다.',
+    skillPool: ['double_circular', 'starburst_stream', 'phantom_rush', 'the_eclipse'],
+    hidden: true,
+    hiddenHint: '🔒 히든 무기 — 추후 전용 해금 조건이 업데이트될 예정입니다.'
+  }
+};
+
+let installed = false;
+
+/**
+ * Runtime architecture bridge:
+ * Patches shared WEAPON_TYPES, SKILLS, and JOB_CLASSES references exported by data.js
+ * so ALL existing modules (inventory, forge, shop, quests, presets, party, guild, elements)
+ * seamlessly switch to the Classless Weapon-Driven System with zero breaking imports.
+ */
+export function installWeaponSystem() {
+  if (installed) return;
+  installed = true;
+
+  // 1) Merge all 24 weapon skills into shared SKILLS object
+  Object.entries(NEW_SKILLS).forEach(([sid, def]) => {
+    SKILLS[sid] = { ...(SKILLS[sid] || {}), ...def };
+  });
+
+  // 2) Merge all 6 weapon types into shared WEAPON_TYPES object
+  Object.entries(NEW_WEAPON_TYPES).forEach(([wid, def]) => {
+    WEAPON_TYPES[wid] = { ...(WEAPON_TYPES[wid] || {}), ...def };
+  });
+
+  // 3) Unify JOB_CLASSES into unrestricted classless Adventurer profile
+  const sharedBaseStats = { str: 10, vit: 10, agi: 10, dex: 10, res: 10, wil: 10 };
+  const allAllowed = [...ACTIVE_WEAPON_ORDER];
+
+  const adventurerDef = {
+    id: 'adventurer',
+    name: '모험가',
+    icon: '⚔️',
+    dmgType: 'phys',
+    dmgLabel: '자유 무기',
+    desc: '직업 제한 없이 획득한 무기에 따라 전투 스타일과 소드 스킬이 자유롭게 변하는 아인크라드 모험가입니다.',
+    starterWeapon: 'sword_shield',
+    starterSet: 'f1_kobold',
+    allowedWeapons: allAllowed,
+    baseStats: sharedBaseStats
+  };
+
+  JOB_CLASSES.adventurer = adventurerDef;
+  Object.keys(JOB_CLASSES).forEach((jid) => {
+    if (jid === 'adventurer') return;
+    JOB_CLASSES[jid] = {
+      ...JOB_CLASSES[jid],
+      name: '모험가',
+      icon: '⚔️',
+      dmgLabel: '자유 무기',
+      starterWeapon: 'sword_shield',
+      starterSet: JOB_CLASSES[jid]?.starterSet || 'f1_kobold',
+      allowedWeapons: allAllowed,
+      baseStats: sharedBaseStats
+    };
+  });
+}
+
+// === HIDDEN WEAPON & DROP POOL HELPERS ===
+export function isWeaponUnlocked(save, weaponTypeId) {
+  const wt = WEAPON_TYPES[weaponTypeId];
+  if (!wt) return false;
+  if (!wt.hidden) return true;
+  return Boolean(save && Array.isArray(save.unlockedHiddenWeapons) && save.unlockedHiddenWeapons.includes(weaponTypeId));
+}
+
+export function getDroppableWeaponPool(save) {
+  const pool = [...REGULAR_WEAPON_IDS];
+  HIDDEN_WEAPON_IDS.forEach((hid) => {
+    if (isWeaponUnlocked(save, hid)) pool.push(hid);
+  });
+  return pool;
+}
+
+export function getAllVisibleSkillIds(save) {
+  return ACTIVE_WEAPON_ORDER
+    .filter((wid) => isWeaponUnlocked(save, wid))
+    .flatMap((wid) => WEAPON_TYPES[wid]?.skillPool || []);
+}
+
+// === SAFE SAVE MIGRATION (PRESERVES ALL EXISTING PROGRESS & GEAR) ===
+function migrateWeaponItem(item) {
+  if (!item || item.slot !== 'weapon') return;
+  const mapped = LEGACY_WEAPON_MIGRATION[item.weaponTypeId];
+  if (mapped && WEAPON_TYPES[mapped]) {
+    const newWt = WEAPON_TYPES[mapped];
+    const oldShort = WEAPON_TYPES[item.weaponTypeId]?.shortName;
+    item.weaponTypeId = mapped;
+    if (oldShort && item.name && item.name.includes(oldShort)) {
+      item.name = item.name.replace(oldShort, newWt.shortName);
+    }
+  } else if (!ACTIVE_WEAPON_ORDER.includes(item.weaponTypeId)) {
+    item.weaponTypeId = 'sword_shield';
+  }
+}
+
+export function ensureWeaponSystemSave(charObj) {
+  if (!charObj) return;
+  if (!Array.isArray(charObj.unlockedHiddenWeapons)) charObj.unlockedHiddenWeapons = [];
+  if (!charObj.weaponSkillLoadout || typeof charObj.weaponSkillLoadout !== 'object') {
+    charObj.weaponSkillLoadout = {};
+  }
+  if (!charObj.skillLevels || typeof charObj.skillLevels !== 'object') {
+    charObj.skillLevels = {};
+  }
+  if (!Array.isArray(charObj.weaponPresets) || charObj.weaponPresets.length !== 3) {
+    charObj.weaponPresets = [null, null, null];
+  }
+  if (typeof charObj.activeWeaponPresetIdx !== 'number') {
+    charObj.activeWeaponPresetIdx = 0;
+  }
+
+  // Normalize classless jobId cleanly while preserving existing characters
+  charObj.jobId = 'adventurer';
+
+  // Migrate any legacy weapon items without losing rarity, +plus, stats, or element
+  if (charObj.equipped?.weapon) migrateWeaponItem(charObj.equipped.weapon);
+  (charObj.bag || []).forEach(migrateWeaponItem);
+  (charObj.storage || []).forEach(migrateWeaponItem);
+
+  // Ensure default 2-skill loadout exists for every unlocked weapon
+  ACTIVE_WEAPON_ORDER.forEach((wid) => {
+    const wt = WEAPON_TYPES[wid];
+    if (!wt) return;
+    const cur = charObj.weaponSkillLoadout[wid];
+    if (!Array.isArray(cur) || cur.length !== 2 || !SKILLS[cur[0]] || !SKILLS[cur[1]]) {
+      charObj.weaponSkillLoadout[wid] = [wt.skillPool[0], wt.skillPool[1]];
+    }
+  });
+}
+
+// === SKILL UNLOCK & SCALING ===
+export function checkWeaponSkillUnlock(skill, save, _totalStats = null) {
+  if (!skill) return { unlocked: false, reason: '존재하지 않는 스킬' };
+  if (skill.hiddenWeapon && !isWeaponUnlocked(save, skill.hiddenWeapon)) {
+    return { unlocked: false, reason: '🔒 히든 무기 [이도류] 해금 필요' };
+  }
+  const reqLv = skill.reqLevel || 1;
+  const charLv = save?.level || 1;
+  if (charLv < reqLv) {
+    return { unlocked: false, reason: `Lv.${reqLv} 달성 시 해금` };
+  }
+  return { unlocked: true, reason: '' };
+}
+
+export function scaleWeaponSkill(skill, level = 1) {
+  if (!skill) return null;
+  const lv = Math.max(1, Math.min(skill.maxLevel || 5, Number(level) || 1));
+  const mult = 1 + (lv - 1) * 0.14;
+  return {
+    ...skill,
+    level: lv,
+    scale: {
+      phys: Number(((skill.scale?.phys || 0) * mult).toFixed(2)),
+      mag: Number(((skill.scale?.mag || 0) * mult).toFixed(2))
+    },
+    stagger: Math.round((skill.stagger || 20) * (1 + (lv - 1) * 0.08)),
+    healParty: skill.healParty ? Number((skill.healParty + (lv - 1) * 0.03).toFixed(2)) : 0,
+    shieldParty: skill.shieldParty ? Number((skill.shieldParty + (lv - 1) * 0.03).toFixed(2)) : 0,
+    cd: Number(Math.max(1.8, (skill.cd || 5) * (1 - (lv - 1) * 0.04)).toFixed(1))
+  };
+}
+
+export function getWeaponLoadoutIds(save, weaponTypeId) {
+  const wt = WEAPON_TYPES[weaponTypeId] || WEAPON_TYPES.sword_shield;
+  const saved = save?.weaponSkillLoadout?.[wt.id];
+  if (
+    Array.isArray(saved) &&
+    saved.length === 2 &&
+    SKILLS[saved[0]] &&
+    SKILLS[saved[1]] &&
+    saved[0] !== saved[1]
+  ) {
+    return [saved[0], saved[1]];
+  }
+  return [wt.skillPool[0], wt.skillPool[1]];
+}
+
+// === FULL WEAPON-SKILL-STAT PRESET SYSTEM (3 SLOTS) ===
+const GEAR_SLOT_KEYS = ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
+
+export function resetAllocStatsFree(save) {
+  if (!save) return 0;
+  const alloc = save.allocStats || {};
+  let refunded = 0;
+  ['str', 'vit', 'agi', 'dex', 'res', 'wil'].forEach((k) => {
+    refunded += Number(alloc[k] || 0);
+    alloc[k] = 0;
+  });
+  save.allocStats = alloc;
+  save.statPoints = (save.statPoints || 0) + refunded;
+  return refunded;
+}
+
+export function saveWeaponPresetSlot(save, slotIdx, customName = '') {
+  if (!save || slotIdx < 0 || slotIdx > 2) return null;
+  ensureWeaponSystemSave(save);
+  const eqWep = save.equipped?.weapon;
+  const wTypeId = eqWep?.weaponTypeId || 'sword_shield';
+  const wt = WEAPON_TYPES[wTypeId] || WEAPON_TYPES.sword_shield;
+  const skillIds = getWeaponLoadoutIds(save, wTypeId);
+
+  const equippedUids = {};
+  GEAR_SLOT_KEYS.forEach((slot) => {
+    equippedUids[slot] = save.equipped?.[slot]?.uid || null;
+  });
+
+  const preset = {
+    name: (customName || '').trim() || `${wt.shortName} 세팅 ${slotIdx + 1}`,
+    weaponTypeId: wTypeId,
+    weaponName: eqWep?.name || wt.name,
+    weaponPlus: eqWep?.plus || 0,
+    equippedUids,
+    equippedPetId: save.equippedPetId || null,
+    skillIds: [...skillIds],
+    allocStats: { ...(save.allocStats || { str: 0, vit: 0, agi: 0, dex: 0, res: 0, wil: 0 }) },
+    savedAt: Date.now()
+  };
+
+  save.weaponPresets[slotIdx] = preset;
+  save.activeWeaponPresetIdx = slotIdx;
+  return preset;
+}
+
+function findAndExtractGearByUid(save, uid) {
+  if (!uid) return null;
+  // Check already equipped
+  for (const slot of GEAR_SLOT_KEYS) {
+    if (save.equipped?.[slot]?.uid === uid) {
+      const it = save.equipped[slot];
+      save.equipped[slot] = null;
+      return it;
+    }
+  }
+  // Check bag
+  const bIdx = (save.bag || []).findIndex((x) => x && x.uid === uid);
+  if (bIdx !== -1) return save.bag.splice(bIdx, 1)[0];
+  // Check storage
+  const sIdx = (save.storage || []).findIndex((x) => x && x.uid === uid);
+  if (sIdx !== -1) return save.storage.splice(sIdx, 1)[0];
+  return null;
+}
+
+export function applyWeaponPresetSlot(save, slotIdx) {
+  if (!save || slotIdx < 0 || slotIdx > 2) return { ok: false, msg: '프리셋 슬롯 오류' };
+  ensureWeaponSystemSave(save);
+  const preset = save.weaponPresets[slotIdx];
+  if (!preset) return { ok: false, msg: '저장된 프리셋이 없습니다.' };
+
+  if (preset.weaponTypeId && !isWeaponUnlocked(save, preset.weaponTypeId)) {
+    return { ok: false, msg: '🔒 잠긴 히든 무기가 포함된 프리셋입니다.' };
+  }
+
+  // 1) Swap gear slots cleanly (put replaced current items back into bag)
+  let missingCount = 0;
+  GEAR_SLOT_KEYS.forEach((slot) => {
+    const wantUid = preset.equippedUids?.[slot];
+    if (!wantUid) return;
+    if (save.equipped?.[slot]?.uid === wantUid) return;
+
+    const found = findAndExtractGearByUid(save, wantUid);
+    if (found) {
+      const prev = save.equipped[slot];
+      if (prev) save.bag.unshift(prev);
+      save.equipped[slot] = found;
+    } else {
+      missingCount++;
+    }
+  });
+
+  // 2) Apply Pet if still owned
+  if (preset.equippedPetId && save.pets?.[preset.equippedPetId]) {
+    save.equippedPetId = preset.equippedPetId;
+  }
+
+  // 3) Apply Weapon Skill Loadout
+  const activeWepType = save.equipped?.weapon?.weaponTypeId || preset.weaponTypeId || 'sword_shield';
+  if (Array.isArray(preset.skillIds) && preset.skillIds.length === 2) {
+    save.weaponSkillLoadout[activeWepType] = [...preset.skillIds];
+  }
+
+  // 4) Restore Stat Point Allocation safely (within character's total earned stat points!)
+  if (preset.allocStats) {
+    const totalBudget =
+      (save.statPoints || 0) +
+      ['str', 'vit', 'agi', 'dex', 'res', 'wil'].reduce((sum, k) => sum + Number(save.allocStats?.[k] || 0), 0);
+
+    const desiredTotal = ['str', 'vit', 'agi', 'dex', 'res', 'wil'].reduce(
+      (sum, k) => sum + Math.max(0, Number(preset.allocStats[k] || 0)),
+      0
+    );
+
+    if (desiredTotal <= totalBudget) {
+      save.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0, wil: 0 };
+      ['str', 'vit', 'agi', 'dex', 'res', 'wil'].forEach((k) => {
+        save.allocStats[k] = Math.max(0, Number(preset.allocStats[k] || 0));
+      });
+      save.statPoints = totalBudget - desiredTotal;
+    }
+  }
+
+  save.activeWeaponPresetIdx = slotIdx;
+  const wt = WEAPON_TYPES[activeWepType] || WEAPON_TYPES.sword_shield;
+  return {
+    ok: true,
+    msg: missingCount > 0
+      ? `⚡ [${preset.name}] 적용 완료! (${wt.shortName} · 분해/이동된 장비 ${missingCount}개 제외)`
+      : `⚡ [${preset.name}] 적용 완료! (${wt.icon} ${wt.name})`
+  };
+}
+
+// === 3D HERO MESH FOR NON-GLB WEAPON TYPES (UNTIL PER-WEAPON .GLB MODELS ARE ADDED) ===
+export function createWeaponHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, castShadow = false) {
+  const g = new THREE.Group();
+
+  const coatColor =
+    weaponTypeId === 'dual_blades' ? 0x0f172a
+    : weaponTypeId === 'staff' ? 0x312e81
+    : weaponTypeId === 'greatsword' ? 0x334155
+    : weaponTypeId === 'axe_mace' ? 0x451a03
+    : 0x1e293b;
+  const trimColor = isAlly ? 0x22c55e : glowColor;
+
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+  [-0.14, 0.14].forEach((lx) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.56, 0.2), legMat);
+    leg.position.set(lx, 0.28, 0);
+    g.add(leg);
+  });
+
+  const torso = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.78, 0.38),
+    new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.65 })
+  );
+  torso.position.y = 0.92;
+  g.add(torso);
+
+  const belt = new THREE.Mesh(
+    new THREE.BoxGeometry(0.66, 0.12, 0.42),
+    new THREE.MeshStandardMaterial({ color: trimColor, emissive: trimColor, emissiveIntensity: 0.35 })
+  );
+  belt.position.y = 0.68;
+  g.add(belt);
+
+  // Flowing SAO coat tails
+  const cape = new THREE.Mesh(
+    new THREE.BoxGeometry(0.58, 0.78, 0.08),
+    new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.72 })
+  );
+  cape.position.set(0, 0.78, -0.23);
+  cape.rotation.x = 0.14;
+  g.add(cape);
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.27, 14, 14),
+    new THREE.MeshStandardMaterial({ color: 0xfde2c4, roughness: 0.55 })
+  );
+  head.position.y = 1.54;
+  g.add(head);
+
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.288, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    new THREE.MeshStandardMaterial({ color: weaponTypeId === 'staff' ? 0xe2e8f0 : 0x111827, roughness: 0.8 })
+  );
+  hair.position.y = 1.58;
+  g.add(hair);
+
+  // Right-hand weapon pivot
+  const weaponPivot = new THREE.Group();
+  weaponPivot.position.set(-0.42, 1.05, 0.12);
+  g.add(weaponPivot);
+
+  const bladeMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    emissive: glowColor,
+    emissiveIntensity: 0.32,
+    metalness: 0.72,
+    roughness: 0.25
+  });
+  const handleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.4 });
+
+  if (weaponTypeId === 'one_hand_sword') {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 6), handleMat);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.09), handleMat);
+    guard.position.y = 0.16;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.25, 0.04), bladeMat);
+    blade.position.y = 0.80;
+    weaponPivot.add(grip, guard, blade);
+    weaponPivot.rotation.x = 0.65;
+  } else if (weaponTypeId === 'greatsword') {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.44, 6), handleMat);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.09, 0.14), handleMat);
+    guard.position.y = 0.22;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.85, 0.06), bladeMat);
+    blade.position.y = 1.16;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.34, 4), bladeMat);
+    tip.rotation.y = Math.PI / 4;
+    tip.position.y = 2.25;
+    weaponPivot.add(grip, guard, blade, tip);
+    weaponPivot.rotation.x = 0.55;
+  } else if (weaponTypeId === 'axe_mace') {
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.65, 8), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 }));
+    shaft.position.y = 0.68;
+    const axeHead = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.44, 0.12), bladeMat);
+    axeHead.position.y = 1.38;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.32, 6), bladeMat);
+    spike.position.y = 1.72;
+    weaponPivot.add(shaft, axeHead, spike);
+    weaponPivot.rotation.x = 0.58;
+  } else if (weaponTypeId === 'staff') {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 1.85, 8), new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.5 }));
+    rod.position.y = 0.72;
+    const orb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.22, 0),
+      new THREE.MeshBasicMaterial({ color: glowColor || 0xc084fc })
+    );
+    orb.position.y = 1.82;
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.03, 6, 20),
+      new THREE.MeshBasicMaterial({ color: 0xe9d5ff })
+    );
+    ring.position.y = 1.82;
+    weaponPivot.add(rod, orb, ring);
+    weaponPivot.rotation.x = 0.25;
+  } else if (weaponTypeId === 'dual_blades') {
+    // Right blade (Elucidator dark-steel vibe)
+    const rBlade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.11, 1.28, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x38bdf8, emissiveIntensity: 0.45, metalness: 0.85, roughness: 0.2 })
+    );
+    rBlade.position.y = 0.72;
+    weaponPivot.add(rBlade);
+    weaponPivot.rotation.x = 0.7;
+
+    // Left blade (Dark Repulser cyan crystal vibe)
+    const leftPivot = new THREE.Group();
+    leftPivot.position.set(0.42, 1.05, 0.12);
+    const lBlade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.11, 1.28, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 0.55, metalness: 0.5, roughness: 0.2 })
+    );
+    lBlade.position.y = 0.72;
+    leftPivot.add(lBlade);
+    leftPivot.rotation.x = 0.55;
+    g.add(leftPivot);
+  }
+
+  g.traverse((ch) => {
+    if (ch.isMesh) {
+      ch.userData._canCastShadow = true;
+      ch.castShadow = castShadow;
+      ch.receiveShadow = false;
+    }
+  });
+
+  g.userData = { weaponPivot };
+  return g;
+}

@@ -1,300 +1,428 @@
+import { WEAPON_TYPES, SKILLS } from './data.js';
+import { getSkillMpCost } from './consumables.js';
+import { getEquippedPetBonuses, PET_CATALOG } from './pets.js';
 import {
-  JOB_CLASSES,
-  WEAPON_TYPES,
-  SKILLS,
-  MAX_SKILL_LEVEL,
-  getScaledSkill,
-  checkSkillUnlock,
-  isHiddenSkill
-} from './data.js';
+  ACTIVE_WEAPON_ORDER,
+  ensureWeaponSystemSave,
+  isWeaponUnlocked,
+  checkWeaponSkillUnlock,
+  scaleWeaponSkill,
+  getWeaponLoadoutIds,
+  saveWeaponPresetSlot,
+  applyWeaponPresetSlot,
+  resetAllocStatsFree
+} from './weaponSystem.js';
 
 let ctx = null;
-let selectedWeaponTab = null;
+const ui = {
+  mainTab: 'skills', // 'skills' | 'presets'
+  selectedWeaponId: 'sword_shield'
+};
 
 export function initSkillsUI(callbacks) {
   ctx = callbacks;
 }
 
-export function openSkillsModal() {
+export function openSkillsModal(initialTab = 'skills') {
   if (!ctx) return;
   const save = ctx.getSave();
-  if (!save.skillLevels) save.skillLevels = {};
-  const job = JOB_CLASSES[save.jobId] || JOB_CLASSES.warrior;
-  const equippedWepType = save.equipped.weapon?.weaponTypeId || job.starterWeapon;
-
-  selectedWeaponTab = job.allowedWeapons.includes(equippedWepType)
-    ? equippedWepType
-    : job.allowedWeapons[0];
-
-  renderSkillsModal();
-  document.getElementById('modal-skills').classList.remove('hidden');
-}
-
-function getWeaponLoadoutIds(save, weaponTypeId) {
-  const wt = WEAPON_TYPES[weaponTypeId];
-  const saved = save.weaponSkillLoadout?.[weaponTypeId];
-  if (saved && saved.length === 2 && SKILLS[saved[0]] && SKILLS[saved[1]]) {
-    return [saved[0], saved[1]];
+  ensureWeaponSystemSave(save);
+  ui.mainTab = initialTab === 'presets' ? 'presets' : 'skills';
+  const curWepId = save?.equipped?.weapon?.weaponTypeId;
+  if (curWepId && WEAPON_TYPES[curWepId]) {
+    ui.selectedWeaponId = curWepId;
   }
-  return [wt.skillPool[0], wt.skillPool[1]];
+  document.getElementById('modal-skills').classList.remove('hidden');
+  renderSkillsWindow();
 }
 
-function formatScale(sk) {
-  const parts = [];
-  if (sk.scale.phys > 0) parts.push(`물공 ${(sk.scale.phys * 100).toFixed(0)}%`);
-  if (sk.scale.mag > 0) parts.push(`마공 ${(sk.scale.mag * 100).toFixed(0)}%`);
-  if (sk.healParty) parts.push(`힐 ${Math.round(sk.healParty * 100)}%`);
-  if (sk.shieldParty) parts.push(`보호막 ${Math.round(sk.shieldParty * 100)}%`);
-  return parts.join(' · ') || '보조';
+function getOwnedWeaponTypes(save) {
+  const owned = new Set();
+  if (save?.equipped?.weapon?.weaponTypeId) owned.add(save.equipped.weapon.weaponTypeId);
+  (save?.bag || []).forEach((it) => { if (it?.slot === 'weapon' && it.weaponTypeId) owned.add(it.weaponTypeId); });
+  (save?.storage || []).forEach((it) => { if (it?.slot === 'weapon' && it.weaponTypeId) owned.add(it.weaponTypeId); });
+  return owned;
 }
 
-function renderSkillsModal() {
+function findBestBagWeaponOfType(save, weaponTypeId) {
+  const candidates = (save?.bag || []).filter((it) => it && it.slot === 'weapon' && it.weaponTypeId === weaponTypeId);
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => ((b.patk || 0) + (b.matk || 0) + (b.plus || 0) * 15) - ((a.patk || 0) + (a.matk || 0) + (a.plus || 0) * 15));
+  return candidates[0];
+}
+
+function renderSkillsWindow() {
   const root = document.getElementById('skills-root');
   if (!root || !ctx) return;
-
   const save = ctx.getSave();
-  if (!save.skillLevels) save.skillLevels = {};
+  ensureWeaponSystemSave(save);
   const stats = ctx.getPlayerStats();
-  const job = JOB_CLASSES[save.jobId] || JOB_CLASSES.warrior;
-  const equippedWepType = save.equipped.weapon?.weaponTypeId || job.starterWeapon;
 
-  if (!job.allowedWeapons.includes(selectedWeaponTab)) {
-    selectedWeaponTab = job.allowedWeapons[0];
-  }
-
-  const wt = WEAPON_TYPES[selectedWeaponTab];
-  const isCurrentWep = selectedWeaponTab === equippedWepType;
-  const [sk1Id, sk2Id] = getWeaponLoadoutIds(save, selectedWeaponTab);
-  const activeSkills = [sk1Id, sk2Id].map((sid) => getScaledSkill(SKILLS[sid], save.skillLevels[sid] || 1));
-
-  const tabsHtml = job.allowedWeapons
-    .map((wid) => {
-      const w = WEAPON_TYPES[wid];
-      const isEq = wid === equippedWepType;
-      return `
-        <button class="sk-wep-tab ${wid === selectedWeaponTab ? 'active' : ''}" data-skwep="${wid}">
-          ${isEq ? '<span class="sk-equipped-tag">장착중</span>' : ''}
-          <span class="sk-wep-tab-icon">${w.atkIcon}</span>
-          <span class="sk-wep-tab-name">${w.shortName}</span>
-        </button>`;
-    })
-    .join('');
-
-  const activeCardsHtml = activeSkills
-    .map((sk, idx) => {
-      const effCd = Math.max(0.8, sk.cd * (1 - stats.cdr)).toFixed(1);
-      return `
-        <div class="sk-active-card">
-          <div class="sk-slot-num">
-            <span>전투 스킬 ${idx + 1}번</span>
-            <span class="sk-lv-badge">Lv.${sk.level}</span>
-          </div>
-          <div class="sk-active-head">
-            <div class="sk-active-icon">${sk.icon}</div>
-            <h4>${sk.name}</h4>
-          </div>
-          <div class="sk-active-stats">${formatScale(sk)} · 쿨 ${effCd}s</div>
-          <div class="sk-active-desc">${sk.desc}</div>
-        </div>`;
-    })
-    .join('');
-
-  const sp = save.skillPoints || 0;
-  const poolHtml = wt.skillPool
-    .map((sid) => {
-      const baseSk = SKILLS[sid];
-      const unlockInfo = checkSkillUnlock(baseSk, save, stats.totalStats);
-      const hidden = isHiddenSkill(baseSk);
-      const curLv = save.skillLevels[sid] || 1;
-      const curSk = getScaledSkill(baseSk, curLv);
-      const nextSk = curLv < MAX_SKILL_LEVEL ? getScaledSkill(baseSk, curLv + 1) : null;
-      const effCd = Math.max(0.8, curSk.cd * (1 - stats.cdr)).toFixed(1);
-
-      const inSlot1 = sk1Id === sid;
-      const inSlot2 = sk2Id === sid;
-      const typeTag = baseSk.dmgType === 'mag'
-        ? '<span class="dmg-type-badge mag">마공</span>'
-        : '<span class="dmg-type-badge phys">물공</span>';
-
-      // Locked Skill Handling
-      if (!unlockInfo.unlocked) {
-        // Special-condition Hidden Skill: NO preview, only "히든"
-        if (hidden) {
-          return `
-            <div class="sk-pool-item is-locked" style="border-color:#6d28d9;background:rgba(28,16,52,0.75)">
-              <div class="sk-pool-top">
-                <div class="sk-pool-left">
-                  <h4 style="color:#c4b5fd">🔒 히든</h4>
-                  <p style="color:#94a3b8">해금 전에는 스킬 정보를 확인할 수 없습니다.</p>
-                </div>
-              </div>
-              <div class="sk-unlock-banner" style="background:rgba(124,58,237,0.18);border-color:rgba(167,139,250,0.45);color:#ddd6fe">
-                <span>해금 조건: 히든</span>
-                <span class="sk-unlock-tag" style="background:#3b0764;color:#e9d5ff">히든</span>
-              </div>
-            </div>`;
-        }
-
-        // Standard Level-Unlock Skill
-        return `
-          <div class="sk-pool-item is-locked">
-            <div class="sk-pool-top">
-              <div class="sk-pool-left">
-                <h4>🔒 ${baseSk.icon} ${baseSk.name} ${typeTag} <small style="color:#94a3b8">(${formatScale(curSk)})</small></h4>
-                <p>${baseSk.desc}</p>
-              </div>
-            </div>
-            <div class="sk-unlock-banner">
-              <span>해금 조건: ${unlockInfo.reqText}</span>
-              <span class="sk-unlock-tag">레벨 해금 · ${unlockInfo.progressText}</span>
-            </div>
-          </div>`;
-      }
-
-      const nextLine = nextSk
-        ? `<div class="sk-next-preview">▲ 다음 Lv.${curLv + 1}: ${formatScale(nextSk)} · 무력화 ${nextSk.stagger} · 쿨 ${Math.max(0.8, nextSk.cd * (1 - stats.cdr)).toFixed(1)}s</div>`
-        : `<div class="sk-next-preview" style="color:#fde047">★ MAX LEVEL (Lv.${MAX_SKILL_LEVEL}) 달성!</div>`;
-
-      const canUpgrade = sp > 0 && curLv < MAX_SKILL_LEVEL;
-      const hiddenClearedBadge = hidden
-        ? '<span style="font-size:9px;background:#581c87;color:#f3e8ff;padding:1px 5px;border-radius:4px;font-weight:900">히든 해금</span>'
-        : '';
-
-      return `
-        <div class="sk-pool-item ${inSlot1 || inSlot2 ? 'is-equipped' : ''}">
-          <div class="sk-pool-top">
-            <div class="sk-pool-left">
-              <h4>
-                ${baseSk.icon} ${baseSk.name}
-                <span class="sk-lv-badge">Lv.${curLv}/${MAX_SKILL_LEVEL}</span>
-                ${typeTag}
-                ${hiddenClearedBadge}
-              </h4>
-              <p style="color:#fbbf24;font-weight:700;margin-bottom:2px">${formatScale(curSk)} · 무력화 ${curSk.stagger} · 쿨 ${effCd}s</p>
-              <p>${baseSk.desc}</p>
-              ${nextLine}
-            </div>
-          </div>
-          <div class="sk-pool-controls">
-            <div class="sk-assign-group">
-              <button class="sk-assign-btn ${inSlot1 ? 'active' : ''}" data-assign-slot="0" data-sid="${sid}">1번 슬롯</button>
-              <button class="sk-assign-btn ${inSlot2 ? 'active' : ''}" data-assign-slot="1" data-sid="${sid}">2번 슬롯</button>
-            </div>
-            <button class="sk-lvup-btn" data-lvup-sid="${sid}" ${canUpgrade ? '' : 'disabled'}>
-              ${curLv >= MAX_SKILL_LEVEL ? 'MAX' : '▲ 스킬 Lv업 (1 SP)'}
-            </button>
-          </div>
-        </div>`;
-    })
-    .join('');
-
-  const dmgBadge = wt.dmgType === 'mag'
-    ? '<span class="dmg-type-badge mag">마법공격</span>'
-    : '<span class="dmg-type-badge phys">물리공격</span>';
+  const bodyHtml = ui.mainTab === 'presets'
+    ? buildPresetsTabHtml(save, stats)
+    : buildWeaponSkillsTabHtml(save, stats);
 
   root.innerHTML = `
-    <div class="sk-modal-head">
-      <div class="sk-head-title">
-        <span>⚡ 스킬</span>
-        <span class="sk-job-pill">${job.icon} ${job.name} 전용</span>
+    <div class="wsk-shell">
+      <div class="wsk-head">
+        <div class="wsk-title">⚔️ 무기 스킬 &amp; 프리셋</div>
+        <div class="wsk-head-right">
+          <span class="wsk-sp-pill">SP <strong>${save.skillPoints || 0}</strong></span>
+          <span class="wsk-sp-pill stat">특성 <strong>${save.statPoints || 0}pt</strong></span>
+          <button class="inv-close-red" id="wsk-close-btn">✕</button>
+        </div>
       </div>
-      <button class="inv-close-red" id="sk-close-btn">✕</button>
-    </div>
 
-    <div class="sk-sp-bar">
-      <span>잔여 스킬 포인트: <strong>${sp} SP</strong> <small style="color:#cbd5e1">(Lv.${save.level || 1} · 레벨업당 +1 SP)</small></span>
-      <button class="mini-pill-btn" id="sk-reset-sp">스킬 초기화</button>
-    </div>
-
-    <div class="sk-wep-tabs">${tabsHtml}</div>
-
-    <div class="sk-wep-summary">
-      <div class="sk-wep-summary-top">
-        <strong>${wt.atkIcon} ${wt.name} ${dmgBadge}</strong>
-        <span class="sk-wep-status-pill ${isCurrentWep ? 'on' : 'off'}">
-          ${isCurrentWep ? '✔ 현재 장착 무기' : '해당 무기 장착 시 적용'}
-        </span>
+      <div class="wsk-main-tabs">
+        <button class="wsk-mtab ${ui.mainTab === 'skills' ? 'active' : ''}" data-wsk-mtab="skills">
+          <span>⚡</span><span>무기별 스킬 선택</span>
+        </button>
+        <button class="wsk-mtab ${ui.mainTab === 'presets' ? 'active' : ''}" data-wsk-mtab="presets">
+          <span>🗂️</span><span>전투 프리셋 (1~3)</span>
+        </button>
       </div>
-      <div class="sk-wep-meta">
-        기본 공속 ${wt.atkCd}s · 사거리 ${wt.range}m (${wt.isRanged ? '원거리' : '근접'}) · 쿨감 ${Math.round(stats.cdr * 100)}% 적용
-      </div>
-    </div>
 
-    <div class="sk-section-title">
-      <span>장착된 전투 스킬 (2슬롯)</span>
-      <small>무기별 개별 저장됨</small>
+      <div class="wsk-body">${bodyHtml}</div>
     </div>
-    <div class="sk-active-grid">${activeCardsHtml}</div>
-
-    <div class="sk-section-title">
-      <span>${wt.shortName} 스킬 트리 (해금 &amp; 레벨업)</span>
-      <small>Lv.1~${MAX_SKILL_LEVEL}</small>
-    </div>
-    <div class="sk-pool-list">${poolHtml}</div>
   `;
 
-  bindSkillsEvents(save, selectedWeaponTab, [sk1Id, sk2Id]);
+  bindSkillsEvents(save);
 }
 
-function bindSkillsEvents(save, weaponTypeId, currentPair) {
-  const root = document.getElementById('skills-root');
+function buildWeaponSkillsTabHtml(save, stats) {
+  const equippedWepId = save.equipped?.weapon?.weaponTypeId || 'sword_shield';
+  const ownedSet = getOwnedWeaponTypes(save);
 
-  const closeBtn = document.getElementById('sk-close-btn');
+  const pillsHtml = ACTIVE_WEAPON_ORDER.map((wid) => {
+    const wt = WEAPON_TYPES[wid];
+    if (!wt) return '';
+    const unlocked = isWeaponUnlocked(save, wid);
+    const isEq = wid === equippedWepId;
+    const isSel = wid === ui.selectedWeaponId;
+    const hasBag = ownedSet.has(wid);
+
+    return `
+      <button class="wsk-wep-pill ${isSel ? 'active' : ''} ${!unlocked ? 'hidden-wep' : ''}" data-wsk-wep="${wid}">
+        <span class="wsk-wep-ico">${unlocked ? wt.icon : '🔒'}</span>
+        <span class="wsk-wep-nm">${wt.shortName}</span>
+        ${isEq ? '<span class="wsk-tag eq">착용</span>' : (!unlocked ? '<span class="wsk-tag hid">히든</span>' : (hasBag ? '<span class="wsk-tag own">보유</span>' : ''))}
+      </button>`;
+  }).join('');
+
+  const selWt = WEAPON_TYPES[ui.selectedWeaponId] || WEAPON_TYPES.sword_shield;
+  const selUnlocked = isWeaponUnlocked(save, selWt.id);
+  const isEquippedType = selWt.id === equippedWepId;
+  const bagCandidate = !isEquippedType && selUnlocked ? findBestBagWeaponOfType(save, selWt.id) : null;
+
+  const loadoutIds = getWeaponLoadoutIds(save, selWt.id);
+  const sk1Obj = SKILLS[loadoutIds[0]];
+  const sk2Obj = SKILLS[loadoutIds[1]];
+
+  const summaryBanner = !selUnlocked
+    ? `
+      <div class="wsk-banner locked">
+        <div class="wsk-banner-top">
+          <h4>🔒 ${selWt.name} <span class="wsk-tag hid">히든 무기</span></h4>
+          <span class="dmg-type-badge ${selWt.dmgType}">${selWt.dmgType === 'mag' ? '마공' : '물공'}</span>
+        </div>
+        <p>${selWt.desc}</p>
+        <div class="wsk-hidden-notice">${selWt.hiddenHint || '🔒 추후 히든 해금 조건 업데이트 예정입니다.'}</div>
+      </div>`
+    : `
+      <div class="wsk-banner">
+        <div class="wsk-banner-top">
+          <h4>${selWt.icon} ${selWt.name} <small>${selWt.roleTag || ''}</small></h4>
+          <span class="dmg-type-badge ${selWt.dmgType}">${selWt.dmgType === 'mag' ? '마공' : '물공'}</span>
+        </div>
+        <p>${selWt.desc}</p>
+        <div class="wsk-loadout-strip">
+          <div class="wsk-slot-chip"><span>1번 슬롯</span><strong>${sk1Obj ? `${sk1Obj.icon} ${sk1Obj.name}` : '-'}</strong></div>
+          <div class="wsk-slot-chip"><span>2번 슬롯</span><strong>${sk2Obj ? `${sk2Obj.icon} ${sk2Obj.name}` : '-'}</strong></div>
+        </div>
+        ${isEquippedType
+          ? `<div class="wsk-eq-status">✔ 현재 착용 중인 무기입니다. 아래에서 전투에 쓸 스킬 2개를 자유롭게 선택하세요.</div>`
+          : bagCandidate
+            ? `<button class="wsk-quick-equip-btn" id="wsk-quick-equip" data-uid="${bagCandidate.uid}">⚔️ 가방의 [${bagCandidate.name}${bagCandidate.plus ? ` +${bagCandidate.plus}` : ''}] 바로 장착하기</button>`
+            : `<div class="wsk-eq-status muted">💡 던전 드랍이나 대장간 제작으로 [${selWt.name}]을 획득해 착용하면 이 스킬들이 전투에 적용됩니다.</div>`}
+      </div>`;
+
+  const skillsListHtml = (selWt.skillPool || []).map((sid) => {
+    const rawSkill = SKILLS[sid];
+    if (!rawSkill) return '';
+    const lv = (save.skillLevels && save.skillLevels[sid]) || 1;
+    const scaled = scaleWeaponSkill(rawSkill, lv);
+    const unlockInfo = checkWeaponSkillUnlock(rawSkill, save, stats.totalStats);
+    const mpCost = getSkillMpCost(scaled);
+    const isSlot1 = loadoutIds[0] === sid;
+    const isSlot2 = loadoutIds[1] === sid;
+    const maxLv = rawSkill.maxLevel || 5;
+    const canUpgrade = unlockInfo.unlocked && (save.skillPoints || 0) > 0 && lv < maxLv;
+
+    const dmgCoef = scaled.dmgType === 'mag' ? scaled.scale.mag : scaled.scale.phys;
+    const extraTags = [];
+    if (scaled.healParty) extraTags.push(`💚 회복 ${Math.round(scaled.healParty * 100)}%`);
+    if (scaled.shieldParty) extraTags.push(`💠 보호막 ${Math.round(scaled.shieldParty * 100)}%`);
+    if (scaled.blinkToBoss) extraTags.push('💨 순간돌진');
+
+    return `
+      <div class="wsk-skill-card ${!unlockInfo.unlocked ? 'locked' : ''} ${isSlot1 || isSlot2 ? 'equipped' : ''}">
+        <div class="wsk-sk-top">
+          <div class="wsk-sk-ico">${scaled.icon}</div>
+          <div class="wsk-sk-info">
+            <div class="wsk-sk-name-row">
+              <strong>${scaled.name}</strong>
+              <span class="wsk-sk-lv">Lv.${lv}/${maxLv}</span>
+              ${isSlot1 ? '<span class="wsk-slot-badge s1">SK1 장착</span>' : ''}
+              ${isSlot2 ? '<span class="wsk-slot-badge s2">SK2 장착</span>' : ''}
+            </div>
+            <div class="wsk-sk-meta">
+              <span>${scaled.dmgType === 'mag' ? '마공' : '물공'} ${(dmgCoef * 100).toFixed(0)}%</span>
+              <span>💧 MP ${mpCost}</span>
+              <span>⏱ ${scaled.cd}s</span>
+              <span>⚡ 무력화 ${scaled.stagger}</span>
+            </div>
+            ${extraTags.length ? `<div class="wsk-sk-extras">${extraTags.join(' · ')}</div>` : ''}
+            <p class="wsk-sk-desc">${scaled.desc}</p>
+          </div>
+        </div>
+
+        <div class="wsk-sk-actions">
+          ${unlockInfo.unlocked
+            ? `
+              <button class="wsk-btn ${isSlot1 ? 'active-s1' : ''}" data-wsk-equip="${sid}" data-slot="0">
+                ${isSlot1 ? '✔ 1번 장착중' : '1번 슬롯 장착'}
+              </button>
+              <button class="wsk-btn ${isSlot2 ? 'active-s2' : ''}" data-wsk-equip="${sid}" data-slot="1">
+                ${isSlot2 ? '✔ 2번 장착중' : '2번 슬롯 장착'}
+              </button>
+              <button class="wsk-btn upg" data-wsk-upg="${sid}" ${canUpgrade ? '' : 'disabled'}>
+                ${lv >= maxLv ? '★ MAX' : '⬆ 강화 (1 SP)'}
+              </button>`
+            : `<span class="wsk-lock-reason">${unlockInfo.reason}</span>`}
+        </div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="wsk-wep-bar">${pillsHtml}</div>
+    ${summaryBanner}
+    <div class="wsk-skill-list">${skillsListHtml}</div>
+  `;
+}
+
+function buildPresetsTabHtml(save, stats) {
+  const eqWep = save.equipped?.weapon;
+  const curWt = WEAPON_TYPES[eqWep?.weaponTypeId || 'sword_shield'] || WEAPON_TYPES.sword_shield;
+  const curSkIds = getWeaponLoadoutIds(save, curWt.id);
+  const eqPet = getEquippedPetBonuses(save);
+
+  const alloc = save.allocStats || {};
+  const spentStats = ['str', 'vit', 'agi', 'dex', 'res', 'wil'].reduce((s, k) => s + Number(alloc[k] || 0), 0);
+
+  const cardsHtml = [0, 1, 2].map((idx) => {
+    const pr = save.weaponPresets?.[idx];
+    const isActive = save.activeWeaponPresetIdx === idx && Boolean(pr);
+
+    if (!pr) {
+      return `
+        <div class="wsk-preset-card empty">
+          <div class="wsk-pr-head">
+            <strong>🗂️ 프리셋 ${idx + 1} (비어 있음)</strong>
+          </div>
+          <p class="wsk-pr-sub">현재 장착한 무기 · 방어구 · 펫 · 스킬 2종 · 특성 배분을 통째로 저장합니다.</p>
+          <div class="wsk-pr-actions">
+            <button class="wsk-btn save" data-wsk-psave="${idx}">💾 현재 세팅 저장</button>
+          </div>
+        </div>`;
+    }
+
+    const wt = WEAPON_TYPES[pr.weaponTypeId] || WEAPON_TYPES.sword_shield;
+    const s1 = SKILLS[pr.skillIds?.[0]];
+    const s2 = SKILLS[pr.skillIds?.[1]];
+    const petDef = pr.equippedPetId ? PET_CATALOG[pr.equippedPetId] : null;
+    const gearCount = Object.values(pr.equippedUids || {}).filter(Boolean).length;
+    const statLine = [
+      pr.allocStats?.str ? `힘${pr.allocStats.str}` : '',
+      pr.allocStats?.vit ? `활${pr.allocStats.vit}` : '',
+      pr.allocStats?.agi ? `민${pr.allocStats.agi}` : '',
+      pr.allocStats?.dex ? `재${pr.allocStats.dex}` : '',
+      pr.allocStats?.res ? `수${pr.allocStats.res}` : '',
+      pr.allocStats?.wil ? `의${pr.allocStats.wil}` : ''
+    ].filter(Boolean).join(' · ') || '투자 특성 없음';
+
+    return `
+      <div class="wsk-preset-card ${isActive ? 'active' : ''}">
+        <div class="wsk-pr-head">
+          <strong>${wt.icon} 프리셋 ${idx + 1}: ${pr.name}</strong>
+          ${isActive ? '<span class="wsk-tag eq">사용중</span>' : ''}
+        </div>
+        <div class="wsk-pr-details">
+          <div>무기: <strong>${pr.weaponName}${pr.weaponPlus ? ` +${pr.weaponPlus}` : ''}</strong> (장비 ${gearCount}부위)</div>
+          <div>스킬: <strong>${s1 ? `${s1.icon}${s1.name}` : '-'}</strong> / <strong>${s2 ? `${s2.icon}${s2.name}` : '-'}</strong></div>
+          <div>펫: <strong>${petDef ? `${petDef.icon} ${petDef.name}` : '없음'}</strong> · 특성: <span>${statLine}</span></div>
+        </div>
+        <div class="wsk-pr-actions">
+          <button class="wsk-btn apply" data-wsk-papply="${idx}">⚡ 프리셋 즉시 적용</button>
+          <button class="wsk-btn save" data-wsk-psave="${idx}">💾 덮어쓰기</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="wsk-banner">
+      <div class="wsk-banner-top">
+        <h4>현재 장착 세팅</h4>
+        <span class="dmg-type-badge ${curWt.dmgType}">${curWt.icon} ${curWt.shortName}</span>
+      </div>
+      <p>
+        무기: <strong>${eqWep ? eqWep.name : '없음'}</strong> ·
+        스킬: <strong>${SKILLS[curSkIds[0]]?.name || '-'} / ${SKILLS[curSkIds[1]]?.name || '-'}</strong> ·
+        펫: <strong>${eqPet.pet ? eqPet.pet.name : '없음'}</strong> ·
+        전투력 <strong>${(stats.combatPower || 0).toLocaleString()}</strong>
+      </p>
+      <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
+        <button class="wsk-btn" id="wsk-reset-stats" ${spentStats <= 0 ? 'disabled' : ''}>
+          🔄 특성 포인트 무료 초기화 (${spentStats}pt 회수)
+        </button>
+        <button class="wsk-btn" id="wsk-open-inv-stats">
+          📊 인벤토리 [특성 투자] 열기
+        </button>
+      </div>
+    </div>
+
+    <div class="wsk-preset-list">${cardsHtml}</div>
+  `;
+}
+
+function bindSkillsEvents(save) {
+  const root = document.getElementById('skills-root');
+  if (!root) return;
+
+  const closeBtn = document.getElementById('wsk-close-btn');
   if (closeBtn) closeBtn.addEventListener('click', () => ctx.closeAllModals());
 
-  root.querySelectorAll('.sk-wep-tab').forEach((btn) => {
+  root.querySelectorAll('[data-wsk-mtab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      selectedWeaponTab = btn.dataset.skwep;
-      renderSkillsModal();
+      ui.mainTab = btn.dataset.wskMtab;
+      renderSkillsWindow();
     });
   });
 
-  root.querySelectorAll('.sk-assign-btn').forEach((btn) => {
+  root.querySelectorAll('[data-wsk-wep]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const slotIdx = Number(btn.dataset.assignSlot);
-      const sid = btn.dataset.sid;
-      const next = [...currentPair];
-      const otherIdx = slotIdx === 0 ? 1 : 0;
-      if (next[otherIdx] === sid) next[otherIdx] = next[slotIdx];
-      next[slotIdx] = sid;
-      if (!save.weaponSkillLoadout) save.weaponSkillLoadout = {};
-      save.weaponSkillLoadout[weaponTypeId] = next;
+      ui.selectedWeaponId = btn.dataset.wskWep;
+      renderSkillsWindow();
+    });
+  });
+
+  // Quick equip weapon of this type from bag
+  const quickEq = document.getElementById('wsk-quick-equip');
+  if (quickEq) {
+    quickEq.addEventListener('click', () => {
+      const uid = quickEq.dataset.uid;
+      const idx = (save.bag || []).findIndex((x) => x && x.uid === uid);
+      if (idx === -1) return;
+      const item = save.bag.splice(idx, 1)[0];
+      const prev = save.equipped.weapon;
+      if (prev) save.bag.unshift(prev);
+      save.equipped.weapon = item;
+      if (ctx.rebuildPlayerMesh) ctx.rebuildPlayerMesh();
+      if (ctx.syncPlayerMaxHp) ctx.syncPlayerMaxHp();
       ctx.persistSave();
-      renderSkillsModal();
-      ctx.showToast(`⚡ [${WEAPON_TYPES[weaponTypeId].shortName}] ${slotIdx + 1}번 스킬 → ${SKILLS[sid].name}`);
+      if (ctx.updateHud) ctx.updateHud();
+      renderSkillsWindow();
+      ctx.showToast(`⚔️ [${item.name}] 장착! 전용 스킬과 외형이 즉시 전환되었습니다.`);
+    });
+  }
+
+  // Equip skill into Slot 1 (0) or Slot 2 (1) for selected weapon
+  root.querySelectorAll('[data-wsk-equip]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sid = btn.dataset.wskEquip;
+      const slot = Number(btn.dataset.slot);
+      const wid = ui.selectedWeaponId;
+      const cur = [...getWeaponLoadoutIds(save, wid)];
+      const otherSlot = slot === 0 ? 1 : 0;
+
+      // If already in the other slot, swap them cleanly
+      if (cur[otherSlot] === sid) {
+        cur[otherSlot] = cur[slot];
+      }
+      cur[slot] = sid;
+      save.weaponSkillLoadout[wid] = cur;
+      ctx.persistSave();
+      if (ctx.updateHud) ctx.updateHud();
+      renderSkillsWindow();
+      ctx.showToast(`⚡ [${WEAPON_TYPES[wid].shortName}] ${slot + 1}번 슬롯에 [${SKILLS[sid].name}] 장착!`);
     });
   });
 
-  root.querySelectorAll('.sk-lvup-btn').forEach((btn) => {
+  // Upgrade skill level with SP
+  root.querySelectorAll('[data-wsk-upg]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const sid = btn.dataset.lvupSid;
-      const curLv = save.skillLevels[sid] || 1;
-      if ((save.skillPoints || 0) <= 0) return ctx.showToast('❌ 잔여 스킬 포인트(SP)가 부족합니다.');
-      if (curLv >= MAX_SKILL_LEVEL) return;
+      const sid = btn.dataset.wskUpg;
+      const sk = SKILLS[sid];
+      if (!sk) return;
+      const curLv = (save.skillLevels && save.skillLevels[sid]) || 1;
+      const maxLv = sk.maxLevel || 5;
+      if (curLv >= maxLv) return;
+      if ((save.skillPoints || 0) < 1) return ctx.showToast('❌ 스킬 포인트(SP)가 부족합니다.');
       save.skillPoints -= 1;
       save.skillLevels[sid] = curLv + 1;
       ctx.persistSave();
-      renderSkillsModal();
-      ctx.showToast(`✨ [${SKILLS[sid].name}] Lv.${curLv + 1} 강화 완료!`);
+      if (ctx.updateHud) ctx.updateHud();
+      renderSkillsWindow();
+      ctx.showToast(`⬆ [${sk.name}] Lv.${curLv + 1} 강화 완료!`);
     });
   });
 
-  const resetBtn = document.getElementById('sk-reset-sp');
-  if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-      let refunded = 0;
-      Object.keys(save.skillLevels || {}).forEach((sid) => {
-        const lv = save.skillLevels[sid] || 1;
-        if (lv > 1) {
-          refunded += lv - 1;
-          save.skillLevels[sid] = 1;
-        }
-      });
-      if (refunded === 0) return ctx.showToast('초기화할 스킬 레벨이 없습니다.');
-      save.skillPoints = (save.skillPoints || 0) + refunded;
+  // Save Preset
+  root.querySelectorAll('[data-wsk-psave]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.wskPsave);
+      const pr = saveWeaponPresetSlot(save, idx);
+      if (pr) {
+        ctx.persistSave();
+        renderSkillsWindow();
+        ctx.showToast(`💾 프리셋 ${idx + 1} [${pr.name}] 저장 완료!`);
+      }
+    });
+  });
+
+  // Apply Preset
+  root.querySelectorAll('[data-wsk-papply]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.wskPapply);
+      const res = applyWeaponPresetSlot(save, idx);
+      if (!res.ok) return ctx.showToast(res.msg);
+      if (ctx.rebuildPlayerMesh) ctx.rebuildPlayerMesh();
+      if (ctx.syncPlayerMaxHp) ctx.syncPlayerMaxHp();
       ctx.persistSave();
-      renderSkillsModal();
-      ctx.showToast(`🔄 스킬 포인트 ${refunded} SP가 모두 반환되었습니다!`);
+      if (ctx.updateHud) ctx.updateHud();
+      renderSkillsWindow();
+      ctx.showToast(res.msg);
+    });
+  });
+
+  // Free Stat Reset
+  const resetStatsBtn = document.getElementById('wsk-reset-stats');
+  if (resetStatsBtn) {
+    resetStatsBtn.addEventListener('click', () => {
+      if (!confirm('투자한 모든 특성 포인트를 무료로 초기화할까요?')) return;
+      const refunded = resetAllocStatsFree(save);
+      if (ctx.syncPlayerMaxHp) ctx.syncPlayerMaxHp();
+      ctx.persistSave();
+      if (ctx.updateHud) ctx.updateHud();
+      renderSkillsWindow();
+      ctx.showToast(`🔄 특성 포인트 ${refunded}pt가 무료 초기화되었습니다!`);
+    });
+  }
+
+  const openInvStatsBtn = document.getElementById('wsk-open-inv-stats');
+  if (openInvStatsBtn) {
+    openInvStatsBtn.addEventListener('click', () => {
+      ctx.closeAllModals();
+      if (ctx.openInventoryStats) ctx.openInventoryStats();
     });
   }
 }
