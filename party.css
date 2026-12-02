@@ -461,3 +461,131 @@
   border: 1px solid #fbbf24;
   color: #fde68a;
 }
+
+/* === V18.1 PET 10-PULL RESULT OVERLAY SCROLL & CLOSE FIX === */
+.pet-res-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 950 !important;
+  padding: 12px !important;
+  background: rgba(2, 6, 23, 0.86) !important;
+  backdrop-filter: blur(4px) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  pointer-events: auto !important;
+  touch-action: manipulation !important;
+}
+
+.pet-res-card {
+  width: min(94vw, 460px) !important;
+  max-height: 82vh !important;
+  max-height: 82dvh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 12px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  background: linear-gradient(180deg, #1b1636 0%, #0f172a 100%) !important;
+  border: 2px solid #f43f5e !important;
+  border-radius: 13px !important;
+  box-shadow: 0 0 34px rgba(244, 63, 94, 0.35), 0 18px 46px rgba(0, 0, 0, 0.9) !important;
+}
+
+.pet-res-card > * {
+  flex-shrink: 0 !important;
+}
+
+.pet-res-card .modal-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  padding-bottom: 7px !important;
+  border-bottom: 1px solid rgba(244, 63, 94, 0.38) !important;
+}
+
+.pet-res-card .modal-head h3 {
+  font-size: 14.5px !important;
+  margin: 0 !important;
+  color: #ffe4e6 !important;
+}
+
+#pet-res-close-x,
+#pet-rate-close {
+  min-width: 32px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 8px !important;
+  background: linear-gradient(180deg, #ef4444, #b91c1c) !important;
+  border: 1.5px solid #fecaca !important;
+  color: #ffffff !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.45) !important;
+}
+
+.pet-res-card .pet-res-grid {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-rows: max-content !important;
+  align-content: start !important;
+  gap: 6px !important;
+  padding: 2px 4px 4px 1px !important;
+}
+
+.pet-res-card .pet-res-grid.single {
+  grid-template-columns: 1fr !important;
+}
+
+.pet-res-card .pet-res-tile {
+  min-width: 0 !important;
+  padding: 7px 7px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  box-sizing: border-box !important;
+}
+
+.pet-res-card .pet-res-meta {
+  min-width: 0 !important;
+  flex: 1 !important;
+}
+
+.pet-res-card .pet-res-meta h5 {
+  font-size: 11px !important;
+  line-height: 1.3 !important;
+  word-break: keep-all !important;
+}
+
+.pet-res-card .pet-res-meta p {
+  font-size: 9.8px !important;
+  line-height: 1.3 !important;
+}
+
+#pet-res-ok {
+  min-height: 38px !important;
+  font-weight: 900 !important;
+}
+
+@media (max-width: 359px) {
+  .pet-res-card .pet-res-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
