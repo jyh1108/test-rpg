@@ -4,6 +4,8 @@ import { JOB_CLASSES, WEAPON_TYPES, SKILLS } from './data.js';
 export const ACTIVE_WEAPON_ORDER = [
   'sword_shield',
   'one_hand_sword',
+  'rapier',
+  'dagger',
   'greatsword',
   'axe_mace',
   'staff',
@@ -13,6 +15,8 @@ export const ACTIVE_WEAPON_ORDER = [
 export const REGULAR_WEAPON_IDS = [
   'sword_shield',
   'one_hand_sword',
+  'rapier',
+  'dagger',
   'greatsword',
   'axe_mace',
   'staff'
@@ -21,9 +25,9 @@ export const REGULAR_WEAPON_IDS = [
 export const HIDDEN_WEAPON_IDS = ['dual_blades'];
 
 const LEGACY_WEAPON_MIGRATION = {
-  twin_daggers: 'one_hand_sword',
+  twin_daggers: 'dagger',
   dual_swords: 'one_hand_sword',
-  throwing_knife: 'one_hand_sword',
+  throwing_knife: 'dagger',
   bow: 'one_hand_sword',
   longbow: 'one_hand_sword',
   crossbow: 'one_hand_sword',
@@ -158,6 +162,133 @@ const NEW_SKILLS = {
     maxLevel: 5,
     reqLevel: 5,
     desc: '빛의 궤적을 그리며 10연격을 쏟아붓는 한손검 상급 오의입니다.'
+  },
+
+  // === 2.5 레이피어 (rapier) ===
+  linear: {
+    id: 'linear',
+    name: '리니어',
+    icon: '⚡',
+    weaponTypeId: 'rapier',
+    dmgType: 'phys',
+    cd: 4.2,
+    mpCost: 17,
+    range: 4.2,
+    stagger: 26,
+    scale: { phys: 2.15, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '섬광처럼 직선으로 꿰뚫는 레이피어의 기본 쾌속 관통 찌르기입니다.'
+  },
+  quadruple_pain: {
+    id: 'quadruple_pain',
+    name: '쿼드러플 페인',
+    icon: '🤺',
+    weaponTypeId: 'rapier',
+    dmgType: 'phys',
+    cd: 5.8,
+    mpCost: 23,
+    range: 3.8,
+    stagger: 30,
+    scale: { phys: 2.70, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '눈 깜짝할 사이에 급소를 4연속 찌르는 고속 연타 소드 스킬입니다.'
+  },
+  flashing_penetrator: {
+    id: 'flashing_penetrator',
+    name: '플래싱 페네트레이터',
+    icon: '💫',
+    weaponTypeId: 'rapier',
+    dmgType: 'phys',
+    cd: 6.8,
+    mpCost: 27,
+    range: 4.6,
+    stagger: 36,
+    scale: { phys: 3.10, mag: 0 },
+    blinkToBoss: true,
+    maxLevel: 5,
+    reqLevel: 3,
+    desc: '빛의 궤적을 남기며 적에게 순간 돌진해 관통 일격을 꽂아 넣습니다.'
+  },
+  star_splash: {
+    id: 'star_splash',
+    name: '스타 스플래시',
+    icon: '🌟',
+    weaponTypeId: 'rapier',
+    dmgType: 'phys',
+    cd: 8.5,
+    mpCost: 34,
+    range: 4.0,
+    stagger: 42,
+    scale: { phys: 3.75, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 5,
+    desc: '별빛이 흩어지듯 8연속 초고속 찌르기를 퍼붓는 레이피어 상급 오의입니다.'
+  },
+
+  // === 2.8 단검 (dagger) ===
+  shadow_stitch: {
+    id: 'shadow_stitch',
+    name: '그림자 습격',
+    icon: '👤',
+    weaponTypeId: 'dagger',
+    dmgType: 'phys',
+    cd: 4.4,
+    mpCost: 18,
+    range: 4.2,
+    stagger: 22,
+    scale: { phys: 2.10, mag: 0 },
+    blinkToBoss: true,
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '적의 배후로 순간 이동해 치명적인 기습 일격을 가합니다.'
+  },
+  venom_fang: {
+    id: 'venom_fang',
+    name: '맹독 송곳니',
+    icon: '🗡️',
+    weaponTypeId: 'dagger',
+    dmgType: 'phys',
+    cd: 5.4,
+    mpCost: 22,
+    range: 3.2,
+    stagger: 24,
+    scale: { phys: 2.55, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 1,
+    desc: '단검으로 급소를 연속 베어내어 높은 치명타 효율의 연격을 입힙니다.'
+  },
+  crimson_dance: {
+    id: 'crimson_dance',
+    name: '혈영 난무',
+    icon: '🌪️',
+    weaponTypeId: 'dagger',
+    dmgType: 'phys',
+    cd: 6.6,
+    mpCost: 26,
+    range: 3.6,
+    stagger: 30,
+    scale: { phys: 3.05, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 3,
+    desc: '주변의 적들을 붉은 잔상과 함께 순식간에 난도질하는 범위 암살기입니다.'
+  },
+  phantom_assassinate: {
+    id: 'phantom_assassinate',
+    name: '팬텀 암살',
+    icon: '💀',
+    weaponTypeId: 'dagger',
+    dmgType: 'phys',
+    cd: 8.4,
+    mpCost: 34,
+    range: 4.4,
+    stagger: 36,
+    scale: { phys: 3.85, mag: 0 },
+    blinkToBoss: true,
+    maxLevel: 5,
+    reqLevel: 5,
+    desc: '그림자처럼 파고들어 급소에 폭딜 연격을 꽂아 넣는 단검 최상위 오의입니다.'
   },
 
   // === 3. 대검 (greatsword) ===
@@ -465,6 +596,50 @@ const NEW_WEAPON_TYPES = {
     roleTag: '기동 · 소드스킬',
     desc: '방패 없이 민첩하게 휘두르며 빠른 소드 스킬 연계를 펼치는 직검입니다.',
     skillPool: ['sonic_leap', 'horizontal_square', 'vorpal_strike', 'nova_ascension'],
+    hidden: false
+  },
+  rapier: {
+    id: 'rapier',
+    name: '레이피어',
+    shortName: '레이피어',
+    icon: '🤺',
+    atkIcon: '⚡',
+    dmgType: 'phys',
+    isRanged: false,
+    range: 3.3,
+    atkCd: 0.24,
+    dodgeCd: 1.55,
+    basePatk: 48,
+    baseMatk: 16,
+    defBonus: 2,
+    critBonus: 0.14,
+    scale: { phys: 1.02, mag: 0 },
+    mainStats: ['dex', 'agi', 'str'],
+    roleTag: '초고속 · 관통 연격',
+    desc: '긴 리치와 섬광 같은 연격 속도로 적의 약점을 꿰뚫는 세검(레이피어)입니다.',
+    skillPool: ['linear', 'quadruple_pain', 'flashing_penetrator', 'star_splash'],
+    hidden: false
+  },
+  dagger: {
+    id: 'dagger',
+    name: '단검',
+    shortName: '단검',
+    icon: '🔪',
+    atkIcon: '🗡️',
+    dmgType: 'phys',
+    isRanged: false,
+    range: 2.5,
+    atkCd: 0.20,
+    dodgeCd: 1.40,
+    basePatk: 45,
+    baseMatk: 14,
+    defBonus: 0,
+    critBonus: 0.18,
+    scale: { phys: 0.96, mag: 0 },
+    mainStats: ['agi', 'dex', 'str'],
+    roleTag: '극치명 · 암살 기동',
+    desc: '최상급 공격 속도·짧은 회피 쿨타임·높은 치명타율로 후방을 급습하는 단검입니다.',
+    skillPool: ['shadow_stitch', 'venom_fang', 'crimson_dance', 'phantom_assassinate'],
     hidden: false
   },
   greatsword: {
@@ -873,6 +1048,8 @@ export function createWeaponHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly 
 
   const coatColor =
     weaponTypeId === 'dual_blades' ? 0x0f172a
+    : weaponTypeId === 'rapier' ? 0xf8fafc
+    : weaponTypeId === 'dagger' ? 0x132a2e
     : weaponTypeId === 'staff' ? 0x312e81
     : weaponTypeId === 'greatsword' ? 0x334155
     : weaponTypeId === 'axe_mace' ? 0x451a03
@@ -918,7 +1095,7 @@ export function createWeaponHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly 
 
   const hair = new THREE.Mesh(
     new THREE.SphereGeometry(0.288, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
-    new THREE.MeshStandardMaterial({ color: weaponTypeId === 'staff' ? 0xe2e8f0 : 0x111827, roughness: 0.8 })
+    new THREE.MeshStandardMaterial({ color: weaponTypeId === 'rapier' ? 0xd97706 : (weaponTypeId === 'staff' ? 0xe2e8f0 : 0x111827), roughness: 0.8 })
   );
   hair.position.y = 1.58;
   g.add(hair);
@@ -945,6 +1122,34 @@ export function createWeaponHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly 
     blade.position.y = 0.80;
     weaponPivot.add(grip, guard, blade);
     weaponPivot.rotation.x = 0.65;
+  } else if (weaponTypeId === 'rapier') {
+    // Sleek KoB Rapier with swept basket guard & slender gleaming thrusting blade
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 0.28, 6), handleMat);
+    const guardCup = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.82, roughness: 0.2 })
+    );
+    guardCup.rotation.x = Math.PI;
+    guardCup.position.y = 0.20;
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.04, 0.04), handleMat);
+    cross.position.y = 0.16;
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.042, 1.52, 6), bladeMat);
+    blade.position.y = 0.94;
+    weaponPivot.add(grip, guardCup, cross, blade);
+    weaponPivot.rotation.x = 0.88;
+  } else if (weaponTypeId === 'dagger') {
+    // Crisp high-speed assassin dagger (compact deadly curved blade)
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.24, 6), handleMat);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.045, 0.07), handleMat);
+    guard.position.y = 0.13;
+    const blade = new THREE.Mesh(
+      new THREE.ConeGeometry(0.065, 0.72, 4),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, emissive: glowColor, emissiveIntensity: 0.42, metalness: 0.85, roughness: 0.2 })
+    );
+    blade.scale.set(1.0, 1.0, 0.45);
+    blade.position.y = 0.50;
+    weaponPivot.add(grip, guard, blade);
+    weaponPivot.rotation.x = 0.95;
   } else if (weaponTypeId === 'greatsword') {
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.44, 6), handleMat);
     const guard = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.09, 0.14), handleMat);

@@ -1563,6 +1563,8 @@ function renderCreateClassUI() {
         <div class="adv-wep-chips">
           <span class="adv-wep-chip starter">🛡️ 한손검&amp;방패 (시작)</span>
           <span class="adv-wep-chip">⚔️ 한손검</span>
+          <span class="adv-wep-chip">🤺 레이피어</span>
+          <span class="adv-wep-chip">🔪 단검</span>
           <span class="adv-wep-chip">🗡️ 대검</span>
           <span class="adv-wep-chip">🪓 둔기(도끼)</span>
           <span class="adv-wep-chip">🔮 지팡이</span>
@@ -1694,7 +1696,7 @@ function spawnAiSquad(stats) {
   const refAtk = Math.max(stats.patk, stats.matk);
   [
     { name: 'KLEIN_검방', weaponTypeId: 'sword_shield', x: -2.5, z: 7.5 },
-    { name: 'ASUNA_검객', weaponTypeId: 'one_hand_sword', x: 2.5, z: 7.5 },
+    { name: 'ASUNA_섬광', weaponTypeId: 'rapier', x: 2.5, z: 7.5 },
     { name: 'SILICA_지팡이', weaponTypeId: 'staff', x: 0, z: 9.8 }
   ].forEach((p) => {
     const wt = WEAPON_TYPES[p.weaponTypeId];
@@ -3485,8 +3487,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v201Note = {
+    version: 'v2.0.1 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[신규 무기군 2종 추가: 레이피어 & 단검] 🤺 레이피어(리니어 · 쿼드러플 페인 · 플래싱 페네트레이터 · 스타 스플래시) 및 🔪 단검(그림자 습격 · 맹독 송곳니 · 혈영 난무 · 팬텀 암살) 추가',
+      '[8종 무기 4×2 UI 정렬 & 3D 외형] 스킬 창의 8종 무기(정규 7종 + 🔒 이도류 히든)를 깔끔한 4×2 그리드로 정리하고, 레이피어·단검 전용 3D 외형 및 드랍·제작·프리셋·체험 지급(7종) 연동 완료'
+    ]
+  };
   const v200Note = {
-    version: 'v2.0.0 (현재 버전)',
+    version: 'v2.0.0',
     date: '2026-12-02',
     items: [
       '[직업 고정제 삭제 → 자유 무기 시스템 전환] 캐릭터 생성 시 직업 선택을 없애고 모험가로 시작(시작 무기: 🛡️ 한손검&방패)하며, 획득한 무기를 갈아끼면 3D 외형·평타·스킬이 즉시 전환',
@@ -3739,7 +3749,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -3938,7 +3948,7 @@ function renderPartyModal() {
         🎁 테스트 루비 +500 (♦️ ${(save.ruby || 0).toLocaleString()})
       </button>
       <button class="mini-pill-btn" id="btn-test-weapons-5" style="flex:1;min-width:130px;padding:7px 8px;background:rgba(14,165,233,0.24);border-color:#38bdf8;color:#e0f2fe;font-weight:900">
-        ⚔️ 무기 5종 체험 지급
+        ⚔️ 무기 7종 체험 지급
       </button>
     </div>
   `;
@@ -3978,7 +3988,7 @@ function renderPartyModal() {
       });
       persistSave();
       updateHud();
-      showToast('⚔️ 무기 5종(검방·한손검·대검·둔기·지팡이)을 가방에 지급했습니다!');
+      showToast('⚔️ 무기 7종(검방·한손검·레이피어·단검·대검·둔기·지팡이)을 가방에 지급했습니다!');
     });
   }
   refreshLeaderboardUi();
