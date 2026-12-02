@@ -620,7 +620,7 @@ function applyGraphicsPreset(presetId, notify = false) {
 // 360° Free Orbit Camera state for Town Plaza
 const townCam = {
   yaw: 0,           // 0 = looking North toward 100-Floor Aincrad Tower
-  pitch: 0.24,      // slight upward horizon framing for the 100F Tower
+  pitch: 0.20,      // scenic framing for Gate Entrance, Tower, & Sky Islands
   distance: 14.2,   // wide scenic distance
   dragging: false,
   touchId: null,
@@ -640,7 +640,7 @@ function applyTownCameraFov(isTown) {
 
 function resetTownCamera() {
   townCam.yaw = 0;
-  townCam.pitch = 0.24;
+  townCam.pitch = 0.20;
   townCam.distance = window.innerHeight > window.innerWidth ? 15.2 : 13.6;
 }
 
@@ -3471,8 +3471,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v191Note = {
+    version: 'v1.9.1 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[게이트 입구 아치 매몰 버그 수정] 거대 탑 하단 반경을 슬림화(15.6 → 11.2)하고 아치형 입구·계단·푸른 포탈을 탑 전방(+12.1)으로 완전히 돌출시켜 입구와 내부 포탈이 선명하게 보이도록 수정',
+      '[간판 문구 변경 & 하늘 시야 확장] 상단 3D 네온 간판 및 상호작용 이름을 [⚔️ 게이트 입구]로 변경하고, 부유섬·스카이 브릿지·상공 스카이 링이 기본 카메라 시야에 시원하게 담기도록 배치 조정'
+    ]
+  };
   const v190Note = {
-    version: 'v1.9.0 (현재 버전)',
+    version: 'v1.9.0',
     date: '2026-12-02',
     items: [
       '[소아온 탑 입구 게이트 전면 리뉴얼] 13단 계단형 거대 아인크라드 탑, 은백색 아치형 포탈 프레임, 네온 시안 광원 기둥·양측 홀로그램 배너, 포탈 내부 신비로운 탑 실루엣, 상단 [⚔️ 소아온 탑 입구] 3D 네온 간판 구현',
@@ -3708,7 +3716,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -4119,7 +4127,7 @@ function animate(now) {
     camera.position.lerp(_camGoalVec, 0.14);
     const lookAheadX = state.player.x - Math.sin(townCam.yaw) * 2.2;
     const lookAheadZ = state.player.z - Math.cos(townCam.yaw) * 2.2;
-    camera.lookAt(lookAheadX, 2.35, lookAheadZ);
+    camera.lookAt(lookAheadX, 2.85, lookAheadZ);
     camera.updateMatrixWorld();
     updateTownProximityAndLabels(modalOpen);
     updateRemotePeersFrame(dt);
