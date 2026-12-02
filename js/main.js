@@ -1363,8 +1363,8 @@ function spawnDungeonWave(waveNum) {
       id: uid('mb'), name: dg.midBossName, isMidBoss: true, element: getDungeonMobElement(dg.floor, true),
       x: 0, z: -5, rotY: 0,
       hp: dg.midBossHp, maxHp: dg.midBossHp,
-      atk: dg.midBossAtk, speed: 3.0, range: 3.0,
-      atkTimer: 1.8, stagger: 0, staggeredTimer: 0,
+      atk: dg.midBossAtk, speed: 3.25, range: 2.8,
+      atkTimer: 1.15, stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
       mesh: mbMesh
     });
 
@@ -1376,8 +1376,8 @@ function spawnDungeonWave(waveNum) {
         id: uid('mb'), name: dg.mobName, isMidBoss: false, element: getDungeonMobElement(dg.floor, false),
         x: mx, z: -4.5, rotY: 0,
         hp: dg.mobHp, maxHp: dg.mobHp,
-        atk: dg.mobAtk, speed: 3.3, range: 2.2,
-        atkTimer: 1.2 + Math.random(), stagger: 0, staggeredTimer: 0,
+        atk: dg.mobAtk, speed: 3.55, range: 2.15,
+        atkTimer: 0.65 + Math.random() * 0.65, stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
         mesh: mMesh
       });
     });
@@ -1398,8 +1398,8 @@ function spawnDungeonWave(waveNum) {
         id: uid('mb'), name: dg.mobName, isMidBoss: false, element: getDungeonMobElement(dg.floor, false),
         x: mx, z: mz, rotY: 0,
         hp: dg.mobHp, maxHp: dg.mobHp,
-        atk: dg.mobAtk, speed: 3.2 + Math.random() * 0.4, range: 2.2,
-        atkTimer: 1.1 + Math.random() * 1.1, stagger: 0, staggeredTimer: 0,
+        atk: dg.mobAtk, speed: 3.45 + Math.random() * 0.45, range: 2.15,
+        atkTimer: 0.65 + Math.random() * 0.7, stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
         mesh: mMesh
       });
     }
@@ -1730,31 +1730,7 @@ function performAttack(skillObj = null) {
     if (skillObj) pCtrl.triggerSkill(isSk2 ? 2 : 1);
     else pCtrl.triggerAttack();
   }
-  if (!wt.isRanged) {
-    const slashColor = skillObj
-      ? (isSk2 ? 0xfbbf24 : 0x38bdf8)
-      : (stats.wepGlow || 0xe0f2fe);
-    combatVfx.spawnSlashArc({
-      x: state.player.x,
-      z: state.player.z,
-      rotY: state.player.rotY,
-      color: slashColor,
-      radius: skillObj ? 2.65 : 2.0,
-      tilt: pCtrl && pCtrl.comboIndex === 1 ? -0.32 : 0.28,
-      scale: skillObj ? 1.25 : 1.0,
-      duration: skillObj ? 0.32 : 0.22,
-      doubleCross: Boolean(skillObj)
-    });
-    if (skillObj) {
-      combatVfx.spawnSkillWave({
-        x: state.player.x,
-        z: state.player.z,
-        color: slashColor,
-        maxRadius: isSk2 ? 3.8 : 3.0,
-        duration: 0.36
-      });
-    }
-  }
+
   if (skillObj?.healParty) { grantPartyHeal(skillObj.healParty); showToast(`💚 ${skillObj.name} (Lv.${skillObj.level})! 파티 회복!`); }
   if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); showToast(`💠 ${skillObj.name} (Lv.${skillObj.level})! 보호막 전개!`); }
 
@@ -2046,6 +2022,7 @@ function updateMobs(dt) {
     const mCtrl = m.mesh?.userData?.animCtrl;
     if (m.staggeredTimer > 0) {
       m.staggeredTimer -= dt;
+      if (Array.isArray(m.pendingHits)) m.pendingHits.length = 0;
       if (mCtrl) {
         mCtrl.staggered = true;
         mCtrl.setLocomotion('idle', 0.6);
@@ -2089,52 +2066,69 @@ function updateMobs(dt) {
     clampArenaPos(m);
     m.mesh.position.set(m.x, 0, m.z);
 
-    m.atkTimer -= dt;
-    if (m.atkTimer <= 0 && dist <= m.range + 1.1) {
-      m.atkTimer = m.isMidBoss ? 2.5 : 2.1;
-      if (mCtrl) mCtrl.triggerWindup(m.isMidBoss ? 1.25 : 0.85);
-      if (m.isMidBoss) {
-        createTelegraph({
-          type: 'cone', x: m.x, z: m.z, radius: 4.5, angle: m.rotY, duration: 1.25, color: 0xf59e0b,
-          onResolve: () => {
-            if (m.hp <= 0) return;
-            if (mCtrl) mCtrl.triggerAttack();
-            combatVfx.spawnSlashArc({ x: m.x, z: m.z, rotY: m.rotY, color: 0xf59e0b, radius: 3.4, duration: 0.3, doubleCross: true });
-            if (Math.hypot(state.player.x - m.x, state.player.z - m.z) <= 4.5) damagePlayer(m.atk, m.element || 'none');
-            state.allies.forEach((a) => {
-              if (!a.downed && Math.hypot(a.x - m.x, a.z - m.z) <= 4.5) {
-                const dmg = Math.max(8, Math.round(m.atk * 0.7) - a.shield);
-                a.shield = Math.max(0, a.shield - Math.round(m.atk * 0.7));
-                a.hp = Math.max(0, a.hp - dmg);
-                if (a.hp <= 0) a.downed = true;
-              }
-            });
-          }
-        });
-      } else {
-        createTelegraph({
-          type: 'circle', x: target.ref.x, z: target.ref.z, radius: 1.8, duration: 0.85, color: 0xef4444,
-          onResolve: () => {
-            if (m.hp <= 0) return;
-            if (mCtrl) mCtrl.triggerAttack();
-            combatVfx.spawnSlashArc({ x: m.x, z: m.z, rotY: m.rotY, color: 0xf87171, radius: 1.9, duration: 0.24, doubleCross: true });
-            if (Math.hypot(state.player.x - target.ref.x, state.player.z - target.ref.z) <= 1.9) damagePlayer(m.atk, m.element || 'none');
-            state.allies.forEach((a) => {
-              if (!a.downed && Math.hypot(a.x - target.ref.x, a.z - target.ref.z) <= 1.9) {
-                const dmg = Math.max(6, Math.round(m.atk * 0.65) - a.shield);
-                a.shield = Math.max(0, a.shield - Math.round(m.atk * 0.65));
-                a.hp = Math.max(0, a.hp - dmg);
-                if (a.hp <= 0) a.downed = true;
-              }
-            });
+    // Resolve motion-synced direct melee hits (no ground hit-range telegraph on normal enemies!)
+    if (!Array.isArray(m.pendingHits)) m.pendingHits = [];
+    for (let hi = m.pendingHits.length - 1; hi >= 0; hi--) {
+      const ph = m.pendingHits[hi];
+      ph.delay -= dt;
+      if (ph.delay <= 0) {
+        m.pendingHits.splice(hi, 1);
+        if (m.hp <= 0 || m.staggeredTimer > 0) continue;
+        const hitR = ph.radius || (m.isMidBoss ? 3.55 : 2.65);
+        const strikeAtk = Math.max(1, Math.round(m.atk * (ph.mult || 1.0)));
+        if (!state.player.downed && Math.hypot(state.player.x - m.x, state.player.z - m.z) <= hitR) {
+          damagePlayer(strikeAtk, m.element || 'none');
+        }
+        state.allies.forEach((a) => {
+          if (!a.downed && Math.hypot(a.x - m.x, a.z - m.z) <= hitR) {
+            const rawAlly = Math.round(strikeAtk * (m.isMidBoss ? 0.7 : 0.65));
+            const dmg = Math.max(5, rawAlly - a.shield);
+            a.shield = Math.max(0, a.shield - rawAlly);
+            a.hp = Math.max(0, a.hp - dmg);
+            if (a.hp <= 0) a.downed = true;
           }
         });
       }
     }
 
+    // Subtle procedural lunge for non-GLB (2~5F) mobs
+    if (!mCtrl && m.lungeTimer > 0) {
+      m.lungeTimer = Math.max(0, m.lungeTimer - dt);
+      const lp = Math.sin((m.lungeTimer / 0.24) * Math.PI);
+      m.mesh.position.y = lp * 0.22;
+      m.mesh.rotation.x = lp * 0.28;
+    } else if (!mCtrl) {
+      m.mesh.rotation.x = 0;
+    }
+
+    m.atkTimer -= dt;
+    const isMidSwing = m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
+    if (m.atkTimer <= 0 && !isMidSwing && dist <= m.range + 0.95) {
+      // Slightly faster goblin attack cadence (normal: 1.35~1.65s, midboss: 1.75s)
+      m.atkTimer = m.isMidBoss ? 1.75 : (1.35 + Math.random() * 0.30);
+      const atkInfo = mCtrl ? mCtrl.triggerAttack() : null;
+      if (!mCtrl) m.lungeTimer = 0.24;
+
+      const hitR = m.isMidBoss ? 3.55 : 2.65;
+      if (atkInfo && atkInfo.variant === 2) {
+        // Motion 2: Rapid 2-hit alternating dual-cleaver flurry
+        m.pendingHits.push({ delay: 0.13, mult: 0.58, radius: hitR });
+        m.pendingHits.push({ delay: 0.29, mult: 0.58, radius: hitR });
+      } else if (atkInfo && atkInfo.variant === 3) {
+        // Motion 3: Leaping overhead twin-cleaver X-chop
+        m.pendingHits.push({ delay: 0.20, mult: 1.1, radius: hitR + 0.25 });
+      } else if (atkInfo && atkInfo.variant === 4) {
+        // Motion 4: 360° whirlwind dual spin slash
+        m.pendingHits.push({ delay: 0.18, mult: 1.0, radius: hitR + 0.35 });
+      } else {
+        // Motion 0 / 1 / procedural: Crisp diagonal slash
+        m.pendingHits.push({ delay: 0.15, mult: 1.0, radius: hitR });
+      }
+    }
+
     if (mCtrl) {
-      const isWindup = mCtrl.actionType === 'windup' && mCtrl.actionTimer > 0;
-      mCtrl.setLocomotion(mobMoving && !isWindup ? 'run' : 'idle', mobMoving ? 1.1 : 1.0);
+      const attackingNow = mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0;
+      mCtrl.setLocomotion(mobMoving && !attackingNow ? 'run' : 'idle', mobMoving ? 1.25 : 1.0);
       mCtrl.update(dt);
     }
   });
@@ -2503,7 +2497,6 @@ function triggerDodge() {
   state.player.z += Math.cos(state.player.rotY) * 3.1;
   clampArenaPos(state.player);
   if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerDodge();
-  combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x34d399, maxRadius: 1.8, duration: 0.26 });
   spawnFloatingText('DODGE', state.player.x, state.player.z, '#34d399');
 }
 
@@ -2865,8 +2858,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v171Note = {
+    version: 'v1.7.1 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[전투 히트 범위 표시 제거] 플레이어 일반/스킬 공격·회피 링 및 던전 몬스터 공격 시 뜨던 바닥 히트 범위(빨간/주황 장판)를 제거하고, 층 보스 특수 패턴에서만 장판이 표시되도록 정리',
+      '[쌍수 고블린 공격 모션 5종 확대] 오른손 사선 베기 · 왼손 역베기 · 쌍수 2연타 난무 · 도약 X자 찍기 · 360° 회전 베기를 무작위로 구사하며 모션 타점에 맞춰 직접 타격 판정',
+      '[고블린 공격속도 상향] 일반 고블린 공격 주기(2.1초 → 1.35~1.65초) 및 중간보스(2.5초 → 1.75초)를 빠르게 조정하고 이동 모션 템포 개선'
+    ]
+  };
   const v170Note = {
-    version: 'v1.7.0 (현재 버전)',
+    version: 'v1.7.0',
     date: '2026-12-02',
     items: [
       '[1층 리얼 3D 모델 적용] 검사의 한손검&방패 착용 시 전용 3D 전사 모델(warrior_sword_shield.glb), 1-1 던전 몬스터·중간보스에 쌍도끼 고블린 3D 모델(goblin_dual.glb) 적용',
@@ -3050,7 +3052,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

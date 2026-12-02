@@ -211,12 +211,29 @@ export function createAnimatedGlbModel(key, opts = {}) {
     },
 
     triggerAttack(comboStep = null) {
-      if (this.dead) return;
+      if (this.dead) return null;
+      if (key === 'goblin_dual') {
+        const count = 5;
+        let nextIdx = typeof comboStep === 'number'
+          ? ((comboStep % count) + count) % count
+          : Math.floor(Math.random() * count);
+        if (typeof comboStep !== 'number' && nextIdx === this.comboIndex) {
+          nextIdx = (nextIdx + 1 + Math.floor(Math.random() * (count - 1))) % count;
+        }
+        this.comboIndex = nextIdx;
+        const durations = [0.30, 0.30, 0.44, 0.38, 0.42];
+        this.actionType = 'attack';
+        this.actionDuration = durations[nextIdx] || 0.32;
+        this.actionTimer = this.actionDuration;
+        return { variant: nextIdx, duration: this.actionDuration };
+      }
+
       if (typeof comboStep === 'number') this.comboIndex = comboStep % 3;
       else this.comboIndex = (this.comboIndex + 1) % 3;
       this.actionType = 'attack';
-      this.actionDuration = key === 'goblin_dual' ? 0.36 : 0.30;
+      this.actionDuration = 0.30;
       this.actionTimer = this.actionDuration;
+      return { variant: this.comboIndex, duration: this.actionDuration };
     },
 
     triggerSkill(slot = 1) {
@@ -404,7 +421,6 @@ export function createAnimatedGlbModel(key, opts = {}) {
 
     _applyGoblinCombatPose(p) {
       if (this.actionType === 'windup') {
-        // Dual-cleaver overhead raise & menacing hunch during telegraph warning
         const w = Math.min(1, p * 1.35);
         const shake = Math.sin(performance.now() * 0.04) * 0.06;
         applyParentDeltaEuler(bones.Spine1, -0.18 * w, shake, 0);
@@ -412,17 +428,65 @@ export function createAnimatedGlbModel(key, opts = {}) {
         applyParentDeltaEuler(bones.RightArm, -2.3 * w, -0.35 * w, -0.6 * w);
         applyParentDeltaEuler(bones.LeftArm, -2.3 * w, 0.35 * w, 0.6 * w);
         cloned.position.y += w * 0.08;
-      } else if (this.actionType === 'attack') {
-        // Savage Dual-Cleaver X-Chop
-        const env = Math.sin(p * Math.PI);
-        const chop = p < 0.25 ? -(p / 0.25) : -1 + Math.min(1, (p - 0.25) / 0.4) * 2.2;
-        const decay = p > 0.7 ? 1 - (p - 0.7) / 0.3 : 1;
-        cloned.position.z += env * 0.36;
-        cloned.position.y += env * 0.16;
-        applyParentDeltaEuler(bones.Spine1, (0.35 * chop + 0.2) * decay, 0, 0);
-        applyParentDeltaEuler(bones.Spine2, 0.28 * chop * decay, 0, 0);
-        applyParentDeltaEuler(bones.RightArm, (-2.25 + Math.max(0, chop + 1) * 1.15) * decay, 0.55 * decay, -0.3 * decay);
-        applyParentDeltaEuler(bones.LeftArm, (-2.25 + Math.max(0, chop + 1) * 1.15) * decay, -0.55 * decay, 0.3 * decay);
+        return;
+      }
+
+      if (this.actionType !== 'attack') return;
+
+      const env = Math.sin(p * Math.PI);
+      const decay = p > 0.72 ? 1 - (p - 0.72) / 0.28 : 1;
+
+      if (this.comboIndex === 0) {
+        // Motion 0: Right-Hand Diagonal Cleave (fast torso twist + lunge)
+        const swing = p < 0.24 ? -(p / 0.24) : -1 + Math.min(1, (p - 0.24) / 0.44) * 2.25;
+        const s = swing * decay;
+        cloned.position.z += env * 0.30;
+        applyParentDeltaEuler(bones.Spine1, 0.20 * decay, s * 0.42, 0.08 * s);
+        applyParentDeltaEuler(bones.Spine2, 0.18 * decay, s * 0.54, 0);
+        applyParentDeltaEuler(bones.RightArm, (-1.85 + Math.max(0, swing + 1) * 0.65) * decay, s * 0.95, -0.55 * decay);
+        applyParentDeltaEuler(bones.RightForeArm, -0.32 * decay, 0.35 * decay, 0);
+        applyParentDeltaEuler(bones.LeftArm, -0.55 * decay, -0.45 * decay, 0.45 * decay);
+      } else if (this.comboIndex === 1) {
+        // Motion 1: Left-Hand Reverse Sweep (crouched wide slash)
+        const swing = p < 0.24 ? -(p / 0.24) : -1 + Math.min(1, (p - 0.24) / 0.44) * 2.25;
+        const s = swing * decay;
+        cloned.position.z += env * 0.30;
+        cloned.position.y -= env * 0.06;
+        applyParentDeltaEuler(bones.Spine1, 0.24 * decay, -s * 0.42, -0.08 * s);
+        applyParentDeltaEuler(bones.Spine2, 0.20 * decay, -s * 0.54, 0);
+        applyParentDeltaEuler(bones.LeftArm, (-1.75 + Math.max(0, swing + 1) * 0.6) * decay, -s * 0.95, 0.55 * decay);
+        applyParentDeltaEuler(bones.LeftForeArm, -0.32 * decay, -0.35 * decay, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.55 * decay, 0.45 * decay, -0.45 * decay);
+      } else if (this.comboIndex === 2) {
+        // Motion 2: Rapid 2-Hit Alternating Dual Flurry (Right -> Left combo)
+        cloned.position.z += env * 0.34;
+        const p1 = Math.min(1, p / 0.52);
+        const p2 = Math.max(0, Math.min(1, (p - 0.42) / 0.58));
+        const s1 = p < 0.54 ? (p1 < 0.28 ? -(p1 / 0.28) : -1 + Math.min(1, (p1 - 0.28) / 0.52) * 2.15) * (1 - Math.max(0, p1 - 0.8) * 5) : 0;
+        const s2 = p > 0.42 ? (p2 < 0.28 ? -(p2 / 0.28) : -1 + Math.min(1, (p2 - 0.28) / 0.52) * 2.15) * (1 - Math.max(0, p2 - 0.78) * 4.5) : 0;
+        const twist = s1 * 0.48 - s2 * 0.52;
+        applyParentDeltaEuler(bones.Spine1, 0.25 * env, twist * 0.8, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.22 * env, twist, 0);
+        applyParentDeltaEuler(bones.RightArm, -1.65 * Math.min(1, env * 1.4), s1 * 0.95, -0.5 * env);
+        applyParentDeltaEuler(bones.LeftArm, -1.65 * Math.min(1, env * 1.4), -s2 * 0.95, 0.5 * env);
+      } else if (this.comboIndex === 3) {
+        // Motion 3: Leaping Twin-Cleaver Overhead X-Chop
+        const chop = p < 0.30 ? -(p / 0.30) : -1 + Math.min(1, (p - 0.30) / 0.36) * 2.25;
+        cloned.position.z += env * 0.42;
+        cloned.position.y += env * 0.28;
+        applyParentDeltaEuler(bones.Spine1, (0.38 * chop + 0.22) * decay, 0, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.30 * chop * decay, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, (-2.35 + Math.max(0, chop + 1) * 1.25) * decay, 0.60 * decay, -0.32 * decay);
+        applyParentDeltaEuler(bones.LeftArm, (-2.35 + Math.max(0, chop + 1) * 1.25) * decay, -0.60 * decay, 0.32 * decay);
+      } else {
+        // Motion 4: 360° Dual-Cleaver Whirlwind Spin Slash
+        cloned.rotation.y = p * Math.PI * 2;
+        cloned.position.z += env * 0.28;
+        cloned.position.y += env * 0.14;
+        applyParentDeltaEuler(bones.Spine1, 0.26 * env, 0, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.22 * env, 0.3 * env, 0);
+        applyParentDeltaEuler(bones.RightArm, -1.45 * env, 0.45 * env, -0.95 * env);
+        applyParentDeltaEuler(bones.LeftArm, -1.45 * env, -0.45 * env, 0.95 * env);
       }
     }
   };
