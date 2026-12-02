@@ -721,6 +721,7 @@ function initTownStationLabels() {
   townLabelElements.clear();
 
   townWorld.stations.forEach((st) => {
+    if (st.hasBuiltInSign) return;
     const tag = document.createElement('div');
     tag.className = 'town-npc-tag';
     tag.dataset.stationId = st.id;
@@ -873,9 +874,9 @@ function setTownEnvironment(isTown) {
   applyTownCameraFov(isTown);
 
   if (isTown) {
-    scene.background.setHex(0x7abcf0);
-    scene.fog.color.setHex(0xc4e2fa);
-    scene.fog.density = 0.0042;
+    scene.background.setHex(0x6bbcf5);
+    scene.fog.color.setHex(0xd6edff);
+    scene.fog.density = 0.0030;
     dirLight.color.setHex(0xfff5dc);
     dirLight.intensity = 1.6;
     if (uiLayer) uiLayer.classList.add('town-3d-active');
@@ -3470,8 +3471,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v190Note = {
+    version: 'v1.9.0 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[소아온 탑 입구 게이트 전면 리뉴얼] 13단 계단형 거대 아인크라드 탑, 은백색 아치형 포탈 프레임, 네온 시안 광원 기둥·양측 홀로그램 배너, 포탈 내부 신비로운 탑 실루엣, 상단 [⚔️ 소아온 탑 입구] 3D 네온 간판 구현',
+      '[하늘 배경 & 부유섬 리뉴얼] 뭉게구름 가득한 선명한 하늘 돔, 거대 탑 상공 회전 스카이 링·구조 첨탑, 지평선 좌·우 부유섬 6곳 및 원경 아치형 스카이 브릿지 배치',
+      '[중앙 광장 & 경량 최적화 유지] 네온 시안 분할 링 광장 바닥 및 푸른 빛 대로를 연결하고 추가 광원 없이 발열 최적화(절전/보통/최고) 성능 그대로 유지'
+    ]
+  };
   const v182Note = {
-    version: 'v1.8.2 (현재 버전)',
+    version: 'v1.8.2',
     date: '2026-12-02',
     items: [
       '[모바일 발열 대폭 최적화] ☰ 메뉴에 [🔋 절전(30fps) · ⚖️ 보통(45fps·모바일 기본) · ✨ 최고(60fps·실시간 그림자)] 프리셋 추가 — 해상도·프레임 제한, 발밑 경량 그림자(Blob Shadow), 마을 동적 광원 절전, 블러 제거 적용',
@@ -3698,7 +3708,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
