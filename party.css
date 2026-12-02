@@ -1273,3 +1273,231 @@ body.perf-no-blur *::after {
   border-color: #f59e0b;
   color: #fde68a;
 }
+
+/* === V20.3 COMPACT ENEMY/BOSS HUD + SAO 4-BAR BOSS HP + OVERHEAD MOB HP BARS === */
+#boss-hud.boss-hud {
+  width: min(88vw, 345px) !important;
+  max-width: 345px !important;
+  padding: 5px 8px !important;
+  margin: 4px auto 0 !important;
+  border-radius: 9px !important;
+  border-width: 1.5px !important;
+  gap: 3px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65) !important;
+}
+
+#boss-hud .boss-header {
+  gap: 6px !important;
+  align-items: center !important;
+}
+
+#boss-hud #boss-hud-icon {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 6px !important;
+  flex-shrink: 0 !important;
+}
+
+#boss-hud.dungeon-wave-mode #boss-hud-icon {
+  display: none !important;
+}
+
+#boss-hud .boss-title-wrap {
+  gap: 3px !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+}
+
+#boss-hud .boss-name-row {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+}
+
+#boss-hud .boss-floor-pill {
+  font-size: 9px !important;
+  font-weight: 900 !important;
+  padding: 1px 5px !important;
+  border-radius: 4px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  line-height: 1.35 !important;
+}
+
+#boss-hud #boss-hud-elem {
+  font-size: 9px !important;
+  padding: 1px 4px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+#boss-hud .boss-name {
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+}
+
+#boss-hud .boss-aff-pill {
+  font-size: 9px !important;
+  padding: 1px 5px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+#boss-hud .boss-hp-wrap {
+  height: 14px !important;
+  border-radius: 4px !important;
+  position: relative !important;
+  overflow: hidden !important;
+  background: #0f172a !important;
+  border: 1px solid rgba(148, 163, 184, 0.35) !important;
+}
+
+.boss-hp-under {
+  position: absolute;
+  inset: 0;
+  width: 0%;
+  transition: background 0.15s ease;
+  z-index: 1;
+}
+
+#boss-hud .boss-hp-fill {
+  position: relative !important;
+  z-index: 2 !important;
+  height: 100% !important;
+  transition: width 0.08s linear !important;
+}
+
+#boss-hud .boss-hp-text {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 3 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 9.5px !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95) !important;
+  pointer-events: none !important;
+}
+
+.boss-hp-bars-badge {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #fef08a;
+  line-height: 1.25;
+}
+
+.boss-hp-bars-badge.hidden {
+  display: none !important;
+}
+
+/* SAO 4-Bar Mini Segment Indicator (Floor Boss Only) */
+.boss-sao-pips {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  height: 3px;
+  margin-top: 1px;
+}
+
+.boss-sao-pips.hidden {
+  display: none !important;
+}
+
+.sao-pip {
+  border-radius: 2px;
+  background: rgba(30, 41, 59, 0.85);
+  transition: opacity 0.15s ease;
+}
+
+.sao-pip.p1.on { background: #ef4444; box-shadow: 0 0 4px rgba(239, 68, 68, 0.75); }
+.sao-pip.p2.on { background: #f97316; box-shadow: 0 0 4px rgba(249, 115, 22, 0.75); }
+.sao-pip.p3.on { background: #eab308; box-shadow: 0 0 4px rgba(234, 179, 8, 0.75); }
+.sao-pip.p4.on { background: #22c55e; box-shadow: 0 0 4px rgba(34, 197, 94, 0.75); }
+
+#boss-hud .boss-stagger-wrap {
+  height: 10px !important;
+  border-radius: 3px !important;
+  margin-top: 1px !important;
+}
+
+#boss-hud #boss-stagger-text {
+  font-size: 8px !important;
+  line-height: 10px !important;
+}
+
+#boss-hud .mechanic-banner {
+  margin-top: 3px !important;
+  padding: 3px 6px !important;
+  font-size: 10px !important;
+  border-radius: 5px !important;
+}
+
+/* Individual Overhead Floating Enemy HP Bars (Dungeon Mobs & Mid-Boss) */
+.mob-hp-bar {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  will-change: transform;
+}
+
+.mob-hp-tag {
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #fde68a;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(251, 191, 36, 0.7);
+  border-radius: 4px;
+  padding: 0 4px;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000;
+}
+
+.mob-hp-track {
+  width: 42px;
+  height: 5px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(248, 250, 252, 0.4);
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.mob-hp-bar.midboss .mob-hp-track {
+  width: 64px;
+  height: 7px;
+  border-color: #fbbf24;
+}
+
+.mob-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #dc2626, #f87171);
+  transition: width 0.08s linear;
+}
+
+.mob-hp-bar.midboss .mob-hp-fill {
+  background: linear-gradient(90deg, #ea580c, #fbbf24);
+}
