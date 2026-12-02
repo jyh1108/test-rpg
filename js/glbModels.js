@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const TOGGLE_KEY = 'aincrad_use_glb_v17';
-const HERO_MODEL_KEY = 'aincrad_hero_model_v204';
 
 export const GLB_PATHS = {
   kirito: './assets/models/kirito.glb',
+  yuuki: './assets/models/yuuki.glb',
   warrior_sword_shield: './assets/models/warrior_sword_shield.glb',
   goblin_dual: './assets/models/goblin_dual.glb'
 };
@@ -37,30 +37,19 @@ function getBlobShadowTexture() {
   return sharedBlobShadowTex;
 }
 
-export function getHeroModelMode() {
-  try {
-    const val = localStorage.getItem(HERO_MODEL_KEY);
-    if (val === 'kirito' || val === 'warrior' || val === 'basic') return val;
-    const legacy = localStorage.getItem(TOGGLE_KEY);
-    if (legacy === '0') return 'basic';
-  } catch {}
-  return 'kirito';
-}
-
-export function setHeroModelMode(mode) {
-  const clean = mode === 'warrior' || mode === 'basic' ? mode : 'kirito';
-  try {
-    localStorage.setItem(HERO_MODEL_KEY, clean);
-    localStorage.setItem(TOGGLE_KEY, clean === 'basic' ? '0' : '1');
-  } catch {}
-}
-
 export function isGlbEnabled() {
-  return getHeroModelMode() !== 'basic';
+  try {
+    const val = localStorage.getItem(TOGGLE_KEY);
+    return val === null ? true : val === '1';
+  } catch {
+    return true;
+  }
 }
 
 export function setGlbEnabled(flag) {
-  setHeroModelMode(flag ? 'kirito' : 'basic');
+  try {
+    localStorage.setItem(TOGGLE_KEY, flag ? '1' : '0');
+  } catch {}
 }
 
 export function isGlbReady(key) {
@@ -261,7 +250,7 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
   }
 }
 
-function createKiritoController(cloned, asset, bones, uniqueMats, opts) {
+function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, opts) {
   const { weaponTypeId = 'sword_shield', glowColor = 0x38bdf8 } = opts;
 
   attachKiritoWeapons(bones, weaponTypeId, glowColor);
@@ -381,7 +370,7 @@ function createKiritoController(cloned, asset, bones, uniqueMats, opts) {
   let wasDowned = false;
 
   return {
-    key: 'kirito',
+    key: heroKey,
     mixer,
     bones,
     cloned,
@@ -564,7 +553,7 @@ export function createAnimatedGlbModel(key, opts = {}) {
         let instMat = matMap.get(origMat);
         if (!instMat) {
           instMat = origMat.clone();
-          if (key === 'kirito') {
+          if (key === 'kirito' || key === 'yuuki') {
             instMat.roughness = Math.max(0.58, Math.min(0.88, instMat.roughness ?? 0.72));
             instMat.metalness = 0.04;
           } else {
@@ -626,13 +615,13 @@ export function createAnimatedGlbModel(key, opts = {}) {
     wrapper.add(allyRing);
   }
 
-  // Dedicated Kirito Native Animation & Weapon-Attachment Controller
-  if (key === 'kirito') {
-    const kCtrl = createKiritoController(cloned, asset, bones, uniqueMats, opts);
+  // Dedicated Anime Hero (Kirito / Yuuki) Native Animation & Weapon-Attachment Controller
+  if (key === 'kirito' || key === 'yuuki') {
+    const heroCtrl = createAnimeHeroController(key, cloned, asset, bones, uniqueMats, opts);
     wrapper.userData = {
       isGlb: true,
-      glbKey: 'kirito',
-      animCtrl: kCtrl,
+      glbKey: key,
+      animCtrl: heroCtrl,
       weaponPivot: { rotation: { x: 0, y: 0, z: 0 } }
     };
     return wrapper;

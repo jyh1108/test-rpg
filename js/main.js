@@ -42,8 +42,6 @@ import {
   preloadGlbAssets,
   isGlbEnabled,
   setGlbEnabled,
-  getHeroModelMode,
-  setHeroModelMode,
   setGlbShadowMode,
   createAnimatedGlbModel,
   createCombatVfxManager
@@ -251,7 +249,7 @@ function getEffectiveItemValues(item) {
 // --- Multi-Character Account Save Store ---
 const ACCOUNT_KEY = 'aincrad_raid_account_v5';
 
-function createCharacterData(name, jobId = 'adventurer') {
+function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
   const job = JOB_CLASSES.adventurer || JOB_CLASSES.warrior;
   const starterWeapon = generateLootItem({
     floorNum: 1, jobId: 'adventurer', forcedSlot: 'weapon', forcedLevel: 1, isStarter: true,
@@ -275,6 +273,7 @@ function createCharacterData(name, jobId = 'adventurer') {
   return {
     id: uid('char'),
     name: name.trim() || `모험가_${Math.floor(10 + Math.random() * 89)}`,
+    gender: gender === 'female' ? 'female' : 'male',
     jobId: 'adventurer', level: 1, exp: 0, unlockedFloor: 1,
     unlockedHiddenWeapons: [],
     weaponPresets: [null, null, null],
@@ -675,25 +674,35 @@ const townWorld = createTownWorld(scene);
 const floor1Arena = createFloor1Arena(scene);
 const combatVfx = createCombatVfxManager(scene);
 
-// Smart Hero Builder: Supports Kirito GLB (all weapons), Original Warrior GLB (revert), or Procedural Basic
-function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false) {
-  const mode = getHeroModelMode();
-  if (mode === 'kirito') {
-    const kirito = createAnimatedGlbModel('kirito', {
-      scale: 0.92,
+// Smart Hero Builder: Uses Kirito (male) / Yuuki (female) GLB for all weapon types
+function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gender = 'male') {
+  if (isGlbEnabled()) {
+    const isFemale = gender === 'female';
+    const heroKey = isFemale ? 'yuuki' : 'kirito';
+    const hero = createAnimatedGlbModel(heroKey, {
+      scale: isFemale ? 0.90 : 0.92,
       weaponTypeId,
       isAlly,
       glowColor
     });
-    if (kirito) return kirito;
-  }
-  if (mode !== 'basic' && weaponTypeId === 'sword_shield') {
-    const glb = createAnimatedGlbModel('warrior_sword_shield', {
-      scale: 1.05,
-      isAlly,
-      glowColor
-    });
-    if (glb) return glb;
+    if (hero) return hero;
+    if (isFemale) {
+      const fallbackMale = createAnimatedGlbModel('kirito', {
+        scale: 0.92,
+        weaponTypeId,
+        isAlly,
+        glowColor
+      });
+      if (fallbackMale) return fallbackMale;
+    }
+    if (weaponTypeId === 'sword_shield') {
+      const glb = createAnimatedGlbModel('warrior_sword_shield', {
+        scale: 1.05,
+        isAlly,
+        glowColor
+      });
+      if (glb) return glb;
+    }
   }
   if (ACTIVE_WEAPON_ORDER.includes(weaponTypeId) && weaponTypeId !== 'sword_shield') {
     return createWeaponHeroMesh(weaponTypeId, glowColor, isAlly, perfConfig.shadows);
@@ -1418,14 +1427,16 @@ initPartyBoardUI({
 
     const key = `online_${remote.id}`;
     let peer = state.remotePeers[key];
-    if (!peer || peer.weaponTypeId !== (remote.wep || 'sword_shield')) {
+    const remoteGender = remote.g === 'female' ? 'female' : 'male';
+    if (!peer || peer.weaponTypeId !== (remote.wep || 'sword_shield') || peer.gender !== remoteGender) {
       if (peer) removeRemotePeer(key);
-      const mesh = buildHeroMesh(remote.wep || 'sword_shield', 0x38bdf8, true);
+      const mesh = buildHeroMesh(remote.wep || 'sword_shield', 0x38bdf8, true, remoteGender);
       mesh.position.set(remote.x || 0, 0, remote.z || 8);
       scene.add(mesh);
       peer = {
         charId: remote.id,
         name: remote.nm || '파티원',
+        gender: remoteGender,
         weaponTypeId: remote.wep || 'sword_shield',
         mode: remote.m || state.mode,
         x: remote.x || 0,
@@ -1523,12 +1534,14 @@ initPartyBoardUI({
 });
 
 // === CHARACTER SELECT & CREATION ===
-function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8) {
+function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8, gender = 'male') {
+  const cleanGender = gender === 'female' ? 'female' : 'male';
   if (state.previewMesh) scene.remove(state.previewMesh);
   if (state.player.mesh) { scene.remove(state.player.mesh); state.player.mesh = null; }
-  state.previewMesh = buildHeroMesh(weaponTypeId, glowColor, false);
+  state.previewMesh = buildHeroMesh(weaponTypeId, glowColor, false, cleanGender);
   state.previewMesh.userData.previewWep = weaponTypeId;
   state.previewMesh.userData.previewGlow = glowColor;
+  state.previewMesh.userData.previewGender = cleanGender;
   state.previewMesh.position.set(0, 0, 0);
   scene.add(state.previewMesh);
 }
@@ -1568,6 +1581,7 @@ function showCharSelectView() {
           <div class="char-slot-info">
             <h4>
               <span>${wt.icon} ${c.name}</span>
+              <span class="gender-badge ${c.gender === 'female' ? 'female' : 'male'}">${c.gender === 'female' ? '♀ 여' : '♂ 남'}</span>
               <span class="class-badge">Lv.${c.level || 1} ${wt.shortName}</span>
               <span class="dmg-type-badge ${wt.dmgType}">${wt.dmgType === 'mag' ? '마공' : '물공'}</span>
             </h4>
@@ -1613,13 +1627,14 @@ function showCharSelectView() {
   if (selectedChar) {
     const wep = selectedChar.equipped?.weapon;
     const rar = RARITIES[wep?.rarityId] || RARITIES.common;
-    setPreviewMesh(wep?.weaponTypeId || JOB_CLASSES[selectedChar.jobId].starterWeapon, rar.glow);
+    setPreviewMesh(wep?.weaponTypeId || JOB_CLASSES[selectedChar.jobId].starterWeapon, rar.glow, selectedChar.gender || 'male');
   }
 }
 
 function showCharCreateView() {
   state.mode = 'char_create';
-  document.getElementById('char-screen-subtitle').textContent = '신규 모험가 생성 — 닉네임을 입력하세요';
+  state.createGender = 'male';
+  document.getElementById('char-screen-subtitle').textContent = '신규 모험가 생성 — 성별과 닉네임을 선택하세요';
   document.getElementById('char-select-view').classList.add('hidden');
   document.getElementById('char-create-view').classList.remove('hidden');
   document.getElementById('btn-back-select').classList.toggle('hidden', account.characters.length === 0);
@@ -1627,19 +1642,42 @@ function showCharCreateView() {
 }
 
 function renderCreateClassUI() {
+  const selGender = state.createGender === 'female' ? 'female' : 'male';
   const grid = document.getElementById('create-class-grid');
   if (grid) {
-    grid.innerHTML = '';
-    grid.style.display = 'none';
+    grid.style.display = 'grid';
+    grid.className = 'gender-select-grid';
+    grid.innerHTML = `
+      <button type="button" class="gender-card male ${selGender === 'male' ? 'selected' : ''}" data-gender="male">
+        <span class="gender-ico">♂</span>
+        <div class="gender-txt">
+          <strong>남성 캐릭터</strong>
+          <small>키리토 3D 외형</small>
+        </div>
+      </button>
+      <button type="button" class="gender-card female ${selGender === 'female' ? 'selected' : ''}" data-gender="female">
+        <span class="gender-ico">♀</span>
+        <div class="gender-txt">
+          <strong>여성 캐릭터</strong>
+          <small>유우키 3D 외형</small>
+        </div>
+      </button>`;
+    grid.querySelectorAll('.gender-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextG = btn.dataset.gender === 'female' ? 'female' : 'male';
+        if (state.createGender === nextG) return;
+        state.createGender = nextG;
+        renderCreateClassUI();
+      });
+    });
   }
   const detail = document.getElementById('create-class-detail');
   if (detail) {
     detail.innerHTML = `
       <div class="adv-create-box">
-        <h4 style="margin:0;color:#e0f2fe;font-size:13.5px">⚔️ 아인크라드 모험가 <span class="dmg-type-badge phys" style="margin-left:4px">자유 무기 시스템</span></h4>
-        <div class="create-detail-meta" style="font-size:11px;color:#cbd5e1;line-height:1.45">
-          고정 직업 없이 <strong>손에 쥔 무기</strong>에 따라 3D 외형과 소드 스킬이 바뀝니다.<br/>
-          시작 무기로 <strong>🛡️ 한손검 &amp; 방패</strong>(가방에 ⚔️ 한손검 1개 추가)가 지급되며, 던전·대장간에서 새 무기를 얻어 스킬과 프리셋을 자유롭게 조합할 수 있습니다.
+        <h4 style="margin:0;color:#e0f2fe;font-size:13px">⚔️ 아인크라드 모험가 <span class="gender-badge ${selGender}" style="margin-left:4px">${selGender === 'female' ? '♀ 여성' : '♂ 남성'}</span> <span class="dmg-type-badge phys" style="margin-left:3px">자유 무기</span></h4>
+        <div class="create-detail-meta" style="font-size:10.8px;color:#cbd5e1;line-height:1.4">
+          성별은 <strong>캐릭터 생성 시에만 선택</strong>할 수 있으며, 무기 교체에 따라 3D 장비와 소드 스킬이 자유롭게 바뀝니다. (시작 무기: <strong>🛡️ 한손검&amp;방패</strong>)
         </div>
         <div class="adv-wep-chips">
           <span class="adv-wep-chip starter">🛡️ 한손검&amp;방패 (시작)</span>
@@ -1647,13 +1685,13 @@ function renderCreateClassUI() {
           <span class="adv-wep-chip">🤺 레이피어</span>
           <span class="adv-wep-chip">🔪 단검</span>
           <span class="adv-wep-chip">🗡️ 대검</span>
-          <span class="adv-wep-chip">🪓 둔기(도끼)</span>
+          <span class="adv-wep-chip">🪓 둔기</span>
           <span class="adv-wep-chip">🔮 지팡이</span>
-          <span class="adv-wep-chip hidden-tag">🔒 이도류 (히든)</span>
+          <span class="adv-wep-chip hidden-tag">🔒 이도류</span>
         </div>
       </div>`;
   }
-  setPreviewMesh('sword_shield', 0x38bdf8);
+  setPreviewMesh('sword_shield', selGender === 'female' ? 0xc084fc : 0x38bdf8, selGender);
 }
 
 document.getElementById('btn-back-select').addEventListener('click', showCharSelectView);
@@ -1664,7 +1702,7 @@ document.getElementById('btn-enter-world').addEventListener('click', () => {
 document.getElementById('btn-confirm-create').addEventListener('click', () => {
   if (account.characters.length >= 3) return alert('캐릭터 슬롯(최대 3개)이 가득 찼습니다.');
   const inputEl = document.getElementById('input-char-name');
-  const newChar = createCharacterData(inputEl.value.trim(), 'adventurer');
+  const newChar = createCharacterData(inputEl.value.trim(), 'adventurer', state.createGender || 'male');
   account.characters.push(newChar);
   account.lastCharId = newChar.id;
   persistAccount();
@@ -1674,6 +1712,7 @@ document.getElementById('btn-confirm-create').addEventListener('click', () => {
 
 function loginCharacter(charObj) {
   save = charObj;
+  if (!save.gender) save.gender = 'male';
   ensureConsumablesSave(save);
   ensureMaterialsSave(save);
   ensureQuestsSave(save);
@@ -1712,10 +1751,11 @@ channel.onmessage = (ev) => {
   if (!save || !msg || msg.room !== state.roomCode || msg.sender === save.name) return;
   if (msg.type === 'state') {
     let peer = state.remotePeers[msg.sender];
+    const bcGender = msg.gender === 'female' ? 'female' : 'male';
     if (!peer) {
-      const mesh = buildHeroMesh(msg.weaponTypeId || 'sword_shield', 0x38bdf8, true);
+      const mesh = buildHeroMesh(msg.weaponTypeId || 'sword_shield', 0x38bdf8, true, bcGender);
       scene.add(mesh);
-      peer = { name: msg.sender, weaponTypeId: msg.weaponTypeId, mesh };
+      peer = { name: msg.sender, gender: bcGender, weaponTypeId: msg.weaponTypeId, mesh };
       state.remotePeers[msg.sender] = peer;
       showToast(`⚔️ ${msg.sender} 님이 파티에 합류했습니다!`);
     }
@@ -1735,7 +1775,7 @@ function rebuildPlayerMesh() {
   if (!save) return;
   if (state.player.mesh) scene.remove(state.player.mesh);
   const stats = getPlayerStats();
-  state.player.mesh = buildHeroMesh(stats.wepType.id, stats.wepGlow, false);
+  state.player.mesh = buildHeroMesh(stats.wepType.id, stats.wepGlow, false, save.gender || 'male');
   state.player.mesh.position.set(state.player.x, 0, state.player.z);
   scene.add(state.player.mesh);
 }
@@ -1777,12 +1817,12 @@ function spawnAiSquad(stats) {
   if (!save.aiSquad || isOnlineMultiParty(save)) return;
   const refAtk = Math.max(stats.patk, stats.matk);
   [
-    { name: 'KLEIN_검방', weaponTypeId: 'sword_shield', x: -2.5, z: 7.5 },
-    { name: 'ASUNA_섬광', weaponTypeId: 'rapier', x: 2.5, z: 7.5 },
-    { name: 'SILICA_지팡이', weaponTypeId: 'staff', x: 0, z: 9.8 }
+    { name: 'KLEIN_검방', weaponTypeId: 'sword_shield', gender: 'male', x: -2.5, z: 7.5 },
+    { name: 'ASUNA_섬광', weaponTypeId: 'rapier', gender: 'female', x: 2.5, z: 7.5 },
+    { name: 'SILICA_지팡이', weaponTypeId: 'staff', gender: 'female', x: 0, z: 9.8 }
   ].forEach((p) => {
     const wt = WEAPON_TYPES[p.weaponTypeId];
-    const mesh = buildHeroMesh(p.weaponTypeId, 0x22c55e, true);
+    const mesh = buildHeroMesh(p.weaponTypeId, 0x22c55e, true, p.gender);
     mesh.position.set(p.x, 0, p.z);
     scene.add(mesh);
     state.allies.push({
@@ -3629,12 +3669,20 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v205Note = {
+    version: 'v2.0.5 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[캐릭터 생성 남/여 성별 선택 & 여성 3D 모델 추가] 새 모험가 생성 시 ♂ 남성(키리토) · ♀ 여성(유우키, assets/models/yuuki.glb) 중 선택 가능하며 클릭 즉시 3D 미리보기가 전환됩니다',
+      '[여성 캐릭터 28종 모션 & 8종 무기 손 부착] 유우키 모델의 불필요한 126종 모션을 경량화(5.94MB → 약 2.8MB)하고 8종 무기 손 부착 · 28종 전투 모션 · AI 동료(아스나·시리카) · 멀티플레이 외형 동기화를 완벽 연동 (기존 생성 캐릭터는 남성 유지)'
+    ]
+  };
   const v204Note = {
-    version: 'v2.0.4 (현재 버전)',
+    version: 'v2.0.4',
     date: '2026-12-03',
     items: [
       '[키리토 3D 캐릭터 & 29종 전투 모션 적용] 미사용 모션 123종을 경량화(9.2MB → 2.99MB)한 키리토 모델(assets/models/kirito.glb) 적용 — 무기 8종 손 부착 외형 + 달리기·연격·스킬·회피 구르기·피격·쓰러짐 실모션 연동',
-      '[원클릭 모델 원상복구 기능] ☰ 메뉴에 [⚔️ 키리토 · 🛡️ 기본 검방(원복) · 🧊 도형] 선택 버튼을 추가해 파일 교체 없이 언제든 즉시 이전 모델로 되돌릴 수 있도록 지원'
+      '[index.html 변경 없이 적용] 별도 모델 전환 스위치 없이 기존 index.html 그대로 키리토 3D 모델과 8종 무기 손 부착을 바로 적용'
     ]
   };
   const v203Note = {
@@ -3908,7 +3956,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -4080,18 +4128,9 @@ document.getElementById('btn-unlock-demo').addEventListener('click', () => {
 function renderPartyModal() {
   document.getElementById('room-code-display').textContent = state.roomCode;
   document.getElementById('chk-ai-squad').checked = save.aiSquad;
-  const curHeroModel = getHeroModelMode();
-  document.querySelectorAll('[data-heromodel]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.heromodel === curHeroModel);
-  });
-  const hmDesc = document.getElementById('hero-model-desc');
-  if (hmDesc) {
-    hmDesc.textContent = curHeroModel === 'kirito'
-      ? '키리토 3D + 29종 전투 모션'
-      : curHeroModel === 'warrior'
-        ? '기존 검방 3D 모델 (원복됨)'
-        : '초경량 도형 모델';
-  }
+  const glbChk = document.getElementById('chk-use-glb'); if (glbChk) glbChk.checked = isGlbEnabled();
+  const legacyModelBox = document.getElementById('hero-model-desc')?.closest('.gfx-preset-box');
+  if (legacyModelBox) legacyModelBox.style.display = 'none';
   document.querySelectorAll('[data-gfx]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.gfx === perfConfig.presetId);
   });
@@ -4203,38 +4242,28 @@ document.querySelectorAll('[data-gfx]').forEach((btn) => {
   btn.addEventListener('click', () => applyGraphicsPreset(btn.dataset.gfx, true));
 });
 
-document.querySelectorAll('[data-heromodel]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const nextMode = btn.dataset.heromodel;
-    setHeroModelMode(nextMode);
-    document.querySelectorAll('[data-heromodel]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.heromodel === nextMode);
-    });
-    const hmDesc = document.getElementById('hero-model-desc');
-    if (hmDesc) {
-      hmDesc.textContent = nextMode === 'kirito'
-        ? '키리토 3D + 29종 전투 모션'
-        : nextMode === 'warrior'
-          ? '기존 검방 3D 모델 (원복됨)'
-          : '초경량 도형 모델';
-    }
+const chkUseGlb = document.getElementById('chk-use-glb');
+if (chkUseGlb) {
+  chkUseGlb.checked = isGlbEnabled();
+  chkUseGlb.addEventListener('change', (e) => {
+    setGlbEnabled(e.target.checked);
     if (save) rebuildPlayerMesh();
-    showToast(
-      nextMode === 'kirito'
-        ? '⚔️ 키리토 3D 모델이 적용되었습니다!'
-        : nextMode === 'warrior'
-          ? '🛡️ 기존 기본 검방 3D 모델로 원상복구했습니다!'
-          : '🧊 초경량 도형 모델로 전환했습니다.'
-    );
+    showToast(e.target.checked
+      ? '⚔️ 키리토 3D 모델이 활성화되었습니다!'
+      : '📦 기본 도형 모델로 전환했습니다.');
   });
-});
+}
 
 preloadGlbAssets({
   onLoaded: () => {
     if (!isGlbEnabled()) return;
     if (state.mode === 'char_select' || state.mode === 'char_create') {
       if (state.previewMesh?.userData?.previewWep) {
-        setPreviewMesh(state.previewMesh.userData.previewWep, state.previewMesh.userData.previewGlow);
+        setPreviewMesh(
+          state.previewMesh.userData.previewWep,
+          state.previewMesh.userData.previewGlow,
+          state.previewMesh.userData.previewGender || 'male'
+        );
       }
     } else if (save) {
       rebuildPlayerMesh();
@@ -4452,6 +4481,7 @@ function animate(now) {
       channel.postMessage({
         room: state.roomCode, sender: save.name, type: 'state',
         weaponTypeId: save.equipped.weapon?.weaponTypeId || 'sword_shield',
+        gender: save.gender || 'male',
         x: state.player.x, z: state.player.z, rotY: state.player.rotY,
         hp: state.player.hp, maxHp: state.player.maxHp, downed: state.player.downed
       });

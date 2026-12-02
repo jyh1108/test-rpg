@@ -490,6 +490,7 @@ export function syncOnlinePartyFrame(save, player, mode, vx = 0, vz = 0, force =
   netSync.sendMyState({
     id: save.id,
     nm: save.name,
+    g: save.gender === 'female' ? 'female' : 'male',
     wep: save.equipped?.weapon?.weaponTypeId || 'sword_shield',
     m: mode,
     seq: myCombatLaunchSeq,
