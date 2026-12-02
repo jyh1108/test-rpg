@@ -1,4 +1,5 @@
 import { FLOORS, DUNGEONS, JOB_CLASSES } from './data.js';
+import { createPartyNetSync } from './netSync.js';
 import {
   getCloudStatus,
   listPartyRooms,
@@ -16,9 +17,10 @@ const PARTY_QUICK_CHATS = ['안녕하세요!', '준비 완료!', '잠시만요~'
 let ctx = null;
 let unsubParty = null;
 let lastHandledLaunchSeq = 0;
-let myCombatDmgTotal = 0;
+const netSync = createPartyNetSync();
 let myCombatLaunchSeq = 0;
-let liveSyncAccum = 0;
+let myActionSeq = 0;
+let myLastAction = { type: null, variant: 0 };
 
 const ui = {
   tab: 'browse',       // 'browse' | 'create'
@@ -70,11 +72,49 @@ export function getPartyRoleInfo(save) {
     inParty: true,
     isHost,
     isMemberOnly: !isHost,
+    isMulti: members.length >= 2,
     party: room,
     hostName: hostObj?.name || '파티장',
     memberCount: members.length,
     maxMembers: room.maxMembers || 4
   };
+}
+
+export function isOnlineMultiParty(save) {
+  const r = getPartyRoleInfo(save);
+  return r.inParty && r.isMulti;
+}
+
+export function isOnlineHost(save) {
+  const r = getPartyRoleInfo(save);
+  return r.inParty && r.isMulti && r.isHost;
+}
+
+export function isOnlineClient(save) {
+  const r = getPartyRoleInfo(save);
+  return r.inParty && r.isMulti && r.isMemberOnly;
+}
+
+export function getNetSyncStatus() {
+  return netSync.getStatus();
+}
+
+export function getMyPartySpawnSlot(save) {
+  const room = ui.currentParty;
+  if (!save || !room || !room.members) return { x: 0, z: 8 };
+  const sortedIds = Object.keys(room.members).sort((a, b) => {
+    if (a === room.hostCharId) return -1;
+    if (b === room.hostCharId) return 1;
+    return (room.members[a]?.joinedAt || 0) - (room.members[b]?.joinedAt || 0);
+  });
+  const idx = Math.max(0, sortedIds.indexOf(save.id));
+  const slots = [
+    { x: -1.8, z: 7.8 },
+    { x:  1.8, z: 7.8 },
+    { x: -0.9, z: 9.4 },
+    { x:  0.9, z: 9.4 }
+  ];
+  return slots[idx % slots.length];
 }
 
 let towerLaunchBusy = false;
@@ -120,6 +160,7 @@ export async function launchPartyFromTowerGate({ floor, contentType, dungeonId }
       status: 'in_combat',
       launchSeq: nextSeq,
       live: {},
+      world: { seq: nextSeq, wave: 1, mobs: [], boss: null, lastTg: null, outcome: null },
       chat: nextChat
     });
     return true;
@@ -208,14 +249,15 @@ function detachPartyListener() {
     try { unsubParty(); } catch {}
     unsubParty = null;
   }
+  netSync.stopSession();
 }
 
 export function detachOnlinePartyOnLogout() {
   detachPartyListener();
   ui.currentParty = null;
   lastHandledLaunchSeq = 0;
-  myCombatDmgTotal = 0;
   myCombatLaunchSeq = 0;
+  myActionSeq = 0;
 }
 
 async function clearOtherPendingPartyRequests(save, exceptPartyId = null) {
@@ -265,18 +307,39 @@ function attachPartyListener(partyId) {
         lastHandledLaunchSeq = room.launchSeq || 0;
       }
 
-      // 1) Detect Host Party Launch!
+      // 1) Sync WebRTC P2P & Firestore Fallback Transport
+      netSync.syncRoom(room, save.id, {
+        writeRoomPatch: (pid, patch) => updatePartyRoom(pid, patch),
+        onPeerState: (st) => {
+          if (ctx.onPeerState) ctx.onPeerState(st, room);
+        },
+        onWorldSnapshot: (ws) => {
+          if (ctx.onWorldSnapshot) ctx.onWorldSnapshot(ws, myCombatLaunchSeq);
+        },
+        onHitEvent: (hit) => {
+          if (ctx.onRemoteHitEvent) ctx.onRemoteHitEvent(hit);
+        },
+        onTelegraphEvent: (tg) => {
+          if (ctx.onRemoteTelegraph) ctx.onRemoteTelegraph(tg);
+        },
+        onOutcomeEvent: (out) => {
+          if (ctx.onRemoteOutcome) ctx.onRemoteOutcome(out, myCombatLaunchSeq);
+        },
+        onTransportChange: () => {
+          if (!document.getElementById('modal-partyboard')?.classList.contains('hidden')) {
+            renderPartyBoard();
+          }
+          ctx.updateHud();
+        }
+      });
+
+      // 2) Detect Host Party Launch!
       const seq = room.launchSeq || 0;
       if (room.status === 'in_combat' && seq > lastHandledLaunchSeq) {
         lastHandledLaunchSeq = seq;
-        myCombatDmgTotal = 0;
         myCombatLaunchSeq = seq;
+        netSync.resetCombatCounters();
         ctx.onLaunchPartyCombat(room);
-      }
-
-      // 2) Push remote live peer state to combat scene when fighting together
-      if (ctx.getMode() === 'combat' && room.live) {
-        ctx.onReceivePartyLiveState(room, myCombatLaunchSeq);
       }
 
       // 3) Re-render party modal & tower modal if open
@@ -408,38 +471,58 @@ export async function openPartyBoardModal(opts = {}) {
   renderPartyBoard();
 }
 
-// === LIVE COMBAT SYNC HOOKS (CALLED FROM main.js) ===
-export function reportOnlinePartyDamage(dmg) {
-  if (!ui.currentParty || dmg <= 0) return;
-  myCombatDmgTotal += Math.round(dmg);
+// === V18 HIGH-SPEED HYBRID REALTIME SYNC HOOKS (CALLED FROM main.js) ===
+export function reportOnlinePartyDamage() {
+  // Handled authoritatively via sendOnlineHitEvent
 }
 
-export function syncOnlinePartyCombatTick(dt, save, player) {
+export function broadcastOnlineAction(type, variant = 0) {
+  if (!ui.currentParty) return;
+  myActionSeq++;
+  myLastAction = { type, variant };
+}
+
+export function syncOnlinePartyFrame(save, player, mode, vx = 0, vz = 0, force = false) {
   const room = ui.currentParty;
   if (!room || !save || !player) return;
-  const memCount = Object.keys(room.members || {}).length;
-  if (memCount < 2) return; // Solo party needs zero Firestore combat writes!
+  if (Object.keys(room.members || {}).length < 2) return;
 
-  liveSyncAccum += dt;
-  if (liveSyncAccum < 0.55) return;
-  liveSyncAccum = 0;
+  netSync.sendMyState({
+    id: save.id,
+    nm: save.name,
+    wep: save.equipped?.weapon?.weaponTypeId || 'sword_shield',
+    m: mode,
+    seq: myCombatLaunchSeq,
+    x: Number(player.x.toFixed(2)),
+    z: Number(player.z.toFixed(2)),
+    vx: Number(vx.toFixed(2)),
+    vz: Number(vz.toFixed(2)),
+    r: Number(player.rotY.toFixed(2)),
+    hp: Math.round(player.hp),
+    mhp: Math.round(player.maxHp),
+    dn: Boolean(player.downed),
+    aSeq: myActionSeq,
+    aT: myLastAction.type,
+    aV: myLastAction.variant
+  }, force);
+}
 
-  updatePartyRoom(room.id, {
-    [`live.${save.id}`]: {
-      charId: save.id,
-      name: save.name,
-      weaponTypeId: save.equipped?.weapon?.weaponTypeId || 'sword_shield',
-      x: Number(player.x.toFixed(2)),
-      z: Number(player.z.toFixed(2)),
-      rotY: Number(player.rotY.toFixed(2)),
-      hp: Math.round(player.hp),
-      maxHp: Math.round(player.maxHp),
-      downed: Boolean(player.downed),
-      dmgTotal: myCombatDmgTotal,
-      launchSeq: myCombatLaunchSeq,
-      ts: Date.now()
-    }
-  }).catch(() => {});
+export function broadcastOnlineWorld(worldPayload, force = false) {
+  const room = ui.currentParty;
+  if (!room) return;
+  netSync.sendWorldSnapshot({ ...worldPayload, seq: myCombatLaunchSeq }, force);
+}
+
+export function sendOnlineHitEvent(hitPayload) {
+  netSync.sendHitEvent({ ...hitPayload, launchSeq: myCombatLaunchSeq });
+}
+
+export function broadcastOnlineTelegraph(tgPayload) {
+  netSync.sendTelegraphEvent({ ...tgPayload, launchSeq: myCombatLaunchSeq });
+}
+
+export function broadcastOnlineOutcome(type) {
+  netSync.sendOutcomeEvent({ type, launchSeq: myCombatLaunchSeq });
 }
 
 export function onReturnTownPartyReset(save) {
@@ -804,7 +887,15 @@ function renderPartyLobbyView(root, save, room) {
 
   root.innerHTML = `
     <div class="pt-head">
-      <div class="pt-title">👥 파티 대기실 (${members.length}/${maxM})</div>
+      <div class="pt-title">
+        <span>👥 파티 대기실 (${members.length}/${maxM})</span>
+        ${members.length >= 2 ? (() => {
+          const ns = netSync.getStatus();
+          return ns.mode === 'p2p'
+            ? '<span class="sync-mode-pill p2p">⚡ P2P 직결</span>'
+            : '<span class="sync-mode-pill cloud">☁️ 고속 동기화</span>';
+        })() : ''}
+      </div>
       <button class="inv-close-red" id="pt-close-btn">✕</button>
     </div>
 
@@ -1155,7 +1246,8 @@ function bindLobbyEvents(save, room) {
         await updatePartyRoom(room.id, {
           status: 'in_combat',
           launchSeq: nextSeq,
-          live: {}
+          live: {},
+          world: { seq: nextSeq, wave: 1, mobs: [], boss: null, lastTg: null, outcome: null }
         });
       } catch (err) {
         ctx.showToast(formatPartyError(err));
