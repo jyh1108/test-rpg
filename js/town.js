@@ -1075,6 +1075,91 @@ export function createTownWorld(scene) {
   });
 
   // =========================================================================
+  // 2.5 PARTY RECRUITMENT BOARD RIGHT NEXT TO 100F TOWER GATE (5.4, -12.8)
+  // =========================================================================
+  const partyBoardGroup = new THREE.Group();
+  partyBoardGroup.position.set(5.4, 0, -12.8);
+  partyBoardGroup.rotation.y = -0.22;
+  group.add(partyBoardGroup);
+
+  // Stone platform + Ornate SAO Holo Party Notice Board
+  const pbBase = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.24, 1.9), ivoryStoneMat);
+  pbBase.position.y = 0.12;
+  partyBoardGroup.add(pbBase);
+
+  [-1.55, 1.55].forEach((px) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.3, 0.24), darkIronMat);
+    post.position.set(px, 1.65, 0);
+    partyBoardGroup.add(post);
+  });
+
+  const pbFrame = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.25, 0.24), darkIronMat);
+  pbFrame.position.y = 2.05;
+  partyBoardGroup.add(pbFrame);
+
+  const pbScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.15, 1.85),
+    new THREE.MeshBasicMaterial({ color: 0x0c4a6e })
+  );
+  pbScreen.position.set(0, 2.05, 0.14);
+  partyBoardGroup.add(pbScreen);
+
+  // Glowing SAO Party Recruitment Cards on the Holo Board
+  [
+    [-0.95, 2.42, 0x38bdf8], [0.0, 2.42, 0x34d399], [0.95, 2.42, 0xfbbf24],
+    [-0.95, 1.68, 0x818cf8], [0.0, 1.68, 0xfb7185], [0.95, 1.68, 0x38bdf8]
+  ].forEach(([cx, cy, cHex]) => {
+    const card = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.76, 0.56),
+      new THREE.MeshBasicMaterial({ color: cHex })
+    );
+    card.position.set(cx, cy, 0.16);
+    partyBoardGroup.add(card);
+  });
+
+  const pbCanopy = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.26, 1.45), roofBlueSlateMat);
+  pbCanopy.position.set(0, 3.38, 0.15);
+  pbCanopy.rotation.x = 0.2;
+  partyBoardGroup.add(pbCanopy);
+
+  const pbCrest = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.32, 0),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+  );
+  pbCrest.position.set(0, 3.92, 0.15);
+  partyBoardGroup.add(pbCrest);
+
+  enableShadow(partyBoardGroup, true, true);
+
+  const partyNpc = createNpcMesh({ tunicColor: 0x0284c7, apronColor: 0xe0f2fe, hairColor: 0x0f172a, capeColor: 0x0369a1 });
+  partyNpc.position.set(-1.35, 0.24, 1.15);
+  partyNpc.rotation.y = 0.28;
+  partyBoardGroup.add(partyNpc);
+  npcs.push(partyNpc);
+
+  const pbLight = new THREE.PointLight(0x38bdf8, 1.9, 9);
+  pbLight.position.set(5.4, 2.6, -11.4);
+  group.add(pbLight);
+
+  colliders.push({ x: 5.4, z: -12.8, hw: 2.05, hd: 1.25 });
+  const partyBoardRing = createInteractRing(4.85, -10.35, 1.45, 0x0ea5e9);
+  group.add(partyBoardRing);
+  stations.push({
+    id: 'partyboard',
+    label: '파티 모집 게시판',
+    icon: '👥',
+    actionText: '멀티 파티 모집 · 참가',
+    theme: 'partyboard',
+    x: 4.85,
+    z: -10.35,
+    labelX: 5.4,
+    labelY: 4.1,
+    labelZ: -12.4,
+    radius: 2.45,
+    ring: partyBoardRing
+  });
+
+  // =========================================================================
   // 3. WEST: LISBETH-STYLE BLACKSMITH FORGE (-11.0, -0.8)
   // =========================================================================
   const forgeGroup = new THREE.Group();
@@ -1699,7 +1784,7 @@ export function createTownWorld(scene) {
   [
     [-5.4, 4.6], [5.4, 4.6],
     [-4.8, -4.6], [4.8, -4.6],
-    [-4.6, -10.8], [4.6, -10.8]
+    [-4.6, -10.8], [3.05, -12.2]
   ].forEach(([lx, lz]) => group.add(createLampPost(lx, lz)));
 
   [
@@ -1804,9 +1889,13 @@ export function createTownWorld(scene) {
     hearthFlame.scale.setScalar(0.9 + Math.sin(elapsed * 16) * 0.14);
     forgeLight.intensity = 2.7 + Math.sin(elapsed * 14) * 0.45 + Math.cos(elapsed * 23) * 0.25;
 
-    // Stationary NPC subtle breathing
+    // Party Board crest spin
+    pbCrest.rotation.y += dt * 1.4;
+    pbCrest.position.y = 3.92 + Math.sin(elapsed * 2.5) * 0.1;
+
+    // Stationary NPC subtle breathing (idx 0 = partyNpc(0.24), 3 = guildNpc(0.32), 5/6 = inv/skillNpc(0.24))
     npcs.forEach((npc, idx) => {
-      const baseY = idx === 2 ? 0.32 : (idx === 4 || idx === 5 ? 0.24 : 0);
+      const baseY = idx === 3 ? 0.32 : (idx === 0 || idx === 5 || idx === 6 ? 0.24 : 0);
       npc.position.y = baseY + Math.sin(elapsed * 2.2 + idx * 1.1) * 0.03;
     });
 

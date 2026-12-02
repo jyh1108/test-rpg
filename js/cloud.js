@@ -17,6 +17,7 @@ import {
   query,
   orderBy,
   limit,
+  onSnapshot,
   serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
@@ -203,4 +204,59 @@ export async function deleteGuildDoc(guildId) {
   if (!cloudState.uid || !guildId) return false;
   await deleteDoc(doc(db, 'guilds', guildId));
   return true;
+}
+
+// === V16 PARTY RECRUITMENT & REALTIME CO-OP FIRESTORE APIS ===
+export async function listPartyRooms(maxCount = 30) {
+  const q = query(collection(db, 'parties'), orderBy('updatedAt', 'desc'), limit(maxCount));
+  const snap = await getDocs(q);
+  const list = [];
+  snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+  return list;
+}
+
+export async function fetchPartyRoom(partyId) {
+  if (!partyId) return null;
+  const snap = await getDoc(doc(db, 'parties', partyId));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...snap.data() };
+}
+
+export async function createPartyRoom(partyId, partyData) {
+  if (!cloudState.uid || !partyId || !partyData) return false;
+  await setDoc(doc(db, 'parties', partyId), {
+    ...partyData,
+    createdAt: partyData.createdAt || Date.now(),
+    updatedAt: Date.now()
+  });
+  return true;
+}
+
+export async function updatePartyRoom(partyId, patchData) {
+  if (!cloudState.uid || !partyId || !patchData) return false;
+  await updateDoc(doc(db, 'parties', partyId), {
+    ...patchData,
+    updatedAt: Date.now()
+  });
+  return true;
+}
+
+export async function deletePartyRoom(partyId) {
+  if (!cloudState.uid || !partyId) return false;
+  await deleteDoc(doc(db, 'parties', partyId));
+  return true;
+}
+
+export function subscribePartyRoom(partyId, onData, onError) {
+  if (!partyId) return () => {};
+  return onSnapshot(
+    doc(db, 'parties', partyId),
+    (snap) => {
+      if (!snap.exists()) onData(null);
+      else onData({ id: snap.id, ...snap.data() });
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
 }

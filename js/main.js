@@ -67,6 +67,18 @@ import {
 } from './guild.js';
 import { createTownWorld } from './town.js';
 import {
+  initPartyBoardUI,
+  openPartyBoardModal,
+  ensurePartySave,
+  syncMyOnlineParty,
+  detachOnlinePartyOnLogout,
+  getActiveOnlineParty,
+  hasPartyBoardAlert,
+  reportOnlinePartyDamage,
+  syncOnlinePartyCombatTick,
+  onReturnTownPartyReset
+} from './party.js';
+import {
   CONSUMABLE_ITEMS,
   STAT_KR_LABELS,
   createStarterConsumables,
@@ -264,6 +276,8 @@ function createCharacterData(name, jobId) {
     guildName: '',
     guildLevel: 0,
     guildCoins: 0,
+    partyId: null,
+    pendingPartyIds: [],
     weaponSkillLoadout: {}
   };
 }
@@ -313,6 +327,7 @@ function hydrateCharacter(c) {
   ensurePetsSave(c);
   ensurePresetsSave(c);
   ensureGuildSave(c);
+  ensurePartySave(c);
   Object.values(c.equipped || {}).forEach(ensureItemLevel);
   (c.bag || []).forEach(ensureItemLevel);
   (c.storage || []).forEach(ensureItemLevel);
@@ -640,6 +655,7 @@ function updateTownProximityAndLabels(modalOpen) {
   const hasGuildAlert = !document.getElementById('guild-alert-badge')?.classList.contains('hidden');
   const hasShopAlert = !document.getElementById('shop-fresh-badge')?.classList.contains('hidden');
   const hasSkillAlert = Boolean(save && ((save.statPoints || 0) > 0 || (save.skillPoints || 0) > 0));
+  const hasPartyAlert = hasPartyBoardAlert(save);
 
   townWorld.stations.forEach((st) => {
     const tag = townLabelElements.get(st.id);
@@ -674,7 +690,8 @@ function updateTownProximityAndLabels(modalOpen) {
         (st.id === 'quest' && hasQuestAlert) ||
         (st.id === 'guild' && hasGuildAlert) ||
         (st.id === 'shop' && hasShopAlert) ||
-        (st.id === 'skills' && hasSkillAlert);
+        (st.id === 'skills' && hasSkillAlert) ||
+        (st.id === 'partyboard' && hasPartyAlert);
       dot.classList.toggle('hidden', !showDot);
     }
   });
@@ -863,6 +880,74 @@ initGuildUI({
   closeAllModals
 });
 
+initPartyBoardUI({
+  getSave: () => save,
+  getMode: () => state.mode,
+  persistSave,
+  updateHud,
+  showToast,
+  closeAllModals,
+  onLaunchPartyCombat: (room) => {
+    if (!room || !save) return;
+    closeAllModals();
+    showToast(`⚔️ [${room.title}] 파티 출격!`);
+    if (room.contentType === 'boss') {
+      startFloorCombat(Number(room.floor) || 1);
+    } else {
+      startDungeonCombat(room.dungeonId || `${room.floor || 1}-1`);
+    }
+  },
+  onReceivePartyLiveState: (room, activeSeq) => {
+    if (!room || !room.live || !save || state.mode !== 'combat') return;
+    Object.values(room.live).forEach((remote) => {
+      if (!remote || remote.charId === save.id) return;
+      if (activeSeq && remote.launchSeq && remote.launchSeq !== activeSeq) return;
+
+      const key = `online_${remote.charId}`;
+      let peer = state.remotePeers[key];
+      if (!peer) {
+        const mesh = createHeroMesh(remote.weaponTypeId || 'sword_shield', 0x38bdf8, true);
+        mesh.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = false; } });
+        mesh.position.set(remote.x || 0, 0, remote.z || 8);
+        scene.add(mesh);
+        peer = {
+          name: remote.name,
+          weaponTypeId: remote.weaponTypeId,
+          x: remote.x || 0,
+          z: remote.z || 8,
+          tx: remote.x || 0,
+          tz: remote.z || 8,
+          rotY: remote.rotY || Math.PI,
+          hp: remote.hp || 1000,
+          maxHp: remote.maxHp || 1000,
+          downed: Boolean(remote.downed),
+          lastSyncedDmg: 0,
+          mesh
+        };
+        state.remotePeers[key] = peer;
+      }
+
+      peer.tx = remote.x;
+      peer.tz = remote.z;
+      peer.rotY = remote.rotY;
+      peer.hp = remote.hp;
+      peer.maxHp = remote.maxHp;
+      peer.downed = Boolean(remote.downed);
+
+      // Apply teammate's shared boss damage delta
+      const incomingTotal = Number(remote.dmgTotal || 0);
+      if (incomingTotal > peer.lastSyncedDmg) {
+        const delta = incomingTotal - peer.lastSyncedDmg;
+        peer.lastSyncedDmg = incomingTotal;
+        if (state.boss && state.boss.hp > 0) {
+          applyBossDamage(delta, false, true);
+          spawnFloatingText(`👥 ${delta}`, state.boss.x + (Math.random() - 0.5) * 1.4, state.boss.z, '#38bdf8');
+        }
+      }
+    });
+  }
+});
+
 // === CHARACTER SELECT & CREATION ===
 function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8) {
   if (state.previewMesh) scene.remove(state.previewMesh);
@@ -873,6 +958,7 @@ function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8) {
 }
 
 function openCharacterScreen(forceCreate = false) {
+  detachOnlinePartyOnLogout();
   clearCombatEntities();
   closeAllModals();
   resetMovementInput();
@@ -1020,6 +1106,7 @@ function loginCharacter(charObj) {
   ensurePetsSave(save);
   ensurePresetsSave(save);
   ensureGuildSave(save);
+  ensurePartySave(save);
   syncDailyShop(save, generateLootItem, true);
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
@@ -1030,6 +1117,7 @@ function loginCharacter(charObj) {
   document.getElementById('ui-layer').classList.remove('hidden');
   enterTown();
   syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
+  syncMyOnlineParty(save).then(() => updateHud());
   showToast(`⚔️ [Lv.${save.level} ${JOB_CLASSES[save.jobId].name}] ${save.name} 접속!`);
 }
 
@@ -1089,6 +1177,8 @@ function syncPlayerMaxHp() {
 
 function clearCombatEntities() {
   state.allies.forEach((a) => scene.remove(a.mesh)); state.allies = [];
+  Object.values(state.remotePeers).forEach((p) => { if (p && p.mesh) scene.remove(p.mesh); });
+  state.remotePeers = {};
   if (state.boss) { scene.remove(state.boss.mesh); state.boss = null; }
   state.mobs.forEach((m) => scene.remove(m.mesh)); state.mobs = [];
   state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
@@ -1153,6 +1243,7 @@ function enterTown() {
   rebuildPlayerMesh();
 
   setTownEnvironment(true);
+  onReturnTownPartyReset(save);
   document.getElementById('boss-hud').classList.add('hidden');
   if (syncDailyShop(save, generateLootItem, true)) persistSave();
   document.getElementById('hud-floor-tag').textContent = `TOWN // ${save.unlockedFloor}F`;
@@ -1673,6 +1764,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   if (!state.boss || state.boss.hp <= 0) return;
   state.boss.hp = Math.max(0, state.boss.hp - dmg);
   if (!fromRemote) {
+    reportOnlinePartyDamage(dmg);
     let prefix = isCrit ? 'CRIT ' : '';
     let color = isCrit ? '#fbbf24' : dmgType === 'mag' ? '#c084fc' : '#ffffff';
     if (elemInfo) {
@@ -2510,10 +2602,12 @@ function updateHud() {
   const hasQuestAlert = !document.getElementById('quest-dock-badge')?.classList.contains('hidden');
   const hasGuildAlert = !document.getElementById('guild-alert-badge')?.classList.contains('hidden');
   const hasShopAlert = !document.getElementById('shop-fresh-badge')?.classList.contains('hidden');
+  const hasPartyAlert = hasPartyBoardAlert(save);
   document.getElementById('qd-badge-quest')?.classList.toggle('hidden', !hasQuestAlert);
   document.getElementById('qd-badge-guild')?.classList.toggle('hidden', !hasGuildAlert);
   document.getElementById('qd-badge-shop')?.classList.toggle('hidden', !hasShopAlert);
-  document.getElementById('quick-drawer-alert')?.classList.toggle('hidden', !(hasQuestAlert || hasGuildAlert || hasShopAlert));
+  document.getElementById('qd-badge-party')?.classList.toggle('hidden', !hasPartyAlert);
+  document.getElementById('quick-drawer-alert')?.classList.toggle('hidden', !(hasQuestAlert || hasGuildAlert || hasShopAlert || hasPartyAlert));
 
   updateCdOverlay('cd-dodge', state.player.dodgeCd);
   updateCdOverlay('cd-skill1', state.player.sk1Cd);
@@ -2578,6 +2672,8 @@ function openTownMenuAction(actionId) {
     openGuildModal();
   } else if (actionId === 'quest') {
     openQuestModal();
+  } else if (actionId === 'partyboard') {
+    openPartyBoardModal();
   }
 }
 
@@ -2611,8 +2707,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v160Note = {
+    version: 'v1.6.0 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[파티 모집 게시판 오픈] 100층 거대 탑 [층 공략 게이트] 바로 옆에 3D [👥 파티 모집 게시판] 설치 및 층 공략 창·우측 상단 퀵메뉴에 바로가기 추가',
+      '[실시간 멀티 파티 모집 & 가입] 층별(1~5층)·던전/보스 선택, 모집 인원(2~4인), 최소 전투력, [⚡ 자동가입 / ✋ 승인가입] 설정 및 파티장 승인/거절·추방 지원',
+      '[파티 대기실 & 동시 출격 · 실시간 보스 딜 공유] 파티 채팅, 준비 완료, 파티장 [⚔️ 파티 출격] 시 전원 자동 입장 및 Firebase 실시간 위치·보스 피해량 동기화 구현'
+    ]
+  };
   const v156Note = {
-    version: 'v1.5.6 (현재 버전)',
+    version: 'v1.5.6',
     date: '2026-12-02',
     items: [
       '[중앙 푸른 크리스탈 분수 복원] 시작의 마을 전이 광장 한가운데에 물결·회전 크리스탈·4기둥 분수를 복원해 100층 거대 탑과 함께 상징적 랜드마크 구성',
@@ -2778,7 +2883,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -2825,6 +2930,16 @@ function renderPatchModal() {
 // --- TOWER MODAL ---
 function renderTowerModal() {
   const list = document.getElementById('floor-list');
+  const ptStatusEl = document.getElementById('tower-party-status-text');
+  const activePt = getActiveOnlineParty();
+  if (ptStatusEl) {
+    if (activePt) {
+      const mCnt = Object.keys(activePt.members || {}).length;
+      ptStatusEl.textContent = `참가중: [${activePt.title}] (${mCnt}/${activePt.maxMembers || 4}명)`;
+    } else {
+      ptStatusEl.textContent = '다른 유저와 함께 던전·보스를 공략해 보세요!';
+    }
+  }
   const clearedDg = Array.isArray(save.clearedDungeons) ? save.clearedDungeons : [];
 
   list.innerHTML = FLOORS.map((f) => {
@@ -2876,6 +2991,14 @@ function renderTowerModal() {
   });
   list.querySelectorAll('button[data-floor]').forEach((btn) => {
     btn.addEventListener('click', () => startFloorCombat(Number(btn.dataset.floor)));
+  });
+}
+
+const btnTowerParty = document.getElementById('btn-tower-open-party');
+if (btnTowerParty) {
+  btnTowerParty.addEventListener('click', () => {
+    closeAllModals();
+    openPartyBoardModal();
   });
 }
 
@@ -3100,6 +3223,19 @@ function animate(now) {
     else updateBoss(dt);
     updateAllies(dt);
 
+    // Smoothly interpolate online party teammates & push our own combat heartbeat
+    Object.values(state.remotePeers).forEach((peer) => {
+      if (!peer || !peer.mesh) return;
+      if (typeof peer.tx === 'number' && typeof peer.tz === 'number') {
+        peer.x += (peer.tx - peer.x) * Math.min(1, dt * 8);
+        peer.z += (peer.tz - peer.z) * Math.min(1, dt * 8);
+        peer.mesh.position.set(peer.x, 0, peer.z);
+        peer.mesh.rotation.y = peer.rotY || 0;
+        peer.mesh.rotation.z = peer.downed ? Math.PI / 2 : 0;
+      }
+    });
+    syncOnlinePartyCombatTick(dt, save, state.player);
+
     let shakeX = 0, shakeZ = 0;
     if (state.shakeTimer > 0) { state.shakeTimer -= dt; shakeX = (Math.random() - 0.5) * 0.45; shakeZ = (Math.random() - 0.5) * 0.45; }
     camera.position.lerp(new THREE.Vector3(state.player.x + shakeX, 15.5, state.player.z + 11.5 + shakeZ), 0.12);
@@ -3133,6 +3269,7 @@ initFirebaseCloud({
     if (save) {
       updateHud();
       syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
+  syncMyOnlineParty(save).then(() => updateHud());
     }
   },
   onCloudAccountLoaded: (remoteAcc) => {
