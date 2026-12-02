@@ -12,6 +12,28 @@ export const GLB_PATHS = {
 const loader = new GLTFLoader();
 const cache = {}; // key -> { scene, animations }
 let preloadPromise = null;
+let realShadowsEnabled = false;
+let sharedBlobShadowTex = null;
+
+export function setGlbShadowMode(useRealShadows) {
+  realShadowsEnabled = Boolean(useRealShadows);
+}
+
+function getBlobShadowTexture() {
+  if (sharedBlobShadowTex) return sharedBlobShadowTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 4, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(2, 6, 23, 0.56)');
+  grad.addColorStop(0.55, 'rgba(2, 6, 23, 0.28)');
+  grad.addColorStop(1, 'rgba(2, 6, 23, 0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  sharedBlobShadowTex = new THREE.CanvasTexture(c);
+  return sharedBlobShadowTex;
+}
 
 export function isGlbEnabled() {
   try {
@@ -114,7 +136,7 @@ export function createAnimatedGlbModel(key, opts = {}) {
       }
     }
     if (obj.isMesh) {
-      obj.castShadow = true;
+      obj.castShadow = realShadowsEnabled;
       obj.receiveShadow = false;
       obj.frustumCulled = false;
 
@@ -145,6 +167,22 @@ export function createAnimatedGlbModel(key, opts = {}) {
   });
 
   wrapper.add(cloned);
+
+  // Ultra-lightweight Blob Shadow disc (visible when real ShadowMap is off for cool phones!)
+  const blobR = (key === 'goblin_dual' ? 0.62 : 0.68) * scale;
+  const blobShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(blobR * 2, blobR * 2),
+    new THREE.MeshBasicMaterial({
+      map: getBlobShadowTexture(),
+      transparent: true,
+      depthWrite: false
+    })
+  );
+  blobShadow.name = '__blobShadow';
+  blobShadow.rotation.x = -Math.PI / 2;
+  blobShadow.position.y = 0.03;
+  blobShadow.visible = !realShadowsEnabled;
+  wrapper.add(blobShadow);
 
   // Subtle ground ring for Mid-Boss / Ally readability
   if (isMidBoss) {

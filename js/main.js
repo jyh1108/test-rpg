@@ -29,6 +29,7 @@ import {
   preloadGlbAssets,
   isGlbEnabled,
   setGlbEnabled,
+  setGlbShadowMode,
   createAnimatedGlbModel,
   createCombatVfxManager
 } from './glbModels.js';
@@ -538,6 +539,84 @@ dirLight.shadow.camera.bottom = -30;
 dirLight.shadow.bias = -0.0008;
 scene.add(dirLight);
 
+// === V18.2 GRAPHICS & THERMAL OPTIMIZATION MANAGER ===
+const GFX_STORAGE_KEY = 'aincrad_gfx_preset_v18';
+const IS_MOBILE_DEVICE =
+  (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+  window.innerWidth <= 820;
+
+const GFX_PRESETS = {
+  low:  { id: 'low',  label: '절전 (30fps · 발열 최소)',   fps: 30, maxDpr: 1.0,  shadows: false, townLights: false, blur: false },
+  med:  { id: 'med',  label: '보통 (45fps · 모바일 추천)', fps: 45, maxDpr: 1.25, shadows: false, townLights: false, blur: false },
+  high: { id: 'high', label: '최고 (60fps · 실시간 그림자)', fps: 60, maxDpr: 1.75, shadows: true,  townLights: true,  blur: true }
+};
+
+function loadInitialGfxPreset() {
+  try {
+    const saved = localStorage.getItem(GFX_STORAGE_KEY);
+    if (saved && GFX_PRESETS[saved]) return saved;
+  } catch {}
+  return IS_MOBILE_DEVICE ? 'med' : 'high';
+}
+
+const perfConfig = {
+  presetId: loadInitialGfxPreset(),
+  targetFps: 45,
+  minFrameMs: 1000 / 45,
+  shadows: false
+};
+
+function applyGraphicsPreset(presetId, notify = false) {
+  const p = GFX_PRESETS[presetId] || GFX_PRESETS.med;
+  perfConfig.presetId = p.id;
+  perfConfig.targetFps = p.fps;
+  perfConfig.minFrameMs = 1000 / p.fps;
+  perfConfig.shadows = p.shadows;
+
+  try { localStorage.setItem(GFX_STORAGE_KEY, p.id); } catch {}
+
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, p.maxDpr));
+  renderer.shadowMap.enabled = p.shadows;
+  renderer.shadowMap.needsUpdate = true;
+  dirLight.castShadow = p.shadows;
+  setGlbShadowMode(p.shadows);
+
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.classList.toggle('perf-no-blur', !p.blur);
+  }
+
+  // Sync shadow flags & blob shadows across already-spawned meshes
+  scene.traverse((obj) => {
+    if (obj.name === '__blobShadow') {
+      obj.visible = !p.shadows;
+    } else if (obj.isMesh && obj.userData && obj.userData._canCastShadow) {
+      obj.castShadow = p.shadows;
+    }
+  });
+  if (state?.player?.mesh) {
+    state.player.mesh.traverse((ch) => {
+      if (ch.name === '__blobShadow') ch.visible = !p.shadows;
+      else if (ch.isMesh) ch.castShadow = p.shadows;
+    });
+  }
+
+  if (typeof townWorld !== 'undefined' && townWorld.setDetailMode) {
+    townWorld.setDetailMode(p.townLights);
+  }
+
+  // Update preset UI buttons if present
+  document.querySelectorAll('[data-gfx]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.gfx === p.id);
+  });
+  const descEl = document.getElementById('gfx-preset-desc');
+  if (descEl) descEl.textContent = p.label;
+
+  if (notify && typeof showToast === 'function') {
+    showToast(`🔋 그래픽 설정 적용: ${p.label}`);
+  }
+}
+
 // 360° Free Orbit Camera state for Town Plaza
 const townCam = {
   yaw: 0,           // 0 = looking North toward 100-Floor Aincrad Tower
@@ -594,7 +673,7 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false) {
     if (glb) return glb;
   }
   const mesh = createHeroMesh(weaponTypeId, glowColor, isAlly);
-  mesh.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = false; } });
+  mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
   return mesh;
 }
 
@@ -608,7 +687,7 @@ function buildMobMesh(floorNum, isMidBoss = false) {
     if (glb) return glb;
   }
   const mesh = createMobMesh(floorNum, isMidBoss);
-  mesh.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = false; } });
+  mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
   return mesh;
 }
 
@@ -3145,11 +3224,15 @@ function updateHud() {
   if (eqPet.pet) boosterPills.push(`<span class="buff-pill pet-pill">${eqPet.pet.icon} ${eqPet.pet.name}${eqPet.dupLv > 0 ? `+${eqPet.dupLv}` : ''}</span>`);
   if ((save.boosters?.expBattles || 0) > 0) boosterPills.push(`<span class="buff-pill booster">✨ EXP+30% (${save.boosters.expBattles}판)</span>`);
   if ((save.boosters?.luckBattles || 0) > 0) boosterPills.push(`<span class="buff-pill booster">🍀 행운x1.5 (${save.boosters.luckBattles}판)</span>`);
-  buffsRow.innerHTML =
+  const nextBuffsHtml =
     boosterPills.join('') +
     buffEntries
       .map(([k, b]) => `<span class="buff-pill">${b.icon} ${STAT_KR_LABELS[k]}+${b.amount} (${Math.ceil(b.remaining)}s)</span>`)
       .join('');
+  if (buffsRow._lastHtml !== nextBuffsHtml) {
+    buffsRow._lastHtml = nextBuffsHtml;
+    buffsRow.innerHTML = nextBuffsHtml;
+  }
 
   const onlineRows = Object.values(state.remotePeers).map((p) => {
     const pct = Math.max(0, Math.min(100, ((p.hp || 0) / Math.max(1, p.maxHp || 1)) * 100));
@@ -3165,7 +3248,12 @@ function updateHud() {
       ? '<span class="sync-mode-pill p2p">⚡ P2P 직결</span>'
       : '<span class="sync-mode-pill cloud">☁️ 고속 동기화</span>';
   }
-  document.getElementById('party-mini-list').innerHTML = [syncBadge, ...onlineRows, ...aiRows].filter(Boolean).join('');
+  const partyMiniEl = document.getElementById('party-mini-list');
+  const nextPartyMiniHtml = [syncBadge, ...onlineRows, ...aiRows].filter(Boolean).join('');
+  if (partyMiniEl && partyMiniEl._lastHtml !== nextPartyMiniHtml) {
+    partyMiniEl._lastHtml = nextPartyMiniHtml;
+    partyMiniEl.innerHTML = nextPartyMiniHtml;
+  }
 
   if (state.mode === 'combat') {
     const sk1Cost = getSkillMpCost(stats.sk1);
@@ -3382,8 +3470,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v182Note = {
+    version: 'v1.8.2 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[모바일 발열 대폭 최적화] ☰ 메뉴에 [🔋 절전(30fps) · ⚖️ 보통(45fps·모바일 기본) · ✨ 최고(60fps·실시간 그림자)] 프리셋 추가 — 해상도·프레임 제한, 발밑 경량 그림자(Blob Shadow), 마을 동적 광원 절전, 블러 제거 적용',
+      '[HUD & 대기 루프 경량화] 매 프레임 실행되던 HUD 갱신을 초당 5회 + 변경 감지 방식으로 최적화하고, 마을에서 인벤토리·상점 등 창을 열거나 백그라운드로 내리면 3D 렌더링을 절전 정지',
+      '[모바일 뒤로가기 종료 확인] 스마트폰 뒤로가기 버튼 입력 시 열린 창을 먼저 닫고, 메인 화면에서는 [🚪 게임을 종료하시겠습니까?] 팝업과 함께 자동 저장 후 안전 종료 지원'
+    ]
+  };
   const v181Note = {
-    version: 'v1.8.1 (현재 버전)',
+    version: 'v1.8.1',
     date: '2026-12-02',
     items: [
       '[펫 10회 뽑기 결과창 스크롤 & 닫기 수정] 결과 팝업을 화면 고정(fixed · 82dvh) Flex 구조로 변경해 상단 빨간 [✕] 닫기 버튼과 하단 [확인] 버튼을 항상 고정 노출하고, 중앙 10연뽑 목록만 부드럽게 터치 스크롤되도록 해결',
@@ -3601,7 +3698,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -3774,6 +3871,11 @@ function renderPartyModal() {
   document.getElementById('room-code-display').textContent = state.roomCode;
   document.getElementById('chk-ai-squad').checked = save.aiSquad;
   const glbChk = document.getElementById('chk-use-glb'); if (glbChk) glbChk.checked = isGlbEnabled();
+  document.querySelectorAll('[data-gfx]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.gfx === perfConfig.presetId);
+  });
+  const gfxDescEl = document.getElementById('gfx-preset-desc');
+  if (gfxDescEl && GFX_PRESETS[perfConfig.presetId]) gfxDescEl.textContent = GFX_PRESETS[perfConfig.presetId].label;
   const peers = Object.values(state.remotePeers);
   const job = JOB_CLASSES[save.jobId];
   const cs = getCloudStatus();
@@ -3859,6 +3961,10 @@ document.getElementById('btn-join-room').addEventListener('click', () => {
 document.getElementById('chk-ai-squad').addEventListener('change', (e) => {
   save.aiSquad = e.target.checked; persistSave(); renderPartyModal();
 });
+document.querySelectorAll('[data-gfx]').forEach((btn) => {
+  btn.addEventListener('click', () => applyGraphicsPreset(btn.dataset.gfx, true));
+});
+
 const chkUseGlb = document.getElementById('chk-use-glb');
 if (chkUseGlb) {
   chkUseGlb.checked = isGlbEnabled();
@@ -3884,12 +3990,26 @@ preloadGlbAssets({
   }
 });
 
-// --- Main Loop ---
-let lastTime = performance.now(), syncAccum = 0;
+// --- Main Loop (Thermal-Optimized with FPS Cap, Idle Throttle, & Zero-GC Vectors) ---
+let lastTime = performance.now(), lastHudTime = 0, syncAccum = 0;
+const _camGoalVec = new THREE.Vector3();
 
 function animate(now) {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+
+  // 1) Pause 3D loop completely when tab/app is in background
+  if (document.hidden) {
+    lastTime = now;
+    return;
+  }
+
+  // 2) Respect target FPS cap (30 / 45 / 60fps) + drop to ~4fps when browsing a modal in Town
+  const modalOpenTown = state.mode === 'town' && isAnyModalOpen();
+  const frameInterval = modalOpenTown ? 250 : perfConfig.minFrameMs;
+  const elapsedMs = now - lastTime;
+  if (elapsedMs < frameInterval - 1.2) return;
+
+  const dt = Math.min(0.06, elapsedMs / 1000);
   lastTime = now;
 
   if (state.mode === 'char_select' || state.mode === 'char_create') {
@@ -3900,7 +4020,8 @@ function animate(now) {
         state.previewMesh.userData.animCtrl.update(dt);
       }
     }
-    camera.position.lerp(new THREE.Vector3(0, 2.4, 5.2), 0.1);
+    _camGoalVec.set(0, 2.4, 5.2);
+    camera.position.lerp(_camGoalVec, 0.1);
     camera.lookAt(0, 0.9, 0);
     renderer.render(scene, camera);
     return;
@@ -3980,12 +4101,12 @@ function animate(now) {
 
     const horizDist = Math.cos(townCam.pitch) * townCam.distance;
     const camY = Math.max(2.3, 1.6 + Math.sin(townCam.pitch) * townCam.distance);
-    const camTargetPos = new THREE.Vector3(
+    _camGoalVec.set(
       state.player.x + Math.sin(townCam.yaw) * horizDist,
       camY,
       state.player.z + Math.cos(townCam.yaw) * horizDist
     );
-    camera.position.lerp(camTargetPos, 0.14);
+    camera.position.lerp(_camGoalVec, 0.14);
     const lookAheadX = state.player.x - Math.sin(townCam.yaw) * 2.2;
     const lookAheadZ = state.player.z - Math.cos(townCam.yaw) * 2.2;
     camera.lookAt(lookAheadX, 2.35, lookAheadZ);
@@ -4068,7 +4189,8 @@ function animate(now) {
 
     let shakeX = 0, shakeZ = 0;
     if (state.shakeTimer > 0) { state.shakeTimer -= dt; shakeX = (Math.random() - 0.5) * 0.45; shakeZ = (Math.random() - 0.5) * 0.45; }
-    camera.position.lerp(new THREE.Vector3(state.player.x + shakeX, 15.5, state.player.z + 11.5 + shakeZ), 0.12);
+    _camGoalVec.set(state.player.x + shakeX, 15.5, state.player.z + 11.5 + shakeZ);
+    camera.position.lerp(_camGoalVec, 0.12);
     camera.lookAt(state.player.x, 0.6, state.player.z - 1.5);
 
     syncAccum += dt;
@@ -4083,7 +4205,11 @@ function animate(now) {
     }
   }
 
-  updateHud();
+  // Throttle HUD DOM updates inside animate() to ~5.5Hz (discrete events still call updateHud() immediately)
+  if (now - lastHudTime >= 180) {
+    lastHudTime = now;
+    updateHud();
+  }
   renderer.render(scene, camera);
 }
 
@@ -4120,6 +4246,107 @@ initFirebaseCloud({
     if (save) updateHud();
   }
 });
+
+// Apply thermal-optimized graphics preset right on startup
+applyGraphicsPreset(perfConfig.presetId, false);
+
+// === V18.2 MOBILE BACK-BUTTON "게임을 종료하시겠습니까?" GUARD ===
+(function initMobileBackExitGuard() {
+  const exitModal = document.getElementById('modal-exit-confirm');
+  const btnCancel = document.getElementById('btn-exit-cancel');
+  const btnOk = document.getElementById('btn-exit-ok');
+  if (!exitModal) return;
+
+  let guardArmed = false;
+  let allowingExit = false;
+
+  const armHistoryGuard = () => {
+    if (allowingExit) return;
+    try {
+      if (!history.state || !history.state.aincradGuard) {
+        history.pushState({ aincradGuard: true }, '', window.location.href);
+      }
+      guardArmed = true;
+    } catch {}
+  };
+
+  // Arm immediately and re-verify on first user gesture (required by some mobile browsers)
+  armHistoryGuard();
+  const armOnGesture = () => {
+    if (!guardArmed) armHistoryGuard();
+  };
+  window.addEventListener('pointerdown', armOnGesture, { passive: true });
+  window.addEventListener('touchstart', armOnGesture, { passive: true });
+
+  window.addEventListener('popstate', () => {
+    if (allowingExit) return;
+
+    // Re-push guard state so subsequent back presses are also caught cleanly
+    try { history.pushState({ aincradGuard: true }, '', window.location.href); } catch {}
+
+    // 1) If Exit Confirm modal is already open, close it
+    if (!exitModal.classList.contains('hidden')) {
+      exitModal.classList.add('hidden');
+      return;
+    }
+
+    // 2) If a Pet Gacha result/rates overlay is open, close it first
+    const petClose = document.getElementById('pet-res-close-x') || document.getElementById('pet-rate-close');
+    if (petClose) {
+      petClose.click();
+      return;
+    }
+
+    // 3) If any in-game modal (Inventory/Shop/Guild/Party/Tower/Menu) is open, close it first
+    if (isAnyModalOpen()) {
+      closeAllModals();
+      return;
+    }
+
+    // 4) On main screen (Town / Combat / Character Select) -> Ask "게임을 종료하시겠습니까?"
+    resetMovementInput();
+    exitModal.classList.remove('hidden');
+  });
+
+  if (btnCancel) {
+    btnCancel.addEventListener('click', () => {
+      exitModal.classList.add('hidden');
+    });
+  }
+
+  exitModal.addEventListener('click', (e) => {
+    if (e.target === exitModal) exitModal.classList.add('hidden');
+  });
+
+  if (btnOk) {
+    btnOk.addEventListener('click', async () => {
+      allowingExit = true;
+      exitModal.classList.add('hidden');
+      try {
+        persistAccount();
+        if (getCloudStatus().status === 'online') {
+          await Promise.race([
+            saveCloudAccountNow(account),
+            new Promise((r) => setTimeout(r, 600))
+          ]);
+        }
+      } catch {}
+
+      try { window.close(); } catch {}
+      try {
+        history.go(-2);
+      } catch {
+        history.back();
+      }
+      // Fallback hint if mobile browser tab was opened directly without prior history
+      setTimeout(() => {
+        if (!document.hidden && typeof showToast === 'function') {
+          showToast('💾 저장 완료! 브라우저 탭을 닫거나 뒤로가기를 한 번 더 눌러 종료해 주세요.');
+        }
+      }, 450);
+    });
+  }
+})();
 
 openCharacterScreen(false);
 requestAnimationFrame(animate);

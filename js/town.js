@@ -1885,9 +1885,11 @@ export function createTownWorld(scene) {
       cry.position.y = 1.88 + Math.sin(elapsed * 2.4 + idx * 1.5) * 0.14;
     });
 
-    // Forge hearth flame flicker
+    // Forge hearth flame flicker (skip PointLight math when low/med light mode is active)
     hearthFlame.scale.setScalar(0.9 + Math.sin(elapsed * 16) * 0.14);
-    forgeLight.intensity = 2.7 + Math.sin(elapsed * 14) * 0.45 + Math.cos(elapsed * 23) * 0.25;
+    if (forgeLight.visible) {
+      forgeLight.intensity = 2.7 + Math.sin(elapsed * 14) * 0.45 + Math.cos(elapsed * 23) * 0.25;
+    }
 
     // Party Board crest spin
     pbCrest.rotation.y += dt * 1.4;
@@ -1958,12 +1960,23 @@ export function createTownWorld(scene) {
     return best;
   }
 
+  const dynamicPointLights = [fountainLight, towerGateLight, pbLight, forgeLight, shopLight, skillLight];
+  function setDetailMode(highQuality) {
+    const on = Boolean(highQuality);
+    dynamicPointLights.forEach((lt) => {
+      if (lt) lt.visible = on;
+    });
+    // Slightly brighten warm hemisphere ambient when PointLights are off so town stays vibrant
+    warmHemi.intensity = on ? 0.62 : 0.85;
+  }
+
   return {
     group,
     stations,
     setVisible(v) {
       group.visible = Boolean(v);
     },
+    setDetailMode,
     getNearestStation,
     clampTownPosition,
     update
