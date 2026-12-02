@@ -495,10 +495,10 @@ function getPlayerStats() {
   const mpRegen = 5.5 + totalStats.res * 0.15 + totalStats.wil * 0.08;
   const def = Math.round(gearDef + setDefFlat);
 
-  const moveSpeedPct = totalStats.agi * 0.01 + setMspdPct;
-  const moveSpeed = 5.6 * (1 + moveSpeedPct);
-  const atkSpeedPct = totalStats.agi * 0.005 + totalStats.dex * 0.01 + setAspdPct;
-  const effectiveAtkCd = Math.max(0.10, wt.atkCd / (1 + atkSpeedPct));
+  const moveSpeedPct = Math.min(0.45, totalStats.agi * 0.005 + setMspdPct);
+  const moveSpeed = 3.75 * (1 + moveSpeedPct);
+  const atkSpeedPct = Math.min(0.65, totalStats.agi * 0.003 + totalStats.dex * 0.006 + setAspdPct);
+  const effectiveAtkCd = Math.max(0.32, wt.atkCd / (1 + atkSpeedPct));
   const cdr = Math.min(0.70, totalStats.res * 0.01 + setCdrPct);
   const crit = Math.min(0.85, 0.08 + (wt.critBonus || 0) + (eqWep?.plus || 0) * 0.01 + setCritFlat);
   const [sk1, sk2] = getEquippedWeaponSkills();
@@ -884,13 +884,22 @@ function updateTownProximityAndLabels(modalOpen) {
 
 initTownStationLabels();
 
+let attackHoldActive = false;
+
 function resetMovementInput() {
   joy.active = false;
   joy.touchId = null;
   joy.dx = 0;
   joy.dz = 0;
+  attackHoldActive = false;
+  const atkBtn = document.getElementById('btn-attack');
+  if (atkBtn) atkBtn.classList.remove('holding');
   if (joyStick) joyStick.style.transform = 'translate(0px, 0px)';
   Object.keys(keys).forEach((k) => { keys[k] = false; });
+  if (state?.player) {
+    state.player.dashTimer = 0;
+    state.player.faceLockTimer = 0;
+  }
 }
 
 function isAnyModalOpen() {
@@ -968,6 +977,8 @@ const state = {
     mp: 120, maxMp: 120,
     shield: 0, downed: false,
     invulnTimer: 0, dodgeCd: 0, sk1Cd: 0, sk2Cd: 0, atkCd: 0, potionCd: 0,
+    dashTimer: 0, dashDuration: 0.24, dashDist: 2.35, dashDirX: 0, dashDirZ: 0, dashSparkDone: false,
+    faceLockTimer: 0,
     activeBuffs: {},
     swingTimer: 0, reviveProgress: 0, mesh: null
   },
@@ -2346,12 +2357,16 @@ function performAttack(skillObj = null) {
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
 
-  state.player.swingTimer = skillObj ? 0.36 : 0.24;
+  const isMovingNow = Math.hypot(
+    joy.dx + ((keys['KeyD'] || keys['ArrowRight']) ? 1 : 0) - ((keys['KeyA'] || keys['ArrowLeft']) ? 1 : 0),
+    joy.dz + ((keys['KeyS'] || keys['ArrowDown']) ? 1 : 0) - ((keys['KeyW'] || keys['ArrowUp']) ? 1 : 0)
+  ) > 0.08;
+  state.player.swingTimer = skillObj ? 0.44 : Math.min(0.85, stats.effectiveAtkCd * 0.72);
   const pCtrl = state.player.mesh?.userData?.animCtrl;
   const isSk2 = Boolean(skillObj && stats.sk2 && skillObj.id === stats.sk2.id);
   if (pCtrl) {
     if (skillObj) pCtrl.triggerSkill(isSk2 ? 2 : 1);
-    else pCtrl.triggerAttack();
+    else pCtrl.triggerAttack(null, stats.effectiveAtkCd);
   }
   broadcastOnlineAction(skillObj ? (isSk2 ? 'skill2' : 'skill1') : 'attack', pCtrl ? pCtrl.comboIndex : 0);
 
@@ -2382,6 +2397,7 @@ function performAttack(skillObj = null) {
 
     if (bestDist <= range + 1.5) {
       state.player.rotY = Math.atan2(nearest.x - state.player.x, nearest.z - state.player.z);
+      state.player.faceLockTimer = 0.16;
       const isCrit = Math.random() < stats.crit;
       const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
       const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.7 : 1.0)));
@@ -2400,9 +2416,10 @@ function performAttack(skillObj = null) {
 
       if (wt.isRanged) spawnProjectile(state.player.x, state.player.z, nearest.x, nearest.z, skillObj?.projColor || wt.projColor || 0x38bdf8, resolveDungeonHit);
       else resolveDungeonHit();
-    } else if (!wt.isRanged) {
-      state.player.x += Math.sin(state.player.rotY) * 0.45;
-      state.player.z += Math.cos(state.player.rotY) * 0.45;
+    } else if (!wt.isRanged && !isMovingNow) {
+      state.player.x += Math.sin(state.player.rotY) * 0.22;
+      state.player.z += Math.cos(state.player.rotY) * 0.22;
+      clampArenaPos(state.player);
     }
     return;
   }
@@ -2424,6 +2441,7 @@ function performAttack(skillObj = null) {
   const dist = Math.hypot(targetEntity.x - state.player.x, targetEntity.z - state.player.z);
   if (dist <= range + 1.4) {
     state.player.rotY = Math.atan2(targetEntity.x - state.player.x, targetEntity.z - state.player.z);
+    state.player.faceLockTimer = 0.16;
     const isCrit = Math.random() < stats.crit;
     const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
     const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.7 : 1.0)));
@@ -2455,9 +2473,10 @@ function performAttack(skillObj = null) {
 
     if (wt.isRanged) spawnProjectile(state.player.x, state.player.z, targetEntity.x, targetEntity.z, skillObj?.projColor || wt.projColor || 0x38bdf8, resolveHit);
     else resolveHit();
-  } else if (!wt.isRanged) {
-    state.player.x += Math.sin(state.player.rotY) * 0.45;
-    state.player.z += Math.cos(state.player.rotY) * 0.45;
+  } else if (!wt.isRanged && !isMovingNow) {
+    state.player.x += Math.sin(state.player.rotY) * 0.22;
+    state.player.z += Math.cos(state.player.rotY) * 0.22;
+    clampArenaPos(state.player);
   }
 }
 
@@ -2976,7 +2995,7 @@ function updateAllies(dt) {
 
       a.atkTimer -= dt;
       if (a.atkTimer <= 0 && dist <= a.wep.range + 1.2) {
-        a.atkTimer = a.wep.atkCd * 2.2;
+        a.atkTimer = Math.max(1.1, a.wep.atkCd * 1.45);
         if (aCtrl) aCtrl.triggerAttack();
         if (a.wep.isRanged) {
           spawnProjectile(a.x, a.z, targetMob.x, targetMob.z, a.wep.projColor, () => damageMob(targetMob, a.atk, false, 6, a.wep.dmgType));
@@ -3004,7 +3023,7 @@ function updateAllies(dt) {
 
     a.atkTimer -= dt;
     if (a.atkTimer <= 0 && dist <= desiredRange + 1.2 && !shareTg) {
-      a.atkTimer = a.wep.atkCd * 2.2;
+      a.atkTimer = Math.max(1.1, a.wep.atkCd * 1.45);
       if (aCtrl) aCtrl.triggerAttack();
       if (targetTotem) {
         targetTotem.hp -= a.atk;
@@ -3039,8 +3058,8 @@ window.addEventListener('keydown', (e) => {
       interactWithTownStation(activeTownStation);
     }
   } else if (state.mode === 'combat') {
-    if (e.code === 'Space') triggerAttack();
-    if (e.code === 'ShiftLeft') triggerDodge();
+    if (e.code === 'Space') { e.preventDefault(); triggerAttack(); }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); triggerDodge(); }
     if (e.code === 'KeyQ') triggerSkill1();
     if (e.code === 'KeyE') triggerSkill2();
     if (e.code === 'Digit1') triggerQuickSlot(0);
@@ -3195,19 +3214,46 @@ if (townInteractBtnEl) {
   });
 }
 
-function triggerAttack() { if (state.player.atkCd > 0) return; state.player.atkCd = getPlayerStats().effectiveAtkCd; performAttack(null); }
+function triggerAttack() {
+  if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0) return;
+  if (state.player.atkCd > 0) return;
+  state.player.atkCd = getPlayerStats().effectiveAtkCd;
+  performAttack(null);
+}
+
+function getCurrentMoveInputVec() {
+  let mx = joy.dx, mz = joy.dz;
+  if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+  return { mx, mz, len: Math.hypot(mx, mz) };
+}
 
 function triggerDodge() {
-  if (state.player.dodgeCd > 0 || state.player.downed) return;
+  if (state.mode !== 'combat' || state.player.dodgeCd > 0 || state.player.downed || state.player.dashTimer > 0) return;
   const stats = getPlayerStats();
+  const { mx, mz, len } = getCurrentMoveInputVec();
+  let dirX = Math.sin(state.player.rotY);
+  let dirZ = Math.cos(state.player.rotY);
+  if (len > 0.08) {
+    dirX = mx / len;
+    dirZ = mz / len;
+    state.player.rotY = Math.atan2(dirX, dirZ);
+  }
   state.player.dodgeCd = Math.max(0.6, stats.wepType.dodgeCd * (1 - stats.cdr));
-  state.player.invulnTimer = 0.55;
-  state.player.x += Math.sin(state.player.rotY) * 3.1;
-  state.player.z += Math.cos(state.player.rotY) * 3.1;
-  clampArenaPos(state.player);
-  if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerDodge();
+  state.player.invulnTimer = 0.38;
+  state.player.dashDuration = 0.24;
+  state.player.dashTimer = 0.24;
+  state.player.dashDist = 2.35;
+  state.player.dashDirX = dirX;
+  state.player.dashDirZ = dirZ;
+  state.player.dashSparkDone = false;
+  state.player.faceLockTimer = 0;
+  if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerDodge(0.32);
+  combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x34d399, maxRadius: 1.1, duration: 0.22 });
   broadcastOnlineAction('dodge', 0);
-  spawnFloatingText('DODGE', state.player.x, state.player.z, '#34d399');
+  spawnFloatingText('DASH', state.player.x, state.player.z, '#34d399');
 }
 
 function triggerSkill1() {
@@ -3249,12 +3295,65 @@ function triggerQuickSlot(idx) {
   });
 }
 
-document.getElementById('btn-attack').addEventListener('click', triggerAttack);
-document.getElementById('btn-dodge').addEventListener('click', triggerDodge);
-document.getElementById('btn-skill1').addEventListener('click', triggerSkill1);
-document.getElementById('btn-skill2').addEventListener('click', triggerSkill2);
+// Multi-touch safe combat action binding (allows joystick steering + attack/skill/dodge simultaneously on mobile!)
+function bindCombatActionBtn(el, onPress, { holdAttack = false } = {}) {
+  if (!el) return;
+  let lastTouchTs = 0;
+  let holdTouchId = null;
+
+  el.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    lastTouchTs = Date.now();
+    const t = e.changedTouches[0];
+    if (holdAttack && t) {
+      holdTouchId = t.identifier;
+      attackHoldActive = true;
+      el.classList.add('holding');
+    }
+    onPress();
+  }, { passive: false });
+
+  if (holdAttack) {
+    const endHold = (e) => {
+      if (holdTouchId === null) return;
+      const ended = Array.from(e.changedTouches).some((tt) => tt.identifier === holdTouchId);
+      if (ended) {
+        holdTouchId = null;
+        attackHoldActive = false;
+        el.classList.remove('holding');
+      }
+    };
+    el.addEventListener('touchend', endHold);
+    el.addEventListener('touchcancel', endHold);
+
+    el.addEventListener('mousedown', (e) => {
+      if (Date.now() - lastTouchTs < 450) return;
+      e.preventDefault();
+      attackHoldActive = true;
+      el.classList.add('holding');
+      onPress();
+    });
+    window.addEventListener('mouseup', () => {
+      if (attackHoldActive) {
+        attackHoldActive = false;
+        el.classList.remove('holding');
+      }
+    });
+  } else {
+    el.addEventListener('click', () => {
+      if (Date.now() - lastTouchTs < 450) return;
+      onPress();
+    });
+  }
+}
+
+bindCombatActionBtn(document.getElementById('btn-attack'), triggerAttack, { holdAttack: true });
+bindCombatActionBtn(document.getElementById('btn-dodge'), triggerDodge);
+bindCombatActionBtn(document.getElementById('btn-skill1'), triggerSkill1);
+bindCombatActionBtn(document.getElementById('btn-skill2'), triggerSkill2);
 document.querySelectorAll('.qslot-btn').forEach((btn) => {
-  btn.addEventListener('click', () => triggerQuickSlot(Number(btn.dataset.qidx)));
+  bindCombatActionBtn(btn, () => triggerQuickSlot(Number(btn.dataset.qidx)));
 });
 
 document.getElementById('btn-revive').addEventListener('click', () => {
@@ -3669,8 +3768,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v206Note = {
+    version: 'v2.0.6 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[던전 이동속도 & 무기별 공격속도 대폭 리밸런싱] 전투 기본 이동속도를 차분하고 조작하기 쉽게 하향(5.6 → 3.75)하고, 8종 무기의 공격 간격을 무게감에 맞게 차별화(단검 0.46s · 이도류 0.52s · 레이피어 0.58s · 한손검 0.72s · 검방 0.86s · 지팡이 1.02s · 둔기 1.18s · 대검 1.35s) 및 3D 휘두르기 모션 속도 연동',
+      '[무빙 어택(움직이면서 공격) 구현] 모바일 멀티터치 전용 액션 바인딩(조이스틱 조작 중 공격/스킬/회피 동시 입력 + 공격 버튼 꾹 누르기 연속 공격)과 상체 공격 · 하체 달리기 분리 애니메이션 적용',
+      '[회피 순간이동 → 짧은 대쉬 개편] 회피 시 즉시 순간이동하던 방식을 이동 방향(정지 시 바라보는 방향)으로 0.24초 동안 부드럽게 2.35m 치고 나가는 짧은 대쉬 + 잔상 이펙트로 변경'
+    ]
+  };
   const v205Note = {
-    version: 'v2.0.5 (현재 버전)',
+    version: 'v2.0.5',
     date: '2026-12-03',
     items: [
       '[캐릭터 생성 남/여 성별 선택 & 여성 3D 모델 추가] 새 모험가 생성 시 ♂ 남성(키리토) · ♀ 여성(유우키, assets/models/yuuki.glb) 중 선택 가능하며 클릭 즉시 3D 미리보기가 전환됩니다',
@@ -3956,7 +4064,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -4402,6 +4510,16 @@ function animate(now) {
       state.player.mp = Math.min(state.player.maxMp, state.player.mp + stats.mpRegen * dt);
     }
 
+    if (state.player.faceLockTimer > 0) state.player.faceLockTimer = Math.max(0, state.player.faceLockTimer - dt);
+
+    // Continuous attack while holding Attack button (mobile multi-touch) or Space key (PC)
+    if ((attackHoldActive || keys['Space']) && !state.player.downed && state.player.dashTimer <= 0 && state.player.atkCd <= 0) {
+      triggerAttack();
+    }
+
+    const atkBtnEl = document.getElementById('btn-attack');
+    if (atkBtnEl) atkBtnEl.classList.toggle('on-cd', state.player.atkCd > 0.04);
+
     let mx = joy.dx, mz = joy.dz;
     if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
     if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
@@ -4410,14 +4528,35 @@ function animate(now) {
 
     const len = Math.hypot(mx, mz);
     let cvx = 0, cvz = 0;
-    if (len > 0.05 && !state.player.downed) {
+    if (state.player.dashTimer > 0 && !state.player.downed) {
+      // Smooth short dash (ease-out curve: fast initial burst -> smooth deceleration, NO teleport!)
+      const stepDt = Math.min(dt, state.player.dashTimer);
+      const dur = Math.max(0.01, state.player.dashDuration || 0.24);
+      const progress = 1 - (state.player.dashTimer / dur);
+      const avgSpd = (state.player.dashDist || 2.35) / dur;
+      const curSpd = avgSpd * Math.max(0.45, 1.55 - 1.1 * progress);
+      cvx = state.player.dashDirX * curSpd;
+      cvz = state.player.dashDirZ * curSpd;
+      state.player.x += cvx * stepDt;
+      state.player.z += cvz * stepDt;
+      clampArenaPos(state.player);
+      state.player.rotY = Math.atan2(state.player.dashDirX, state.player.dashDirZ);
+      state.player.dashTimer = Math.max(0, state.player.dashTimer - dt);
+      if (!state.player.dashSparkDone && progress >= 0.4) {
+        state.player.dashSparkDone = true;
+        combatVfx.spawnHitSparks({ x: state.player.x, y: 0.45, z: state.player.z, color: 0x34d399, count: 5 });
+      }
+    } else if (len > 0.05 && !state.player.downed) {
       mx /= Math.max(1, len); mz /= Math.max(1, len);
-      cvx = mx * stats.moveSpeed;
-      cvz = mz * stats.moveSpeed;
+      const atkMoveMult = state.player.swingTimer > 0 ? 0.90 : 1.0;
+      cvx = mx * stats.moveSpeed * atkMoveMult;
+      cvz = mz * stats.moveSpeed * atkMoveMult;
       state.player.x += cvx * dt;
       state.player.z += cvz * dt;
       clampArenaPos(state.player);
-      state.player.rotY = Math.atan2(mx, mz);
+      if (state.player.faceLockTimer <= 0) {
+        state.player.rotY = Math.atan2(mx, mz);
+      }
     }
 
     if (state.player.mesh) {
@@ -4428,8 +4567,8 @@ function animate(now) {
         state.player.mesh.rotation.z = 0;
         pCtrl.downed = Boolean(state.player.downed);
         if (state.player.swingTimer > 0) state.player.swingTimer = Math.max(0, state.player.swingTimer - dt);
-        if (len > 0.55 && !state.player.downed) pCtrl.setLocomotion('run', 1.15);
-        else if (len > 0.05 && !state.player.downed) pCtrl.setLocomotion('walk', 1.25);
+        if (len > 0.55 && !state.player.downed) pCtrl.setLocomotion('run', 0.94);
+        else if (len > 0.05 && !state.player.downed) pCtrl.setLocomotion('walk', 1.0);
         else pCtrl.setLocomotion('idle', 1.0);
         pCtrl.update(dt);
       } else {

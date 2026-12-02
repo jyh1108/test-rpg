@@ -250,6 +250,23 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
   }
 }
 
+const ANIME_LOWER_BONES = new Set([
+  'root', 'pelvis',
+  'thigh_l', 'thigh_r', 'calf_l', 'calf_r',
+  'foot_l', 'foot_r', 'ball_l', 'ball_r',
+  'ball_leaf_l', 'ball_leaf_r'
+]);
+
+function makeFilteredClip(clip, keepLower) {
+  const filtered = clip.tracks.filter((tr) => {
+    const boneName = tr.name.split('.')[0];
+    const isLower = ANIME_LOWER_BONES.has(boneName);
+    return keepLower ? isLower : !isLower;
+  });
+  if (filtered.length === 0) return null;
+  return new THREE.AnimationClip(`${clip.name}_${keepLower ? 'lower' : 'upper'}`, clip.duration, filtered);
+}
+
 function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, opts) {
   const { weaponTypeId = 'sword_shield', glowColor = 0x38bdf8 } = opts;
 
@@ -257,13 +274,33 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
 
   const mixer = new THREE.AnimationMixer(cloned);
   const actions = {};
+  const clipsByKey = {};
   const durations = {};
+  const lowerActions = {};
+  const upperActions = {};
+
   asset.animations.forEach((clip) => {
     const k = clip.name.toLowerCase();
-    const act = mixer.clipAction(clip);
-    actions[k] = act;
+    clipsByKey[k] = clip;
+    actions[k] = mixer.clipAction(clip);
     durations[k] = clip.duration || 1.0;
   });
+
+  const getLowerAction = (k) => {
+    if (!k || !clipsByKey[k]) return null;
+    if (lowerActions[k] !== undefined) return lowerActions[k];
+    const fc = makeFilteredClip(clipsByKey[k], true);
+    lowerActions[k] = fc ? mixer.clipAction(fc) : null;
+    return lowerActions[k];
+  };
+
+  const getUpperAction = (k) => {
+    if (!k || !clipsByKey[k]) return null;
+    if (upperActions[k] !== undefined) return upperActions[k];
+    const fc = makeFilteredClip(clipsByKey[k], false);
+    upperActions[k] = fc ? mixer.clipAction(fc) : null;
+    return upperActions[k];
+  };
 
   const getIdleClipName = () => {
     if (weaponTypeId === 'sword_shield' && actions.idle_shield) return 'idle_shield';
@@ -272,24 +309,90 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     return actions.idle_a ? 'idle_a' : Object.keys(actions)[0];
   };
 
+  const getLocoClipKey = (mode) => {
+    if (mode === 'run') return actions.run_anime ? 'run_anime' : (actions.sprint ? 'sprint' : 'jog');
+    if (mode === 'walk') return actions.walk ? 'walk' : 'jog';
+    if (mode === 'dizzy') return actions.dizzy ? 'dizzy' : getIdleClipName();
+    return getIdleClipName();
+  };
+
   let activeLoco = null;
+  let activeLowerLoco = null;
   let activeOneShot = null;
+  let activeOneShotKey = null;
+  let activeOneShotSpeed = 1.0;
+  let activeOneShotSplittable = false;
+  let activeOneShotIsUpper = false;
   let desiredLocoMode = 'idle';
   let desiredLocoSpeed = 1.0;
+
+  const stopLowerLoco = (fade = 0.08) => {
+    if (activeLowerLoco) {
+      if (fade > 0) activeLowerLoco.fadeOut(fade);
+      else activeLowerLoco.stop();
+      activeLowerLoco = null;
+    }
+  };
+
+  const syncLowerLoco = (mode, speedScale) => {
+    const clipKey = getLocoClipKey(mode);
+    const target = getLowerAction(clipKey);
+    if (!target) return false;
+    target.setLoop(THREE.LoopRepeat, Infinity);
+    target.timeScale = mode === 'run' ? speedScale * 0.92 : speedScale * 0.95;
+    if (activeLowerLoco === target && target.isRunning()) return true;
+    if (activeLowerLoco && activeLowerLoco !== target) {
+      target.reset().setEffectiveWeight(1).play();
+      activeLowerLoco.crossFadeTo(target, 0.12, false);
+    } else {
+      target.reset().setEffectiveWeight(1).fadeIn(0.08).play();
+    }
+    activeLowerLoco = target;
+    return true;
+  };
 
   const playLoco = (mode, speedScale = 1.0) => {
     desiredLocoMode = mode;
     desiredLocoSpeed = speedScale;
-    let clipKey = getIdleClipName();
-    if (mode === 'run') clipKey = actions.run_anime ? 'run_anime' : (actions.sprint ? 'sprint' : 'jog');
-    else if (mode === 'walk') clipKey = actions.walk ? 'walk' : 'jog';
-    else if (mode === 'dizzy') clipKey = actions.dizzy ? 'dizzy' : getIdleClipName();
+    const isMoving = mode === 'run' || mode === 'walk';
 
+    // While attacking/using a skill, allow lower-body locomotion + upper-body swing seamlessly!
+    if (activeOneShot) {
+      if (activeOneShotSplittable && activeOneShotKey) {
+        if (isMoving) {
+          if (!activeOneShotIsUpper) {
+            const upAct = getUpperAction(activeOneShotKey);
+            if (upAct) {
+              const curTime = activeOneShot.time;
+              activeOneShot.stop();
+              upAct.reset();
+              upAct.time = curTime;
+              upAct.setLoop(THREE.LoopOnce, 1);
+              upAct.clampWhenFinished = false;
+              upAct.timeScale = activeOneShotSpeed;
+              upAct.setEffectiveWeight(1).play();
+              activeOneShot = upAct;
+              activeOneShotIsUpper = true;
+            }
+          }
+          if (activeOneShotIsUpper) {
+            if (activeLoco) { activeLoco.stop(); activeLoco = null; }
+            syncLowerLoco(mode, speedScale);
+          }
+        } else if (activeOneShotIsUpper) {
+          // Stopped moving mid-swing: keep lower body grounded in idle lower pose
+          syncLowerLoco('idle', 1.0);
+        }
+      }
+      return;
+    }
+
+    stopLowerLoco(0.08);
+    const clipKey = getLocoClipKey(mode);
     const target = actions[clipKey] || actions.idle_a || Object.values(actions)[0];
     if (!target) return;
     target.setLoop(THREE.LoopRepeat, Infinity);
-    target.timeScale = mode === 'run' ? speedScale * 1.15 : speedScale;
-    if (activeOneShot) return; // Wait until one-shot action finishes before crossfading back
+    target.timeScale = mode === 'run' ? speedScale * 0.92 : speedScale * 0.95;
     if (activeLoco === target && target.isRunning()) return;
     if (activeLoco && activeLoco !== target) {
       target.reset().setEffectiveWeight(1).play();
@@ -300,7 +403,8 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     activeLoco = target;
   };
 
-  const playOneShot = (clipNames, targetDuration = 0.42, clamp = false) => {
+  const playOneShot = (clipNames, targetDuration = 0.55, clamp = false, optsOne = {}) => {
+    const { splittable = false, minSpeed = 0.65, maxSpeed = 1.95 } = optsOne;
     const names = Array.isArray(clipNames) ? clipNames : [clipNames];
     let pickedKey = null;
     for (const nm of names) {
@@ -308,18 +412,26 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     }
     if (!pickedKey) return targetDuration;
 
-    const nextAct = actions[pickedKey];
+    const isMoving = desiredLocoMode === 'run' || desiredLocoMode === 'walk';
+    const useUpperSplit = Boolean(splittable && isMoving && !clamp && getUpperAction(pickedKey) && getLowerAction(getLocoClipKey(desiredLocoMode)));
+    const nextAct = useUpperSplit ? getUpperAction(pickedKey) : actions[pickedKey];
     const clipDur = Math.max(0.25, durations[pickedKey] || 0.8);
-    const speed = clamp ? 1.35 : Math.max(1.1, Math.min(2.6, clipDur / Math.max(0.28, targetDuration)));
+    const speed = clamp ? 1.25 : Math.max(minSpeed, Math.min(maxSpeed, clipDur / Math.max(0.28, targetDuration)));
     const actualDur = clipDur / speed;
 
     if (activeOneShot && activeOneShot !== nextAct) {
       activeOneShot.fadeOut(0.06);
     }
-    if (activeLoco && !clamp) {
-      activeLoco.fadeOut(0.08);
-    } else if (activeLoco && clamp) {
-      activeLoco.stop();
+    if (useUpperSplit) {
+      if (activeLoco) { activeLoco.stop(); activeLoco = null; }
+      syncLowerLoco(desiredLocoMode, desiredLocoSpeed);
+    } else {
+      stopLowerLoco(0.06);
+      if (activeLoco && !clamp) {
+        activeLoco.fadeOut(0.08);
+      } else if (activeLoco && clamp) {
+        activeLoco.stop();
+      }
     }
 
     nextAct.reset();
@@ -329,6 +441,10 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     nextAct.setEffectiveWeight(1);
     nextAct.fadeIn(0.06).play();
     activeOneShot = nextAct;
+    activeOneShotKey = pickedKey;
+    activeOneShotSpeed = speed;
+    activeOneShotSplittable = Boolean(splittable && !clamp);
+    activeOneShotIsUpper = useUpperSplit;
     return actualDur;
   };
 
@@ -376,7 +492,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     cloned,
     actionType: null,
     actionTimer: 0,
-    actionDuration: 0.38,
+    actionDuration: 0.45,
     comboIndex: 0,
     hitFlash: 0,
     hitFlinch: 0,
@@ -389,15 +505,20 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       playLoco(mode, speedScale);
     },
 
-    triggerAttack(comboStep = null) {
+    triggerAttack(comboStep = null, targetAtkCd = 0.72) {
       if (this.dead || this.downed) return null;
       const pool = attackPools[weaponTypeId] || attackPools.sword_shield;
       if (typeof comboStep === 'number') this.comboIndex = ((comboStep % pool.length) + pool.length) % pool.length;
       else this.comboIndex = (this.comboIndex + 1) % pool.length;
       const clipName = pool[this.comboIndex];
-      const dur = playOneShot([clipName, 'sword_regular_a'], 0.42, false);
+      const desiredDur = Math.max(0.38, Math.min(1.22, (targetAtkCd || 0.72) * 0.90));
+      const dur = playOneShot([clipName, 'sword_regular_a'], desiredDur, false, {
+        splittable: true,
+        minSpeed: 0.65,
+        maxSpeed: 1.85
+      });
       this.actionType = 'attack';
-      this.actionDuration = Math.min(0.68, dur);
+      this.actionDuration = Math.min(desiredDur + 0.14, dur);
       this.actionTimer = this.actionDuration;
       return { variant: this.comboIndex, duration: this.actionDuration };
     },
@@ -405,17 +526,25 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     triggerSkill(slot = 1) {
       if (this.dead || this.downed) return;
       const list = slot === 2 ? (skill2Map[weaponTypeId] || ['attack_jump']) : (skill1Map[weaponTypeId] || ['one_hand_slash_combo']);
-      const dur = playOneShot(list, slot === 2 ? 0.65 : 0.55, false);
+      const dur = playOneShot(list, slot === 2 ? 0.68 : 0.58, false, {
+        splittable: true,
+        minSpeed: 0.85,
+        maxSpeed: 2.0
+      });
       this.actionType = slot === 2 ? 'skill2' : 'skill1';
-      this.actionDuration = Math.min(0.85, dur);
+      this.actionDuration = Math.min(0.86, dur);
       this.actionTimer = this.actionDuration;
     },
 
-    triggerDodge() {
+    triggerDodge(dashVisualDur = 0.34) {
       if (this.dead || this.downed) return;
-      const dur = playOneShot(['roll', 'dodge_back'], 0.46, false);
+      const dur = playOneShot(['roll', 'dodge_back'], dashVisualDur, false, {
+        splittable: false,
+        minSpeed: 1.6,
+        maxSpeed: 3.2
+      });
       this.actionType = 'dodge';
-      this.actionDuration = Math.min(0.55, dur);
+      this.actionDuration = Math.min(0.42, dur);
       this.actionTimer = this.actionDuration;
     },
 
@@ -429,7 +558,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       if (this.dead) return;
       this.hitFlash = 0.18;
       if (!activeOneShot && !this.downed) {
-        const dur = playOneShot(['hit_chest'], 0.24, false);
+        const dur = playOneShot(['hit_chest'], 0.24, false, { splittable: true });
         this.actionType = 'hit';
         this.actionDuration = Math.min(0.28, dur);
         this.actionTimer = this.actionDuration;
@@ -439,16 +568,20 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     triggerDeath() {
       this.dead = true;
       this.actionType = 'death';
-      playOneShot(['death_a'], 1.2, true);
+      playOneShot(['death_a'], 1.2, true, { splittable: false });
     },
 
     update(dt) {
       if (this.downed && !wasDowned && !this.dead) {
         wasDowned = true;
-        playOneShot(['death_a'], 1.0, true);
+        playOneShot(['death_a'], 1.0, true, { splittable: false });
       } else if (!this.downed && wasDowned && !this.dead) {
         wasDowned = false;
         if (activeOneShot) { activeOneShot.stop(); activeOneShot = null; }
+        activeOneShotKey = null;
+        activeOneShotSplittable = false;
+        activeOneShotIsUpper = false;
+        stopLowerLoco(0);
         activeLoco = null;
         playLoco('idle', 1.0);
       }
@@ -484,25 +617,18 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           if (activeOneShot) {
             const prev = activeOneShot;
             activeOneShot = null;
+            activeOneShotKey = null;
+            activeOneShotSplittable = false;
+            activeOneShotIsUpper = false;
+            stopLowerLoco(0.08);
             activeLoco = null;
             playLoco(desiredLocoMode, desiredLocoSpeed);
-            prev.fadeOut(0.12);
+            prev.fadeOut(0.10);
           }
         }
       }
     }
   };
-}
-
-// Reusable scratch math objects (zero per-frame GC allocation)
-const _qTmp = new THREE.Quaternion();
-const _eTmp = new THREE.Euler(0, 0, 0, 'YXZ');
-
-function applyParentDeltaEuler(bone, rx, ry, rz) {
-  if (!bone) return;
-  _eTmp.set(rx, ry, rz, 'YXZ');
-  _qTmp.setFromEuler(_eTmp);
-  bone.quaternion.premultiply(_qTmp);
 }
 
 /**
