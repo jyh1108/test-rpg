@@ -25,6 +25,14 @@ import {
   PATCH_NOTES
 } from './data.js';
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
+import {
+  preloadGlbAssets,
+  isGlbEnabled,
+  setGlbEnabled,
+  createAnimatedGlbModel,
+  createCombatVfxManager
+} from './glbModels.js';
+import { createFloor1Arena } from './floor1.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
 import { initForgeUI, openForgeModal } from './forge.js';
@@ -560,6 +568,56 @@ gridHelper.position.y = 0.02;
 arenaGroup.add(gridHelper);
 
 const townWorld = createTownWorld(scene);
+const floor1Arena = createFloor1Arena(scene);
+const combatVfx = createCombatVfxManager(scene);
+
+// Smart Hero Builder: Uses warrior_sword_shield.glb when weapon is sword_shield (falls back safely to procedural)
+function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false) {
+  if (weaponTypeId === 'sword_shield') {
+    const glb = createAnimatedGlbModel('warrior_sword_shield', {
+      scale: 1.05,
+      isAlly,
+      glowColor
+    });
+    if (glb) return glb;
+  }
+  const mesh = createHeroMesh(weaponTypeId, glowColor, isAlly);
+  mesh.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = false; } });
+  return mesh;
+}
+
+// Smart Mob Builder: Uses goblin_dual.glb for Floor 1 mobs & mid-boss (falls back safely to procedural)
+function buildMobMesh(floorNum, isMidBoss = false) {
+  if (floorNum === 1) {
+    const glb = createAnimatedGlbModel('goblin_dual', {
+      scale: isMidBoss ? 1.52 : 1.08,
+      isMidBoss
+    });
+    if (glb) return glb;
+  }
+  const mesh = createMobMesh(floorNum, isMidBoss);
+  mesh.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = false; } });
+  return mesh;
+}
+
+function setCombatArenaVisual(floorNum, isBoss = false) {
+  const useFloor1Field = floorNum === 1;
+  floor1Arena.setVisible(useFloor1Field);
+  arenaGroup.visible = !useFloor1Field;
+  if (useFloor1Field) {
+    scene.background.setHex(isBoss ? 0x628ec2 : 0x7cb9eb);
+    scene.fog.color.setHex(isBoss ? 0x89aecf : 0xb3daf5);
+    scene.fog.density = 0.0085;
+    dirLight.color.setHex(isBoss ? 0xffe4c4 : 0xfff5dc);
+    dirLight.intensity = 1.55;
+  } else {
+    scene.background.setHex(0x090f1d);
+    scene.fog.color.setHex(0x090f1d);
+    scene.fog.density = 0.022;
+    dirLight.color.setHex(0xffffff);
+    dirLight.intensity = 1.3;
+  }
+}
 let activeTownStation = null;
 const _townProjVec = new THREE.Vector3();
 const _townWorldVec = new THREE.Vector3();
@@ -714,6 +772,7 @@ function isAnyModalOpen() {
 
 function setTownEnvironment(isTown) {
   townWorld.setVisible(isTown);
+  floor1Arena.setVisible(false);
   arenaGroup.visible = !isTown;
   const uiLayer = document.getElementById('ui-layer');
   const combatCtrl = document.getElementById('combat-controls');
@@ -906,8 +965,7 @@ initPartyBoardUI({
       const key = `online_${remote.charId}`;
       let peer = state.remotePeers[key];
       if (!peer) {
-        const mesh = createHeroMesh(remote.weaponTypeId || 'sword_shield', 0x38bdf8, true);
-        mesh.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = false; } });
+        const mesh = buildHeroMesh(remote.weaponTypeId || 'sword_shield', 0x38bdf8, true);
         mesh.position.set(remote.x || 0, 0, remote.z || 8);
         scene.add(mesh);
         peer = {
@@ -952,7 +1010,9 @@ initPartyBoardUI({
 function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8) {
   if (state.previewMesh) scene.remove(state.previewMesh);
   if (state.player.mesh) { scene.remove(state.player.mesh); state.player.mesh = null; }
-  state.previewMesh = createHeroMesh(weaponTypeId, glowColor, false);
+  state.previewMesh = buildHeroMesh(weaponTypeId, glowColor, false);
+  state.previewMesh.userData.previewWep = weaponTypeId;
+  state.previewMesh.userData.previewGlow = glowColor;
   state.previewMesh.position.set(0, 0, 0);
   scene.add(state.previewMesh);
 }
@@ -1129,7 +1189,7 @@ channel.onmessage = (ev) => {
   if (msg.type === 'state') {
     let peer = state.remotePeers[msg.sender];
     if (!peer) {
-      const mesh = createHeroMesh(msg.weaponTypeId || 'sword_shield', 0x38bdf8, true);
+      const mesh = buildHeroMesh(msg.weaponTypeId || 'sword_shield', 0x38bdf8, true);
       scene.add(mesh);
       peer = { name: msg.sender, weaponTypeId: msg.weaponTypeId, mesh };
       state.remotePeers[msg.sender] = peer;
@@ -1151,8 +1211,7 @@ function rebuildPlayerMesh() {
   if (!save) return;
   if (state.player.mesh) scene.remove(state.player.mesh);
   const stats = getPlayerStats();
-  state.player.mesh = createHeroMesh(stats.wepType.id, stats.wepGlow, false);
-  state.player.mesh.traverse((ch) => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = false; } });
+  state.player.mesh = buildHeroMesh(stats.wepType.id, stats.wepGlow, false);
   state.player.mesh.position.set(state.player.x, 0, state.player.z);
   scene.add(state.player.mesh);
 }
@@ -1187,6 +1246,7 @@ function clearCombatEntities() {
   state.currentDungeon = null;
   state.dungeonWave = 0;
   state.dungeonWaveDelay = 0;
+  combatVfx.clear();
 }
 
 function spawnAiSquad(stats) {
@@ -1198,7 +1258,7 @@ function spawnAiSquad(stats) {
     { name: 'SILICA_서폿', weaponTypeId: 'grimoire', x: 0, z: 9.8 }
   ].forEach((p) => {
     const wt = WEAPON_TYPES[p.weaponTypeId];
-    const mesh = createHeroMesh(p.weaponTypeId, 0x22c55e, true);
+    const mesh = buildHeroMesh(p.weaponTypeId, 0x22c55e, true);
     mesh.position.set(p.x, 0, p.z);
     scene.add(mesh);
     state.allies.push({
@@ -1283,6 +1343,7 @@ function startDungeonCombat(dungeonId) {
   spawnAiSquad(stats);
 
   setupCommonCombatHud(stats, floorData);
+  setCombatArenaVisual(dg.floor, false);
   document.getElementById('hud-floor-tag').textContent = `DUNGEON // ${dg.id}`;
   spawnDungeonWave(1);
   updateHud();
@@ -1295,7 +1356,7 @@ function spawnDungeonWave(waveNum) {
   const waveDef = dg.waves[waveNum - 1];
 
   if (waveDef === 'midboss') {
-    const mbMesh = createMobMesh(dg.floor, true);
+    const mbMesh = buildMobMesh(dg.floor, true);
     mbMesh.position.set(0, 0, -5);
     scene.add(mbMesh);
     state.mobs.push({
@@ -1308,7 +1369,7 @@ function spawnDungeonWave(waveNum) {
     });
 
     [-4.5, 4.5].forEach((mx) => {
-      const mMesh = createMobMesh(dg.floor, false);
+      const mMesh = buildMobMesh(dg.floor, false);
       mMesh.position.set(mx, 0, -4.5);
       scene.add(mMesh);
       state.mobs.push({
@@ -1330,7 +1391,7 @@ function spawnDungeonWave(waveNum) {
       const dist = 5.5 + (i % 2) * 2.2;
       const mx = Math.cos(ang) * dist;
       const mz = -3.5 + Math.sin(ang) * 2.5;
-      const mMesh = createMobMesh(dg.floor, false);
+      const mMesh = buildMobMesh(dg.floor, false);
       mMesh.position.set(mx, 0, mz);
       scene.add(mMesh);
       state.mobs.push({
@@ -1392,6 +1453,7 @@ function startFloorCombat(floorNum) {
   setTimeout(() => cutin.classList.add('hidden'), 2400);
 
   setupCommonCombatHud(stats, floorData);
+  setCombatArenaVisual(floorNum, true);
   document.getElementById('boss-hud-floor').textContent = `${floorNum}F BOSS`;
   document.getElementById('boss-hud-name').textContent = floorData.name;
   document.getElementById('hud-floor-tag').textContent = `BATTLE // ${floorNum}F`;
@@ -1473,6 +1535,14 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
   if (elemInfo && elemInfo.mult !== 1.0) finalDmg = Math.max(1, Math.round(finalDmg * elemInfo.mult));
   if (mob.isMidBoss && mob.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
   mob.hp = Math.max(0, mob.hp - finalDmg);
+  if (mob.mesh?.userData?.animCtrl) mob.mesh.userData.animCtrl.triggerHit();
+  combatVfx.spawnHitSparks({
+    x: mob.x,
+    y: mob.isMidBoss ? 1.4 : 0.95,
+    z: mob.z,
+    color: isCrit ? 0xfbbf24 : (dmgType === 'mag' ? 0xc084fc : 0xfef08a),
+    count: isCrit ? 10 : 6
+  });
 
   let prefix = isCrit ? 'CRIT ' : '';
   let color = isCrit ? '#fbbf24' : dmgType === 'mag' ? '#c084fc' : '#ffffff';
@@ -1493,7 +1563,7 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
   }
 
   if (mob.hp <= 0) {
-    scene.remove(mob.mesh);
+    combatVfx.addDyingMesh(mob.mesh, 0.52);
     const idx = state.mobs.indexOf(mob);
     if (idx !== -1) state.mobs.splice(idx, 1);
 
@@ -1653,7 +1723,38 @@ function performAttack(skillObj = null) {
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
 
-  state.player.swingTimer = 0.2;
+  state.player.swingTimer = skillObj ? 0.36 : 0.24;
+  const pCtrl = state.player.mesh?.userData?.animCtrl;
+  const isSk2 = Boolean(skillObj && stats.sk2 && skillObj.id === stats.sk2.id);
+  if (pCtrl) {
+    if (skillObj) pCtrl.triggerSkill(isSk2 ? 2 : 1);
+    else pCtrl.triggerAttack();
+  }
+  if (!wt.isRanged) {
+    const slashColor = skillObj
+      ? (isSk2 ? 0xfbbf24 : 0x38bdf8)
+      : (stats.wepGlow || 0xe0f2fe);
+    combatVfx.spawnSlashArc({
+      x: state.player.x,
+      z: state.player.z,
+      rotY: state.player.rotY,
+      color: slashColor,
+      radius: skillObj ? 2.65 : 2.0,
+      tilt: pCtrl && pCtrl.comboIndex === 1 ? -0.32 : 0.28,
+      scale: skillObj ? 1.25 : 1.0,
+      duration: skillObj ? 0.32 : 0.22,
+      doubleCross: Boolean(skillObj)
+    });
+    if (skillObj) {
+      combatVfx.spawnSkillWave({
+        x: state.player.x,
+        z: state.player.z,
+        color: slashColor,
+        maxRadius: isSk2 ? 3.8 : 3.0,
+        duration: 0.36
+      });
+    }
+  }
   if (skillObj?.healParty) { grantPartyHeal(skillObj.healParty); showToast(`💚 ${skillObj.name} (Lv.${skillObj.level})! 파티 회복!`); }
   if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); showToast(`💠 ${skillObj.name} (Lv.${skillObj.level})! 보호막 전개!`); }
 
@@ -1764,6 +1865,15 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   if (!state.boss || state.boss.hp <= 0) return;
   state.boss.hp = Math.max(0, state.boss.hp - dmg);
   if (!fromRemote) {
+    combatVfx.spawnHitSparks({
+      x: state.boss.x,
+      y: 1.5,
+      z: state.boss.z,
+      color: isCrit ? 0xfbbf24 : (dmgType === 'mag' ? 0xc084fc : 0xfef08a),
+      count: isCrit ? 10 : 5
+    });
+  }
+  if (!fromRemote) {
     reportOnlinePartyDamage(dmg);
     let prefix = isCrit ? 'CRIT ' : '';
     let color = isCrit ? '#fbbf24' : dmgType === 'mag' ? '#c084fc' : '#ffffff';
@@ -1804,6 +1914,8 @@ function damagePlayer(rawDmg, attackerElem = 'none') {
   }
   if (actual > 0) {
     state.player.hp = Math.max(0, state.player.hp - actual);
+    if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerHit();
+    combatVfx.spawnHitSparks({ x: state.player.x, y: 1.05, z: state.player.z, color: 0xf87171, count: 6 });
     spawnFloatingText(`-${actual}`, state.player.x, state.player.z, '#f87171');
   }
   if (state.player.hp <= 0) {
@@ -1931,11 +2043,20 @@ function updateMobs(dt) {
   if (candidates.length === 0) return handleDefeat();
 
   state.mobs.forEach((m) => {
+    const mCtrl = m.mesh?.userData?.animCtrl;
     if (m.staggeredTimer > 0) {
       m.staggeredTimer -= dt;
-      m.mesh.rotation.z = Math.sin(performance.now() * 0.03) * 0.14;
-      if (m.staggeredTimer <= 0) m.mesh.rotation.z = 0;
+      if (mCtrl) {
+        mCtrl.staggered = true;
+        mCtrl.setLocomotion('idle', 0.6);
+        mCtrl.update(dt);
+      } else {
+        m.mesh.rotation.z = Math.sin(performance.now() * 0.03) * 0.14;
+        if (m.staggeredTimer <= 0) m.mesh.rotation.z = 0;
+      }
       return;
+    } else if (mCtrl) {
+      mCtrl.staggered = false;
     }
 
     let target = candidates[0], bestD = Infinity;
@@ -1949,9 +2070,11 @@ function updateMobs(dt) {
     m.rotY = Math.atan2(dx, dz);
     m.mesh.rotation.y = m.rotY;
 
+    let mobMoving = false;
     if (dist > m.range) {
       m.x += (dx / dist) * m.speed * dt;
       m.z += (dz / dist) * m.speed * dt;
+      mobMoving = true;
     }
 
     state.mobs.forEach((other) => {
@@ -1969,10 +2092,14 @@ function updateMobs(dt) {
     m.atkTimer -= dt;
     if (m.atkTimer <= 0 && dist <= m.range + 1.1) {
       m.atkTimer = m.isMidBoss ? 2.5 : 2.1;
+      if (mCtrl) mCtrl.triggerWindup(m.isMidBoss ? 1.25 : 0.85);
       if (m.isMidBoss) {
         createTelegraph({
           type: 'cone', x: m.x, z: m.z, radius: 4.5, angle: m.rotY, duration: 1.25, color: 0xf59e0b,
           onResolve: () => {
+            if (m.hp <= 0) return;
+            if (mCtrl) mCtrl.triggerAttack();
+            combatVfx.spawnSlashArc({ x: m.x, z: m.z, rotY: m.rotY, color: 0xf59e0b, radius: 3.4, duration: 0.3, doubleCross: true });
             if (Math.hypot(state.player.x - m.x, state.player.z - m.z) <= 4.5) damagePlayer(m.atk, m.element || 'none');
             state.allies.forEach((a) => {
               if (!a.downed && Math.hypot(a.x - m.x, a.z - m.z) <= 4.5) {
@@ -1988,6 +2115,9 @@ function updateMobs(dt) {
         createTelegraph({
           type: 'circle', x: target.ref.x, z: target.ref.z, radius: 1.8, duration: 0.85, color: 0xef4444,
           onResolve: () => {
+            if (m.hp <= 0) return;
+            if (mCtrl) mCtrl.triggerAttack();
+            combatVfx.spawnSlashArc({ x: m.x, z: m.z, rotY: m.rotY, color: 0xf87171, radius: 1.9, duration: 0.24, doubleCross: true });
             if (Math.hypot(state.player.x - target.ref.x, state.player.z - target.ref.z) <= 1.9) damagePlayer(m.atk, m.element || 'none');
             state.allies.forEach((a) => {
               if (!a.downed && Math.hypot(a.x - target.ref.x, a.z - target.ref.z) <= 1.9) {
@@ -2000,6 +2130,12 @@ function updateMobs(dt) {
           }
         });
       }
+    }
+
+    if (mCtrl) {
+      const isWindup = mCtrl.actionType === 'windup' && mCtrl.actionTimer > 0;
+      mCtrl.setLocomotion(mobMoving && !isWindup ? 'run' : 'idle', mobMoving ? 1.1 : 1.0);
+      mCtrl.update(dt);
     }
   });
 }
@@ -2092,8 +2228,14 @@ function updateAllies(dt) {
   document.getElementById('btn-revive').classList.toggle('hidden', !(nearDowned && !state.player.downed));
 
   state.allies.forEach((a) => {
-    a.mesh.rotation.z = a.downed ? Math.PI / 2 : 0;
-    if (a.downed) return;
+    const aCtrl = a.mesh?.userData?.animCtrl;
+    if (a.downed) {
+      if (aCtrl) { aCtrl.downed = true; aCtrl.update(dt); }
+      else a.mesh.rotation.z = Math.PI / 2;
+      return;
+    }
+    if (aCtrl) aCtrl.downed = false;
+    else a.mesh.rotation.z = 0;
     if (a.weaponTypeId === 'grimoire') {
       a.supportTimer -= dt;
       if (a.supportTimer <= 0) {
@@ -2112,7 +2254,9 @@ function updateAllies(dt) {
           showToast(`💚 ${a.name} 님이 부활시켰습니다!`);
         }
       }
-      a.mesh.position.set(a.x, 0, a.z); return;
+      a.mesh.position.set(a.x, 0, a.z);
+      if (aCtrl) { aCtrl.setLocomotion(d > 1.4 ? 'run' : 'idle', 1.05); aCtrl.update(dt); }
+      return;
     }
 
     if (state.combatType === 'dungeon') {
@@ -2123,17 +2267,23 @@ function updateAllies(dt) {
         if (d < bestD) { bestD = d; targetMob = m; }
       });
       const dx = targetMob.x - a.x, dz = targetMob.z - a.z, dist = Math.hypot(dx, dz);
-      if (dist > a.wep.range) { a.x += (dx / dist) * 5.6 * dt; a.z += (dz / dist) * 5.6 * dt; }
+      const aMoving = dist > a.wep.range;
+      if (aMoving) { a.x += (dx / dist) * 5.6 * dt; a.z += (dz / dist) * 5.6 * dt; }
       a.mesh.position.set(a.x, 0, a.z); a.mesh.rotation.y = Math.atan2(dx, dz);
 
       a.atkTimer -= dt;
       if (a.atkTimer <= 0 && dist <= a.wep.range + 1.2) {
         a.atkTimer = a.wep.atkCd * 2.2;
+        if (aCtrl) aCtrl.triggerAttack();
         if (a.wep.isRanged) {
           spawnProjectile(a.x, a.z, targetMob.x, targetMob.z, a.wep.projColor, () => damageMob(targetMob, a.atk, false, 6, a.wep.dmgType));
         } else {
           damageMob(targetMob, a.atk, false, a.weaponTypeId === 'sword_shield' ? 14 : 6, a.wep.dmgType);
         }
+      }
+      if (aCtrl) {
+        aCtrl.setLocomotion(aMoving ? 'run' : 'idle', aMoving ? 1.05 : 1.0);
+        aCtrl.update(dt);
       }
       return;
     }
@@ -2145,12 +2295,14 @@ function updateAllies(dt) {
 
     const dx = goalX - a.x, dz = goalZ - a.z, dist = Math.hypot(dx, dz);
     const desiredRange = shareTg ? 0.8 : a.wep.range;
-    if (dist > desiredRange) { a.x += (dx / dist) * 5.6 * dt; a.z += (dz / dist) * 5.6 * dt; }
+    const aMoving = dist > desiredRange;
+    if (aMoving) { a.x += (dx / dist) * 5.6 * dt; a.z += (dz / dist) * 5.6 * dt; }
     a.mesh.position.set(a.x, 0, a.z); a.mesh.rotation.y = Math.atan2(dx, dz);
 
     a.atkTimer -= dt;
     if (a.atkTimer <= 0 && dist <= desiredRange + 1.2 && !shareTg) {
       a.atkTimer = a.wep.atkCd * 2.2;
+      if (aCtrl) aCtrl.triggerAttack();
       if (targetTotem) {
         targetTotem.hp -= a.atk;
         if (targetTotem.hp <= 0) { scene.remove(targetTotem.mesh); state.totems.shift(); if (state.totems.length === 0) setMechanicBanner(''); }
@@ -2159,6 +2311,10 @@ function updateAllies(dt) {
       } else {
         applyBossDamage(a.atk, false, false, a.weaponTypeId === 'sword_shield' ? 16 : 7, a.wep.dmgType);
       }
+    }
+    if (aCtrl) {
+      aCtrl.setLocomotion(aMoving ? 'run' : 'idle', aMoving ? 1.05 : 1.0);
+      aCtrl.update(dt);
     }
   });
 }
@@ -2346,6 +2502,8 @@ function triggerDodge() {
   state.player.x += Math.sin(state.player.rotY) * 3.1;
   state.player.z += Math.cos(state.player.rotY) * 3.1;
   clampArenaPos(state.player);
+  if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerDodge();
+  combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x34d399, maxRadius: 1.8, duration: 0.26 });
   spawnFloatingText('DODGE', state.player.x, state.player.z, '#34d399');
 }
 
@@ -2707,8 +2865,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v170Note = {
+    version: 'v1.7.0 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[1층 리얼 3D 모델 적용] 검사의 한손검&방패 착용 시 전용 3D 전사 모델(warrior_sword_shield.glb), 1-1 던전 몬스터·중간보스에 쌍도끼 고블린 3D 모델(goblin_dual.glb) 적용',
+      '[애니메이션 & 전투 모션 구현] 내장 Idle/Walk/Run 모션 블렌딩 + 3단 검기 콤보·스킬 도약/회전베기·방패 가드·회피·피격 경직·고블린 쌍수 선딜/X자 베기·사망 쓰러짐 모션 및 3D 검기 궤적·타격 스파크 추가',
+      '[1층 전용 3D 필드 & 안전 복구 스위치] 1층 던전/보스 전용 초원·고대 유적 전투장 추가 및 ☰ 메뉴에 [✨ 3D 리얼 모델 사용] 원클릭 되돌리기 스위치 제공'
+    ]
+  };
   const v160Note = {
-    version: 'v1.6.0 (현재 버전)',
+    version: 'v1.6.0',
     date: '2026-12-02',
     items: [
       '[파티 모집 게시판 오픈] 100층 거대 탑 [층 공략 게이트] 바로 옆에 3D [👥 파티 모집 게시판] 설치 및 층 공략 창·우측 상단 퀵메뉴에 바로가기 추가',
@@ -2883,7 +3050,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -3013,6 +3180,7 @@ document.getElementById('btn-unlock-demo').addEventListener('click', () => {
 function renderPartyModal() {
   document.getElementById('room-code-display').textContent = state.roomCode;
   document.getElementById('chk-ai-squad').checked = save.aiSquad;
+  const glbChk = document.getElementById('chk-use-glb'); if (glbChk) glbChk.checked = isGlbEnabled();
   const peers = Object.values(state.remotePeers);
   const job = JOB_CLASSES[save.jobId];
   const cs = getCloudStatus();
@@ -3082,6 +3250,30 @@ document.getElementById('btn-join-room').addEventListener('click', () => {
 document.getElementById('chk-ai-squad').addEventListener('change', (e) => {
   save.aiSquad = e.target.checked; persistSave(); renderPartyModal();
 });
+const chkUseGlb = document.getElementById('chk-use-glb');
+if (chkUseGlb) {
+  chkUseGlb.checked = isGlbEnabled();
+  chkUseGlb.addEventListener('change', (e) => {
+    setGlbEnabled(e.target.checked);
+    if (save) rebuildPlayerMesh();
+    showToast(e.target.checked
+      ? '✨ 3D 리얼 모델(검방 검사 · 1층 고블린)이 활성화되었습니다!'
+      : '📦 기존 도형 모델로 되돌렸습니다.');
+  });
+}
+
+preloadGlbAssets({
+  onLoaded: () => {
+    if (!isGlbEnabled()) return;
+    if (state.mode === 'char_select' || state.mode === 'char_create') {
+      if (state.previewMesh?.userData?.previewWep) {
+        setPreviewMesh(state.previewMesh.userData.previewWep, state.previewMesh.userData.previewGlow);
+      }
+    } else if (save) {
+      rebuildPlayerMesh();
+    }
+  }
+});
 
 // --- Main Loop ---
 let lastTime = performance.now(), syncAccum = 0;
@@ -3092,9 +3284,15 @@ function animate(now) {
   lastTime = now;
 
   if (state.mode === 'char_select' || state.mode === 'char_create') {
-    if (state.previewMesh) state.previewMesh.rotation.y += dt * 0.9;
-    camera.position.lerp(new THREE.Vector3(0, 2.7, 5.2), 0.1);
-    camera.lookAt(0, 0.7, 0);
+    if (state.previewMesh) {
+      state.previewMesh.rotation.y += dt * 0.65;
+      if (state.previewMesh.userData?.animCtrl) {
+        state.previewMesh.userData.animCtrl.setLocomotion('idle', 1.0);
+        state.previewMesh.userData.animCtrl.update(dt);
+      }
+    }
+    camera.position.lerp(new THREE.Vector3(0, 2.4, 5.2), 0.1);
+    camera.lookAt(0, 0.9, 0);
     renderer.render(scene, camera);
     return;
   }
@@ -3146,12 +3344,24 @@ function animate(now) {
     }
 
     if (state.player.mesh) {
-      const bobY = len > 0.05 ? Math.abs(Math.sin(now * 0.014)) * 0.14 : 0;
-      state.player.mesh.position.set(state.player.x, bobY, state.player.z);
-      state.player.mesh.rotation.y = state.player.rotY;
-      state.player.mesh.rotation.z = 0;
-      if (state.player.mesh.userData?.weaponPivot) {
-        state.player.mesh.userData.weaponPivot.rotation.x = len > 0.05 ? Math.sin(now * 0.014) * 0.22 : 0;
+      const pCtrl = state.player.mesh.userData?.animCtrl;
+      if (pCtrl) {
+        state.player.mesh.position.set(state.player.x, 0, state.player.z);
+        state.player.mesh.rotation.y = state.player.rotY;
+        state.player.mesh.rotation.z = 0;
+        pCtrl.downed = false;
+        if (len > 0.62) pCtrl.setLocomotion('run', 1.05);
+        else if (len > 0.05) pCtrl.setLocomotion('walk', 1.25);
+        else pCtrl.setLocomotion('idle', 1.0);
+        pCtrl.update(dt);
+      } else {
+        const bobY = len > 0.05 ? Math.abs(Math.sin(now * 0.014)) * 0.14 : 0;
+        state.player.mesh.position.set(state.player.x, bobY, state.player.z);
+        state.player.mesh.rotation.y = state.player.rotY;
+        state.player.mesh.rotation.z = 0;
+        if (state.player.mesh.userData?.weaponPivot) {
+          state.player.mesh.userData.weaponPivot.rotation.x = len > 0.05 ? Math.sin(now * 0.014) * 0.22 : 0;
+        }
       }
     }
 
@@ -3193,14 +3403,25 @@ function animate(now) {
     }
 
     if (state.player.mesh) {
+      const pCtrl = state.player.mesh.userData?.animCtrl;
       state.player.mesh.position.set(state.player.x, 0, state.player.z);
       state.player.mesh.rotation.y = state.player.rotY;
-      state.player.mesh.rotation.z = state.player.downed ? Math.PI / 2 : 0;
-      if (state.player.swingTimer > 0) {
-        state.player.swingTimer -= dt;
-        state.player.mesh.userData.weaponPivot.rotation.x = Math.sin(state.player.swingTimer * 28) * 1.3;
+      if (pCtrl) {
+        state.player.mesh.rotation.z = 0;
+        pCtrl.downed = Boolean(state.player.downed);
+        if (state.player.swingTimer > 0) state.player.swingTimer = Math.max(0, state.player.swingTimer - dt);
+        if (len > 0.55 && !state.player.downed) pCtrl.setLocomotion('run', 1.15);
+        else if (len > 0.05 && !state.player.downed) pCtrl.setLocomotion('walk', 1.25);
+        else pCtrl.setLocomotion('idle', 1.0);
+        pCtrl.update(dt);
       } else {
-        state.player.mesh.userData.weaponPivot.rotation.x = 0;
+        state.player.mesh.rotation.z = state.player.downed ? Math.PI / 2 : 0;
+        if (state.player.swingTimer > 0) {
+          state.player.swingTimer -= dt;
+          state.player.mesh.userData.weaponPivot.rotation.x = Math.sin(state.player.swingTimer * 28) * 1.3;
+        } else {
+          state.player.mesh.userData.weaponPivot.rotation.x = 0;
+        }
       }
     }
 
@@ -3227,13 +3448,24 @@ function animate(now) {
     Object.values(state.remotePeers).forEach((peer) => {
       if (!peer || !peer.mesh) return;
       if (typeof peer.tx === 'number' && typeof peer.tz === 'number') {
+        const moveD = Math.hypot(peer.tx - peer.x, peer.tz - peer.z);
         peer.x += (peer.tx - peer.x) * Math.min(1, dt * 8);
         peer.z += (peer.tz - peer.z) * Math.min(1, dt * 8);
         peer.mesh.position.set(peer.x, 0, peer.z);
         peer.mesh.rotation.y = peer.rotY || 0;
-        peer.mesh.rotation.z = peer.downed ? Math.PI / 2 : 0;
+        const rCtrl = peer.mesh.userData?.animCtrl;
+        if (rCtrl) {
+          peer.mesh.rotation.z = 0;
+          rCtrl.downed = Boolean(peer.downed);
+          rCtrl.setLocomotion(moveD > 0.08 ? 'run' : 'idle', 1.1);
+          rCtrl.update(dt);
+        } else {
+          peer.mesh.rotation.z = peer.downed ? Math.PI / 2 : 0;
+        }
       }
     });
+    floor1Arena.update(now * 0.001);
+    combatVfx.update(dt);
     syncOnlinePartyCombatTick(dt, save, state.player);
 
     let shakeX = 0, shakeZ = 0;
