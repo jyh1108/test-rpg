@@ -476,7 +476,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090f1d);
 scene.fog = new THREE.FogExp2(0x090f1d, 0.022);
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 240);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 420);
 camera.position.set(0, 4.5, 6.5);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -495,19 +495,19 @@ dirLight.castShadow = true;
 dirLight.shadow.mapSize.width = 1024;
 dirLight.shadow.mapSize.height = 1024;
 dirLight.shadow.camera.near = 4;
-dirLight.shadow.camera.far = 78;
-dirLight.shadow.camera.left = -24;
-dirLight.shadow.camera.right = 24;
-dirLight.shadow.camera.top = 24;
-dirLight.shadow.camera.bottom = -24;
+dirLight.shadow.camera.far = 96;
+dirLight.shadow.camera.left = -30;
+dirLight.shadow.camera.right = 30;
+dirLight.shadow.camera.top = 30;
+dirLight.shadow.camera.bottom = -30;
 dirLight.shadow.bias = -0.0008;
 scene.add(dirLight);
 
 // 360° Free Orbit Camera state for Town Plaza
 const townCam = {
-  yaw: 0,           // 0 = looking North toward Blue Crystal
-  pitch: 0.36,      // vertical elevation angle (rad)
-  distance: 14.5,   // wide scenic distance
+  yaw: 0,           // 0 = looking North toward 100-Floor Aincrad Tower
+  pitch: 0.24,      // slight upward horizon framing for the 100F Tower
+  distance: 14.2,   // wide scenic distance
   dragging: false,
   touchId: null,
   lastX: 0,
@@ -526,8 +526,8 @@ function applyTownCameraFov(isTown) {
 
 function resetTownCamera() {
   townCam.yaw = 0;
-  townCam.pitch = 0.36;
-  townCam.distance = window.innerHeight > window.innerWidth ? 15.8 : 13.8;
+  townCam.pitch = 0.24;
+  townCam.distance = window.innerHeight > window.innerWidth ? 15.2 : 13.6;
 }
 
 const arenaGroup = new THREE.Group();
@@ -704,9 +704,9 @@ function setTownEnvironment(isTown) {
   applyTownCameraFov(isTown);
 
   if (isTown) {
-    scene.background.setHex(0x88c4f2);
-    scene.fog.color.setHex(0xb8ddf8);
-    scene.fog.density = 0.0072;
+    scene.background.setHex(0x7abcf0);
+    scene.fog.color.setHex(0xc4e2fa);
+    scene.fog.density = 0.0042;
     dirLight.color.setHex(0xfff5dc);
     dirLight.intensity = 1.6;
     if (uiLayer) uiLayer.classList.add('town-3d-active');
@@ -1143,7 +1143,7 @@ function enterTown() {
   clearCombatEntities();
   resetMovementInput();
   const stats = getPlayerStats();
-  state.player.x = 0; state.player.z = 5.4; state.player.rotY = Math.PI;
+  state.player.x = 0; state.player.z = 5.8; state.player.rotY = Math.PI;
   resetTownCamera();
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
@@ -2147,7 +2147,7 @@ window.addEventListener('mousemove', (e) => {
     townCam.lastX = e.clientX;
     townCam.lastY = e.clientY;
     townCam.yaw -= dx * 0.0065;
-    townCam.pitch = Math.max(0.16, Math.min(0.88, townCam.pitch + dy * 0.005));
+    townCam.pitch = Math.max(0.05, Math.min(0.86, townCam.pitch + dy * 0.005));
   }
 });
 window.addEventListener('mouseup', () => {
@@ -2217,7 +2217,7 @@ gameCanvas.addEventListener('touchmove', (e) => {
       townCam.lastX = t.clientX;
       townCam.lastY = t.clientY;
       townCam.yaw -= dx * 0.0072;
-      townCam.pitch = Math.max(0.16, Math.min(0.88, townCam.pitch + dy * 0.0052));
+      townCam.pitch = Math.max(0.05, Math.min(0.86, townCam.pitch + dy * 0.0052));
     }
   }
 }, { passive: false });
@@ -2609,8 +2609,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v155Note = {
+    version: 'v1.5.5 (현재 버전)',
+    date: '2026-12-02',
+    items: [
+      '[소아온 1층 시작의 마을 리뉴얼] 기존 초록 숲·나무·산악 배경을 전면 제거하고, 부유성 아인크라드 1층 석조 도시·아치형 회랑·외곽 성벽·구름바다·상층부 실루엣으로 교체',
+      '[100층 거대 탑 & 층 공략 게이트 이전] 광장 북쪽 대로 끝에 하늘로 솟구치는 아인크라드 100층 거대 탑과 푸른 대형 포탈을 세우고, 탑 입구로 걸어가면 [⚔️ 층 공략 게이트]가 뜨도록 변경',
+      '[시작의 마을 중앙 전이 광장] 중앙 구역을 탁 트인 시안 마법진 전이 광장과 4개 크리스탈 오벨리스크로 구성해 입장 즉시 거대 탑이 한눈에 보이도록 시야 각도 개선'
+    ]
+  };
   const v154Note = {
-    version: 'v1.5.4 (현재 버전)',
+    version: 'v1.5.4',
     date: '2026-12-02',
     items: [
       '[좌측 상단 HUD 슬림화] 정보칸을 Lv · 체력(HP) · 마나(MP)만 남기도록 축소해 모바일 시야 확보',
@@ -2759,7 +2768,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -3023,9 +3032,9 @@ function animate(now) {
       state.player.z + Math.cos(townCam.yaw) * horizDist
     );
     camera.position.lerp(camTargetPos, 0.14);
-    const lookAheadX = state.player.x - Math.sin(townCam.yaw) * 1.4;
-    const lookAheadZ = state.player.z - Math.cos(townCam.yaw) * 1.4;
-    camera.lookAt(lookAheadX, 1.75, lookAheadZ);
+    const lookAheadX = state.player.x - Math.sin(townCam.yaw) * 2.2;
+    const lookAheadZ = state.player.z - Math.cos(townCam.yaw) * 2.2;
+    camera.lookAt(lookAheadX, 2.35, lookAheadZ);
     camera.updateMatrixWorld();
     updateTownProximityAndLabels(modalOpen);
   } else if (state.mode === 'combat') {

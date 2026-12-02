@@ -10,37 +10,39 @@ function enableShadow(obj, cast = true, receive = true) {
   return obj;
 }
 
-// === PROCEDURAL HIGH-DETAIL TEXTURES ===
-function createSkyDomeTexture() {
+// === PROCEDURAL SAO ARCHITECTURE TEXTURES ===
+function createSaoSkyTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 256;
   const ctx = c.getContext('2d');
 
+  // Crisp Aincrad Floor 1 bright cerulean sky -> pale golden-white horizon
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#1e63b8');
-  grad.addColorStop(0.35, '#4da3e8');
-  grad.addColorStop(0.62, '#9bd4f8');
-  grad.addColorStop(0.82, '#e2f1fc');
-  grad.addColorStop(1.0, '#fef3c7');
+  grad.addColorStop(0.0, '#124e9b');
+  grad.addColorStop(0.28, '#2b7ed4');
+  grad.addColorStop(0.55, '#6cb8f2');
+  grad.addColorStop(0.76, '#c6e5fc');
+  grad.addColorStop(0.9, '#eef6ff');
+  grad.addColorStop(1.0, '#dceaf7');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Soft golden afternoon sun halo
-  const sunGrad = ctx.createRadialGradient(380, 96, 6, 380, 96, 84);
-  sunGrad.addColorStop(0, 'rgba(255, 253, 232, 0.95)');
-  sunGrad.addColorStop(0.28, 'rgba(254, 240, 180, 0.52)');
+  // Bright sun flare
+  const sunGrad = ctx.createRadialGradient(390, 82, 5, 390, 82, 92);
+  sunGrad.addColorStop(0, 'rgba(255, 254, 240, 0.96)');
+  sunGrad.addColorStop(0.28, 'rgba(254, 243, 199, 0.48)');
   sunGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = sunGrad;
-  ctx.fillRect(280, 0, 220, 200);
+  ctx.fillRect(280, 0, 232, 190);
 
-  // Soft horizon cloud wisps
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-  for (let i = 0; i < 18; i++) {
-    const cx = (i * 53 + 25) % 512;
-    const cy = 115 + (i % 4) * 14;
+  // High altitude cirrus wisps
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+  for (let i = 0; i < 22; i++) {
+    const cx = (i * 47 + 19) % 512;
+    const cy = 98 + (i % 5) * 14;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 38 + (i % 3) * 18, 9 + (i % 2) * 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, 42 + (i % 3) * 18, 7 + (i % 2) * 4, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -49,14 +51,14 @@ function createSkyDomeTexture() {
   return tex;
 }
 
-function createStonePlazaTexture() {
+function createSaoPlazaStoneTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d');
 
-  // Mortar base
-  ctx.fillStyle = '#6c7788';
+  // Clean European warm-ivory cobblestone mortar (NO green moss)
+  ctx.fillStyle = '#8b93a0';
   ctx.fillRect(0, 0, 512, 512);
 
   const cols = 8;
@@ -69,92 +71,214 @@ function createStonePlazaTexture() {
     for (let col = -1; col <= cols; col++) {
       const x = col * tw + offset;
       const y = r * th;
-      const hash = (r * 37 + (col + 5) * 53) % 29;
-      const base = 166 + (hash - 14);
-      const warm = ((r * 11 + col * 19) % 11) - 4;
-      ctx.fillStyle = `rgb(${base + warm + 8}, ${base + warm + 4}, ${base + 2})`;
+      const hash = (r * 37 + (col + 7) * 53) % 24;
+      const base = 188 + (hash - 12);
+      const warm = ((r * 13 + col * 17) % 9) - 2;
+      ctx.fillStyle = `rgb(${base + warm + 6}, ${base + warm + 3}, ${base - 2})`;
       ctx.fillRect(x + 2, y + 2, tw - 4, th - 4);
 
-      // Stone surface speckles
-      ctx.fillStyle = 'rgba(255,255,255,0.14)';
-      ctx.fillRect(x + 3, y + 3, tw - 6, 4);
-      ctx.fillStyle = 'rgba(15,23,42,0.16)';
-      ctx.fillRect(x + 3, y + th - 6, tw - 6, 4);
-
-      if (hash % 5 === 0) {
-        ctx.fillStyle = 'rgba(74, 124, 89, 0.22)';
-        ctx.fillRect(x + 1, y + th - 4, tw * 0.45, 3);
-      }
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.fillRect(x + 3, y + 3, tw - 6, 3);
+      ctx.fillStyle = 'rgba(30,41,59,0.14)';
+      ctx.fillRect(x + 3, y + th - 5, tw - 6, 3);
     }
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(11, 11);
+  tex.repeat.set(14, 14);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-function createTimberWallTexture(plaster = '#ede4d3', beam = '#5c3a21', withWindow = true) {
+function createTeleportMosaicTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+
+  ctx.clearRect(0, 0, 512, 512);
+  const cx = 256, cy = 256;
+
+  // Outer ivory marble ring
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.92)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 248, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Inner slate-blue stone inlay
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 224, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Mid light stone circle
+  ctx.fillStyle = '#cbd5e1';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 198, 0, Math.PI * 2);
+  ctx.fill();
+
+  // SAO geometric cyan lines & 8-point compass star
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 210, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 138, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#0ea5e9';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 52, cy + Math.sin(a) * 52);
+    ctx.lineTo(cx + Math.cos(a) * 210, cy + Math.sin(a) * 210);
+    ctx.stroke();
+  }
+
+  // Center luminous cyan hex crest
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3 - Math.PI / 6;
+    const px = cx + Math.cos(a) * 74;
+    const py = cy + Math.sin(a) * 74;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#7dd3fc';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createTowerMasonryTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+
+  // Monumental Aincrad blue-grey iron & white stone masonry
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const rows = 16;
+  const cols = 8;
+  const rh = 512 / rows;
+  const cw = 512 / cols;
+
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * (cw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      const x = col * cw + off;
+      const y = r * rh;
+      const v = 135 + ((r * 19 + col * 31) % 24) - 12;
+      ctx.fillStyle = `rgb(${v - 4}, ${v + 2}, ${v + 14})`;
+      ctx.fillRect(x + 2, y + 2, cw - 4, rh - 4);
+    }
+    // Horizontal floor band every 4 rows (100-floor tiered look)
+    if (r % 4 === 0) {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, r * rh, 512, 7);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.75)';
+      ctx.fillRect(0, r * rh + 7, 512, 3);
+    }
+  }
+
+  // Tall glowing narrow Gothic windows along the tower shaft
+  for (let col = 0; col < 8; col++) {
+    const wx = col * cw + cw * 0.36;
+    for (let tier = 0; tier < 4; tier++) {
+      const wy = tier * (rh * 4) + rh * 1.1;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(wx - 2, wy - 2, 16, 46);
+      const wg = ctx.createLinearGradient(0, wy, 0, wy + 42);
+      wg.addColorStop(0, '#7dd3fc');
+      wg.addColorStop(1, '#0284c7');
+      ctx.fillStyle = wg;
+      ctx.fillRect(wx, wy, 12, 42);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 4);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSaoBuildingWallTexture(plaster = '#f2eadc', trim = '#6b5344', withArchedWindows = true) {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d');
 
-  // Stone lower foundation
-  ctx.fillStyle = '#808a99';
-  ctx.fillRect(0, 178, 256, 78);
-  ctx.fillStyle = '#647080';
-  for (let y = 182; y < 256; y += 22) {
+  // Carved stone lower story
+  ctx.fillStyle = '#b4bcc8';
+  ctx.fillRect(0, 168, 256, 88);
+  ctx.fillStyle = '#8b95a5';
+  for (let y = 170; y < 256; y += 22) {
     ctx.fillRect(0, y, 256, 2);
-    for (let x = ((y / 22) % 2) * 24; x < 256; x += 48) {
+    for (let x = ((y / 22) % 2) * 28; x < 256; x += 56) {
       ctx.fillRect(x, y, 2, 22);
     }
   }
 
-  // Warm plaster upper wall
+  // Bright Town of Beginnings ivory/cream plaster upper facade
   ctx.fillStyle = plaster;
-  ctx.fillRect(0, 0, 256, 178);
+  ctx.fillRect(0, 0, 256, 168);
 
-  // Subtle plaster grain
-  ctx.fillStyle = 'rgba(120, 80, 40, 0.06)';
-  for (let i = 0; i < 60; i++) {
-    ctx.fillRect((i * 43) % 256, (i * 29) % 175, 16, 8);
-  }
+  // Subtle horizontal stone molding & timber framing
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(0, 160, 256, 10);
 
-  // Dark oak half-timber framing
-  ctx.fillStyle = beam;
-  ctx.fillRect(0, 0, 256, 14);
-  ctx.fillRect(0, 168, 256, 14);
-  ctx.fillRect(0, 0, 14, 182);
-  ctx.fillRect(242, 0, 14, 182);
-  ctx.fillRect(121, 0, 14, 182);
+  ctx.fillStyle = trim;
+  ctx.fillRect(0, 0, 256, 10);
+  ctx.fillRect(0, 0, 12, 162);
+  ctx.fillRect(244, 0, 12, 162);
+  ctx.fillRect(123, 0, 10, 162);
 
-  // Diagonal Tudor braces
-  ctx.strokeStyle = beam;
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.moveTo(14, 168); ctx.lineTo(121, 14);
-  ctx.moveTo(242, 168); ctx.lineTo(135, 14);
-  ctx.stroke();
+  if (withArchedWindows) {
+    [52, 174].forEach((wx) => {
+      // Gothic/European arched window frame
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.arc(wx + 16, 66, 18, Math.PI, 0);
+      ctx.lineTo(wx + 34, 126);
+      ctx.lineTo(wx - 2, 126);
+      ctx.closePath();
+      ctx.fill();
 
-  if (withWindow) {
-    // Warm glowing leaded window
-    ctx.fillStyle = '#3b2414';
-    ctx.fillRect(86, 46, 84, 78);
-    const wGrad = ctx.createLinearGradient(0, 52, 0, 118);
-    wGrad.addColorStop(0, '#fef08a');
-    wGrad.addColorStop(1, '#f59e0b');
-    ctx.fillStyle = wGrad;
-    ctx.fillRect(94, 54, 68, 62);
+      const wg = ctx.createLinearGradient(0, 52, 0, 122);
+      wg.addColorStop(0, '#fef9c3');
+      wg.addColorStop(1, '#f59e0b');
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.arc(wx + 16, 68, 13, Math.PI, 0);
+      ctx.lineTo(wx + 29, 121);
+      ctx.lineTo(wx + 3, 121);
+      ctx.closePath();
+      ctx.fill();
 
-    ctx.fillStyle = '#3b2414';
-    ctx.fillRect(126, 54, 5, 62);
-    ctx.fillRect(94, 83, 68, 5);
-    // Window sill
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(80, 122, 96, 8);
+      // Mullion cross
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(wx + 14, 54, 4, 67);
+      ctx.fillRect(wx + 3, 88, 26, 4);
+
+      // Stone sill
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(wx - 6, 124, 44, 7);
+    });
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -162,7 +286,7 @@ function createTimberWallTexture(plaster = '#ede4d3', beam = '#5c3a21', withWind
   return tex;
 }
 
-function createRoofTileTexture(baseHex = '#b44324', darkHex = '#7c2814') {
+function createRoofTileTexture(baseHex = '#b84a2c', darkHex = '#8c3119') {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
@@ -184,7 +308,7 @@ function createRoofTileTexture(baseHex = '#b44324', darkHex = '#7c2814') {
       ctx.beginPath();
       ctx.arc(x + rw / 2, y + rh * 0.6, rw * 0.54, 0, Math.PI, false);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
       ctx.lineWidth = 2;
       ctx.stroke();
     }
@@ -205,7 +329,7 @@ function createWoodPlankTexture() {
   ctx.fillStyle = '#7c4a26';
   ctx.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 256; y += 32) {
-    ctx.fillStyle = y % 64 === 0 ? '#855029' : '#734321';
+    ctx.fillStyle = y % 64 === 0 ? '#8a552e' : '#734321';
     ctx.fillRect(0, y, 256, 30);
     ctx.fillStyle = '#4a2811';
     ctx.fillRect(0, y + 30, 256, 2);
@@ -226,14 +350,14 @@ function createAwningTexture(colorA = '#1d4ed8', colorB = '#f8fafc') {
     ctx.fillStyle = i % 2 === 0 ? colorA : colorB;
     ctx.fillRect(i * w, 0, w, 128);
   }
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
   ctx.fillRect(0, 114, 256, 14);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-// === REUSABLE DETAILED PROPS ===
+// === REUSABLE SAO PROPS ===
 function createNpcMesh({ tunicColor = 0x334155, apronColor = null, hairColor = 0x3f2314, capeColor = null }) {
   const g = new THREE.Group();
 
@@ -262,8 +386,8 @@ function createNpcMesh({ tunicColor = 0x334155, apronColor = null, hairColor = 0
 
   if (capeColor !== null) {
     const cape = new THREE.Mesh(
-      new THREE.BoxGeometry(0.52, 0.78, 0.06),
-      new THREE.MeshStandardMaterial({ color: capeColor, roughness: 0.75 })
+      new THREE.BoxGeometry(0.52, 0.82, 0.06),
+      new THREE.MeshStandardMaterial({ color: capeColor, roughness: 0.72 })
     );
     cape.position.set(0, 0.72, -0.2);
     cape.rotation.x = 0.1;
@@ -301,20 +425,20 @@ function createNpcMesh({ tunicColor = 0x334155, apronColor = null, hairColor = 0
   return enableShadow(g, true, false);
 }
 
-function createInteractRing(x, z, radius = 1.45, color = 0xfbbf24) {
+function createInteractRing(x, z, radius = 1.5, color = 0xfbbf24) {
   const ringGroup = new THREE.Group();
   ringGroup.position.set(x, 0.045, z);
 
   const outer = new THREE.Mesh(
-    new THREE.RingGeometry(radius - 0.15, radius, 40),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.86, side: THREE.DoubleSide })
+    new THREE.RingGeometry(radius - 0.16, radius, 40),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
   );
   outer.rotation.x = -Math.PI / 2;
   ringGroup.add(outer);
 
   const inner = new THREE.Mesh(
-    new THREE.CircleGeometry(radius - 0.16, 36),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
+    new THREE.CircleGeometry(radius - 0.17, 36),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
   );
   inner.rotation.x = -Math.PI / 2;
   ringGroup.add(inner);
@@ -323,166 +447,150 @@ function createInteractRing(x, z, radius = 1.45, color = 0xfbbf24) {
   return ringGroup;
 }
 
-function createTree(x, z, scale = 1) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.scale.setScalar(scale);
-
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.36, 1.9, 8),
-    new THREE.MeshStandardMaterial({ color: 0x5c3820, roughness: 0.92 })
-  );
-  trunk.position.y = 0.95;
-  g.add(trunk);
-
-  const foliage = [
-    { x: 0, y: 2.3, z: 0, r: 1.32, c: 0x2d7a4d },
-    { x: -0.65, y: 2.05, z: 0.35, r: 0.92, c: 0x38985f },
-    { x: 0.65, y: 2.15, z: -0.25, r: 0.96, c: 0x256940 },
-    { x: 0.1, y: 3.15, z: 0.1, r: 0.98, c: 0x43a86b },
-    { x: 0, y: 3.85, z: 0, r: 0.62, c: 0x56bc7d }
-  ];
-  foliage.forEach((f) => {
-    const crown = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(f.r, 1),
-      new THREE.MeshStandardMaterial({ color: f.c, roughness: 0.82 })
-    );
-    crown.position.set(f.x, f.y, f.z);
-    g.add(crown);
-  });
-
-  return enableShadow(g, true, true);
-}
-
-function createFlowerPlanter(x, z, width = 2.0, depth = 0.85) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-
-  const box = new THREE.Mesh(
-    new THREE.BoxGeometry(width, 0.45, depth),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 })
-  );
-  box.position.y = 0.225;
-  g.add(box);
-
-  const soil = new THREE.Mesh(
-    new THREE.BoxGeometry(width - 0.18, 0.1, depth - 0.18),
-    new THREE.MeshStandardMaterial({ color: 0x3f2a1d, roughness: 0.95 })
-  );
-  soil.position.y = 0.44;
-  g.add(soil);
-
-  const flowerColors = [0xf43f5e, 0xfbbf24, 0xfb7185, 0xa78bfa, 0x38bdf8];
-  const count = Math.max(4, Math.floor(width * 3));
-  for (let i = 0; i < count; i++) {
-    const fx = -width * 0.38 + (i / Math.max(1, count - 1)) * (width * 0.76);
-    const fz = ((i % 2) * 2 - 1) * (depth * 0.18);
-    const bush = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.18, 0),
-      new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.85 })
-    );
-    bush.position.set(fx, 0.56, fz);
-    g.add(bush);
-    const bloom = new THREE.Mesh(
-      new THREE.SphereGeometry(0.085, 6, 6),
-      new THREE.MeshBasicMaterial({ color: flowerColors[i % flowerColors.length] })
-    );
-    bloom.position.set(fx, 0.7, fz);
-    g.add(bloom);
-  }
-  return enableShadow(g, true, true);
-}
-
 function createLampPost(x, z) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
 
   const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.2, 0.32, 0.55, 8),
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 })
+    new THREE.CylinderGeometry(0.2, 0.34, 0.58, 8),
+    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
   );
-  base.position.y = 0.275;
+  base.position.y = 0.29;
   g.add(base);
 
   const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.075, 0.11, 3.25, 8),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.45 })
+    new THREE.CylinderGeometry(0.07, 0.11, 3.4, 8),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.42 })
   );
-  pole.position.y = 2.0;
+  pole.position.y = 2.1;
   g.add(pole);
 
   const lantern = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.26, 0),
-    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
   );
-  lantern.position.y = 3.72;
+  lantern.position.y = 3.92;
   g.add(lantern);
 
   const halo = new THREE.Mesh(
-    new THREE.SphereGeometry(0.45, 10, 10),
-    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.22 })
+    new THREE.SphereGeometry(0.46, 10, 10),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.24 })
   );
-  halo.position.y = 3.72;
+  halo.position.y = 3.92;
   g.add(halo);
 
   const cap = new THREE.Mesh(
-    new THREE.ConeGeometry(0.35, 0.28, 6),
-    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
+    new THREE.ConeGeometry(0.34, 0.3, 6),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55 })
   );
-  cap.position.y = 4.06;
+  cap.position.y = 4.26;
   g.add(cap);
 
   return enableShadow(g, true, false);
 }
 
-function createBannerPole(x, z, color = 0x2563eb) {
+function createSaoBanner(x, z, clothColor = 0x1d4ed8, crossColor = 0xf8fafc) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
 
   const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.085, 4.1, 8),
-    new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.4 })
+    new THREE.CylinderGeometry(0.06, 0.09, 4.4, 8),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.35 })
   );
-  pole.position.y = 2.05;
+  pole.position.y = 2.2;
   g.add(pole);
 
   const finial = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.14, 0),
-    new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.3 })
+    new THREE.OctahedronGeometry(0.16, 0),
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.75, roughness: 0.25 })
   );
-  finial.position.y = 4.2;
+  finial.position.y = 4.52;
   g.add(finial);
 
   const bar = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.04, 0.04, 1.06, 6),
-    new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.6, roughness: 0.35 })
+    new THREE.CylinderGeometry(0.04, 0.04, 1.15, 6),
+    new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.65, roughness: 0.3 })
   );
   bar.rotation.z = Math.PI / 2;
-  bar.position.set(0, 3.65, 0.09);
+  bar.position.set(0, 3.92, 0.09);
   g.add(bar);
 
   const cloth = new THREE.Mesh(
-    new THREE.BoxGeometry(0.86, 1.72, 0.05),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.68 })
+    new THREE.BoxGeometry(0.92, 1.9, 0.05),
+    new THREE.MeshStandardMaterial({ color: clothColor, roughness: 0.65 })
   );
-  cloth.position.set(0, 2.78, 0.11);
+  cloth.position.set(0, 2.95, 0.11);
   g.add(cloth);
 
-  const emblemV = new THREE.Mesh(
-    new THREE.BoxGeometry(0.13, 0.78, 0.07),
-    new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+  const crossV = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.88, 0.07),
+    new THREE.MeshBasicMaterial({ color: crossColor })
   );
-  emblemV.position.set(0, 2.84, 0.12);
-  g.add(emblemV);
+  crossV.position.set(0, 3.02, 0.12);
+  g.add(crossV);
 
-  const emblemH = new THREE.Mesh(
-    new THREE.BoxGeometry(0.48, 0.13, 0.07),
-    new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+  const crossH = new THREE.Mesh(
+    new THREE.BoxGeometry(0.54, 0.14, 0.07),
+    new THREE.MeshBasicMaterial({ color: crossColor })
   );
-  emblemH.position.set(0, 3.0, 0.12);
-  g.add(emblemH);
+  crossH.position.set(0, 3.2, 0.12);
+  g.add(crossH);
 
   return enableShadow(g, true, false);
+}
+
+function createStoneArchColonnade(x, z, rotY, count = 4, stoneMat) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  const span = 3.2;
+  const totalW = count * span;
+
+  for (let i = 0; i <= count; i++) {
+    const px = -totalW / 2 + i * span;
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 4.4, 0.75), stoneMat);
+    pillar.position.set(px, 2.2, 0);
+    g.add(pillar);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.28, 0.95), stoneMat);
+    cap.position.set(px, 4.35, 0);
+    g.add(cap);
+  }
+  const entablature = new THREE.Mesh(new THREE.BoxGeometry(totalW + 1.0, 0.85, 0.95), stoneMat);
+  entablature.position.set(0, 4.88, 0);
+  g.add(entablature);
+
+  // Decorative top balustrade parapet
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(totalW + 0.8, 0.35, 0.5), stoneMat);
+  rail.position.set(0, 5.55, 0);
+  g.add(rail);
+
+  return enableShadow(g, true, true);
+}
+
+function createSaoTownhouse(x, z, rotY, wallMat, roofMat, width = 6.2, height = 6.8, depth = 5.2) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), wallMat);
+  body.position.y = height / 2;
+  g.add(body);
+
+  // Cornice trim
+  const cornice = new THREE.Mesh(
+    new THREE.BoxGeometry(width + 0.45, 0.3, depth + 0.45),
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.75 })
+  );
+  cornice.position.y = height;
+  g.add(cornice);
+
+  // Steep European gabled/pyramidal roof
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(width, depth) * 0.78, 3.6, 4), roofMat);
+  roof.rotation.y = Math.PI / 4;
+  roof.position.y = height + 1.85;
+  g.add(roof);
+
+  return enableShadow(g, true, true);
 }
 
 function createBarrelAndCrates(x, z, woodMat) {
@@ -493,10 +601,7 @@ function createBarrelAndCrates(x, z, woodMat) {
   crate.position.set(0, 0.41, 0);
   g.add(crate);
 
-  const barrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.36, 0.88, 10),
-    woodMat
-  );
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.88, 10), woodMat);
   barrel.position.set(0.85, 0.44, 0.22);
   g.add(barrel);
 
@@ -511,50 +616,191 @@ function createBarrelAndCrates(x, z, woodMat) {
   return enableShadow(g, true, true);
 }
 
-function createDecorativeHouse(x, z, rotY, wallMat, roofMat, scale = 1) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = rotY;
-  g.scale.setScalar(scale);
-
-  const body = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.4, 4.8), wallMat);
-  body.position.y = 2.2;
-  g.add(body);
-
-  // Second story overhang
-  const upper = new THREE.Mesh(new THREE.BoxGeometry(6.0, 2.4, 5.2), wallMat);
-  upper.position.y = 5.4;
-  g.add(upper);
-
-  // Pitched prism roof
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.9, 4), roofMat);
-  roof.rotation.y = Math.PI / 4;
-  roof.position.y = 8.0;
-  g.add(roof);
-
-  return enableShadow(g, true, true);
-}
-
-function createFluffyCloud(x, y, z, scale = 1) {
+function createCloudBank(x, y, z, scale = 1, opacity = 0.85) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   g.scale.setScalar(scale);
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.84 });
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity });
   [
-    [0, 0, 0, 2.2],
-    [-2.0, -0.35, 0.2, 1.55],
-    [2.05, -0.25, -0.1, 1.7],
-    [0.6, 0.6, 0.3, 1.4]
+    [0, 0, 0, 2.8],
+    [-2.4, -0.35, 0.2, 2.0],
+    [2.5, -0.25, -0.15, 2.2],
+    [0.7, 0.65, 0.3, 1.8]
   ].forEach(([cx, cy, cz, r]) => {
     const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat);
     puff.position.set(cx, cy, cz);
-    puff.scale.set(1.25, 0.72, 0.9);
+    puff.scale.set(1.35, 0.62, 0.95);
     g.add(puff);
   });
   return g;
 }
 
-// === MAIN TOWN WORLD FACTORY ===
+// === COLOSSAL 100-FLOOR AINCRAD TOWER (North Landmark + Dungeon Gate) ===
+function createAincrad100FloorTower(towerMasonryMat, ivoryStoneMat, darkIronMat) {
+  const tower = new THREE.Group();
+
+  // Wide terraced grand foundation podium
+  const podium1 = new THREE.Mesh(new THREE.CylinderGeometry(12.2, 13.4, 1.4, 16), ivoryStoneMat);
+  podium1.position.y = 0.7;
+  tower.add(podium1);
+
+  const podium2 = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 11.4, 1.2, 16), darkIronMat);
+  podium2.position.y = 1.9;
+  tower.add(podium2);
+
+  // Towering multi-tiered 100-Floor Spire rising 92 units into the sky!
+  const tiers = [
+    { y: 11.5, h: 18, rTop: 8.6, rBot: 9.8 },
+    { y: 27.5, h: 16, rTop: 7.4, rBot: 8.4 },
+    { y: 42.0, h: 15, rTop: 6.2, rBot: 7.2 },
+    { y: 55.5, h: 14, rTop: 5.0, rBot: 6.0 },
+    { y: 68.0, h: 13, rTop: 3.8, rBot: 4.8 },
+    { y: 80.5, h: 14, rTop: 1.4, rBot: 3.6 }
+  ];
+
+  const cyanBandMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const ringGlowMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.78 });
+
+  tiers.forEach((t, idx) => {
+    const seg = new THREE.Mesh(
+      new THREE.CylinderGeometry(t.rTop, t.rBot, t.h, 16),
+      towerMasonryMat
+    );
+    seg.position.y = t.y;
+    tower.add(seg);
+
+    // Ornate floating-castle iron rim ledge between floor clusters (10F, 25F, 50F, 75F, 100F)
+    const rimY = t.y + t.h / 2;
+    const rim = new THREE.Mesh(
+      new THREE.CylinderGeometry(t.rTop + 1.15, t.rTop + 0.45, 1.15, 16),
+      idx % 2 === 0 ? ivoryStoneMat : darkIronMat
+    );
+    rim.position.y = rimY;
+    tower.add(rim);
+
+    // Glowing cyan SAO floor-ring indicator
+    const glowRing = new THREE.Mesh(
+      new THREE.TorusGeometry(t.rTop + 1.22, 0.14, 8, 36),
+      cyanBandMat
+    );
+    glowRing.rotation.x = Math.PI / 2;
+    glowRing.position.y = rimY;
+    tower.add(glowRing);
+  });
+
+  // 8 Massive Gothic Flying Buttress Ribs hugging the lower 30 units of the tower
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(1.3, 24, 2.4), ivoryStoneMat);
+    rib.position.set(Math.cos(a) * 9.5, 12, Math.sin(a) * 9.5);
+    rib.rotation.y = -a + Math.PI / 2;
+    rib.rotation.x = 0.08;
+    tower.add(rib);
+
+    const spireTip = new THREE.Mesh(new THREE.ConeGeometry(0.95, 3.6, 4), darkIronMat);
+    spireTip.position.set(Math.cos(a) * 9.8, 25.5, Math.sin(a) * 9.8);
+    tower.add(spireTip);
+  }
+
+  // Summit Spire Needle (100F Ruby Palace Crown)
+  const summitNeedle = new THREE.Mesh(new THREE.ConeGeometry(1.5, 14, 8), darkIronMat);
+  summitNeedle.position.y = 94.0;
+  tower.add(summitNeedle);
+
+  const summitBeacon = new THREE.Mesh(
+    new THREE.OctahedronGeometry(1.6, 0),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+  );
+  summitBeacon.position.y = 101.8;
+  tower.add(summitBeacon);
+
+  // Orbiting SAO Holo Rings around the lower-mid tower
+  const holoRing1 = new THREE.Mesh(new THREE.TorusGeometry(11.4, 0.13, 8, 48), ringGlowMat);
+  holoRing1.rotation.x = Math.PI / 2.08;
+  holoRing1.position.y = 16.5;
+  tower.add(holoRing1);
+
+  const holoRing2 = new THREE.Mesh(new THREE.TorusGeometry(9.6, 0.11, 8, 48), ringGlowMat);
+  holoRing2.rotation.x = Math.PI / 1.92;
+  holoRing2.position.y = 33.0;
+  tower.add(holoRing2);
+
+  // === GRAND LABYRINTH / FLOOR CONQUEST PORTAL GATE AT TOWER SOUTH BASE ===
+  const gateGroup = new THREE.Group();
+  gateGroup.position.set(0, 0, 9.6);
+  tower.add(gateGroup);
+
+  // Grand Stone Staircase leading into the Portal
+  for (let s = 0; s < 3; s++) {
+    const step = new THREE.Mesh(
+      new THREE.BoxGeometry(6.8 - s * 0.45, 0.24, 1.2),
+      ivoryStoneMat
+    );
+    step.position.set(0, 0.12 + s * 0.22, 1.55 - s * 0.65);
+    gateGroup.add(step);
+  }
+
+  // Twin Towering Gate Pillars with Cyan Runes
+  [-2.85, 2.85].forEach((px) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(1.35, 6.4, 1.5), ivoryStoneMat);
+    p.position.set(px, 3.2, 0);
+    gateGroup.add(p);
+
+    const trimStrip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 5.2, 1.56), cyanBandMat);
+    trimStrip.position.set(px, 3.2, 0);
+    gateGroup.add(trimStrip);
+
+    const topLantern = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.45, 0),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
+    );
+    topLantern.position.set(px, 6.95, 0);
+    gateGroup.add(topLantern);
+  });
+
+  // Grand Arch Header & SAO Crest
+  const archTop = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.35, 1.8), darkIronMat);
+  archTop.position.set(0, 6.7, 0);
+  gateGroup.add(archTop);
+
+  const archCrown = new THREE.Mesh(new THREE.ConeGeometry(2.3, 2.4, 4), darkIronMat);
+  archCrown.rotation.y = Math.PI / 4;
+  archCrown.position.set(0, 8.4, 0);
+  gateGroup.add(archCrown);
+
+  // Luminous Glowing Blue Teleport Gate Vortex
+  const portalCore = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.4, 5.4),
+    new THREE.MeshBasicMaterial({
+      color: 0x0ea5e9,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide
+    })
+  );
+  portalCore.position.set(0, 3.3, 0.15);
+  gateGroup.add(portalCore);
+
+  const portalSwirl = new THREE.Mesh(
+    new THREE.TorusGeometry(1.65, 0.12, 10, 36),
+    new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.92 })
+  );
+  portalSwirl.position.set(0, 3.4, 0.24);
+  gateGroup.add(portalSwirl);
+
+  const portalSwirlInner = new THREE.Mesh(
+    new THREE.TorusGeometry(0.95, 0.08, 8, 28),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 })
+  );
+  portalSwirlInner.position.set(0, 3.4, 0.28);
+  gateGroup.add(portalSwirlInner);
+
+  enableShadow(tower, true, true);
+  tower.userData = { holoRing1, holoRing2, portalCore, portalSwirl, portalSwirlInner, summitBeacon };
+  return tower;
+}
+
+// === MAIN SAO TOWN OF BEGINNINGS FACTORY ===
 export function createTownWorld(scene) {
   const group = new THREE.Group();
   group.visible = false;
@@ -566,26 +812,34 @@ export function createTownWorld(scene) {
   const walkers = [];
   const clouds = [];
 
-  // Shared high-detail procedural materials
-  const stoneTex = createStonePlazaTexture();
-  const timberCreamMat = new THREE.MeshStandardMaterial({
-    map: createTimberWallTexture('#eee5d4', '#5c3a21', true),
+  // Shared SAO Architectural Materials (NO green forest/grass!)
+  const stonePlazaTex = createSaoPlazaStoneTexture();
+  const towerMasonryMat = new THREE.MeshStandardMaterial({
+    map: createTowerMasonryTexture(),
+    roughness: 0.72,
+    metalness: 0.18
+  });
+  const ivoryStoneMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.78 });
+  const warmMarbleMat = new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.8 });
+  const darkIronMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.42 });
+  const wallIvoryMat = new THREE.MeshStandardMaterial({
+    map: createSaoBuildingWallTexture('#f4ede0', '#634935', true),
+    roughness: 0.82
+  });
+  const wallSandMat = new THREE.MeshStandardMaterial({
+    map: createSaoBuildingWallTexture('#ebe0cc', '#523b2a', true),
     roughness: 0.84
   });
-  const timberWarmMat = new THREE.MeshStandardMaterial({
-    map: createTimberWallTexture('#e8d9c0', '#4a2e18', true),
-    roughness: 0.86
-  });
-  const timberPlainMat = new THREE.MeshStandardMaterial({
-    map: createTimberWallTexture('#e5dccb', '#52341c', false),
-    roughness: 0.88
+  const wallStoneMat = new THREE.MeshStandardMaterial({
+    map: createSaoBuildingWallTexture('#e2e8f0', '#475569', true),
+    roughness: 0.8
   });
   const roofTerraMat = new THREE.MeshStandardMaterial({
-    map: createRoofTileTexture('#be4b28', '#8a2d15'),
+    map: createRoofTileTexture('#bd4f32', '#8c331c'),
     roughness: 0.74
   });
-  const roofSlateMat = new THREE.MeshStandardMaterial({
-    map: createRoofTileTexture('#3f5878', '#293b54'),
+  const roofBlueSlateMat = new THREE.MeshStandardMaterial({
+    map: createRoofTileTexture('#3b5b82', '#263d5c'),
     roughness: 0.72
   });
   const woodMat = new THREE.MeshStandardMaterial({
@@ -593,207 +847,171 @@ export function createTownWorld(scene) {
     roughness: 0.82
   });
 
-  // 0. Gradient Sky Dome + Drifting Clouds
+  // 0. Bright Aincrad Sky Dome + Sea of Clouds (Above & Below Floating Castle Edge)
   const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(145, 24, 16),
-    new THREE.MeshBasicMaterial({ map: createSkyDomeTexture(), side: THREE.BackSide, fog: false })
+    new THREE.SphereGeometry(210, 24, 16),
+    new THREE.MeshBasicMaterial({ map: createSaoSkyTexture(), side: THREE.BackSide, fog: false })
   );
   group.add(skyDome);
 
+  // Subtle Upper-Floor Aincrad Floating Arch/Ceiling Ribs far overhead (Iconic SAO Sky)
+  const upperFloorRing = new THREE.Mesh(
+    new THREE.TorusGeometry(92, 2.2, 8, 48),
+    new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.24 })
+  );
+  upperFloorRing.rotation.x = Math.PI / 2;
+  upperFloorRing.position.set(0, 74, -18);
+  group.add(upperFloorRing);
+
+  // Drifting High Sky Clouds & Lower Sea-of-Clouds surrounding the Floating Castle
   [
-    [-34, 28, -42, 1.8], [18, 31, -55, 2.2], [46, 26, -24, 1.5],
-    [-48, 29, 14, 1.7], [30, 32, 34, 1.9], [-8, 34, 48, 1.6]
-  ].forEach(([cx, cy, cz, sc], idx) => {
-    const cl = createFluffyCloud(cx, cy, cz, sc);
-    cl.userData = { speed: 0.45 + (idx % 3) * 0.25 };
+    [-46, 36, -54, 2.2, 0.82], [38, 40, -64, 2.5, 0.82], [62, 32, -16, 2.0, 0.78],
+    [-64, 34, 18, 2.1, 0.78], [42, 38, 46, 2.3, 0.8], [-18, 42, 62, 2.0, 0.8],
+    // Lower clouds drifting past the floating city edges
+    [-52, -4, -36, 4.2, 0.65], [54, -5, -30, 4.5, 0.65],
+    [-58, -6, 26, 4.6, 0.62], [56, -5, 32, 4.4, 0.62],
+    [0, -6, 58, 5.2, 0.6]
+  ].forEach(([cx, cy, cz, sc, op], idx) => {
+    const cl = createCloudBank(cx, cy, cz, sc, op);
+    cl.userData = { speed: (idx < 6 ? 0.5 : 0.25) + (idx % 3) * 0.2 };
     group.add(cl);
     clouds.push(cl);
   });
 
-  // 1. Cobblestone Plaza Ground & Scenic Grasslands
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(66, 66),
-    new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.88, metalness: 0.04 })
+  // 1. Massive Stone Floating City Platform (NO green meadow!)
+  const plazaGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(88, 92),
+    new THREE.MeshStandardMaterial({ map: stonePlazaTex, roughness: 0.86, metalness: 0.04 })
   );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  group.add(ground);
+  plazaGround.rotation.x = -Math.PI / 2;
+  plazaGround.position.set(0, 0, -4);
+  plazaGround.receiveShadow = true;
+  group.add(plazaGround);
 
-  const meadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 240),
-    new THREE.MeshStandardMaterial({ color: 0x458952, roughness: 0.95 })
+  // Outer Floating Castle Stone Under-Deck (visible beyond walls instead of grass)
+  const outerDeck = new THREE.Mesh(
+    new THREE.CylinderGeometry(72, 58, 8, 32),
+    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })
   );
-  meadow.rotation.x = -Math.PI / 2;
-  meadow.position.y = -0.06;
-  meadow.receiveShadow = true;
-  group.add(meadow);
+  outerDeck.position.set(0, -4.08, -6);
+  group.add(outerDeck);
 
-  // Decorative Central Compass Stone Mosaic
-  const plazaRingOuter = new THREE.Mesh(
-    new THREE.RingGeometry(5.6, 6.25, 48),
-    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82 })
-  );
-  plazaRingOuter.rotation.x = -Math.PI / 2;
-  plazaRingOuter.position.set(0, 0.015, -5.8);
-  plazaRingOuter.receiveShadow = true;
-  group.add(plazaRingOuter);
-
-  const plazaCarpetNS = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.4, 16),
-    new THREE.MeshStandardMaterial({ color: 0x7a8799, roughness: 0.85 })
-  );
-  plazaCarpetNS.rotation.x = -Math.PI / 2;
-  plazaCarpetNS.position.set(0, 0.012, 3.0);
-  plazaCarpetNS.receiveShadow = true;
-  group.add(plazaCarpetNS);
-
-  // Warm ambient bounce light specifically for the town
-  const warmHemi = new THREE.HemisphereLight(0xf0f9ff, 0x9c8266, 0.55);
-  group.add(warmHemi);
-
-  // 2. Central Landmark: Grand Aincrad Blue Teleport Crystal Fountain (0, -5.8)
-  const fountainGroup = new THREE.Group();
-  fountainGroup.position.set(0, 0, -5.8);
-  group.add(fountainGroup);
-
-  const stepBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(3.45, 3.7, 0.24, 24),
-    new THREE.MeshStandardMaterial({ color: 0xb0bac8, roughness: 0.82 })
-  );
-  stepBase.position.y = 0.12;
-  fountainGroup.add(stepBase);
-
-  const basinOuter = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.85, 3.1, 0.72, 24),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.78 })
-  );
-  basinOuter.position.y = 0.48;
-  fountainGroup.add(basinOuter);
-
-  const waterMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.52, 2.52, 0.64, 24),
+  // Iconic SAO Central Teleport Square Mosaic Floor (0, 0.5) — Open & Unobstructed Sightline to the 100F Tower!
+  const mosaicDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(5.8, 48),
     new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.5,
-      roughness: 0.14,
-      metalness: 0.25
+      map: createTeleportMosaicTexture(),
+      transparent: true,
+      roughness: 0.65
     })
   );
-  waterMesh.position.y = 0.48;
-  fountainGroup.add(waterMesh);
+  mosaicDisc.rotation.x = -Math.PI / 2;
+  mosaicDisc.position.set(0, 0.02, 0.8);
+  mosaicDisc.receiveShadow = true;
+  group.add(mosaicDisc);
 
-  const waterRipple = new THREE.Mesh(
-    new THREE.RingGeometry(1.1, 1.32, 32),
-    new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
+  // Glowing Cyan Ceremonial Boulevard leading straight North to the 100-Floor Tower Gate
+  const boulevard = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 22),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.82 })
   );
-  waterRipple.rotation.x = -Math.PI / 2;
-  waterRipple.position.y = 0.82;
-  fountainGroup.add(waterRipple);
+  boulevard.rotation.x = -Math.PI / 2;
+  boulevard.position.set(0, 0.014, -4.2);
+  boulevard.receiveShadow = true;
+  group.add(boulevard);
 
-  // 4 Stone Corner Arch Pillars around the crystal
-  const pillarMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.74 });
+  [-2.0, 2.0].forEach((lx) => {
+    const lineGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.14, 18),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })
+    );
+    lineGlow.rotation.x = -Math.PI / 2;
+    lineGlow.position.set(lx, 0.024, -5.2);
+    group.add(lineGlow);
+  });
+
+  // 4 Low Ornate SAO Teleport Plaza Corner Obelisks around the central circle (keeps view wide open!)
+  const obeliskCrystals = [];
   for (let i = 0; i < 4; i++) {
-    const ang = (i * Math.PI) / 2 + Math.PI / 4;
-    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 3.3, 8), pillarMat);
-    sp.position.set(Math.cos(ang) * 1.9, 1.85, Math.sin(ang) * 1.9);
-    fountainGroup.add(sp);
+    const a = (i * Math.PI) / 2 + Math.PI / 4;
+    const ox = Math.cos(a) * 5.6;
+    const oz = 0.8 + Math.sin(a) * 5.6;
+    const ob = new THREE.Group();
+    ob.position.set(ox, 0, oz);
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.5, 0.72), ivoryStoneMat);
+    ped.position.y = 0.75;
+    ob.add(ped);
+    const cry = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.32, 0),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    cry.position.y = 2.05;
+    ob.add(cry);
+    obeliskCrystals.push(cry);
+    group.add(enableShadow(ob, true, true));
   }
 
-  const centralPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.35, 2.1, 12), pillarMat);
-  centralPedestal.position.y = 1.35;
-  fountainGroup.add(centralPedestal);
+  // Warm ambient bounce light for bright SAO city feel
+  const warmHemi = new THREE.HemisphereLight(0xf0f9ff, 0x94a3b8, 0.62);
+  group.add(warmHemi);
 
-  const crystal = new THREE.Mesh(
-    new THREE.OctahedronGeometry(1.52, 0),
-    new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 0.92,
-      roughness: 0.1,
-      metalness: 0.35
-    })
-  );
-  crystal.scale.set(0.72, 1.82, 0.72);
-  crystal.position.y = 4.95;
-  fountainGroup.add(crystal);
+  // =========================================================================
+  // 2. NORTH CENTERPIECE: COLOSSAL 100-FLOOR AINCRAD TOWER (0, -24.5)
+  //    -> Grand Gate at z = -14.9 -> Interaction Ring at (0, -11.5) = "층 공략 게이트"
+  // =========================================================================
+  const aincradTower = createAincrad100FloorTower(towerMasonryMat, ivoryStoneMat, darkIronMat);
+  aincradTower.position.set(0, 0, -24.5);
+  group.add(aincradTower);
 
-  const crystalOrbit1 = new THREE.Mesh(
-    new THREE.TorusGeometry(2.15, 0.06, 10, 44),
-    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 })
-  );
-  crystalOrbit1.rotation.x = Math.PI / 2.25;
-  crystalOrbit1.position.y = 4.7;
-  fountainGroup.add(crystalOrbit1);
+  const towerGateLight = new THREE.PointLight(0x38bdf8, 3.4, 22);
+  towerGateLight.position.set(0, 4.2, -13.6);
+  group.add(towerGateLight);
 
-  const crystalOrbit2 = new THREE.Mesh(
-    new THREE.TorusGeometry(2.55, 0.04, 8, 44),
-    new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.65 })
-  );
-  crystalOrbit2.rotation.x = Math.PI / 2.6;
-  crystalOrbit2.rotation.y = 0.5;
-  crystalOrbit2.position.y = 4.4;
-  fountainGroup.add(crystalOrbit2);
-
-  enableShadow(fountainGroup, true, true);
-
-  const crystalLight = new THREE.PointLight(0x38bdf8, 2.6, 17);
-  crystalLight.position.set(0, 5.2, -5.8);
-  group.add(crystalLight);
-
-  colliders.push({ x: 0, z: -5.8, hw: 3.1, hd: 3.1 });
-  const portalRing = createInteractRing(0, -1.65, 1.65, 0x38bdf8);
+  colliders.push({ x: 0, z: -24.5, hw: 10.6, hd: 10.4 });
+  const portalRing = createInteractRing(0, -11.5, 1.85, 0x38bdf8);
   group.add(portalRing);
   stations.push({
     id: 'tower',
     label: '층 공략 게이트',
     icon: '⚔️',
-    actionText: '던전 · 보스 출격',
-    x: 0,
-    z: -1.65,
+    actionText: '아인크라드 100층 공략 출격',
     theme: 'tower',
+    x: 0,
+    z: -11.5,
     labelX: 0,
-    labelY: 6.1,
-    labelZ: -5.8,
-    radius: 2.55,
+    labelY: 7.4,
+    labelZ: -14.8,
+    radius: 2.85,
     ring: portalRing
   });
 
-  // 3. Left Structure: Blacksmith Forge (-10.4, -1.2)
+  // =========================================================================
+  // 3. WEST: LISBETH-STYLE BLACKSMITH FORGE (-11.0, -0.8)
+  // =========================================================================
   const forgeGroup = new THREE.Group();
-  forgeGroup.position.set(-10.4, 0, -1.2);
+  forgeGroup.position.set(-11.0, 0, -0.8);
   group.add(forgeGroup);
 
-  const forgeBody = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.6, 5.8), timberWarmMat);
-  forgeBody.position.set(-0.7, 1.8, 0);
+  const forgeBody = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.8, 5.8), wallSandMat);
+  forgeBody.position.set(-0.7, 1.9, 0);
   forgeGroup.add(forgeBody);
 
-  // Sloped terracotta tiled roof + porch awning
   const forgeRoof = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.42, 6.6), roofTerraMat);
-  forgeRoof.position.set(0.25, 3.85, 0);
+  forgeRoof.position.set(0.25, 4.05, 0);
   forgeRoof.rotation.z = -0.24;
   forgeGroup.add(forgeRoof);
 
-  // Wooden support beams for open smithy porch
   [-2.5, 2.5].forEach((pz) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.3, 0.26), woodMat);
-    post.position.set(2.4, 1.65, pz);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.4, 0.26), woodMat);
+    post.position.set(2.4, 1.7, pz);
     forgeGroup.add(post);
   });
 
-  // Stone Chimney
-  const chimney = new THREE.Mesh(
-    new THREE.BoxGeometry(1.25, 2.9, 1.25),
-    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })
-  );
-  chimney.position.set(-1.6, 5.1, -1.7);
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.25, 3.2, 1.25), darkIronMat);
+  chimney.position.set(-1.6, 5.4, -1.7);
   forgeGroup.add(chimney);
 
-  // Hearth Stone Arch & Glowing Fire
-  const hearthBox = new THREE.Mesh(
-    new THREE.BoxGeometry(1.1, 1.8, 2.0),
-    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 })
-  );
+  const hearthBox = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.8, 2.0), darkIronMat);
   hearthBox.position.set(1.55, 0.9, -1.45);
   forgeGroup.add(hearthBox);
 
@@ -808,7 +1026,6 @@ export function createTownWorld(scene) {
   forgeCounter.position.set(2.1, 0.54, 1.05);
   forgeGroup.add(forgeCounter);
 
-  // Anvil + Hammer on stone stump
   const anvilStump = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.52, 10), woodMat);
   anvilStump.position.set(3.0, 0.26, 1.35);
   forgeGroup.add(anvilStump);
@@ -819,82 +1036,83 @@ export function createTownWorld(scene) {
   anvil.position.set(3.0, 0.68, 1.35);
   forgeGroup.add(anvil);
 
-  // Weapon Display Rack next to Forge
+  // Weapon Display Rack
   const rackFrame = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.5, 1.4), woodMat);
   rackFrame.position.set(2.45, 0.75, -2.55);
   forgeGroup.add(rackFrame);
   [-0.35, 0.35].forEach((sz) => {
     const blade = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 1.15, 0.16),
+      new THREE.BoxGeometry(0.08, 1.2, 0.16),
       new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 })
     );
-    blade.position.set(2.6, 0.92, -2.55 + sz);
+    blade.position.set(2.6, 0.94, -2.55 + sz);
     forgeGroup.add(blade);
   });
 
   enableShadow(forgeGroup, true, true);
 
-  const smithNpc = createNpcMesh({ tunicColor: 0x475569, apronColor: 0x7c2d12, hairColor: 0x1e293b });
+  const smithNpc = createNpcMesh({ tunicColor: 0xbe123c, apronColor: 0xfef2f2, hairColor: 0xf472b6 });
   smithNpc.position.set(1.15, 0, 0.9);
   smithNpc.rotation.y = Math.PI / 2;
   forgeGroup.add(smithNpc);
   npcs.push(smithNpc);
 
   const forgeLight = new THREE.PointLight(0xf97316, 3.0, 12);
-  forgeLight.position.set(-8.2, 2.1, -2.6);
+  forgeLight.position.set(-8.8, 2.1, -2.2);
   group.add(forgeLight);
 
-  group.add(createBarrelAndCrates(-8.4, 2.6, woodMat));
+  group.add(createBarrelAndCrates(-8.8, 3.0, woodMat));
 
-  colliders.push({ x: -10.0, z: -1.2, hw: 3.3, hd: 3.1 });
-  const forgeRing = createInteractRing(-5.8, -0.8, 1.5, 0xf97316);
+  colliders.push({ x: -10.6, z: -0.8, hw: 3.3, hd: 3.1 });
+  const forgeRing = createInteractRing(-6.4, -0.5, 1.5, 0xf97316);
   group.add(forgeRing);
   stations.push({
     id: 'forge',
     label: '대장장이',
     icon: '🔨',
     actionText: '장비 강화 · 제작',
-    x: -5.8,
-    z: -0.8,
     theme: 'forge',
-    labelX: -9.1,
-    labelY: 2.75,
-    labelZ: -0.3,
+    x: -6.4,
+    z: -0.5,
+    labelX: -9.5,
+    labelY: 2.85,
+    labelZ: -0.1,
     radius: 2.5,
     ring: forgeRing
   });
 
-  // 4. Right Structure: General & Pet Shop (10.4, -1.2)
+  // =========================================================================
+  // 4. EAST: SAO ITEM & PET SHOP (11.0, -0.8)
+  // =========================================================================
   const shopGroup = new THREE.Group();
-  shopGroup.position.set(10.4, 0, -1.2);
+  shopGroup.position.set(11.0, 0, -0.8);
   group.add(shopGroup);
 
-  const shopBody = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.8, 5.8), timberCreamMat);
-  shopBody.position.set(0.7, 1.9, 0);
+  const shopBody = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.9, 5.8), wallIvoryMat);
+  shopBody.position.set(0.7, 1.95, 0);
   shopGroup.add(shopBody);
 
-  const shopUpper = new THREE.Mesh(new THREE.BoxGeometry(5.1, 2.1, 6.0), timberCreamMat);
-  shopUpper.position.set(0.7, 4.75, 0);
+  const shopUpper = new THREE.Mesh(new THREE.BoxGeometry(5.1, 2.2, 6.0), wallIvoryMat);
+  shopUpper.position.set(0.7, 4.95, 0);
   shopGroup.add(shopUpper);
 
-  const shopRoof = new THREE.Mesh(new THREE.ConeGeometry(4.5, 2.5, 4), roofSlateMat);
+  const shopRoof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.6, 4), roofBlueSlateMat);
   shopRoof.rotation.y = Math.PI / 4;
-  shopRoof.position.set(0.7, 7.0, 0);
+  shopRoof.position.set(0.7, 7.3, 0);
   shopGroup.add(shopRoof);
 
-  // Blue-and-white striped awning + wooden posts
   const awningTex = createAwningTexture('#1d4ed8', '#f8fafc');
   const awning = new THREE.Mesh(
     new THREE.BoxGeometry(2.6, 0.16, 5.5),
     new THREE.MeshStandardMaterial({ map: awningTex, roughness: 0.62 })
   );
-  awning.position.set(-2.3, 2.85, 0);
+  awning.position.set(-2.3, 2.9, 0);
   awning.rotation.z = 0.28;
   shopGroup.add(awning);
 
   [-2.5, 2.5].forEach((pz) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.6, 0.22), woodMat);
-    post.position.set(-3.3, 1.3, pz);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.65, 0.22), woodMat);
+    post.position.set(-3.3, 1.325, pz);
     shopGroup.add(post);
   });
 
@@ -902,7 +1120,6 @@ export function createTownWorld(scene) {
   shopCounter.position.set(-2.2, 0.54, 0);
   shopGroup.add(shopCounter);
 
-  // Potions, Ruby Gem & Gift Box on shop counter
   [0xef4444, 0x3b82f6, 0x10b981, 0xfbbf24, 0xc084fc].forEach((cHex, i) => {
     const bottle = new THREE.Mesh(
       new THREE.CylinderGeometry(0.11, 0.15, 0.36, 8),
@@ -921,123 +1138,118 @@ export function createTownWorld(scene) {
 
   enableShadow(shopGroup, true, true);
 
-  const shopNpc = createNpcMesh({ tunicColor: 0x1d4ed8, apronColor: 0xf8fafc, hairColor: 0x5c3a21 });
+  const shopNpc = createNpcMesh({ tunicColor: 0x1e40af, apronColor: 0xf8fafc, hairColor: 0x451a03 });
   shopNpc.position.set(-1.1, 0, 0.1);
   shopNpc.rotation.y = -Math.PI / 2;
   shopGroup.add(shopNpc);
   npcs.push(shopNpc);
 
   const shopLight = new THREE.PointLight(0xfde68a, 1.8, 10);
-  shopLight.position.set(7.6, 2.5, -1.2);
+  shopLight.position.set(8.2, 2.5, -0.8);
   group.add(shopLight);
 
-  group.add(createBarrelAndCrates(8.4, 2.5, woodMat));
+  group.add(createBarrelAndCrates(8.8, 3.0, woodMat));
 
-  colliders.push({ x: 10.0, z: -1.2, hw: 3.3, hd: 3.1 });
-  const shopRing = createInteractRing(5.8, -0.8, 1.5, 0xfbbf24);
+  colliders.push({ x: 10.6, z: -0.8, hw: 3.3, hd: 3.1 });
+  const shopRing = createInteractRing(6.4, -0.5, 1.5, 0xfbbf24);
   group.add(shopRing);
   stations.push({
     id: 'shop',
     label: '상점',
     icon: '🏪',
     actionText: '포션 · 펫 소환',
-    x: 5.8,
-    z: -0.8,
     theme: 'shop',
-    labelX: 9.2,
-    labelY: 2.75,
-    labelZ: -1.1,
+    x: 6.4,
+    z: -0.5,
+    labelX: 9.5,
+    labelY: 2.85,
+    labelZ: -0.7,
     radius: 2.5,
     ring: shopRing
   });
 
-  // 5. North-West: Grand Guild Hall (-7.6, -10.2)
+  // =========================================================================
+  // 5. NORTH-WEST: KNIGHTS OF THE BLOOD / GRAND GUILD HALL (-10.4, -9.8)
+  // =========================================================================
   const guildGroup = new THREE.Group();
-  guildGroup.position.set(-7.6, 0, -10.2);
+  guildGroup.position.set(-10.4, 0, -9.8);
+  guildGroup.rotation.y = 0.28;
   group.add(guildGroup);
 
-  const guildSteps = new THREE.Mesh(
-    new THREE.BoxGeometry(4.2, 0.32, 1.6),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 })
-  );
-  guildSteps.position.set(0, 0.16, 1.9);
+  const guildSteps = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.32, 1.8), ivoryStoneMat);
+  guildSteps.position.set(0, 0.16, 2.0);
   guildGroup.add(guildSteps);
 
-  const guildBody = new THREE.Mesh(
-    new THREE.BoxGeometry(5.2, 4.2, 3.6),
-    new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.68 })
-  );
-  guildBody.position.y = 2.1;
+  const guildBody = new THREE.Mesh(new THREE.BoxGeometry(5.4, 4.4, 3.8), wallStoneMat);
+  guildBody.position.y = 2.2;
   guildGroup.add(guildBody);
 
-  // Twin golden entrance columns
-  [-1.35, 1.35].forEach((px) => {
-    const col = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.22, 0.26, 3.8, 10),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 })
-    );
-    col.position.set(px, 1.9, 1.9);
+  [-1.4, 1.4].forEach((px) => {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 4.0, 10), ivoryStoneMat);
+    col.position.set(px, 2.0, 2.0);
     guildGroup.add(col);
   });
 
-  const guildRoof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 2.4, 4), roofSlateMat);
+  const guildRoof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 2.6, 4), roofBlueSlateMat);
   guildRoof.rotation.y = Math.PI / 4;
-  guildRoof.position.y = 5.4;
+  guildRoof.position.y = 5.65;
   guildGroup.add(guildRoof);
 
   const guildCrest = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.55, 0),
-    new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.4, metalness: 0.7, roughness: 0.25 })
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.45, metalness: 0.75, roughness: 0.25 })
   );
-  guildCrest.position.set(0, 3.55, 1.88);
+  guildCrest.position.set(0, 3.7, 1.98);
   guildGroup.add(guildCrest);
 
   enableShadow(guildGroup, true, true);
 
-  const guildNpc = createNpcMesh({ tunicColor: 0x4338ca, apronColor: 0xfde047, hairColor: 0xfef3c7, capeColor: 0x312e81 });
-  guildNpc.position.set(0, 0.32, 2.35);
+  const guildNpc = createNpcMesh({ tunicColor: 0xf8fafc, apronColor: 0xdc2626, hairColor: 0xd97706, capeColor: 0xb91c1c });
+  guildNpc.position.set(0, 0.32, 2.45);
   guildGroup.add(guildNpc);
   npcs.push(guildNpc);
 
-  colliders.push({ x: -7.6, z: -10.0, hw: 2.8, hd: 2.2 });
-  const guildRing = createInteractRing(-7.2, -6.5, 1.4, 0x818cf8);
+  colliders.push({ x: -10.4, z: -9.8, hw: 2.9, hd: 2.5 });
+  const guildRing = createInteractRing(-8.6, -6.2, 1.45, 0x818cf8);
   group.add(guildRing);
   stations.push({
     id: 'guild',
     label: '길드 관리인',
     icon: '🏰',
     actionText: '길드 · 출석 · 미션',
-    x: -7.2,
-    z: -6.5,
     theme: 'guild',
-    labelX: -7.6,
-    labelY: 2.95,
-    labelZ: -7.8,
+    x: -8.6,
+    z: -6.2,
+    labelX: -9.7,
+    labelY: 3.1,
+    labelZ: -7.5,
     radius: 2.45,
     ring: guildRing
   });
 
-  // 6. North-East: Covered Quest Notice Board Gazebo (7.6, -10.2)
+  // =========================================================================
+  // 6. NORTH-EAST: INFORMATION BROKER & QUEST BOARD (10.4, -9.8)
+  // =========================================================================
   const questGroup = new THREE.Group();
-  questGroup.position.set(7.6, 0, -10.2);
+  questGroup.position.set(10.4, 0, -9.8);
+  questGroup.rotation.y = -0.28;
   group.add(questGroup);
 
-  const boardBack = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.3, 0.26), woodMat);
+  const boardBack = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.35, 0.28), woodMat);
   boardBack.position.y = 2.0;
   questGroup.add(boardBack);
 
-  const boardRoof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.28, 1.6), roofTerraMat);
-  boardRoof.position.set(0, 3.35, 0.15);
+  const boardRoof = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.28, 1.7), roofTerraMat);
+  boardRoof.position.set(0, 3.4, 0.15);
   boardRoof.rotation.x = 0.22;
   questGroup.add(boardRoof);
 
   [-1.75, 1.75].forEach((px) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.35, 0.24), woodMat);
-    post.position.set(px, 1.675, 0);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.4, 0.24), woodMat);
+    post.position.set(px, 1.7, 0);
     questGroup.add(post);
   });
 
-  // Colorful Quest Flyers & Gold Seals
   [
     [-1.15, 2.15, 0xfef3c7], [-0.35, 1.85, 0xfecaca],
     [0.42, 2.2, 0xbae6fd], [1.18, 1.9, 0xfef08a]
@@ -1046,76 +1258,78 @@ export function createTownWorld(scene) {
       new THREE.PlaneGeometry(0.65, 0.82),
       new THREE.MeshBasicMaterial({ color: cHex })
     );
-    paper.position.set(fx, fy, 0.15);
+    paper.position.set(fx, fy, 0.16);
     questGroup.add(paper);
   });
 
   enableShadow(questGroup, true, true);
 
-  const questNpc = createNpcMesh({ tunicColor: 0x0f766e, apronColor: 0xfef3c7, hairColor: 0x1e293b });
+  const questNpc = createNpcMesh({ tunicColor: 0x0f766e, apronColor: 0xfef3c7, hairColor: 0x78350f, capeColor: 0x115e59 });
   questNpc.position.set(0, 0, 1.65);
   questGroup.add(questNpc);
   npcs.push(questNpc);
 
-  colliders.push({ x: 7.6, z: -10.0, hw: 2.2, hd: 1.4 });
-  const questRing = createInteractRing(7.2, -6.5, 1.4, 0x34d399);
+  colliders.push({ x: 10.4, z: -9.8, hw: 2.3, hd: 1.6 });
+  const questRing = createInteractRing(8.6, -6.2, 1.45, 0x34d399);
   group.add(questRing);
   stations.push({
     id: 'quest',
     label: '퀘스트 게시판',
     icon: '📋',
     actionText: '퀘스트 확인 · 보상',
-    x: 7.2,
-    z: -6.5,
     theme: 'quest',
-    labelX: 7.6,
-    labelY: 3.05,
-    labelZ: -8.4,
+    x: 8.6,
+    z: -6.2,
+    labelX: 9.7,
+    labelY: 3.1,
+    labelZ: -8.0,
     radius: 2.45,
     ring: questRing
   });
 
-  // 7. South-West & South-East Future Zones: Arena & Auction House (Coming Soon)
+  // =========================================================================
+  // 7. SOUTH-WEST & SOUTH-EAST FUTURE ZONES: DUEL ARENA & AUCTION HOUSE
+  // =========================================================================
   const arenaGate = new THREE.Group();
-  arenaGate.position.set(-10.2, 0, 6.4);
+  arenaGate.position.set(-10.6, 0, 6.8);
   group.add(arenaGate);
   [-1.25, 1.25].forEach((px) => {
     const p = new THREE.Mesh(
-      new THREE.BoxGeometry(0.75, 3.6, 0.75),
-      new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.76 })
+      new THREE.BoxGeometry(0.78, 3.8, 0.78),
+      new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.72 })
     );
-    p.position.set(0, 1.8, px);
+    p.position.set(0, 1.9, px);
     arenaGate.add(p);
   });
   const arenaArch = new THREE.Mesh(
-    new THREE.BoxGeometry(0.9, 0.65, 3.4),
-    new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 })
+    new THREE.BoxGeometry(0.95, 0.7, 3.5),
+    new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.68 })
   );
-  arenaArch.position.y = 3.7;
+  arenaArch.position.y = 3.9;
   arenaGate.add(arenaArch);
   enableShadow(arenaGate, true, true);
 
-  colliders.push({ x: -10.2, z: 6.4, hw: 1.2, hd: 2.0 });
-  const arenaRing = createInteractRing(-7.2, 6.4, 1.35, 0xf43f5e);
+  colliders.push({ x: -10.6, z: 6.8, hw: 1.2, hd: 2.0 });
+  const arenaRing = createInteractRing(-7.4, 6.8, 1.35, 0xf43f5e);
   group.add(arenaRing);
   stations.push({
     id: 'arena',
     label: '결투장 (준비중)',
     icon: '⚔️',
     actionText: 'PvP 결투장 (준비중)',
-    comingSoon: true,
-    x: -7.2,
-    z: 6.4,
     theme: 'soon',
-    labelX: -9.8,
-    labelY: 4.1,
-    labelZ: 6.4,
+    comingSoon: true,
+    x: -7.4,
+    z: 6.8,
+    labelX: -10.0,
+    labelY: 4.3,
+    labelZ: 6.8,
     radius: 2.35,
     ring: arenaRing
   });
 
   const marketBooth = new THREE.Group();
-  marketBooth.position.set(10.2, 0, 6.4);
+  marketBooth.position.set(10.6, 0, 6.8);
   group.add(marketBooth);
   const marketBase = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 3.4), woodMat);
   marketBase.position.y = 0.55;
@@ -1124,160 +1338,160 @@ export function createTownWorld(scene) {
     new THREE.BoxGeometry(2.4, 0.18, 3.8),
     new THREE.MeshStandardMaterial({ map: createAwningTexture('#059669', '#fef9c3'), roughness: 0.65 })
   );
-  marketCanopy.position.y = 2.75;
+  marketCanopy.position.y = 2.8;
   marketBooth.add(marketCanopy);
   [-1.5, 1.5].forEach((mz) => {
-    const mp = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.7, 0.18), woodMat);
-    mp.position.set(0, 1.35, mz);
+    const mp = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.75, 0.18), woodMat);
+    mp.position.set(0, 1.375, mz);
     marketBooth.add(mp);
   });
   enableShadow(marketBooth, true, true);
 
-  colliders.push({ x: 10.2, z: 6.4, hw: 1.4, hd: 2.0 });
-  const marketRing = createInteractRing(7.2, 6.4, 1.35, 0x10b981);
+  colliders.push({ x: 10.6, z: 6.8, hw: 1.4, hd: 2.0 });
+  const marketRing = createInteractRing(7.4, 6.8, 1.35, 0x10b981);
   group.add(marketRing);
   stations.push({
     id: 'market',
     label: '거래소 (준비중)',
     icon: '⚖️',
     actionText: '유저 거래소 (준비중)',
-    comingSoon: true,
-    x: 7.2,
-    z: 6.4,
     theme: 'soon',
-    labelX: 9.8,
-    labelY: 3.2,
-    labelZ: 6.4,
+    comingSoon: true,
+    x: 7.4,
+    z: 6.8,
+    labelX: 10.0,
+    labelY: 3.4,
+    labelZ: 6.8,
     radius: 2.35,
     ring: marketRing
   });
 
-  // 8. Surrounding Medieval Townhouses & 360° Horizon Backdrop (So rotating the camera looks awesome everywhere!)
+  // =========================================================================
+  // 8. 360° SAO TOWN OF BEGINNINGS ARCHITECTURE (Arched Colonnades, Townhouses, Clocktowers, City Walls)
+  //    * Replaces all forest trees & green mountains!
+  // =========================================================================
+
+  // Stone Arched Colonnades framing the Grand Boulevard & South Entrance
+  group.add(createStoneArchColonnade(-16.2, -16.5, 0.35, 4, ivoryStoneMat));
+  group.add(createStoneArchColonnade(16.2, -16.5, -0.35, 4, ivoryStoneMat));
+  group.add(createStoneArchColonnade(-16.5, 12.6, -0.35, 4, ivoryStoneMat));
+  group.add(createStoneArchColonnade(16.5, 12.6, 0.35, 4, ivoryStoneMat));
+
+  // Surrounding Multi-Story European SAO Townhouses in 360°
   [
-    [-19.5, -11.5, Math.PI * 0.25, timberCreamMat, roofTerraMat, 1.15],
-    [19.5, -11.5, -Math.PI * 0.25, timberWarmMat, roofSlateMat, 1.15],
-    [-20.5, 2.5, Math.PI * 0.5, timberPlainMat, roofSlateMat, 1.1],
-    [20.5, 2.5, -Math.PI * 0.5, timberCreamMat, roofTerraMat, 1.1],
-    [-17.5, 16.5, Math.PI * 0.8, timberWarmMat, roofTerraMat, 1.05],
-    [17.5, 16.5, -Math.PI * 0.8, timberCreamMat, roofSlateMat, 1.05],
-    [-8.5, 21.0, Math.PI, timberPlainMat, roofTerraMat, 1.0],
-    [8.5, 21.0, Math.PI, timberCreamMat, roofSlateMat, 1.0]
-  ].forEach(([hx, hz, ry, wm, rm, sc]) => {
-    group.add(createDecorativeHouse(hx, hz, ry, wm, rm, sc));
+    [-21.5, -10.5, Math.PI * 0.42, wallIvoryMat, roofTerraMat, 6.6, 7.6, 5.4],
+    [21.5, -10.5, -Math.PI * 0.42, wallSandMat, roofBlueSlateMat, 6.6, 7.6, 5.4],
+    [-21.5, 1.5, Math.PI * 0.5, wallStoneMat, roofBlueSlateMat, 6.4, 6.8, 5.2],
+    [21.5, 1.5, -Math.PI * 0.5, wallIvoryMat, roofTerraMat, 6.4, 6.8, 5.2],
+    [-19.5, 13.5, Math.PI * 0.72, wallSandMat, roofTerraMat, 6.2, 6.6, 5.2],
+    [19.5, 13.5, -Math.PI * 0.72, wallIvoryMat, roofBlueSlateMat, 6.2, 6.6, 5.2],
+    [-10.2, 21.5, Math.PI, wallIvoryMat, roofTerraMat, 6.8, 7.2, 5.4],
+    [10.2, 21.5, Math.PI, wallStoneMat, roofBlueSlateMat, 6.8, 7.2, 5.4],
+    [0, 24.0, Math.PI, wallSandMat, roofBlueSlateMat, 7.4, 8.8, 5.8],
+    // Secondary skyline buildings behind the Tower & Plaza
+    [-24.0, -24.0, 0.3, wallStoneMat, roofBlueSlateMat, 7.5, 11.5, 6.5],
+    [24.0, -24.0, -0.3, wallIvoryMat, roofTerraMat, 7.5, 11.5, 6.5]
+  ].forEach(([hx, hz, ry, wm, rm, w, h, d]) => {
+    group.add(createSaoTownhouse(hx, hz, ry, wm, rm, w, h, d));
   });
 
-  // Streetlamps, Royal Blue Banners, Trees & Flower Planters
+  // Grand Stone Outer Fortress Rampart Wall & Watchtowers encircling the Floating City
+  const wallRingCount = 16;
+  const wallRadius = 40.5;
+  for (let i = 0; i < wallRingCount; i++) {
+    const a = (i / wallRingCount) * Math.PI * 2;
+    const wx = Math.cos(a) * wallRadius;
+    const wz = -4 + Math.sin(a) * wallRadius;
+
+    const wallSeg = new THREE.Mesh(new THREE.BoxGeometry(16.2, 6.2, 1.8), warmMarbleMat);
+    wallSeg.position.set(wx, 3.1, wz);
+    wallSeg.rotation.y = -a + Math.PI / 2;
+    group.add(wallSeg);
+
+    // Every other segment gets a medieval SAO watchtower spire
+    if (i % 2 === 0) {
+      const wt = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.7, 14.5, 10), ivoryStoneMat);
+      wt.position.set(wx, 7.25, wz);
+      group.add(wt);
+
+      const cap = new THREE.Mesh(
+        new THREE.ConeGeometry(3.0, 5.2, 10),
+        i % 4 === 0 ? roofBlueSlateMat : roofTerraMat
+      );
+      cap.position.set(wx, 17.1, wz);
+      group.add(cap);
+    }
+  }
+
+  // South Terrace Stone Balustrade (clean open boulevard)
+  [-9.4, 9.4].forEach((fx) => {
+    const lowWall = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.85, 0.65), ivoryStoneMat);
+    lowWall.position.set(fx, 0.425, 12.6);
+    const topCap = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.18, 0.8), warmMarbleMat);
+    topCap.position.set(fx, 0.92, 12.6);
+    group.add(enableShadow(lowWall, true, true));
+    group.add(enableShadow(topCap, true, true));
+  });
+
+  // Streetlamps & Royal Aincrad / Knights of the Blood Banners lining the Boulevard
   [
-    [-4.8, 3.6], [4.8, 3.6],
-    [-4.6, -10.2], [4.6, -10.2],
-    [-4.8, 10.6], [4.8, 10.6]
+    [-4.8, 5.2], [4.8, 5.2],
+    [-4.8, -4.6], [4.8, -4.6],
+    [-4.6, -10.8], [4.6, -10.8]
   ].forEach(([lx, lz]) => group.add(createLampPost(lx, lz)));
 
   [
-    [-3.8, -3.2], [3.8, -3.2],
-    [-3.8, -8.5], [3.8, -8.5]
-  ].forEach(([bx, bz]) => group.add(createBannerPole(bx, bz, 0x2563eb)));
+    [-3.1, -3.5, 0x1d4ed8, 0xe0f2fe], [3.1, -3.5, 0x1d4ed8, 0xe0f2fe],
+    [-3.1, -8.5, 0xb91c1c, 0xfef3c7], [3.1, -8.5, 0xb91c1c, 0xfef3c7],
+    [-4.5, 9.6, 0x1d4ed8, 0xe0f2fe],  [4.5, 9.6, 0x1d4ed8, 0xe0f2fe]
+  ].forEach(([bx, bz, c1, c2]) => group.add(createSaoBanner(bx, bz, c1, c2)));
 
+  // =========================================================================
+  // 9. LIVING SAO PLAYERS STROLLING AROUND TELEPORT SQUARE & FLOATING LIGHT MOTES
+  // =========================================================================
   [
-    [-14.2, -7.8, 1.2], [14.2, -7.8, 1.2],
-    [-14.6, 3.2, 1.05], [14.6, 3.2, 1.05],
-    [-13.5, -14.5, 1.3], [13.5, -14.5, 1.3],
-    [-13.8, 11.8, 1.15], [13.8, 11.8, 1.15],
-    [0, 21.5, 1.35]
-  ].forEach(([tx, tz, sc]) => group.add(createTree(tx, tz, sc)));
-
-  [
-    [-6.6, 10.9, 3.2, 0.85], [6.6, 10.9, 3.2, 0.85],
-    [-3.8, -1.0, 1.6, 0.75], [3.8, -1.0, 1.6, 0.75]
-  ].forEach(([fx, fz, fw, fd]) => group.add(createFlowerPlanter(fx, fz, fw, fd)));
-
-  // South Foreground Stone & Wood Terrace Railings (Leave central arch open)
-  const fenceMat = new THREE.MeshStandardMaterial({ color: 0xa0aec0, roughness: 0.84 });
-  [-9.0, 9.0].forEach((fx) => {
-    const lowWall = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.8, 0.6), fenceMat);
-    lowWall.position.set(fx, 0.4, 12.2);
-    const topRail = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.16, 0.22), woodMat);
-    topRail.position.set(fx, 1.32, 12.2);
-    group.add(enableShadow(lowWall, true, true));
-    group.add(enableShadow(topRail, true, true));
-  });
-
-  // Grand Background Aincrad Citadel Skyline (North, z = -30)
-  const castleMat = new THREE.MeshStandardMaterial({ color: 0xdbe4f0, roughness: 0.82 });
-  const roofBlueMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.62 });
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(58, 9.0, 3.2), castleMat);
-  backWall.position.set(0, 4.5, -29);
-  group.add(backWall);
-
-  [
-    [-22, 16, 3.0], [-11, 20, 3.4], [0, 26, 4.2], [11, 20, 3.4], [22, 16, 3.0]
-  ].forEach(([tx, h, r]) => {
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.86, r, h, 12), castleMat);
-    tower.position.set(tx, h / 2, -31.5);
-    group.add(tower);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(r * 1.15, h * 0.36, 12), roofBlueMat);
-    spire.position.set(tx, h + h * 0.18, -31.5);
-    group.add(spire);
-  });
-
-  // Distant Rolling Fantasy Hills around the perimeter
-  const hillMat = new THREE.MeshStandardMaterial({ color: 0x4b7f60, roughness: 0.95 });
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const dist = 62 + (i % 3) * 14;
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(24 + (i % 3) * 8, 16 + (i % 4) * 5, 7), hillMat);
-    hill.position.set(Math.cos(a) * dist, 6, Math.sin(a) * dist);
-    group.add(hill);
-  }
-
-  // 9. Living Town Villagers (3 Strolling Adventurers around the Fountain)
-  [
-    { angle: 0.4, radius: 5.2, speed: 0.24, tunic: 0x3b82f6, hair: 0x4a2e18, cape: 0x1d4ed8 },
-    { angle: 2.6, radius: 6.1, speed: -0.19, tunic: 0x10b981, hair: 0x1e293b, cape: null },
-    { angle: 4.5, radius: 5.6, speed: 0.21, tunic: 0xe11d48, hair: 0xfde047, cape: 0x881337 }
+    { angle: 0.4, radius: 4.9, speed: 0.22, tunic: 0x0f172a, hair: 0x111827, cape: 0x1e293b }, // Black Swordsman vibe
+    { angle: 2.5, radius: 5.4, speed: -0.19, tunic: 0xf8fafc, hair: 0xd97706, cape: 0xdc2626 }, // KoB Red-White vibe
+    { angle: 4.4, radius: 4.5, speed: 0.21, tunic: 0x1d4ed8, hair: 0x7c2d12, cape: 0x1e3a8a }   // Blue Knight vibe
   ].forEach((cfg) => {
     const npc = createNpcMesh({ tunicColor: cfg.tunic, hairColor: cfg.hair, capeColor: cfg.cape });
     group.add(npc);
     walkers.push({ mesh: npc, ...cfg });
   });
 
-  // 10. Floating Sunlit Magic Particles & Forge Embers
-  const moteCount = 32;
   const motes = [];
-  const moteGeo = new THREE.SphereGeometry(0.065, 6, 6);
-  const cyanMoteMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.8 });
+  const moteGeo = new THREE.OctahedronGeometry(0.08, 0);
+  const cyanMoteMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 });
   const goldMoteMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.72 });
-  for (let i = 0; i < moteCount; i++) {
-    const isCrystal = i < 14;
-    const m = new THREE.Mesh(moteGeo, isCrystal ? cyanMoteMat : goldMoteMat);
-    const angle = Math.random() * Math.PI * 2;
-    const r = isCrystal ? (1.2 + Math.random() * 2.2) : (4.5 + Math.random() * 10);
+  for (let i = 0; i < 34; i++) {
+    const isTower = i < 18;
+    const m = new THREE.Mesh(moteGeo, isTower ? cyanMoteMat : goldMoteMat);
     m.userData = {
-      isCrystal,
-      cx: isCrystal ? 0 : 0,
-      cz: isCrystal ? -5.8 : 0,
-      angle,
-      r,
-      baseY: isCrystal ? (1.4 + Math.random() * 4.5) : (0.8 + Math.random() * 3.8),
-      speed: 0.3 + Math.random() * 0.5,
+      isTower,
+      cx: 0,
+      cz: isTower ? -14.8 : 0.8,
+      angle: Math.random() * Math.PI * 2,
+      r: isTower ? (1.8 + Math.random() * 4.5) : (2.5 + Math.random() * 6.5),
+      baseY: isTower ? (1.2 + Math.random() * 8.5) : (0.9 + Math.random() * 3.5),
+      speed: 0.25 + Math.random() * 0.45,
       phase: Math.random() * Math.PI * 2
     };
     group.add(m);
     motes.push(m);
   }
 
-  // Player crisp white foot ring in town
+  // Player crisp SAO cyan-white foot ring in town
   const playerFootRing = new THREE.Mesh(
     new THREE.RingGeometry(0.58, 0.74, 32),
-    new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
   );
   playerFootRing.rotation.x = -Math.PI / 2;
   playerFootRing.position.y = 0.04;
   group.add(playerFootRing);
 
   function clampTownPosition(pos) {
-    pos.x = Math.max(-13.2, Math.min(13.2, pos.x));
-    pos.z = Math.max(-11.4, Math.min(10.8, pos.z));
+    pos.x = Math.max(-13.6, Math.min(13.6, pos.x));
+    pos.z = Math.max(-13.2, Math.min(11.4, pos.z));
 
     const pr = 0.56;
     for (const box of colliders) {
@@ -1295,16 +1509,22 @@ export function createTownWorld(scene) {
   function update(dt, elapsed, playerPos) {
     if (!group.visible) return;
 
-    // Crystal & water ripples
-    crystal.rotation.y += dt * 0.85;
-    crystal.position.y = 4.95 + Math.sin(elapsed * 2.0) * 0.24;
-    crystalOrbit1.rotation.z -= dt * 1.25;
-    crystalOrbit2.rotation.z += dt * 0.9;
-    const ripScale = 1 + ((elapsed * 0.75) % 1) * 0.85;
-    waterRipple.scale.setScalar(ripScale);
-    waterRipple.material.opacity = Math.max(0, 0.62 * (1 - ((elapsed * 0.75) % 1)));
+    // 100-Floor Tower Gate & Holo Rings Animation
+    const tu = aincradTower.userData;
+    tu.holoRing1.rotation.z += dt * 0.42;
+    tu.holoRing2.rotation.z -= dt * 0.55;
+    tu.portalSwirl.rotation.z += dt * 1.15;
+    tu.portalSwirlInner.rotation.z -= dt * 1.7;
+    tu.portalCore.material.opacity = 0.64 + Math.sin(elapsed * 3.2) * 0.14;
+    tu.summitBeacon.rotation.y += dt * 1.2;
 
-    // Forge fire flicker
+    // Central plaza corner crystals gentle float
+    obeliskCrystals.forEach((cry, idx) => {
+      cry.rotation.y += dt * 1.1;
+      cry.position.y = 2.05 + Math.sin(elapsed * 2.4 + idx * 1.5) * 0.14;
+    });
+
+    // Forge hearth flame flicker
     hearthFlame.scale.setScalar(0.9 + Math.sin(elapsed * 16) * 0.14);
     forgeLight.intensity = 2.7 + Math.sin(elapsed * 14) * 0.45 + Math.cos(elapsed * 23) * 0.25;
 
@@ -1313,11 +1533,11 @@ export function createTownWorld(scene) {
       npc.position.y = (idx === 2 ? 0.32 : 0) + Math.sin(elapsed * 2.2 + idx * 1.1) * 0.03;
     });
 
-    // Strolling town villagers
+    // Strolling SAO adventurers around the central Teleport Square
     walkers.forEach((w) => {
       w.angle += w.speed * dt;
       const nx = Math.cos(w.angle) * w.radius;
-      const nz = -5.8 + Math.sin(w.angle) * w.radius;
+      const nz = 0.8 + Math.sin(w.angle) * w.radius;
       const dir = w.speed >= 0 ? 1 : -1;
       const tx = -Math.sin(w.angle) * dir;
       const tz = Math.cos(w.angle) * dir;
@@ -1325,21 +1545,22 @@ export function createTownWorld(scene) {
       w.mesh.rotation.y = Math.atan2(tx, tz);
     });
 
-    // Drifting sky clouds
+    // Drifting sky & lower-deck clouds
     clouds.forEach((cl) => {
       cl.position.x += cl.userData.speed * dt;
-      if (cl.position.x > 65) cl.position.x = -65;
+      if (cl.position.x > 82) cl.position.x = -82;
     });
 
-    // Floating sunlit & crystal motes
+    // Floating holographic & golden motes
     motes.forEach((m) => {
       const u = m.userData;
-      u.angle += u.speed * dt * (u.isCrystal ? 0.8 : 0.18);
+      u.angle += u.speed * dt * (u.isTower ? 0.72 : 0.2);
       m.position.set(
         u.cx + Math.cos(u.angle) * u.r,
-        u.baseY + Math.sin(elapsed * 1.8 + u.phase) * 0.45,
+        u.baseY + Math.sin(elapsed * 1.9 + u.phase) * 0.48,
         u.cz + Math.sin(u.angle) * u.r
       );
+      m.rotation.y += dt * 1.4;
     });
 
     if (playerPos) {
@@ -1352,8 +1573,8 @@ export function createTownWorld(scene) {
       const near = dist <= st.radius;
       const pulse = 1 + Math.sin(elapsed * (near ? 6.0 : 2.6) + idx) * (near ? 0.09 : 0.04);
       st.ring.scale.set(pulse, 1, pulse);
-      st.ring.userData.outer.material.opacity = near ? 1.0 : 0.72;
-      st.ring.userData.inner.material.opacity = near ? 0.32 : 0.13;
+      st.ring.userData.outer.material.opacity = near ? 1.0 : 0.74;
+      st.ring.userData.inner.material.opacity = near ? 0.34 : 0.14;
     });
   }
 
