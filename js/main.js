@@ -916,9 +916,15 @@ function renderInvAvatarPreview(dt) {
   renderer.shadowMap.enabled = prevShadow;
 }
 
-// Smart Mob Builder: Uses goblin_dual.glb for Floor 1 mobs & mid-boss (falls back safely to procedural)
+// Smart Mob Builder: Floor 1 -> pig_base.glb (Wild Boar), Floor 2 -> goblin_dual.glb (Dual Goblin)
 function buildMobMesh(floorNum, isMidBoss = false) {
   if (floorNum === 1) {
+    const glb = createAnimatedGlbModel('pig_base', {
+      scale: isMidBoss ? 1.68 : 1.18,
+      isMidBoss
+    });
+    if (glb) return glb;
+  } else if (floorNum === 2) {
     const glb = createAnimatedGlbModel('goblin_dual', {
       scale: isMidBoss ? 1.52 : 1.08,
       isMidBoss
@@ -926,6 +932,20 @@ function buildMobMesh(floorNum, isMidBoss = false) {
     if (glb) return glb;
   }
   const mesh = createMobMesh(floorNum, isMidBoss);
+  mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
+  return mesh;
+}
+
+// Smart Boss Builder: Floor 1 Boss -> forest_pig.glb (Giant Forest Boar)
+function buildBossMesh(floorNum) {
+  if (floorNum === 1) {
+    const glb = createAnimatedGlbModel('forest_pig', {
+      scale: 0.088,
+      isBoss: true
+    });
+    if (glb) return glb;
+  }
+  const mesh = createBossMesh(floorNum);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
   return mesh;
 }
@@ -1455,8 +1475,9 @@ function updateBossWorldHud(bossObj, w, h, modalOpen) {
     return;
   }
 
-  _mobProjVec.set(bossObj.x, 3.15, bossObj.z).project(camera);
-  _bossSideProjVec.set(bossObj.x, 3.25, bossObj.z).project(camera);
+  const isGiantBoarBoss = bossObj.mesh?.userData?.glbKey === 'forest_pig';
+  _mobProjVec.set(bossObj.x, isGiantBoarBoss ? 3.55 : 3.15, bossObj.z).project(camera);
+  _bossSideProjVec.set(bossObj.x, isGiantBoarBoss ? 3.65 : 3.25, bossObj.z).project(camera);
 
   if (_mobProjVec.z > -1 && _mobProjVec.z < 1) {
     const hx = ((_mobProjVec.x * 0.5 + 0.5) * w) | 0;
@@ -2965,7 +2986,7 @@ function startFloorCombat(floorNum, opts = {}) {
   gridHelper.material.color.setHex(floorData.gridColor);
   spawnAiSquad(stats);
 
-  const bossMesh = createBossMesh(floorNum);
+  const bossMesh = buildBossMesh(floorNum);
   bossMesh.position.set(0, 0, -5);
   scene.add(bossMesh);
 
@@ -3566,6 +3587,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   }
 
   state.boss.hp = Math.max(0, state.boss.hp - dmg);
+  if (state.boss.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerHit();
   if (state.boss.staggeredTimer <= 0 && staggerGain > 0) {
     state.boss.stagger = Math.min(100, state.boss.stagger + staggerGain);
     if (state.boss.stagger >= 100) {
@@ -3766,6 +3788,7 @@ function updateMobs(dt) {
     if (m.staggeredTimer > 0) {
       m.staggeredTimer -= dt;
       if (Array.isArray(m.pendingHits)) m.pendingHits.length = 0;
+      m.chargeTimer = 0;
       if (mCtrl) {
         mCtrl.staggered = true;
         mCtrl.setLocomotion('idle', 0.6);
@@ -3786,26 +3809,60 @@ function updateMobs(dt) {
     });
 
     if (!Array.isArray(m.pendingHits)) m.pendingHits = [];
+    const isPigMob = mCtrl?.key === 'pig_base';
     m.swingTimer = Math.max(0, (m.swingTimer || 0) - dt);
-    const mobSwingingNow = m.swingTimer > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
+    const mobSwingingNow = m.swingTimer > 0 || (m.chargeTimer || 0) > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
 
     const dx = target.ref.x - m.x, dz = target.ref.z - m.z;
     const dist = Math.hypot(dx, dz);
     let mobMoving = false;
+    let pigRushingNow = false;
 
-    if (!mobSwingingNow) {
+    // v21.9: Wild Boar (pig_base) single fast rush-charge dash physics
+    if (isPigMob && (m.chargeTimer || 0) > 0) {
+      m.chargeTimer = Math.max(0, m.chargeTimer - dt);
+      const elapsed = (m.chargeDuration || 0.62) - m.chargeTimer;
+      // 0.00~0.24s: brief crouch telegraph, 0.24~0.56s: fast forward rush!
+      if (elapsed >= 0.24 && elapsed <= 0.56) {
+        pigRushingNow = true;
+        const rushSpd = m.isMidBoss ? 9.8 : 8.9;
+        m.x += (m.chargeDirX || 0) * rushSpd * dt;
+        m.z += (m.chargeDirZ || 1) * rushSpd * dt;
+        clampArenaPos(m);
+
+        // Single impact check along the rush trajectory
+        const hitR = m.isMidBoss ? 2.25 : 1.65;
+        if (!m.chargeHitPlayer && !state.player.downed && Math.hypot(state.player.x - m.x, state.player.z - m.z) <= hitR) {
+          m.chargeHitPlayer = true;
+          damagePlayer(Math.max(1, Math.round(m.atk * (m.isMidBoss ? 1.15 : 1.05))), m.element || 'none');
+        }
+        if (!m.chargeHitAllies) m.chargeHitAllies = new Set();
+        state.allies.forEach((a, aIdx) => {
+          if (!a.downed && !m.chargeHitAllies.has(aIdx) && Math.hypot(a.x - m.x, a.z - m.z) <= hitR) {
+            m.chargeHitAllies.add(aIdx);
+            const rawAlly = Math.round(m.atk * (m.isMidBoss ? 0.72 : 0.65));
+            const dmg = Math.max(5, rawAlly - a.shield);
+            a.shield = Math.max(0, a.shield - rawAlly);
+            a.hp = Math.max(0, a.hp - dmg);
+            if (a.hp <= 0) a.downed = true;
+          }
+        });
+      }
+    } else if (!mobSwingingNow) {
       m.rotY = Math.atan2(dx, dz);
       m.mesh.rotation.y = m.rotY;
-      if (dist > m.range) {
-        m.x += (dx / dist) * m.speed * dt;
-        m.z += (dz / dist) * m.speed * dt;
+      const desiredStop = isPigMob ? (m.isMidBoss ? 3.2 : 2.75) : m.range;
+      if (dist > desiredStop) {
+        const moveSpd = isPigMob ? m.speed * 0.88 : m.speed;
+        m.x += (dx / dist) * moveSpd * dt;
+        m.z += (dz / dist) * moveSpd * dt;
         mobMoving = true;
       }
       state.mobs.forEach((other) => {
         if (other === m) return;
         const ox = m.x - other.x, oz = m.z - other.z;
         const od = Math.hypot(ox, oz);
-        if (od > 0.01 && od < 1.5) {
+        if (od > 0.01 && od < 1.55) {
           m.x += (ox / od) * 1.8 * dt;
           m.z += (oz / od) * 1.8 * dt;
         }
@@ -3814,6 +3871,7 @@ function updateMobs(dt) {
     }
     m.mesh.position.set(m.x, 0, m.z);
     m.mesh.rotation.y = m.rotY;
+
     for (let hi = m.pendingHits.length - 1; hi >= 0; hi--) {
       const ph = m.pendingHits[hi];
       ph.delay -= dt;
@@ -3837,7 +3895,7 @@ function updateMobs(dt) {
       }
     }
 
-    // Subtle procedural lunge for non-GLB (2~5F) mobs
+    // Subtle procedural lunge for non-GLB (3~5F) mobs
     if (!mCtrl && m.lungeTimer > 0) {
       m.lungeTimer = Math.max(0, m.lungeTimer - dt);
       const lp = Math.sin((m.lungeTimer / 0.24) * Math.PI);
@@ -3848,39 +3906,64 @@ function updateMobs(dt) {
     }
 
     m.atkTimer -= dt;
-    const isMidSwing = m.swingTimer > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
-    if (m.atkTimer <= 0 && !isMidSwing && dist <= m.range + 0.95) {
+    const isMidSwing = m.swingTimer > 0 || (m.chargeTimer || 0) > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
+    const triggerDist = isPigMob ? (m.isMidBoss ? 5.2 : 4.5) : (m.range + 0.95);
+    if (m.atkTimer <= 0 && !isMidSwing && dist <= triggerDist) {
       mobMoving = false;
       m.rotY = Math.atan2(dx, dz);
       m.mesh.rotation.y = m.rotY;
-      // Slightly faster goblin attack cadence (normal: 1.35~1.65s, midboss: 1.75s)
-      m.atkTimer = m.isMidBoss ? 1.75 : (1.35 + Math.random() * 0.30);
-      const atkInfo = mCtrl ? mCtrl.triggerAttack() : null;
-      m.swingTimer = atkInfo ? Math.max(0.36, atkInfo.duration) : 0.36;
-      if (!mCtrl) m.lungeTimer = 0.24;
-      m.atkSeq = (m.atkSeq || 0) + 1;
-      m.atkVar = atkInfo ? atkInfo.variant : 0;
 
-      const hitR = m.isMidBoss ? 3.55 : 2.65;
-      if (atkInfo && atkInfo.variant === 2) {
-        // Motion 2: Rapid 2-hit alternating dual-cleaver flurry
-        m.pendingHits.push({ delay: 0.13, mult: 0.58, radius: hitR });
-        m.pendingHits.push({ delay: 0.29, mult: 0.58, radius: hitR });
-      } else if (atkInfo && atkInfo.variant === 3) {
-        // Motion 3: Leaping overhead twin-cleaver X-chop
-        m.pendingHits.push({ delay: 0.20, mult: 1.1, radius: hitR + 0.25 });
-      } else if (atkInfo && atkInfo.variant === 4) {
-        // Motion 4: 360° whirlwind dual spin slash
-        m.pendingHits.push({ delay: 0.18, mult: 1.0, radius: hitR + 0.35 });
+      if (isPigMob) {
+        // Wild Boar: slow attack cadence (2.65~3.20s, midboss 2.45s), single fast rush-charge!
+        m.atkTimer = m.isMidBoss ? 2.45 : (2.65 + Math.random() * 0.55);
+        const atkInfo = mCtrl.triggerAttack(0);
+        const cDur = atkInfo?.duration || 0.62;
+        m.swingTimer = cDur;
+        m.chargeDuration = cDur;
+        m.chargeTimer = cDur;
+        const nDist = Math.max(0.001, dist);
+        m.chargeDirX = dx / nDist;
+        m.chargeDirZ = dz / nDist;
+        m.chargeHitPlayer = false;
+        m.chargeHitAllies = new Set();
+        m.atkSeq = (m.atkSeq || 0) + 1;
+        m.atkVar = 0;
       } else {
-        // Motion 0 / 1 / procedural: Crisp diagonal slash
-        m.pendingHits.push({ delay: 0.15, mult: 1.0, radius: hitR });
+        // Floor 2 Dual Goblins & 3~5F mobs
+        m.atkTimer = m.isMidBoss ? 1.75 : (1.35 + Math.random() * 0.30);
+        const atkInfo = mCtrl ? mCtrl.triggerAttack() : null;
+        m.swingTimer = atkInfo ? Math.max(0.36, atkInfo.duration) : 0.36;
+        if (!mCtrl) m.lungeTimer = 0.24;
+        m.atkSeq = (m.atkSeq || 0) + 1;
+        m.atkVar = atkInfo ? atkInfo.variant : 0;
+
+        const hitR = m.isMidBoss ? 3.55 : 2.65;
+        if (atkInfo && atkInfo.variant === 2) {
+          m.pendingHits.push({ delay: 0.13, mult: 0.58, radius: hitR });
+          m.pendingHits.push({ delay: 0.29, mult: 0.58, radius: hitR });
+        } else if (atkInfo && atkInfo.variant === 3) {
+          m.pendingHits.push({ delay: 0.20, mult: 1.1, radius: hitR + 0.25 });
+        } else if (atkInfo && atkInfo.variant === 4) {
+          m.pendingHits.push({ delay: 0.18, mult: 1.0, radius: hitR + 0.35 });
+        } else {
+          m.pendingHits.push({ delay: 0.15, mult: 1.0, radius: hitR });
+        }
       }
     }
 
     if (mCtrl) {
       const attackingNow = mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0;
-      mCtrl.setLocomotion(mobMoving && !attackingNow ? 'run' : 'idle', mobMoving ? 1.25 : 1.0);
+      if (isPigMob) {
+        if (pigRushingNow) {
+          mCtrl.setLocomotion('run', 2.25);
+        } else if (mobMoving && !attackingNow) {
+          mCtrl.setLocomotion('walk', 1.35);
+        } else {
+          mCtrl.setLocomotion('idle', 1.0);
+        }
+      } else {
+        mCtrl.setLocomotion(mobMoving && !attackingNow ? 'run' : 'idle', mobMoving ? 1.25 : 1.0);
+      }
       mCtrl.update(dt);
     }
   });
@@ -3894,7 +3977,10 @@ function updateBoss(dt) {
   const b = state.boss;
   if (!b || b.hp <= 0) return;
 
+  const bCtrl = b.mesh?.userData?.animCtrl;
+
   if (isOnlineClient(save)) {
+    const prevX = b.x, prevZ = b.z;
     if (typeof b.tx === 'number' && typeof b.tz === 'number') {
       const a = Math.min(1, dt * 15);
       b.x += (b.tx - b.x) * a;
@@ -3903,15 +3989,35 @@ function updateBoss(dt) {
     }
     b.mesh.position.set(b.x, 0, b.z);
     b.mesh.rotation.y = b.rotY;
-    b.mesh.rotation.z = b.staggeredTimer > 0 ? Math.sin(performance.now() * 0.03) * 0.14 : 0;
+    if (bCtrl) {
+      const spd = Math.hypot(b.x - prevX, b.z - prevZ) / Math.max(0.001, dt);
+      bCtrl.staggered = (b.staggeredTimer || 0) > 0;
+      bCtrl.setLocomotion(spd > 0.3 ? 'run' : 'idle', spd > 0.3 ? 1.35 : 0.45);
+      bCtrl.update(dt);
+    } else {
+      b.mesh.rotation.z = b.staggeredTimer > 0 ? Math.sin(performance.now() * 0.03) * 0.14 : 0;
+    }
     return;
   }
 
   if (b.staggeredTimer > 0) {
-    b.staggeredTimer -= dt; b.mesh.rotation.z = Math.sin(performance.now() * 0.03) * 0.14;
-    if (b.staggeredTimer <= 0) { b.mesh.rotation.z = 0; if (state.totems.length === 0) setMechanicBanner(''); }
+    b.staggeredTimer -= dt;
+    if (bCtrl) {
+      bCtrl.staggered = true;
+      bCtrl.setLocomotion('idle', 0.35);
+      bCtrl.update(dt);
+    } else {
+      b.mesh.rotation.z = Math.sin(performance.now() * 0.03) * 0.14;
+    }
+    if (b.staggeredTimer <= 0) {
+      if (bCtrl) bCtrl.staggered = false;
+      b.mesh.rotation.z = 0;
+      if (state.totems.length === 0) setMechanicBanner('');
+    }
     if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), false);
     return;
+  } else if (bCtrl) {
+    bCtrl.staggered = false;
   }
 
   const candidates = [];
@@ -3930,6 +4036,7 @@ function updateBoss(dt) {
   const dx = target.ref.x - b.x, dz = target.ref.z - b.z, dist = Math.hypot(dx, dz);
   const bossAttackingNow = b.castingSpecial || b.swingTimer > 0;
 
+  let bossMoving = false;
   if (!bossAttackingNow) {
     b.rotY = Math.atan2(dx, dz);
     b.mesh.rotation.y = b.rotY;
@@ -3937,6 +4044,7 @@ function updateBoss(dt) {
       const spd = b.phase2 ? 3.5 : 2.6;
       b.x += (dx / dist) * spd * dt; b.z += (dz / dist) * spd * dt;
       b.mesh.position.set(b.x, 0, b.z);
+      bossMoving = true;
     }
   }
 
@@ -3947,6 +4055,7 @@ function updateBoss(dt) {
 
     if (mech === 'stagger_check' && !b.castingSpecial && Math.random() < 0.45) {
       b.castingSpecial = true;
+      if (bCtrl) bCtrl.triggerWindup(3.4);
       setMechanicBanner('⚠️ 보스 광폭화 시전 중! 무력화 스킬로 차단하세요!');
       if (isOnlineHost(save)) {
         broadcastOnlineTelegraph({ type: 'circle', x: b.x, z: b.z, radius: 8.5, duration: 3.4, color: 0xf59e0b, dmgMult: 1.6, banner: '⚠️ 보스 광폭화 시전 중! 무력화 스킬로 차단하세요!' });
@@ -3988,9 +4097,13 @@ function updateBoss(dt) {
       if (isOnlineHost(save)) {
         broadcastOnlineTelegraph({ type: 'cone', x: b.x, z: b.z, radius: 5.5, angle: b.rotY, duration: 1.35, color: 0xef4444, dmgMult: 1.0 });
       }
+      if (bCtrl) bCtrl.triggerWindup(1.15);
       createTelegraph({
         type: 'cone', x: b.x, z: b.z, radius: 5.5, angle: b.rotY, duration: 1.35, color: 0xef4444,
         onResolve: () => {
+          if (state.boss && state.boss.hp > 0 && state.boss.mesh?.userData?.animCtrl) {
+            state.boss.mesh.userData.animCtrl.triggerAttack();
+          }
           if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= 5.5) damagePlayer(b.data.atk, b.element || 'none');
           state.allies.forEach((a) => {
             if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= 5.5) {
@@ -4003,6 +4116,10 @@ function updateBoss(dt) {
         }
       });
     }
+  }
+  if (bCtrl) {
+    bCtrl.setLocomotion(bossMoving ? 'run' : 'idle', bossMoving ? 1.35 : 0.48);
+    bCtrl.update(dt);
   }
   if (isOnlineHost(save)) {
     broadcastOnlineWorld(buildHostWorldSnapshot(), false);
@@ -4954,8 +5071,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v219Note = {
+    version: 'v2.1.9 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[1층 야생 멧돼지 & 숲의 폭군 자이언트 보어 3D 모델 교체] 1층 던전(에메랄드 초원)을 pig_base.glb(성난 들멧돼지 / 중간보스 폭주한 거대 멧돼지)로, 1층 보스를 forest_pig.glb(숲의 폭군 자이언트 보어) 3D 모델로 교체',
+      '[멧돼지 단일 빠른 돌진 패턴 적용] 기본 멧돼지 몬스터의 공격 속도를 느리게(2.65~3.2초) 조정하고, 짧은 웅크림 예고 후 전방으로 빠르게 달려드는 단일 돌진 모션 구현',
+      '[2층 고블린 약탈단 배치] 기존 1층 쌍검 고블린 3D 모델(goblin_dual.glb)을 2층 던전(붉은 협곡 · 쌍검 고블린 약탈자 / 고블린 정찰대장)으로 이동 배치'
+    ]
+  };
   const v218Note = {
-    version: 'v2.1.8 (현재 버전)',
+    version: 'v2.1.8',
     date: '2026-12-03',
     items: [
       '[보스 4중 체력바 빈칸 유지] 소모된 보스 체력바가 흐려져 사라지지 않고 선명한 빈칸 틀로 유지되도록 개선해 남은 체력 비율을 한눈에 파악 가능',
@@ -5420,7 +5546,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

@@ -8,7 +8,9 @@ export const GLB_PATHS = {
   kirito: './assets/models/kirito.glb',
   yuuki: './assets/models/yuuki.glb',
   warrior_sword_shield: './assets/models/warrior_sword_shield.glb',
-  goblin_dual: './assets/models/goblin_dual.glb'
+  goblin_dual: './assets/models/goblin_dual.glb',
+  pig_base: './assets/models/pig_base.glb',
+  forest_pig: './assets/models/forest_pig.glb'
 };
 
 const loader = new GLTFLoader();
@@ -689,13 +691,20 @@ export function createAnimatedGlbModel(key, opts = {}) {
   const {
     scale = 1.0,
     isMidBoss = false,
+    isBoss = false,
     isAlly = false,
     glowColor = 0x38bdf8
   } = opts;
 
+  // forest_pig.glb faces +X natively -> rotate -90 deg around Y to face +Z forward
+  const baseYaw = key === 'forest_pig' ? -Math.PI / 2 : 0;
+  const baseOffsetZ = key === 'forest_pig' ? -0.35 : 0;
+
   const wrapper = new THREE.Group();
   const cloned = SkeletonUtils.clone(asset.scene);
   cloned.scale.setScalar(scale);
+  cloned.rotation.y = baseYaw;
+  cloned.position.z = baseOffsetZ;
 
   const uniqueMats = [];
   const matMap = new Map();
@@ -719,11 +728,12 @@ export function createAnimatedGlbModel(key, opts = {}) {
     }
     if (obj.isBone || obj.name) {
       if (
-        ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head',
+        ['Hips', 'Spine', 'Spine1', 'Spine2', 'Chest', 'Neck', 'Head', 'Jaw',
          'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand',
          'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand',
          'pelvis', 'spine_01', 'spine_02', 'spine_03', 'head',
-         'hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r'].includes(obj.name)
+         'hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r',
+         'Bip01-Spine_5', 'Bip01-Spine1_6', 'Bip01-Neck_7', 'Bip01-Head_18'].includes(obj.name)
       ) {
         bones[obj.name] = obj;
       }
@@ -742,6 +752,17 @@ export function createAnimatedGlbModel(key, opts = {}) {
           if (key === 'kirito' || key === 'yuuki') {
             instMat.roughness = Math.max(0.58, Math.min(0.88, instMat.roughness ?? 0.72));
             instMat.metalness = 0.04;
+          } else if (key === 'forest_pig') {
+            // Convert alphaMode:BLEND to crisp alpha-cutout opaque so body never z-sorts inside out!
+            instMat.transparent = false;
+            instMat.alphaTest = 0.45;
+            instMat.depthWrite = true;
+            instMat.side = THREE.DoubleSide;
+            instMat.roughness = 0.82;
+            instMat.metalness = 0.04;
+          } else if (key === 'pig_base') {
+            instMat.roughness = 0.84;
+            instMat.metalness = 0.02;
           } else {
             instMat.roughness = Math.min(0.78, instMat.roughness ?? 0.8);
             const nm = (obj.name || '').toLowerCase();
@@ -767,7 +788,10 @@ export function createAnimatedGlbModel(key, opts = {}) {
   wrapper.add(cloned);
 
   // Ultra-lightweight Blob Shadow disc (visible when real ShadowMap is off for cool phones!)
-  const blobR = (key === 'goblin_dual' ? 0.62 : 0.68) * scale;
+  const blobR =
+    key === 'forest_pig' ? 2.15
+    : key === 'pig_base' ? 0.88 * scale
+    : (key === 'goblin_dual' ? 0.62 : 0.68) * scale;
   const blobShadow = new THREE.Mesh(getSharedBlobGeo(), getSharedBlobMat());
   blobShadow.scale.set(blobR, blobR, 1);
   blobShadow.name = '__blobShadow';
@@ -776,8 +800,16 @@ export function createAnimatedGlbModel(key, opts = {}) {
   blobShadow.visible = !realShadowsEnabled;
   wrapper.add(blobShadow);
 
-  // Subtle ground ring for Mid-Boss / Ally readability
-  if (isMidBoss) {
+  // Subtle ground ring for Floor Boss / Mid-Boss / Ally readability
+  if (isBoss) {
+    const bossRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.85, 2.22, 36),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+    );
+    bossRing.rotation.x = -Math.PI / 2;
+    bossRing.position.y = 0.05;
+    wrapper.add(bossRing);
+  } else if (isMidBoss) {
     const auraRing = new THREE.Mesh(
       new THREE.RingGeometry(0.95, 1.25, 32),
       new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
@@ -872,6 +904,22 @@ export function createAnimatedGlbModel(key, opts = {}) {
         return { variant: nextIdx, duration: this.actionDuration };
       }
 
+      if (key === 'pig_base') {
+        // Single iconic fast rush-charge attack (brief crouch windup -> explosive forward dash!)
+        this.comboIndex = 0;
+        this.actionType = 'attack';
+        this.actionDuration = 0.62;
+        this.actionTimer = this.actionDuration;
+        return { variant: 0, duration: this.actionDuration, isCharge: true };
+      }
+      if (key === 'forest_pig') {
+        this.comboIndex = 0;
+        this.actionType = 'attack';
+        this.actionDuration = 0.56;
+        this.actionTimer = this.actionDuration;
+        return { variant: 0, duration: this.actionDuration };
+      }
+
       if (typeof comboStep === 'number') this.comboIndex = comboStep % 3;
       else this.comboIndex = (this.comboIndex + 1) % 3;
       this.actionType = 'attack';
@@ -919,8 +967,8 @@ export function createAnimatedGlbModel(key, opts = {}) {
         mixer.update(dt);
       }
 
-      cloned.position.set(0, 0, 0);
-      cloned.rotation.set(0, 0, 0);
+      cloned.position.set(0, 0, baseOffsetZ);
+      cloned.rotation.set(0, baseYaw, 0);
 
       // Dirty-flagged Hit / Windup emissive feedback
       if (this.hitFlash > 0) {
@@ -971,8 +1019,13 @@ export function createAnimatedGlbModel(key, opts = {}) {
       // Staggered dizzy sway
       if (this.staggered) {
         const t = performance.now() * 0.015;
-        applyParentDeltaEuler(bones.Spine1, 0.18, Math.sin(t) * 0.22, Math.cos(t) * 0.16);
-        applyParentDeltaEuler(bones.Head, 0.25, -Math.sin(t) * 0.28, 0);
+        if (key === 'forest_pig' || key === 'pig_base') {
+          cloned.rotation.z = Math.sin(t) * 0.14;
+          applyParentDeltaEuler(bones.Head || bones['Bip01-Head_18'], 0.22, Math.sin(t) * 0.24, 0);
+        } else {
+          applyParentDeltaEuler(bones.Spine1, 0.18, Math.sin(t) * 0.22, Math.cos(t) * 0.16);
+          applyParentDeltaEuler(bones.Head, 0.25, -Math.sin(t) * 0.28, 0);
+        }
         return;
       }
 
@@ -980,9 +1033,9 @@ export function createAnimatedGlbModel(key, opts = {}) {
       if (this.hitFlinch > 0) {
         this.hitFlinch = Math.max(0, this.hitFlinch - dt);
         const fl = Math.sin((this.hitFlinch / 0.18) * Math.PI);
-        applyParentDeltaEuler(bones.Spine1, -0.26 * fl, 0, 0);
-        applyParentDeltaEuler(bones.Head, -0.2 * fl, 0, 0);
-        cloned.position.z = -0.16 * fl;
+        applyParentDeltaEuler(bones.Spine1 || bones.Chest, -0.22 * fl, 0, 0);
+        applyParentDeltaEuler(bones.Head, -0.18 * fl, 0, 0);
+        cloned.position.z = baseOffsetZ - (key === 'forest_pig' ? 0.12 : 0.16) * fl;
       }
 
       // Active combat motion overlay
@@ -1001,6 +1054,10 @@ export function createAnimatedGlbModel(key, opts = {}) {
           this._applyWarriorCombatPose(p);
         } else if (key === 'goblin_dual') {
           this._applyGoblinCombatPose(p);
+        } else if (key === 'pig_base') {
+          this._applyPigCombatPose(p);
+        } else if (key === 'forest_pig') {
+          this._applyForestPigCombatPose(p);
         }
 
         if (this.actionTimer <= 0) {
@@ -1134,6 +1191,54 @@ export function createAnimatedGlbModel(key, opts = {}) {
         applyParentDeltaEuler(bones.Spine2, 0.22 * env, 0.3 * env, 0);
         applyParentDeltaEuler(bones.RightArm, -1.45 * env, 0.45 * env, -0.95 * env);
         applyParentDeltaEuler(bones.LeftArm, -1.45 * env, -0.45 * env, 0.95 * env);
+      }
+    },
+
+    _applyPigCombatPose(p) {
+      if (this.actionType !== 'attack') return;
+      // Phase 1 (0..0.38): Quick crouch & pull-back telegraph, head lowered ready to ram
+      if (p < 0.38) {
+        const w = Math.sin((p / 0.38) * Math.PI * 0.5);
+        cloned.position.z = baseOffsetZ - 0.24 * w;
+        cloned.position.y = -0.05 * w;
+        cloned.rotation.x = 0.14 * w;
+        applyParentDeltaEuler(bones.Neck, 0.26 * w, 0, 0);
+        applyParentDeltaEuler(bones.Head, 0.34 * w, 0, 0);
+      } else if (p < 0.88) {
+        // Phase 2 (0.38..0.88): High-speed forward rush charge with head down & upward gore snap
+        const cp = (p - 0.38) / 0.50;
+        const thrust = Math.sin(cp * Math.PI);
+        cloned.position.z = baseOffsetZ + 0.36 * thrust;
+        cloned.position.y = 0.12 * thrust;
+        cloned.rotation.x = -0.10 * thrust;
+        const gore = cp < 0.65 ? 0.32 : 0.32 - ((cp - 0.65) / 0.35) * 0.72;
+        applyParentDeltaEuler(bones.Neck, gore * 0.65, 0, 0);
+        applyParentDeltaEuler(bones.Head, gore, 0, 0);
+      } else {
+        // Phase 3 (0.88..1.0): Crisp skid-brake recovery
+        const rp = (p - 0.88) / 0.12;
+        cloned.rotation.x = -0.08 * (1 - rp);
+      }
+    },
+
+    _applyForestPigCombatPose(p) {
+      if (this.actionType === 'windup') {
+        // Fierce boss roar/stomp telegraph before rage AoE or charge
+        const w = Math.min(1, p * 1.4);
+        const shake = Math.sin(performance.now() * 0.036) * 0.045;
+        cloned.rotation.y = baseYaw + shake;
+        cloned.position.y = Math.abs(Math.sin(performance.now() * 0.018)) * 0.14 * w;
+        cloned.rotation.z = -0.12 * w;
+        return;
+      }
+      if (this.actionType === 'attack') {
+        // Heavy tusk gore & forward stomp slam (remember forest_pig is rotated -90 deg on Y, so local Z-pitch tilts forward!)
+        const env = Math.sin(p * Math.PI);
+        const lunge = p < 0.35 ? -(p / 0.35) * 0.38 : -0.38 + Math.min(1, (p - 0.35) / 0.35) * 1.25;
+        const decay = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1;
+        cloned.position.z = baseOffsetZ + lunge * decay;
+        cloned.position.y = env * 0.26;
+        cloned.rotation.z = (p < 0.35 ? -0.16 * (p / 0.35) : 0.18 * env) * decay;
       }
     }
   };

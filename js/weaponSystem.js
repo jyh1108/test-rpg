@@ -803,6 +803,12 @@ export function installWeaponSystem() {
         f.maxHp = Math.round(f.maxHp * 1.45);
         f._bal213 = true;
       }
+      // v21.9: Floor 1 Boss -> Forest Pig (숲의 폭군 자이언트 보어)
+      if (f.floor === 1) {
+        f.theme = '에메랄드 초원 (야생 멧돼지)';
+        f.name = '숲의 폭군 자이언트 보어';
+        f.gimmick = '포효 후 광폭화 돌진! 무력화 스킬로 폭주를 저지하세요.';
+      }
     });
   }
 
@@ -819,10 +825,22 @@ export function installWeaponSystem() {
   // 6) Patch Dungeon Monster HP (+65%) & Mid-Boss HP (+55%) for longer, more tactical fights
   if (DUNGEONS) {
     Object.values(DUNGEONS).forEach((dg) => {
-      if (!dg || dg._bal213) return;
-      if (typeof dg.mobHp === 'number') dg.mobHp = Math.round(dg.mobHp * 1.65);
-      if (typeof dg.midBossHp === 'number') dg.midBossHp = Math.round(dg.midBossHp * 1.55);
-      dg._bal213 = true;
+      if (!dg) return;
+      if (!dg._bal213) {
+        if (typeof dg.mobHp === 'number') dg.mobHp = Math.round(dg.mobHp * 1.65);
+        if (typeof dg.midBossHp === 'number') dg.midBossHp = Math.round(dg.midBossHp * 1.55);
+        dg._bal213 = true;
+      }
+      // v21.9: Floor 1 -> Wild Boars (pig_base.glb), Floor 2 -> Dual-Cleaver Goblins (goblin_dual.glb)
+      if (dg.floor === 1) {
+        dg.name = '에메랄드 초원 (멧돼지 서식지)';
+        dg.mobName = '성난 들멧돼지';
+        dg.midBossName = '폭주한 거대 멧돼지';
+      } else if (dg.floor === 2) {
+        dg.name = '붉은 협곡 (고블린 약탈단)';
+        dg.mobName = '쌍검 고블린 약탈자';
+        dg.midBossName = '고블린 정찰대장';
+      }
     });
   }
 }
