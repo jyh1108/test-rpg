@@ -4522,8 +4522,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2132Note = {
+    version: 'v2.1.3.2 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[게임 전용 선택 팝업 UI 적용] 모바일 브라우저의 하얀 기본 드롭다운 대신, 일괄 분해 확인창과 통일된 다크 퍼플 SAO 게임 스타일 선택 모달을 인벤토리(등급·부위 필터)·대장간·파티 모집 등 전체 선택창에 적용 (등급별 색상·부위별 아이콘·선택 하이라이트·뒤로가기 닫기 지원)'
+    ]
+  };
   const v2131Note = {
-    version: 'v2.1.3.1 (현재 버전)',
+    version: 'v2.1.3.1',
     date: '2026-12-03',
     items: [
       '[인벤토리 스크롤 고정] 특성 능력치(+/-) 투자나 분해 대상 장비 다중 선택 시마다 화면이 맨 위로 튀어 올라가던 현상을 수정해 현재 스크롤 위치를 그대로 유지',
@@ -4931,7 +4938,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -5646,6 +5653,13 @@ applyGraphicsPreset(perfConfig.presetId, false);
     // 1) If Exit Confirm modal is already open, close it
     if (!exitModal.classList.contains('hidden')) {
       exitModal.classList.add('hidden');
+      return;
+    }
+
+    // 1.5) Close custom SAO Select Picker or Batch Salvage Confirm popup first
+    const customPopup = document.getElementById('sao-select-overlay') || document.getElementById('inv-salvage-confirm-overlay');
+    if (customPopup) {
+      customPopup.remove();
       return;
     }
 

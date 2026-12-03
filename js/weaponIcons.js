@@ -262,9 +262,16 @@ export function refreshWeaponIcons() {
   const save = getSaveFn();
   if (!save) return;
   const itemMap = buildEquipMap(save);
-  enhanceRoot(document.getElementById('inv-root') || document.getElementById('inventory-root'), save, itemMap, 'inventory');
-  enhanceRoot(document.getElementById('forge-root'), save, itemMap, 'forge');
-  enhanceRoot(document.getElementById('shop-root'), save, itemMap, 'shop');
+  const invEl = document.getElementById('inv-root') || document.getElementById('inventory-root');
+  const fgEl = document.getElementById('forge-root');
+  const shEl = document.getElementById('shop-root');
+  enhanceRoot(invEl, save, itemMap, 'inventory');
+  enhanceRoot(fgEl, save, itemMap, 'forge');
+  enhanceRoot(shEl, save, itemMap, 'shop');
+  upgradeNativeSelectsIn(invEl);
+  upgradeNativeSelectsIn(fgEl);
+  upgradeNativeSelectsIn(shEl);
+  upgradeNativeSelectsIn(document.getElementById('partyboard-root'));
 }
 
 export function preloadWeaponIconImages() {
@@ -398,6 +405,188 @@ function openBatchSalvageConfirmModal(count, onConfirm) {
   document.body.appendChild(overlay);
 }
 
+
+// ==========================================================
+// v21.3.2: CUSTOM SAO GAME-STYLE SELECT PICKER (REPLACES OS WHITE DROPDOWN)
+// ==========================================================
+function inferSelectModalTitle(selectEl) {
+  const opts = Array.from(selectEl.options || []);
+  const allText = opts.map((o) => o.textContent || '').join(' ');
+  const idStr = String(selectEl.id || '').toLowerCase();
+
+  if (allText.includes('전체 부위') || (allText.includes('무기') && allText.includes('망토'))) {
+    return '🛡️ 부위 필터 선택';
+  }
+  if (allText.includes('전체 등급') || (allText.includes('희귀') && allText.includes('전설'))) {
+    return '✨ 등급 필터 선택';
+  }
+  if (idStr.includes('floor') || allText.includes('1층') || allText.includes('2층')) {
+    return '🏰 공략 층 선택';
+  }
+  if (idStr.includes('type') || (allText.includes('던전') && allText.includes('보스'))) {
+    return '⚔️ 콘텐츠 종류 선택';
+  }
+  if (idStr.includes('max') || allText.includes('2명') || allText.includes('4명')) {
+    return '👥 최대 인원 선택';
+  }
+  if (idStr.includes('mincp') || allText.includes('전투력')) {
+    return '🔥 최소 전투력 선택';
+  }
+  const prevLabel = selectEl.previousElementSibling;
+  if (prevLabel && prevLabel.tagName === 'LABEL') {
+    const lbl = (prevLabel.textContent || '').trim();
+    if (lbl) return `⚙️ ${lbl}`;
+  }
+  return '⚙️ 항목 선택';
+}
+
+function getOptionVisualMeta(text, value) {
+  const t = String(text || '').trim();
+  const v = String(value || '').toLowerCase();
+
+  // Rarity colors
+  if (v === 'shabby' || t.startsWith('초라한')) return { icon: '●', color: '#94a3b8' };
+  if (v === 'common' || t.startsWith('일반')) return { icon: '●', color: '#f8fafc' };
+  if (v === 'rare' || t.startsWith('희귀')) return { icon: '◆', color: '#38bdf8' };
+  if (v === 'epic' || t.startsWith('영웅')) return { icon: '◆', color: '#c084fc' };
+  if (v === 'legendary' || t.startsWith('전설')) return { icon: '★', color: '#fbbf24' };
+  if (v === 'unique' || t.startsWith('유일')) return { icon: '✦', color: '#fb7185' };
+
+  // Equipment slot icons
+  if (t.includes('전체 부위') || t.includes('전체 등급') || v === 'all') return { icon: '📋', color: '#e2e8f0' };
+  if (v === 'weapon' || t === '무기') return { icon: '⚔️', color: '#fde68a' };
+  if (v === 'head' || t.includes('머리')) return { icon: '🪖', color: '#e2e8f0' };
+  if (v === 'chest' || t.includes('몸통') || t.includes('갑옷')) return { icon: '🛡️', color: '#e2e8f0' };
+  if (v === 'legs' || t.includes('다리') || t.includes('하의')) return { icon: '👖', color: '#e2e8f0' };
+  if (v === 'boots' || t.includes('신발')) return { icon: '🥾', color: '#e2e8f0' };
+  if (v === 'cloak' || t.includes('망토')) return { icon: '🧥', color: '#e2e8f0' };
+  if (v === 'necklace' || t.includes('목걸이')) return { icon: '📿', color: '#7dd3fc' };
+  if (v === 'accessory' || t.includes('반지') || t.includes('장신구')) return { icon: '💍', color: '#c4b5fd' };
+
+  return { icon: '◈', color: '#e2e8f0' };
+}
+
+function syncSaoSelectTriggerText(selectEl, btn) {
+  if (!selectEl || !btn) return;
+  const opt = selectEl.options[selectEl.selectedIndex] || selectEl.options[0];
+  const labelSpan = btn.querySelector('.sao-select-label');
+  if (labelSpan) labelSpan.textContent = opt ? (opt.textContent || '').trim() : '선택';
+  btn.disabled = Boolean(selectEl.disabled);
+}
+
+function openSaoSelectModal(selectEl, triggerBtn) {
+  if (!selectEl || selectEl.disabled) return;
+  const existing = document.getElementById('sao-select-overlay');
+  if (existing) existing.remove();
+
+  const title = inferSelectModalTitle(selectEl);
+  const opts = Array.from(selectEl.options || []);
+  const curIdx = selectEl.selectedIndex;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'sao-select-overlay';
+  overlay.className = 'sao-select-overlay';
+
+  const listHtml = opts
+    .map((o, idx) => {
+      const isSelected = idx === curIdx;
+      const isDisabled = Boolean(o.disabled);
+      const label = (o.textContent || '').trim();
+      const meta = getOptionVisualMeta(label, o.value);
+      return `
+        <button type="button" class="sao-select-opt ${isSelected ? 'selected' : ''}" data-optidx="${idx}" ${isDisabled ? 'disabled' : ''}>
+          <span class="sao-opt-left">
+            <span class="sao-opt-icon" style="color:${meta.color}">${meta.icon}</span>
+            <span class="sao-opt-text" style="color:${isSelected ? '#fde047' : meta.color}">${label}</span>
+          </span>
+          <span class="sao-opt-radio">${isSelected ? '✓' : ''}</span>
+        </button>`;
+    })
+    .join('');
+
+  overlay.innerHTML = `
+    <div class="sao-select-card" role="dialog" aria-modal="true">
+      <div class="sao-select-head">
+        <span class="sao-select-title">${title}</span>
+        <button type="button" class="sao-select-x" id="sao-select-close-x">✕</button>
+      </div>
+      <div class="sao-select-list">${listHtml}</div>
+      <div class="sao-select-foot">
+        <button type="button" class="sao-select-cancel" id="sao-select-cancel">닫기</button>
+      </div>
+    </div>
+  `;
+
+  const close = () => overlay.remove();
+  overlay.addEventListener('click', (ev) => {
+    if (ev.target === overlay) close();
+  });
+  overlay.querySelector('#sao-select-close-x')?.addEventListener('click', close);
+  overlay.querySelector('#sao-select-cancel')?.addEventListener('click', close);
+
+  overlay.querySelectorAll('.sao-select-opt').forEach((optBtn) => {
+    optBtn.addEventListener('click', () => {
+      const idx = Number(optBtn.dataset.optidx);
+      if (Number.isNaN(idx) || !selectEl.options[idx]) return;
+      const changed = selectEl.selectedIndex !== idx;
+      selectEl.selectedIndex = idx;
+      selectEl.value = selectEl.options[idx].value;
+      syncSaoSelectTriggerText(selectEl, triggerBtn);
+      close();
+      if (changed) {
+        if (selectEl.closest('#modal-inventory')) {
+          captureInvScrollState();
+          preserveInvScrollUntil = performance.now() + 650;
+        }
+        selectEl.dispatchEvent(new Event('input', { bubbles: true }));
+        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+  });
+
+  document.body.appendChild(overlay);
+
+  // Scroll currently selected option into view smoothly if list is long
+  const selEl = overlay.querySelector('.sao-select-opt.selected');
+  if (selEl && selEl.scrollIntoView) {
+    selEl.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function upgradeNativeSelectsIn(root) {
+  if (!root) return;
+  const selects = root.querySelectorAll('select');
+  for (let i = 0; i < selects.length; i++) {
+    const sel = selects[i];
+    if (sel.dataset.saoSelect === '1') {
+      if (sel._saoTriggerBtn) syncSaoSelectTriggerText(sel, sel._saoTriggerBtn);
+      continue;
+    }
+    sel.dataset.saoSelect = '1';
+    sel.classList.add('sao-native-select-hidden');
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sao-select-trigger';
+    if (sel.classList.contains('pt-select')) btn.classList.add('pt-style');
+    btn.innerHTML = `<span class="sao-select-label"></span><span class="sao-select-caret">▾</span>`;
+    syncSaoSelectTriggerText(sel, btn);
+
+    btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openSaoSelectModal(sel, btn);
+    });
+
+    sel.addEventListener('change', () => {
+      syncSaoSelectTriggerText(sel, btn);
+    });
+
+    sel._saoTriggerBtn = btn;
+    sel.insertAdjacentElement('afterend', btn);
+  }
+}
+
 function setupInvScrollAndConfirmGuards() {
   const modal = document.getElementById('modal-inventory');
   if (!modal) return;
@@ -498,10 +687,13 @@ export function initWeaponIconRenderer(getSaveCallback) {
     let scheduled = false;
     const run = () => {
       scheduled = false;
+      upgradeNativeSelectsIn(el);
       const save = getSaveFn ? getSaveFn() : null;
       if (!save) return;
-      const itemMap = buildEquipMap(save);
-      enhanceRoot(el, save, itemMap, kind);
+      if (kind === 'inventory' || kind === 'forge' || kind === 'shop') {
+        const itemMap = buildEquipMap(save);
+        enhanceRoot(el, save, itemMap, kind);
+      }
       if (kind === 'inventory' && performance.now() <= preserveInvScrollUntil) {
         restoreInvScrollState();
       }
@@ -523,4 +715,9 @@ export function initWeaponIconRenderer(getSaveCallback) {
   observeTarget('inventory-root', 'inventory');
   observeTarget('forge-root', 'forge');
   observeTarget('shop-root', 'shop');
+  observeTarget('partyboard-root', 'party');
+  observeTarget('guild-root', 'guild');
+  observeTarget('duel-root', 'duel');
+  observeTarget('skills-root', 'skills');
+  upgradeNativeSelectsIn(document.body);
 }
