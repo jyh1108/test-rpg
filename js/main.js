@@ -59,6 +59,14 @@ import {
   createAnimatedGlbModel,
   createCombatVfxManager
 } from './glbModels.js';
+import {
+  hasModelPortraitSpec,
+  getFloorBossPortraitKey,
+  getDungeonMobPortraitKey,
+  bakePortraitsForGlbKey,
+  resolvePortraitSrc,
+  refreshAllPortraitElements
+} from './portraitBaker.js';
 import { createFloor1Arena } from './floor1.js';
 import { createDuelArena } from './duelArena.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
@@ -2314,13 +2322,31 @@ function spawnAiSquad(stats) {
   });
 }
 
-function setupCommonCombatHud(stats, floorData) {
+function setPortraitImg(el, portraitKey, fallbackUrl) {
+  if (!el) return false;
+  const has3d = Boolean(portraitKey && hasModelPortraitSpec(portraitKey));
+  if (has3d) {
+    el.dataset.portraitKey = portraitKey;
+    const resolved = resolvePortraitSrc(renderer, portraitKey, fallbackUrl);
+    if (resolved && el.src !== resolved) el.src = resolved;
+  } else {
+    delete el.dataset.portraitKey;
+    if (fallbackUrl && el.src !== fallbackUrl) el.src = fallbackUrl;
+  }
+  return has3d;
+}
+
+function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   resetMovementInput();
   setTownEnvironment(false);
   document.getElementById('town-dock').classList.add('hidden');
   document.getElementById('combat-controls').classList.remove('hidden');
   document.getElementById('boss-hud').classList.remove('hidden');
-  document.getElementById('boss-hud-icon').src = floorData.portrait;
+  setPortraitImg(
+    document.getElementById('boss-hud-icon'),
+    portraitKey || getFloorBossPortraitKey(floorData.floor),
+    floorData.portrait
+  );
   document.getElementById('boss-mechanic-banner').classList.add('hidden');
 
   document.getElementById('atk-icon').textContent = stats.wepType.atkIcon;
@@ -2928,7 +2954,7 @@ function startDungeonCombat(dungeonId, opts = {}) {
   gridHelper.material.color.setHex(floorData.gridColor);
   spawnAiSquad(stats);
 
-  setupCommonCombatHud(stats, floorData);
+  setupCommonCombatHud(stats, floorData, getDungeonMobPortraitKey(dg.floor, false));
   setCombatArenaVisual(dg.floor, false);
   document.getElementById('hud-floor-tag').textContent = `DUNGEON // ${dg.id}`;
   if (!isOnlineClient(save)) {
@@ -3065,14 +3091,14 @@ function startFloorCombat(floorNum, opts = {}) {
   if (floorData.mechanicType === 'totems') spawnPoisonTotems();
 
   const cutin = document.getElementById('boss-cutin');
-  document.getElementById('cutin-img').src = floorData.portrait;
+  setPortraitImg(document.getElementById('cutin-img'), getFloorBossPortraitKey(floorNum), floorData.portrait);
   document.getElementById('cutin-floor').textContent = `FLOOR 0${floorNum} // ${floorData.theme}`;
   document.getElementById('cutin-name').textContent = floorData.name;
   document.getElementById('cutin-gimmick').textContent = floorData.gimmick;
   cutin.classList.remove('hidden');
   setTimeout(() => cutin.classList.add('hidden'), 2400);
 
-  setupCommonCombatHud(stats, floorData);
+  setupCommonCombatHud(stats, floorData, getFloorBossPortraitKey(floorNum));
   setCombatArenaVisual(floorNum, true);
   document.getElementById('boss-hud-floor').textContent = `${floorNum}F BOSS`;
   document.getElementById('boss-hud-name').textContent = floorData.name;
@@ -5084,8 +5110,15 @@ function updateHud() {
     if (bossBarsBadge) bossBarsBadge.classList.add('hidden');
     if (bossPipsEl) bossPipsEl.classList.add('hidden');
 
+    const bossIconEl = document.getElementById('boss-hud-icon');
+    const floorDefForIcon = FLOORS.find((f) => f.floor === dg.floor) || FLOORS[0];
     if (midBoss) {
-      if (bossHudEl) bossHudEl.classList.remove('dungeon-wave-mode');
+      if (bossHudEl) {
+        bossHudEl.classList.remove('dungeon-wave-mode');
+        bossHudEl.classList.remove('has-wave-portrait');
+      }
+      const mbKey = getDungeonMobPortraitKey(dg.floor, true);
+      setPortraitImg(bossIconEl, mbKey, floorDefForIcon.portrait);
       const pct = Math.max(0, (midBoss.hp / midBoss.maxHp) * 100);
       document.getElementById('boss-hud-floor').textContent = `Rank ${dg.floor}`;
       document.getElementById('boss-hud-name').textContent = midBoss.name;
@@ -5098,7 +5131,12 @@ function updateHud() {
       document.getElementById('boss-stagger-fill').style.width = `${midBoss.stagger}%`;
       document.getElementById('boss-stagger-text').textContent = `STAGGER ${Math.round(midBoss.stagger)}%`;
     } else {
-      if (bossHudEl) bossHudEl.classList.add('dungeon-wave-mode');
+      const mobKey = getDungeonMobPortraitKey(dg.floor, false);
+      const hasMob3d = setPortraitImg(bossIconEl, mobKey, floorDefForIcon.portrait);
+      if (bossHudEl) {
+        bossHudEl.classList.add('dungeon-wave-mode');
+        bossHudEl.classList.toggle('has-wave-portrait', hasMob3d);
+      }
       const totHp = state.mobs.reduce((s, m) => s + m.hp, 0);
       const maxHp = Math.max(1, state.mobs.reduce((s, m) => s + m.maxHp, 0));
       document.getElementById('boss-hud-floor').textContent = `${dg.id} W${state.dungeonWave}/${dg.waves.length}`;
@@ -5114,7 +5152,15 @@ function updateHud() {
     }
   } else if (state.boss) {
     // SAO 4-Layered Boss HP Bar (Floor Bosses ONLY!)
-    if (bossHudEl) bossHudEl.classList.remove('dungeon-wave-mode');
+    if (bossHudEl) {
+      bossHudEl.classList.remove('dungeon-wave-mode');
+      bossHudEl.classList.remove('has-wave-portrait');
+    }
+    setPortraitImg(
+      document.getElementById('boss-hud-icon'),
+      getFloorBossPortraitKey(state.boss.data.floor),
+      state.boss.data.portrait
+    );
     const bMax = Math.max(1, state.boss.maxHp);
     const bHp = Math.max(0, state.boss.hp);
     const bPct = (bHp / bMax) * 100;
@@ -5310,8 +5356,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2113Note = {
+    version: 'v2.1.13 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[실제 3D 모델 기반 던전·보스 초상화 적용(js/portraitBaker.js)] 구형 코볼트 일러스트 대신, 실제 인게임 3D 모델을 오프스크린 스튜디오에서 자동 촬영한 고화질 초상화를 던전 선택창·보스 등장 컷인·전투 상단 HUD 아이콘 전체에 연동',
+      '[1층 보스 & 1-1 · 2-1 던전 이미지 교체] 1층 보스(숲의 폭군 자이언트 보어 · forest_pig.glb), 1-1 던전(성난 들멧돼지 · 폭주한 거대 멧돼지 · pig_base.glb), 2-1 던전(쌍검 고블린 · goblin_dual.glb)에 실제 3D 모델 썸네일 적용 및 로딩 전 기본 이미지(assets/boss1.svg)도 자이언트 보어 전용으로 교체',
+      '[확장형 초상화 레지스트리] 2층 보스 및 3~5층은 추후 3D 모델이 추가될 때 한 줄 등록만으로 선택창·컷인·전투 HUD가 자동 교체되도록 설계'
+    ]
+  };
   const v2112Note = {
-    version: 'v2.1.12 (현재 버전)',
+    version: 'v2.1.12',
     date: '2026-12-04',
     items: [
       '[SAO 시스템 메뉴 전면 리뉴얼] 기존 파티·메뉴 팝업을 소아온 특유의 좌측 원형 아이콘 레일(👤 프로필 · 🏆 랭킹 · ⚙️ 설정 · 🚪 로그아웃)과 반투명 홀로그램 패널 구조로 개편',
@@ -5824,7 +5879,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -5943,10 +5998,23 @@ function renderTowerModal() {
         ? (pr.isHost ? `👥 파티 전원 보스 출격 (${pr.memberCount}명)` : '보스 레이드 출격')
         : `${dgId} 클리어 시 해금`;
 
+    const bossPKey = getFloorBossPortraitKey(f.floor);
+    const bossHas3d = hasModelPortraitSpec(bossPKey);
+    const bossSrc = bossHas3d ? resolvePortraitSrc(renderer, bossPKey, f.portrait) : f.portrait;
+
+    const dgPKey = getDungeonMobPortraitKey(f.floor, false);
+    const dgThumbSrc = dgPKey ? resolvePortraitSrc(renderer, dgPKey, null) : null;
+    const dgThumbHtml = dgPKey
+      ? `<img class="stage-btn-thumb${dgThumbSrc ? '' : ' pending'}" data-portrait-key="${dgPKey}" src="${dgThumbSrc || f.portrait}" alt="" />`
+      : '';
+    const bossThumbHtml = bossHas3d
+      ? `<img class="stage-btn-thumb" data-portrait-key="${bossPKey}" src="${bossSrc}" alt="" />`
+      : '';
+
     return `
       <div class="floor-item-v6" ${memberLocked ? 'style="opacity:0.82"' : ''}>
         <div class="floor-v6-top">
-          <img src="${f.portrait}" alt="${f.name}" />
+          <img class="floor-boss-portrait${bossHas3d ? ' is-3d' : ''}" ${bossHas3d ? `data-portrait-key="${bossPKey}"` : ''} src="${bossSrc}" alt="${f.name}" />
           <div class="floor-meta">
             <h4 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
               <span>${f.floor}층 · ${f.theme}</span>
@@ -5957,13 +6025,19 @@ function renderTowerModal() {
           </div>
         </div>
         <div class="floor-v6-actions">
-          <button class="floor-stage-btn dungeon ${dgCleared ? 'cleared' : ''}" data-dungeon="${dgId}" ${canEnterDg ? '' : 'disabled'}>
-            <span>${memberLocked ? '🔒 ' : (dgCleared ? '✔ ' : '🗺️ ')}${dgId} 던전</span>
-            <small>${dgSubText}</small>
+          <button class="floor-stage-btn dungeon ${dgCleared ? 'cleared' : ''} ${dgPKey ? 'with-thumb' : ''}" data-dungeon="${dgId}" ${canEnterDg ? '' : 'disabled'}>
+            ${dgThumbHtml}
+            <div class="stage-btn-copy">
+              <span>${memberLocked ? '🔒 ' : (dgCleared ? '✔ ' : '🗺️ ')}${dgId} 던전</span>
+              <small>${dgSubText}</small>
+            </div>
           </button>
-          <button class="floor-stage-btn boss" data-floor="${f.floor}" ${canEnterBoss ? '' : 'disabled'}>
-            <span>${!canEnterBoss ? '🔒 ' : '💀 '}${f.floor}층 보스</span>
-            <small>${bossSubText}</small>
+          <button class="floor-stage-btn boss ${bossHas3d ? 'with-thumb' : ''}" data-floor="${f.floor}" ${canEnterBoss ? '' : 'disabled'}>
+            ${bossThumbHtml}
+            <div class="stage-btn-copy">
+              <span>${!canEnterBoss ? '🔒 ' : '💀 '}${f.floor}층 보스</span>
+              <small>${bossSubText}</small>
+            </div>
           </button>
         </div>
       </div>`;
@@ -6329,8 +6403,15 @@ async function refreshLeaderboardUi() {
 }
 
 preloadGlbAssets({
-  onLoaded: () => {
+  onLoaded: (loadedKey) => {
     if (!isGlbEnabled()) return;
+    if (loadedKey === 'forest_pig' || loadedKey === 'pig_base' || loadedKey === 'goblin_dual') {
+      const baked = bakePortraitsForGlbKey(renderer, loadedKey);
+      if (baked.length > 0) refreshAllPortraitElements(renderer);
+    }
+    if (loadedKey && loadedKey !== 'kirito' && loadedKey !== 'yuuki' && loadedKey !== 'warrior_sword_shield') {
+      return;
+    }
     if (state.mode === 'char_select' || state.mode === 'char_create') {
       if (state.previewMesh?.userData?.previewWep) {
         setPreviewMesh(
