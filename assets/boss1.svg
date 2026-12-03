@@ -1,48 +1,65 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
   <defs>
-    <radialGradient id="bg1" cx="50%" cy="45%" r="60%">
-      <stop offset="0%" stop-color="#5c1916"/>
-      <stop offset="65%" stop-color="#1f0a0c"/>
-      <stop offset="100%" stop-color="#090406"/>
+    <radialGradient id="bgBoar" cx="50%" cy="46%" r="62%">
+      <stop offset="0%" stop-color="#1e4d37"/>
+      <stop offset="52%" stop-color="#10251c"/>
+      <stop offset="100%" stop-color="#060b0a"/>
     </radialGradient>
-    <linearGradient id="armor1" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#9ca3af"/>
-      <stop offset="50%" stop-color="#4b5563"/>
-      <stop offset="100%" stop-color="#1f2937"/>
+    <radialGradient id="auraBoar" cx="50%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="furBoar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4b5563"/>
+      <stop offset="45%" stop-color="#272c38"/>
+      <stop offset="100%" stop-color="#11141d"/>
     </linearGradient>
-    <linearGradient id="blade1" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fca5a5"/>
-      <stop offset="50%" stop-color="#dc2626"/>
-      <stop offset="100%" stop-color="#7f1d1d"/>
+    <linearGradient id="mossBoar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#15803d"/>
     </linearGradient>
-    <filter id="glow1"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="tuskBoar" x1="0" y1="1" x2="0.4" y2="0">
+      <stop offset="0%" stop-color="#b49a6d"/>
+      <stop offset="50%" stop-color="#efe3c6"/>
+      <stop offset="100%" stop-color="#fffdf5"/>
+    </linearGradient>
   </defs>
-  <rect width="400" height="400" fill="url(#bg1)"/>
-  <!-- Crimson Aura Rings -->
-  <circle cx="200" cy="190" r="150" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="14 8" opacity="0.45"/>
-  <circle cx="200" cy="190" r="120" fill="none" stroke="#f97316" stroke-width="1.5" opacity="0.35"/>
-  <!-- Great Talwar Blade behind -->
-  <path d="M295 45 L345 95 L250 280 L220 265 Z" fill="url(#blade1)" stroke="#fecaca" stroke-width="1.5"/>
-  <rect x="215" y="265" width="44" height="12" rx="3" transform="rotate(28 215 265)" fill="#d97706"/>
-  <!-- Tattered Crimson Cape -->
-  <path d="M85 170 L315 170 L355 395 L45 395 Z" fill="#7f1d1d" opacity="0.85"/>
-  <path d="M105 180 L295 180 L325 395 L75 395 Z" fill="#991b1b" opacity="0.7"/>
-  <!-- Pauldrons -->
-  <path d="M65 215 Q110 155 160 190 L145 265 L60 250 Z" fill="url(#armor1)" stroke="#e5e7eb" stroke-width="2"/>
-  <path d="M335 215 Q290 155 240 190 L255 265 L340 250 Z" fill="url(#armor1)" stroke="#e5e7eb" stroke-width="2"/>
-  <!-- Spikes -->
-  <polygon points="75,185 45,140 100,170" fill="#d1d5db"/>
-  <polygon points="325,185 355,140 300,170" fill="#d1d5db"/>
-  <!-- Chestplate -->
-  <path d="M135 195 L265 195 L250 355 L150 355 Z" fill="url(#armor1)" stroke="#9ca3af" stroke-width="2"/>
-  <path d="M165 215 L200 255 L235 215" fill="none" stroke="#ef4444" stroke-width="4" filter="url(#glow1)"/>
-  <!-- Kobold Wolf Helm -->
-  <path d="M145 115 L175 65 L200 95 L225 65 L255 115 L245 185 L200 205 L155 185 Z" fill="#374151" stroke="#d1d5db" stroke-width="2"/>
-  <!-- Glowing Eyes -->
-  <polygon points="163,138 190,146 168,154" fill="#fbbf24" filter="url(#glow1)"/>
-  <polygon points="237,138 210,146 232,154" fill="#fbbf24" filter="url(#glow1)"/>
-  <!-- Fangs -->
-  <polygon points="175,175 182,195 189,175" fill="#f9fafb"/>
-  <polygon points="211,175 218,195 225,175" fill="#f9fafb"/>
-  <text x="200" y="382" text-anchor="middle" fill="#fca5a5" font-family="sans-serif" font-weight="900" font-size="16" letter-spacing="3">1F // ILLFANG THE KOBOLD LORD</text>
+
+  <rect width="400" height="400" fill="url(#bgBoar)"/>
+  <circle cx="200" cy="190" r="175" fill="url(#auraBoar)"/>
+
+  <!-- Forest Mane / Mossy Back Ridge -->
+  <path d="M88 168 Q128 84 200 76 Q272 84 312 168 L296 220 L104 220 Z" fill="url(#mossBoar)" opacity="0.92"/>
+  <path d="M114 146 L142 92 L166 132 L200 72 L234 132 L258 92 L286 146 Z" fill="#22c55e" opacity="0.55"/>
+
+  <!-- Massive Muscular Boar Head & Shoulders -->
+  <ellipse cx="200" cy="238" rx="134" ry="102" fill="url(#furBoar)" stroke="#0b0e16" stroke-width="5"/>
+
+  <!-- Pointed Ears -->
+  <polygon points="82,174 52,118 124,146" fill="#222733" stroke="#0b0e16" stroke-width="4"/>
+  <polygon points="86,164 68,132 114,149" fill="#4c1d24"/>
+  <polygon points="318,174 348,118 276,146" fill="#222733" stroke="#0b0e16" stroke-width="4"/>
+  <polygon points="314,164 332,132 286,149" fill="#4c1d24"/>
+
+  <!-- Fierce Brow & Glowing Crimson Eyes -->
+  <path d="M104 184 L166 206 L160 220 L102 204 Z" fill="#131722"/>
+  <path d="M296 184 L234 206 L240 220 L298 204 Z" fill="#131722"/>
+  <polygon points="118,196 160,210 148,224 114,212" fill="#ff1e38"/>
+  <polygon points="130,203 152,211 144,218 127,211" fill="#ffd1dc"/>
+  <polygon points="282,196 240,210 252,224 286,212" fill="#ff1e38"/>
+  <polygon points="270,203 248,211 256,218 273,211" fill="#ffd1dc"/>
+
+  <!-- Heavy Snout Disc -->
+  <ellipse cx="200" cy="274" rx="68" ry="48" fill="#1d222e" stroke="#090c14" stroke-width="5"/>
+  <ellipse cx="200" cy="272" rx="54" ry="35" fill="#2a3040"/>
+  <ellipse cx="177" cy="272" rx="13" ry="18" fill="#07090f"/>
+  <ellipse cx="223" cy="272" rx="13" ry="18" fill="#07090f"/>
+
+  <!-- Huge Curved Ivory Tusks -->
+  <path d="M140 286 Q88 274 74 202 Q96 242 146 258 Z" fill="url(#tuskBoar)" stroke="#1e1b18" stroke-width="4"/>
+  <path d="M260 286 Q312 274 326 202 Q304 242 254 258 Z" fill="url(#tuskBoar)" stroke="#1e1b18" stroke-width="4"/>
+
+  <!-- Subtle Lower Rim -->
+  <rect x="0" y="346" width="400" height="54" fill="#04080a" opacity="0.58"/>
+  <text x="200" y="379" text-anchor="middle" fill="#86efac" font-family="sans-serif" font-weight="900" font-size="22" letter-spacing="2">1F // GIANT FOREST BOAR</text>
 </svg>
