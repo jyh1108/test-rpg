@@ -5356,8 +5356,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v21131Note = {
+    version: 'v2.1.13.1 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[층 공략 선택 버튼 정리] 1-1 던전·1층 보스·2-1 던전 등 클릭 버튼 안의 미니 썸네일을 제거해 모든 층 버튼 디자인을 깔끔하게 통일 (층 대표 초상화 · 보스 컷인 · 전투 상단 HUD 3D 초상화는 그대로 유지)'
+    ]
+  };
   const v2113Note = {
-    version: 'v2.1.13 (현재 버전)',
+    version: 'v2.1.13',
     date: '2026-12-04',
     items: [
       '[실제 3D 모델 기반 던전·보스 초상화 적용(js/portraitBaker.js)] 구형 코볼트 일러스트 대신, 실제 인게임 3D 모델을 오프스크린 스튜디오에서 자동 촬영한 고화질 초상화를 던전 선택창·보스 등장 컷인·전투 상단 HUD 아이콘 전체에 연동',
@@ -5879,7 +5886,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -6002,15 +6009,6 @@ function renderTowerModal() {
     const bossHas3d = hasModelPortraitSpec(bossPKey);
     const bossSrc = bossHas3d ? resolvePortraitSrc(renderer, bossPKey, f.portrait) : f.portrait;
 
-    const dgPKey = getDungeonMobPortraitKey(f.floor, false);
-    const dgThumbSrc = dgPKey ? resolvePortraitSrc(renderer, dgPKey, null) : null;
-    const dgThumbHtml = dgPKey
-      ? `<img class="stage-btn-thumb${dgThumbSrc ? '' : ' pending'}" data-portrait-key="${dgPKey}" src="${dgThumbSrc || f.portrait}" alt="" />`
-      : '';
-    const bossThumbHtml = bossHas3d
-      ? `<img class="stage-btn-thumb" data-portrait-key="${bossPKey}" src="${bossSrc}" alt="" />`
-      : '';
-
     return `
       <div class="floor-item-v6" ${memberLocked ? 'style="opacity:0.82"' : ''}>
         <div class="floor-v6-top">
@@ -6025,19 +6023,13 @@ function renderTowerModal() {
           </div>
         </div>
         <div class="floor-v6-actions">
-          <button class="floor-stage-btn dungeon ${dgCleared ? 'cleared' : ''} ${dgPKey ? 'with-thumb' : ''}" data-dungeon="${dgId}" ${canEnterDg ? '' : 'disabled'}>
-            ${dgThumbHtml}
-            <div class="stage-btn-copy">
-              <span>${memberLocked ? '🔒 ' : (dgCleared ? '✔ ' : '🗺️ ')}${dgId} 던전</span>
-              <small>${dgSubText}</small>
-            </div>
+          <button class="floor-stage-btn dungeon ${dgCleared ? 'cleared' : ''}" data-dungeon="${dgId}" ${canEnterDg ? '' : 'disabled'}>
+            <span>${memberLocked ? '🔒 ' : (dgCleared ? '✔ ' : '🗺️ ')}${dgId} 던전</span>
+            <small>${dgSubText}</small>
           </button>
-          <button class="floor-stage-btn boss ${bossHas3d ? 'with-thumb' : ''}" data-floor="${f.floor}" ${canEnterBoss ? '' : 'disabled'}>
-            ${bossThumbHtml}
-            <div class="stage-btn-copy">
-              <span>${!canEnterBoss ? '🔒 ' : '💀 '}${f.floor}층 보스</span>
-              <small>${bossSubText}</small>
-            </div>
+          <button class="floor-stage-btn boss" data-floor="${f.floor}" ${canEnterBoss ? '' : 'disabled'}>
+            <span>${!canEnterBoss ? '🔒 ' : '💀 '}${f.floor}층 보스</span>
+            <small>${bossSubText}</small>
           </button>
         </div>
       </div>`;
