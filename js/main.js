@@ -4626,7 +4626,7 @@ function updateHud() {
         if (potImg) {
           if (iconEl.dataset.potSrc !== potImg) {
             iconEl.dataset.potSrc = potImg;
-            iconEl.innerHTML = `<img class="qslot-potion-img" src="${potImg}" alt="${def.shortName}" />`;
+            iconEl.innerHTML = `<img class="qslot-potion-img" src="${potImg}" alt="" />`;
           }
         } else {
           if (iconEl.dataset.potSrc) delete iconEl.dataset.potSrc;
@@ -4902,8 +4902,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2171Note = {
+    version: 'v2.1.7.1 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[HP 포션 이미지 내장(깨짐 완전 방지)] 4종 등급별 HP 포션 이미지를 별도 폴더 없이도 즉시 로드되도록 코드에 경량 내장(WebP)해 깨짐/글자 노출 현상을 원천 해결하고, 인벤토리 소모품 상단 Q1·Q2 바에도 포션 이미지 적용',
+      '[3번 포션 칸 & 마나 탭 완전 제거] 전투 화면 3번 퀵슬롯(#qslot-2) 및 인벤토리 [소모품] 탭의 Q3 카드·3번 슬롯 장착 버튼·[마나] 필터 버튼을 CSS/JS 양쪽에서 완전히 숨기고 2칸 정렬로 통일'
+    ]
+  };
   const v217Note = {
-    version: 'v2.1.7 (현재 버전)',
+    version: 'v2.1.7',
     date: '2026-12-03',
     items: [
       '[3D 장착 무기 크기 전체 축소] 캐릭터 손에 들리는 8종 3D 무기 및 방패 크기를 전체적으로 약 22% 축소해 캐릭터 체형과 자연스럽게 조화되도록 개선',
@@ -5352,7 +5360,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
