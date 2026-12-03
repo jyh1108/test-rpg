@@ -3105,6 +3105,68 @@ function mergeConsumableSummary(list) {
   });
 }
 
+function buildClearLootIconsHtml({ gearList = [], materials = [], consumables = [] }) {
+  const tiles = [];
+
+  // 1) Equipment drops (weapons, armor, accessories) -> 2D PNG icon + rarity border + Lv badge
+  (gearList || []).forEach((item) => {
+    if (!item) return;
+    const rar = RARITIES[item.rarityId] || RARITIES.common;
+    const slotMeta = EQUIP_SLOTS.find((s) => s.id === item.slot) || { icon: '🎒' };
+    const imgPath = getItemIconPath(item);
+    const inner = imgPath
+      ? `<img class="result-loot-img" src="${imgPath}" alt="" />`
+      : `<span class="result-loot-emoji">${slotMeta.icon}</span>`;
+    let elemBadge = '';
+    if (item.slot === 'weapon' && item.element && item.element !== 'none') {
+      const ed = getElementDef(item.element);
+      if (ed?.icon) elemBadge = `<span class="result-loot-elem">${ed.icon}</span>`;
+    }
+    const tip = `[${rar.name} Lv.${item.itemLevel || 1}] ${item.name}`;
+    tiles.push(
+      `<button type="button" class="result-loot-slot rarity-${item.rarityId || 'common'}" data-loottip="${tip.replaceAll('"', '&quot;')}">${elemBadge}${inner}<span class="result-loot-badge">Lv.${item.itemLevel || 1}</span></button>`
+    );
+  });
+
+  // 2) Dedicated floor crafting materials -> icon + xN qty badge
+  const matMap = {};
+  (materials || []).forEach((m) => {
+    if (m && m.matId) matMap[m.matId] = (matMap[m.matId] || 0) + (m.qty || 1);
+  });
+  Object.entries(matMap).forEach(([matId, qty]) => {
+    const md = CRAFT_MATERIALS[matId];
+    const icon = md?.icon || '⚒️';
+    const name = md?.name || matId;
+    const tip = `${icon} ${name} x${qty}`;
+    tiles.push(
+      `<button type="button" class="result-loot-slot rarity-rare" data-loottip="${tip.replaceAll('"', '&quot;')}"><span class="result-loot-emoji">${icon}</span><span class="result-loot-badge qty">x${qty}</span></button>`
+    );
+  });
+
+  // 3) Consumables (HP potions use 2D WebP bottle icon, others use emoji) + xN qty badge
+  const consMap = {};
+  (consumables || []).forEach((c) => {
+    if (c && c.itemId) consMap[c.itemId] = (consMap[c.itemId] || 0) + (c.qty || 1);
+  });
+  Object.entries(consMap).forEach(([itemId, qty]) => {
+    const d = CONSUMABLE_ITEMS[itemId];
+    if (!d) return;
+    const potImg = getHpPotionIconPath(itemId);
+    const inner = potImg
+      ? `<img class="result-loot-img" src="${potImg}" alt="" />`
+      : `<span class="result-loot-emoji">${d.icon || '🧪'}</span>`;
+    const tip = `${d.name} x${qty}`;
+    tiles.push(
+      `<button type="button" class="result-loot-slot rarity-${d.rarityId || 'common'}" data-loottip="${tip.replaceAll('"', '&quot;')}">${inner}<span class="result-loot-badge qty">x${qty}</span></button>`
+    );
+  });
+
+  if (tiles.length === 0) {
+    return '<div style="text-align:center;color:#94a3b8;font-size:11.5px;padding:8px 0">획득한 아이템 없음</div>';
+  }
+  return `<div class="result-loot-grid">${tiles.join('')}</div>`;
+}
+
 function mergeMaterialSummary(list) {
   const map = {};
   list.forEach((m) => { map[m.matId] = (map[m.matId] || 0) + m.qty; });
@@ -3281,46 +3343,37 @@ function handleDungeonVictory() {
   );
   persistSave();
 
+  const dngMatsSnapshot = [...state.dungeonMaterials];
+  const dngConsSnapshot = [...state.dungeonConsumables];
   const bossUnlockHtml = firstClear
-    ? `<div style="margin-top:5px;color:#fb7185;font-weight:900">🔓 [${dg.floor}층 보스 레이드] 출격 버튼이 해금되었습니다!</div>`
-    : '';
-  const matHtml = matSummary.length > 0
-    ? `<div style="margin-top:4px;color:#fde68a;font-size:11.5px;font-weight:800">⚒️ 전용 재료 획득: ${matSummary.join(', ')}</div>`
-    : '';
-  const consHtml = consSummary.length > 0
-    ? `<div style="margin-top:4px;color:#86efac;font-size:11.5px">🧪 소모품 획득: ${consSummary.join(', ')}</div>`
+    ? `<div style="margin-top:8px;color:#fb7185;font-size:11.5px;font-weight:900">🔓 [${dg.floor}층 보스 레이드] 출격 개방!</div>`
     : '';
   const lvUpHtml = lvRes.gainedLevels > 0
-    ? `<div style="margin-top:4px;color:#fde047;font-weight:900">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · 스킬 +${lvRes.gainedSp} SP!)</div>`
-    : `<div style="margin-top:4px;color:#7dd3fc">현재 Lv.${save.level} (EXP ${save.exp} / ${getExpRequired(save.level)})</div>`;
+    ? `<div class="result-lvup-banner">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · 스킬 +${lvRes.gainedSp} SP)</div>`
+    : '';
   const unlockHtml = newlyUnlocked.length > 0
-    ? `<div style="margin-top:5px;color:#c084fc;font-weight:900">⚡ 신규 스킬 해금: ${newlyUnlocked.map((sid) => SKILLS[sid].name).join(', ')}!</div>`
+    ? `<div style="margin-top:6px;color:#c084fc;font-size:11.5px;font-weight:900">⚡ 신규 스킬 해금: ${newlyUnlocked.map((sid) => SKILLS[sid].name).join(', ')}!</div>`
     : '';
 
   document.getElementById('result-title').textContent = `DUNGEON ${dg.id} CLEAR!`;
   document.getElementById('result-desc').textContent = `${dg.name} 정복 완료!`;
   document.getElementById('result-rewards').innerHTML = `
-    <div>💰 콜: <strong>+${totalCol}</strong> | 💎 강화석: <strong>+${totalStone}</strong> | ♦️ 루비: <strong>+${totalRuby}</strong> | ✨ EXP: <strong>+${totalExp}</strong></div>
-    ${matHtml}
-    ${consHtml}
-    ${bossUnlockHtml}
     ${lvUpHtml}
+    <div class="result-currency-row">
+      <span class="result-curr-chip">💰 콜 <strong>+${totalCol.toLocaleString()}</strong></span>
+      <span class="result-curr-chip">💎 강화석 <strong>+${totalStone}</strong></span>
+      <span class="result-curr-chip">♦️ 루비 <strong>+${totalRuby}</strong></span>
+      <span class="result-curr-chip">✨ EXP <strong>+${totalExp}</strong></span>
+    </div>
+    ${bossUnlockHtml}
     ${unlockHtml}
   `;
 
-  document.getElementById('result-loot-list').innerHTML =
-    lootSnapshot.length === 0
-      ? '<div class="gear-item-card" style="text-align:center;color:#94a3b8">이번 던전에서는 장비가 드랍되지 않았습니다.</div>'
-      : lootSnapshot
-          .map((item) => {
-            const rar = RARITIES[item.rarityId], setObj = GEAR_SETS[item.setId];
-            const slotMeta = EQUIP_SLOTS.find((s) => s.id === item.slot), eff = getEffectiveItemValues(item);
-            const mainLine = item.slot === 'weapon' ? `물공 ${eff.patk} / 마공 ${eff.matk}` : `HP +${eff.hp} / 방어 +${eff.def}`;
-            const wepImg = getItemIconPath(item);
-            const iconHtml = wepImg ? `<img class="wep-icon-img loot" src="${wepImg}" alt="" />` : slotMeta.icon;
-            return `<div class="gear-item-card rarity-${item.rarityId}"><div class="gear-top"><h4 class="text-${item.rarityId}" style="display:flex;align-items:center;gap:6px">${iconHtml}<span>[${rar.name} Lv.${item.itemLevel}] ${item.name}</span></h4><span class="gear-badge">${setObj.name}</span></div><div class="gear-stats">${mainLine} | ${formatStatBadges(item.stats)}</div></div>`;
-          })
-          .join('');
+  document.getElementById('result-loot-list').innerHTML = buildClearLootIconsHtml({
+    gearList: lootSnapshot,
+    materials: dngMatsSnapshot,
+    consumables: dngConsSnapshot
+  });
 
   document.getElementById('modal-result').classList.remove('hidden');
   updateHud();
@@ -3614,36 +3667,30 @@ function handleVictory() {
 
   persistSave();
 
-  const matHtml = matSummary.length > 0
-    ? `<div style="margin-top:4px;color:#fde68a;font-size:11.5px;font-weight:800">⚒️ 전용 재료 획득: ${matSummary.join(', ')}</div>`
-    : '';
-  const consHtml = consSummary.length > 0
-    ? `<div style="margin-top:4px;color:#86efac;font-size:11.5px">🧪 소모품 획득: ${consSummary.join(', ')}</div>`
-    : '';
   const lvUpHtml = lvRes.gainedLevels > 0
-    ? `<div style="margin-top:4px;color:#fde047;font-weight:900">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · 스킬 +${lvRes.gainedSp} SP!)</div>`
-    : `<div style="margin-top:4px;color:#7dd3fc">현재 Lv.${save.level} (EXP ${save.exp} / ${getExpRequired(save.level)})</div>`;
+    ? `<div class="result-lvup-banner">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · 스킬 +${lvRes.gainedSp} SP)</div>`
+    : '';
   const unlockHtml = newlyUnlocked.length > 0
-    ? `<div style="margin-top:5px;color:#c084fc;font-weight:900">⚡ 신규 스킬 해금: ${newlyUnlocked.map((sid) => SKILLS[sid].name).join(', ')}!</div>`
+    ? `<div style="margin-top:6px;color:#c084fc;font-size:11.5px;font-weight:900">⚡ 신규 스킬 해금: ${newlyUnlocked.map((sid) => SKILLS[sid].name).join(', ')}!</div>`
     : '';
 
   document.getElementById('result-title').textContent = `FLOOR 0${f.floor} CLEAR!`;
   document.getElementById('result-desc').textContent = `${f.name} 토벌 완료! (다음 ${Math.min(5, f.floor + 1)}-1 던전 개방)`;
   document.getElementById('result-rewards').innerHTML = `
-    <div>💰 콜: <strong>+${f.rewardCol}</strong> | 💎 강화석: <strong>+${f.rewardStone}</strong> | ♦️ 루비: <strong>+${rewardRuby}</strong> | ✨ EXP: <strong>+${expGain}</strong></div>
-    ${matHtml}
-    ${consHtml}
     ${lvUpHtml}
+    <div class="result-currency-row">
+      <span class="result-curr-chip">💰 콜 <strong>+${f.rewardCol.toLocaleString()}</strong></span>
+      <span class="result-curr-chip">💎 강화석 <strong>+${f.rewardStone}</strong></span>
+      <span class="result-curr-chip">♦️ 루비 <strong>+${rewardRuby}</strong></span>
+      <span class="result-curr-chip">✨ EXP <strong>+${expGain}</strong></span>
+    </div>
     ${unlockHtml}
   `;
-  document.getElementById('result-loot-list').innerHTML = drops
-    .map((item) => {
-      const rar = RARITIES[item.rarityId], setObj = GEAR_SETS[item.setId];
-      const slotMeta = EQUIP_SLOTS.find((s) => s.id === item.slot), eff = getEffectiveItemValues(item);
-      const mainLine = item.slot === 'weapon' ? `물공 ${eff.patk} / 마공 ${eff.matk}` : `HP +${eff.hp} / 방어 +${eff.def}`;
-      return `<div class="gear-item-card rarity-${item.rarityId}"><div class="gear-top"><h4 class="text-${item.rarityId}">[${rar.name} Lv.${item.itemLevel}] ${slotMeta.icon} ${item.name}</h4><span class="gear-badge">${setObj.name}</span></div><div class="gear-stats">${mainLine} | ${formatStatBadges(item.stats)}</div></div>`;
-    })
-    .join('');
+  document.getElementById('result-loot-list').innerHTML = buildClearLootIconsHtml({
+    gearList: drops,
+    materials: matDrops,
+    consumables: consDrops
+  });
 
   document.getElementById('modal-result').classList.remove('hidden');
   updateHud();
@@ -4788,6 +4835,11 @@ function updateCdOverlay(id, val) {
 // --- Modal Navigation ---
 function closeAllModals() { document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden')); }
 document.querySelectorAll('.close-modal').forEach((btn) => btn.addEventListener('click', closeAllModals));
+document.getElementById('result-loot-list')?.addEventListener('click', (e) => {
+  const slot = e.target?.closest?.('.result-loot-slot');
+  if (slot && slot.dataset.loottip) showToast(slot.dataset.loottip);
+});
+
 document.getElementById('btn-return-town').addEventListener('click', () => { closeAllModals(); enterTown(); });
 
 document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
@@ -4902,8 +4954,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v218Note = {
+    version: 'v2.1.8 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[보스 4중 체력바 빈칸 유지] 소모된 보스 체력바가 흐려져 사라지지 않고 선명한 빈칸 틀로 유지되도록 개선해 남은 체력 비율을 한눈에 파악 가능',
+      '[클리어 보상창 슬림 개편] 레벨업했을 때만 축하 배너를 가장 상단에 표시하고, 콜·강화석·루비·EXP 보상은 깔끔한 칩으로 띄워주며, 획득한 장비·재료·포션은 긴 텍스트 대신 등급별 2D 아이콘 그리드로만 깔끔하게 표시 (아이콘 터치 시 이름 확인 가능)'
+    ]
+  };
   const v2171Note = {
-    version: 'v2.1.7.1 (현재 버전)',
+    version: 'v2.1.7.1',
     date: '2026-12-03',
     items: [
       '[HP 포션 이미지 내장(깨짐 완전 방지)] 4종 등급별 HP 포션 이미지를 별도 폴더 없이도 즉시 로드되도록 코드에 경량 내장(WebP)해 깨짐/글자 노출 현상을 원천 해결하고, 인벤토리 소모품 상단 Q1·Q2 바에도 포션 이미지 적용',
@@ -5360,7 +5420,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
