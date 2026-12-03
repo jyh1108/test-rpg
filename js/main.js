@@ -2160,79 +2160,83 @@ function handleDuelOpponentForfeit() {
   finishDuelMatch('win', '🏳️ 상대방이 결투를 기권하거나 이탈하여 부전승했습니다!');
 }
 
-function performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow) {
+function performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow, aimX, aimZ) {
   if (!state.duel || state.duel.phase !== 'fight' || state.duel.settled) return;
   const opp = state.duel.opp;
 
   if (skillObj?.blinkToBoss) {
-    state.player.x = opp.x - Math.sin(opp.rotY) * 1.9;
-    state.player.z = opp.z - Math.cos(opp.rotY) * 1.9;
+    state.player.x += aimX * 3.2;
+    state.player.z += aimZ * 3.2;
     clampArenaPos(state.player);
     state.player.invulnTimer = 0.32;
-    showToast(`👤 ${skillObj.name}! 후방 급습!`);
+    showToast(`👤 ${skillObj.name}! 전방 급습!`);
   }
 
-  const dist = Math.hypot(opp.x - state.player.x, opp.z - state.player.z);
-  const hitReach = range + 1.35;
+  const isCrit = Math.random() < stats.crit;
+  const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
+  const pvpDmg = Math.max(18, Math.round(rawScaled * (isCrit ? 1.55 : 1.0) * 0.42));
 
-  if (dist <= hitReach) {
-    state.player.rotY = Math.atan2(opp.x - state.player.x, opp.z - state.player.z);
-    state.player.faceLockTimer = 0.16;
+  const applyPvpHitToOpp = () => {
+    if (!state.duel || state.duel.phase !== 'fight' || state.duel.settled) return;
+    if (!skillObj) state.player.mp = Math.min(state.player.maxMp, state.player.mp + 5);
 
-    const isCrit = Math.random() < stats.crit;
-    const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-    const pvpDmg = Math.max(18, Math.round(rawScaled * (isCrit ? 1.55 : 1.0) * 0.42));
-
-    const resolvePvpHit = () => {
-      if (!state.duel || state.duel.phase !== 'fight' || state.duel.settled) return;
-      if (!skillObj) state.player.mp = Math.min(state.player.maxMp, state.player.mp + 5);
-
-      if (wt.isRanged && Math.hypot(opp.x - state.player.x, opp.z - state.player.z) > range + 3.5) return;
-
-      if (state.duel.isAi) {
-        if (opp.invulnTimer > 0) {
-          spawnFloatingText('DODGED!', opp.x, opp.z, '#34d399');
-          return;
-        }
-        const finalDmg = Math.max(14, Math.round(pvpDmg - (opp.def || 0) * 0.32));
-        opp.hp = Math.max(0, opp.hp - finalDmg);
-        if (opp.mesh?.userData?.animCtrl) opp.mesh.userData.animCtrl.triggerHit();
-        combatVfx.spawnHitSparks({ x: opp.x, y: 1.05, z: opp.z, color: isCrit ? 0xfbbf24 : 0x38bdf8, count: isCrit ? 10 : 6 });
-        spawnFloatingText(`${isCrit ? '💥' : ''}${finalDmg}`, opp.x, opp.z, isCrit ? '#fbbf24' : '#38bdf8');
-        // Smooth combat: no frame-freeze hitstop
-        if (skillObj) state.shakeTimer = 0.10;
-        if (opp.hp <= 0) {
-          finishDuelMatch('win', '💥 KO 승리! 상대방의 HP를 0으로 만들었습니다!');
-        }
-      } else {
-        queueMyDuelHitToOpponent({
-          dmg: pvpDmg,
-          crit: isCrit,
-          elem: stats.weaponElement || 'none',
-          skillName: skillObj?.name || ''
-        });
-        syncDuelFramePacket(save, state.player, 0, 0, {}, true);
-        combatVfx.spawnHitSparks({ x: opp.x, y: 1.05, z: opp.z, color: isCrit ? 0xfbbf24 : 0x38bdf8, count: 6 });
-        spawnFloatingText(`${isCrit ? '💥' : ''}${pvpDmg}`, opp.x, opp.z, isCrit ? '#fbbf24' : '#38bdf8');
+    if (state.duel.isAi) {
+      if (opp.invulnTimer > 0) {
+        spawnFloatingText('DODGED!', opp.x, opp.z, '#34d399');
+        return;
       }
-    };
-
-    if (wt.isRanged) {
-      spawnProjectile(state.player.x, state.player.z, opp.x, opp.z, skillObj?.projColor || wt.projColor || 0xc084fc, resolvePvpHit);
+      const finalDmg = Math.max(14, Math.round(pvpDmg - (opp.def || 0) * 0.32));
+      opp.hp = Math.max(0, opp.hp - finalDmg);
+      if (opp.mesh?.userData?.animCtrl) opp.mesh.userData.animCtrl.triggerHit();
+      combatVfx.spawnHitSparks({ x: opp.x, y: 1.05, z: opp.z, color: isCrit ? 0xfbbf24 : 0x38bdf8, count: isCrit ? 10 : 6 });
+      spawnFloatingText(`${isCrit ? '💥' : ''}${finalDmg}`, opp.x, opp.z, isCrit ? '#fbbf24' : '#38bdf8');
+      if (skillObj) state.shakeTimer = 0.10;
+      if (opp.hp <= 0) {
+        finishDuelMatch('win', '💥 KO 승리! 상대방의 HP를 0으로 만들었습니다!');
+      }
     } else {
-      combatVfx.spawnSlashArc({
-        x: state.player.x,
-        z: state.player.z,
-        rotY: state.player.rotY,
-        color: skillObj ? 0xf43f5e : stats.wepGlow,
-        radius: Math.min(2.6, range * 0.65),
-        scale: skillObj ? 1.25 : 1.0
+      queueMyDuelHitToOpponent({
+        dmg: pvpDmg,
+        crit: isCrit,
+        elem: stats.weaponElement || 'none',
+        skillName: skillObj?.name || ''
       });
-      resolvePvpHit();
+      syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+      combatVfx.spawnHitSparks({ x: opp.x, y: 1.05, z: opp.z, color: isCrit ? 0xfbbf24 : 0x38bdf8, count: 6 });
+      spawnFloatingText(`${isCrit ? '💥' : ''}${pvpDmg}`, opp.x, opp.z, isCrit ? '#fbbf24' : '#38bdf8');
     }
-  } else if (!wt.isRanged && !isMovingNow) {
-    state.player.x += Math.sin(state.player.rotY) * 0.22;
-    state.player.z += Math.cos(state.player.rotY) * 0.22;
+  };
+
+  if (wt.isRanged) {
+    spawnDirectionalProjectile(
+      state.player.x + aimX * 0.45,
+      state.player.z + aimZ * 0.45,
+      aimX,
+      aimZ,
+      range + 1.8,
+      skillObj?.projColor || wt.projColor || 0xc084fc,
+      1.15,
+      () => applyPvpHitToOpp()
+    );
+    return;
+  }
+
+  // Always show melee slash arc in player's facing direction
+  combatVfx.spawnSlashArc({
+    x: state.player.x,
+    z: state.player.z,
+    rotY: state.player.rotY,
+    color: skillObj ? 0xf43f5e : stats.wepGlow,
+    radius: Math.min(2.6, range * 0.68),
+    scale: skillObj ? 1.25 : 1.0
+  });
+
+  const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
+  if (isTargetInAimCone(opp.x, opp.z, aimX, aimZ, range + 0.65, minDot, 0.72)) {
+    applyPvpHitToOpp();
+  } else if (!isMovingNow) {
+    state.player.x += aimX * 0.20;
+    state.player.z += aimZ * 0.20;
     clampArenaPos(state.player);
   }
 }
@@ -2683,6 +2687,44 @@ function spawnProjectile(sx, sz, tx, tz, color, onHit) {
   state.projectiles.push({ x: sx, z: sz, tx, tz, speed: 24, mesh, mat, onHit });
 }
 
+function spawnDirectionalProjectile(sx, sz, dirX, dirZ, maxDist, color, hitRadius, onHitTarget) {
+  const mat = new THREE.MeshBasicMaterial({ color });
+  const mesh = new THREE.Mesh(_sharedProjGeo, mat);
+  mesh.position.set(sx, 1.1, sz);
+  scene.add(mesh);
+  state.projectiles.push({
+    directional: true,
+    x: sx,
+    z: sz,
+    dx: dirX,
+    dz: dirZ,
+    traveled: 0,
+    maxDist: Math.max(2.5, maxDist),
+    hitRadius: hitRadius || 1.1,
+    speed: 23,
+    mesh,
+    mat,
+    onHitTarget
+  });
+}
+
+function getMeleeAimMinDot(weaponTypeId, isSkill) {
+  if (isSkill) return 0.14; // Wide frontal skill arc (~164°)
+  if (weaponTypeId === 'rapier' || weaponTypeId === 'dagger') return 0.48; // Focused forward thrust/stab (~122°)
+  if (weaponTypeId === 'greatsword' || weaponTypeId === 'axe_mace') return 0.10; // Wide heavy cleave (~168°)
+  return 0.28; // Balanced frontal slash arc (~147°)
+}
+
+function isTargetInAimCone(tx, tz, aimX, aimZ, maxRange, minDot, targetRadius = 0.55) {
+  const dx = tx - state.player.x;
+  const dz = tz - state.player.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist > maxRange + targetRadius) return false;
+  if (dist <= targetRadius + 0.55) return true; // Point-blank overlap tolerance
+  const dot = (dx * aimX + dz * aimZ) / dist;
+  return dot >= minDot;
+}
+
 function grantPartyHeal(ratio) {
   const healAmt = Math.round(state.player.maxHp * ratio);
   state.player.hp = Math.min(state.player.maxHp, state.player.hp + healAmt);
@@ -2935,10 +2977,16 @@ function performAttack(skillObj = null) {
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
 
-  const isMovingNow = Math.hypot(
-    joy.dx + ((keys['KeyD'] || keys['ArrowRight']) ? 1 : 0) - ((keys['KeyA'] || keys['ArrowLeft']) ? 1 : 0),
-    joy.dz + ((keys['KeyS'] || keys['ArrowDown']) ? 1 : 0) - ((keys['KeyW'] || keys['ArrowUp']) ? 1 : 0)
-  ) > 0.08;
+  // Manual directional aim: use movement input if moving, otherwise current facing direction
+  const moveIn = getCurrentMoveInputVec();
+  const isMovingNow = moveIn.len > 0.08;
+  if (isMovingNow) {
+    state.player.rotY = Math.atan2(moveIn.mx / moveIn.len, moveIn.mz / moveIn.len);
+  }
+  const aimX = Math.sin(state.player.rotY);
+  const aimZ = Math.cos(state.player.rotY);
+  state.player.faceLockTimer = 0;
+
   state.player.swingTimer = skillObj ? 0.44 : Math.min(0.85, stats.effectiveAtkCd * 0.72);
   const pCtrl = state.player.mesh?.userData?.animCtrl;
   const isSk2 = Boolean(skillObj && stats.sk2 && skillObj.id === stats.sk2.id);
@@ -2960,109 +3008,145 @@ function performAttack(skillObj = null) {
   };
 
   if (state.combatType === 'duel') {
-    performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow);
+    performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow, aimX, aimZ);
     return;
   }
 
-  if (state.combatType === 'dungeon') {
-    if (state.mobs.length === 0) return;
-    let nearest = null, bestDist = Infinity;
-    state.mobs.forEach((m) => {
-      const d = Math.hypot(m.x - state.player.x, m.z - state.player.z);
-      if (d < bestDist) { bestDist = d; nearest = m; }
-    });
-    if (!nearest) return;
-
-    if (skillObj?.blinkToBoss) {
-      state.player.x = nearest.x - Math.sin(nearest.rotY) * 1.8;
-      state.player.z = nearest.z - Math.cos(nearest.rotY) * 1.8;
-      clampArenaPos(state.player);
-      state.player.invulnTimer = 0.4;
-      bestDist = Math.hypot(nearest.x - state.player.x, nearest.z - state.player.z);
-      showToast(`👤 ${skillObj.name}! 후방 급습!`);
-    }
-
-    if (bestDist <= range + 1.5) {
-      state.player.rotY = Math.atan2(nearest.x - state.player.x, nearest.z - state.player.z);
-      state.player.faceLockTimer = 0.16;
-      const isCrit = Math.random() < stats.crit;
-      const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.7 : 1.0)));
-      const splashRadius = skillObj ? 3.4 : (wt.isRanged ? 0 : 2.1);
-
-      const resolveDungeonHit = () => {
-        onBasicAttackMpGain();
-        const targets = splashRadius > 0
-          ? state.mobs.filter((m) => Math.hypot(m.x - nearest.x, m.z - nearest.z) <= splashRadius)
-          : [nearest];
-        if (!targets.includes(nearest) && nearest.hp > 0) targets.push(nearest);
-        targets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers)));
-        // Smooth combat: no frame-freeze hitstop in dungeon
-        if (skillObj) state.shakeTimer = 0.12;
-      };
-
-      if (wt.isRanged) spawnProjectile(state.player.x, state.player.z, nearest.x, nearest.z, skillObj?.projColor || wt.projColor || 0x38bdf8, resolveDungeonHit);
-      else resolveDungeonHit();
-    } else if (!wt.isRanged && !isMovingNow) {
-      state.player.x += Math.sin(state.player.rotY) * 0.22;
-      state.player.z += Math.cos(state.player.rotY) * 0.22;
-      clampArenaPos(state.player);
-    }
-    return;
-  }
-
-  if (!state.boss) return;
+  // Forward blink for shadow ambush skills along manual aim direction
   if (skillObj?.blinkToBoss) {
-    state.player.x = state.boss.x - Math.sin(state.boss.rotY) * 2.1;
-    state.player.z = state.boss.z - Math.cos(state.boss.rotY) * 2.1;
+    state.player.x += aimX * 3.2;
+    state.player.z += aimZ * 3.2;
     clampArenaPos(state.player);
     state.player.invulnTimer = 0.4;
-    showToast(`👤 ${skillObj.name}! 후방 급습!`);
+    showToast(`👤 ${skillObj.name}! 전방 급습!`);
   }
 
-  let targetEntity = state.boss, isTotemTarget = false;
-  for (const t of state.totems) {
-    if (Math.hypot(t.x - state.player.x, t.z - state.player.z) <= range + 1.0) { targetEntity = t; isTotemTarget = true; break; }
-  }
+  const isCrit = Math.random() < stats.crit;
+  const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
+  const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.7 : 1.0)));
 
-  const dist = Math.hypot(targetEntity.x - state.player.x, targetEntity.z - state.player.z);
-  if (dist <= range + 1.4) {
-    state.player.rotY = Math.atan2(targetEntity.x - state.player.x, targetEntity.z - state.player.z);
-    state.player.faceLockTimer = 0.16;
-    const isCrit = Math.random() < stats.crit;
-    const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-    const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.7 : 1.0)));
-
-    const resolveHit = () => {
-      onBasicAttackMpGain();
-      if (isTotemTarget) {
-        const idx = state.totems.indexOf(targetEntity);
-        if (idx !== -1) {
-          targetEntity.hp -= dmg;
-          spawnFloatingText(`-${dmg}`, targetEntity.x, targetEntity.z, '#e879f9');
-          if (targetEntity.hp <= 0) {
-            scene.remove(targetEntity.mesh); state.totems.splice(idx, 1);
-            showToast('💥 맹독 토템 파괴!');
-            if (state.totems.length === 0) { setMechanicBanner(''); showToast('🔥 보스의 독 방어막 해제!'); }
-          }
+  if (state.combatType === 'dungeon') {
+    if (wt.isRanged) {
+      const splashRadius = skillObj ? 3.2 : 0;
+      spawnDirectionalProjectile(
+        state.player.x + aimX * 0.45,
+        state.player.z + aimZ * 0.45,
+        aimX,
+        aimZ,
+        range + 1.8,
+        skillObj?.projColor || wt.projColor || 0x38bdf8,
+        1.15,
+        (hitMob) => {
+          if (!hitMob || hitMob.hp <= 0) return;
+          onBasicAttackMpGain();
+          const targets = splashRadius > 0
+            ? state.mobs.filter((m) => m.hp > 0 && Math.hypot(m.x - hitMob.x, m.z - hitMob.z) <= splashRadius)
+            : [hitMob];
+          if (!targets.includes(hitMob) && hitMob.hp > 0) targets.push(hitMob);
+          targets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers)));
+          if (skillObj) state.shakeTimer = 0.12;
         }
-      } else if (state.boss) {
-        const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
-        let finalDmg = Math.max(1, Math.round(dmg * elemInfo.mult));
-        if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
-        if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
-        applyBossDamage(finalDmg, isCrit, false, staggerGain, dmgType, elemInfo);
-        // Smooth combat: no frame-freeze hitstop
-        if (skillObj) state.shakeTimer = 0.14;
-        channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
-      }
-    };
+      );
+      return;
+    }
 
-    if (wt.isRanged) spawnProjectile(state.player.x, state.player.z, targetEntity.x, targetEntity.z, skillObj?.projColor || wt.projColor || 0x38bdf8, resolveHit);
-    else resolveHit();
-  } else if (!wt.isRanged && !isMovingNow) {
-    state.player.x += Math.sin(state.player.rotY) * 0.22;
-    state.player.z += Math.cos(state.player.rotY) * 0.22;
+    // Melee dungeon attack: always swing in facing direction and hit enemies in frontal arc
+    combatVfx.spawnSlashArc({
+      x: state.player.x,
+      z: state.player.z,
+      rotY: state.player.rotY,
+      color: skillObj ? 0x38bdf8 : stats.wepGlow,
+      radius: Math.min(2.7, range * 0.68),
+      scale: skillObj ? 1.25 : 1.0
+    });
+
+    const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
+    const hitTargets = state.mobs.filter((m) => {
+      if (!m || m.hp <= 0) return false;
+      const mobRadius = m.isMidBoss ? 1.05 : 0.72;
+      return isTargetInAimCone(m.x, m.z, aimX, aimZ, range + 0.65, minDot, mobRadius);
+    });
+
+    if (hitTargets.length > 0) {
+      onBasicAttackMpGain();
+      hitTargets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers)));
+      if (skillObj) state.shakeTimer = 0.12;
+    } else if (!isMovingNow) {
+      state.player.x += aimX * 0.20;
+      state.player.z += aimZ * 0.20;
+      clampArenaPos(state.player);
+    }
+    return;
+  }
+
+  // Floor Boss combat (manual directional aiming)
+  if (!state.boss) return;
+
+  const applyHitToBossEntity = (targetEntity, isTotem) => {
+    onBasicAttackMpGain();
+    if (isTotem) {
+      const idx = state.totems.indexOf(targetEntity);
+      if (idx !== -1) {
+        targetEntity.hp -= dmg;
+        spawnFloatingText(`-${dmg}`, targetEntity.x, targetEntity.z, '#e879f9');
+        if (targetEntity.hp <= 0) {
+          scene.remove(targetEntity.mesh); state.totems.splice(idx, 1);
+          showToast('💥 맹독 토템 파괴!');
+          if (state.totems.length === 0) { setMechanicBanner(''); showToast('🔥 보스의 독 방어막 해제!'); }
+        }
+      }
+    } else if (state.boss) {
+      const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
+      let finalDmg = Math.max(1, Math.round(dmg * elemInfo.mult));
+      if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+      if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+      applyBossDamage(finalDmg, isCrit, false, staggerGain, dmgType, elemInfo);
+      if (skillObj) state.shakeTimer = 0.14;
+      channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+    }
+  };
+
+  if (wt.isRanged) {
+    spawnDirectionalProjectile(
+      state.player.x + aimX * 0.45,
+      state.player.z + aimZ * 0.45,
+      aimX,
+      aimZ,
+      range + 1.8,
+      skillObj?.projColor || wt.projColor || 0x38bdf8,
+      1.25,
+      (hitTarget, isTotem) => applyHitToBossEntity(hitTarget, isTotem)
+    );
+    return;
+  }
+
+  combatVfx.spawnSlashArc({
+    x: state.player.x,
+    z: state.player.z,
+    rotY: state.player.rotY,
+    color: skillObj ? 0x38bdf8 : stats.wepGlow,
+    radius: Math.min(2.8, range * 0.70),
+    scale: skillObj ? 1.28 : 1.0
+  });
+
+  const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
+  let hitAny = false;
+
+  for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+    const t = state.totems[ti];
+    if (isTargetInAimCone(t.x, t.z, aimX, aimZ, range + 0.65, minDot, 0.85)) {
+      applyHitToBossEntity(t, true);
+      hitAny = true;
+    }
+  }
+  if (state.boss && state.boss.hp > 0 && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, range + 0.75, minDot, 1.55)) {
+    applyHitToBossEntity(state.boss, false);
+    hitAny = true;
+  }
+
+  if (!hitAny && !isMovingNow) {
+    state.player.x += aimX * 0.20;
+    state.player.z += aimZ * 0.20;
     clampArenaPos(state.player);
   }
 }
@@ -4382,8 +4466,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v209Note = {
+    version: 'v2.0.9 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[상단 결투장/보스 HUD 겹침 수정] 결투장 상단 대결 바를 고정 좌표에서 상단 상태바 바로 아래 자동 정렬로 변경해 모바일 화면에서도 겹치지 않도록 정리',
+      '[전투 전체 수동 방향 조준 개편] 결투장·던전·층 보스 모든 전투에서 자동 적 조준(오토 에임)을 제거 — 이동 중이면 이동 방향, 정지 중이면 현재 바라보는 방향으로 근접 검기 및 지팡이 투사체가 직선 발사되도록 변경'
+    ]
+  };
   const v208Note = {
-    version: 'v2.0.8 (현재 버전)',
+    version: 'v2.0.8',
     date: '2026-12-03',
     items: [
       '[천공 결투장 3D 전용 배경 개편(js/duelArena.js)] 구름 바다 위에 떠 있는 원형 대리석 투기장 · 중앙 푸른 발광 검 문양 · 8개 부유 크리스탈 기둥 · 북쪽 천공 성문 포털 & 검 문장 깃발 · 남북 대리석 다리 구현',
@@ -4713,7 +4805,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -5237,9 +5329,52 @@ function animate(now) {
 
     for (let i = state.projectiles.length - 1; i >= 0; i--) {
       const p = state.projectiles[i];
-      const dx = p.tx - p.x, dz = p.tz - p.z, dist = Math.hypot(dx, dz);
-      if (dist <= p.speed * dt + 0.4) { scene.remove(p.mesh); if (p.mat) p.mat.dispose(); state.projectiles.splice(i, 1); if (p.onHit) p.onHit(); }
-      else { p.x += (dx / dist) * p.speed * dt; p.z += (dz / dist) * p.speed * dt; p.mesh.position.set(p.x, 1.1, p.z); }
+      if (p.directional) {
+        const step = p.speed * dt;
+        p.x += p.dx * step;
+        p.z += p.dz * step;
+        p.traveled += step;
+        p.mesh.position.set(p.x, 1.1, p.z);
+
+        let hitTarget = null;
+        let hitIsTotem = false;
+        if (state.combatType === 'duel' && state.duel?.phase === 'fight' && state.duel.opp) {
+          const opp = state.duel.opp;
+          if (Math.hypot(opp.x - p.x, opp.z - p.z) <= p.hitRadius) hitTarget = opp;
+        } else if (state.combatType === 'dungeon') {
+          for (let mi = 0; mi < state.mobs.length; mi++) {
+            const m = state.mobs[mi];
+            if (m && m.hp > 0 && Math.hypot(m.x - p.x, m.z - p.z) <= (m.isMidBoss ? p.hitRadius + 0.45 : p.hitRadius)) {
+              hitTarget = m;
+              break;
+            }
+          }
+        } else if (state.combatType === 'boss') {
+          for (let ti = 0; ti < state.totems.length; ti++) {
+            const t = state.totems[ti];
+            if (Math.hypot(t.x - p.x, t.z - p.z) <= p.hitRadius) {
+              hitTarget = t;
+              hitIsTotem = true;
+              break;
+            }
+          }
+          if (!hitTarget && state.boss && state.boss.hp > 0 && Math.hypot(state.boss.x - p.x, state.boss.z - p.z) <= p.hitRadius + 0.95) {
+            hitTarget = state.boss;
+          }
+        }
+
+        const outOfBounds = p.traveled >= p.maxDist || Math.hypot(p.x, p.z) > 17.2;
+        if (hitTarget || outOfBounds) {
+          scene.remove(p.mesh);
+          if (p.mat) p.mat.dispose();
+          state.projectiles.splice(i, 1);
+          if (hitTarget && p.onHitTarget) p.onHitTarget(hitTarget, hitIsTotem);
+        }
+      } else {
+        const dx = p.tx - p.x, dz = p.tz - p.z, dist = Math.hypot(dx, dz);
+        if (dist <= p.speed * dt + 0.4) { scene.remove(p.mesh); if (p.mat) p.mat.dispose(); state.projectiles.splice(i, 1); if (p.onHit) p.onHit(); }
+        else { p.x += (dx / dist) * p.speed * dt; p.z += (dz / dist) * p.speed * dt; p.mesh.position.set(p.x, 1.1, p.z); }
+      }
     }
 
     for (let i = state.telegraphs.length - 1; i >= 0; i--) {
