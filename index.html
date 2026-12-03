@@ -93,7 +93,7 @@
         <div class="curr-item"><span>STONE</span><strong id="hud-stone">5</strong></div>
         <div class="curr-item ruby"><span>RUBY</span><strong id="hud-ruby">100</strong></div>
         <button id="btn-open-patch" class="icon-btn patch-btn" title="패치노트">📜</button>
-        <button id="btn-open-menu" class="icon-btn" title="파티/캐릭터변경">☰</button>
+        <button id="btn-open-menu" class="icon-btn" title="시스템 메뉴">☰</button>
       </div>
     </header>
 
@@ -398,52 +398,75 @@
       </div>
     </div>
 
-    <!-- MODAL: Party & Character Switch Menu -->
-    <div id="modal-party" class="modal hidden">
-      <div class="modal-panel">
-        <div class="modal-head">
-          <h3>👥 파티 &amp; 메뉴</h3>
-          <button class="close-modal">✕</button>
+    <!-- MODAL: SAO System Menu (v21.12 Renewal) -->
+    <div id="modal-party" class="modal sao-menu-backdrop hidden">
+      <div class="sao-menu-shell" role="dialog" aria-modal="true" aria-label="SAO System Menu">
+        <nav class="sao-orb-rail" aria-label="시스템 메뉴 탭">
+          <button type="button" class="sao-orb-btn active" data-saotab="profile" title="프로필">
+            <span class="sao-orb-ring"><span class="sao-orb-ico">👤</span></span>
+            <span class="sao-orb-lbl">프로필</span>
+          </button>
+          <button type="button" class="sao-orb-btn" data-saotab="ranking" title="전투력 랭킹">
+            <span class="sao-orb-ring"><span class="sao-orb-ico">🏆</span></span>
+            <span class="sao-orb-lbl">랭킹</span>
+          </button>
+          <button type="button" class="sao-orb-btn" data-saotab="settings" title="환경 설정">
+            <span class="sao-orb-ring"><span class="sao-orb-ico">⚙️</span></span>
+            <span class="sao-orb-lbl">설정</span>
+          </button>
+          <button type="button" class="sao-orb-btn" data-saotab="system" title="시스템 / 로그아웃">
+            <span class="sao-orb-ring"><span class="sao-orb-ico">🚪</span></span>
+            <span class="sao-orb-lbl">로그아웃</span>
+          </button>
+        </nav>
+
+        <div class="sao-menu-card">
+          <div class="sao-menu-header">
+            <div class="sao-menu-title-group">
+              <span class="sao-menu-diamond">◆</span>
+              <div>
+                <div class="sao-menu-en">SYSTEM MENU</div>
+                <div id="sao-menu-sub" class="sao-menu-kr">플레이어 프로필</div>
+              </div>
+            </div>
+            <button type="button" class="sao-circle-close close-modal" title="닫기">✕</button>
+          </div>
+          <div id="sao-menu-body" class="sao-menu-body"></div>
         </div>
-        <div class="party-box">
-          <div class="room-code-row">
-            <span>현재 방 코드:</span>
-            <strong id="room-code-display" class="code-badge">A7K9</strong>
-            <button id="btn-new-room" class="mini-pill-btn">새 방 생성</button>
+      </div>
+    </div>
+
+    <!-- MODAL: SAO Solo Dungeon/Boss AI Companion Confirm (v21.12) -->
+    <div id="modal-ai-confirm" class="modal sao-confirm-backdrop hidden">
+      <div class="sao-confirm-card" role="dialog" aria-modal="true" aria-label="AI 동료 동행 확인">
+        <div class="sao-confirm-head">
+          <span class="sao-confirm-tag">SYSTEM CONFIRM // SOLO ENTRY</span>
+          <h3 id="sao-ai-stage-title">1-1 던전 입장</h3>
+          <p id="sao-ai-stage-sub">혼자 입장합니다. AI 동료와 함께 출격할까요?</p>
+        </div>
+        <div class="sao-confirm-body">
+          <div class="sao-ai-squad-preview">
+            <div class="sao-ai-chip"><span>🛡️</span><strong>KLEIN</strong><small>검&amp;방패</small></div>
+            <div class="sao-ai-chip"><span>🤺</span><strong>ASUNA</strong><small>레이피어</small></div>
+            <div class="sao-ai-chip"><span>🔮</span><strong>SILICA</strong><small>지팡이</small></div>
           </div>
-          <div class="join-row">
-            <input id="input-room-code" type="text" maxlength="4" placeholder="4자리 방 코드 입력" />
-            <button id="btn-join-room" class="sao-btn cyan">참가</button>
+          <div class="sao-confirm-actions">
+            <button type="button" id="btn-ai-confirm-yes" class="sao-confirm-btn primary">
+              <span class="sao-btn-circle">◎</span>
+              <span class="sao-btn-texts">
+                <strong>AI 동료와 함께 입장</strong>
+                <small>3인 협동 AI 파티원 자동 편성</small>
+              </span>
+            </button>
+            <button type="button" id="btn-ai-confirm-no" class="sao-confirm-btn solo">
+              <span class="sao-btn-circle">⚔</span>
+              <span class="sao-btn-texts">
+                <strong>혼자서 도전 (솔로)</strong>
+                <small>AI 동료 없이 단독 공략</small>
+              </span>
+            </button>
           </div>
-          <div class="ai-toggle-row">
-            <label><input type="checkbox" id="chk-ai-squad" checked /> AI 협동 파티원(검&amp;방패 · 쌍단검 · 마법서) 동행</label>
-          </div>
-          <div class="ai-toggle-row" style="margin-top:4px">
-            <label><input type="checkbox" id="chk-use-glb" checked /> ✨ 3D 리얼 모델(키리토 · 유우키 · 고블린) 사용</label>
-          </div>
-          <div class="gfx-preset-box">
-            <div class="gfx-preset-head">
-              <span>🔋 그래픽 · 발열 최적화</span>
-              <small id="gfx-preset-desc">모바일 균형 (45fps)</small>
-            </div>
-            <div class="gfx-preset-grid">
-              <button type="button" class="gfx-preset-btn" data-gfx="low">
-                <strong>🔋 절전</strong>
-                <small>30fps · 발열최소</small>
-              </button>
-              <button type="button" class="gfx-preset-btn active" data-gfx="med">
-                <strong>⚖️ 보통</strong>
-                <small>45fps · 추천</small>
-              </button>
-              <button type="button" class="gfx-preset-btn" data-gfx="high">
-                <strong>✨ 최고</strong>
-                <small>60fps · 그림자ON</small>
-              </button>
-            </div>
-          </div>
-          <div id="party-roster" class="party-roster"></div>
-          <hr style="border:none;border-top:1px solid #334155;margin:12px 0" />
-          <button id="btn-goto-char-select" class="sao-btn orange full">👤 캐릭터 선택 / 새 모험가 생성 화면으로</button>
+          <button type="button" id="btn-ai-confirm-cancel" class="sao-confirm-cancel">취소하고 돌아가기</button>
         </div>
       </div>
     </div>
