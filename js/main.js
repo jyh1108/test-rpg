@@ -928,6 +928,7 @@ function resetMovementInput() {
   if (state?.player) {
     state.player.dashTimer = 0;
     state.player.faceLockTimer = 0;
+  state.player.swingTimer = 0;
   }
 }
 
@@ -2221,23 +2222,9 @@ function performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow, aimX,
     return;
   }
 
-  // Always show melee slash arc in player's facing direction
-  combatVfx.spawnSlashArc({
-    x: state.player.x,
-    z: state.player.z,
-    rotY: state.player.rotY,
-    color: skillObj ? 0xf43f5e : stats.wepGlow,
-    radius: Math.min(2.6, range * 0.68),
-    scale: skillObj ? 1.25 : 1.0
-  });
-
   const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
-  if (isTargetInAimCone(opp.x, opp.z, aimX, aimZ, range + 0.65, minDot, 0.72)) {
+  if (isTargetInAimCone(opp.x, opp.z, aimX, aimZ, range + 0.55, minDot, 0.65)) {
     applyPvpHitToOpp();
-  } else if (!isMovingNow) {
-    state.player.x += aimX * 0.20;
-    state.player.z += aimZ * 0.20;
-    clampArenaPos(state.player);
   }
 }
 
@@ -2370,7 +2357,6 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
               }
             });
           } else {
-            combatVfx.spawnSlashArc({ x: opp.x, z: opp.z, rotY: opp.rotY, color: 0xf43f5e, radius: 1.8, scale: useSk ? 1.2 : 0.95 });
             handleDuelIncomingHit({ dmg: rawAiDmg, crit: useSk && Math.random() < 0.25, elem: 'none' });
           }
         }
@@ -2709,10 +2695,10 @@ function spawnDirectionalProjectile(sx, sz, dirX, dirZ, maxDist, color, hitRadiu
 }
 
 function getMeleeAimMinDot(weaponTypeId, isSkill) {
-  if (isSkill) return 0.14; // Wide frontal skill arc (~164°)
-  if (weaponTypeId === 'rapier' || weaponTypeId === 'dagger') return 0.48; // Focused forward thrust/stab (~122°)
-  if (weaponTypeId === 'greatsword' || weaponTypeId === 'axe_mace') return 0.10; // Wide heavy cleave (~168°)
-  return 0.28; // Balanced frontal slash arc (~147°)
+  if (isSkill) return 0.38; // Clean frontal skill cone (~135°, strictly in front)
+  if (weaponTypeId === 'rapier' || weaponTypeId === 'dagger') return 0.64; // Focused forward thrust/stab (~100°)
+  if (weaponTypeId === 'greatsword' || weaponTypeId === 'axe_mace') return 0.36; // Wide frontal heavy cleave (~138°)
+  return 0.50; // Crisp frontal slash (~120°)
 }
 
 function isTargetInAimCone(tx, tz, aimX, aimZ, maxRange, minDot, targetRadius = 0.55) {
@@ -2720,8 +2706,12 @@ function isTargetInAimCone(tx, tz, aimX, aimZ, maxRange, minDot, targetRadius = 
   const dz = tz - state.player.z;
   const dist = Math.hypot(dx, dz);
   if (dist > maxRange + targetRadius) return false;
-  if (dist <= targetRadius + 0.55) return true; // Point-blank overlap tolerance
-  const dot = (dx * aimX + dz * aimZ) / dist;
+  if (dist < 0.001) return true;
+  const forwardProj = dx * aimX + dz * aimZ;
+  // Strictly prevent hitting enemies behind the player
+  if (forwardProj < -0.10) return false;
+  if (dist <= 0.60 && forwardProj >= 0) return true;
+  const dot = forwardProj / dist;
   return dot >= minDot;
 }
 
@@ -2977,20 +2967,25 @@ function performAttack(skillObj = null) {
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
 
-  // Manual directional aim: use movement input if moving, otherwise current facing direction
+  // Manual directional aim: orient to joystick/WASD if held, otherwise keep exact facing direction, then plant feet & swing in place
   const moveIn = getCurrentMoveInputVec();
-  const isMovingNow = moveIn.len > 0.08;
+  const isMovingNow = moveIn.len > 0.12;
   if (isMovingNow) {
     state.player.rotY = Math.atan2(moveIn.mx / moveIn.len, moveIn.mz / moveIn.len);
+  }
+  if (state.player.mesh) {
+    state.player.mesh.rotation.y = state.player.rotY;
   }
   const aimX = Math.sin(state.player.rotY);
   const aimZ = Math.cos(state.player.rotY);
   state.player.faceLockTimer = 0;
 
-  state.player.swingTimer = skillObj ? 0.44 : Math.min(0.85, stats.effectiveAtkCd * 0.72);
+  // Stop in place during the swing so facing & animation align 100%
+  state.player.swingTimer = skillObj ? 0.40 : Math.max(0.24, Math.min(0.46, stats.effectiveAtkCd * 0.58));
   const pCtrl = state.player.mesh?.userData?.animCtrl;
   const isSk2 = Boolean(skillObj && stats.sk2 && skillObj.id === stats.sk2.id);
   if (pCtrl) {
+    pCtrl.setLocomotion('idle', 1.0);
     if (skillObj) pCtrl.triggerSkill(isSk2 ? 2 : 1);
     else pCtrl.triggerAttack(null, stats.effectiveAtkCd);
   }
@@ -3050,31 +3045,18 @@ function performAttack(skillObj = null) {
       return;
     }
 
-    // Melee dungeon attack: always swing in facing direction and hit enemies in frontal arc
-    combatVfx.spawnSlashArc({
-      x: state.player.x,
-      z: state.player.z,
-      rotY: state.player.rotY,
-      color: skillObj ? 0x38bdf8 : stats.wepGlow,
-      radius: Math.min(2.7, range * 0.68),
-      scale: skillObj ? 1.25 : 1.0
-    });
-
+    // Melee dungeon attack: stand in place and hit enemies strictly in facing cone
     const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
     const hitTargets = state.mobs.filter((m) => {
       if (!m || m.hp <= 0) return false;
-      const mobRadius = m.isMidBoss ? 1.05 : 0.72;
-      return isTargetInAimCone(m.x, m.z, aimX, aimZ, range + 0.65, minDot, mobRadius);
+      const mobRadius = m.isMidBoss ? 0.95 : 0.65;
+      return isTargetInAimCone(m.x, m.z, aimX, aimZ, range + 0.55, minDot, mobRadius);
     });
 
     if (hitTargets.length > 0) {
       onBasicAttackMpGain();
       hitTargets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers)));
       if (skillObj) state.shakeTimer = 0.12;
-    } else if (!isMovingNow) {
-      state.player.x += aimX * 0.20;
-      state.player.z += aimZ * 0.20;
-      clampArenaPos(state.player);
     }
     return;
   }
@@ -3120,34 +3102,16 @@ function performAttack(skillObj = null) {
     return;
   }
 
-  combatVfx.spawnSlashArc({
-    x: state.player.x,
-    z: state.player.z,
-    rotY: state.player.rotY,
-    color: skillObj ? 0x38bdf8 : stats.wepGlow,
-    radius: Math.min(2.8, range * 0.70),
-    scale: skillObj ? 1.28 : 1.0
-  });
-
   const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
-  let hitAny = false;
 
   for (let ti = state.totems.length - 1; ti >= 0; ti--) {
     const t = state.totems[ti];
-    if (isTargetInAimCone(t.x, t.z, aimX, aimZ, range + 0.65, minDot, 0.85)) {
+    if (isTargetInAimCone(t.x, t.z, aimX, aimZ, range + 0.55, minDot, 0.8)) {
       applyHitToBossEntity(t, true);
-      hitAny = true;
     }
   }
-  if (state.boss && state.boss.hp > 0 && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, range + 0.75, minDot, 1.55)) {
+  if (state.boss && state.boss.hp > 0 && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, range + 0.65, minDot, 1.45)) {
     applyHitToBossEntity(state.boss, false);
-    hitAny = true;
-  }
-
-  if (!hitAny && !isMovingNow) {
-    state.player.x += aimX * 0.20;
-    state.player.z += aimZ * 0.20;
-    clampArenaPos(state.player);
   }
 }
 
@@ -4466,8 +4430,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2091Note = {
+    version: 'v2.0.9.1 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[검기(슬래시) 이펙트 제거] 90도 어긋나 보이던 부채꼴 검기 이펙트(spawnSlashArc)를 결투장·던전·보스 전투 전체에서 제거해 화면을 깔끔하게 정리',
+      '[정지 공격(제자리 멈춤 타격) 적용] 공격·스킬을 누르면 이동을 즉시 멈추고 그 자리에 발을 고정한 채 전신 모션으로 정확히 타격하며, 회피(대쉬) 입력 시 즉시 캔슬 가능',
+      '[전방 판정 각도 정밀 보정] 캐릭터 뒤쪽이나 측면의 적이 잘못 맞던 근접 판정 오류를 수정해 정확히 바라보는 전방 부채꼴 범위만 타격하도록 개선'
+    ]
+  };
   const v209Note = {
-    version: 'v2.0.9 (현재 버전)',
+    version: 'v2.0.9',
     date: '2026-12-03',
     items: [
       '[상단 결투장/보스 HUD 겹침 수정] 결투장 상단 대결 바를 고정 좌표에서 상단 상태바 바로 아래 자동 정렬로 변경해 모바일 화면에서도 겹치지 않도록 정리',
@@ -4805,7 +4778,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -5291,19 +5264,21 @@ function animate(now) {
         state.player.dashSparkDone = true;
         combatVfx.spawnHitSparks({ x: state.player.x, y: 0.45, z: state.player.z, color: 0x34d399, count: 5 });
       }
+    } else if (state.player.swingTimer > 0 && !state.player.downed) {
+      // Attacking: stop completely in place until swing finishes (dodge cancels immediately)
+      cvx = 0;
+      cvz = 0;
     } else if (len > 0.05 && !state.player.downed) {
       mx /= Math.max(1, len); mz /= Math.max(1, len);
-      const atkMoveMult = state.player.swingTimer > 0 ? 0.90 : 1.0;
-      cvx = mx * stats.moveSpeed * atkMoveMult;
-      cvz = mz * stats.moveSpeed * atkMoveMult;
+      cvx = mx * stats.moveSpeed;
+      cvz = mz * stats.moveSpeed;
       state.player.x += cvx * dt;
       state.player.z += cvz * dt;
       clampArenaPos(state.player);
-      if (state.player.faceLockTimer <= 0) {
-        state.player.rotY = Math.atan2(mx, mz);
-      }
+      state.player.rotY = Math.atan2(mx, mz);
     }
 
+    const isSwingingNow = state.player.swingTimer > 0;
     if (state.player.mesh) {
       const pCtrl = state.player.mesh.userData?.animCtrl;
       state.player.mesh.position.set(state.player.x, 0, state.player.z);
@@ -5312,8 +5287,8 @@ function animate(now) {
         state.player.mesh.rotation.z = 0;
         pCtrl.downed = Boolean(state.player.downed);
         if (state.player.swingTimer > 0) state.player.swingTimer = Math.max(0, state.player.swingTimer - dt);
-        if (len > 0.55 && !state.player.downed) pCtrl.setLocomotion('run', 0.94);
-        else if (len > 0.05 && !state.player.downed) pCtrl.setLocomotion('walk', 1.0);
+        if (!isSwingingNow && len > 0.55 && !state.player.downed) pCtrl.setLocomotion('run', 0.94);
+        else if (!isSwingingNow && len > 0.05 && !state.player.downed) pCtrl.setLocomotion('walk', 1.0);
         else pCtrl.setLocomotion('idle', 1.0);
         pCtrl.update(dt);
       } else {
