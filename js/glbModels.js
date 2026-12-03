@@ -1019,11 +1019,12 @@ export function createAnimatedGlbModel(key, opts = {}) {
         return { variant: 0, duration: this.actionDuration, isCharge: true };
       }
       if (key === 'forest_pig') {
-        this.comboIndex = 0;
+        const v = typeof comboStep === 'number' ? comboStep : 0;
+        this.comboIndex = v;
         this.actionType = 'attack';
-        this.actionDuration = 0.56;
+        this.actionDuration = v === 2 ? 0.72 : (v === 1 ? 0.62 : 0.56);
         this.actionTimer = this.actionDuration;
-        return { variant: 0, duration: this.actionDuration };
+        return { variant: v, duration: this.actionDuration };
       }
 
       if (typeof comboStep === 'number') this.comboIndex = comboStep % 3;
@@ -1338,13 +1339,26 @@ export function createAnimatedGlbModel(key, opts = {}) {
         return;
       }
       if (this.actionType === 'attack') {
-        // Heavy tusk gore & forward stomp slam (remember forest_pig is rotated -90 deg on Y, so local Z-pitch tilts forward!)
         const env = Math.sin(p * Math.PI);
-        const lunge = p < 0.35 ? -(p / 0.35) * 0.38 : -0.38 + Math.min(1, (p - 0.35) / 0.35) * 1.25;
-        const decay = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1;
-        cloned.position.z = baseOffsetZ + lunge * decay;
-        cloned.position.y = env * 0.26;
-        cloned.rotation.z = (p < 0.35 ? -0.16 * (p / 0.35) : 0.18 * env) * decay;
+        if (this.comboIndex === 2) {
+          // Variant 2: Phase 2 Furious Rush Headbutt (low head-down gallop -> upward gore snap at end)
+          const gore = p < 0.75 ? 0.20 : 0.20 - ((p - 0.75) / 0.25) * 0.45;
+          cloned.position.z = baseOffsetZ + 0.35 * env;
+          cloned.position.y = Math.abs(Math.sin(p * Math.PI * 3)) * 0.14;
+          cloned.rotation.z = gore;
+        } else if (this.comboIndex === 1) {
+          // Variant 1: Heavy Earth Stomp Slam (rear up high -> crash down!)
+          const leap = p < 0.42 ? Math.sin((p / 0.42) * Math.PI * 0.5) : Math.cos(((p - 0.42) / 0.58) * Math.PI * 0.5);
+          cloned.position.y = Math.max(0, leap * 0.65);
+          cloned.rotation.z = p < 0.45 ? -0.28 * leap : 0.22 * Math.sin(((p - 0.45) / 0.55) * Math.PI);
+        } else {
+          // Variant 0: Heavy Tusk Gore Lunge (forward cone attack)
+          const lunge = p < 0.35 ? -(p / 0.35) * 0.38 : -0.38 + Math.min(1, (p - 0.35) / 0.35) * 1.25;
+          const decay = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1;
+          cloned.position.z = baseOffsetZ + lunge * decay;
+          cloned.position.y = env * 0.26;
+          cloned.rotation.z = (p < 0.35 ? -0.16 * (p / 0.35) : 0.18 * env) * decay;
+        }
       }
     }
   };

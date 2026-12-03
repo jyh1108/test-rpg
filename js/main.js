@@ -1800,8 +1800,13 @@ function applyClientWorldSnapshot(ws) {
     if (rb.p2 && !b.phase2) {
       b.phase2 = true;
       state.shakeTimer = 0.35;
-      setMechanicBanner('❄️ [2페이즈 각성] 빙결 폭풍 패턴 개방!');
-      showToast('❄️ 보스 2페이즈 각성!');
+      if (b.data?.floor === 1) {
+        setMechanicBanner('🐗 [광폭 2페이즈] 자이언트 보어가 광폭 돌진 박치기를 개방합니다!');
+        showToast('🐗 보스 2페이즈! 광폭 돌진 박치기 개방!');
+      } else {
+        setMechanicBanner('❄️ [2페이즈 각성] 빙결 폭풍 패턴 개방!');
+        showToast('❄️ 보스 2페이즈 각성!');
+      }
     }
     b.castingSpecial = Boolean(rb.cs);
   }
@@ -1923,6 +1928,7 @@ initPartyBoardUI({
       x: tg.x,
       z: tg.z,
       radius: tg.radius,
+      width: tg.width || 3.2,
       angle: tg.angle || 0,
       duration: tg.duration || 1.3,
       color: tg.color || 0xef4444,
@@ -1934,6 +1940,14 @@ initPartyBoardUI({
           const aliveCount = 1 + Object.values(state.remotePeers).filter((p) => !p.downed).length;
           const splitDmg = Math.round((state.boss.data.atk * (tg.dmgMult || 2.4)) / Math.max(1, aliveCount));
           damagePlayer(splitDmg, state.boss.element || 'none');
+        } else if (tg.type === 'cone') {
+          if (isPointInCone(state.player.x, state.player.z, tg.x, tg.z, tg.radius, tg.angle || 0)) {
+            damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none');
+          }
+        } else if (tg.type === 'line') {
+          if (isPointInLine(state.player.x, state.player.z, tg.x, tg.z, tg.radius, tg.width || 3.2, tg.angle || 0)) {
+            damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.35)), state.boss.element || 'none');
+          }
         } else if (dist <= tg.radius) {
           damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none');
         }
@@ -3034,17 +3048,44 @@ function setMechanicBanner(text) {
   else { el.textContent = text; el.classList.remove('hidden'); }
 }
 
-function createTelegraph({ type, x, z, radius, angle = 0, duration, color, onResolve }) {
-  const geom = type === 'circle' || type === 'share'
-    ? new THREE.CircleGeometry(radius, 32)
-    : new THREE.CircleGeometry(radius, 24, -Math.PI / 4, Math.PI / 2);
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.36, side: THREE.DoubleSide });
+function isPointInCone(px, pz, bx, bz, radius, angle, halfArc = Math.PI / 4 + 0.08) {
+  const dx = px - bx, dz = pz - bz;
+  const d = Math.hypot(dx, dz);
+  if (d > radius) return false;
+  if (d <= 0.9) return true;
+  const dot = (dx / d) * Math.sin(angle) + (dz / d) * Math.cos(angle);
+  return dot >= Math.cos(halfArc);
+}
+
+function isPointInLine(px, pz, bx, bz, length, width, angle) {
+  const dx = px - bx, dz = pz - bz;
+  const fx = Math.sin(angle), fz = Math.cos(angle);
+  const along = dx * fx + dz * fz;
+  if (along < -0.6 || along > length + 0.6) return false;
+  const perp = Math.abs(dx * fz - dz * fx);
+  return perp <= (width * 0.5) + 0.35;
+}
+
+function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration, color, onResolve }) {
+  let geom;
+  if (type === 'circle' || type === 'share') {
+    geom = new THREE.CircleGeometry(radius, 32);
+  } else if (type === 'line') {
+    geom = new THREE.PlaneGeometry(width, radius);
+    geom.translate(0, radius * 0.5, 0);
+  } else {
+    geom = new THREE.CircleGeometry(radius, 24, -Math.PI / 4, Math.PI / 2);
+  }
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false });
   const mesh = new THREE.Mesh(geom, mat);
   mesh.rotation.x = -Math.PI / 2;
-  if (type === 'cone') mesh.rotation.z = -angle + Math.PI / 2;
-  mesh.position.set(x, 0.05, z);
+  // Euler 'XYZ' with Rx(-PI/2): local +X -> (cos(rz),0,-sin(rz)), local +Y -> (-sin(rz),0,-cos(rz))
+  // Match boss forward (sin(angle), 0, cos(angle)):
+  if (type === 'cone') mesh.rotation.z = angle - Math.PI / 2;
+  else if (type === 'line') mesh.rotation.z = angle + Math.PI;
+  mesh.position.set(x, 0.06, z);
   scene.add(mesh);
-  state.telegraphs.push({ type, x, z, radius, angle, timer: duration, maxDuration: duration, mesh, onResolve });
+  state.telegraphs.push({ type, x, z, radius, width, angle, timer: duration, maxDuration: duration, mesh, onResolve });
 }
 
 const _sharedProjGeo = new THREE.SphereGeometry(0.22, 6, 6);
@@ -3596,10 +3637,19 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       showToast('💥 보스 무력화(STAGGER BREAK)!');
     }
   }
-  if (state.boss.data.mechanicType === 'emperor_phase2' && !state.boss.phase2 && state.boss.hp <= state.boss.maxHp * 0.5) {
-    state.boss.phase2 = true; state.shakeTimer = 0.35;
-    setMechanicBanner('❄️ [2페이즈 각성] 빙결 폭풍 패턴 개방!');
-    showToast('❄️ 보스 2페이즈 각성!');
+  if (!state.boss.phase2 && state.boss.hp <= state.boss.maxHp * 0.5) {
+    if (state.boss.data.mechanicType === 'emperor_phase2') {
+      state.boss.phase2 = true; state.shakeTimer = 0.35;
+      setMechanicBanner('❄️ [2페이즈 각성] 빙결 폭풍 패턴 개방!');
+      showToast('❄️ 보스 2페이즈 각성!');
+    } else if (state.boss.data.floor === 1) {
+      state.boss.phase2 = true;
+      state.boss.forceNextCharge = true;
+      state.boss.actionTimer = Math.min(state.boss.actionTimer || 1.2, 0.9);
+      state.shakeTimer = 0.35;
+      setMechanicBanner('🐗 [광폭 2페이즈] 자이언트 보어가 광폭 돌진 박치기를 개방합니다!');
+      showToast('🐗 보스 체력 50% 이하! 광폭 돌진 박치기 개방!');
+    }
   }
   if (state.boss.hp <= 0) {
     if (isOnlineHost(save)) broadcastOnlineOutcome('boss_victory');
@@ -4001,6 +4051,7 @@ function updateBoss(dt) {
   }
 
   if (b.staggeredTimer > 0) {
+    b.chargeTimer = 0;
     b.staggeredTimer -= dt;
     if (bCtrl) {
       bCtrl.staggered = true;
@@ -4034,7 +4085,45 @@ function updateBoss(dt) {
 
   b.swingTimer = Math.max(0, (b.swingTimer || 0) - dt);
   const dx = target.ref.x - b.x, dz = target.ref.z - b.z, dist = Math.hypot(dx, dz);
-  const bossAttackingNow = b.castingSpecial || b.swingTimer > 0;
+  let bossRushingNow = false;
+
+  // v21.10: Floor 1 Boss Phase 2 Furious Rush-Headbutt Charge physics
+  if ((b.chargeTimer || 0) > 0) {
+    b.chargeTimer = Math.max(0, b.chargeTimer - dt);
+    bossRushingNow = true;
+    const rushSpd = 14.2;
+    b.x += (b.chargeDirX || 0) * rushSpd * dt;
+    b.z += (b.chargeDirZ || 1) * rushSpd * dt;
+    clampArenaPos(b);
+    b.mesh.position.set(b.x, 0, b.z);
+    b.mesh.rotation.y = b.rotY;
+
+    const hitR = 2.45;
+    if (!b.chargeHitPlayer && !state.player.downed && Math.hypot(state.player.x - b.x, state.player.z - b.z) <= hitR) {
+      b.chargeHitPlayer = true;
+      state.shakeTimer = 0.28;
+      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf97316, maxRadius: 3.4, duration: 0.30 });
+      damagePlayer(Math.round(b.data.atk * 1.35), b.element || 'none');
+    }
+    if (!b.chargeHitAllies) b.chargeHitAllies = new Set();
+    state.allies.forEach((a, aIdx) => {
+      if (!a.downed && !b.chargeHitAllies.has(aIdx) && Math.hypot(a.x - b.x, a.z - b.z) <= hitR) {
+        b.chargeHitAllies.add(aIdx);
+        const rawAlly = Math.round(b.data.atk * 0.9);
+        const dmg = Math.max(10, rawAlly - a.shield);
+        a.shield = Math.max(0, a.shield - rawAlly);
+        a.hp = Math.max(0, a.hp - dmg);
+        if (a.hp <= 0) a.downed = true;
+      }
+    });
+    if (b.chargeTimer <= 0) {
+      // End-of-charge impact shockwave & brief recovery window
+      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xef4444, maxRadius: 3.0, duration: 0.28 });
+      setMechanicBanner('');
+    }
+  }
+
+  const bossAttackingNow = b.castingSpecial || b.swingTimer > 0 || bossRushingNow;
 
   let bossMoving = false;
   if (!bossAttackingNow) {
@@ -4043,17 +4132,88 @@ function updateBoss(dt) {
     if (dist > 3.2) {
       const spd = b.phase2 ? 3.5 : 2.6;
       b.x += (dx / dist) * spd * dt; b.z += (dz / dist) * spd * dt;
+      clampArenaPos(b);
       b.mesh.position.set(b.x, 0, b.z);
       bossMoving = true;
     }
   }
 
   b.actionTimer -= dt;
-  if (b.actionTimer <= 0) {
+  if (b.actionTimer <= 0 && !bossAttackingNow) {
     const mech = b.data.mechanicType;
-    b.actionTimer = b.phase2 ? 2.7 : 3.5;
+    b.actionTimer = b.phase2 ? 2.65 : 3.4;
+    const isFloor1Boar = b.data.floor === 1;
 
-    if (mech === 'stagger_check' && !b.castingSpecial && Math.random() < 0.45) {
+    // Pattern A (Floor 1 Boss Phase 2 — HP <= 50%, 2 bars lost): Furious Rush Headbutt Charge!
+    if (isFloor1Boar && b.phase2 && (b.forceNextCharge || Math.random() < 0.46)) {
+      b.forceNextCharge = false;
+      const chargeAng = Math.atan2(dx, dz);
+      const chargeLen = 10.6;
+      const chargeWidth = 3.2;
+      const windupSec = 0.95;
+      b.rotY = chargeAng;
+      b.mesh.rotation.y = b.rotY;
+      b.swingTimer = windupSec + 1.15;
+      if (bCtrl) bCtrl.triggerWindup(windupSec);
+      setMechanicBanner('🐗 돌진 경보! 자이언트 보어가 전방으로 맹렬히 돌진 박치기를 준비합니다!');
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'line', x: b.x, z: b.z, radius: chargeLen, width: chargeWidth, angle: chargeAng,
+          duration: windupSec, color: 0xf97316, dmgMult: 1.35,
+          banner: '🐗 돌진 경보! 보스의 직선 돌진 경로를 벗어나세요!'
+        });
+      }
+      createTelegraph({
+        type: 'line', x: b.x, z: b.z, radius: chargeLen, width: chargeWidth, angle: chargeAng,
+        duration: windupSec, color: 0xf97316,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) {
+            setMechanicBanner('');
+            return;
+          }
+          const cb = state.boss;
+          cb.rotY = chargeAng;
+          cb.mesh.rotation.y = chargeAng;
+          cb.chargeDirX = Math.sin(chargeAng);
+          cb.chargeDirZ = Math.cos(chargeAng);
+          cb.chargeTimer = 0.72;
+          cb.chargeHitPlayer = false;
+          cb.chargeHitAllies = new Set();
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(2);
+          combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0xf97316, maxRadius: 2.6, duration: 0.25 });
+        }
+      });
+    } else if (isFloor1Boar && Math.random() < 0.34) {
+      // Pattern B (Floor 1 Boss NEW): Earth Stomp Slam (circular shockwave around boss)
+      const slamRadius = 4.6;
+      const slamDur = 1.25;
+      b.swingTimer = slamDur + 0.45;
+      if (bCtrl) bCtrl.triggerWindup(slamDur);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({ type: 'circle', x: b.x, z: b.z, radius: slamRadius, duration: slamDur, color: 0xf97316, dmgMult: 1.15 });
+      }
+      createTelegraph({
+        type: 'circle', x: b.x, z: b.z, radius: slamRadius, duration: slamDur, color: 0xf97316,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          if (state.boss.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerAttack(1);
+          state.shakeTimer = 0.24;
+          combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf59e0b, maxRadius: slamRadius, duration: 0.36 });
+          if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= slamRadius) {
+            damagePlayer(Math.round(b.data.atk * 1.15), b.element || 'none');
+          }
+          state.allies.forEach((a) => {
+            if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= slamRadius) {
+              const rawAlly = Math.round(b.data.atk * 0.8);
+              const dmg = Math.max(10, rawAlly - a.shield);
+              a.shield = Math.max(0, a.shield - rawAlly);
+              a.hp = Math.max(0, a.hp - dmg);
+              if (a.hp <= 0) a.downed = true;
+            }
+          });
+        }
+      });
+    } else if (mech === 'stagger_check' && !b.castingSpecial && Math.random() < 0.38) {
       b.castingSpecial = true;
       if (bCtrl) bCtrl.triggerWindup(3.4);
       setMechanicBanner('⚠️ 보스 광폭화 시전 중! 무력화 스킬로 차단하세요!');
@@ -4065,8 +4225,12 @@ function updateBoss(dt) {
         onResolve: () => {
           if (b.castingSpecial && b.staggeredTimer <= 0) {
             b.castingSpecial = false; setMechanicBanner('');
-            damagePlayer(b.data.atk * 1.6, b.element || 'none');
-            state.allies.forEach((a) => { if (!a.downed) a.hp = Math.max(0, a.hp - b.data.atk * 1.1); });
+            if (state.boss?.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerAttack(1);
+            combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf59e0b, maxRadius: 8.5, duration: 0.42 });
+            if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= 8.5) {
+              damagePlayer(b.data.atk * 1.6, b.element || 'none');
+            }
+            state.allies.forEach((a) => { if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= 8.5) a.hp = Math.max(0, a.hp - b.data.atk * 1.1); });
           }
         }
       });
@@ -4091,22 +4255,28 @@ function updateBoss(dt) {
         }
       });
     } else {
-      b.rotY = Math.atan2(dx, dz);
+      // Pattern C: Front Cone Tusk Gore / Cleave (fixed forward telegraph & accurate cone hit check!)
+      const coneAng = Math.atan2(dx, dz);
+      const coneRadius = 5.5;
+      b.rotY = coneAng;
       b.mesh.rotation.y = b.rotY;
       b.swingTimer = 1.45;
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({ type: 'cone', x: b.x, z: b.z, radius: 5.5, angle: b.rotY, duration: 1.35, color: 0xef4444, dmgMult: 1.0 });
+        broadcastOnlineTelegraph({ type: 'cone', x: b.x, z: b.z, radius: coneRadius, angle: coneAng, duration: 1.35, color: 0xef4444, dmgMult: 1.0 });
       }
       if (bCtrl) bCtrl.triggerWindup(1.15);
       createTelegraph({
-        type: 'cone', x: b.x, z: b.z, radius: 5.5, angle: b.rotY, duration: 1.35, color: 0xef4444,
+        type: 'cone', x: b.x, z: b.z, radius: coneRadius, angle: coneAng, duration: 1.35, color: 0xef4444,
         onResolve: () => {
-          if (state.boss && state.boss.hp > 0 && state.boss.mesh?.userData?.animCtrl) {
-            state.boss.mesh.userData.animCtrl.triggerAttack();
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          if (state.boss.mesh?.userData?.animCtrl) {
+            state.boss.mesh.userData.animCtrl.triggerAttack(0);
           }
-          if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= 5.5) damagePlayer(b.data.atk, b.element || 'none');
+          if (isPointInCone(state.player.x, state.player.z, b.x, b.z, coneRadius, coneAng)) {
+            damagePlayer(b.data.atk, b.element || 'none');
+          }
           state.allies.forEach((a) => {
-            if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= 5.5) {
+            if (!a.downed && isPointInCone(a.x, a.z, b.x, b.z, coneRadius, coneAng)) {
               const dmg = Math.max(10, Math.round(b.data.atk * 0.7) - a.shield);
               a.shield = Math.max(0, a.shield - Math.round(b.data.atk * 0.7));
               a.hp = Math.max(0, a.hp - dmg);
@@ -4118,7 +4288,11 @@ function updateBoss(dt) {
     }
   }
   if (bCtrl) {
-    bCtrl.setLocomotion(bossMoving ? 'run' : 'idle', bossMoving ? 1.35 : 0.48);
+    if (bossRushingNow) {
+      bCtrl.setLocomotion('run', 2.35);
+    } else {
+      bCtrl.setLocomotion(bossMoving ? 'run' : 'idle', bossMoving ? 1.35 : 0.48);
+    }
     bCtrl.update(dt);
   }
   if (isOnlineHost(save)) {
@@ -5071,8 +5245,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2110Note = {
+    version: 'v2.1.10 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[보스 부채꼴 공격 범위(장판) 방향 및 판정 버그 수정] 전방 부채꼴 장판이 보스 정면과 어긋나 표시되던 회전각 오류를 수정하고, 부채꼴 바깥(측면·후방)으로 회피 시 정상적으로 피해가 회피되도록 정밀 각도 판정 적용',
+      '[1층 보스 신규 공격 패턴 2종 추가] 보스 주변에 강력한 충격파를 터뜨리는 [대지 짓밟기] 패턴을 추가하고, 체력이 2줄(50%) 이하로 떨어지면 2페이즈 각성과 함께 붉은 직선 경로 예고 후 맹렬하게 달려들어 박치기하는 [광폭 돌진 박치기] 패턴 개방'
+    ]
+  };
   const v2191Note = {
-    version: 'v2.1.9.1 (현재 버전)',
+    version: 'v2.1.9.1',
     date: '2026-12-03',
     items: [
       '[1-1 던전 멧돼지 검정색(프렌지 보어) 컬러 리뉴얼] 1층 들멧돼지·거대 멧돼지 3D 모델의 분홍 털을 SAO 프렌지 보어 풍의 짙은 검정/차콜색으로 변경하고, 머리 뼈대에 붉게 빛나는 눈과 휘어진 상아 엄니 3D 파츠를 추가'
@@ -5553,7 +5735,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
