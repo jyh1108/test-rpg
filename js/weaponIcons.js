@@ -268,6 +268,10 @@ export function refreshWeaponIcons() {
   simplifyPanelTitlesIn(invEl);
   simplifyPanelTitlesIn(fgEl);
   simplifyPanelTitlesIn(shEl);
+  stripMpUiIn(invEl, 'inventory');
+  stripMpUiIn(fgEl, 'forge');
+  stripMpUiIn(shEl, 'shop');
+  stripMpUiIn(document.getElementById('skills-root'), 'skills');
   mountInvCenterAvatar(invEl);
   enhanceRoot(invEl, save, itemMap, 'inventory');
   enhanceRoot(fgEl, save, itemMap, 'forge');
@@ -410,6 +414,128 @@ function openBatchSalvageConfirmModal(count, onConfirm) {
 }
 
 
+
+
+// ==========================================================
+// v21.6: HIDE ALL MP UI / STATS / REGEN / POTIONS ACROSS MODALS
+// ==========================================================
+const MP_UI_DISABLED = true;
+
+function isMpStatRowText(txt) {
+  const t = String(txt || '').trim();
+  if (!t || t.length > 48) return false;
+  return (
+    t.includes('최대 MP') ||
+    t.includes('최대 마나') ||
+    t.includes('MP 재생') ||
+    t.includes('MP재생') ||
+    t.includes('MP 회복') ||
+    t.includes('마나 재생') ||
+    t.includes('마나 회복') ||
+    t === 'MP' ||
+    /^MP\s*[:\+\d]/.test(t)
+  );
+}
+
+function stripMpTextInline(str) {
+  let out = String(str || '');
+  // Remove phrases like "· 최대 MP +80", "MP +40", "+ 마나 포션 3개", "· 마나"
+  out = out.replace(/\s*[·|,/+]\s*(최대\s*MP|MP\s*재생|MP\s*회복|마나\s*재생|마나\s*회복|MP)\s*[+\-]?\d*%?(\/s|\/초)?/gi, '');
+  out = out.replace(/(최대\s*MP|MP\s*재생|MP\s*회복|마나\s*재생|마나\s*회복|MP)\s*[+\-]?\d*%?(\/s|\/초)?\s*[·|,/+]\s*/gi, '');
+  out = out.replace(/\s*\+\s*마나\s*포션\s*\d*개?/g, '');
+  out = out.replace(/체력\s*·\s*마나\s*포션/g, '체력 포션');
+  return out;
+}
+
+function stripMpUiIn(root, kind) {
+  if (!MP_UI_DISABLED || !root) return;
+
+  // 1) Shop: hide MP potion buy cards ([data-buypot^="mp_"]) & clean tab chip text
+  if (kind === 'shop') {
+    root.querySelectorAll('[data-buypot^="mp_"]').forEach((btn) => {
+      const card = btn.closest('.sh-card');
+      if (card) card.classList.add('mp-hidden-ui');
+    });
+    root.querySelectorAll('.sh-chip, button, p, span').forEach((el) => {
+      if (el.children.length === 0 && el.textContent && el.textContent.includes('마나')) {
+        const cleaned = stripMpTextInline(el.textContent);
+        if (cleaned !== el.textContent) el.textContent = cleaned;
+      }
+    });
+  }
+
+  // 2) Inventory: hide MP potions in consumables tab & hide MP / MP regen rows in stats tab
+  if (kind === 'inventory') {
+    // Consumables: hide any cell/card referencing mp_* via any data-* attribute
+    const allEls = root.querySelectorAll('*');
+    for (let i = 0; i < allEls.length; i++) {
+      const el = allEls[i];
+      if (el.attributes) {
+        let hasMpAttr = false;
+        for (let a = 0; a < el.attributes.length; a++) {
+          const at = el.attributes[a];
+          if (at.name.startsWith('data-') && typeof at.value === 'string' && at.value.startsWith('mp_')) {
+            hasMpAttr = true;
+            break;
+          }
+        }
+        if (hasMpAttr) {
+          const slotCard = el.closest('.rpg-slot, .rpg-cell, .cons-cell, .inv-cons-card, .inv-slot') || el;
+          slotCard.classList.add('mp-hidden-ui');
+          continue;
+        }
+      }
+
+      // Hide MP / MP Regen stat rows inside Stats panel
+      if (el.children.length === 0) {
+        const txt = (el.textContent || '').trim();
+        if (isMpStatRowText(txt)) {
+          const row = el.closest('.inv-stat-item, .inv-stat-row, .stat-summary-item, .inv-summary-row, .inv-stat-cell, tr, li') || el.parentElement;
+          if (row && row !== root && !row.classList.contains('inv-right-panel') && !row.classList.contains('inv-stat-grid') && !row.classList.contains('inv-summary-grid')) {
+            // Only hide if this parent is a single stat row (<= 3 child elements)
+            if (row.children.length <= 3) {
+              row.classList.add('mp-hidden-ui');
+            } else {
+              // Compact two-column row (e.g. "최대 MP 364 | MP 재생 7.2"): hide label + adjacent value
+              el.classList.add('mp-hidden-ui');
+              if (el.nextElementSibling && el.nextElementSibling.tagName === 'STRONG') {
+                el.nextElementSibling.classList.add('mp-hidden-ui');
+              }
+            }
+          }
+        } else if (txt.includes('MP') && (txt.includes('+') || txt.includes('·'))) {
+          // Strip inline MP bonuses from pet / stat lines
+          const cleaned = stripMpTextInline(txt);
+          if (cleaned !== txt) el.textContent = cleaned;
+        }
+      }
+    }
+  }
+
+  // 3) Skills modal: hide MP cost badges/pills (💧 20 / MP 20 / 소모 MP)
+  if (kind === 'skills') {
+    root.querySelectorAll('span, div, small, strong').forEach((el) => {
+      if (el.children.length > 0) return;
+      const t = (el.textContent || '').trim();
+      if (/^(💧\s*)?MP\s*\d+/i.test(t) || /^💧\s*\d+$/.test(t) || t.includes('MP 소모') || t.includes('마나 소모')) {
+        el.classList.add('mp-hidden-ui');
+      } else if (t.includes('MP') && (t.includes('·') || t.includes('|'))) {
+        const cleaned = t.replace(/\s*[·|]\s*(💧\s*)?(MP|마나)\s*(소모\s*)?\d+/gi, '').replace(/(💧\s*)?(MP|마나)\s*(소모\s*)?\d+\s*[·|]\s*/gi, '');
+        if (cleaned !== t) el.textContent = cleaned;
+      }
+    });
+  }
+
+  // 4) Forge: clean "+ 마나 포션 3개" wording in potion supply craft card
+  if (kind === 'forge') {
+    root.querySelectorAll('p, span, h4').forEach((el) => {
+      if (el.children.length === 0 && el.textContent && el.textContent.includes('마나')) {
+        const cleaned = stripMpTextInline(el.textContent);
+        if (cleaned !== el.textContent) el.textContent = cleaned;
+      }
+    });
+  }
+}
 
 // ==========================================================
 // v21.4: CENTER 3D AVATAR STAGE & CLEAN SHORT SECTION TITLES
@@ -813,6 +939,7 @@ export function initWeaponIconRenderer(getSaveCallback) {
     const run = () => {
       scheduled = false;
       simplifyPanelTitlesIn(el);
+      stripMpUiIn(el, kind);
       upgradeNativeSelectsIn(el);
       if (kind === 'inventory') mountInvCenterAvatar(el);
       const save = getSaveFn ? getSaveFn() : null;

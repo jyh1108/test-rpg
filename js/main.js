@@ -185,6 +185,13 @@ function rollRarity(floorNum) {
 }
 
 const ITEM_BALANCE_VER = 213;
+const MP_SYSTEM_ENABLED = false;
+if (!MP_SYSTEM_ENABLED && typeof document !== 'undefined' && document.body) {
+  document.body.classList.add('no-mp-mode');
+}
+function isMpConsumableId(id) {
+  return typeof id === 'string' && id.startsWith('mp_');
+}
 
 function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, customRates = null, forcedSetId = null, forcedLevel = null, forcedElement = null, isStarter = false }) {
   const floorData = FLOORS.find((f) => f.floor === floorNum) || FLOORS[0];
@@ -305,6 +312,9 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
   ];
 
   const starterCons = createStarterConsumables('warrior');
+  if (!MP_SYSTEM_ENABLED && Array.isArray(starterCons.quickSlots)) {
+    starterCons.quickSlots = starterCons.quickSlots.map((id) => (isMpConsumableId(id) ? null : id));
+  }
 
   return {
     id: uid('char'),
@@ -405,6 +415,9 @@ function hydrateCharacter(c) {
   if (c.bossKills === undefined) c.bossKills = c.clearedFloors.length;
   if (c.mobKills === undefined) c.mobKills = 0;
   ensureConsumablesSave(c);
+  if (!MP_SYSTEM_ENABLED && Array.isArray(c.quickSlots)) {
+    c.quickSlots = c.quickSlots.map((id) => (isMpConsumableId(id) ? null : id));
+  }
   ensureMaterialsSave(c);
   ensureQuestsSave(c);
   ensureShopSave(c);
@@ -539,8 +552,12 @@ function getPlayerStats() {
   const patk = Math.round(rawPatk * (1 + totalStats.str * 0.0085 + setPatkPct));
   const matk = Math.round(rawMatk * (1 + totalStats.wil * 0.0085 + setMatkPct));
   const maxHp = Math.round(220 + gearHp + totalStats.str * 0.5 + totalStats.vit * 1.5 + setHpFlat * 0.55);
-  const maxMp = Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 2 + totalStats.res * 2 + (petB.mpFlat || 0));
-  const mpRegen = 5.5 + totalStats.res * 0.15 + totalStats.wil * 0.08;
+  const maxMp = MP_SYSTEM_ENABLED
+    ? Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 2 + totalStats.res * 2 + (petB.mpFlat || 0))
+    : 0;
+  const mpRegen = MP_SYSTEM_ENABLED
+    ? (5.5 + totalStats.res * 0.15 + totalStats.wil * 0.08)
+    : 0;
   const def = Math.round(gearDef + setDefFlat * 0.55);
 
   const moveSpeedPct = Math.min(0.45, totalStats.agi * 0.005 + setMspdPct);
@@ -1429,16 +1446,16 @@ function updateBossWorldHud(bossObj, w, h, modalOpen) {
     return;
   }
 
-  _mobProjVec.set(bossObj.x, 3.1, bossObj.z).project(camera);
-  _bossSideProjVec.set(bossObj.x, 1.55, bossObj.z).project(camera);
+  _mobProjVec.set(bossObj.x, 3.15, bossObj.z).project(camera);
+  _bossSideProjVec.set(bossObj.x, 3.25, bossObj.z).project(camera);
 
   if (_mobProjVec.z > -1 && _mobProjVec.z < 1) {
     const hx = ((_mobProjVec.x * 0.5 + 0.5) * w) | 0;
     const hy = ((-_mobProjVec.y * 0.5 + 0.5) * h) | 0;
     const sxRaw = ((_bossSideProjVec.x * 0.5 + 0.5) * w) | 0;
     const sy = ((-_bossSideProjVec.y * 0.5 + 0.5) * h) | 0;
-    // Place stacked SAO bars cleanly beside the right flank of the boss, clamped inside mobile viewport
-    const sx = Math.min(w - 86, sxRaw + 42);
+    // Place semi-transparent stacked SAO bars up above the boss's head (upper-right), never covering boss body or telegraphs
+    const sx = Math.min(w - 78, sxRaw + 34);
 
     if (!bossObj.hudVisible) {
       bossObj.overheadEl.style.display = 'flex';
@@ -1446,7 +1463,7 @@ function updateBossWorldHud(bossObj, w, h, modalOpen) {
       bossObj.hudVisible = true;
     }
     bossObj.overheadEl.style.transform = `translate3d(${hx}px, ${hy}px, 0) translate(-50%, -100%)`;
-    bossObj.saoSideEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(0, -50%)`;
+    bossObj.saoSideEl.style.transform = `translate3d(${sx}px, ${Math.max(92, sy - 6)}px, 0) translate(0, -100%)`;
 
     if (bossObj.lastHpVal !== bossObj.hp) {
       bossObj.lastHpVal = bossObj.hp;
@@ -1503,11 +1520,11 @@ function updateMobHpBarsFrame() {
       el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
 
       if (m.isMidBoss && m.saoSideEl && m.saoWidgets) {
-        _bossSideProjVec.set(m.x, 1.35, m.z).project(camera);
+        _bossSideProjVec.set(m.x, 2.65, m.z).project(camera);
         const sideXRaw = ((_bossSideProjVec.x * 0.5 + 0.5) * w) | 0;
         const sideY = ((-_bossSideProjVec.y * 0.5 + 0.5) * h) | 0;
-        const sideX = Math.min(w - 76, sideXRaw + 32);
-        m.saoSideEl.style.transform = `translate3d(${sideX}px, ${sideY}px, 0) translate(0, -50%)`;
+        const sideX = Math.min(w - 70, sideXRaw + 28);
+        m.saoSideEl.style.transform = `translate3d(${sideX}px, ${Math.max(92, sideY - 4)}px, 0) translate(0, -100%)`;
         if (m.lastHpVal !== m.hp) {
           m.lastHpVal = m.hp;
           syncSaoSideBars(m.saoWidgets, m.hp, m.maxHp, 2);
@@ -2504,7 +2521,7 @@ function performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow, aimX,
 
   const applyPvpHitToOpp = () => {
     if (!state.duel || state.duel.phase !== 'fight' || state.duel.settled) return;
-    if (!skillObj) state.player.mp = Math.min(state.player.maxMp, state.player.mp + 5);
+    if (MP_SYSTEM_ENABLED && !skillObj) state.player.mp = Math.min(state.player.maxMp, state.player.mp + 5);
 
     if (state.duel.isAi) {
       if (opp.invulnTimer > 0) {
@@ -3117,7 +3134,7 @@ function grantPersonalMobKillReward(mob) {
       }
     }
 
-    const cDrops = rollConsumableDrop(dg.floor, 'midboss') || [];
+    const cDrops = (rollConsumableDrop(dg.floor, 'midboss') || []).filter((c) => MP_SYSTEM_ENABLED || !isMpConsumableId(c?.itemId));
     cDrops.forEach((c) => { addConsumable(save, c.itemId, c.qty); state.dungeonConsumables.push(c); });
     state.dungeonExp += Math.round(dg.mobExp * 3.5);
     state.dungeonCol += Math.round(dg.mobCol * 3);
@@ -3133,7 +3150,7 @@ function grantPersonalMobKillReward(mob) {
       showToast(`✨ 잡몹 드랍: [${r.name} Lv.${drop.itemLevel}] ${drop.name}!`);
     }
     const cDrop = rollConsumableDrop(dg.floor, 'mob');
-    if (cDrop) {
+    if (cDrop && (MP_SYSTEM_ENABLED || !isMpConsumableId(cDrop.itemId))) {
       addConsumable(save, cDrop.itemId, cDrop.qty);
       state.dungeonConsumables.push(cDrop);
     }
@@ -3342,7 +3359,7 @@ function performAttack(skillObj = null) {
   if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); showToast(`💠 ${skillObj.name} (Lv.${skillObj.level})! 보호막 전개!`); }
 
   const onBasicAttackMpGain = () => {
-    if (!skillObj) state.player.mp = Math.min(state.player.maxMp, state.player.mp + 4);
+    if (MP_SYSTEM_ENABLED && !skillObj) state.player.mp = Math.min(state.player.maxMp, state.player.mp + 4);
   };
 
   if (state.combatType === 'duel') {
@@ -3582,7 +3599,7 @@ function handleVictory() {
   }
   const matSummary = mergeMaterialSummary(matDrops);
 
-  const consDrops = rollConsumableDrop(f.floor, 'boss') || [];
+  const consDrops = (rollConsumableDrop(f.floor, 'boss') || []).filter((c) => MP_SYSTEM_ENABLED || !isMpConsumableId(c?.itemId));
   consDrops.forEach((c) => addConsumable(save, c.itemId, c.qty));
   const consSummary = mergeConsumableSummary(consDrops);
 
@@ -4285,12 +4302,14 @@ function triggerSkill1() {
   if (state.player.sk1Cd > 0 || state.player.downed) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const s = getPlayerStats();
-  const mpCost = getSkillMpCost(s.sk1);
-  if (state.player.mp < mpCost) {
-    showToast(`💧 마나(MP)가 부족합니다! (필요 MP: ${mpCost})`);
-    return;
+  if (MP_SYSTEM_ENABLED) {
+    const mpCost = getSkillMpCost(s.sk1);
+    if (state.player.mp < mpCost) {
+      showToast(`💧 마나(MP)가 부족합니다! (필요 MP: ${mpCost})`);
+      return;
+    }
+    state.player.mp -= mpCost;
   }
-  state.player.mp -= mpCost;
   state.player.sk1Cd = Math.max(0.8, s.sk1.cd * (1 - s.cdr));
   performAttack(s.sk1);
 }
@@ -4299,12 +4318,14 @@ function triggerSkill2() {
   if (state.player.sk2Cd > 0 || state.player.downed) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const s = getPlayerStats();
-  const mpCost = getSkillMpCost(s.sk2);
-  if (state.player.mp < mpCost) {
-    showToast(`💧 마나(MP)가 부족합니다! (필요 MP: ${mpCost})`);
-    return;
+  if (MP_SYSTEM_ENABLED) {
+    const mpCost = getSkillMpCost(s.sk2);
+    if (state.player.mp < mpCost) {
+      showToast(`💧 마나(MP)가 부족합니다! (필요 MP: ${mpCost})`);
+      return;
+    }
+    state.player.mp -= mpCost;
   }
-  state.player.mp -= mpCost;
   state.player.sk2Cd = Math.max(0.8, s.sk2.cd * (1 - s.cdr));
   performAttack(s.sk2);
 }
@@ -4317,7 +4338,9 @@ function triggerQuickSlot(idx) {
   }
   if (state.player.potionCd > 0) return;
   const itemId = save.quickSlots?.[idx];
-  if (!itemId) return showToast('비어있는 퀵슬롯입니다. 인벤토리 [소모품] 탭에서 포션을 장착하세요!');
+  if (!itemId || (!MP_SYSTEM_ENABLED && isMpConsumableId(itemId))) {
+    return showToast('비어있는 퀵슬롯입니다. 인벤토리 [소모품] 탭에서 포션을 장착하세요!');
+  }
   useConsumableItem(save, state.player, itemId, {
     onStatChange: () => { syncPlayerMaxHp(); updateHud(); },
     spawnText: spawnFloatingText,
@@ -4515,11 +4538,16 @@ function updateHud() {
     ? `${state.player.hp} (+${state.player.shield}) / ${state.player.maxHp}`
     : `${state.player.hp} / ${state.player.maxHp}`;
 
-  const mpPct = Math.max(0, (state.player.mp / Math.max(1, state.player.maxMp)) * 100);
-  const mpFill = document.getElementById('hud-mp-fill');
-  mpFill.style.width = `${mpPct}%`;
-  mpFill.classList.toggle('low', mpPct < 25);
-  document.getElementById('hud-mp-text').textContent = `MP ${Math.floor(state.player.mp)} / ${state.player.maxMp}`;
+  if (MP_SYSTEM_ENABLED) {
+    const mpPct = Math.max(0, (state.player.mp / Math.max(1, state.player.maxMp)) * 100);
+    const mpFill = document.getElementById('hud-mp-fill');
+    if (mpFill) {
+      mpFill.style.width = `${mpPct}%`;
+      mpFill.classList.toggle('low', mpPct < 25);
+    }
+    const mpTextEl = document.getElementById('hud-mp-text');
+    if (mpTextEl) mpTextEl.textContent = `MP ${Math.floor(state.player.mp)} / ${state.player.maxMp}`;
+  }
 
   const buffsRow = document.getElementById('active-buffs-row');
   const buffEntries = Object.entries(state.player.activeBuffs || {}).filter(([, b]) => b && b.remaining > 0);
@@ -4560,13 +4588,21 @@ function updateHud() {
   }
 
   if (state.mode === 'combat') {
-    const sk1Cost = getSkillMpCost(stats.sk1);
-    const sk2Cost = getSkillMpCost(stats.sk2);
-    document.getElementById('btn-skill1').classList.toggle('no-mp', state.player.mp < sk1Cost);
-    document.getElementById('btn-skill2').classList.toggle('no-mp', state.player.mp < sk2Cost);
+    if (MP_SYSTEM_ENABLED) {
+      const sk1Cost = getSkillMpCost(stats.sk1);
+      const sk2Cost = getSkillMpCost(stats.sk2);
+      document.getElementById('btn-skill1').classList.toggle('no-mp', state.player.mp < sk1Cost);
+      document.getElementById('btn-skill2').classList.toggle('no-mp', state.player.mp < sk2Cost);
+    } else {
+      document.getElementById('btn-skill1')?.classList.remove('no-mp');
+      document.getElementById('btn-skill2')?.classList.remove('no-mp');
+    }
 
     for (let i = 0; i < 3; i++) {
       const btn = document.getElementById(`qslot-${i}`);
+      if (!MP_SYSTEM_ENABLED && save.quickSlots && isMpConsumableId(save.quickSlots[i])) {
+        save.quickSlots[i] = null;
+      }
       const itemId = save.quickSlots?.[i];
       const def = itemId ? CONSUMABLE_ITEMS[itemId] : null;
       const qty = def ? getConsumableCount(save, itemId) : 0;
@@ -4842,8 +4878,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v216Note = {
+    version: 'v2.1.6 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[보스 4중 사선 체력바 상단 이동 & 반투명화] 보스 몸체와 바닥 패턴을 가리지 않도록 4중(중간보스 2중) 사선 체력바를 보스 머리 위쪽으로 올리고, 반투명(66%) 처리해 시야와 패턴 가독성 개선',
+      '[MP 시스템 전체 임시 제거] 상단 MP 게이지 · 스킬 MP 소모(쿨타임 전용 전환) · MP 자연/평타 재생 · 능력치 창 MP/MP재생 항목 · MP 포션 드랍/상점/퀵슬롯을 일괄 비활성화 (추후 MP 시스템 재도입 시 바로 복구 가능하도록 정리)'
+    ]
+  };
   const v215Note = {
-    version: 'v2.1.5 (현재 버전)',
+    version: 'v2.1.5',
     date: '2026-12-03',
     items: [
       '[전투 알림 토스트 UI 겹침 완전 해결] 스킬·드랍·버프 알림 배너가 상단 보스 체력바를 가리던 문제를 수정해, 항상 상단 HUD·보스 바 바로 아래 빈 공간에 깔끔하게 표시되도록 동적 배치',
@@ -5275,7 +5319,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -5299,7 +5343,7 @@ function renderPatchModal() {
         • <strong>던전 잡몹:</strong> 장비 <strong>7%</strong> / 미드랍 <strong>93%</strong> (최대 <span class="text-epic">영웅</span>)<br/>
         • <strong>중간보스:</strong> 장비 <strong>45%</strong> (최대 <span class="text-legendary">전설</span>) · 전용 재료 <strong>65%</strong> (1~2개)<br/>
         • <strong>층 보스:</strong> 장비 3개+25% 추가 (최대 <span class="text-unique">유일한</span>) · 전용 재료 <strong>100%</strong> (2~3개)<br/>
-        • <strong>소모품:</strong> 처치 시 등급별 HP/MP/버프 포션 및 선물상자 별도 드랍
+        • <strong>소모품:</strong> 처치 시 등급별 HP/버프 포션 및 선물상자 별도 드랍
       </p>
       <table class="rate-table">
         <thead><tr><th>드랍 시 등급</th><th>잡몹</th><th>중간보스</th><th>1~2F보스</th><th>5F보스</th></tr></thead>
@@ -5718,7 +5762,7 @@ function animate(now) {
   } else if (state.mode === 'combat') {
     const stats = getPlayerStats();
 
-    if (!state.player.downed && state.player.mp < state.player.maxMp) {
+    if (MP_SYSTEM_ENABLED && !state.player.downed && state.player.mp < state.player.maxMp) {
       state.player.mp = Math.min(state.player.maxMp, state.player.mp + stats.mpRegen * dt);
     }
 
