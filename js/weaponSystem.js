@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { JOB_CLASSES, WEAPON_TYPES, SKILLS, FLOORS } from './data.js';
+import { JOB_CLASSES, WEAPON_TYPES, SKILLS, FLOORS, DUNGEONS, SLOT_BASE_STATS } from './data.js';
 
 export const ACTIVE_WEAPON_ORDER = [
   'sword_shield',
@@ -568,9 +568,9 @@ const NEW_WEAPON_TYPES = {
     range: 1.6,
     atkCd: 0.86,
     dodgeCd: 1.85,
-    basePatk: 44,
-    baseMatk: 12,
-    defBonus: 18,
+    basePatk: 35,
+    baseMatk: 10,
+    defBonus: 9,
     critBonus: 0.04,
     scale: { phys: 1.12, mag: 0 },
     mainStats: ['vit', 'str', 'res'],
@@ -590,9 +590,9 @@ const NEW_WEAPON_TYPES = {
     range: 1.75,
     atkCd: 0.72,
     dodgeCd: 1.6,
-    basePatk: 50,
-    baseMatk: 14,
-    defBonus: 4,
+    basePatk: 40,
+    baseMatk: 11,
+    defBonus: 2,
     critBonus: 0.10,
     scale: { phys: 1.12, mag: 0 },
     mainStats: ['str', 'agi', 'dex'],
@@ -612,9 +612,9 @@ const NEW_WEAPON_TYPES = {
     range: 2.2,
     atkCd: 0.58,
     dodgeCd: 1.5,
-    basePatk: 48,
-    baseMatk: 16,
-    defBonus: 2,
+    basePatk: 38,
+    baseMatk: 13,
+    defBonus: 1,
     critBonus: 0.14,
     scale: { phys: 1.06, mag: 0 },
     mainStats: ['dex', 'agi', 'str'],
@@ -634,8 +634,8 @@ const NEW_WEAPON_TYPES = {
     range: 1.35,
     atkCd: 0.46,
     dodgeCd: 1.35,
-    basePatk: 45,
-    baseMatk: 14,
+    basePatk: 36,
+    baseMatk: 11,
     defBonus: 0,
     critBonus: 0.18,
     scale: { phys: 0.98, mag: 0 },
@@ -656,9 +656,9 @@ const NEW_WEAPON_TYPES = {
     range: 2.45,
     atkCd: 1.35,
     dodgeCd: 2.1,
-    basePatk: 76,
-    baseMatk: 10,
-    defBonus: 8,
+    basePatk: 61,
+    baseMatk: 8,
+    defBonus: 4,
     critBonus: 0.08,
     scale: { phys: 1.52, mag: 0 },
     mainStats: ['str', 'vit', 'dex'],
@@ -678,9 +678,9 @@ const NEW_WEAPON_TYPES = {
     range: 1.95,
     atkCd: 1.18,
     dodgeCd: 2.0,
-    basePatk: 70,
-    baseMatk: 10,
-    defBonus: 12,
+    basePatk: 56,
+    baseMatk: 8,
+    defBonus: 6,
     critBonus: 0.06,
     scale: { phys: 1.40, mag: 0 },
     mainStats: ['str', 'vit', 'res'],
@@ -701,9 +701,9 @@ const NEW_WEAPON_TYPES = {
     range: 5.2,
     atkCd: 1.02,
     dodgeCd: 1.9,
-    basePatk: 12,
-    baseMatk: 64,
-    defBonus: 2,
+    basePatk: 10,
+    baseMatk: 51,
+    defBonus: 1,
     critBonus: 0.08,
     scale: { phys: 0, mag: 1.24 },
     mainStats: ['wil', 'res', 'dex'],
@@ -723,9 +723,9 @@ const NEW_WEAPON_TYPES = {
     range: 1.8,
     atkCd: 0.52,
     dodgeCd: 1.4,
-    basePatk: 60,
-    baseMatk: 18,
-    defBonus: 4,
+    basePatk: 48,
+    baseMatk: 14,
+    defBonus: 2,
     critBonus: 0.16,
     scale: { phys: 1.18, mag: 0 },
     mainStats: ['str', 'agi', 'dex'],
@@ -791,7 +791,7 @@ export function installWeaponSystem() {
     };
   });
 
-  // 4) Patch Floor drop level ranges (1F: 1~3, 2F: 2~6, 3F: 5~10, 4F: 9~15, 5F: 14~20)
+  // 4) Patch Floor drop level ranges & Boss HP (+45%)
   if (Array.isArray(FLOORS)) {
     FLOORS.forEach((f) => {
       const cfg = FLOOR_DROP_LEVEL_RANGES[f.floor];
@@ -799,6 +799,30 @@ export function installWeaponSystem() {
         f.minLv = cfg.minLv;
         f.maxLv = cfg.maxLv;
       }
+      if (typeof f.maxHp === 'number' && !f._bal213) {
+        f.maxHp = Math.round(f.maxHp * 1.45);
+        f._bal213 = true;
+      }
+    });
+  }
+
+  // 5) Patch Armor/Accessory base HP (-48%) & DEF (-50%)
+  if (SLOT_BASE_STATS && !SLOT_BASE_STATS._bal213) {
+    Object.values(SLOT_BASE_STATS).forEach((s) => {
+      if (!s || typeof s !== 'object') return;
+      if (typeof s.hp === 'number') s.hp = Math.max(10, Math.round(s.hp * 0.52));
+      if (typeof s.def === 'number') s.def = Math.max(1, Math.round(s.def * 0.50));
+    });
+    SLOT_BASE_STATS._bal213 = true;
+  }
+
+  // 6) Patch Dungeon Monster HP (+65%) & Mid-Boss HP (+55%) for longer, more tactical fights
+  if (DUNGEONS) {
+    Object.values(DUNGEONS).forEach((dg) => {
+      if (!dg || dg._bal213) return;
+      if (typeof dg.mobHp === 'number') dg.mobHp = Math.round(dg.mobHp * 1.65);
+      if (typeof dg.midBossHp === 'number') dg.midBossHp = Math.round(dg.midBossHp * 1.55);
+      dg._bal213 = true;
     });
   }
 }

@@ -177,6 +177,8 @@ function rollRarity(floorNum) {
   return rollRarityFromRates(DROP_RATES_BY_TIER[tierKey].rates);
 }
 
+const ITEM_BALANCE_VER = 213;
+
 function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, customRates = null, forcedSetId = null, forcedLevel = null, forcedElement = null, isStarter = false }) {
   const floorData = FLOORS.find((f) => f.floor === floorNum) || FLOORS[0];
   const job = JOB_CLASSES[jobId] || JOB_CLASSES.warrior;
@@ -186,7 +188,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
   const minLv = floorData.minLv || 1;
   const maxLv = floorData.maxLv || 5;
   const itemLevel = forcedLevel !== null ? forcedLevel : (minLv + Math.floor(Math.random() * (maxLv - minLv + 1)));
-  const lvScale = 1 + (itemLevel - 1) * 0.16;
+  const lvScale = 1 + (itemLevel - 1) * 0.13;
 
   const slotPool = ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
   const slot = forcedSlot || slotPool[Math.floor(Math.random() * slotPool.length)];
@@ -226,6 +228,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     return {
       uid: uid('wp'), slot: 'weapon', weaponTypeId: wTypeId, element, rarityId, floor: floorNum, itemLevel, setId,
       isStarter: Boolean(isStarter),
+      _balVer: ITEM_BALANCE_VER,
       iconTier: getWeaponIconTier({ slot: 'weapon', weaponTypeId: wTypeId, itemLevel, isStarter, tradeable: !isStarter }),
       name: tierWeaponName, patk, matk, hp: 0, def, stats, plus: 0, pity: 0,
       locked: false, tradeable: !isStarter
@@ -244,6 +247,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     return {
       uid: uid('gr'), slot, rarityId, floor: floorNum, itemLevel, setId,
       isStarter: Boolean(isStarter),
+      _balVer: ITEM_BALANCE_VER,
       name: `${setObj.name} ${SLOT_ITEM_SUFFIX[slot] || '장비'}`, patk: 0, matk: 0, hp, def, stats, plus: 0, pity: 0,
       locked: false, tradeable: !isStarter
     };
@@ -252,21 +256,22 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
 
 function getEffectiveItemValues(item) {
   if (!item) return { patk: 0, matk: 0, hp: 0, def: 0 };
-  const enhanceMult = 1 + (item.plus || 0) * 0.12;
   if (item.slot === 'weapon') {
-    const wt = WEAPON_TYPES[item.weaponTypeId];
-    const flatAdd = (item.plus || 0) * 6;
+    const wt = WEAPON_TYPES[item.weaponTypeId] || WEAPON_TYPES.sword_shield;
+    const enhanceMult = 1 + (item.plus || 0) * 0.10;
+    const flatAdd = (item.plus || 0) * 4;
     return {
-      patk: Math.round(item.patk * enhanceMult + (wt.dmgType === 'phys' ? flatAdd : 0)),
-      matk: Math.round(item.matk * enhanceMult + (wt.dmgType === 'mag' ? flatAdd : 0)),
+      patk: Math.round((item.patk || 0) * enhanceMult + (wt.dmgType === 'phys' ? flatAdd : 0)),
+      matk: Math.round((item.matk || 0) * enhanceMult + (wt.dmgType === 'mag' ? flatAdd : 0)),
       hp: 0,
       def: Math.round((item.def || 0) * enhanceMult)
     };
   }
+  const enhanceMult = 1 + (item.plus || 0) * 0.09;
   return {
     patk: 0, matk: 0,
-    hp: Math.round((item.hp || 0) * enhanceMult + (item.plus || 0) * 18),
-    def: Math.round((item.def || 0) * enhanceMult + (item.plus || 0) * 2)
+    hp: Math.round((item.hp || 0) * enhanceMult + (item.plus || 0) * 8),
+    def: Math.round((item.def || 0) * enhanceMult + (item.plus || 0) * 1)
   };
 }
 
@@ -351,6 +356,17 @@ function ensureItemLevel(it) {
   if (!it.itemLevel) it.itemLevel = Math.max(1, ((it.floor || 1) - 1) * 5 + 1);
   ensureWeaponElement(it);
   ensureItemTradeAndLock(it, false);
+  if ((it._balVer || 0) < ITEM_BALANCE_VER) {
+    if (it.slot === 'weapon') {
+      it.patk = Math.max(8, Math.round((it.patk || 0) * 0.80));
+      it.matk = Math.max(4, Math.round((it.matk || 0) * 0.80));
+      it.def = Math.round((it.def || 0) * 0.50);
+    } else {
+      it.hp = Math.max(10, Math.round((it.hp || 0) * 0.52));
+      it.def = Math.max(1, Math.round((it.def || 0) * 0.50));
+    }
+    it._balVer = ITEM_BALANCE_VER;
+  }
 }
 
 function loadAccount() {
@@ -393,6 +409,7 @@ function hydrateCharacter(c) {
   Object.values(c.equipped || {}).forEach(ensureItemLevel);
   (c.bag || []).forEach(ensureItemLevel);
   (c.storage || []).forEach(ensureItemLevel);
+  (c.merchantDeals || []).forEach((d) => { if (d && d.item) ensureItemLevel(d.item); });
 }
 
         parsed.characters.forEach(hydrateCharacter);
@@ -467,7 +484,7 @@ function getPlayerStats() {
     Object.entries(obj).forEach(([k, v]) => { if (totalStats[k] !== undefined) totalStats[k] += v; });
   };
 
-  let rawPatk = 20, rawMatk = 10, gearHp = 0, gearDef = 0;
+  let rawPatk = 16, rawMatk = 8, gearHp = 0, gearDef = 0;
 
   Object.values(save.equipped).forEach((item) => {
     if (!item) return;
@@ -512,12 +529,12 @@ function getPlayerStats() {
   setHpFlat += guildB.hpFlat || 0;
   setDefFlat += guildB.defFlat || 0;
 
-  const patk = Math.round(rawPatk * (1 + totalStats.str * 0.01 + setPatkPct));
-  const matk = Math.round(rawMatk * (1 + totalStats.wil * 0.01 + setMatkPct));
-  const maxHp = Math.round(450 + gearHp + totalStats.str * 1 + totalStats.vit * 2 + setHpFlat);
+  const patk = Math.round(rawPatk * (1 + totalStats.str * 0.0085 + setPatkPct));
+  const matk = Math.round(rawMatk * (1 + totalStats.wil * 0.0085 + setMatkPct));
+  const maxHp = Math.round(220 + gearHp + totalStats.str * 0.5 + totalStats.vit * 1.5 + setHpFlat * 0.55);
   const maxMp = Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 2 + totalStats.res * 2 + (petB.mpFlat || 0));
   const mpRegen = 5.5 + totalStats.res * 0.15 + totalStats.wil * 0.08;
-  const def = Math.round(gearDef + setDefFlat);
+  const def = Math.round(gearDef + setDefFlat * 0.55);
 
   const moveSpeedPct = Math.min(0.45, totalStats.agi * 0.005 + setMspdPct);
   const moveSpeed = 3.75 * (1 + moveSpeedPct);
@@ -1913,7 +1930,7 @@ function spawnAiSquad(stats) {
       x: p.x, z: p.z,
       hp: Math.round(stats.maxHp * (p.weaponTypeId === 'sword_shield' ? 1.25 : 0.9)),
       maxHp: Math.round(stats.maxHp * (p.weaponTypeId === 'sword_shield' ? 1.25 : 0.9)),
-      shield: 0, atk: Math.round(refAtk * 0.65),
+      shield: 0, atk: Math.round(refAtk * 0.45),
       downed: false, atkTimer: Math.random(), supportTimer: 4.5, mesh
     });
   });
@@ -3197,7 +3214,7 @@ function damagePlayer(rawDmg, attackerElem = 'none') {
   if (state.player.downed || state.player.invulnTimer > 0) return;
   const stats = getPlayerStats();
   const inc = calcIncomingElementMult(attackerElem, stats.weaponElement, stats.petElement);
-  let actual = Math.max(12, Math.round((rawDmg * inc.mult) - stats.def * 0.65));
+  let actual = Math.max(12, Math.round((rawDmg * inc.mult) - stats.def * 0.55));
   state.shakeTimer = 0.14;
   if (state.player.shield > 0) {
     const absorbed = Math.min(state.player.shield, actual);
@@ -4505,8 +4522,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v213Note = {
+    version: 'v2.1.3 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[캐릭터·장비 체력 & 방어력 전반 하향] 기본 체력(450 → 220), 방어구·장신구 HP(-48%)·방어력(-50%), 세트·펫·길드 체력/방어 보너스(-45%), 강화당 체력/방어 증가량을 전체적으로 하향하고 기존 보유 장비에도 1회 자동 반영',
+      '[공격력 소폭 하향 & 몬스터 체력 상향(전투 호흡 개선)] 전 무기 기본 공격력 -20% · AI 동료 공격력 하향(65% → 45%)과 함께 던전 일반 몬스터 HP +65% · 중간보스 HP +55% · 층 보스 HP +45%를 적용해 전투가 너무 빨리 끝나지 않고 공방의 손맛이 살아나도록 밸런스 조정'
+    ]
+  };
   const v212Note = {
-    version: 'v2.1.2 (현재 버전)',
+    version: 'v2.1.2',
     date: '2026-12-03',
     items: [
       '[장비 이미지 10레벨 구간 재정렬] 모든 무기·방어구·장신구의 3단계 이미지를 1번째(Lv.1~10) · 2번째(Lv.11~20) · 3번째(Lv.21~30+) 구간으로 통일',
@@ -4898,7 +4923,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
