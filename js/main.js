@@ -1208,6 +1208,8 @@ const state = {
   dungeonCol: 0,
   mobs: [],
   patchTab: 'notes',
+  saoMenuTab: 'profile',
+  pendingAiEntry: null,
   roomCode: Math.random().toString(36).substring(2, 6).toUpperCase(),
   player: {
     x: 0, z: 4, rotY: Math.PI,
@@ -2877,7 +2879,22 @@ function startDungeonCombat(dungeonId, opts = {}) {
       showToast(`🔒 파티장(${pr.hostName})만 던전에 입장할 수 있습니다. (파티 탈퇴 후 가능)`);
       return;
     }
-    if (pr.isHost) {
+    if (pr.isHost && pr.isMulti) {
+      launchPartyFromTowerGate({ floor: dg.floor, contentType: 'dungeon', dungeonId: dg.id });
+      return;
+    }
+    if (!opts.aiDecided) {
+      openSoloAiConfirmModal({
+        kind: 'dungeon',
+        dungeonId: dg.id,
+        floor: dg.floor,
+        title: `${dg.id} 던전 · ${dg.name}`,
+        subtitle: `혼자 던전에 입장합니다. AI 동료와 함께 출격할까요?`,
+        usePartyHostLaunch: Boolean(pr.isHost && !pr.isMulti)
+      });
+      return;
+    }
+    if (pr.isHost && !pr.isMulti) {
       launchPartyFromTowerGate({ floor: dg.floor, contentType: 'dungeon', dungeonId: dg.id });
       return;
     }
@@ -2994,7 +3011,22 @@ function startFloorCombat(floorNum, opts = {}) {
       showToast(`🔒 파티장(${pr.hostName})만 보스 레이드에 입장할 수 있습니다. (파티 탈퇴 후 가능)`);
       return;
     }
-    if (pr.isHost) {
+    if (pr.isHost && pr.isMulti) {
+      launchPartyFromTowerGate({ floor: floorNum, contentType: 'boss', dungeonId: floorData.dungeonId || `${floorNum}-1` });
+      return;
+    }
+    if (!opts.aiDecided) {
+      openSoloAiConfirmModal({
+        kind: 'boss',
+        floor: floorNum,
+        dungeonId: floorData.dungeonId || `${floorNum}-1`,
+        title: `${floorNum}F BOSS · ${floorData.name}`,
+        subtitle: `혼자 보스 레이드에 도전합니다. AI 동료와 함께 출격할까요?`,
+        usePartyHostLaunch: Boolean(pr.isHost && !pr.isMulti)
+      });
+      return;
+    }
+    if (pr.isHost && !pr.isMulti) {
       launchPartyFromTowerGate({ floor: floorNum, contentType: 'boss', dungeonId: floorData.dungeonId || `${floorNum}-1` });
       return;
     }
@@ -5264,7 +5296,7 @@ document.getElementById('btn-open-menu').addEventListener('click', () => {
   }
 });
 
-document.getElementById('btn-goto-char-select').addEventListener('click', () => openCharacterScreen(false));
+document.getElementById('btn-goto-char-select')?.addEventListener('click', () => openCharacterScreen(false));
 
 // --- PATCH NOTES & FULL DROP RATE TABLE ---
 document.querySelectorAll('.patch-tab-btn').forEach((btn) => {
@@ -5278,8 +5310,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2112Note = {
+    version: 'v2.1.12 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[SAO 시스템 메뉴 전면 리뉴얼] 기존 파티·메뉴 팝업을 소아온 특유의 좌측 원형 아이콘 레일(👤 프로필 · 🏆 랭킹 · ⚙️ 설정 · 🚪 로그아웃)과 반투명 홀로그램 패널 구조로 개편',
+      '[불필요한 구형 메뉴 옵션 정리] 구형 파티 방 코드 입력/생성 UI 및 3D 리얼 모델 토글을 제거하고 3D 모델이 항상 켜진 상태로 고정되도록 변경',
+      '[솔로 입장 시 AI 동료 동행 확인창 신설] 메뉴의 AI 동행 체크박스를 없애고, 혼자 던전이나 층 보스에 입장할 때마다 [🤖 AI 동료와 함께 입장 / ⚔️ 혼자서 도전(솔로)]을 바로 선택할 수 있는 SAO 확인창 추가 (2인 이상 멀티 파티 출격 시 자동 생략)'
+    ]
+  };
   const v21111Note = {
-    version: 'v2.1.11.1 (현재 버전)',
+    version: 'v2.1.11.1',
     date: '2026-12-03',
     items: [
       '[SAO 폴리곤 사망 연출 템포 조정] 일반 몬스터(0.55초)·중간보스(0.78초)·층 보스(1.15초)가 처치 직후 잠시 정지해 청백색 빛과 진동이 고조되다가 깨지도록 파쇄 타이밍을 늦추고, 클리어 보상창 및 다음 웨이브 대기 시간도 이에 맞춰 자연스럽게 연장'
@@ -5783,7 +5824,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -5952,46 +5993,190 @@ document.getElementById('btn-unlock-demo').addEventListener('click', () => {
   showToast('🔓 1~5층 모든 던전(1-1~5-1)과 층 보스가 체험 해금되었습니다!');
 });
 
-function renderPartyModal() {
-  document.getElementById('room-code-display').textContent = state.roomCode;
-  document.getElementById('chk-ai-squad').checked = save.aiSquad;
-  const glbChk = document.getElementById('chk-use-glb'); if (glbChk) glbChk.checked = isGlbEnabled();
-  const legacyModelBox = document.getElementById('hero-model-desc')?.closest('.gfx-preset-box');
-  if (legacyModelBox) legacyModelBox.style.display = 'none';
-  document.querySelectorAll('[data-gfx]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.gfx === perfConfig.presetId);
-  });
-  const gfxDescEl = document.getElementById('gfx-preset-desc');
-  if (gfxDescEl && GFX_PRESETS[perfConfig.presetId]) gfxDescEl.textContent = GFX_PRESETS[perfConfig.presetId].label;
-  const peers = Object.values(state.remotePeers);
-  const job = WEAPON_TYPES[save.equipped?.weapon?.weaponTypeId || 'sword_shield'] || JOB_CLASSES.adventurer;
-  const cs = getCloudStatus();
-  document.getElementById('party-roster').innerHTML = `
-    <div class="roster-row"><span>👑 ${save.name} (Lv.${save.level || 1} 나)</span><span>${job.name} · ${save.equipped.weapon?.name || ''}</span></div>
-    ${peers.map((p) => `<div class="roster-row"><span>🌐 ${p.name}</span><span>${WEAPON_TYPES[p.weaponTypeId]?.shortName || '무기'}</span></div>`).join('')}
-    ${save.aiSquad ? '<div class="roster-row"><span>🤖 AI 스쿼드 (검&방패 · 쌍단검 · 마법서)</span><span>자동 편성</span></div>' : ''}
-    <div class="cloud-lb-box">
-      <div class="cloud-lb-head">
-        <span>☁️ 서버 연동 (${cs.status === 'online' ? '접속됨' : '로컬 저장'})</span>
-        <button class="mini-pill-btn" id="btn-cloud-save-now">💾 즉시 클라우드 저장</button>
-      </div>
-      <div class="cloud-lb-list" id="cloud-lb-list">
-        <div style="color:#94a3b8;font-size:10.5px;text-align:center;padding:6px">전투력 랭킹 불러오는 중...</div>
-      </div>
-    </div>
-    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
-      <button class="mini-pill-btn" id="btn-test-ruby-500" style="flex:1;min-width:130px;padding:7px 8px;background:rgba(225,29,72,0.24);border-color:#fb7185;color:#ffe4e6;font-weight:900">
-        🎁 테스트 루비 +500 (♦️ ${(save.ruby || 0).toLocaleString()})
-      </button>
-      <button class="mini-pill-btn" id="btn-test-weapons-5" style="flex:1;min-width:130px;padding:7px 8px;background:rgba(14,165,233,0.24);border-color:#38bdf8;color:#e0f2fe;font-weight:900">
-        ⚔️ 무기 7종 체험 지급
-      </button>
-    </div>
-  `;
+const SAO_MENU_META = {
+  profile:  { kr: '플레이어 프로필', en: 'SYSTEM MENU // PROFILE' },
+  ranking:  { kr: '서버 연동 & 전투력 랭킹', en: 'SYSTEM MENU // RANKING' },
+  settings: { kr: '그래픽 · 환경 설정', en: 'SYSTEM MENU // OPTIONS' },
+  system:   { kr: '시스템 · 캐릭터 변경', en: 'SYSTEM MENU // LOGOUT' }
+};
 
-  const saveNowBtn = document.getElementById('btn-cloud-save-now');
-  if (saveNowBtn) {
-    saveNowBtn.addEventListener('click', async () => {
+function openSoloAiConfirmModal(cfg) {
+  state.pendingAiEntry = cfg;
+  const modal = document.getElementById('modal-ai-confirm');
+  if (!modal) {
+    save.aiSquad = true;
+    persistSave();
+    if (cfg.kind === 'boss') startFloorCombat(cfg.floor, { aiDecided: true });
+    else startDungeonCombat(cfg.dungeonId, { aiDecided: true });
+    return;
+  }
+  const titleEl = document.getElementById('sao-ai-stage-title');
+  const subEl = document.getElementById('sao-ai-stage-sub');
+  if (titleEl) titleEl.textContent = cfg.title || '던전 입장';
+  if (subEl) subEl.textContent = cfg.subtitle || '혼자 입장합니다. AI 동료와 함께 출격할까요?';
+  modal.classList.remove('hidden');
+}
+
+function closeSoloAiConfirmModal() {
+  state.pendingAiEntry = null;
+  document.getElementById('modal-ai-confirm')?.classList.add('hidden');
+}
+
+function resolveSoloAiConfirm(withAi) {
+  const cfg = state.pendingAiEntry;
+  closeSoloAiConfirmModal();
+  if (!cfg || !save) return;
+  save.aiSquad = Boolean(withAi);
+  persistSave();
+  showToast(withAi ? '🤖 AI 협동 파티원과 함께 출격합니다!' : '⚔️ 단독(솔로) 모드로 출격합니다!');
+  if (cfg.kind === 'boss') {
+    startFloorCombat(cfg.floor, { aiDecided: true });
+  } else {
+    startDungeonCombat(cfg.dungeonId, { aiDecided: true });
+  }
+}
+
+document.getElementById('btn-ai-confirm-yes')?.addEventListener('click', () => resolveSoloAiConfirm(true));
+document.getElementById('btn-ai-confirm-no')?.addEventListener('click', () => resolveSoloAiConfirm(false));
+document.getElementById('btn-ai-confirm-cancel')?.addEventListener('click', closeSoloAiConfirmModal);
+document.getElementById('modal-ai-confirm')?.addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'modal-ai-confirm') closeSoloAiConfirmModal();
+});
+
+document.getElementById('modal-party')?.addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'modal-party') closeAllModals();
+});
+
+document.querySelectorAll('.sao-orb-btn[data-saotab]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextTab = btn.dataset.saotab || 'profile';
+    if (state.saoMenuTab === nextTab) return;
+    state.saoMenuTab = nextTab;
+    renderPartyModal();
+  });
+});
+
+function renderPartyModal() {
+  if (!save) return;
+  const tab = SAO_MENU_META[state.saoMenuTab] ? state.saoMenuTab : 'profile';
+  state.saoMenuTab = tab;
+
+  document.querySelectorAll('.sao-orb-btn[data-saotab]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.saotab === tab);
+  });
+
+  const enEl = document.querySelector('#modal-party .sao-menu-en');
+  const krEl = document.getElementById('sao-menu-sub');
+  if (enEl) enEl.textContent = SAO_MENU_META[tab].en;
+  if (krEl) krEl.textContent = SAO_MENU_META[tab].kr;
+
+  const bodyEl = document.getElementById('sao-menu-body');
+  if (!bodyEl) return;
+
+  const stats = getPlayerStats();
+  const wt = stats.wepType || WEAPON_TYPES.sword_shield;
+  const eqWep = save.equipped?.weapon;
+  const cs = getCloudStatus();
+  const pr = getPartyRoleInfo(save);
+  const peers = Object.values(state.remotePeers);
+
+  if (tab === 'profile') {
+    const genderLabel = save.gender === 'female' ? '♀ 여성' : '♂ 남성';
+    const guildText = save.guildName ? `🏰 ${save.guildName} (Lv.${save.guildLevel || 1})` : '미가입';
+    const partyText = pr.inParty
+      ? `${pr.isHost ? '👑 파티장' : '👥 파티원'} · ${pr.party.title} (${pr.memberCount}/${pr.maxMembers}명)`
+      : '솔로 (입장 시 AI 동행 선택)';
+    const onlinePeersHtml = peers.length > 0
+      ? `<div class="sao-section-box">
+          <div class="sao-sec-head"><span>🌐 접속 중인 파티원</span><small>${peers.length}명</small></div>
+          ${peers.map((p) => `<div class="sao-kv-row"><span>${p.name}</span><strong>${WEAPON_TYPES[p.weaponTypeId]?.shortName || '무기'}</strong></div>`).join('')}
+        </div>`
+      : '';
+
+    bodyEl.innerHTML = `
+      <div class="sao-profile-banner">
+        <div class="sao-avatar-crest">${wt.icon || '⚔️'}</div>
+        <div class="sao-profile-meta">
+          <div class="sao-profile-name-row">
+            <strong>${save.name}</strong>
+            <span class="sao-lv-pill">Lv.${save.level || 1}</span>
+            <span class="sao-gender-pill ${save.gender === 'female' ? 'female' : 'male'}">${genderLabel}</span>
+          </div>
+          <div class="sao-profile-sub">${wt.name} · ${eqWep ? eqWep.name : '기본 무기'}${eqWep?.plus ? ` +${eqWep.plus}` : ''}</div>
+          <div class="sao-cp-bar">
+            <span>전투력 CP</span>
+            <strong>⚔️ ${(stats.combatPower || 0).toLocaleString()}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="sao-section-box">
+        <div class="sao-kv-row"><span>최고 도달 층</span><strong>${save.unlockedFloor || 1}F 아인크라드</strong></div>
+        <div class="sao-kv-row"><span>소속 길드</span><strong>${guildText}</strong></div>
+        <div class="sao-kv-row"><span>현재 파티</span><strong>${partyText}</strong></div>
+        <div class="sao-kv-row">
+          <span>클라우드 동기화</span>
+          <strong class="${cs.status === 'online' ? 'sao-txt-ok' : 'sao-txt-warn'}">
+            ${cs.status === 'online' ? '☁️ 온라인 연결됨' : '💾 로컬 저장 모드'}
+          </strong>
+        </div>
+      </div>
+
+      ${onlinePeersHtml}
+
+      <div class="sao-quick-list">
+        <button type="button" class="sao-list-btn" id="btn-sao-open-partyboard">
+          <span class="sao-list-ico">👥</span>
+          <span class="sao-list-txt"><strong>멀티 파티 모집 게시판</strong><small>다른 유저와 던전·보스 협동 공략</small></span>
+          <span class="sao-list-arr">›</span>
+        </button>
+        <button type="button" class="sao-list-btn" id="btn-sao-open-patch">
+          <span class="sao-list-ico">📜</span>
+          <span class="sao-list-txt"><strong>패치노트 &amp; 드랍 확률표</strong><small>최신 업데이트 내역 및 속성 상성표</small></span>
+          <span class="sao-list-arr">›</span>
+        </button>
+        <button type="button" class="sao-list-btn" id="btn-sao-save-quick">
+          <span class="sao-list-ico">☁️</span>
+          <span class="sao-list-txt"><strong>즉시 클라우드 저장</strong><small>현재 캐릭터 데이터 및 랭킹 동기화</small></span>
+          <span class="sao-list-arr">›</span>
+        </button>
+      </div>
+    `;
+
+    document.getElementById('btn-sao-open-partyboard')?.addEventListener('click', () => {
+      closeAllModals();
+      openPartyBoardModal();
+    });
+    document.getElementById('btn-sao-open-patch')?.addEventListener('click', () => {
+      closeAllModals();
+      renderPatchModal();
+      document.getElementById('modal-patch')?.classList.remove('hidden');
+    });
+    document.getElementById('btn-sao-save-quick')?.addEventListener('click', async () => {
+      try {
+        await saveCloudAccountNow(account);
+        updateHud();
+        showToast('☁️ 클라우드 저장 및 랭킹 등록 완료!');
+      } catch {
+        showToast('⚠️ 서버 저장 실패 (네트워크 확인)');
+      }
+    });
+    return;
+  }
+
+  if (tab === 'ranking') {
+    bodyEl.innerHTML = `
+      <div class="sao-section-box">
+        <div class="sao-sec-head">
+          <span>☁️ 서버 연동 (${cs.status === 'online' ? '접속됨' : '로컬 저장'})</span>
+          <button type="button" class="sao-mini-btn" id="btn-cloud-save-now">💾 즉시 저장</button>
+        </div>
+        <div class="cloud-lb-list sao-lb-list" id="cloud-lb-list">
+          <div style="color:#94a3b8;font-size:11px;text-align:center;padding:12px">전투력 랭킹 불러오는 중...</div>
+        </div>
+      </div>
+    `;
+    document.getElementById('btn-cloud-save-now')?.addEventListener('click', async () => {
       try {
         await saveCloudAccountNow(account);
         updateHud();
@@ -6001,10 +6186,71 @@ function renderPartyModal() {
         showToast('⚠️ 서버 저장 실패 (네트워크 확인)');
       }
     });
+    refreshLeaderboardUi();
+    return;
   }
-  const testRubyBtn = document.getElementById('btn-test-ruby-500');
-  if (testRubyBtn) {
-    testRubyBtn.addEventListener('click', () => {
+
+  if (tab === 'settings') {
+    const curDesc = GFX_PRESETS[perfConfig.presetId]?.label || '보통 (45fps)';
+    bodyEl.innerHTML = `
+      <div class="sao-section-box">
+        <div class="sao-sec-head">
+          <span>🔋 그래픽 · 발열 최적화</span>
+          <small id="gfx-preset-desc">${curDesc}</small>
+        </div>
+        <div class="sao-gfx-grid">
+          <button type="button" class="sao-gfx-btn ${perfConfig.presetId === 'low' ? 'active' : ''}" data-gfx="low">
+            <strong>🔋 절전</strong>
+            <small>30fps · 발열최소</small>
+          </button>
+          <button type="button" class="sao-gfx-btn ${perfConfig.presetId === 'med' ? 'active' : ''}" data-gfx="med">
+            <strong>⚖️ 보통</strong>
+            <small>45fps · 추천</small>
+          </button>
+          <button type="button" class="sao-gfx-btn ${perfConfig.presetId === 'high' ? 'active' : ''}" data-gfx="high">
+            <strong>✨ 최고</strong>
+            <small>60fps · 그림자ON</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="sao-section-box">
+        <div class="sao-sec-head">
+          <span>✨ 3D 리얼 모델 · AI 동행 안내</span>
+          <small>상시 적용</small>
+        </div>
+        <div class="sao-info-note">
+          • 캐릭터·몬스터 <strong>3D 리얼 모델</strong>이 상시 활성화되어 있습니다.<br/>
+          • 혼자 던전이나 층 보스에 입장할 때마다 <strong>AI 동료 동행 여부</strong>를 바로 선택할 수 있습니다.
+        </div>
+      </div>
+
+      <div class="sao-section-box">
+        <div class="sao-sec-head">
+          <span>🧪 테스트 지원 도구</span>
+          <small>보유 ♦️ ${(save.ruby || 0).toLocaleString()}</small>
+        </div>
+        <div class="sao-test-row">
+          <button type="button" class="sao-test-btn ruby" id="btn-test-ruby-500">
+            🎁 테스트 루비 +500
+          </button>
+          <button type="button" class="sao-test-btn wep" id="btn-test-weapons-5">
+            ⚔️ 무기 7종 체험 지급
+          </button>
+        </div>
+      </div>
+    `;
+
+    bodyEl.querySelectorAll('[data-gfx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyGraphicsPreset(btn.dataset.gfx, true);
+        bodyEl.querySelectorAll('[data-gfx]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.gfx === perfConfig.presetId);
+        });
+      });
+    });
+
+    document.getElementById('btn-test-ruby-500')?.addEventListener('click', () => {
       if (!save) return;
       save.ruby = (save.ruby || 0) + 500;
       persistSave();
@@ -6012,10 +6258,8 @@ function renderPartyModal() {
       renderPartyModal();
       showToast(`🎁 테스트 루비 +500 지급 완료! (보유: ♦️ ${save.ruby.toLocaleString()})`);
     });
-  }
-  const testWepBtn = document.getElementById('btn-test-weapons-5');
-  if (testWepBtn) {
-    testWepBtn.addEventListener('click', () => {
+
+    document.getElementById('btn-test-weapons-5')?.addEventListener('click', () => {
       if (!save) return;
       const fl = Math.max(1, Math.min(5, save.unlockedFloor || 1));
       REGULAR_WEAPON_IDS.forEach((wid) => {
@@ -6026,8 +6270,38 @@ function renderPartyModal() {
       updateHud();
       showToast('⚔️ 무기 7종(검방·한손검·레이피어·단검·대검·둔기·지팡이)을 가방에 지급했습니다!');
     });
+    return;
   }
-  refreshLeaderboardUi();
+
+  // tab === 'system' (Logout / Character Select)
+  bodyEl.innerHTML = `
+    <div class="sao-logout-hero">
+      <div class="sao-logout-ring">⏻</div>
+      <h4>AINCRAD SYSTEM LOGOUT</h4>
+      <p>이동 전 현재 캐릭터 진행 상태와 장비가 자동으로 안전하게 저장됩니다.</p>
+    </div>
+    <div class="sao-quick-list">
+      <button type="button" class="sao-list-btn accent-orange" id="btn-goto-char-select">
+        <span class="sao-list-ico">👤</span>
+        <span class="sao-list-txt"><strong>캐릭터 선택 / 새 모험가 생성</strong><small>로비 캐릭터 슬롯 화면으로 이동</small></span>
+        <span class="sao-list-arr">›</span>
+      </button>
+      <button type="button" class="sao-list-btn" id="btn-sao-open-exit">
+        <span class="sao-list-ico">🚪</span>
+        <span class="sao-list-txt"><strong>게임 종료</strong><small>클라우드 저장 후 안전하게 종료</small></span>
+        <span class="sao-list-arr">›</span>
+      </button>
+    </div>
+  `;
+
+  document.getElementById('btn-goto-char-select')?.addEventListener('click', () => {
+    persistAccount();
+    openCharacterScreen(false);
+  });
+  document.getElementById('btn-sao-open-exit')?.addEventListener('click', () => {
+    closeAllModals();
+    document.getElementById('modal-exit-confirm')?.classList.remove('hidden');
+  });
 }
 
 async function refreshLeaderboardUi() {
@@ -6036,7 +6310,7 @@ async function refreshLeaderboardUi() {
   try {
     const rows = await fetchCpLeaderboard(15);
     if (!rows || rows.length === 0) {
-      listEl.innerHTML = '<div style="color:#94a3b8;font-size:10.5px;text-align:center;padding:6px">아직 등록된 랭킹 데이터가 없습니다.</div>';
+      listEl.innerHTML = '<div style="color:#94a3b8;font-size:11px;text-align:center;padding:10px">아직 등록된 랭킹 데이터가 없습니다.</div>';
       return;
     }
     listEl.innerHTML = rows.map((r, idx) => {
@@ -6050,35 +6324,8 @@ async function refreshLeaderboardUi() {
         </div>`;
     }).join('');
   } catch {
-    listEl.innerHTML = '<div style="color:#94a3b8;font-size:10.5px;text-align:center;padding:6px">랭킹을 불러올 수 없습니다.</div>';
+    listEl.innerHTML = '<div style="color:#94a3b8;font-size:11px;text-align:center;padding:10px">랭킹을 불러올 수 없습니다.</div>';
   }
-}
-
-document.getElementById('btn-new-room').addEventListener('click', () => {
-  state.roomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
-  renderPartyModal(); showToast(`🔑 새 파티 방 코드: ${state.roomCode}`);
-});
-document.getElementById('btn-join-room').addEventListener('click', () => {
-  const code = document.getElementById('input-room-code').value.trim().toUpperCase();
-  if (code.length === 4) { state.roomCode = code; renderPartyModal(); showToast(`🌐 방 [${code}] 접속!`); }
-});
-document.getElementById('chk-ai-squad').addEventListener('change', (e) => {
-  save.aiSquad = e.target.checked; persistSave(); renderPartyModal();
-});
-document.querySelectorAll('[data-gfx]').forEach((btn) => {
-  btn.addEventListener('click', () => applyGraphicsPreset(btn.dataset.gfx, true));
-});
-
-const chkUseGlb = document.getElementById('chk-use-glb');
-if (chkUseGlb) {
-  chkUseGlb.checked = isGlbEnabled();
-  chkUseGlb.addEventListener('change', (e) => {
-    setGlbEnabled(e.target.checked);
-    if (save) { rebuildPlayerMesh(); invAvatarState.key = ''; }
-    showToast(e.target.checked
-      ? '⚔️ 키리토 3D 모델이 활성화되었습니다!'
-      : '📦 기본 도형 모델로 전환했습니다.');
-  });
 }
 
 preloadGlbAssets({
@@ -6513,6 +6760,13 @@ applyGraphicsPreset(perfConfig.presetId, false);
     // 1) If Exit Confirm modal is already open, close it
     if (!exitModal.classList.contains('hidden')) {
       exitModal.classList.add('hidden');
+      return;
+    }
+
+    // 1.2) Close Solo AI Confirm Popup first (keeps Tower Modal open behind it)
+    const aiConfirmModal = document.getElementById('modal-ai-confirm');
+    if (aiConfirmModal && !aiConfirmModal.classList.contains('hidden')) {
+      closeSoloAiConfirmModal();
       return;
     }
 

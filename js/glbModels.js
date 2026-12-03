@@ -58,17 +58,12 @@ function getSharedBlobMat() {
 }
 
 export function isGlbEnabled() {
-  try {
-    const val = localStorage.getItem(TOGGLE_KEY);
-    return val === null ? true : val === '1';
-  } catch {
-    return true;
-  }
+  return true;
 }
 
-export function setGlbEnabled(flag) {
+export function setGlbEnabled(_flag) {
   try {
-    localStorage.setItem(TOGGLE_KEY, flag ? '1' : '0');
+    localStorage.setItem(TOGGLE_KEY, '1');
   } catch {}
 }
 
