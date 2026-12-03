@@ -1296,32 +1296,107 @@ function clearAllRemotePeers() {
 
 const _mobProjVec = new THREE.Vector3();
 
+const _bossSideProjVec = new THREE.Vector3();
+
 function removeMobHpBar(mob) {
-  if (mob && mob.hpBarEl) {
-    mob.hpBarEl.remove();
-    mob.hpBarEl = null;
-  }
+  if (!mob) return;
+  if (mob.hpBarEl) { mob.hpBarEl.remove(); mob.hpBarEl = null; }
+  if (mob.saoSideEl) { mob.saoSideEl.remove(); mob.saoSideEl = null; }
+}
+
+function removeBossWorldHud(bossObj) {
+  if (!bossObj) return;
+  if (bossObj.overheadEl) { bossObj.overheadEl.remove(); bossObj.overheadEl = null; }
+  if (bossObj.saoSideEl) { bossObj.saoSideEl.remove(); bossObj.saoSideEl = null; }
 }
 
 function clearAllMobHpBars() {
   state.mobs.forEach(removeMobHpBar);
+  removeBossWorldHud(state.boss);
   const layer = document.getElementById('floating-layer');
   if (layer) {
-    layer.querySelectorAll('.mob-hp-bar').forEach((el) => el.remove());
+    layer.querySelectorAll('.mob-hp-bar, .sao-boss-overhead, .sao-boss-sidebars').forEach((el) => el.remove());
+  }
+}
+
+function createSaoBossWorldWidgets(name, barCount, isMidBoss) {
+  const layer = document.getElementById('floating-layer');
+  if (!layer) return null;
+
+  const overheadEl = document.createElement('div');
+  overheadEl.className = 'sao-boss-overhead';
+  overheadEl.style.display = 'none';
+  overheadEl.innerHTML = `
+    <div class="sao-boss-cursor"></div>
+    <div class="sao-boss-world-name">${name}</div>
+  `;
+  layer.appendChild(overheadEl);
+
+  const sideEl = document.createElement('div');
+  sideEl.className = `sao-boss-sidebars${isMidBoss ? ' midboss' : ''}`;
+  sideEl.style.display = 'none';
+  let barsHtml = '';
+  for (let b = 0; b < barCount; b++) {
+    barsHtml += `<div class="sao-side-bar-track b-idx-${b}"><div class="sao-side-bar-fill"></div></div>`;
+  }
+  sideEl.innerHTML = barsHtml;
+  layer.appendChild(sideEl);
+
+  return {
+    overheadEl,
+    sideEl,
+    tracks: Array.from(sideEl.querySelectorAll('.sao-side-bar-track')),
+    fills: Array.from(sideEl.querySelectorAll('.sao-side-bar-fill'))
+  };
+}
+
+function syncSaoSideBars(widgets, hp, maxHp, barCount) {
+  if (!widgets) return;
+  const safeMax = Math.max(1, maxHp);
+  const safeHp = Math.max(0, hp);
+  const ratio = safeHp / safeMax;
+  const barSize = safeMax / barCount;
+
+  // Color shifts as overall boss HP drops (Classic SAO green -> yellow -> orange -> red)
+  let toneCls = '';
+  if (ratio <= 0.25) toneCls = 'tone-red';
+  else if (ratio <= 0.50) toneCls = 'tone-orange';
+  else if (ratio <= 0.72) toneCls = 'tone-yellow';
+
+  // Top bar (index 0) drains first, bottom bar (index barCount-1) drains last
+  for (let i = 0; i < barCount; i++) {
+    const barFloorHp = (barCount - 1 - i) * barSize;
+    const inBarRatio = Math.max(0, Math.min(1, (safeHp - barFloorHp) / barSize));
+    const pct = Math.round(inBarRatio * 100);
+    const track = widgets.tracks[i];
+    const fill = widgets.fills[i];
+    if (track) track.classList.toggle('depleted', pct <= 0);
+    if (fill) {
+      fill.style.width = `${pct}%`;
+      fill.className = `sao-side-bar-fill ${toneCls}`.trim();
+    }
   }
 }
 
 function ensureMobHpBar(mob) {
+  if (mob.isMidBoss) {
+    if (mob.hpBarEl && mob.saoSideEl) return mob.hpBarEl;
+    const widgets = createSaoBossWorldWidgets(mob.name || '중간보스', 2, true);
+    if (!widgets) return null;
+    mob.hpBarEl = widgets.overheadEl;
+    mob.saoSideEl = widgets.sideEl;
+    mob.saoWidgets = widgets;
+    mob.hpVisible = false;
+    mob.lastHpVal = -1;
+    return mob.hpBarEl;
+  }
   if (mob.hpBarEl) return mob.hpBarEl;
   const layer = document.getElementById('floating-layer');
   if (!layer) return null;
   const el = document.createElement('div');
-  el.className = `mob-hp-bar${mob.isMidBoss ? ' midboss' : ''}`;
+  el.className = 'mob-hp-bar';
   el.style.display = 'none';
-  el.innerHTML = `
-    ${mob.isMidBoss ? `<span class="mob-hp-tag">👑 ${mob.name}</span>` : ''}
-    <div class="mob-hp-track"><div class="mob-hp-fill" style="width:100%"></div></div>
-  `;
+  el.innerHTML = `<div class="mob-hp-track"><div class="mob-hp-fill" style="width:100%"></div></div>`;
   layer.appendChild(el);
   mob.hpBarEl = el;
   mob.hpFillEl = el.querySelector('.mob-hp-fill');
@@ -1330,11 +1405,73 @@ function ensureMobHpBar(mob) {
   return el;
 }
 
+function updateBossWorldHud(bossObj, w, h, modalOpen) {
+  if (!bossObj || bossObj.hp <= 0) {
+    removeBossWorldHud(bossObj);
+    return;
+  }
+  if (!bossObj.overheadEl || !bossObj.saoSideEl) {
+    const widgets = createSaoBossWorldWidgets(bossObj.data?.name || 'BOSS', 4, false);
+    if (!widgets) return;
+    bossObj.overheadEl = widgets.overheadEl;
+    bossObj.saoSideEl = widgets.sideEl;
+    bossObj.saoWidgets = widgets;
+    bossObj.hudVisible = false;
+    bossObj.lastHpVal = -1;
+  }
+
+  if (modalOpen) {
+    if (bossObj.hudVisible) {
+      bossObj.overheadEl.style.display = 'none';
+      bossObj.saoSideEl.style.display = 'none';
+      bossObj.hudVisible = false;
+    }
+    return;
+  }
+
+  _mobProjVec.set(bossObj.x, 3.1, bossObj.z).project(camera);
+  _bossSideProjVec.set(bossObj.x, 1.55, bossObj.z).project(camera);
+
+  if (_mobProjVec.z > -1 && _mobProjVec.z < 1) {
+    const hx = ((_mobProjVec.x * 0.5 + 0.5) * w) | 0;
+    const hy = ((-_mobProjVec.y * 0.5 + 0.5) * h) | 0;
+    const sxRaw = ((_bossSideProjVec.x * 0.5 + 0.5) * w) | 0;
+    const sy = ((-_bossSideProjVec.y * 0.5 + 0.5) * h) | 0;
+    // Place stacked SAO bars cleanly beside the right flank of the boss, clamped inside mobile viewport
+    const sx = Math.min(w - 86, sxRaw + 42);
+
+    if (!bossObj.hudVisible) {
+      bossObj.overheadEl.style.display = 'flex';
+      bossObj.saoSideEl.style.display = 'flex';
+      bossObj.hudVisible = true;
+    }
+    bossObj.overheadEl.style.transform = `translate3d(${hx}px, ${hy}px, 0) translate(-50%, -100%)`;
+    bossObj.saoSideEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(0, -50%)`;
+
+    if (bossObj.lastHpVal !== bossObj.hp) {
+      bossObj.lastHpVal = bossObj.hp;
+      syncSaoSideBars(bossObj.saoWidgets, bossObj.hp, bossObj.maxHp, 4);
+    }
+  } else if (bossObj.hudVisible) {
+    bossObj.overheadEl.style.display = 'none';
+    bossObj.saoSideEl.style.display = 'none';
+    bossObj.hudVisible = false;
+  }
+}
+
 function updateMobHpBarsFrame() {
-  if (state.mode !== 'combat' || state.combatType !== 'dungeon') return;
+  if (state.mode !== 'combat') return;
   const w = window.innerWidth;
   const h = window.innerHeight;
   const modalOpen = isAnyModalOpen();
+
+  // Floor Boss SAO World-Space Overhead + Stacked Slanted Side Bars
+  if (state.combatType === 'boss' && state.boss) {
+    updateBossWorldHud(state.boss, w, h, modalOpen);
+    return;
+  }
+
+  if (state.combatType !== 'dungeon') return;
 
   for (let i = 0; i < state.mobs.length; i++) {
     const m = state.mobs[i];
@@ -1345,23 +1482,46 @@ function updateMobHpBarsFrame() {
     const el = ensureMobHpBar(m);
     if (!el) continue;
     if (modalOpen) {
-      if (m.hpVisible) { el.style.display = 'none'; m.hpVisible = false; }
+      if (m.hpVisible) {
+        el.style.display = 'none';
+        if (m.saoSideEl) m.saoSideEl.style.display = 'none';
+        m.hpVisible = false;
+      }
       continue;
     }
+
     const headY = m.isMidBoss ? 2.55 : 1.85;
     _mobProjVec.set(m.x, headY, m.z).project(camera);
     if (_mobProjVec.z > -1 && _mobProjVec.z < 1) {
       const sx = ((_mobProjVec.x * 0.5 + 0.5) * w) | 0;
       const sy = ((-_mobProjVec.y * 0.5 + 0.5) * h) | 0;
-      if (!m.hpVisible) { el.style.display = 'flex'; m.hpVisible = true; }
+      if (!m.hpVisible) {
+        el.style.display = 'flex';
+        if (m.saoSideEl) m.saoSideEl.style.display = 'flex';
+        m.hpVisible = true;
+      }
       el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
-      const pct = Math.max(0, Math.min(100, Math.round((m.hp / Math.max(1, m.maxHp)) * 100)));
-      if (m.hpFillEl && pct !== m.lastHpPct) {
-        m.lastHpPct = pct;
-        m.hpFillEl.style.width = `${pct}%`;
+
+      if (m.isMidBoss && m.saoSideEl && m.saoWidgets) {
+        _bossSideProjVec.set(m.x, 1.35, m.z).project(camera);
+        const sideXRaw = ((_bossSideProjVec.x * 0.5 + 0.5) * w) | 0;
+        const sideY = ((-_bossSideProjVec.y * 0.5 + 0.5) * h) | 0;
+        const sideX = Math.min(w - 76, sideXRaw + 32);
+        m.saoSideEl.style.transform = `translate3d(${sideX}px, ${sideY}px, 0) translate(0, -50%)`;
+        if (m.lastHpVal !== m.hp) {
+          m.lastHpVal = m.hp;
+          syncSaoSideBars(m.saoWidgets, m.hp, m.maxHp, 2);
+        }
+      } else {
+        const pct = Math.max(0, Math.min(100, Math.round((m.hp / Math.max(1, m.maxHp)) * 100)));
+        if (m.hpFillEl && pct !== m.lastHpPct) {
+          m.lastHpPct = pct;
+          m.hpFillEl.style.width = `${pct}%`;
+        }
       }
     } else if (m.hpVisible) {
       el.style.display = 'none';
+      if (m.saoSideEl) m.saoSideEl.style.display = 'none';
       m.hpVisible = false;
     }
   }
@@ -4272,11 +4432,35 @@ function spawnFloatingText(text, wx, wz, color) {
 }
 
 let toastTimeout;
+function positionToastSafely(el) {
+  if (!el) return;
+  let safeTop = 76;
+  const topBar = document.querySelector('.top-bar');
+  if (topBar && !topBar.closest('.hidden')) {
+    const r = topBar.getBoundingClientRect();
+    if (r.height > 0) safeTop = Math.max(safeTop, r.bottom + 8);
+  }
+  const bossHud = document.getElementById('boss-hud');
+  if (bossHud && !bossHud.classList.contains('hidden')) {
+    const r = bossHud.getBoundingClientRect();
+    if (r.height > 0) safeTop = Math.max(safeTop, r.bottom + 8);
+  }
+  const duelHud = document.getElementById('duel-hud');
+  if (duelHud && !duelHud.classList.contains('hidden')) {
+    const r = duelHud.getBoundingClientRect();
+    if (r.height > 0) safeTop = Math.max(safeTop, r.bottom + 8);
+  }
+  el.style.top = `${Math.min(Math.round(safeTop), Math.round(window.innerHeight * 0.42))}px`;
+}
+
 function showToast(msg) {
   const el = document.getElementById('toast-banner');
-  el.textContent = msg; el.classList.remove('hidden');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  positionToastSafely(el);
   clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => el.classList.add('hidden'), 2400);
+  toastTimeout = setTimeout(() => el.classList.add('hidden'), 2200);
 }
 
 function updateHud() {
@@ -4440,14 +4624,14 @@ function updateHud() {
     if (midBoss) {
       if (bossHudEl) bossHudEl.classList.remove('dungeon-wave-mode');
       const pct = Math.max(0, (midBoss.hp / midBoss.maxHp) * 100);
-      document.getElementById('boss-hud-floor').textContent = `${dg.id} 중간보스`;
+      document.getElementById('boss-hud-floor').textContent = `Rank ${dg.floor}`;
       document.getElementById('boss-hud-name').textContent = midBoss.name;
       updateEnemyElemHud(midBoss.element || 'none');
       if (bossFillEl) {
-        bossFillEl.style.background = 'linear-gradient(90deg, #dc2626, #f97316)';
+        bossFillEl.style.background = 'linear-gradient(90deg, #a21caf, #ec4899 55%, #fb7185)';
         bossFillEl.style.width = `${pct}%`;
       }
-      document.getElementById('boss-hp-text').textContent = `${midBoss.hp.toLocaleString()} (${pct.toFixed(1)}%)`;
+      document.getElementById('boss-hp-text').textContent = midBoss.hp.toLocaleString();
       document.getElementById('boss-stagger-fill').style.width = `${midBoss.stagger}%`;
       document.getElementById('boss-stagger-text').textContent = `STAGGER ${Math.round(midBoss.stagger)}%`;
     } else {
@@ -4480,10 +4664,10 @@ function updateHud() {
     // Bar 1: Red -> Bar 2: Orange -> Bar 3: Yellow -> Bar 4: Emerald Green
     const saoBarGrads = [
       'transparent',
-      'linear-gradient(90deg, #dc2626, #f87171)',
+      'linear-gradient(90deg, #a21caf, #ec4899 55%, #fb7185)',
       'linear-gradient(90deg, #ea580c, #fb923c)',
       'linear-gradient(90deg, #ca8a04, #facc15)',
-      'linear-gradient(90deg, #16a34a, #4ade80)'
+      'linear-gradient(90deg, #4d7c0f, #84cc16 55%, #bef264)'
     ];
 
     updateEnemyElemHud(state.boss.element || 'none');
@@ -4510,7 +4694,7 @@ function updateHud() {
         pip.classList.toggle('on', idx < currentBar);
       });
     }
-    document.getElementById('boss-hp-text').textContent = `${bHp.toLocaleString()} (${bPct.toFixed(1)}%)`;
+    document.getElementById('boss-hp-text').textContent = bHp.toLocaleString();
     document.getElementById('boss-stagger-fill').style.width = `${state.boss.stagger}%`;
     document.getElementById('boss-stagger-text').textContent = `STAGGER ${Math.round(state.boss.stagger)}%`;
   }
@@ -4658,8 +4842,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v215Note = {
+    version: 'v2.1.5 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[전투 알림 토스트 UI 겹침 완전 해결] 스킬·드랍·버프 알림 배너가 상단 보스 체력바를 가리던 문제를 수정해, 항상 상단 HUD·보스 바 바로 아래 빈 공간에 깔끔하게 표시되도록 동적 배치',
+      '[상단 보스 체력바 SAO 슬림 스타일 개편] 무거운 붉은 사각 박스를 없애고 반투명 그라데이션 · 1줄 보스명/수치 정렬 · 네온 발광 사선 체력바 & 슬림 스태거 게이지로 시인성 대폭 향상',
+      '[보스 캐릭터 옆 SAO 다중 사선 체력바 구현] 층 보스(4중 게이지) 및 중간보스(2중 게이지) 머리 위 붉은 마름모 커서 + 이름과 함께, 보스 우측 옆에 소아온 특유의 사선 계단형 다중 HP바를 실시간 3D 위치 연동으로 추가'
+    ]
+  };
   const v214Note = {
-    version: 'v2.1.4 (현재 버전)',
+    version: 'v2.1.4',
     date: '2026-12-03',
     items: [
       '[인벤토리 중앙 3D 장착 아바타 표시] 보라색 별 문양 대신 현재 캐릭터(성별·착용 무기 3D 모델·무기별 대기 자세)가 실시간 3D로 표시되며, 손가락으로 좌우 드래그해 360도 회전 가능 (무기를 갈아끼면 즉시 반영)',
@@ -5082,7 +5275,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
