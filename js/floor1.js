@@ -77,7 +77,7 @@ export function createFloor1Arena(scene) {
   );
   outerPlains.rotation.x = -Math.PI / 2;
   outerPlains.position.y = -0.04;
-  outerPlains.receiveShadow = true;
+  outerPlains.receiveShadow = false;
   group.add(outerPlains);
 
   const battleGround = new THREE.Mesh(
@@ -85,7 +85,7 @@ export function createFloor1Arena(scene) {
     new THREE.MeshStandardMaterial({ map: createFloor1GrassDirtTexture(), roughness: 0.92 })
   );
   battleGround.rotation.x = -Math.PI / 2;
-  battleGround.receiveShadow = true;
+  battleGround.receiveShadow = false;
   group.add(battleGround);
 
   const borderRing = new THREE.Mesh(
@@ -94,7 +94,7 @@ export function createFloor1Arena(scene) {
   );
   borderRing.rotation.x = -Math.PI / 2;
   borderRing.position.y = 0.025;
-  borderRing.receiveShadow = true;
+  borderRing.receiveShadow = false;
   group.add(borderRing);
 
   const torches = [];
@@ -110,8 +110,9 @@ export function createFloor1Arena(scene) {
       i % 2 === 0 ? stoneMat : darkStoneMat
     );
     pillar.position.set(px, h / 2, pz);
-    pillar.castShadow = true;
-    pillar.receiveShadow = true;
+    pillar.userData._canCastShadow = true;
+    pillar.castShadow = false;
+    pillar.receiveShadow = false;
     group.add(pillar);
 
     if (i % 2 === 0) {
@@ -144,8 +145,9 @@ export function createFloor1Arena(scene) {
     rock.position.set(rx, 0.55, rz);
     rock.scale.set(1.2, 0.72, 1.0);
     rock.rotation.y = i * 0.9;
-    rock.castShadow = true;
-    rock.receiveShadow = true;
+    rock.userData._canCastShadow = true;
+    rock.castShadow = false;
+    rock.receiveShadow = false;
     group.add(rock);
 
     if (i % 3 === 0) {
@@ -156,7 +158,8 @@ export function createFloor1Arena(scene) {
         const stake = new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.55, 6), woodMat);
         stake.position.set(bx, 0.72, 0);
         stake.rotation.x = 0.28;
-        stake.castShadow = true;
+        stake.userData._canCastShadow = true;
+        stake.castShadow = false;
         bar.add(stake);
       });
       const cross = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 0.14), woodMat);

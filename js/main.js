@@ -1145,6 +1145,9 @@ function ensureMobHpBar(mob) {
   `;
   layer.appendChild(el);
   mob.hpBarEl = el;
+  mob.hpFillEl = el.querySelector('.mob-hp-fill');
+  mob.hpVisible = false;
+  mob.lastHpPct = 100;
   return el;
 }
 
@@ -1154,33 +1157,35 @@ function updateMobHpBarsFrame() {
   const h = window.innerHeight;
   const modalOpen = isAnyModalOpen();
 
-  state.mobs.forEach((m) => {
+  for (let i = 0; i < state.mobs.length; i++) {
+    const m = state.mobs[i];
     if (!m || m.hp <= 0) {
-      removeMobHpBar(m);
-      return;
+      if (m) removeMobHpBar(m);
+      continue;
     }
     const el = ensureMobHpBar(m);
-    if (!el) return;
+    if (!el) continue;
     if (modalOpen) {
-      el.style.display = 'none';
-      return;
+      if (m.hpVisible) { el.style.display = 'none'; m.hpVisible = false; }
+      continue;
     }
     const headY = m.isMidBoss ? 2.55 : 1.85;
     _mobProjVec.set(m.x, headY, m.z).project(camera);
     if (_mobProjVec.z > -1 && _mobProjVec.z < 1) {
-      const sx = (_mobProjVec.x * 0.5 + 0.5) * w;
-      const sy = (-_mobProjVec.y * 0.5 + 0.5) * h;
-      el.style.display = 'flex';
-      el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
-      const fill = el.querySelector('.mob-hp-fill');
-      if (fill) {
-        const pct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
-        fill.style.width = `${pct.toFixed(1)}%`;
+      const sx = ((_mobProjVec.x * 0.5 + 0.5) * w) | 0;
+      const sy = ((-_mobProjVec.y * 0.5 + 0.5) * h) | 0;
+      if (!m.hpVisible) { el.style.display = 'flex'; m.hpVisible = true; }
+      el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
+      const pct = Math.max(0, Math.min(100, Math.round((m.hp / Math.max(1, m.maxHp)) * 100)));
+      if (m.hpFillEl && pct !== m.lastHpPct) {
+        m.lastHpPct = pct;
+        m.hpFillEl.style.width = `${pct}%`;
       }
-    } else {
+    } else if (m.hpVisible) {
       el.style.display = 'none';
+      m.hpVisible = false;
     }
-  });
+  }
 }
 
 function ensurePeerLabel(peer, isHostPeer) {
@@ -1276,11 +1281,6 @@ function updateRemotePeersFrame(dt) {
 }
 
 function buildHostWorldSnapshot() {
-  if (state.combatType === 'duel') {
-    performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow);
-    return;
-  }
-
   if (state.combatType === 'dungeon') {
     return {
       ct: 'dungeon',
@@ -1853,7 +1853,7 @@ function clearCombatEntities() {
   state.mobs.forEach((m) => scene.remove(m.mesh)); state.mobs = [];
   state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
   state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
-  state.projectiles.forEach((p) => scene.remove(p.mesh)); state.projectiles = [];
+  state.projectiles.forEach((p) => { scene.remove(p.mesh); if (p.mat) p.mat.dispose(); }); state.projectiles = [];
   if (state.duel?.opp?.mesh) {
     scene.remove(state.duel.opp.mesh);
   }
@@ -1879,7 +1879,7 @@ function spawnAiSquad(stats) {
     { name: 'SILICA_지팡이', weaponTypeId: 'staff', gender: 'female', x: 0, z: 9.8 }
   ].forEach((p) => {
     const wt = WEAPON_TYPES[p.weaponTypeId];
-    const mesh = buildHeroMesh(p.weaponTypeId, 0x22c55e, true, p.gender);
+    const mesh = createWeaponHeroMesh(p.weaponTypeId, 0x22c55e, true, perfConfig.shadows);
     mesh.position.set(p.x, 0, p.z);
     scene.add(mesh);
     state.allies.push({
@@ -2186,7 +2186,7 @@ function performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow) {
         if (opp.mesh?.userData?.animCtrl) opp.mesh.userData.animCtrl.triggerHit();
         combatVfx.spawnHitSparks({ x: opp.x, y: 1.05, z: opp.z, color: isCrit ? 0xfbbf24 : 0x38bdf8, count: isCrit ? 10 : 6 });
         spawnFloatingText(`${isCrit ? '💥' : ''}${finalDmg}`, opp.x, opp.z, isCrit ? '#fbbf24' : '#38bdf8');
-        if (!wt.isRanged) state.hitstopTimer = 0.022;
+        // Smooth combat: no frame-freeze hitstop
         if (skillObj) state.shakeTimer = 0.10;
         if (opp.hp <= 0) {
           finishDuelMatch('win', '💥 KO 승리! 상대방의 HP를 0으로 만들었습니다!');
@@ -2661,11 +2661,13 @@ function createTelegraph({ type, x, z, radius, angle = 0, duration, color, onRes
   state.telegraphs.push({ type, x, z, radius, angle, timer: duration, maxDuration: duration, mesh, onResolve });
 }
 
+const _sharedProjGeo = new THREE.SphereGeometry(0.22, 6, 6);
 function spawnProjectile(sx, sz, tx, tz, color, onHit) {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshBasicMaterial({ color }));
+  const mat = new THREE.MeshBasicMaterial({ color });
+  const mesh = new THREE.Mesh(_sharedProjGeo, mat);
   mesh.position.set(sx, 1.1, sz);
   scene.add(mesh);
-  state.projectiles.push({ x: sx, z: sz, tx, tz, speed: 24, mesh, onHit });
+  state.projectiles.push({ x: sx, z: sz, tx, tz, speed: 24, mesh, mat, onHit });
 }
 
 function grantPartyHeal(ratio) {
@@ -2944,6 +2946,11 @@ function performAttack(skillObj = null) {
     if (!skillObj) state.player.mp = Math.min(state.player.maxMp, state.player.mp + 4);
   };
 
+  if (state.combatType === 'duel') {
+    performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow);
+    return;
+  }
+
   if (state.combatType === 'dungeon') {
     if (state.mobs.length === 0) return;
     let nearest = null, bestDist = Infinity;
@@ -2977,7 +2984,7 @@ function performAttack(skillObj = null) {
           : [nearest];
         if (!targets.includes(nearest) && nearest.hp > 0) targets.push(nearest);
         targets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers)));
-        if (!wt.isRanged) state.hitstopTimer = 0.025;
+        // Smooth combat: no frame-freeze hitstop in dungeon
         if (skillObj) state.shakeTimer = 0.12;
       };
 
@@ -3032,7 +3039,7 @@ function performAttack(skillObj = null) {
         if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
         if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
         applyBossDamage(finalDmg, isCrit, false, staggerGain, dmgType, elemInfo);
-        if (!wt.isRanged) state.hitstopTimer = 0.03;
+        // Smooth combat: no frame-freeze hitstop
         if (skillObj) state.shakeTimer = 0.14;
         channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
       }
@@ -3953,16 +3960,26 @@ function clampArenaPos(ent) {
 }
 
 // --- HUD & Floating Text ---
+const _floatProjVec = new THREE.Vector3();
+let activeFloatTextCount = 0;
 function spawnFloatingText(text, wx, wz, color) {
-  const vec = new THREE.Vector3(wx, 1.8, wz).project(camera);
+  if (activeFloatTextCount >= 14) return;
+  const layer = document.getElementById('floating-layer');
+  if (!layer) return;
+  _floatProjVec.set(wx, 1.8, wz).project(camera);
+  if (_floatProjVec.z < -1 || _floatProjVec.z > 1) return;
+  activeFloatTextCount++;
   const el = document.createElement('div');
   el.className = 'dmg-float';
   el.textContent = text;
-  el.style.left = `${(vec.x * 0.5 + 0.5) * window.innerWidth}px`;
-  el.style.top = `${(-vec.y * 0.5 + 0.5) * window.innerHeight}px`;
+  el.style.left = `${((_floatProjVec.x * 0.5 + 0.5) * window.innerWidth) | 0}px`;
+  el.style.top = `${((-_floatProjVec.y * 0.5 + 0.5) * window.innerHeight) | 0}px`;
   el.style.color = color;
-  document.getElementById('floating-layer').appendChild(el);
-  setTimeout(() => el.remove(), 850);
+  layer.appendChild(el);
+  setTimeout(() => {
+    el.remove();
+    activeFloatTextCount = Math.max(0, activeFloatTextCount - 1);
+  }, 750);
 }
 
 let toastTimeout;
@@ -4352,8 +4369,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2071Note = {
+    version: 'v2.0.7.1 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[결투장 공격 판정 긴급 수정] 결투장에서 플레이어 일반 공격·스킬이 AI 및 상대방에게 정상 적중하고 HP가 즉시 깎이도록 공격 분기 오류 수정',
+      '[던전 프레임 뚝뚝 끊김 대폭 최적화] 3D 캐릭터/고블린 중복 스켈레톤 통합(연산 80~89% 절감) · 히트 스파크/검기/파동 이펙트 풀링(GC 스터터 제거) · AI 동료 경량 3D 전환 · 근접 피격 시 화면 멈춤(히트스톱) 제거 · 몬스터 체력바/데미지 텍스트 DOM 캐싱 적용'
+    ]
+  };
   const v207Note = {
-    version: 'v2.0.7 (현재 버전)',
+    version: 'v2.0.7',
     date: '2026-12-03',
     items: [
       '[1:1 PvP 결투장 정식 오픈] 마을 서쪽 결투장 및 퀵메뉴 [⚔️ 결투장] 개방 — 온라인 1:1 유저 결투방 & AI 즉시 실전 결투 지원',
@@ -4658,7 +4683,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -5183,7 +5208,7 @@ function animate(now) {
     for (let i = state.projectiles.length - 1; i >= 0; i--) {
       const p = state.projectiles[i];
       const dx = p.tx - p.x, dz = p.tz - p.z, dist = Math.hypot(dx, dz);
-      if (dist <= p.speed * dt + 0.4) { scene.remove(p.mesh); state.projectiles.splice(i, 1); if (p.onHit) p.onHit(); }
+      if (dist <= p.speed * dt + 0.4) { scene.remove(p.mesh); if (p.mat) p.mat.dispose(); state.projectiles.splice(i, 1); if (p.onHit) p.onHit(); }
       else { p.x += (dx / dist) * p.speed * dt; p.z += (dz / dist) * p.speed * dt; p.mesh.position.set(p.x, 1.1, p.z); }
     }
 

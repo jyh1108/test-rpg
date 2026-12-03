@@ -16,6 +16,8 @@ const cache = {}; // key -> { scene, animations }
 let preloadPromise = null;
 let realShadowsEnabled = false;
 let sharedBlobShadowTex = null;
+let sharedBlobGeo = null;
+let sharedBlobMat = null;
 
 export function setGlbShadowMode(useRealShadows) {
   realShadowsEnabled = Boolean(useRealShadows);
@@ -35,6 +37,22 @@ function getBlobShadowTexture() {
   g.fillRect(0, 0, 64, 64);
   sharedBlobShadowTex = new THREE.CanvasTexture(c);
   return sharedBlobShadowTex;
+}
+
+function getSharedBlobGeo() {
+  if (!sharedBlobGeo) sharedBlobGeo = new THREE.PlaneGeometry(2, 2);
+  return sharedBlobGeo;
+}
+
+function getSharedBlobMat() {
+  if (!sharedBlobMat) {
+    sharedBlobMat = new THREE.MeshBasicMaterial({
+      map: getBlobShadowTexture(),
+      transparent: true,
+      depthWrite: false
+    });
+  }
+  return sharedBlobMat;
 }
 
 export function isGlbEnabled() {
@@ -272,47 +290,62 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
 
   attachKiritoWeapons(bones, weaponTypeId, glowColor);
 
+  if (!asset._clipsByKey) {
+    asset._clipsByKey = {};
+    asset._durations = {};
+    asset._lowerClips = {};
+    asset._upperClips = {};
+    asset.animations.forEach((clip) => {
+      const k = clip.name.toLowerCase();
+      asset._clipsByKey[k] = clip;
+      asset._durations[k] = clip.duration || 1.0;
+    });
+  }
+  const clipsByKey = asset._clipsByKey;
+  const durations = asset._durations;
+
   const mixer = new THREE.AnimationMixer(cloned);
-  const actions = {};
-  const clipsByKey = {};
-  const durations = {};
+  const actionCache = {};
   const lowerActions = {};
   const upperActions = {};
 
-  asset.animations.forEach((clip) => {
-    const k = clip.name.toLowerCase();
-    clipsByKey[k] = clip;
-    actions[k] = mixer.clipAction(clip);
-    durations[k] = clip.duration || 1.0;
-  });
+  const getAction = (k) => {
+    if (!k || !clipsByKey[k]) return null;
+    if (!actionCache[k]) actionCache[k] = mixer.clipAction(clipsByKey[k]);
+    return actionCache[k];
+  };
 
   const getLowerAction = (k) => {
     if (!k || !clipsByKey[k]) return null;
     if (lowerActions[k] !== undefined) return lowerActions[k];
-    const fc = makeFilteredClip(clipsByKey[k], true);
-    lowerActions[k] = fc ? mixer.clipAction(fc) : null;
+    if (asset._lowerClips[k] === undefined) {
+      asset._lowerClips[k] = makeFilteredClip(clipsByKey[k], true);
+    }
+    lowerActions[k] = asset._lowerClips[k] ? mixer.clipAction(asset._lowerClips[k]) : null;
     return lowerActions[k];
   };
 
   const getUpperAction = (k) => {
     if (!k || !clipsByKey[k]) return null;
     if (upperActions[k] !== undefined) return upperActions[k];
-    const fc = makeFilteredClip(clipsByKey[k], false);
-    upperActions[k] = fc ? mixer.clipAction(fc) : null;
+    if (asset._upperClips[k] === undefined) {
+      asset._upperClips[k] = makeFilteredClip(clipsByKey[k], false);
+    }
+    upperActions[k] = asset._upperClips[k] ? mixer.clipAction(asset._upperClips[k]) : null;
     return upperActions[k];
   };
 
   const getIdleClipName = () => {
-    if (weaponTypeId === 'sword_shield' && actions.idle_shield) return 'idle_shield';
-    if ((weaponTypeId === 'one_hand_sword' || weaponTypeId === 'rapier' || weaponTypeId === 'dual_blades') && actions.idle_sword) return 'idle_sword';
-    if (weaponTypeId === 'dagger' && actions.one_hand_weapon_idle) return 'one_hand_weapon_idle';
-    return actions.idle_a ? 'idle_a' : Object.keys(actions)[0];
+    if (weaponTypeId === 'sword_shield' && clipsByKey.idle_shield) return 'idle_shield';
+    if ((weaponTypeId === 'one_hand_sword' || weaponTypeId === 'rapier' || weaponTypeId === 'dual_blades') && clipsByKey.idle_sword) return 'idle_sword';
+    if (weaponTypeId === 'dagger' && clipsByKey.one_hand_weapon_idle) return 'one_hand_weapon_idle';
+    return clipsByKey.idle_a ? 'idle_a' : Object.keys(clipsByKey)[0];
   };
 
   const getLocoClipKey = (mode) => {
-    if (mode === 'run') return actions.run_anime ? 'run_anime' : (actions.sprint ? 'sprint' : 'jog');
-    if (mode === 'walk') return actions.walk ? 'walk' : 'jog';
-    if (mode === 'dizzy') return actions.dizzy ? 'dizzy' : getIdleClipName();
+    if (mode === 'run') return clipsByKey.run_anime ? 'run_anime' : (clipsByKey.sprint ? 'sprint' : 'jog');
+    if (mode === 'walk') return clipsByKey.walk ? 'walk' : 'jog';
+    if (mode === 'dizzy') return clipsByKey.dizzy ? 'dizzy' : getIdleClipName();
     return getIdleClipName();
   };
 
@@ -389,7 +422,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
 
     stopLowerLoco(0.08);
     const clipKey = getLocoClipKey(mode);
-    const target = actions[clipKey] || actions.idle_a || Object.values(actions)[0];
+    const target = getAction(clipKey) || getAction('idle_a') || getAction(Object.keys(clipsByKey)[0]);
     if (!target) return;
     target.setLoop(THREE.LoopRepeat, Infinity);
     target.timeScale = mode === 'run' ? speedScale * 0.92 : speedScale * 0.95;
@@ -408,13 +441,13 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     const names = Array.isArray(clipNames) ? clipNames : [clipNames];
     let pickedKey = null;
     for (const nm of names) {
-      if (actions[nm]) { pickedKey = nm; break; }
+      if (clipsByKey[nm]) { pickedKey = nm; break; }
     }
     if (!pickedKey) return targetDuration;
 
     const isMoving = desiredLocoMode === 'run' || desiredLocoMode === 'walk';
     const useUpperSplit = Boolean(splittable && isMoving && !clamp && getUpperAction(pickedKey) && getLowerAction(getLocoClipKey(desiredLocoMode)));
-    const nextAct = useUpperSplit ? getUpperAction(pickedKey) : actions[pickedKey];
+    const nextAct = useUpperSplit ? getUpperAction(pickedKey) : getAction(pickedKey);
     const clipDur = Math.max(0.25, durations[pickedKey] || 0.8);
     const speed = clamp ? 1.25 : Math.max(minSpeed, Math.min(maxSpeed, clipDur / Math.max(0.28, targetDuration)));
     const actualDur = clipDur / speed;
@@ -484,6 +517,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
   };
 
   let wasDowned = false;
+  let wasFlashing = false;
 
   return {
     key: heroKey,
@@ -588,19 +622,21 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
 
       mixer.update(dt);
 
-      // Hit flash emissive feedback
+      // Dirty-flagged hit flash emissive feedback (zero material churn when idle)
       if (this.hitFlash > 0) {
+        wasFlashing = true;
         this.hitFlash = Math.max(0, this.hitFlash - dt);
         const f = this.hitFlash / 0.18;
-        uniqueMats.forEach((m) => {
-          m.emissive.setRGB(0.85 * f, 0.18 * f, 0.12 * f);
-          m.emissiveIntensity = 0.25 + f * 0.85;
-        });
-      } else {
-        uniqueMats.forEach((m) => {
-          m.emissive.setHex(0x000000);
-          m.emissiveIntensity = 0;
-        });
+        for (let i = 0; i < uniqueMats.length; i++) {
+          uniqueMats[i].emissive.setRGB(0.85 * f, 0.18 * f, 0.12 * f);
+          uniqueMats[i].emissiveIntensity = 0.25 + f * 0.85;
+        }
+      } else if (wasFlashing) {
+        wasFlashing = false;
+        for (let i = 0; i < uniqueMats.length; i++) {
+          uniqueMats[i].emissive.setHex(0x000000);
+          uniqueMats[i].emissiveIntensity = 0;
+        }
       }
 
       if (this.dead || this.downed) return;
@@ -655,8 +691,23 @@ export function createAnimatedGlbModel(key, opts = {}) {
   const uniqueMats = [];
   const matMap = new Map();
   const bones = {};
+  const sharedSkeletons = [];
 
   cloned.traverse((obj) => {
+    if (obj.isSkinnedMesh && obj.skeleton && obj.skeleton.bones?.length > 0) {
+      const sk = obj.skeleton;
+      const match = sharedSkeletons.find(
+        (existing) =>
+          existing.bones.length === sk.bones.length &&
+          existing.bones[0] === sk.bones[0] &&
+          existing.bones[sk.bones.length - 1] === sk.bones[sk.bones.length - 1]
+      );
+      if (match) {
+        obj.skeleton = match;
+      } else {
+        sharedSkeletons.push(sk);
+      }
+    }
     if (obj.isBone || obj.name) {
       if (
         ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head',
@@ -708,14 +759,8 @@ export function createAnimatedGlbModel(key, opts = {}) {
 
   // Ultra-lightweight Blob Shadow disc (visible when real ShadowMap is off for cool phones!)
   const blobR = (key === 'goblin_dual' ? 0.62 : 0.68) * scale;
-  const blobShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(blobR * 2, blobR * 2),
-    new THREE.MeshBasicMaterial({
-      map: getBlobShadowTexture(),
-      transparent: true,
-      depthWrite: false
-    })
-  );
+  const blobShadow = new THREE.Mesh(getSharedBlobGeo(), getSharedBlobMat());
+  blobShadow.scale.set(blobR, blobR, 1);
   blobShadow.name = '__blobShadow';
   blobShadow.rotation.x = -Math.PI / 2;
   blobShadow.position.y = 0.03;
@@ -748,6 +793,7 @@ export function createAnimatedGlbModel(key, opts = {}) {
       isGlb: true,
       glbKey: key,
       animCtrl: heroCtrl,
+      clonedMats: uniqueMats,
       weaponPivot: { rotation: { x: 0, y: 0, z: 0 } }
     };
     return wrapper;
@@ -1083,6 +1129,7 @@ export function createAnimatedGlbModel(key, opts = {}) {
     isGlb: true,
     glbKey: key,
     animCtrl: ctrl,
+    clonedMats: uniqueMats,
     weaponPivot: { rotation: { x: 0, y: 0, z: 0 } }
   };
 
@@ -1093,100 +1140,131 @@ export function createAnimatedGlbModel(key, opts = {}) {
 // 3D COMBAT VFX MANAGER (Slash Arcs, Skill Waves, Hit Sparks, Dying Collapses)
 // ==========================================
 export function createCombatVfxManager(scene) {
-  const effects = [];
   const dyingEntities = [];
 
-  function spawnSlashArc({ x, z, rotY, color = 0x38bdf8, radius = 1.9, tilt = 0.25, scale = 1.0, duration = 0.24, doubleCross = false }) {
-    const makeArc = (tiltZ, delayAngle = 0) => {
-      const geo = new THREE.RingGeometry(radius * 0.55, radius, 22, 1, -Math.PI * 0.45, Math.PI * 0.9);
-      const mat = new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 0.92,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      const grp = new THREE.Group();
-      grp.position.set(x, 1.05, z);
-      grp.rotation.y = rotY + delayAngle;
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.rotation.y = tiltZ;
-      grp.add(mesh);
-      scene.add(grp);
-      effects.push({
-        mesh: grp,
-        mat,
-        geo,
-        timer: duration,
-        maxDuration: duration,
-        onUpdate: (p) => {
-          grp.scale.setScalar(scale * (0.72 + p * 0.52));
-          grp.rotation.y = rotY + delayAngle + (p - 0.5) * 1.35;
-          mat.opacity = Math.max(0, (1 - p) * 0.92);
-        }
-      });
-    };
+  // Shared unit geometries (created ONCE, never allocated/disposed per hit!)
+  const sharedSparkGeo = new THREE.OctahedronGeometry(0.085, 0);
+  const sharedSlashGeo = new THREE.RingGeometry(0.55, 1.0, 18, 1, -Math.PI * 0.45, Math.PI * 0.9);
+  const sharedWaveGeo = new THREE.RingGeometry(0.45, 0.85, 24);
 
-    makeArc(tilt, 0);
-    if (doubleCross) makeArc(-tilt, 0.12);
+  // Pre-allocated reusable object pools (ZERO runtime WebGL buffer/shader churn!)
+  const SPARK_POOL_SIZE = 32;
+  const SLASH_POOL_SIZE = 8;
+  const WAVE_POOL_SIZE = 6;
+
+  const sparkPool = [];
+  for (let i = 0; i < SPARK_POOL_SIZE; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 1 });
+    const mesh = new THREE.Mesh(sharedSparkGeo, mat);
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    sparkPool.push({ active: false, mesh, mat, vx: 0, vy: 0, vz: 0, timer: 0, maxDuration: 0.26 });
   }
+  let sparkCursor = 0;
 
-  function spawnSkillWave({ x, z, color = 0x38bdf8, maxRadius = 3.6, duration = 0.36 }) {
-    const geo = new THREE.RingGeometry(0.45, 0.85, 32);
+  const slashPool = [];
+  for (let i = 0; i < SLASH_POOL_SIZE; i++) {
     const mat = new THREE.MeshBasicMaterial({
-      color,
+      color: 0x38bdf8,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.9,
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = new THREE.Mesh(sharedSlashGeo, mat);
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, 0.14, z);
-    scene.add(mesh);
-    effects.push({
-      mesh,
-      mat,
-      geo,
-      timer: duration,
-      maxDuration: duration,
-      onUpdate: (p) => {
-        const s = 0.5 + p * (maxRadius / 0.85);
-        mesh.scale.set(s, s, 1);
-        mat.opacity = Math.max(0, (1 - p) * 0.85);
-      }
+    const grp = new THREE.Group();
+    grp.add(mesh);
+    grp.visible = false;
+    scene.add(grp);
+    slashPool.push({
+      active: false, grp, mesh, mat,
+      baseRotY: 0, baseScale: 1, timer: 0, maxDuration: 0.24
     });
   }
+  let slashCursor = 0;
 
-  function spawnHitSparks({ x, y = 1.05, z, color = 0xfef08a, count = 7 }) {
-    const sharedGeo = new THREE.OctahedronGeometry(0.09, 0);
-    for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
-      const m = new THREE.Mesh(sharedGeo, mat);
-      m.position.set(x, y, z);
+  const wavePool = [];
+  for (let i = 0; i < WAVE_POOL_SIZE; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const mesh = new THREE.Mesh(sharedWaveGeo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.visible = false;
+    scene.add(mesh);
+    wavePool.push({ active: false, mesh, mat, maxRadius: 3.6, timer: 0, maxDuration: 0.34 });
+  }
+  let waveCursor = 0;
+
+  function spawnSlashArc({ x, z, rotY, color = 0x38bdf8, radius = 1.9, tilt = 0.25, scale = 1.0, duration = 0.24, doubleCross = false }) {
+    const emit = (tiltZ, delayAngle) => {
+      const slot = slashPool[slashCursor];
+      slashCursor = (slashCursor + 1) % SLASH_POOL_SIZE;
+      slot.active = true;
+      slot.mat.color.setHex(color);
+      slot.mat.opacity = 0.9;
+      slot.grp.position.set(x, 1.05, z);
+      slot.baseRotY = rotY + delayAngle;
+      slot.grp.rotation.y = slot.baseRotY;
+      slot.mesh.rotation.y = tiltZ;
+      slot.baseScale = radius * scale;
+      slot.grp.scale.setScalar(slot.baseScale * 0.72);
+      slot.grp.visible = true;
+      slot.timer = duration;
+      slot.maxDuration = duration;
+    };
+    emit(tilt, 0);
+    if (doubleCross) emit(-tilt, 0.12);
+  }
+
+  function spawnSkillWave({ x, z, color = 0x38bdf8, maxRadius = 3.6, duration = 0.34 }) {
+    const slot = wavePool[waveCursor];
+    waveCursor = (waveCursor + 1) % WAVE_POOL_SIZE;
+    slot.active = true;
+    slot.mat.color.setHex(color);
+    slot.mat.opacity = 0.85;
+    slot.mesh.position.set(x, 0.14, z);
+    slot.mesh.scale.set(0.5, 0.5, 1);
+    slot.mesh.visible = true;
+    slot.maxRadius = maxRadius;
+    slot.timer = duration;
+    slot.maxDuration = duration;
+  }
+
+  function spawnHitSparks({ x, y = 1.05, z, color = 0xfef08a, count = 5 }) {
+    const n = Math.min(count, 6);
+    for (let i = 0; i < n; i++) {
+      const slot = sparkPool[sparkCursor];
+      sparkCursor = (sparkCursor + 1) % SPARK_POOL_SIZE;
+      slot.active = true;
+      slot.mat.color.setHex(color);
+      slot.mat.opacity = 1;
+      slot.mesh.position.set(x, y, z);
+      slot.mesh.scale.setScalar(1);
+      slot.mesh.visible = true;
       const ang = Math.random() * Math.PI * 2;
-      const spd = 2.6 + Math.random() * 3.8;
-      const vy = 1.8 + Math.random() * 2.8;
-      scene.add(m);
-      effects.push({
-        mesh: m,
-        mat,
-        geo: i === 0 ? sharedGeo : null,
-        vx: Math.cos(ang) * spd,
-        vy,
-        vz: Math.sin(ang) * spd,
-        timer: 0.28,
-        maxDuration: 0.28,
-        onUpdate: (p, dt, eff) => {
-          eff.vy -= 11.5 * dt;
-          m.position.x += eff.vx * dt;
-          m.position.y = Math.max(0.05, m.position.y + eff.vy * dt);
-          m.position.z += eff.vz * dt;
-          m.scale.setScalar(Math.max(0.01, 1 - p));
-          mat.opacity = Math.max(0, 1 - p);
-        }
-      });
+      const spd = 2.4 + Math.random() * 3.4;
+      slot.vx = Math.cos(ang) * spd;
+      slot.vy = 1.7 + Math.random() * 2.4;
+      slot.vz = Math.sin(ang) * spd;
+      slot.timer = 0.25;
+      slot.maxDuration = 0.25;
+    }
+  }
+
+  function disposeMeshClonedMats(mesh) {
+    const mats = mesh?.userData?.clonedMats;
+    if (Array.isArray(mats)) {
+      for (let i = 0; i < mats.length; i++) {
+        try { mats[i].dispose(); } catch {}
+      }
+      mesh.userData.clonedMats = null;
     }
   }
 
@@ -1199,27 +1277,71 @@ export function createCombatVfxManager(scene) {
   }
 
   function clear() {
-    effects.forEach((e) => {
-      scene.remove(e.mesh);
-      if (e.mat) e.mat.dispose();
-      if (e.geo) e.geo.dispose();
-    });
-    effects.length = 0;
-    dyingEntities.forEach((d) => scene.remove(d.mesh));
+    for (let i = 0; i < SPARK_POOL_SIZE; i++) {
+      sparkPool[i].active = false;
+      sparkPool[i].mesh.visible = false;
+    }
+    for (let i = 0; i < SLASH_POOL_SIZE; i++) {
+      slashPool[i].active = false;
+      slashPool[i].grp.visible = false;
+    }
+    for (let i = 0; i < WAVE_POOL_SIZE; i++) {
+      wavePool[i].active = false;
+      wavePool[i].mesh.visible = false;
+    }
+    for (let i = 0; i < dyingEntities.length; i++) {
+      scene.remove(dyingEntities[i].mesh);
+      disposeMeshClonedMats(dyingEntities[i].mesh);
+    }
     dyingEntities.length = 0;
   }
 
   function update(dt) {
-    for (let i = effects.length - 1; i >= 0; i--) {
-      const e = effects[i];
-      e.timer -= dt;
-      const p = Math.min(1, 1 - e.timer / e.maxDuration);
-      if (e.onUpdate) e.onUpdate(p, dt, e);
-      if (e.timer <= 0) {
-        scene.remove(e.mesh);
-        if (e.mat) e.mat.dispose();
-        if (e.geo) e.geo.dispose();
-        effects.splice(i, 1);
+    for (let i = 0; i < SPARK_POOL_SIZE; i++) {
+      const s = sparkPool[i];
+      if (!s.active) continue;
+      s.timer -= dt;
+      if (s.timer <= 0) {
+        s.active = false;
+        s.mesh.visible = false;
+      } else {
+        const p = 1 - s.timer / s.maxDuration;
+        s.vy -= 11.5 * dt;
+        s.mesh.position.x += s.vx * dt;
+        s.mesh.position.y = Math.max(0.05, s.mesh.position.y + s.vy * dt);
+        s.mesh.position.z += s.vz * dt;
+        s.mesh.scale.setScalar(Math.max(0.02, 1 - p));
+        s.mat.opacity = Math.max(0, 1 - p);
+      }
+    }
+
+    for (let i = 0; i < SLASH_POOL_SIZE; i++) {
+      const sl = slashPool[i];
+      if (!sl.active) continue;
+      sl.timer -= dt;
+      if (sl.timer <= 0) {
+        sl.active = false;
+        sl.grp.visible = false;
+      } else {
+        const p = 1 - sl.timer / sl.maxDuration;
+        sl.grp.scale.setScalar(sl.baseScale * (0.72 + p * 0.52));
+        sl.grp.rotation.y = sl.baseRotY + (p - 0.5) * 1.35;
+        sl.mat.opacity = Math.max(0, (1 - p) * 0.9);
+      }
+    }
+
+    for (let i = 0; i < WAVE_POOL_SIZE; i++) {
+      const w = wavePool[i];
+      if (!w.active) continue;
+      w.timer -= dt;
+      if (w.timer <= 0) {
+        w.active = false;
+        w.mesh.visible = false;
+      } else {
+        const p = 1 - w.timer / w.maxDuration;
+        const sc = 0.5 + p * (w.maxRadius / 0.85);
+        w.mesh.scale.set(sc, sc, 1);
+        w.mat.opacity = Math.max(0, (1 - p) * 0.85);
       }
     }
 
@@ -1235,6 +1357,7 @@ export function createCombatVfxManager(scene) {
       }
       if (d.timer <= 0) {
         scene.remove(d.mesh);
+        disposeMeshClonedMats(d.mesh);
         dyingEntities.splice(i, 1);
       }
     }
