@@ -40,7 +40,14 @@ import {
   getItemIconPath,
   getWeaponTierName
 } from './weaponSystem.js';
-import { initWeaponIconRenderer, preloadWeaponIconImages, refreshWeaponIcons } from './weaponIcons.js';
+import {
+  initWeaponIconRenderer,
+  preloadWeaponIconImages,
+  refreshWeaponIcons,
+  getInvAvatarCanvas,
+  consumeInvAvatarDragDelta,
+  setInvAvatarWeaponLabel
+} from './weaponIcons.js';
 installWeaponSystem();
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
 import {
@@ -752,6 +759,135 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gende
   const mesh = createHeroMesh(weaponTypeId, glowColor, isAlly);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
   return mesh;
+}
+
+
+// === v21.4: LIVE 3D EQUIPPED-WEAPON AVATAR PREVIEW INSIDE INVENTORY CENTER ===
+const invAvatarScene = new THREE.Scene();
+invAvatarScene.background = new THREE.Color(0x130e24);
+
+const invAvatarCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
+invAvatarCamera.position.set(0, 1.24, 3.65);
+invAvatarCamera.lookAt(0, 0.94, 0);
+
+invAvatarScene.add(new THREE.HemisphereLight(0xf0f9ff, 0x3b2a66, 1.38));
+const invKeyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+invKeyLight.position.set(2.4, 4.2, 3.8);
+invAvatarScene.add(invKeyLight);
+const invRimLight = new THREE.DirectionalLight(0x8b5cf6, 0.82);
+invRimLight.position.set(-2.5, 2.4, -2.5);
+invAvatarScene.add(invRimLight);
+
+// Subtle glowing SAO magic pedestal ring under avatar feet
+const invPedestalOuter = new THREE.Mesh(
+  new THREE.RingGeometry(0.56, 0.70, 32),
+  new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+);
+invPedestalOuter.rotation.x = -Math.PI / 2;
+invPedestalOuter.position.y = 0.02;
+invAvatarScene.add(invPedestalOuter);
+
+const invPedestalInner = new THREE.Mesh(
+  new THREE.CircleGeometry(0.56, 28),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
+);
+invPedestalInner.rotation.x = -Math.PI / 2;
+invPedestalInner.position.y = 0.015;
+invAvatarScene.add(invPedestalInner);
+
+const invAvatarState = {
+  mesh: null,
+  key: '',
+  rotY: 0.28
+};
+
+function ensureInvAvatarMesh() {
+  if (!save) return;
+  const stats = getPlayerStats();
+  const wTypeId = stats.wepType?.id || 'sword_shield';
+  const glow = stats.wepGlow || 0x38bdf8;
+  const gender = save.gender === 'female' ? 'female' : 'male';
+  const glbFlag = isGlbEnabled() ? 1 : 0;
+  const nextKey = `${gender}|${wTypeId}|${glow}|${glbFlag}`;
+
+  setInvAvatarWeaponLabel(`${stats.wepType?.icon || '⚔️'} ${stats.wepType?.shortName || '무기'}`);
+
+  if (invAvatarState.key === nextKey && invAvatarState.mesh) return;
+  if (invAvatarState.mesh) {
+    invAvatarScene.remove(invAvatarState.mesh);
+    invAvatarState.mesh = null;
+  }
+  invAvatarState.key = nextKey;
+  const hero = buildHeroMesh(wTypeId, glow, false, gender);
+  hero.position.set(0, 0, 0);
+  hero.traverse((obj) => {
+    if (obj.name === '__blobShadow') obj.visible = false;
+  });
+  invAvatarScene.add(hero);
+  invAvatarState.mesh = hero;
+  invAvatarState.rotY = 0.28;
+}
+
+function renderInvAvatarPreview(dt) {
+  const canvasEl = getInvAvatarCanvas();
+  if (!canvasEl || !save) return;
+
+  const cw = canvasEl.clientWidth || 150;
+  const ch = canvasEl.clientHeight || 158;
+  if (cw < 20 || ch < 20) return;
+
+  ensureInvAvatarMesh();
+  if (!invAvatarState.mesh) return;
+
+  const drag = consumeInvAvatarDragDelta();
+  if (drag.deltaX !== 0) {
+    invAvatarState.rotY += drag.deltaX * 0.014;
+  } else if (!drag.dragging) {
+    invAvatarState.rotY += dt * 0.42;
+  }
+  invAvatarState.mesh.rotation.y = invAvatarState.rotY;
+
+  const aCtrl = invAvatarState.mesh.userData?.animCtrl;
+  if (aCtrl) {
+    aCtrl.downed = false;
+    aCtrl.setLocomotion('idle', 1.0);
+    aCtrl.update(dt);
+  }
+  invPedestalOuter.rotation.z += dt * 0.55;
+
+  const dpr = Math.min(renderer.getPixelRatio() || 1, 1.5);
+  const pw = Math.min(window.innerWidth, Math.max(96, Math.round(cw)));
+  const ph = Math.min(window.innerHeight, Math.max(96, Math.round(ch)));
+  const targetW = Math.round(pw * dpr);
+  const targetH = Math.round(ph * dpr);
+  if (canvasEl.width !== targetW || canvasEl.height !== targetH) {
+    canvasEl.width = targetW;
+    canvasEl.height = targetH;
+  }
+
+  invAvatarCamera.aspect = pw / ph;
+  invAvatarCamera.updateProjectionMatrix();
+
+  const prevShadow = renderer.shadowMap.enabled;
+  renderer.shadowMap.enabled = false;
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, pw, ph);
+  renderer.setScissor(0, 0, pw, ph);
+  renderer.render(invAvatarScene, invAvatarCamera);
+
+  const ctx2d = canvasEl.getContext('2d');
+  if (ctx2d) {
+    const actualDpr = renderer.getPixelRatio() || 1;
+    const sw = Math.min(renderer.domElement.width, Math.round(pw * actualDpr));
+    const sh = Math.min(renderer.domElement.height, Math.round(ph * actualDpr));
+    const sy = Math.max(0, renderer.domElement.height - sh);
+    ctx2d.clearRect(0, 0, canvasEl.width, canvasEl.height);
+    ctx2d.drawImage(renderer.domElement, 0, sy, sw, sh, 0, 0, canvasEl.width, canvasEl.height);
+  }
+
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = prevShadow;
 }
 
 // Smart Mob Builder: Uses goblin_dual.glb for Floor 1 mobs & mid-boss (falls back safely to procedural)
@@ -4522,8 +4658,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v214Note = {
+    version: 'v2.1.4 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[인벤토리 중앙 3D 장착 아바타 표시] 보라색 별 문양 대신 현재 캐릭터(성별·착용 무기 3D 모델·무기별 대기 자세)가 실시간 3D로 표시되며, 손가락으로 좌우 드래그해 360도 회전 가능 (무기를 갈아끼면 즉시 반영)',
+      '[섹션 제목 간결화] 인벤토리·대장간 등의 긴 안내 제목(던전 장비 (무기 · 방어구 · 목걸이 · 반지) 등)을 [🎒 가방], [🔥 분해], [📦 창고], [🧪 소모품], [🐾 펫], [📊 능력치] 등 깔끔한 짧은 제목으로 통일'
+    ]
+  };
   const v2132Note = {
-    version: 'v2.1.3.2 (현재 버전)',
+    version: 'v2.1.3.2',
     date: '2026-12-03',
     items: [
       '[게임 전용 선택 팝업 UI 적용] 모바일 브라우저의 하얀 기본 드롭다운 대신, 일괄 분해 확인창과 통일된 다크 퍼플 SAO 게임 스타일 선택 모달을 인벤토리(등급·부위 필터)·대장간·파티 모집 등 전체 선택창에 적용 (등급별 색상·부위별 아이콘·선택 하이라이트·뒤로가기 닫기 지원)'
@@ -4938,7 +5082,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -5229,7 +5373,7 @@ if (chkUseGlb) {
   chkUseGlb.checked = isGlbEnabled();
   chkUseGlb.addEventListener('change', (e) => {
     setGlbEnabled(e.target.checked);
-    if (save) rebuildPlayerMesh();
+    if (save) { rebuildPlayerMesh(); invAvatarState.key = ''; }
     showToast(e.target.checked
       ? '⚔️ 키리토 3D 모델이 활성화되었습니다!'
       : '📦 기본 도형 모델로 전환했습니다.');
@@ -5267,8 +5411,9 @@ function animate(now) {
   }
 
   // 2) Respect target FPS cap (30 / 45 / 60fps) + drop to ~4fps when browsing a modal in Town
-  const modalOpenTown = state.mode === 'town' && isAnyModalOpen();
-  const frameInterval = modalOpenTown ? 250 : perfConfig.minFrameMs;
+  const invAvatarActive = Boolean(getInvAvatarCanvas());
+  const modalOpenTown = state.mode === 'town' && isAnyModalOpen() && !invAvatarActive;
+  const frameInterval = modalOpenTown ? 250 : (invAvatarActive ? Math.max(perfConfig.minFrameMs, 33) : perfConfig.minFrameMs);
   const elapsedMs = now - lastTime;
   if (elapsedMs < frameInterval - 1.2) return;
 
@@ -5575,6 +5720,9 @@ function animate(now) {
   if (now - lastHudTime >= 180) {
     lastHudTime = now;
     updateHud();
+  }
+  if (invAvatarActive) {
+    renderInvAvatarPreview(dt);
   }
   renderer.render(scene, camera);
 }

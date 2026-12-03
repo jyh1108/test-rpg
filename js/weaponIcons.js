@@ -265,6 +265,10 @@ export function refreshWeaponIcons() {
   const invEl = document.getElementById('inv-root') || document.getElementById('inventory-root');
   const fgEl = document.getElementById('forge-root');
   const shEl = document.getElementById('shop-root');
+  simplifyPanelTitlesIn(invEl);
+  simplifyPanelTitlesIn(fgEl);
+  simplifyPanelTitlesIn(shEl);
+  mountInvCenterAvatar(invEl);
   enhanceRoot(invEl, save, itemMap, 'inventory');
   enhanceRoot(fgEl, save, itemMap, 'forge');
   enhanceRoot(shEl, save, itemMap, 'shop');
@@ -405,6 +409,127 @@ function openBatchSalvageConfirmModal(count, onConfirm) {
   document.body.appendChild(overlay);
 }
 
+
+
+// ==========================================================
+// v21.4: CENTER 3D AVATAR STAGE & CLEAN SHORT SECTION TITLES
+// ==========================================================
+let sharedAvatarStageEl = null;
+let avatarDragState = { active: false, lastX: 0, deltaX: 0 };
+
+export function getInvAvatarCanvas() {
+  const modal = document.getElementById('modal-inventory');
+  if (!modal || modal.classList.contains('hidden')) return null;
+  if (!sharedAvatarStageEl || !sharedAvatarStageEl.isConnected) return null;
+  return sharedAvatarStageEl.querySelector('#inv-avatar-canvas');
+}
+
+export function consumeInvAvatarDragDelta() {
+  const d = avatarDragState.deltaX;
+  avatarDragState.deltaX = 0;
+  return { deltaX: d, dragging: avatarDragState.active };
+}
+
+export function setInvAvatarWeaponLabel(text) {
+  if (!sharedAvatarStageEl) return;
+  const tag = sharedAvatarStageEl.querySelector('#inv-avatar-wep-tag');
+  if (tag && tag.textContent !== text) tag.textContent = text;
+}
+
+function getOrCreateInvAvatarStage() {
+  if (sharedAvatarStageEl) return sharedAvatarStageEl;
+  const stage = document.createElement('div');
+  stage.id = 'inv-avatar-stage';
+  stage.className = 'inv-avatar-stage';
+  stage.innerHTML = `
+    <canvas id="inv-avatar-canvas" class="inv-avatar-canvas"></canvas>
+    <span id="inv-avatar-wep-tag" class="inv-avatar-wep-tag"></span>
+  `;
+
+  const onStart = (clientX) => {
+    avatarDragState.active = true;
+    avatarDragState.lastX = clientX;
+  };
+  const onMove = (clientX) => {
+    if (!avatarDragState.active) return;
+    avatarDragState.deltaX += (clientX - avatarDragState.lastX);
+    avatarDragState.lastX = clientX;
+  };
+  const onEnd = () => {
+    avatarDragState.active = false;
+  };
+
+  stage.addEventListener('pointerdown', (e) => {
+    onStart(e.clientX);
+    try { stage.setPointerCapture(e.pointerId); } catch {}
+  });
+  stage.addEventListener('pointermove', (e) => onMove(e.clientX));
+  stage.addEventListener('pointerup', onEnd);
+  stage.addEventListener('pointercancel', onEnd);
+
+  sharedAvatarStageEl = stage;
+  return stage;
+}
+
+function mountInvCenterAvatar(root) {
+  if (!root) return;
+  const crestSvgs = Array.from(root.querySelectorAll('svg')).filter((s) => isCrestSvg(s));
+  if (crestSvgs.length === 0) return;
+
+  const targetSvg = crestSvgs[0];
+  const stage = getOrCreateInvAvatarStage();
+  if (targetSvg.parentElement && !targetSvg.parentElement.contains(stage)) {
+    targetSvg.style.display = 'none';
+    targetSvg.insertAdjacentElement('afterend', stage);
+  }
+}
+
+const SECTION_TITLE_REWRITES = [
+  { match: (t) => t.includes('던전 장비'),           next: '🎒 가방' },
+  { match: (t) => t.includes('장비 분해'),           next: '🔥 분해' },
+  { match: (t) => t.includes('현재 능력치') && t.includes('특성'), next: '📊 능력치' },
+  { match: (t) => t.includes('공용 창고') || (t.includes('창고') && t.includes('(')), next: '📦 창고' },
+  { match: (t) => (t.includes('보유 소모품') || (t.includes('소모품') && t.includes('('))), next: '🧪 소모품' },
+  { match: (t) => (t.includes('보유 펫') || (t.includes('펫') && t.includes('(') && t.includes('동행'))), next: '🐾 펫' },
+  { match: (t) => t.includes('강화 대상') && t.includes('('), next: '🔨 강화' },
+  { match: (t) => t.includes('제작 레시피') && t.includes('('), next: '⚒️ 제작' }
+];
+
+function simplifyTitleTextNodeOrEl(el) {
+  if (!el) return;
+  // Never touch buttons, selects, options, or tiny counter badges
+  if (el.tagName === 'BUTTON' || el.tagName === 'SELECT' || el.tagName === 'OPTION') return;
+  if (el.children.length > 0) return;
+  const raw = (el.textContent || '').trim();
+  if (!raw || raw.length > 48) return;
+  for (let i = 0; i < SECTION_TITLE_REWRITES.length; i++) {
+    const rule = SECTION_TITLE_REWRITES[i];
+    if (rule.match(raw)) {
+      if (el.textContent !== rule.next) el.textContent = rule.next;
+      return;
+    }
+  }
+}
+
+function simplifyPanelTitlesIn(root) {
+  if (!root) return;
+  // 1) Simplify header/title leaf elements
+  const nodes = root.querySelectorAll('h1, h2, h3, h4, span, div, strong');
+  for (let i = 0; i < nodes.length; i++) {
+    simplifyTitleTextNodeOrEl(nodes[i]);
+  }
+  // 2) Simplify verbose <option> labels like "전체 부위 (무기 포함)" -> "전체 부위"
+  const opts = root.querySelectorAll('option');
+  for (let i = 0; i < opts.length; i++) {
+    const o = opts[i];
+    const t = (o.textContent || '').trim();
+    if (t === '전체 부위 (무기 포함)') {
+      o.textContent = '전체 부위';
+      const sel = o.parentElement;
+      if (sel && sel._saoTriggerBtn) syncSaoSelectTriggerText(sel, sel._saoTriggerBtn);
+    }
+  }
+}
 
 // ==========================================================
 // v21.3.2: CUSTOM SAO GAME-STYLE SELECT PICKER (REPLACES OS WHITE DROPDOWN)
@@ -687,7 +812,9 @@ export function initWeaponIconRenderer(getSaveCallback) {
     let scheduled = false;
     const run = () => {
       scheduled = false;
+      simplifyPanelTitlesIn(el);
       upgradeNativeSelectsIn(el);
+      if (kind === 'inventory') mountInvCenterAvatar(el);
       const save = getSaveFn ? getSaveFn() : null;
       if (!save) return;
       if (kind === 'inventory' || kind === 'forge' || kind === 'shop') {
