@@ -1922,11 +1922,11 @@ export function createTownWorld(scene) {
   group.add(arenaRing);
   stations.push({
     id: 'arena',
-    label: '결투장 (준비중)',
+    label: '결투장',
     icon: '⚔️',
-    actionText: 'PvP 결투장 (준비중)',
-    theme: 'soon',
-    comingSoon: true,
+    actionText: '1:1 PvP 결투장 입장',
+    theme: 'arena',
+    comingSoon: false,
     x: -8.3,
     z: 5.4,
     labelX: -10.8,

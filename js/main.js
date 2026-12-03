@@ -113,6 +113,20 @@ import {
   onReturnTownPartyReset
 } from './party.js';
 import {
+  initDuelUI,
+  ensureDuelSave,
+  openDuelModal,
+  escrowMyDuelWager,
+  settleDuelWagerOutcome,
+  formatWagerShort,
+  resetDuelNetCombatCounters,
+  recordMyDuelAction,
+  queueMyDuelHitToOpponent,
+  syncDuelFramePacket,
+  leaveOnlineDuelRoom,
+  cleanupFinishedOnlineDuelRoom
+} from './duel.js';
+import {
   CONSUMABLE_ITEMS,
   STAT_KR_LABELS,
   createStarterConsumables,
@@ -988,6 +1002,7 @@ const state = {
   totems: [],
   telegraphs: [],
   projectiles: [],
+  duel: null,
   hitstopTimer: 0,
   shakeTimer: 0
 };
@@ -1261,6 +1276,11 @@ function updateRemotePeersFrame(dt) {
 }
 
 function buildHostWorldSnapshot() {
+  if (state.combatType === 'duel') {
+    performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow);
+    return;
+  }
+
   if (state.combatType === 'dungeon') {
     return {
       ct: 'dungeon',
@@ -1544,6 +1564,20 @@ initPartyBoardUI({
   }
 });
 
+initDuelUI({
+  getSave: () => save,
+  getPlayerStats,
+  getEffectiveItemValues,
+  generateLootItem,
+  persistSave,
+  showToast,
+  isInDuelCombat: () => state.mode === 'combat' && state.combatType === 'duel' && Boolean(state.duel) && !state.duel.settled,
+  onLaunchDuelMatch: (cfg) => startDuelCombat(cfg),
+  onDuelPeerState: (remote) => handleDuelRemotePeerState(remote),
+  onDuelIncomingHit: (hit) => handleDuelIncomingHit(hit),
+  onDuelOpponentLeft: () => handleDuelOpponentForfeit()
+});
+
 // === CHARACTER SELECT & CREATION ===
 function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8, gender = 'male') {
   const cleanGender = gender === 'female' ? 'female' : 'male';
@@ -1559,6 +1593,7 @@ function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8, gender = 'male') {
 
 function openCharacterScreen(forceCreate = false) {
   detachOnlinePartyOnLogout();
+  leaveOnlineDuelRoom(false);
   clearCombatEntities();
   closeAllModals();
   resetMovementInput();
@@ -1732,6 +1767,7 @@ function loginCharacter(charObj) {
   ensurePresetsSave(save);
   ensureGuildSave(save);
   ensurePartySave(save);
+  ensureDuelSave(save);
   ensureWeaponSystemSave(save);
   syncDailyShop(save, generateLootItem, true);
   account.lastCharId = charObj.id;
@@ -1818,6 +1854,16 @@ function clearCombatEntities() {
   state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
   state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
   state.projectiles.forEach((p) => scene.remove(p.mesh)); state.projectiles = [];
+  if (state.duel?.opp?.mesh) {
+    scene.remove(state.duel.opp.mesh);
+  }
+  state.duel = null;
+  const duelHudEl = document.getElementById('duel-hud');
+  if (duelHudEl) duelHudEl.classList.add('hidden');
+  const duelCdEl = document.getElementById('duel-countdown-overlay');
+  if (duelCdEl) duelCdEl.classList.add('hidden');
+  const qsBarEl = document.getElementById('quickslot-bar');
+  if (qsBarEl) qsBarEl.classList.remove('duel-locked');
   state.currentDungeon = null;
   state.dungeonWave = 0;
   state.dungeonWaveDelay = 0;
@@ -1882,6 +1928,522 @@ function enterTown() {
   document.getElementById('boss-hud').classList.add('hidden');
   if (syncDailyShop(save, generateLootItem, true)) persistSave();
   document.getElementById('hud-floor-tag').textContent = `TOWN // ${save.unlockedFloor}F`;
+  updateHud();
+}
+
+
+// ==========================================
+// 1:1 PVP DUEL ARENA ENGINE (v20.7)
+// ==========================================
+function startDuelCombat(cfg) {
+  if (!save || !cfg) return;
+
+  const escrowRes = escrowMyDuelWager(save, cfg.myWager);
+  if (!escrowRes.ok) {
+    showToast(`⚠️ 결투 입장 불가: ${escrowRes.reason}`);
+    if (!cfg.isAi) leaveOnlineDuelRoom(false);
+    return;
+  }
+  persistSave();
+
+  closeAllModals();
+  clearCombatEntities();
+  resetDuelNetCombatCounters();
+
+  state.mode = 'combat';
+  state.combatType = 'duel';
+
+  const stats = getPlayerStats();
+  const isHost = Boolean(cfg.isHost);
+  const myStartX = isHost ? -6.2 : 6.2;
+  const myStartRot = isHost ? Math.PI / 2 : -Math.PI / 2;
+  const oppStartX = isHost ? 6.2 : -6.2;
+  const oppStartRot = isHost ? -Math.PI / 2 : Math.PI / 2;
+
+  state.player.x = myStartX;
+  state.player.z = 0;
+  state.player.rotY = myStartRot;
+  state.player.hp = stats.maxHp;
+  state.player.maxHp = stats.maxHp;
+  state.player.mp = stats.maxMp;
+  state.player.maxMp = stats.maxMp;
+  state.player.shield = 0;
+  state.player.downed = false;
+  state.player.invulnTimer = 0;
+  state.player.dodgeCd = 0;
+  state.player.sk1Cd = 0;
+  state.player.sk2Cd = 0;
+  state.player.atkCd = 0;
+  state.player.potionCd = 0;
+  state.player.dashTimer = 0;
+  state.player.faceLockTimer = 0;
+  rebuildPlayerMesh();
+
+  const oppInfo = cfg.opponent || {};
+  const oppWepId = oppInfo.weaponTypeId || 'sword_shield';
+  const oppGender = oppInfo.gender === 'female' ? 'female' : 'male';
+  const oppMesh = buildHeroMesh(oppWepId, 0xf43f5e, true, oppGender);
+  oppMesh.position.set(oppStartX, 0, 0);
+  oppMesh.rotation.y = oppStartRot;
+  scene.add(oppMesh);
+
+  state.duel = {
+    isAi: Boolean(cfg.isAi),
+    roomId: cfg.roomId || null,
+    matchId: cfg.matchId || `dm_${Date.now()}`,
+    isHost,
+    phase: 'countdown', // 'countdown' | 'fight' | 'ended'
+    countdownTimer: 3.35,
+    lastCountdownStage: '',
+    timeLeft: 60.0,
+    settled: false,
+    myEscrow: escrowRes.escrowed,
+    oppWager: cfg.oppWager || { type: 'col', col: 0, item: null },
+    opp: {
+      charId: oppInfo.charId || 'opp',
+      name: oppInfo.name || '상대방',
+      gender: oppGender,
+      level: oppInfo.level || 1,
+      cp: oppInfo.cp || 100,
+      weaponTypeId: oppWepId,
+      wep: WEAPON_TYPES[oppWepId] || WEAPON_TYPES.sword_shield,
+      x: oppStartX,
+      z: 0,
+      tx: oppStartX,
+      tz: 0,
+      vx: 0,
+      vz: 0,
+      rotY: oppStartRot,
+      tRotY: oppStartRot,
+      hp: oppInfo.maxHp || stats.maxHp,
+      maxHp: oppInfo.maxHp || stats.maxHp,
+      patk: oppInfo.patk || Math.round(Math.max(stats.patk, stats.matk) * 0.9),
+      def: oppInfo.def || Math.round(stats.def * 0.9),
+      shield: 0,
+      invulnTimer: 0,
+      lastActSeq: 0,
+      atkCd: 0.85,
+      skCd: 3.2,
+      dashCd: 3.5,
+      dashTimer: 0,
+      dashDirX: 0,
+      dashDirZ: 0,
+      strafeDir: Math.random() < 0.5 ? 1 : -1,
+      strafeTimer: 1.5,
+      mesh: oppMesh
+    }
+  };
+
+  floorMesh.material.color.setHex(0x281522);
+  gridHelper.material.color.setHex(0xf43f5e);
+
+  setupCommonCombatHud(stats, FLOORS[0]);
+  document.getElementById('boss-hud').classList.add('hidden');
+  document.getElementById('duel-hud').classList.remove('hidden');
+  document.getElementById('hud-floor-tag').textContent = '⚔️ 1:1 DUEL ARENA';
+  document.getElementById('quickslot-bar')?.classList.add('duel-locked');
+
+  document.getElementById('duel-me-name').textContent = save.name;
+  document.getElementById('duel-opp-name').textContent = state.duel.opp.name;
+  document.getElementById('duel-me-wager-tag').textContent = `내기: ${formatWagerShort(state.duel.myEscrow)}`;
+  document.getElementById('duel-opp-wager-tag').textContent = `내기: ${formatWagerShort(state.duel.oppWager)}`;
+
+  const cdWrap = document.getElementById('duel-countdown-overlay');
+  if (cdWrap) cdWrap.classList.remove('hidden');
+  updateDuelHudDisplay();
+
+  if (!state.duel.isAi) {
+    syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+  }
+}
+
+function updateDuelHudDisplay() {
+  if (!state.duel) return;
+  const meHp = Math.max(0, Math.round(state.player.hp));
+  const meMax = Math.max(1, Math.round(state.player.maxHp));
+  const oppHp = Math.max(0, Math.round(state.duel.opp.hp));
+  const oppMax = Math.max(1, Math.round(state.duel.opp.maxHp));
+
+  const meFill = document.getElementById('duel-me-hp-fill');
+  const oppFill = document.getElementById('duel-opp-hp-fill');
+  if (meFill) meFill.style.width = `${(meHp / meMax) * 100}%`;
+  if (oppFill) oppFill.style.width = `${(oppHp / oppMax) * 100}%`;
+
+  const meTxt = document.getElementById('duel-me-hp-txt');
+  const oppTxt = document.getElementById('duel-opp-hp-txt');
+  if (meTxt) meTxt.textContent = `${meHp.toLocaleString()} / ${meMax.toLocaleString()}`;
+  if (oppTxt) oppTxt.textContent = `${oppHp.toLocaleString()} / ${oppMax.toLocaleString()}`;
+
+  const sec = Math.max(0, Math.ceil(state.duel.timeLeft));
+  const timerEl = document.getElementById('duel-timer-val');
+  if (timerEl) timerEl.textContent = sec;
+  const timerBox = timerEl?.parentElement;
+  if (timerBox) timerBox.classList.toggle('urgent', state.duel.phase === 'fight' && sec <= 10);
+}
+
+function handleDuelRemotePeerState(remote) {
+  if (!state.duel || state.duel.isAi || state.duel.settled) return;
+  const opp = state.duel.opp;
+  opp.tx = typeof remote.x === 'number' ? remote.x : opp.tx;
+  opp.tz = typeof remote.z === 'number' ? remote.z : opp.tz;
+  opp.vx = remote.vx || 0;
+  opp.vz = remote.vz || 0;
+  opp.tRotY = typeof remote.r === 'number' ? remote.r : opp.tRotY;
+  opp.hp = typeof remote.hp === 'number' ? Math.max(0, remote.hp) : opp.hp;
+  opp.maxHp = remote.mhp || opp.maxHp;
+  opp.shield = remote.sh || 0;
+  opp.invulnTimer = remote.inv ? 0.12 : 0;
+
+  if ((remote.aSeq || 0) > (opp.lastActSeq || 0)) {
+    opp.lastActSeq = remote.aSeq;
+    const oCtrl = opp.mesh?.userData?.animCtrl;
+    if (oCtrl) {
+      if (remote.aT === 'attack') oCtrl.triggerAttack(remote.aV || 0, opp.wep?.atkCd || 0.72);
+      else if (remote.aT === 'skill1') oCtrl.triggerSkill(1);
+      else if (remote.aT === 'skill2') oCtrl.triggerSkill(2);
+      else if (remote.aT === 'dodge') oCtrl.triggerDodge(0.32);
+    }
+  }
+
+  if (state.duel.phase === 'fight' && opp.hp <= 0) {
+    finishDuelMatch('win', '💥 KO 승리! 상대방의 HP를 0으로 만들었습니다!');
+  }
+}
+
+function handleDuelIncomingHit(hit) {
+  if (!state.duel || state.duel.phase !== 'fight' || state.duel.settled) return;
+  if (state.player.invulnTimer > 0) {
+    spawnFloatingText('DODGED!', state.player.x, state.player.z, '#34d399');
+    return;
+  }
+  const stats = getPlayerStats();
+  const inc = calcIncomingElementMult(hit.elem || 'none', stats.weaponElement, stats.petElement);
+  let actual = Math.max(12, Math.round((hit.dmg * inc.mult) - stats.def * 0.32));
+  state.shakeTimer = hit.crit ? 0.16 : 0.10;
+
+  if (state.player.shield > 0) {
+    const abs = Math.min(state.player.shield, actual);
+    state.player.shield -= abs;
+    actual -= abs;
+    spawnFloatingText(`보호막 -${abs}`, state.player.x, state.player.z, '#38bdf8');
+  }
+  if (actual > 0) {
+    state.player.hp = Math.max(0, state.player.hp - actual);
+    if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerHit();
+    combatVfx.spawnHitSparks({ x: state.player.x, y: 1.05, z: state.player.z, color: 0xf87171, count: 7 });
+    spawnFloatingText(`${hit.crit ? '💥' : ''}-${actual}`, state.player.x, state.player.z, hit.crit ? '#fbbf24' : '#f87171');
+  }
+
+  if (!state.duel.isAi) {
+    syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+  }
+  if (state.player.hp <= 0) {
+    finishDuelMatch('lose', '💀 KO 패배... 상대방에게 쓰러졌습니다.');
+  }
+}
+
+function handleDuelOpponentForfeit() {
+  if (!state.duel || state.duel.settled) return;
+  finishDuelMatch('win', '🏳️ 상대방이 결투를 기권하거나 이탈하여 부전승했습니다!');
+}
+
+function performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow) {
+  if (!state.duel || state.duel.phase !== 'fight' || state.duel.settled) return;
+  const opp = state.duel.opp;
+
+  if (skillObj?.blinkToBoss) {
+    state.player.x = opp.x - Math.sin(opp.rotY) * 1.9;
+    state.player.z = opp.z - Math.cos(opp.rotY) * 1.9;
+    clampArenaPos(state.player);
+    state.player.invulnTimer = 0.32;
+    showToast(`👤 ${skillObj.name}! 후방 급습!`);
+  }
+
+  const dist = Math.hypot(opp.x - state.player.x, opp.z - state.player.z);
+  const hitReach = range + 1.35;
+
+  if (dist <= hitReach) {
+    state.player.rotY = Math.atan2(opp.x - state.player.x, opp.z - state.player.z);
+    state.player.faceLockTimer = 0.16;
+
+    const isCrit = Math.random() < stats.crit;
+    const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
+    const pvpDmg = Math.max(18, Math.round(rawScaled * (isCrit ? 1.55 : 1.0) * 0.42));
+
+    const resolvePvpHit = () => {
+      if (!state.duel || state.duel.phase !== 'fight' || state.duel.settled) return;
+      if (!skillObj) state.player.mp = Math.min(state.player.maxMp, state.player.mp + 5);
+
+      if (wt.isRanged && Math.hypot(opp.x - state.player.x, opp.z - state.player.z) > range + 3.5) return;
+
+      if (state.duel.isAi) {
+        if (opp.invulnTimer > 0) {
+          spawnFloatingText('DODGED!', opp.x, opp.z, '#34d399');
+          return;
+        }
+        const finalDmg = Math.max(14, Math.round(pvpDmg - (opp.def || 0) * 0.32));
+        opp.hp = Math.max(0, opp.hp - finalDmg);
+        if (opp.mesh?.userData?.animCtrl) opp.mesh.userData.animCtrl.triggerHit();
+        combatVfx.spawnHitSparks({ x: opp.x, y: 1.05, z: opp.z, color: isCrit ? 0xfbbf24 : 0x38bdf8, count: isCrit ? 10 : 6 });
+        spawnFloatingText(`${isCrit ? '💥' : ''}${finalDmg}`, opp.x, opp.z, isCrit ? '#fbbf24' : '#38bdf8');
+        if (!wt.isRanged) state.hitstopTimer = 0.022;
+        if (skillObj) state.shakeTimer = 0.10;
+        if (opp.hp <= 0) {
+          finishDuelMatch('win', '💥 KO 승리! 상대방의 HP를 0으로 만들었습니다!');
+        }
+      } else {
+        queueMyDuelHitToOpponent({
+          dmg: pvpDmg,
+          crit: isCrit,
+          elem: stats.weaponElement || 'none',
+          skillName: skillObj?.name || ''
+        });
+        syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+        combatVfx.spawnHitSparks({ x: opp.x, y: 1.05, z: opp.z, color: isCrit ? 0xfbbf24 : 0x38bdf8, count: 6 });
+        spawnFloatingText(`${isCrit ? '💥' : ''}${pvpDmg}`, opp.x, opp.z, isCrit ? '#fbbf24' : '#38bdf8');
+      }
+    };
+
+    if (wt.isRanged) {
+      spawnProjectile(state.player.x, state.player.z, opp.x, opp.z, skillObj?.projColor || wt.projColor || 0xc084fc, resolvePvpHit);
+    } else {
+      combatVfx.spawnSlashArc({
+        x: state.player.x,
+        z: state.player.z,
+        rotY: state.player.rotY,
+        color: skillObj ? 0xf43f5e : stats.wepGlow,
+        radius: Math.min(2.6, range * 0.65),
+        scale: skillObj ? 1.25 : 1.0
+      });
+      resolvePvpHit();
+    }
+  } else if (!wt.isRanged && !isMovingNow) {
+    state.player.x += Math.sin(state.player.rotY) * 0.22;
+    state.player.z += Math.cos(state.player.rotY) * 0.22;
+    clampArenaPos(state.player);
+  }
+}
+
+function updateDuelCombatFrame(dt, cvx, cvz) {
+  const d = state.duel;
+  if (!d || d.settled) return;
+  const opp = d.opp;
+
+  if (d.phase === 'countdown') {
+    d.countdownTimer -= dt;
+    const cdNumEl = document.getElementById('duel-countdown-num');
+    const cdSubEl = document.getElementById('duel-countdown-sub');
+    let stage = '3';
+    if (d.countdownTimer > 2.35) stage = '3';
+    else if (d.countdownTimer > 1.35) stage = '2';
+    else if (d.countdownTimer > 0.35) stage = '1';
+    else stage = 'FIGHT!';
+
+    if (stage !== d.lastCountdownStage) {
+      d.lastCountdownStage = stage;
+      if (cdNumEl) {
+        cdNumEl.textContent = stage;
+        cdNumEl.classList.toggle('fight', stage === 'FIGHT!');
+        cdNumEl.style.animation = 'none';
+        void cdNumEl.offsetWidth;
+        cdNumEl.style.animation = '';
+      }
+      if (cdSubEl) {
+        cdSubEl.textContent = stage === 'FIGHT!'
+          ? '⚔️ 60초 결투 개시! (포션 사용 불가)'
+          : `⚔️ ${opp.name}님과의 1:1 결투 준비...`;
+      }
+    }
+
+    if (opp.mesh) {
+      opp.mesh.position.set(opp.x, 0, opp.z);
+      opp.mesh.rotation.y = opp.rotY;
+      const oCtrl = opp.mesh.userData?.animCtrl;
+      if (oCtrl) {
+        oCtrl.setLocomotion('idle', 1.0);
+        oCtrl.update(dt);
+      }
+    }
+
+    if (d.countdownTimer <= 0) {
+      d.phase = 'fight';
+      document.getElementById('duel-countdown-overlay')?.classList.add('hidden');
+    }
+    if (!d.isAi) syncDuelFramePacket(save, state.player, 0, 0, {}, false);
+    updateDuelHudDisplay();
+    return;
+  }
+
+  if (d.phase === 'fight') {
+    d.timeLeft = Math.max(0, d.timeLeft - dt);
+
+    if (d.isAi) {
+      opp.invulnTimer = Math.max(0, opp.invulnTimer - dt);
+      opp.atkCd = Math.max(0, opp.atkCd - dt);
+      opp.skCd = Math.max(0, opp.skCd - dt);
+      opp.dashCd = Math.max(0, opp.dashCd - dt);
+      opp.strafeTimer -= dt;
+      if (opp.strafeTimer <= 0) {
+        opp.strafeDir = -opp.strafeDir;
+        opp.strafeTimer = 1.2 + Math.random() * 1.4;
+      }
+
+      const dx = state.player.x - opp.x;
+      const dz = state.player.z - opp.z;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      const oCtrl = opp.mesh?.userData?.animCtrl;
+      const aiMoveSpeed = 3.55;
+      let oMoving = false;
+
+      if (opp.dashTimer > 0) {
+        const sDt = Math.min(dt, opp.dashTimer);
+        opp.x += opp.dashDirX * 9.5 * sDt;
+        opp.z += opp.dashDirZ * 9.5 * sDt;
+        clampArenaPos(opp);
+        opp.dashTimer = Math.max(0, opp.dashTimer - dt);
+        oMoving = true;
+      } else {
+        const desiredDist = opp.wep?.isRanged ? 5.8 : Math.max(2.1, (opp.wep?.range || 2.8) * 0.86);
+        let mvX = 0, mvZ = 0;
+        if (dist > desiredDist + 0.35) {
+          mvX = dx / dist;
+          mvZ = dz / dist;
+        } else if (opp.wep?.isRanged && dist < 3.6) {
+          mvX = -dx / dist;
+          mvZ = -dz / dist;
+        } else {
+          mvX = (-dz / dist) * opp.strafeDir * 0.65;
+          mvZ = (dx / dist) * opp.strafeDir * 0.65;
+        }
+        const mLen = Math.hypot(mvX, mvZ);
+        if (mLen > 0.1) {
+          opp.x += (mvX / mLen) * aiMoveSpeed * dt;
+          opp.z += (mvZ / mLen) * aiMoveSpeed * dt;
+          clampArenaPos(opp);
+          oMoving = true;
+        }
+        opp.rotY = Math.atan2(dx, dz);
+
+        if (opp.dashCd <= 0 && dist < 3.0 && Math.random() < 0.04) {
+          opp.dashCd = 4.2 + Math.random() * 2.0;
+          opp.dashTimer = 0.24;
+          opp.invulnTimer = 0.35;
+          opp.dashDirX = (-dz / dist) * opp.strafeDir;
+          opp.dashDirZ = (dx / dist) * opp.strafeDir;
+          if (oCtrl) oCtrl.triggerDodge(0.32);
+        }
+
+        const reach = (opp.wep?.range || 2.8) + 1.1;
+        if (dist <= reach && opp.atkCd <= 0) {
+          const useSk = opp.skCd <= 0 && Math.random() < 0.42;
+          const wepCd = opp.wep?.atkCd || 0.8;
+          opp.atkCd = Math.max(0.65, wepCd * 1.18);
+          if (useSk) opp.skCd = 4.4 + Math.random() * 1.8;
+
+          if (oCtrl) {
+            if (useSk) oCtrl.triggerSkill(Math.random() < 0.5 ? 1 : 2);
+            else oCtrl.triggerAttack(null, wepCd);
+          }
+
+          const rawAiDmg = Math.max(22, Math.round(opp.patk * (useSk ? 1.48 : 1.0) * 0.42));
+          if (opp.wep?.isRanged) {
+            spawnProjectile(opp.x, opp.z, state.player.x, state.player.z, 0xf43f5e, () => {
+              if (Math.hypot(state.player.x - opp.x, state.player.z - opp.z) <= reach + 3.0) {
+                handleDuelIncomingHit({ dmg: rawAiDmg, crit: useSk && Math.random() < 0.25, elem: 'none' });
+              }
+            });
+          } else {
+            combatVfx.spawnSlashArc({ x: opp.x, z: opp.z, rotY: opp.rotY, color: 0xf43f5e, radius: 1.8, scale: useSk ? 1.2 : 0.95 });
+            handleDuelIncomingHit({ dmg: rawAiDmg, crit: useSk && Math.random() < 0.25, elem: 'none' });
+          }
+        }
+      }
+
+      if (opp.mesh) {
+        opp.mesh.position.set(opp.x, 0, opp.z);
+        opp.mesh.rotation.y = opp.rotY;
+        if (oCtrl) {
+          oCtrl.setLocomotion(oMoving ? 'run' : 'idle', 0.94);
+          oCtrl.update(dt);
+        }
+      }
+    } else {
+      const prevX = opp.x, prevZ = opp.z;
+      const alpha = Math.min(1, dt * 16);
+      opp.x += (opp.tx - opp.x) * alpha;
+      opp.z += (opp.tz - opp.z) * alpha;
+      opp.rotY = lerpAngle(opp.rotY, opp.tRotY, Math.min(1, dt * 18));
+      const spd = Math.hypot(opp.x - prevX, opp.z - prevZ) / Math.max(0.001, dt);
+      if (opp.mesh) {
+        opp.mesh.position.set(opp.x, 0, opp.z);
+        opp.mesh.rotation.y = opp.rotY;
+        const oCtrl = opp.mesh.userData?.animCtrl;
+        if (oCtrl) {
+          if (spd > 2.2) oCtrl.setLocomotion('run', 0.94);
+          else if (spd > 0.35) oCtrl.setLocomotion('walk', 1.0);
+          else oCtrl.setLocomotion('idle', 1.0);
+          oCtrl.update(dt);
+        }
+      }
+      syncDuelFramePacket(save, state.player, cvx, cvz, {}, false);
+    }
+
+    if (d.timeLeft <= 0 && !d.settled) {
+      const myHp = Math.max(0, Math.round(state.player.hp));
+      const oppHp = Math.max(0, Math.round(opp.hp));
+      if (myHp > oppHp) {
+        finishDuelMatch('win', `⏱️ 60초 종료! 잔여 HP 우세로 승리했습니다! (${myHp.toLocaleString()} vs ${oppHp.toLocaleString()})`);
+      } else if (myHp < oppHp) {
+        finishDuelMatch('lose', `⏱️ 60초 종료... 잔여 HP 열세로 패배했습니다. (${myHp.toLocaleString()} vs ${oppHp.toLocaleString()})`);
+      } else {
+        finishDuelMatch('draw', `🤝 60초 종료! 잔여 HP 동일 (${myHp.toLocaleString()}) — 무승부로 내기가 반환됩니다.`);
+      }
+    }
+  }
+
+  updateDuelHudDisplay();
+}
+
+function finishDuelMatch(outcome, reasonText) {
+  const d = state.duel;
+  if (!d || d.settled) return;
+  d.settled = true;
+  d.phase = 'ended';
+
+  const myHpFinal = Math.max(0, Math.round(state.player.hp));
+  const oppHpFinal = Math.max(0, Math.round(d.opp.hp));
+  const oppName = d.opp.name || '상대방';
+  const wasOnline = !d.isAi;
+  const { gainedLines, lostLines } = settleDuelWagerOutcome(save, outcome, d.myEscrow, d.oppWager);
+  persistSave();
+
+  if (wasOnline) {
+    cleanupFinishedOnlineDuelRoom();
+  }
+
+  clearCombatEntities();
+  state.mode = 'town';
+
+  const titleEl = document.getElementById('result-title');
+  const descEl = document.getElementById('result-desc');
+  const rewEl = document.getElementById('result-rewards');
+  const lootEl = document.getElementById('result-loot-list');
+
+  if (titleEl) {
+    titleEl.textContent = outcome === 'win' ? '🏆 DUEL VICTORY!' : outcome === 'draw' ? '🤝 DUEL DRAW' : '💀 DUEL DEFEAT';
+  }
+  if (descEl) descEl.textContent = reasonText;
+  if (rewEl) {
+    rewEl.innerHTML = `
+      <div>⚔️ 최종 HP: <strong>${save.name} ${myHpFinal.toLocaleString()}</strong> vs <strong>${oppName} ${oppHpFinal.toLocaleString()}</strong></div>
+      <div>🏅 누적 전적: ${save.duelWins || 0}승 ${save.duelLosses || 0}패 ${save.duelDraws || 0}무</div>
+      ${gainedLines.map((ln) => `<div style="color:#4ade80;font-weight:800">${ln}</div>`).join('')}
+      ${lostLines.map((ln) => `<div style="color:#f87171;font-weight:800">${ln}</div>`).join('')}
+    `;
+  }
+  if (lootEl) lootEl.innerHTML = '';
+
+  document.getElementById('modal-result').classList.remove('hidden');
   updateHud();
 }
 
@@ -2350,6 +2912,7 @@ function handleDungeonVictory() {
 
 function performAttack(skillObj = null) {
   if (state.mode !== 'combat' || state.player.downed) return;
+  if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const stats = getPlayerStats();
   const wt = stats.wepType;
   const range = skillObj?.range || wt.range;
@@ -2368,7 +2931,11 @@ function performAttack(skillObj = null) {
     if (skillObj) pCtrl.triggerSkill(isSk2 ? 2 : 1);
     else pCtrl.triggerAttack(null, stats.effectiveAtkCd);
   }
-  broadcastOnlineAction(skillObj ? (isSk2 ? 'skill2' : 'skill1') : 'attack', pCtrl ? pCtrl.comboIndex : 0);
+  if (state.combatType === 'duel') {
+    recordMyDuelAction(skillObj ? (isSk2 ? 'skill2' : 'skill1') : 'attack', pCtrl ? pCtrl.comboIndex : 0);
+  } else {
+    broadcastOnlineAction(skillObj ? (isSk2 ? 'skill2' : 'skill1') : 'attack', pCtrl ? pCtrl.comboIndex : 0);
+  }
 
   if (skillObj?.healParty) { grantPartyHeal(skillObj.healParty); showToast(`💚 ${skillObj.name} (Lv.${skillObj.level})! 파티 회복!`); }
   if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); showToast(`💠 ${skillObj.name} (Lv.${skillObj.level})! 보호막 전개!`); }
@@ -3216,6 +3783,7 @@ if (townInteractBtnEl) {
 
 function triggerAttack() {
   if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0) return;
+  if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   if (state.player.atkCd > 0) return;
   state.player.atkCd = getPlayerStats().effectiveAtkCd;
   performAttack(null);
@@ -3232,6 +3800,7 @@ function getCurrentMoveInputVec() {
 
 function triggerDodge() {
   if (state.mode !== 'combat' || state.player.dodgeCd > 0 || state.player.downed || state.player.dashTimer > 0) return;
+  if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const stats = getPlayerStats();
   const { mx, mz, len } = getCurrentMoveInputVec();
   let dirX = Math.sin(state.player.rotY);
@@ -3252,12 +3821,13 @@ function triggerDodge() {
   state.player.faceLockTimer = 0;
   if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerDodge(0.32);
   combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x34d399, maxRadius: 1.1, duration: 0.22 });
-  broadcastOnlineAction('dodge', 0);
-  spawnFloatingText('DASH', state.player.x, state.player.z, '#34d399');
+  if (state.combatType === 'duel') recordMyDuelAction('dodge', 0);
+  else broadcastOnlineAction('dodge', 0);
 }
 
 function triggerSkill1() {
   if (state.player.sk1Cd > 0 || state.player.downed) return;
+  if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const s = getPlayerStats();
   const mpCost = getSkillMpCost(s.sk1);
   if (state.player.mp < mpCost) {
@@ -3271,6 +3841,7 @@ function triggerSkill1() {
 
 function triggerSkill2() {
   if (state.player.sk2Cd > 0 || state.player.downed) return;
+  if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const s = getPlayerStats();
   const mpCost = getSkillMpCost(s.sk2);
   if (state.player.mp < mpCost) {
@@ -3284,6 +3855,10 @@ function triggerSkill2() {
 
 function triggerQuickSlot(idx) {
   if (!save || state.mode !== 'combat' || state.player.downed) return;
+  if (state.combatType === 'duel') {
+    showToast('🚫 결투장에서는 포션을 사용할 수 없습니다!');
+    return;
+  }
   if (state.player.potionCd > 0) return;
   const itemId = save.quickSlots?.[idx];
   if (!itemId) return showToast('비어있는 퀵슬롯입니다. 인벤토리 [소모품] 탭에서 포션을 장착하세요!');
@@ -3735,6 +4310,8 @@ function openTownMenuAction(actionId) {
     openQuestModal();
   } else if (actionId === 'partyboard') {
     openPartyBoardModal();
+  } else if (actionId === 'arena') {
+    openDuelModal();
   }
 }
 
@@ -3748,7 +4325,14 @@ document.getElementById('btn-open-patch').addEventListener('click', () => {
 
 document.getElementById('btn-open-menu').addEventListener('click', () => {
   if (state.mode === 'combat') {
-    if (confirm('전투를 중단하고 거점 마을로 귀환할까요?')) enterTown();
+    if (state.combatType === 'duel' && state.duel && !state.duel.settled) {
+      if (confirm('결투를 기권하고 마을로 돌아갈까요? (건 내기를 잃습니다!)')) {
+        if (!state.duel.isAi) leaveOnlineDuelRoom(true);
+        finishDuelMatch('lose', '🏳️ 결투를 기권하여 패배했습니다.');
+      }
+    } else if (confirm('전투를 중단하고 거점 마을로 귀환할까요?')) {
+      enterTown();
+    }
   } else {
     renderPartyModal(); document.getElementById('modal-party').classList.remove('hidden');
   }
@@ -3768,8 +4352,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v207Note = {
+    version: 'v2.0.7 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[1:1 PvP 결투장 정식 오픈] 마을 서쪽 결투장 및 퀵메뉴 [⚔️ 결투장] 개방 — 온라인 1:1 유저 결투방 & AI 즉시 실전 결투 지원',
+      '[장비·콜 내기 & 사기 방지 상호 수락] 가방 장비 1개(잠긴 장비 보호) 또는 콜(COL)을 내기로 걸고 상대가 건 내기를 실시간 확인 후 양쪽 모두 [✅ 수락]해야 입장 (내기 변경 시 양쪽 수락 자동 초기화)',
+      '[3·2·1 카운트다운 · 60초 결투 · 포션 불가] 입장 후 3·2·1·FIGHT! 카운트다운으로 동시 개전, 결투 중 포션 사용 불가, 60초 내 KO 또는 잔여 HP가 많은 쪽이 상대 내기를 전리품으로 획득',
+      '[대쉬 텍스트 정리] 회피 대쉬 시 화면에 뜨던 DASH 플로팅 문구를 제거해 시야를 깔끔하게 개선'
+    ]
+  };
   const v206Note = {
-    version: 'v2.0.6 (현재 버전)',
+    version: 'v2.0.6',
     date: '2026-12-03',
     items: [
       '[던전 이동속도 & 무기별 공격속도 대폭 리밸런싱] 전투 기본 이동속도를 차분하고 조작하기 쉽게 하향(5.6 → 3.75)하고, 8종 무기의 공격 간격을 무게감에 맞게 차별화(단검 0.46s · 이도류 0.52s · 레이피어 0.58s · 한손검 0.72s · 검방 0.86s · 지팡이 1.02s · 둔기 1.18s · 대검 1.35s) 및 3D 휘두르기 모션 속도 연동',
@@ -4064,7 +4658,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -4520,11 +5114,15 @@ function animate(now) {
     const atkBtnEl = document.getElementById('btn-attack');
     if (atkBtnEl) atkBtnEl.classList.toggle('on-cd', state.player.atkCd > 0.04);
 
-    let mx = joy.dx, mz = joy.dz;
-    if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
-    if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
-    if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
-    if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+    const duelFrozen = state.combatType === 'duel' && state.duel?.phase !== 'fight';
+    let mx = duelFrozen ? 0 : joy.dx;
+    let mz = duelFrozen ? 0 : joy.dz;
+    if (!duelFrozen) {
+      if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+    }
 
     const len = Math.hypot(mx, mz);
     let cvx = 0, cvz = 0;
@@ -4597,22 +5195,38 @@ function animate(now) {
       if (tg.timer <= 0) { scene.remove(tg.mesh); state.telegraphs.splice(i, 1); if (tg.onResolve) tg.onResolve(); }
     }
 
-    if (state.combatType === 'dungeon') updateMobs(dt);
-    else updateBoss(dt);
-    updateAllies(dt);
+    if (state.combatType === 'duel') {
+      updateDuelCombatFrame(dt, cvx, cvz);
+    } else if (state.combatType === 'dungeon') {
+      updateMobs(dt);
+      updateAllies(dt);
+    } else {
+      updateBoss(dt);
+      updateAllies(dt);
+    }
 
     camera.updateMatrixWorld();
-    updateRemotePeersFrame(dt);
-    updateMobHpBarsFrame();
+    if (state.combatType !== 'duel') {
+      updateRemotePeersFrame(dt);
+      updateMobHpBarsFrame();
+      syncOnlinePartyFrame(save, state.player, 'combat', cvx, cvz, false);
+    }
     floor1Arena.update(now * 0.001);
     combatVfx.update(dt);
-    syncOnlinePartyFrame(save, state.player, 'combat', cvx, cvz, false);
 
     let shakeX = 0, shakeZ = 0;
     if (state.shakeTimer > 0) { state.shakeTimer -= dt; shakeX = (Math.random() - 0.5) * 0.45; shakeZ = (Math.random() - 0.5) * 0.45; }
-    _camGoalVec.set(state.player.x + shakeX, 15.5, state.player.z + 11.5 + shakeZ);
-    camera.position.lerp(_camGoalVec, 0.12);
-    camera.lookAt(state.player.x, 0.6, state.player.z - 1.5);
+    if (state.combatType === 'duel' && state.duel?.opp) {
+      const focusX = state.player.x * 0.68 + state.duel.opp.x * 0.32;
+      const focusZ = state.player.z * 0.68 + state.duel.opp.z * 0.32;
+      _camGoalVec.set(focusX + shakeX, 15.8, focusZ + 12.2 + shakeZ);
+      camera.position.lerp(_camGoalVec, 0.12);
+      camera.lookAt(focusX, 0.7, focusZ - 0.8);
+    } else {
+      _camGoalVec.set(state.player.x + shakeX, 15.5, state.player.z + 11.5 + shakeZ);
+      camera.position.lerp(_camGoalVec, 0.12);
+      camera.lookAt(state.player.x, 0.6, state.player.z - 1.5);
+    }
 
     syncAccum += dt;
     if (syncAccum >= 0.1) {

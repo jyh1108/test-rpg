@@ -420,6 +420,7 @@ async function refreshPartyList() {
     const all = await listPartyRooms(30);
     const now = Date.now();
     ui.rooms = all.filter((r) => {
+      if (r.kind === 'duel') return false;
       const memCount = Object.keys(r.members || {}).length;
       if (memCount <= 0) return false;
       if (r.updatedAt && now - r.updatedAt > PARTY_STALE_MS) return false;
