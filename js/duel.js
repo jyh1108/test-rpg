@@ -1,4 +1,5 @@
 import { RARITIES, WEAPON_TYPES, EQUIP_SLOTS, SLOT_ITEM_SUFFIX } from './data.js';
+import { getWeaponIconPath } from './weaponSystem.js';
 import { createPartyNetSync } from './netSync.js';
 import {
   getCloudStatus,
@@ -88,6 +89,7 @@ function sanitizeItemForNet(item) {
     stats: item.stats ? { ...item.stats } : {},
     plus: item.plus || 0,
     pity: item.pity || 0,
+    isStarter: Boolean(item.isStarter),
     locked: false,
     tradeable: true
   };
@@ -138,13 +140,19 @@ function renderWagerDetailCard(w) {
     const r = RARITIES[it.rarityId] || RARITIES.common;
     const plusStr = (it.plus || 0) > 0 ? `+${it.plus} ` : '';
     const slotLabel = EQUIP_SLOTS[it.slot]?.label || SLOT_ITEM_SUFFIX[it.slot] || '장비';
+    const wepImg = getWeaponIconPath(it);
     return `
       <div class="duel-wager-display item rarity-${it.rarityId || 'common'}">
-        <div class="duel-item-head">
-          <span class="text-${it.rarityId || 'common'}">[${r.name}] ${plusStr}${escapeHtml(it.name)}</span>
-          <span class="duel-item-lv">Lv.${it.itemLevel || 1} ${slotLabel}</span>
+        <div class="duel-item-row-flex">
+          ${wepImg ? `<div class="duel-wep-thumb rarity-${it.rarityId || 'common'}"><img class="wep-icon-img duel" src="${wepImg}" alt="" /></div>` : ''}
+          <div class="duel-item-body">
+            <div class="duel-item-head">
+              <span class="text-${it.rarityId || 'common'}">[${r.name}] ${plusStr}${escapeHtml(it.name)}</span>
+              <span class="duel-item-lv">Lv.${it.itemLevel || 1} ${slotLabel}</span>
+            </div>
+            <div class="duel-item-stats">${escapeHtml(renderItemStatSummary(it))}</div>
+          </div>
         </div>
-        <div class="duel-item-stats">${escapeHtml(renderItemStatSummary(it))}</div>
       </div>`;
   }
   return `<div class="duel-wager-display empty">내기 미설정</div>`;
@@ -611,13 +619,19 @@ function renderWagerPickerPanel(save, currentWager, modeKey) {
                 const plusStr = (it.plus || 0) > 0 ? `+${it.plus} ` : '';
                 const isSel = it.uid === curItemUid;
                 const isLocked = Boolean(it.locked);
+                const wepImg = getWeaponIconPath(it);
                 return `
                   <button type="button" class="duel-bag-item ${isSel ? 'selected' : ''} ${isLocked ? 'locked' : ''}" data-duid="${it.uid}" ${isLocked ? 'disabled' : ''}>
-                    <div class="duel-bag-item-top">
-                      <span class="text-${it.rarityId || 'common'}" style="font-weight:800">[${r.name}] ${plusStr}${escapeHtml(it.name)}</span>
-                      <span class="duel-bag-tag">${isLocked ? '🔐 잠금' : (isSel ? '✅ 선택됨' : `Lv.${it.itemLevel || 1}`)}</span>
+                    <div class="duel-item-row-flex">
+                      ${wepImg ? `<div class="duel-wep-thumb sm rarity-${it.rarityId || 'common'}"><img class="wep-icon-img duel" src="${wepImg}" alt="" /></div>` : ''}
+                      <div class="duel-item-body">
+                        <div class="duel-bag-item-top">
+                          <span class="text-${it.rarityId || 'common'}" style="font-weight:800">[${r.name}] ${plusStr}${escapeHtml(it.name)}</span>
+                          <span class="duel-bag-tag">${isLocked ? '🔐 잠금' : (isSel ? '✅ 선택됨' : `Lv.${it.itemLevel || 1}`)}</span>
+                        </div>
+                        <div class="duel-bag-item-sub">${escapeHtml(renderItemStatSummary(it))}</div>
+                      </div>
                     </div>
-                    <div class="duel-bag-item-sub">${escapeHtml(renderItemStatSummary(it))}</div>
                   </button>`;
               }).join('')
           }

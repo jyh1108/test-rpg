@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { JOB_CLASSES, WEAPON_TYPES, SKILLS } from './data.js';
+import { JOB_CLASSES, WEAPON_TYPES, SKILLS, FLOORS } from './data.js';
 
 export const ACTIVE_WEAPON_ORDER = [
   'sword_shield',
@@ -787,7 +787,87 @@ export function installWeaponSystem() {
       baseStats: sharedBaseStats
     };
   });
+
+  // 4) Patch Floor drop level ranges (1F: 1~3, 2F: 2~6, 3F: 5~10, 4F: 9~15, 5F: 14~20)
+  if (Array.isArray(FLOORS)) {
+    FLOORS.forEach((f) => {
+      const cfg = FLOOR_DROP_LEVEL_RANGES[f.floor];
+      if (cfg) {
+        f.minLv = cfg.minLv;
+        f.maxLv = cfg.maxLv;
+      }
+    });
+  }
 }
+
+// === v21.0: FLOOR DROP LEVELS (1F 1~3, 2F 2~6, 3F 5~10, 4F 9~15, 5F 14~20) & WEAPON TIER SYSTEM ===
+export const FLOOR_DROP_LEVEL_RANGES = {
+  1: { minLv: 1, maxLv: 3 },
+  2: { minLv: 2, maxLv: 6 },
+  3: { minLv: 5, maxLv: 10 },
+  4: { minLv: 9, maxLv: 15 },
+  5: { minLv: 14, maxLv: 20 }
+};
+
+const WEAPON_DISPLAY_BASE_NAMES = {
+  sword_shield: '검방',
+  one_hand_sword: '한손검',
+  rapier: '레이피어',
+  dagger: '단검',
+  greatsword: '대검',
+  axe_mace: '전투도끼',
+  staff: '지팡이',
+  dual_blades: '쌍검'
+};
+
+export function isStarterWeaponItem(item) {
+  if (!item || item.slot !== 'weapon') return false;
+  if (item.isStarter === true) return true;
+  if (item.tradeable === false && (item.itemLevel || 1) <= 1) return true;
+  return false;
+}
+
+/**
+ * Returns visual appearance tier:
+ *   0 = Lv.1 Starter weapon (t0)
+ *   1 = Lv.1~5 & Lv.6~10 (t1, Image 1)
+ *   2 = Lv.11~15 & Lv.16~20+ (t2, Image 2)
+ */
+export function getWeaponIconTier(item) {
+  if (!item || item.slot !== 'weapon') return 1;
+  if (isStarterWeaponItem(item)) return 0;
+  const lv = Number(item.itemLevel) || 1;
+  if (lv <= 10) return 1;
+  return 2;
+}
+
+export function getWeaponIconPath(item) {
+  if (!item || item.slot !== 'weapon') return null;
+  const wId = LEGACY_WEAPON_MIGRATION[item.weaponTypeId] || item.weaponTypeId;
+  if (!ACTIVE_WEAPON_ORDER.includes(wId)) return null;
+  const tier = getWeaponIconTier(item);
+  return `./assets/weapons/icons/${wId}_t${tier}.png`;
+}
+
+/**
+ * 5-level interval naming (stats still scale cleanly every 1 level!):
+ *   Starter: 수련용
+ *   Lv.1~5:  강철   (Image 1)
+ *   Lv.6~10: 정예   (Image 1, different name)
+ *   Lv.11~15: 미스릴 (Image 2)
+ *   Lv.16~20+: 흑요석 (Image 2, different name)
+ */
+export function getWeaponTierName(weaponTypeId, itemLevel = 1, isStarter = false) {
+  const wId = LEGACY_WEAPON_MIGRATION[weaponTypeId] || weaponTypeId || 'sword_shield';
+  const base = WEAPON_DISPLAY_BASE_NAMES[wId] || WEAPON_TYPES[wId]?.shortName || '무기';
+  if (isStarter) return `수련용 ${base}`;
+  const lv = Math.max(1, Number(itemLevel) || 1);
+  if (lv <= 5) return `강철 ${base}`;
+  if (lv <= 10) return `정예 ${base}`;
+  if (lv <= 15) return `미스릴 ${base}`;
+  return `흑요석 ${base}`;
+}
+
 
 // === HIDDEN WEAPON & DROP POOL HELPERS ===
 export function isWeaponUnlocked(save, weaponTypeId) {

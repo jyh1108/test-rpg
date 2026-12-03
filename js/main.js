@@ -34,8 +34,12 @@ import {
   checkWeaponSkillUnlock,
   scaleWeaponSkill,
   getWeaponLoadoutIds,
-  createWeaponHeroMesh
+  createWeaponHeroMesh,
+  getWeaponIconTier,
+  getWeaponIconPath,
+  getWeaponTierName
 } from './weaponSystem.js';
+import { initWeaponIconRenderer, preloadWeaponIconImages } from './weaponIcons.js';
 installWeaponSystem();
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
 import {
@@ -217,9 +221,12 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     }
 
     const element = forcedElement || rollWeaponElement(wTypeId, floorNum, isStarter);
+    const tierWeaponName = getWeaponTierName(wTypeId, itemLevel, isStarter);
     return {
       uid: uid('wp'), slot: 'weapon', weaponTypeId: wTypeId, element, rarityId, floor: floorNum, itemLevel, setId,
-      name: `${setObj.name} ${wt.shortName}`, patk, matk, hp: 0, def, stats, plus: 0, pity: 0,
+      isStarter: Boolean(isStarter),
+      iconTier: getWeaponIconTier({ slot: 'weapon', weaponTypeId: wTypeId, itemLevel, isStarter, tradeable: !isStarter }),
+      name: tierWeaponName, patk, matk, hp: 0, def, stats, plus: 0, pity: 0,
       locked: false, tradeable: !isStarter
     };
   } else {
@@ -275,7 +282,7 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
 
   const bag = [
     generateLootItem({
-      floorNum: 1, jobId: 'adventurer', forcedSlot: 'weapon', forcedLevel: 1,
+      floorNum: 1, jobId: 'adventurer', forcedSlot: 'weapon', forcedLevel: 1, isStarter: true,
       forcedWeaponType: 'one_hand_sword', forcedRarity: 'shabby', forcedSetId: job.starterSet
     }),
     generateLootItem({ floorNum: 1, jobId: 'adventurer', forcedSlot: 'head', forcedLevel: 1, forcedRarity: 'common', forcedSetId: job.starterSet }),
@@ -1024,6 +1031,7 @@ const state = {
 };
 
 // Initialize Dedicated Modules (Inventory, Skills, Forge)
+initWeaponIconRenderer(() => save);
 initInventoryUI({
   getSave: () => save,
   getPlayerStats,
@@ -1944,6 +1952,7 @@ function enterTown() {
   document.getElementById('boss-hud').classList.add('hidden');
   if (syncDailyShop(save, generateLootItem, true)) persistSave();
   document.getElementById('hud-floor-tag').textContent = `TOWN // ${save.unlockedFloor}F`;
+  preloadWeaponIconImages();
   updateHud();
 }
 
@@ -2966,7 +2975,9 @@ function handleDungeonVictory() {
             const rar = RARITIES[item.rarityId], setObj = GEAR_SETS[item.setId];
             const slotMeta = EQUIP_SLOTS.find((s) => s.id === item.slot), eff = getEffectiveItemValues(item);
             const mainLine = item.slot === 'weapon' ? `물공 ${eff.patk} / 마공 ${eff.matk}` : `HP +${eff.hp} / 방어 +${eff.def}`;
-            return `<div class="gear-item-card rarity-${item.rarityId}"><div class="gear-top"><h4 class="text-${item.rarityId}">[${rar.name} Lv.${item.itemLevel}] ${slotMeta.icon} ${item.name}</h4><span class="gear-badge">${setObj.name}</span></div><div class="gear-stats">${mainLine} | ${formatStatBadges(item.stats)}</div></div>`;
+            const wepImg = getWeaponIconPath(item);
+            const iconHtml = wepImg ? `<img class="wep-icon-img loot" src="${wepImg}" alt="" />` : slotMeta.icon;
+            return `<div class="gear-item-card rarity-${item.rarityId}"><div class="gear-top"><h4 class="text-${item.rarityId}" style="display:flex;align-items:center;gap:6px">${iconHtml}<span>[${rar.name} Lv.${item.itemLevel}] ${item.name}</span></h4><span class="gear-badge">${setObj.name}</span></div><div class="gear-stats">${mainLine} | ${formatStatBadges(item.stats)}</div></div>`;
           })
           .join('');
 
@@ -4492,8 +4503,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v210Note = {
+    version: 'v2.1.0 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[전 무기 24종 2D 전용 아이콘 적용(assets/weapons/icons)] 8종 무기 × 3단계(Lv.1 기본장비 t0 · Lv.1~10 이미지1 t1 · Lv.11~20 이미지2 t2) 투명 배경 PNG 아이콘을 인벤토리·대장간·상점·결투장·보상창 전체에 자동 연동',
+      '[층별 드랍 레벨 & 5레벨 구간 무기 이름 개편] 1층 Lv.1~3 · 2층 Lv.2~6 · 3층 Lv.5~10 · 4층 Lv.9~15 · 5층 Lv.14~20으로 층별 드랍 레벨을 조정하고, 능력치는 1레벨마다 상승하되 5레벨마다 무기 이름(수련용 → 강철 → 정예 → 미스릴 → 흑요석)이 진화하도록 개편'
+    ]
+  };
   const v2093Note = {
-    version: 'v2.0.9.3 (현재 버전)',
+    version: 'v2.0.9.3',
     date: '2026-12-03',
     items: [
       '[전 무기 공격 범위 전체 축소 & 무기별 리치 차별화] 3D 무기 길이에 비해 과도하게 길던 사거리와 숨은 패딩(+0.55~+1.8m)을 전면 제거하고 8종 무기·32종 스킬의 사거리와 전방 각도를 개성 있게 재조정 (단검 1.35 · 검방 1.60 · 한손검 1.75 · 이도류 1.80 · 둔기 1.95 · 레이피어 2.20 · 대검 2.45 · 지팡이 5.20)'
@@ -4854,7 +4873,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
