@@ -39,7 +39,7 @@ import {
   getWeaponIconPath,
   getWeaponTierName
 } from './weaponSystem.js';
-import { initWeaponIconRenderer, preloadWeaponIconImages } from './weaponIcons.js';
+import { initWeaponIconRenderer, preloadWeaponIconImages, refreshWeaponIcons } from './weaponIcons.js';
 installWeaponSystem();
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
 import {
@@ -4394,9 +4394,9 @@ document.getElementById('btn-return-town').addEventListener('click', () => { clo
 document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.modal;
-    if (target === 'modal-inventory') { openInventoryModal('bag'); return; }
+    if (target === 'modal-inventory') { openInventoryModal('bag'); requestAnimationFrame(refreshWeaponIcons); return; }
     if (target === 'modal-skills') { openSkillsModal(); return; }
-    if (target === 'modal-forge') { openForgeModal(null); return; }
+    if (target === 'modal-forge') { openForgeModal(null); requestAnimationFrame(refreshWeaponIcons); return; }
     if (target === 'modal-quest') { openQuestModal(); return; }
     if (target === 'modal-tower') renderTowerModal();
     if (target === 'modal-patch') renderPatchModal();
@@ -4448,13 +4448,13 @@ function openTownMenuAction(actionId) {
       });
     }
   } else if (actionId === 'inventory') {
-    openInventoryModal('bag');
+    openInventoryModal('bag'); requestAnimationFrame(refreshWeaponIcons);
   } else if (actionId === 'skills') {
     openSkillsModal();
   } else if (actionId === 'forge') {
-    openForgeModal(null);
+    openForgeModal(null); requestAnimationFrame(refreshWeaponIcons);
   } else if (actionId === 'shop') {
-    openShopModal();
+    openShopModal(); requestAnimationFrame(refreshWeaponIcons);
   } else if (actionId === 'guild') {
     openGuildModal();
   } else if (actionId === 'quest') {
@@ -4503,8 +4503,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2101Note = {
+    version: 'v2.1.0.1 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[인벤토리 무기 이미지 미표시 버그 수정] js/weaponIcons.js가 참조하던 인벤토리 컨테이너 ID를 실제 ID(#inv-root)로 수정하고, 기존 인벤토리·대장간의 SVG 무기 아이콘과 모든 data-* UID 속성을 자동 감지해 24종 2D PNG 무기 이미지로 즉시 교체하도록 보강'
+    ]
+  };
   const v210Note = {
-    version: 'v2.1.0 (현재 버전)',
+    version: 'v2.1.0',
     date: '2026-12-03',
     items: [
       '[전 무기 24종 2D 전용 아이콘 적용(assets/weapons/icons)] 8종 무기 × 3단계(Lv.1 기본장비 t0 · Lv.1~10 이미지1 t1 · Lv.11~20 이미지2 t2) 투명 배경 PNG 아이콘을 인벤토리·대장간·상점·결투장·보상창 전체에 자동 연동',
@@ -4873,7 +4880,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
