@@ -97,31 +97,33 @@
       </div>
     </header>
 
-    <div id="boss-hud" class="boss-hud hidden">
+    <div id="boss-hud" class="boss-hud sao-boss-top hidden">
       <div class="boss-header">
-        <img id="boss-hud-icon" src="./assets/boss1.svg" alt="Boss" />
         <div class="boss-title-wrap">
           <div class="boss-name-row">
+            <img id="boss-hud-icon" src="./assets/boss1.svg" alt="Boss" />
             <span id="boss-hud-floor" class="boss-floor-pill">1F BOSS</span>
             <span id="boss-hud-elem" class="elem-badge elem-none">⚪ 무</span>
             <span id="boss-hud-name" class="boss-name">일팡 더 코볼트 로드</span>
             <span id="boss-hud-affinity" class="boss-aff-pill hidden"></span>
+            <span id="boss-hp-text" class="boss-hp-text">1,000</span>
+            <span id="boss-hp-bars-badge" class="boss-hp-bars-badge hidden">×4</span>
           </div>
           <div class="boss-hp-wrap">
             <div id="boss-hp-under" class="boss-hp-under"></div>
             <div id="boss-hp-fill" class="boss-hp-fill"></div>
-            <span id="boss-hp-text" class="boss-hp-text">100%</span>
-            <span id="boss-hp-bars-badge" class="boss-hp-bars-badge hidden">×4</span>
           </div>
-          <div id="boss-sao-pips" class="boss-sao-pips hidden">
-            <span class="sao-pip p1"></span>
-            <span class="sao-pip p2"></span>
-            <span class="sao-pip p3"></span>
-            <span class="sao-pip p4"></span>
-          </div>
-          <div class="boss-stagger-wrap">
-            <div id="boss-stagger-fill" class="boss-stagger-fill"></div>
-            <span id="boss-stagger-text">STAGGER 0%</span>
+          <div class="boss-sub-gauges">
+            <div id="boss-sao-pips" class="boss-sao-pips hidden">
+              <span class="sao-pip p1"></span>
+              <span class="sao-pip p2"></span>
+              <span class="sao-pip p3"></span>
+              <span class="sao-pip p4"></span>
+            </div>
+            <div class="boss-stagger-wrap">
+              <div id="boss-stagger-fill" class="boss-stagger-fill"></div>
+              <span id="boss-stagger-text">STAGGER 0%</span>
+            </div>
           </div>
         </div>
       </div>

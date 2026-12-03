@@ -2561,3 +2561,294 @@ body.perf-no-blur *::after {
   pointer-events: none;
   letter-spacing: 0.2px;
 }
+
+/* === v21.5: SLEEK SAO TOP BOSS HP BAR + NON-OVERLAPPING TOAST + WORLD-SPACE BOSS SIDE BARS === */
+#toast-banner.toast-banner {
+  top: 120px;
+  bottom: auto !important;
+  z-index: 60 !important;
+  max-width: min(88vw, 340px) !important;
+  padding: 5px 12px !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  line-height: 1.3 !important;
+  border-radius: 999px !important;
+  background: rgba(10, 15, 32, 0.84) !important;
+  border: 1px solid rgba(56, 189, 248, 0.55) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55) !important;
+  pointer-events: none !important;
+  transition: top 0.12s ease-out;
+}
+
+/* Sleek Frameless SAO Top Boss Bar (inspired by SAO game HUD) */
+#boss-hud.boss-hud {
+  width: min(94vw, 420px) !important;
+  max-width: 420px !important;
+  padding: 5px 10px 6px !important;
+  margin: 5px auto 0 !important;
+  border-radius: 6px !important;
+  background: linear-gradient(180deg, rgba(6, 10, 22, 0.74) 0%, rgba(8, 12, 26, 0.44) 78%, rgba(8, 12, 26, 0.08) 100%) !important;
+  border: none !important;
+  border-top: 1px solid rgba(244, 63, 94, 0.45) !important;
+  box-shadow: none !important;
+  gap: 3px !important;
+}
+
+#boss-hud .boss-header {
+  gap: 0 !important;
+  align-items: stretch !important;
+}
+
+#boss-hud .boss-title-wrap {
+  gap: 4px !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+}
+
+#boss-hud .boss-name-row {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+}
+
+#boss-hud #boss-hud-icon {
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(244, 114, 182, 0.75) !important;
+  box-shadow: 0 0 6px rgba(236, 72, 153, 0.55) !important;
+  flex-shrink: 0 !important;
+  object-fit: cover !important;
+}
+
+#boss-hud.dungeon-wave-mode #boss-hud-icon {
+  display: none !important;
+}
+
+#boss-hud .boss-floor-pill {
+  font-size: 10px !important;
+  font-weight: 900 !important;
+  padding: 0 4px !important;
+  border-radius: 3px !important;
+  background: transparent !important;
+  border: none !important;
+  color: #fb7185 !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(244, 63, 94, 0.5) !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+#boss-hud #boss-hud-elem {
+  font-size: 9px !important;
+  padding: 0 4px !important;
+  border-radius: 3px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+#boss-hud .boss-name {
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  color: #ffe4e6 !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98), 0 0 8px rgba(236, 72, 153, 0.35) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+}
+
+#boss-hud .boss-aff-pill {
+  font-size: 8.5px !important;
+  padding: 1px 4px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+#boss-hud .boss-hp-text {
+  position: static !important;
+  inset: auto !important;
+  display: inline-block !important;
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  font-variant-numeric: tabular-nums !important;
+  color: #f8fafc !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98) !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  margin-left: 2px !important;
+}
+
+#boss-hud .boss-hp-bars-badge {
+  position: static !important;
+  transform: none !important;
+  font-size: 9.5px !important;
+  font-weight: 900 !important;
+  padding: 0 4px !important;
+  border-radius: 3px !important;
+  background: rgba(15, 23, 42, 0.78) !important;
+  border: 1px solid rgba(250, 204, 21, 0.65) !important;
+  color: #fde047 !important;
+  line-height: 1.3 !important;
+  flex-shrink: 0 !important;
+}
+
+/* Razor-sharp glowing SAO main HP line */
+#boss-hud .boss-hp-wrap {
+  height: 8px !important;
+  border-radius: 2px !important;
+  position: relative !important;
+  overflow: hidden !important;
+  background: rgba(15, 23, 42, 0.85) !important;
+  border: 1px solid rgba(248, 250, 252, 0.28) !important;
+  box-shadow: 0 0 10px rgba(217, 70, 239, 0.35), 0 2px 6px rgba(0, 0, 0, 0.65) !important;
+  transform: skewX(-16deg);
+}
+
+#boss-hud .boss-hp-fill {
+  position: relative !important;
+  z-index: 2 !important;
+  height: 100% !important;
+  transition: width 0.08s linear !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 8px rgba(244, 63, 94, 0.65) !important;
+}
+
+#boss-hud .boss-sub-gauges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#boss-hud .boss-sao-pips {
+  width: 66px;
+  flex-shrink: 0;
+  height: 4px;
+  gap: 2px;
+  margin-top: 0;
+}
+
+#boss-hud .boss-stagger-wrap {
+  flex: 1;
+  height: 8px !important;
+  border-radius: 2px !important;
+  margin-top: 0 !important;
+  background: rgba(15, 23, 42, 0.72) !important;
+  border: 1px solid rgba(251, 191, 36, 0.25) !important;
+}
+
+#boss-hud #boss-stagger-text {
+  font-size: 7.5px !important;
+  line-height: 8px !important;
+  letter-spacing: 0.3px !important;
+}
+
+#boss-hud .mechanic-banner {
+  margin-top: 3px !important;
+  padding: 2px 8px !important;
+  font-size: 10px !important;
+  border-radius: 4px !important;
+  background: rgba(120, 53, 15, 0.78) !important;
+  border: 1px solid rgba(251, 191, 36, 0.65) !important;
+}
+
+/* === SAO ANIME WORLD-SPACE BOSS OVERLAY (RED DIAMOND + NAME + STACKED SLANTED SIDE BARS) === */
+.sao-boss-overhead {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  will-change: transform;
+}
+
+.sao-boss-cursor {
+  width: 9px;
+  height: 15px;
+  background: linear-gradient(180deg, #ff6b6b 0%, #ef4444 50%, #991b1b 100%);
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  filter: drop-shadow(0 0 5px rgba(239, 68, 68, 0.95));
+  animation: saoCursorPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes saoCursorPulse {
+  0%, 100% { transform: translateY(0) scale(1); opacity: 0.95; }
+  50% { transform: translateY(-2px) scale(1.12); opacity: 1; }
+}
+
+.sao-boss-world-name {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #f8fafc;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  text-shadow:
+    -1px -1px 0 #090d16,
+     1px -1px 0 #090d16,
+    -1px  1px 0 #090d16,
+     1px  1px 0 #090d16,
+     0 2px 6px rgba(0, 0, 0, 0.95);
+}
+
+/* Iconic SAO Stacked Slanted Side HP Bars beside the Boss */
+.sao-boss-sidebars {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  will-change: transform;
+}
+
+.sao-side-bar-track {
+  position: relative;
+  width: 68px;
+  height: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(241, 245, 249, 0.92);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.85), inset 0 0 3px rgba(0, 0, 0, 0.65);
+  transform: skewX(-28deg);
+  overflow: hidden;
+  transition: opacity 0.2s ease;
+}
+
+.sao-boss-sidebars.midboss .sao-side-bar-track {
+  width: 58px;
+  height: 7px;
+}
+
+.sao-side-bar-track.b-idx-0 { margin-left: 10px; }
+.sao-side-bar-track.b-idx-1 { margin-left: 6px; }
+.sao-side-bar-track.b-idx-2 { margin-left: 2px; }
+.sao-side-bar-track.b-idx-3 { margin-left: -2px; }
+
+.sao-side-bar-track.depleted {
+  opacity: 0.24;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.sao-side-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #65a30d 0%, #84cc16 55%, #bef264 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: width 0.08s linear, background 0.15s ease;
+}
+
+.sao-side-bar-fill.tone-yellow {
+  background: linear-gradient(90deg, #ca8a04 0%, #facc15 65%, #fef08a 100%);
+}
+.sao-side-bar-fill.tone-orange {
+  background: linear-gradient(90deg, #c2410c 0%, #f97316 65%, #fdba74 100%);
+}
+.sao-side-bar-fill.tone-red {
+  background: linear-gradient(90deg, #b91c1c 0%, #ef4444 65%, #fca5a5 100%);
+}
