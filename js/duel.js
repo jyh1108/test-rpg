@@ -249,27 +249,37 @@ function buildMyMemberSnapshot(save) {
   };
 }
 
+const RANDOM_AI_DUEL_NAMES = [
+  '검은별', '하늘검객', '은빛여명', '밤안개', '푸른바람', '붉은달빛',
+  '서리칼날', '폭풍질주', '새벽빛', '황혼기사', '유성우', '천둥번개',
+  '별빛검사', '여우비', '겨울바람', '그림자별', '백은기사', '푸른혜성',
+  '달빛검객', '불꽃송곳니', '청풍명월', '초승달', '노을빛', '백야행',
+  '바람칼날', '은하수', '적월기사', '검은혜성', '눈꽃송이', '창공의빛'
+];
+const RANDOM_AI_DUEL_WEAPONS = [
+  'sword_shield', 'one_hand_sword', 'rapier', 'dagger',
+  'greatsword', 'axe_mace', 'staff', 'dual_blades'
+];
+
 function ensureAiDuelOpponent(save) {
   const stats = ctx.getPlayerStats();
   const floor = Math.max(1, save.unlockedFloor || 1);
-  const pools = [
-    { name: '유우키 (검성 AI)', gender: 'female', weaponTypeId: 'one_hand_sword' },
-    { name: '아스나 (섬광 AI)', gender: 'female', weaponTypeId: 'rapier' },
-    { name: '키리토 (흑검사 AI)', gender: 'male', weaponTypeId: 'dual_blades' },
-    { name: '클라인 (무사 AI)', gender: 'male', weaponTypeId: 'greatsword' },
-    { name: '에길 (전사 AI)', gender: 'male', weaponTypeId: 'axe_mace' }
-  ];
-  const pick = pools[Math.floor(Math.random() * pools.length)];
+  const prevName = ui.aiOppProfile?.name || '';
+  const namePool = RANDOM_AI_DUEL_NAMES.filter((n) => n !== prevName && n !== save?.name);
+  const randName = namePool[Math.floor(Math.random() * namePool.length)] || '은빛여명';
+  const randGender = Math.random() < 0.5 ? 'female' : 'male';
+  const randWep = RANDOM_AI_DUEL_WEAPONS[Math.floor(Math.random() * RANDOM_AI_DUEL_WEAPONS.length)];
+
   ui.aiOppProfile = {
     charId: `ai_duel_${Date.now()}`,
-    name: pick.name,
-    gender: pick.gender,
+    name: randName,
+    gender: randGender,
     level: save.level || 1,
     cp: Math.round((stats.combatPower || 150) * (0.94 + Math.random() * 0.12)),
     maxHp: Math.round((stats.maxHp || 1000) * 1.05),
     patk: Math.round(Math.max(stats.patk || 50, stats.matk || 50) * 0.92),
     def: Math.round((stats.def || 20) * 0.9),
-    weaponTypeId: pick.weaponTypeId,
+    weaponTypeId: randWep,
     floor
   };
   syncAiOpponentWager(save);

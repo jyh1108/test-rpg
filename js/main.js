@@ -47,6 +47,7 @@ import {
   createCombatVfxManager
 } from './glbModels.js';
 import { createFloor1Arena } from './floor1.js';
+import { createDuelArena } from './duelArena.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
 import { initForgeUI, openForgeModal } from './forge.js';
@@ -686,6 +687,7 @@ arenaGroup.add(gridHelper);
 
 const townWorld = createTownWorld(scene);
 const floor1Arena = createFloor1Arena(scene);
+const duelArena = createDuelArena(scene);
 const combatVfx = createCombatVfxManager(scene);
 
 // Smart Hero Builder: Uses Kirito (male) / Yuuki (female) GLB for all weapon types
@@ -740,7 +742,20 @@ function buildMobMesh(floorNum, isMidBoss = false) {
   return mesh;
 }
 
+function setDuelArenaVisual() {
+  floor1Arena.setVisible(false);
+  duelArena.setVisible(false);
+  arenaGroup.visible = false;
+  duelArena.setVisible(true);
+  scene.background.setHex(0x7cc4fa);
+  scene.fog.color.setHex(0xcbe8ff);
+  scene.fog.density = 0.0052;
+  dirLight.color.setHex(0xf4f9ff);
+  dirLight.intensity = 1.55;
+}
+
 function setCombatArenaVisual(floorNum, isBoss = false) {
+  duelArena.setVisible(false);
   const useFloor1Field = floorNum === 1;
   floor1Arena.setVisible(useFloor1Field);
   arenaGroup.visible = !useFloor1Field;
@@ -2034,10 +2049,8 @@ function startDuelCombat(cfg) {
     }
   };
 
-  floorMesh.material.color.setHex(0x281522);
-  gridHelper.material.color.setHex(0xf43f5e);
-
   setupCommonCombatHud(stats, FLOORS[0]);
+  setDuelArenaVisual();
   document.getElementById('boss-hud').classList.add('hidden');
   document.getElementById('duel-hud').classList.remove('hidden');
   document.getElementById('hud-floor-tag').textContent = '⚔️ 1:1 DUEL ARENA';
@@ -4369,8 +4382,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v208Note = {
+    version: 'v2.0.8 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[천공 결투장 3D 전용 배경 개편(js/duelArena.js)] 구름 바다 위에 떠 있는 원형 대리석 투기장 · 중앙 푸른 발광 검 문양 · 8개 부유 크리스탈 기둥 · 북쪽 천공 성문 포털 & 검 문장 깃발 · 남북 대리석 다리 구현',
+      '[조이스틱 상단 핑 버튼 제거] 이동 조이스틱 위를 가리던 [집결! · 토템! · 살려!] 버튼 바를 제거해 조작 시야를 깔끔하게 정리',
+      '[결투장 AI 랜덤 닉네임] 기존 소아온 캐릭터명 대신 30종 랜덤 모험가 닉네임 · 랜덤 성별 · 랜덤 무기로 매번 새로운 AI 도전자 등장'
+    ]
+  };
   const v2072Note = {
-    version: 'v2.0.7.2 (현재 버전)',
+    version: 'v2.0.7.2',
     date: '2026-12-03',
     items: [
       '[1-1 고블린 던전 멈춤 버그 완전 수정] v20.6 패치 중 js/glbModels.js에서 누락되었던 뼈대 회전 함수(applyParentDeltaEuler)를 복구 — 고블린이 공격·피격·무력화될 때마다 예외가 발생해 3D 렌더링만 정지하던 원인을 100% 해결',
@@ -4691,7 +4713,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -5249,6 +5271,7 @@ function animate(now) {
       syncOnlinePartyFrame(save, state.player, 'combat', cvx, cvz, false);
     }
     floor1Arena.update(now * 0.001);
+    duelArena.update(now * 0.001);
     combatVfx.update(dt);
 
     let shakeX = 0, shakeZ = 0;
