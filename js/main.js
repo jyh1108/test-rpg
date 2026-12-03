@@ -2040,6 +2040,7 @@ function startDuelCombat(cfg) {
       lastActSeq: 0,
       atkCd: 0.85,
       skCd: 3.2,
+      swingTimer: 0,
       dashCd: 3.5,
       dashTimer: 0,
       dashDirX: 0,
@@ -2286,6 +2287,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
       opp.atkCd = Math.max(0, opp.atkCd - dt);
       opp.skCd = Math.max(0, opp.skCd - dt);
       opp.dashCd = Math.max(0, opp.dashCd - dt);
+      opp.swingTimer = Math.max(0, (opp.swingTimer || 0) - dt);
       opp.strafeTimer -= dt;
       if (opp.strafeTimer <= 0) {
         opp.strafeDir = -opp.strafeDir;
@@ -2298,6 +2300,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
       const oCtrl = opp.mesh?.userData?.animCtrl;
       const aiMoveSpeed = 3.55;
       let oMoving = false;
+      const aiSwinging = opp.swingTimer > 0 || (oCtrl && (oCtrl.actionType === 'attack' || oCtrl.actionType === 'skill1' || oCtrl.actionType === 'skill2') && oCtrl.actionTimer > 0);
 
       if (opp.dashTimer > 0) {
         const sDt = Math.min(dt, opp.dashTimer);
@@ -2306,45 +2309,23 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
         clampArenaPos(opp);
         opp.dashTimer = Math.max(0, opp.dashTimer - dt);
         oMoving = true;
+      } else if (aiSwinging) {
+        // Duel AI stops completely in place while swinging or casting a skill
+        oMoving = false;
       } else {
-        const desiredDist = opp.wep?.isRanged ? 5.8 : Math.max(2.1, (opp.wep?.range || 2.8) * 0.86);
-        let mvX = 0, mvZ = 0;
-        if (dist > desiredDist + 0.35) {
-          mvX = dx / dist;
-          mvZ = dz / dist;
-        } else if (opp.wep?.isRanged && dist < 3.6) {
-          mvX = -dx / dist;
-          mvZ = -dz / dist;
-        } else {
-          mvX = (-dz / dist) * opp.strafeDir * 0.65;
-          mvZ = (dx / dist) * opp.strafeDir * 0.65;
-        }
-        const mLen = Math.hypot(mvX, mvZ);
-        if (mLen > 0.1) {
-          opp.x += (mvX / mLen) * aiMoveSpeed * dt;
-          opp.z += (mvZ / mLen) * aiMoveSpeed * dt;
-          clampArenaPos(opp);
-          oMoving = true;
-        }
-        opp.rotY = Math.atan2(dx, dz);
-
-        if (opp.dashCd <= 0 && dist < 3.0 && Math.random() < 0.04) {
-          opp.dashCd = 4.2 + Math.random() * 2.0;
-          opp.dashTimer = 0.24;
-          opp.invulnTimer = 0.35;
-          opp.dashDirX = (-dz / dist) * opp.strafeDir;
-          opp.dashDirZ = (dx / dist) * opp.strafeDir;
-          if (oCtrl) oCtrl.triggerDodge(0.32);
-        }
-
-        const reach = (opp.wep?.range || 2.8) + 1.1;
+        const reach = (opp.wep?.range || 2.8) + 0.9;
         if (dist <= reach && opp.atkCd <= 0) {
+          // Stop in place, face target, and swing cleanly
+          oMoving = false;
+          opp.rotY = Math.atan2(dx, dz);
           const useSk = opp.skCd <= 0 && Math.random() < 0.42;
           const wepCd = opp.wep?.atkCd || 0.8;
-          opp.atkCd = Math.max(0.65, wepCd * 1.18);
+          opp.atkCd = Math.max(0.68, wepCd * 1.2);
+          opp.swingTimer = useSk ? 0.56 : Math.max(0.36, Math.min(0.68, wepCd * 0.72));
           if (useSk) opp.skCd = 4.4 + Math.random() * 1.8;
 
           if (oCtrl) {
+            oCtrl.setLocomotion('idle', 1.0);
             if (useSk) oCtrl.triggerSkill(Math.random() < 0.5 ? 1 : 2);
             else oCtrl.triggerAttack(null, wepCd);
           }
@@ -2358,6 +2339,37 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
             });
           } else {
             handleDuelIncomingHit({ dmg: rawAiDmg, crit: useSk && Math.random() < 0.25, elem: 'none' });
+          }
+        } else {
+          const desiredDist = opp.wep?.isRanged ? 5.8 : Math.max(2.1, (opp.wep?.range || 2.8) * 0.86);
+          let mvX = 0, mvZ = 0;
+          if (dist > desiredDist + 0.35) {
+            mvX = dx / dist;
+            mvZ = dz / dist;
+          } else if (opp.wep?.isRanged && dist < 3.6) {
+            mvX = -dx / dist;
+            mvZ = -dz / dist;
+          } else {
+            mvX = (-dz / dist) * opp.strafeDir * 0.65;
+            mvZ = (dx / dist) * opp.strafeDir * 0.65;
+          }
+          const mLen = Math.hypot(mvX, mvZ);
+          if (mLen > 0.1) {
+            opp.x += (mvX / mLen) * aiMoveSpeed * dt;
+            opp.z += (mvZ / mLen) * aiMoveSpeed * dt;
+            clampArenaPos(opp);
+            oMoving = true;
+          }
+          opp.rotY = Math.atan2(dx, dz);
+
+          if (opp.dashCd <= 0 && dist < 3.0 && Math.random() < 0.04) {
+            opp.dashCd = 4.2 + Math.random() * 2.0;
+            opp.dashTimer = 0.24;
+            opp.invulnTimer = 0.35;
+            opp.swingTimer = 0;
+            opp.dashDirX = (-dz / dist) * opp.strafeDir;
+            opp.dashDirZ = (dx / dist) * opp.strafeDir;
+            if (oCtrl) oCtrl.triggerDodge(0.32);
           }
         }
       }
@@ -3369,32 +3381,35 @@ function updateMobs(dt) {
       if (d < bestD) { bestD = d; target = c; }
     });
 
+    if (!Array.isArray(m.pendingHits)) m.pendingHits = [];
+    m.swingTimer = Math.max(0, (m.swingTimer || 0) - dt);
+    const mobSwingingNow = m.swingTimer > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
+
     const dx = target.ref.x - m.x, dz = target.ref.z - m.z;
     const dist = Math.hypot(dx, dz);
-    m.rotY = Math.atan2(dx, dz);
-    m.mesh.rotation.y = m.rotY;
-
     let mobMoving = false;
-    if (dist > m.range) {
-      m.x += (dx / dist) * m.speed * dt;
-      m.z += (dz / dist) * m.speed * dt;
-      mobMoving = true;
-    }
 
-    state.mobs.forEach((other) => {
-      if (other === m) return;
-      const ox = m.x - other.x, oz = m.z - other.z;
-      const od = Math.hypot(ox, oz);
-      if (od > 0.01 && od < 1.5) {
-        m.x += (ox / od) * 1.8 * dt;
-        m.z += (oz / od) * 1.8 * dt;
+    if (!mobSwingingNow) {
+      m.rotY = Math.atan2(dx, dz);
+      m.mesh.rotation.y = m.rotY;
+      if (dist > m.range) {
+        m.x += (dx / dist) * m.speed * dt;
+        m.z += (dz / dist) * m.speed * dt;
+        mobMoving = true;
       }
-    });
-    clampArenaPos(m);
+      state.mobs.forEach((other) => {
+        if (other === m) return;
+        const ox = m.x - other.x, oz = m.z - other.z;
+        const od = Math.hypot(ox, oz);
+        if (od > 0.01 && od < 1.5) {
+          m.x += (ox / od) * 1.8 * dt;
+          m.z += (oz / od) * 1.8 * dt;
+        }
+      });
+      clampArenaPos(m);
+    }
     m.mesh.position.set(m.x, 0, m.z);
-
-    // Resolve motion-synced direct melee hits (no ground hit-range telegraph on normal enemies!)
-    if (!Array.isArray(m.pendingHits)) m.pendingHits = [];
+    m.mesh.rotation.y = m.rotY;
     for (let hi = m.pendingHits.length - 1; hi >= 0; hi--) {
       const ph = m.pendingHits[hi];
       ph.delay -= dt;
@@ -3429,11 +3444,15 @@ function updateMobs(dt) {
     }
 
     m.atkTimer -= dt;
-    const isMidSwing = m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
+    const isMidSwing = m.swingTimer > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
     if (m.atkTimer <= 0 && !isMidSwing && dist <= m.range + 0.95) {
+      mobMoving = false;
+      m.rotY = Math.atan2(dx, dz);
+      m.mesh.rotation.y = m.rotY;
       // Slightly faster goblin attack cadence (normal: 1.35~1.65s, midboss: 1.75s)
       m.atkTimer = m.isMidBoss ? 1.75 : (1.35 + Math.random() * 0.30);
       const atkInfo = mCtrl ? mCtrl.triggerAttack() : null;
+      m.swingTimer = atkInfo ? Math.max(0.36, atkInfo.duration) : 0.36;
       if (!mCtrl) m.lungeTimer = 0.24;
       m.atkSeq = (m.atkSeq || 0) + 1;
       m.atkVar = atkInfo ? atkInfo.variant : 0;
@@ -3503,13 +3522,18 @@ function updateBoss(dt) {
   const tankAlly = candidates.find((c) => !c.isPlayer && c.ref.weaponTypeId === 'sword_shield');
   if (tankAlly && save.equipped.weapon?.weaponTypeId !== 'sword_shield' && Math.random() < 0.65) target = tankAlly;
 
+  b.swingTimer = Math.max(0, (b.swingTimer || 0) - dt);
   const dx = target.ref.x - b.x, dz = target.ref.z - b.z, dist = Math.hypot(dx, dz);
-  b.rotY = Math.atan2(dx, dz); b.mesh.rotation.y = b.rotY;
+  const bossAttackingNow = b.castingSpecial || b.swingTimer > 0;
 
-  if (!b.castingSpecial && dist > 3.2) {
-    const spd = b.phase2 ? 3.5 : 2.6;
-    b.x += (dx / dist) * spd * dt; b.z += (dz / dist) * spd * dt;
-    b.mesh.position.set(b.x, 0, b.z);
+  if (!bossAttackingNow) {
+    b.rotY = Math.atan2(dx, dz);
+    b.mesh.rotation.y = b.rotY;
+    if (dist > 3.2) {
+      const spd = b.phase2 ? 3.5 : 2.6;
+      b.x += (dx / dist) * spd * dt; b.z += (dz / dist) * spd * dt;
+      b.mesh.position.set(b.x, 0, b.z);
+    }
   }
 
   b.actionTimer -= dt;
@@ -3534,8 +3558,10 @@ function updateBoss(dt) {
         }
       });
     } else if (mech === 'totems' && state.totems.length === 0 && Math.random() < 0.35) {
+      b.swingTimer = 0.75;
       spawnPoisonTotems();
     } else if ((mech === 'share_stack' || (mech === 'emperor_phase2' && b.phase2)) && Math.random() < 0.5) {
+      b.swingTimer = 0.9;
       setMechanicBanner('🟠 쉐어(집결) 표식! 파티원들과 주황 원 안에 함께 뭉치세요!');
       if (isOnlineHost(save)) {
         broadcastOnlineTelegraph({ type: 'share', x: state.player.x, z: state.player.z, radius: 3.3, duration: 2.6, color: 0xf97316, dmgMult: 2.4, banner: '🟠 쉐어(집결) 표식! 파티원들과 주황 원 안에 함께 뭉치세요!' });
@@ -3552,6 +3578,9 @@ function updateBoss(dt) {
         }
       });
     } else {
+      b.rotY = Math.atan2(dx, dz);
+      b.mesh.rotation.y = b.rotY;
+      b.swingTimer = 1.45;
       if (isOnlineHost(save)) {
         broadcastOnlineTelegraph({ type: 'cone', x: b.x, z: b.z, radius: 5.5, angle: b.rotY, duration: 1.35, color: 0xef4444, dmgMult: 1.0 });
       }
@@ -3616,6 +3645,11 @@ function updateAllies(dt) {
       return;
     }
 
+    a.swingTimer = Math.max(0, (a.swingTimer || 0) - dt);
+    if (a.mesh?.userData?.weaponPivot && !aCtrl) {
+      a.mesh.userData.weaponPivot.rotation.x = a.swingTimer > 0 ? Math.sin(a.swingTimer * 24) * 1.15 : 0;
+    }
+
     if (state.combatType === 'dungeon') {
       if (state.mobs.length === 0) return;
       let targetMob = state.mobs[0], bestD = Infinity;
@@ -3624,22 +3658,34 @@ function updateAllies(dt) {
         if (d < bestD) { bestD = d; targetMob = m; }
       });
       const dx = targetMob.x - a.x, dz = targetMob.z - a.z, dist = Math.hypot(dx, dz);
-      const aMoving = dist > a.wep.range;
-      if (aMoving) { a.x += (dx / dist) * 5.6 * dt; a.z += (dz / dist) * 5.6 * dt; }
-      a.mesh.position.set(a.x, 0, a.z); a.mesh.rotation.y = Math.atan2(dx, dz);
-
       a.atkTimer -= dt;
-      if (a.atkTimer <= 0 && dist <= a.wep.range + 1.2) {
+
+      let aMoving = false;
+      if (a.swingTimer > 0) {
+        // Ally stops completely in place while swinging
+        aMoving = false;
+      } else if (a.atkTimer <= 0 && dist <= a.wep.range + 1.1) {
+        aMoving = false;
+        a.mesh.rotation.y = Math.atan2(dx, dz);
         a.atkTimer = Math.max(1.1, a.wep.atkCd * 1.45);
-        if (aCtrl) aCtrl.triggerAttack();
+        a.swingTimer = Math.max(0.34, Math.min(0.62, a.wep.atkCd * 0.65));
+        if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.triggerAttack(null, a.wep.atkCd); }
         if (a.wep.isRanged) {
           spawnProjectile(a.x, a.z, targetMob.x, targetMob.z, a.wep.projColor, () => damageMob(targetMob, a.atk, false, 6, a.wep.dmgType));
         } else {
           damageMob(targetMob, a.atk, false, a.weaponTypeId === 'sword_shield' ? 14 : 6, a.wep.dmgType);
         }
+      } else if (dist > a.wep.range) {
+        aMoving = true;
+        a.x += (dx / dist) * 4.2 * dt;
+        a.z += (dz / dist) * 4.2 * dt;
+        a.mesh.rotation.y = Math.atan2(dx, dz);
+      } else {
+        a.mesh.rotation.y = Math.atan2(dx, dz);
       }
+      a.mesh.position.set(a.x, 0, a.z);
       if (aCtrl) {
-        aCtrl.setLocomotion(aMoving ? 'run' : 'idle', aMoving ? 1.05 : 1.0);
+        aCtrl.setLocomotion(aMoving ? 'run' : 'idle', aMoving ? 0.94 : 1.0);
         aCtrl.update(dt);
       }
       return;
@@ -3652,14 +3698,17 @@ function updateAllies(dt) {
 
     const dx = goalX - a.x, dz = goalZ - a.z, dist = Math.hypot(dx, dz);
     const desiredRange = shareTg ? 0.8 : a.wep.range;
-    const aMoving = dist > desiredRange;
-    if (aMoving) { a.x += (dx / dist) * 5.6 * dt; a.z += (dz / dist) * 5.6 * dt; }
-    a.mesh.position.set(a.x, 0, a.z); a.mesh.rotation.y = Math.atan2(dx, dz);
-
     a.atkTimer -= dt;
-    if (a.atkTimer <= 0 && dist <= desiredRange + 1.2 && !shareTg) {
+
+    let aMoving = false;
+    if (a.swingTimer > 0 && !shareTg) {
+      aMoving = false;
+    } else if (a.atkTimer <= 0 && dist <= desiredRange + 1.1 && !shareTg) {
+      aMoving = false;
+      a.mesh.rotation.y = Math.atan2(dx, dz);
       a.atkTimer = Math.max(1.1, a.wep.atkCd * 1.45);
-      if (aCtrl) aCtrl.triggerAttack();
+      a.swingTimer = Math.max(0.34, Math.min(0.62, a.wep.atkCd * 0.65));
+      if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.triggerAttack(null, a.wep.atkCd); }
       if (targetTotem) {
         targetTotem.hp -= a.atk;
         if (targetTotem.hp <= 0) { scene.remove(targetTotem.mesh); state.totems.shift(); if (state.totems.length === 0) setMechanicBanner(''); }
@@ -3668,9 +3717,17 @@ function updateAllies(dt) {
       } else {
         applyBossDamage(a.atk, false, false, a.weaponTypeId === 'sword_shield' ? 16 : 7, a.wep.dmgType);
       }
+    } else if (dist > desiredRange) {
+      aMoving = true;
+      a.x += (dx / dist) * 4.2 * dt;
+      a.z += (dz / dist) * 4.2 * dt;
+      a.mesh.rotation.y = Math.atan2(dx, dz);
+    } else {
+      a.mesh.rotation.y = Math.atan2(dx, dz);
     }
+    a.mesh.position.set(a.x, 0, a.z);
     if (aCtrl) {
-      aCtrl.setLocomotion(aMoving ? 'run' : 'idle', aMoving ? 1.05 : 1.0);
+      aCtrl.setLocomotion(aMoving ? 'run' : 'idle', aMoving ? 0.94 : 1.0);
       aCtrl.update(dt);
     }
   });
@@ -4430,8 +4487,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2092Note = {
+    version: 'v2.0.9.2 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[전 캐릭터·AI·몬스터·보스 공격 시 제자리 멈춤 통일] 결투장 AI 도전자, 던전 몬스터·중간보스, 층 보스, AI 파티원 모두가 공격 및 스킬 시전 중에는 이동을 완전히 멈추고 제자리에 발을 고정한 채 타격하도록 통일 적용'
+    ]
+  };
   const v2091Note = {
-    version: 'v2.0.9.1 (현재 버전)',
+    version: 'v2.0.9.1',
     date: '2026-12-03',
     items: [
       '[검기(슬래시) 이펙트 제거] 90도 어긋나 보이던 부채꼴 검기 이펙트(spawnSlashArc)를 결투장·던전·보스 전투 전체에서 제거해 화면을 깔끔하게 정리',
@@ -4778,7 +4842,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
