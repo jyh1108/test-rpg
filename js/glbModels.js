@@ -76,11 +76,114 @@ export function isGlbReady(key) {
   return isGlbEnabled() && Boolean(cache[key]);
 }
 
+
+// === v21.9.1: SAO FRENZY BOAR RECOLOR (DARK CHARCOAL-BLACK COAT + CRIMSON EYES + CURVED IVORY TUSKS) ===
+function recolorPigToBlackBoar(root) {
+  if (!root || root.userData?._recoloredBlackBoar) return;
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry?.attributes?.color) return;
+    const colAttr = obj.geometry.attributes.color;
+    const arr = colAttr.array;
+    const stride = colAttr.itemSize || 3;
+    for (let i = 0; i < arr.length; i += stride) {
+      const r = arr[i];
+      const g = arr[i + 1];
+      let nr, ng, nb;
+      if (r > 0.80) {
+        // Main body coat -> SAO Frenzy Boar dark charcoal blue-black (#353949)
+        nr = 0.036; ng = 0.041; nb = 0.068;
+      } else if (r > 0.70) {
+        // Snout disc -> deeper charcoal slate (#2b2e3d)
+        nr = 0.023; ng = 0.026; nb = 0.042;
+      } else if (r > 0.25) {
+        // Inner ear -> dark slate-black
+        nr = 0.019; ng = 0.021; nb = 0.034;
+      } else if (r > 0.15) {
+        // Fur patches/shading -> deep obsidian black for crisp 3D depth
+        nr = 0.014; ng = 0.016; nb = 0.026;
+      } else if (r > 0.10) {
+        // Nostrils -> pitch black
+        nr = 0.005; ng = 0.005; nb = 0.008;
+      } else if (r > 0.05) {
+        // Hooves -> dark obsidian
+        nr = 0.009; ng = 0.010; nb = 0.015;
+      } else if (g < 0.025) {
+        // Original eye vertices -> fierce crimson red
+        nr = 0.96; ng = 0.06; nb = 0.10;
+      } else {
+        nr = 0.024; ng = 0.027; nb = 0.044;
+      }
+      arr[i] = nr;
+      arr[i + 1] = ng;
+      arr[i + 2] = nb;
+    }
+    colAttr.needsUpdate = true;
+  });
+  if (root.userData) root.userData._recoloredBlackBoar = true;
+}
+
+function buildCurvedTuskMesh(side, tuskMat, scaleMult = 1.0) {
+  // Multi-segment tapered upward-curving ivory boar tusk
+  const grp = new THREE.Group();
+  const segs = [
+    { r0: 0.027, r1: 0.022, len: 0.065, pos: [0, 0, 0], rot: [0.35, 0, -side * 0.65] },
+    { r0: 0.022, r1: 0.015, len: 0.068, pos: [side * 0.038, 0.042, 0.022], rot: [0.18, 0, -side * 0.28] },
+    { r0: 0.015, r1: 0.003, len: 0.065, pos: [side * 0.050, 0.100, 0.034], rot: [-0.08, 0, side * 0.16] }
+  ];
+  segs.forEach((s) => {
+    const geo = new THREE.CylinderGeometry(s.r1 * scaleMult, s.r0 * scaleMult, s.len * scaleMult, 7);
+    const mesh = new THREE.Mesh(geo, tuskMat);
+    mesh.position.set(s.pos[0] * scaleMult, s.pos[1] * scaleMult, s.pos[2] * scaleMult);
+    mesh.rotation.set(s.rot[0], s.rot[1], s.rot[2]);
+    grp.add(mesh);
+  });
+  return grp;
+}
+
+function attachFrenzyBoarDetails(bones, isMidBoss = false) {
+  const headBone = bones.Head;
+  if (!headBone) return;
+
+  const eyeOuterMat = new THREE.MeshBasicMaterial({ color: isMidBoss ? 0xff1e38 : 0xff2b45 });
+  const eyeCoreMat = new THREE.MeshBasicMaterial({ color: 0xffa8b8 });
+  const tuskMat = new THREE.MeshStandardMaterial({
+    color: 0xebe1c8,
+    roughness: 0.45,
+    metalness: 0.05
+  });
+
+  const eyeScale = isMidBoss ? 1.15 : 1.0;
+  const tuskScale = isMidBoss ? 1.22 : 1.05;
+
+  [-1, 1].forEach((side) => {
+    // 1) Fierce glowing crimson slanted eyes right over the boar's eye sockets
+    const eyeGrp = new THREE.Group();
+    eyeGrp.name = '__boarEye';
+    eyeGrp.position.set(side * 0.188, -0.042, 0.062);
+    eyeGrp.rotation.set(0.12, side * 0.36, -side * 0.28);
+
+    const eyeOuter = new THREE.Mesh(new THREE.SphereGeometry(0.033 * eyeScale, 10, 8), eyeOuterMat);
+    eyeOuter.scale.set(0.55, 0.78, 1.32);
+    const eyeCore = new THREE.Mesh(new THREE.SphereGeometry(0.018 * eyeScale, 8, 6), eyeCoreMat);
+    eyeCore.scale.set(0.65, 0.72, 1.15);
+    eyeCore.position.set(side * 0.008, 0, 0.006);
+    eyeGrp.add(eyeOuter, eyeCore);
+    headBone.add(eyeGrp);
+
+    // 2) Curved cream-ivory tusks emerging from lower sides of the snout
+    const tusk = buildCurvedTuskMesh(side, tuskMat, tuskScale);
+    tusk.name = '__boarTusk';
+    tusk.position.set(side * 0.098, -0.228, 0.145);
+    headBone.add(tusk);
+  });
+}
+
 function loadSingleGlb(key, url) {
   return new Promise((resolve) => {
     loader.load(
       url,
       (gltf) => {
+        if (key === 'pig_base') recolorPigToBlackBoar(gltf.scene);
         cache[key] = {
           scene: gltf.scene,
           animations: gltf.animations || []
@@ -785,6 +888,9 @@ export function createAnimatedGlbModel(key, opts = {}) {
     }
   });
 
+  if (key === 'pig_base') {
+    attachFrenzyBoarDetails(bones, isMidBoss);
+  }
   wrapper.add(cloned);
 
   // Ultra-lightweight Blob Shadow disc (visible when real ShadowMap is off for cool phones!)

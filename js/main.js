@@ -5071,8 +5071,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2191Note = {
+    version: 'v2.1.9.1 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[1-1 던전 멧돼지 검정색(프렌지 보어) 컬러 리뉴얼] 1층 들멧돼지·거대 멧돼지 3D 모델의 분홍 털을 SAO 프렌지 보어 풍의 짙은 검정/차콜색으로 변경하고, 머리 뼈대에 붉게 빛나는 눈과 휘어진 상아 엄니 3D 파츠를 추가'
+    ]
+  };
   const v219Note = {
-    version: 'v2.1.9 (현재 버전)',
+    version: 'v2.1.9',
     date: '2026-12-03',
     items: [
       '[1층 야생 멧돼지 & 숲의 폭군 자이언트 보어 3D 모델 교체] 1층 던전(에메랄드 초원)을 pig_base.glb(성난 들멧돼지 / 중간보스 폭주한 거대 멧돼지)로, 1층 보스를 forest_pig.glb(숲의 폭군 자이언트 보어) 3D 모델로 교체',
@@ -5546,7 +5553,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
