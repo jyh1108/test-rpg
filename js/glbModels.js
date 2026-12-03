@@ -1656,7 +1656,7 @@ export function createCombatVfxManager(scene) {
 
       sh.sx = (0.65 + Math.random() * 1.15) * sizeMult;
       sh.sy = (0.75 + Math.random() * 1.35) * sizeMult;
-      sh.maxDuration = 0.68 + Math.random() * 0.42;
+      sh.maxDuration = 0.82 + Math.random() * 0.45;
       sh.timer = sh.maxDuration;
 
       const hex = SAO_SOLID_PALETTE[Math.floor(Math.random() * SAO_SOLID_PALETTE.length)];
@@ -1696,7 +1696,7 @@ export function createCombatVfxManager(scene) {
 
       sh.sx = (0.75 + Math.random() * 1.25) * sizeMult;
       sh.sy = (0.85 + Math.random() * 1.45) * sizeMult;
-      sh.maxDuration = 0.58 + Math.random() * 0.36;
+      sh.maxDuration = 0.72 + Math.random() * 0.38;
       sh.timer = sh.maxDuration;
 
       const hex = SAO_GLOW_PALETTE[Math.floor(Math.random() * SAO_GLOW_PALETTE.length)];
@@ -1742,7 +1742,7 @@ export function createCombatVfxManager(scene) {
     const opts = (typeof durationOrOpts === 'object' && durationOrOpts !== null) ? durationOrOpts : {};
     const isBoss = Boolean(opts.isBoss);
     const isMidBoss = Boolean(opts.isMidBoss);
-    const preDelay = isBoss ? 0.24 : (isMidBoss ? 0.16 : 0.11);
+    const preDelay = isBoss ? 1.15 : (isMidBoss ? 0.78 : 0.55);
 
     const bx = typeof opts.x === 'number' ? opts.x : mesh.position.x;
     const bz = typeof opts.z === 'number' ? opts.z : mesh.position.z;
@@ -1929,10 +1929,11 @@ export function createCombatVfxManager(scene) {
       const d = dyingEntities[i];
       d.timer -= dt;
       const p = Math.min(1, 1 - d.timer / Math.max(0.01, d.maxDuration));
-      const jit = (d.isBoss ? 0.08 : 0.05) * (0.4 + p * 0.9);
+      const easeIn = p * p;
+      const jit = (d.isBoss ? 0.095 : 0.055) * (0.12 + easeIn * 1.25);
       d.mesh.position.x = d.baseX + (Math.random() - 0.5) * jit * 2;
       d.mesh.position.z = d.baseZ + (Math.random() - 0.5) * jit * 2;
-      flashMeshCyan(d.mesh, 0.7 + p * 1.45);
+      flashMeshCyan(d.mesh, 0.28 + easeIn * 1.95);
 
       if (d.timer <= 0) {
         scene.remove(d.mesh);

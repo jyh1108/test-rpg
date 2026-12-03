@@ -1962,7 +1962,7 @@ initPartyBoardUI({
       if (!state.victoryPending) {
         state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
         state.victoryPending = 'dungeon';
-        state.victoryDelay = 1.05;
+        state.victoryDelay = 1.80;
       }
     } else if (out.type === 'boss_victory' && state.combatType === 'boss') {
       if (!state.victoryPending) {
@@ -1975,7 +1975,7 @@ initPartyBoardUI({
         }
         state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
         state.victoryPending = 'boss';
-        state.victoryDelay = 1.25;
+        state.victoryDelay = 2.35;
       }
     }
   }
@@ -3374,14 +3374,14 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
     if (!dg) return;
     if (state.mobs.length === 0) {
       if (state.dungeonWave < dg.waves.length) {
-        state.dungeonWaveDelay = 1.15;
+        state.dungeonWaveDelay = 1.65;
         showToast(`✅ WAVE ${state.dungeonWave} 클리어! 다음 웨이브 접근 중...`);
       } else if (!state.victoryPending) {
         state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
         setMechanicBanner('');
         if (isOnlineHost(save)) broadcastOnlineOutcome('dungeon_victory');
         state.victoryPending = 'dungeon';
-        state.victoryDelay = 1.05;
+        state.victoryDelay = 1.80;
       }
     }
   }
@@ -3686,7 +3686,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     state.shakeTimer = 0.38;
     if (isOnlineHost(save)) broadcastOnlineOutcome('boss_victory');
     state.victoryPending = 'boss';
-    state.victoryDelay = 1.25;
+    state.victoryDelay = 2.35;
   }
 }
 
@@ -5278,8 +5278,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v21111Note = {
+    version: 'v2.1.11.1 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[SAO 폴리곤 사망 연출 템포 조정] 일반 몬스터(0.55초)·중간보스(0.78초)·층 보스(1.15초)가 처치 직후 잠시 정지해 청백색 빛과 진동이 고조되다가 깨지도록 파쇄 타이밍을 늦추고, 클리어 보상창 및 다음 웨이브 대기 시간도 이에 맞춰 자연스럽게 연장'
+    ]
+  };
   const v2111Note = {
-    version: 'v2.1.11 (현재 버전)',
+    version: 'v2.1.11',
     date: '2026-12-03',
     items: [
       '[SAO 폴리곤 파편 사망 이펙트 적용] 일반 몬스터·중간보스·층 보스 처치 시 몸체가 청백색으로 강렬하게 번쩍인 뒤, 수십~백여 개의 푸른·하늘색 삼각형 유리 파편(InstancedMesh 2중 발광 레이어)과 청광 섬광이 사방으로 흩날리며 사라지는 소아온 특유의 사망 연출 구현',
@@ -5776,7 +5783,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
