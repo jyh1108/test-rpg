@@ -128,6 +128,40 @@
       <div id="boss-mechanic-banner" class="mechanic-banner hidden">⚠️ 보스 기믹 경고</div>
     </div>
 
+    <!-- 1:1 PvP DUEL TOP HUD -->
+    <div id="duel-hud" class="duel-hud hidden">
+      <div class="duel-hud-row">
+        <div class="duel-hud-side me">
+          <div class="duel-hud-name-line">
+            <strong id="duel-me-name">나</strong>
+            <span id="duel-me-hp-txt">1000 / 1000</span>
+          </div>
+          <div class="duel-hp-track"><div id="duel-me-hp-fill" class="duel-hp-fill me" style="width:100%"></div></div>
+          <div id="duel-me-wager-tag" class="duel-hud-wager-tag">💰 0 COL</div>
+        </div>
+
+        <div class="duel-timer-box">
+          <small>1:1 DUEL</small>
+          <strong id="duel-timer-val">60</strong>
+        </div>
+
+        <div class="duel-hud-side opp">
+          <div class="duel-hud-name-line">
+            <span id="duel-opp-hp-txt">1000 / 1000</span>
+            <strong id="duel-opp-name">상대</strong>
+          </div>
+          <div class="duel-hp-track"><div id="duel-opp-hp-fill" class="duel-hp-fill opp" style="width:100%"></div></div>
+          <div id="duel-opp-wager-tag" class="duel-hud-wager-tag">💰 0 COL</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3 · 2 · 1 · FIGHT! COUNTDOWN OVERLAY -->
+    <div id="duel-countdown-overlay" class="duel-countdown-overlay hidden">
+      <div id="duel-countdown-num" class="duel-countdown-num">3</div>
+      <div id="duel-countdown-sub" class="duel-countdown-sub">⚔️ 결투 시작 준비!</div>
+    </div>
+
     <div id="town-labels-layer"></div>
     <div id="floating-layer"></div>
 
@@ -144,6 +178,9 @@
         <button class="qd-btn party" data-qaction="partyboard">
           <span class="qd-icon">👥</span><span class="qd-lbl">파티모집</span>
           <span id="qd-badge-party" class="qd-mini-dot hidden"></span>
+        </button>
+        <button class="qd-btn arena" data-qaction="arena">
+          <span class="qd-icon">⚔️</span><span class="qd-lbl">결투장</span>
         </button>
         <button class="qd-btn" data-qaction="inventory">
           <span class="qd-icon">🎒</span><span class="qd-lbl">인벤토리</span>
@@ -321,6 +358,17 @@
       <div id="partyboard-root" class="party-modal-shell"></div>
     </div>
 
+    <!-- MODAL: 1:1 PvP Duel Arena (Rendered by js/duel.js) -->
+    <div id="modal-duel" class="modal hidden">
+      <div class="modal-panel duel-panel">
+        <div class="modal-head">
+          <h3>⚔️ 아인크라드 1:1 결투장</h3>
+          <button class="close-modal">✕</button>
+        </div>
+        <div id="duel-root" class="duel-root"></div>
+      </div>
+    </div>
+
     <!-- MODAL: Tower Floor Select -->
     <div id="modal-tower" class="modal hidden">
       <div class="modal-panel">
@@ -379,25 +427,8 @@
           <div class="ai-toggle-row">
             <label><input type="checkbox" id="chk-ai-squad" checked /> AI 협동 파티원(검&amp;방패 · 쌍단검 · 마법서) 동행</label>
           </div>
-          <div class="gfx-preset-box" style="margin-top:6px">
-            <div class="gfx-preset-head">
-              <span>✨ 캐릭터 3D 모델 (원클릭 원복 가능)</span>
-              <small id="hero-model-desc">키리토 3D + 29종 모션</small>
-            </div>
-            <div class="gfx-preset-grid">
-              <button type="button" class="gfx-preset-btn active" data-heromodel="kirito">
-                <strong>⚔️ 키리토</strong>
-                <small>신규 3D · 풀모션</small>
-              </button>
-              <button type="button" class="gfx-preset-btn" data-heromodel="warrior">
-                <strong>🛡️ 기본 검방</strong>
-                <small>이전 모델 원복</small>
-              </button>
-              <button type="button" class="gfx-preset-btn" data-heromodel="basic">
-                <strong>🧊 도형</strong>
-                <small>초경량 기본</small>
-              </button>
-            </div>
+          <div class="ai-toggle-row" style="margin-top:4px">
+            <label><input type="checkbox" id="chk-use-glb" checked /> ✨ 3D 리얼 모델(키리토 · 유우키 · 고블린) 사용</label>
           </div>
           <div class="gfx-preset-box">
             <div class="gfx-preset-head">
