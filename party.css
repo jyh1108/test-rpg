@@ -2868,3 +2868,65 @@ body.no-mp-mode #btn-skill2.no-mp {
   opacity: 1 !important;
   filter: none !important;
 }
+
+/* === v21.7: GRADE HP POTION PNG ICONS & 2-SLOT QUICKSLOT BAR === */
+.qslot3-hidden-ui {
+  display: none !important;
+}
+.qslot-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.qslot-potion-img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 4px rgba(244, 63, 94, 0.55));
+}
+.potion-icon-img {
+  width: 82%;
+  height: 82%;
+  max-width: 48px;
+  max-height: 48px;
+  object-fit: contain;
+  display: block;
+  margin: auto;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.72));
+}
+.potion-icon-img.detail {
+  width: 90%;
+  height: 90%;
+  max-width: 64px;
+  max-height: 64px;
+}
+.potion-icon-img.shop {
+  width: 42px;
+  height: 42px;
+  max-width: 42px;
+  max-height: 42px;
+}
+
+/* === v21.7.1: HARD-HIDE 3RD QUICKSLOT EVERYWHERE + Q1/Q2 POTION ICON === */
+#qslot-2,
+[data-qcard="2"],
+[data-qassign="2"] {
+  display: none !important;
+}
+.two-qslot-grid,
+.cons-qassign-row {
+  grid-template-columns: repeat(2, 1fr) !important;
+}
+.potion-icon-img.qcard {
+  width: 24px;
+  height: 24px;
+  max-width: 24px;
+  max-height: 24px;
+  margin: 0;
+  flex-shrink: 0;
+}
