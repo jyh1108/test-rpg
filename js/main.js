@@ -1228,7 +1228,9 @@ const state = {
   projectiles: [],
   duel: null,
   hitstopTimer: 0,
-  shakeTimer: 0
+  shakeTimer: 0,
+  victoryPending: null,
+  victoryDelay: 0
 };
 
 // Initialize Dedicated Modules (Inventory, Skills, Forge)
@@ -1783,7 +1785,7 @@ function applyClientWorldSnapshot(ws) {
       if (!seenIds.has(lm.id)) {
         removeMobHpBar(lm);
         state.mobs.splice(i, 1);
-        combatVfx.addDyingMesh(lm.mesh, 0.52);
+        combatVfx.addDyingMesh(lm.mesh, { isMidBoss: Boolean(lm.isMidBoss), x: lm.x, z: lm.z });
         grantPersonalMobKillReward(lm);
       }
     }
@@ -1957,9 +1959,24 @@ initPartyBoardUI({
   onRemoteOutcome: (out) => {
     if (!out || state.mode !== 'combat' || !isOnlineClient(save)) return;
     if (out.type === 'dungeon_victory' && state.combatType === 'dungeon') {
-      handleDungeonVictory();
+      if (!state.victoryPending) {
+        state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
+        state.victoryPending = 'dungeon';
+        state.victoryDelay = 1.05;
+      }
     } else if (out.type === 'boss_victory' && state.combatType === 'boss') {
-      handleVictory();
+      if (!state.victoryPending) {
+        if (state.boss && state.boss.mesh) {
+          removeBossWorldHud(state.boss);
+          combatVfx.addDyingMesh(state.boss.mesh, { isBoss: true, x: state.boss.x, z: state.boss.z });
+          state.boss.mesh = null;
+          state.boss.hp = 0;
+          state.shakeTimer = 0.35;
+        }
+        state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
+        state.victoryPending = 'boss';
+        state.victoryDelay = 1.25;
+      }
     }
   }
 });
@@ -2248,7 +2265,7 @@ function syncPlayerMaxHp() {
 function clearCombatEntities() {
   state.allies.forEach((a) => scene.remove(a.mesh)); state.allies = [];
   clearAllRemotePeers();
-  if (state.boss) { scene.remove(state.boss.mesh); state.boss = null; }
+  if (state.boss) { if (state.boss.mesh) scene.remove(state.boss.mesh); state.boss = null; }
   clearAllMobHpBars();
   state.mobs.forEach((m) => scene.remove(m.mesh)); state.mobs = [];
   state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
@@ -2267,6 +2284,8 @@ function clearCombatEntities() {
   state.currentDungeon = null;
   state.dungeonWave = 0;
   state.dungeonWaveDelay = 0;
+  state.victoryPending = null;
+  state.victoryDelay = 0;
   combatVfx.clear();
 }
 
@@ -3344,7 +3363,8 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
 
   if (mob.hp <= 0) {
     removeMobHpBar(mob);
-    combatVfx.addDyingMesh(mob.mesh, 0.52);
+    combatVfx.addDyingMesh(mob.mesh, { isMidBoss: Boolean(mob.isMidBoss), x: mob.x, z: mob.z });
+    if (mob.isMidBoss) state.shakeTimer = 0.25;
     const idx = state.mobs.indexOf(mob);
     if (idx !== -1) state.mobs.splice(idx, 1);
 
@@ -3354,11 +3374,14 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
     if (!dg) return;
     if (state.mobs.length === 0) {
       if (state.dungeonWave < dg.waves.length) {
-        state.dungeonWaveDelay = 1.0;
+        state.dungeonWaveDelay = 1.15;
         showToast(`✅ WAVE ${state.dungeonWave} 클리어! 다음 웨이브 접근 중...`);
-      } else {
+      } else if (!state.victoryPending) {
+        state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
+        setMechanicBanner('');
         if (isOnlineHost(save)) broadcastOnlineOutcome('dungeon_victory');
-        handleDungeonVictory();
+        state.victoryPending = 'dungeon';
+        state.victoryDelay = 1.05;
       }
     }
   }
@@ -3651,9 +3674,19 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       showToast('🐗 보스 체력 50% 이하! 광폭 돌진 박치기 개방!');
     }
   }
-  if (state.boss.hp <= 0) {
+  if (state.boss.hp <= 0 && !state.victoryPending) {
+    removeBossWorldHud(state.boss);
+    state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
+    state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
+    setMechanicBanner('');
+    if (state.boss.mesh) {
+      combatVfx.addDyingMesh(state.boss.mesh, { isBoss: true, x: state.boss.x, z: state.boss.z });
+      state.boss.mesh = null;
+    }
+    state.shakeTimer = 0.38;
     if (isOnlineHost(save)) broadcastOnlineOutcome('boss_victory');
-    handleVictory();
+    state.victoryPending = 'boss';
+    state.victoryDelay = 1.25;
   }
 }
 
@@ -4406,7 +4439,7 @@ function updateAllies(dt) {
       if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.triggerAttack(null, a.wep.atkCd); }
       if (targetTotem) {
         targetTotem.hp -= a.atk;
-        if (targetTotem.hp <= 0) { scene.remove(targetTotem.mesh); state.totems.shift(); if (state.totems.length === 0) setMechanicBanner(''); }
+        if (targetTotem.hp <= 0) { combatVfx.spawnPolygonShatter({ x: targetTotem.x, y: 0.9, z: targetTotem.z, radius: 0.45, height: 1.2, solidCount: 24, glowCount: 16, sizeMult: 0.85, flashScale: 2.4, waveRadius: 1.8 }); scene.remove(targetTotem.mesh); state.totems.shift(); if (state.totems.length === 0) setMechanicBanner(''); }
       } else if (a.wep.isRanged) {
         spawnProjectile(a.x, a.z, state.boss.x, state.boss.z, a.wep.projColor, () => applyBossDamage(a.atk, false, false, 6, a.wep.dmgType));
       } else {
@@ -5245,8 +5278,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2111Note = {
+    version: 'v2.1.11 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[SAO 폴리곤 파편 사망 이펙트 적용] 일반 몬스터·중간보스·층 보스 처치 시 몸체가 청백색으로 강렬하게 번쩍인 뒤, 수십~백여 개의 푸른·하늘색 삼각형 유리 파편(InstancedMesh 2중 발광 레이어)과 청광 섬광이 사방으로 흩날리며 사라지는 소아온 특유의 사망 연출 구현',
+      '[클리어 연출 타이밍 보강] 마지막 몬스터 및 층 보스 처치 시 폴리곤이 멋지게 부서져 흩날리는 연출(1.0~1.25초)을 감상한 뒤 클리어 보상창이 열리도록 개선'
+    ]
+  };
   const v2110Note = {
-    version: 'v2.1.10 (현재 버전)',
+    version: 'v2.1.10',
     date: '2026-12-03',
     items: [
       '[보스 부채꼴 공격 범위(장판) 방향 및 판정 버그 수정] 전방 부채꼴 장판이 보스 정면과 어긋나 표시되던 회전각 오류를 수정하고, 부채꼴 바깥(측면·후방)으로 회피 시 정상적으로 피해가 회피되도록 정밀 각도 판정 적용',
@@ -5735,7 +5776,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -6341,6 +6382,17 @@ function animate(now) {
     floor1Arena.update(now * 0.001);
     duelArena.update(now * 0.001);
     combatVfx.update(dt);
+
+    if (state.victoryPending) {
+      state.victoryDelay -= dt;
+      if (state.victoryDelay <= 0) {
+        const pendingKind = state.victoryPending;
+        state.victoryPending = null;
+        state.victoryDelay = 0;
+        if (pendingKind === 'boss') handleVictory();
+        else if (pendingKind === 'dungeon') handleDungeonVictory();
+      }
+    }
 
     let shakeX = 0, shakeZ = 0;
     if (state.shakeTimer > 0) { state.shakeTimer -= dt; shakeX = (Math.random() - 0.5) * 0.45; shakeZ = (Math.random() - 0.5) * 0.45; }

@@ -1385,10 +1385,119 @@ export function createCombatVfxManager(scene) {
   const sharedSlashGeo = new THREE.RingGeometry(0.55, 1.0, 18, 1, -Math.PI * 0.45, Math.PI * 0.9);
   const sharedWaveGeo = new THREE.RingGeometry(0.45, 0.85, 24);
 
+  // Sharp asymmetric triangular glass/polygon shard geometry for SAO monster disintegration
+  const shardGeo = new THREE.BufferGeometry();
+  shardGeo.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([
+      0.0,   0.16,  0.0,
+     -0.095, -0.11, 0.015,
+      0.115, -0.07, -0.015
+    ], 3)
+  );
+  shardGeo.computeVertexNormals();
+
+  // Soft radiant white-cyan anime flash glow texture (for center burst mist)
+  function createSaoFlashTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    grad.addColorStop(0.24, 'rgba(186, 248, 255, 0.92)');
+    grad.addColorStop(0.55, 'rgba(56, 210, 255, 0.42)');
+    grad.addColorStop(1.0, 'rgba(14, 165, 233, 0.0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }
+  const saoFlashTex = createSaoFlashTexture();
+
   // Pre-allocated reusable object pools (ZERO runtime WebGL buffer/shader churn!)
   const SPARK_POOL_SIZE = 32;
   const SLASH_POOL_SIZE = 8;
-  const WAVE_POOL_SIZE = 6;
+  const WAVE_POOL_SIZE = 8;
+  const SOLID_SHARD_COUNT = 240;
+  const GLOW_SHARD_COUNT = 150;
+  const FLASH_POOL_SIZE = 8;
+
+  const _dummy = new THREE.Object3D();
+  const _tmpColor = new THREE.Color();
+  const _zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+
+  // Layer 1: Solid crystalline SAO blue / cyan triangular shards (clearly visible even on bright green grass!)
+  const solidShardMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    side: THREE.DoubleSide
+  });
+  const solidShardMesh = new THREE.InstancedMesh(shardGeo, solidShardMat, SOLID_SHARD_COUNT);
+  solidShardMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  solidShardMesh.frustumCulled = false;
+  scene.add(solidShardMesh);
+
+  const solidShards = [];
+  for (let i = 0; i < SOLID_SHARD_COUNT; i++) {
+    solidShardMesh.setMatrixAt(i, _zeroMatrix);
+    solidShardMesh.setColorAt(i, _tmpColor.setHex(0x38bdf8));
+    solidShards.push({
+      active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+      rx: 0, ry: 0, rz: 0, vrx: 0, vry: 0, vrz: 0,
+      sx: 1, sy: 1, timer: 0, maxDuration: 0.85
+    });
+  }
+  solidShardMesh.instanceMatrix.needsUpdate = true;
+  if (solidShardMesh.instanceColor) solidShardMesh.instanceColor.needsUpdate = true;
+  let solidShardCursor = 0;
+
+  // Layer 2: Luminous additive glowing white-cyan polygon shards (SAO burst bloom core!)
+  const glowShardMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  const glowShardMesh = new THREE.InstancedMesh(shardGeo, glowShardMat, GLOW_SHARD_COUNT);
+  glowShardMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  glowShardMesh.frustumCulled = false;
+  scene.add(glowShardMesh);
+
+  const glowShards = [];
+  for (let i = 0; i < GLOW_SHARD_COUNT; i++) {
+    glowShardMesh.setMatrixAt(i, _zeroMatrix);
+    glowShardMesh.setColorAt(i, _tmpColor.setHex(0xa5f3fc));
+    glowShards.push({
+      active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+      rx: 0, ry: 0, rz: 0, vrx: 0, vry: 0, vrz: 0,
+      sx: 1, sy: 1, timer: 0, maxDuration: 0.75
+    });
+  }
+  glowShardMesh.instanceMatrix.needsUpdate = true;
+  if (glowShardMesh.instanceColor) glowShardMesh.instanceColor.needsUpdate = true;
+  let glowShardCursor = 0;
+
+  // Flash core sprites (radiant cyan-white burst mist at disintegration center)
+  const flashPool = [];
+  for (let i = 0; i < FLASH_POOL_SIZE; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: saoFlashTex,
+      color: 0xd8ffff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.visible = false;
+    scene.add(sp);
+    flashPool.push({ active: false, sp, mat, baseScale: 2.5, timer: 0, maxDuration: 0.42 });
+  }
+  let flashCursor = 0;
+
+  const SAO_SOLID_PALETTE = [0x0284c7, 0x2563eb, 0x38bdf8, 0x22d3ee, 0x60a5fa, 0x1d4ed8, 0x7dd3fc];
+  const SAO_GLOW_PALETTE = [0xffffff, 0xe0ffff, 0xa5f3fc, 0x67e8f9, 0x7dd3fc];
 
   const sparkPool = [];
   for (let i = 0; i < SPARK_POOL_SIZE; i++) {
@@ -1496,6 +1605,109 @@ export function createCombatVfxManager(scene) {
     }
   }
 
+  function spawnSaoFlash({ x, y = 1.0, z, scale = 3.0, duration = 0.44 }) {
+    const f = flashPool[flashCursor];
+    flashCursor = (flashCursor + 1) % FLASH_POOL_SIZE;
+    f.active = true;
+    f.sp.position.set(x, y, z);
+    f.baseScale = scale;
+    f.sp.scale.set(scale * 0.45, scale * 0.45, 1);
+    f.mat.opacity = 0.96;
+    f.sp.visible = true;
+    f.timer = duration;
+    f.maxDuration = duration;
+  }
+
+  function spawnPolygonShatter({ x, y = 0.9, z, radius = 0.65, height = 1.2, solidCount = 38, glowCount = 24, sizeMult = 1.0, flashScale = 3.2, waveRadius = 2.4 }) {
+    // 1) Radiant white-cyan anime flash core + ground shockwave ring
+    spawnSaoFlash({ x, y: Math.max(0.75, y), z, scale: flashScale, duration: 0.45 });
+    if (flashScale >= 4.0) {
+      spawnSaoFlash({ x: x + 0.35, y: y + 0.4, z: z - 0.25, scale: flashScale * 0.8, duration: 0.56 });
+    }
+    spawnSkillWave({ x, z, color: 0x67e8f9, maxRadius: waveRadius, duration: 0.42 });
+
+    // 2) Solid blue/cyan polygon shards bursting from the monster's 3D body volume
+    let solidDirty = false;
+    for (let i = 0; i < solidCount; i++) {
+      const sh = solidShards[solidShardCursor];
+      const idx = solidShardCursor;
+      solidShardCursor = (solidShardCursor + 1) % SOLID_SHARD_COUNT;
+
+      const ang = Math.random() * Math.PI * 2;
+      const rOff = Math.pow(Math.random(), 0.6) * radius;
+      const yOff = (Math.random() - 0.15) * height;
+      sh.active = true;
+      sh.x = x + Math.cos(ang) * rOff;
+      sh.y = Math.max(0.14, y + yOff * 0.55);
+      sh.z = z + Math.sin(ang) * rOff;
+
+      const burstSpd = (1.6 + Math.random() * 4.4) * (0.85 + sizeMult * 0.28);
+      const outAng = ang + (Math.random() - 0.5) * 0.7;
+      sh.vx = Math.cos(outAng) * burstSpd;
+      sh.vy = 1.2 + Math.random() * 3.8 * sizeMult;
+      sh.vz = Math.sin(outAng) * burstSpd;
+
+      sh.rx = Math.random() * Math.PI * 2;
+      sh.ry = Math.random() * Math.PI * 2;
+      sh.rz = Math.random() * Math.PI * 2;
+      sh.vrx = (Math.random() - 0.5) * 14;
+      sh.vry = (Math.random() - 0.5) * 14;
+      sh.vrz = (Math.random() - 0.5) * 14;
+
+      sh.sx = (0.65 + Math.random() * 1.15) * sizeMult;
+      sh.sy = (0.75 + Math.random() * 1.35) * sizeMult;
+      sh.maxDuration = 0.68 + Math.random() * 0.42;
+      sh.timer = sh.maxDuration;
+
+      const hex = SAO_SOLID_PALETTE[Math.floor(Math.random() * SAO_SOLID_PALETTE.length)];
+      solidShardMesh.setColorAt(idx, _tmpColor.setHex(hex));
+      solidDirty = true;
+    }
+    if (solidDirty && solidShardMesh.instanceColor) {
+      solidShardMesh.instanceColor.needsUpdate = true;
+    }
+
+    // 3) Glowing white-cyan additive polygon shards (blooming energy cloud)
+    let glowDirty = false;
+    for (let i = 0; i < glowCount; i++) {
+      const sh = glowShards[glowShardCursor];
+      const idx = glowShardCursor;
+      glowShardCursor = (glowShardCursor + 1) % GLOW_SHARD_COUNT;
+
+      const ang = Math.random() * Math.PI * 2;
+      const rOff = Math.pow(Math.random(), 0.7) * radius * 0.85;
+      const yOff = (Math.random() - 0.1) * height;
+      sh.active = true;
+      sh.x = x + Math.cos(ang) * rOff;
+      sh.y = Math.max(0.20, y + yOff * 0.55);
+      sh.z = z + Math.sin(ang) * rOff;
+
+      const burstSpd = (1.1 + Math.random() * 3.4) * (0.85 + sizeMult * 0.25);
+      sh.vx = Math.cos(ang) * burstSpd;
+      sh.vy = 1.6 + Math.random() * 3.6 * sizeMult;
+      sh.vz = Math.sin(ang) * burstSpd;
+
+      sh.rx = Math.random() * Math.PI * 2;
+      sh.ry = Math.random() * Math.PI * 2;
+      sh.rz = Math.random() * Math.PI * 2;
+      sh.vrx = (Math.random() - 0.5) * 12;
+      sh.vry = (Math.random() - 0.5) * 12;
+      sh.vrz = (Math.random() - 0.5) * 12;
+
+      sh.sx = (0.75 + Math.random() * 1.25) * sizeMult;
+      sh.sy = (0.85 + Math.random() * 1.45) * sizeMult;
+      sh.maxDuration = 0.58 + Math.random() * 0.36;
+      sh.timer = sh.maxDuration;
+
+      const hex = SAO_GLOW_PALETTE[Math.floor(Math.random() * SAO_GLOW_PALETTE.length)];
+      glowShardMesh.setColorAt(idx, _tmpColor.setHex(hex));
+      glowDirty = true;
+    }
+    if (glowDirty && glowShardMesh.instanceColor) {
+      glowShardMesh.instanceColor.needsUpdate = true;
+    }
+  }
+
   function disposeMeshClonedMats(mesh) {
     const mats = mesh?.userData?.clonedMats;
     if (Array.isArray(mats)) {
@@ -1506,12 +1718,44 @@ export function createCombatVfxManager(scene) {
     }
   }
 
-  function addDyingMesh(mesh, duration = 0.52) {
-    if (!mesh) return;
-    if (mesh.userData?.animCtrl) {
-      mesh.userData.animCtrl.triggerDeath();
+  function flashMeshCyan(mesh, intensity) {
+    const mats = mesh?.userData?.clonedMats;
+    if (Array.isArray(mats) && mats.length > 0) {
+      for (let i = 0; i < mats.length; i++) {
+        if (mats[i].emissive) {
+          mats[i].emissive.setRGB(0.45, 0.96, 1.0);
+          mats[i].emissiveIntensity = intensity;
+        }
+      }
+      return;
     }
-    dyingEntities.push({ mesh, timer: duration, maxDuration: duration });
+    mesh.traverse((ch) => {
+      if (ch.isMesh && ch.material && ch.material.emissive) {
+        ch.material.emissive.setRGB(0.42, 0.95, 1.0);
+        ch.material.emissiveIntensity = intensity;
+      }
+    });
+  }
+
+  function addDyingMesh(mesh, durationOrOpts = 0.52) {
+    if (!mesh) return;
+    const opts = (typeof durationOrOpts === 'object' && durationOrOpts !== null) ? durationOrOpts : {};
+    const isBoss = Boolean(opts.isBoss);
+    const isMidBoss = Boolean(opts.isMidBoss);
+    const preDelay = isBoss ? 0.24 : (isMidBoss ? 0.16 : 0.11);
+
+    const bx = typeof opts.x === 'number' ? opts.x : mesh.position.x;
+    const bz = typeof opts.z === 'number' ? opts.z : mesh.position.z;
+
+    dyingEntities.push({
+      mesh,
+      baseX: bx,
+      baseZ: bz,
+      isBoss,
+      isMidBoss,
+      timer: preDelay,
+      maxDuration: preDelay
+    });
   }
 
   function clear() {
@@ -1527,6 +1771,24 @@ export function createCombatVfxManager(scene) {
       wavePool[i].active = false;
       wavePool[i].mesh.visible = false;
     }
+    for (let i = 0; i < FLASH_POOL_SIZE; i++) {
+      flashPool[i].active = false;
+      flashPool[i].sp.visible = false;
+    }
+    for (let i = 0; i < SOLID_SHARD_COUNT; i++) {
+      if (solidShards[i].active) {
+        solidShards[i].active = false;
+        solidShardMesh.setMatrixAt(i, _zeroMatrix);
+      }
+    }
+    solidShardMesh.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < GLOW_SHARD_COUNT; i++) {
+      if (glowShards[i].active) {
+        glowShards[i].active = false;
+        glowShardMesh.setMatrixAt(i, _zeroMatrix);
+      }
+    }
+    glowShardMesh.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < dyingEntities.length; i++) {
       scene.remove(dyingEntities[i].mesh);
       disposeMeshClonedMats(dyingEntities[i].mesh);
@@ -1583,20 +1845,122 @@ export function createCombatVfxManager(scene) {
       }
     }
 
+    // Update radiant SAO flash sprites
+    for (let i = 0; i < FLASH_POOL_SIZE; i++) {
+      const f = flashPool[i];
+      if (!f.active) continue;
+      f.timer -= dt;
+      if (f.timer <= 0) {
+        f.active = false;
+        f.sp.visible = false;
+      } else {
+        const p = 1 - f.timer / f.maxDuration;
+        const sc = f.baseScale * (0.55 + Math.pow(p, 0.5) * 1.15);
+        f.sp.scale.set(sc, sc, 1);
+        f.mat.opacity = Math.max(0, Math.pow(1 - p, 1.35) * 0.96);
+      }
+    }
+
+    // Update solid blue/cyan SAO polygon shards (fast burst -> midair crystal float -> shrink out)
+    const drag = Math.exp(-3.1 * dt);
+    let solidMatDirty = false;
+    for (let i = 0; i < SOLID_SHARD_COUNT; i++) {
+      const sh = solidShards[i];
+      if (!sh.active) continue;
+      solidMatDirty = true;
+      sh.timer -= dt;
+      if (sh.timer <= 0) {
+        sh.active = false;
+        solidShardMesh.setMatrixAt(i, _zeroMatrix);
+      } else {
+        const p = 1 - sh.timer / sh.maxDuration;
+        sh.vx *= drag;
+        sh.vz *= drag;
+        sh.vy = sh.vy * drag - 1.55 * dt;
+        sh.x += sh.vx * dt;
+        sh.y = Math.max(0.08, sh.y + sh.vy * dt);
+        sh.z += sh.vz * dt;
+        sh.rx += sh.vrx * dt;
+        sh.ry += sh.vry * dt;
+        sh.rz += sh.vrz * dt;
+        const fadeScale = p < 0.55 ? 1.0 : Math.max(0.01, 1 - (p - 0.55) / 0.45);
+        _dummy.position.set(sh.x, sh.y, sh.z);
+        _dummy.rotation.set(sh.rx, sh.ry, sh.rz);
+        _dummy.scale.set(sh.sx * fadeScale, sh.sy * fadeScale, 1);
+        _dummy.updateMatrix();
+        solidShardMesh.setMatrixAt(i, _dummy.matrix);
+      }
+    }
+    if (solidMatDirty) solidShardMesh.instanceMatrix.needsUpdate = true;
+
+    // Update glowing white-cyan additive SAO polygon shards
+    let glowMatDirty = false;
+    for (let i = 0; i < GLOW_SHARD_COUNT; i++) {
+      const sh = glowShards[i];
+      if (!sh.active) continue;
+      glowMatDirty = true;
+      sh.timer -= dt;
+      if (sh.timer <= 0) {
+        sh.active = false;
+        glowShardMesh.setMatrixAt(i, _zeroMatrix);
+      } else {
+        const p = 1 - sh.timer / sh.maxDuration;
+        sh.vx *= drag;
+        sh.vz *= drag;
+        sh.vy = sh.vy * drag + 0.45 * dt; // bright cyan shards drift gently upward!
+        sh.x += sh.vx * dt;
+        sh.y = Math.max(0.12, sh.y + sh.vy * dt);
+        sh.z += sh.vz * dt;
+        sh.rx += sh.vrx * dt;
+        sh.ry += sh.vry * dt;
+        sh.rz += sh.vrz * dt;
+        const fadeScale = p < 0.45 ? 1.0 : Math.max(0.01, 1 - (p - 0.45) / 0.55);
+        _dummy.position.set(sh.x, sh.y, sh.z);
+        _dummy.rotation.set(sh.rx, sh.ry, sh.rz);
+        _dummy.scale.set(sh.sx * fadeScale, sh.sy * fadeScale, 1);
+        _dummy.updateMatrix();
+        glowShardMesh.setMatrixAt(i, _dummy.matrix);
+      }
+    }
+    if (glowMatDirty) glowShardMesh.instanceMatrix.needsUpdate = true;
+
+    // Update dying entities: brief cyan flash + jitter -> explosive SAO polygon shatter!
     for (let i = dyingEntities.length - 1; i >= 0; i--) {
       const d = dyingEntities[i];
       d.timer -= dt;
-      if (d.mesh.userData?.animCtrl) {
-        d.mesh.userData.animCtrl.update(dt);
-      } else {
-        const p = Math.min(1, 1 - d.timer / d.maxDuration);
-        d.mesh.rotation.x = -p * (Math.PI * 0.48);
-        d.mesh.scale.setScalar(Math.max(0.05, 1 - p * 0.65));
-      }
+      const p = Math.min(1, 1 - d.timer / Math.max(0.01, d.maxDuration));
+      const jit = (d.isBoss ? 0.08 : 0.05) * (0.4 + p * 0.9);
+      d.mesh.position.x = d.baseX + (Math.random() - 0.5) * jit * 2;
+      d.mesh.position.z = d.baseZ + (Math.random() - 0.5) * jit * 2;
+      flashMeshCyan(d.mesh, 0.7 + p * 1.45);
+
       if (d.timer <= 0) {
         scene.remove(d.mesh);
         disposeMeshClonedMats(d.mesh);
         dyingEntities.splice(i, 1);
+
+        if (d.isBoss) {
+          spawnPolygonShatter({
+            x: d.baseX, y: 1.55, z: d.baseZ,
+            radius: 1.55, height: 2.4,
+            solidCount: 105, glowCount: 70,
+            sizeMult: 1.42, flashScale: 6.2, waveRadius: 5.6
+          });
+        } else if (d.isMidBoss) {
+          spawnPolygonShatter({
+            x: d.baseX, y: 1.15, z: d.baseZ,
+            radius: 1.05, height: 1.7,
+            solidCount: 62, glowCount: 40,
+            sizeMult: 1.18, flashScale: 4.3, waveRadius: 3.7
+          });
+        } else {
+          spawnPolygonShatter({
+            x: d.baseX, y: 0.82, z: d.baseZ,
+            radius: 0.65, height: 1.15,
+            solidCount: 38, glowCount: 24,
+            sizeMult: 0.96, flashScale: 3.0, waveRadius: 2.3
+          });
+        }
       }
     }
   }
@@ -1605,6 +1969,7 @@ export function createCombatVfxManager(scene) {
     spawnSlashArc,
     spawnSkillWave,
     spawnHitSparks,
+    spawnPolygonShatter,
     addDyingMesh,
     clear,
     update
