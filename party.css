@@ -3760,3 +3760,76 @@ body.no-mp-mode #btn-skill2.no-mp {
   .sao-menu-body { padding: 10px; }
   .sao-test-row { grid-template-columns: 1fr; }
 }
+
+/* === V21.13 3D MODEL PORTRAITS (TOWER MODAL, STAGE THUMBS & COMBAT HUD) === */
+.floor-v6-top img.floor-boss-portrait.is-3d {
+  width: 58px;
+  height: 58px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(134, 239, 172, 0.72);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.28), inset 0 0 8px rgba(0, 0, 0, 0.45);
+  background: #091310;
+  object-fit: cover;
+}
+
+.floor-stage-btn.with-thumb {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  gap: 7px !important;
+  padding: 6px 8px !important;
+}
+
+.stage-btn-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(255, 255, 255, 0.48);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.48);
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #0b1120;
+}
+
+.floor-stage-btn.boss .stage-btn-thumb {
+  border-color: rgba(254, 205, 211, 0.72);
+}
+
+.stage-btn-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+}
+
+.stage-btn-copy span,
+.stage-btn-copy small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Show crisp 3D portrait in top combat HUD for Bosses, Mid-Bosses, and 3D-modeled Dungeon Waves */
+#boss-hud #boss-hud-icon {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 6px !important;
+  border: 1.5px solid rgba(244, 114, 182, 0.82) !important;
+  box-shadow: 0 0 8px rgba(236, 72, 153, 0.52) !important;
+  background: #090d16 !important;
+}
+
+#boss-hud.dungeon-wave-mode.has-wave-portrait #boss-hud-icon {
+  display: block !important;
+  border-color: rgba(94, 234, 212, 0.78) !important;
+  box-shadow: 0 0 8px rgba(20, 184, 166, 0.45) !important;
+}
+
+#cutin-img {
+  object-fit: cover;
+  background: #090f1a;
+}
