@@ -2185,15 +2185,28 @@ body.perf-no-blur *::after {
 
 /* === v21.0: 2D WEAPON TIER ICON IMAGES (INVENTORY / FORGE / SHOP / DUEL / LOOT) === */
 .wep-icon-img {
-  width: 86%;
-  height: 86%;
-  max-width: 52px;
-  max-height: 52px;
+  width: 82%;
+  height: 82%;
+  max-width: 50px;
+  max-height: 50px;
   object-fit: contain;
   display: block;
   margin: auto;
+  position: relative;
+  z-index: 1;
   pointer-events: none;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.72));
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.78));
+}
+.has-wep-img {
+  position: relative;
+}
+.has-wep-img > span,
+.has-wep-img > .rpg-badge-lv,
+.has-wep-img > .rpg-badge-plus,
+.has-wep-img > .rpg-badge-lock,
+.has-wep-img > .rpg-badge-check,
+.has-wep-img > .rpg-badge-elem {
+  z-index: 2;
 }
 .has-wep-img .rpg-icon,
 .has-wep-img .rpg-slot-icon,
