@@ -4505,8 +4505,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v212Note = {
+    version: 'v2.1.2 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[장비 이미지 10레벨 구간 재정렬] 모든 무기·방어구·장신구의 3단계 이미지를 1번째(Lv.1~10) · 2번째(Lv.11~20) · 3번째(Lv.21~30+) 구간으로 통일',
+      '[단검(dagger) 짧은 전용 디자인 교체] 대검과 헷갈리지 않도록 짧고 단단한 단검 3종 아이콘으로 전면 교체하고 크기 비율도 컴팩트하게 조정',
+      '[이도류(dual_blades) 검방패 오표시 수정 & 쌍검 아이콘 리뉴얼] 과거 세이브의 이도류 무기가 검방패로 잘못 표시되던 매핑 오류를 자동 복구하고, 새 X자 교차 쌍검 3종 아이콘 적용'
+    ]
+  };
   const v211Note = {
-    version: 'v2.1.1 (현재 버전)',
+    version: 'v2.1.1',
     date: '2026-12-03',
     items: [
       '[전 부위 방어구·장신구 21종 2D 전용 아이콘 적용(assets/gear/icons)] 머리·갑옷·하의·신발·망토·목걸이·반지 7부위 × 3단계(기본 가죽 t0 · Lv.1~10 강철/사파이어 t1 · Lv.11~20+ 흑요석/자수정 t2) 투명 배경 PNG 아이콘을 인벤토리·대장간·상점·결투장·보상창 전체에 적용'
@@ -4889,7 +4898,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

@@ -26,7 +26,10 @@ export const HIDDEN_WEAPON_IDS = ['dual_blades'];
 
 const LEGACY_WEAPON_MIGRATION = {
   twin_daggers: 'dagger',
-  dual_swords: 'one_hand_sword',
+  dual_swords: 'dual_blades',
+  dual_wield: 'dual_blades',
+  dual_blade: 'dual_blades',
+  dual_dagger: 'dual_blades',
   throwing_knife: 'dagger',
   bow: 'one_hand_sword',
   longbow: 'one_hand_sword',
@@ -828,16 +831,16 @@ export function isStarterWeaponItem(item) {
 }
 
 /**
- * Returns visual appearance tier:
- *   0 = Lv.1 Starter weapon (t0)
- *   1 = Lv.1~5 & Lv.6~10 (t1, Image 1)
- *   2 = Lv.11~15 & Lv.16~20+ (t2, Image 2)
+ * Returns visual appearance tier (v21.2):
+ *   0 (t0, 1st image) = Lv.1 ~ 10
+ *   1 (t1, 2nd image) = Lv.11 ~ 20
+ *   2 (t2, 3rd image) = Lv.21 ~ 30+
  */
 export function getWeaponIconTier(item) {
-  if (!item || item.slot !== 'weapon') return 1;
-  if (isStarterWeaponItem(item)) return 0;
-  const lv = Number(item.itemLevel) || 1;
-  if (lv <= 10) return 1;
+  if (!item || item.slot !== 'weapon') return 0;
+  const lv = Math.max(1, Number(item.itemLevel) || 1);
+  if (lv <= 10) return 0;
+  if (lv <= 20) return 1;
   return 2;
 }
 
@@ -853,16 +856,29 @@ export function isStarterGearItem(item) {
 }
 
 export function getGearIconTier(item) {
-  if (!item) return 1;
-  if (isStarterGearItem(item)) return 0;
-  const lv = Number(item.itemLevel) || 1;
-  if (lv <= 10) return 1;
+  if (!item) return 0;
+  const lv = Math.max(1, Number(item.itemLevel) || 1);
+  if (lv <= 10) return 0;
+  if (lv <= 20) return 1;
   return 2;
+}
+
+function inferWeaponTypeIdForDisplay(item) {
+  if (!item || item.slot !== 'weapon') return null;
+  const nm = String(item.name || '');
+  // Repair legacy 이도류/쌍검 items that were previously migrated to sword_shield
+  if (nm.includes('이도류') || nm.includes('쌍검')) return 'dual_blades';
+  if (nm.includes('레이피어')) return 'rapier';
+  if (nm.includes('단검')) return 'dagger';
+  if (nm.includes('대검')) return 'greatsword';
+  if (nm.includes('도끼') || nm.includes('둔기')) return 'axe_mace';
+  if (nm.includes('지팡이')) return 'staff';
+  return LEGACY_WEAPON_MIGRATION[item.weaponTypeId] || item.weaponTypeId;
 }
 
 export function getWeaponIconPath(item) {
   if (!item || item.slot !== 'weapon') return null;
-  const wId = LEGACY_WEAPON_MIGRATION[item.weaponTypeId] || item.weaponTypeId;
+  const wId = inferWeaponTypeIdForDisplay(item);
   if (!ACTIVE_WEAPON_ORDER.includes(wId)) return null;
   const tier = getWeaponIconTier(item);
   return `./assets/weapons/icons/${wId}_t${tier}.png`;
@@ -879,22 +895,26 @@ export function getItemIconPath(item) {
 }
 
 /**
- * 5-level interval naming (stats still scale cleanly every 1 level!):
- *   Starter: 수련용
- *   Lv.1~5:  강철   (Image 1)
- *   Lv.6~10: 정예   (Image 1, different name)
- *   Lv.11~15: 미스릴 (Image 2)
- *   Lv.16~20+: 흑요석 (Image 2, different name)
+ * 5-level interval naming aligned with 10-level visual tiers:
+ *   Starter:   수련용  (t0)
+ *   Lv.1~5:    철제    (t0, 1st image)
+ *   Lv.6~10:   강철    (t0, 1st image)
+ *   Lv.11~15:  정예    (t1, 2nd image)
+ *   Lv.16~20:  미스릴  (t1, 2nd image)
+ *   Lv.21~25:  흑요석  (t2, 3rd image)
+ *   Lv.26~30+: 성광    (t2, 3rd image)
  */
 export function getWeaponTierName(weaponTypeId, itemLevel = 1, isStarter = false) {
   const wId = LEGACY_WEAPON_MIGRATION[weaponTypeId] || weaponTypeId || 'sword_shield';
   const base = WEAPON_DISPLAY_BASE_NAMES[wId] || WEAPON_TYPES[wId]?.shortName || '무기';
   if (isStarter) return `수련용 ${base}`;
   const lv = Math.max(1, Number(itemLevel) || 1);
-  if (lv <= 5) return `강철 ${base}`;
-  if (lv <= 10) return `정예 ${base}`;
-  if (lv <= 15) return `미스릴 ${base}`;
-  return `흑요석 ${base}`;
+  if (lv <= 5) return `철제 ${base}`;
+  if (lv <= 10) return `강철 ${base}`;
+  if (lv <= 15) return `정예 ${base}`;
+  if (lv <= 20) return `미스릴 ${base}`;
+  if (lv <= 25) return `흑요석 ${base}`;
+  return `성광 ${base}`;
 }
 
 
@@ -923,6 +943,11 @@ export function getAllVisibleSkillIds(save) {
 // === SAFE SAVE MIGRATION (PRESERVES ALL EXISTING PROGRESS & GEAR) ===
 function migrateWeaponItem(item) {
   if (!item || item.slot !== 'weapon') return;
+  const nm = String(item.name || '');
+  if ((nm.includes('이도류') || nm.includes('쌍검')) && item.weaponTypeId !== 'dual_blades') {
+    item.weaponTypeId = 'dual_blades';
+    return;
+  }
   const mapped = LEGACY_WEAPON_MIGRATION[item.weaponTypeId];
   if (mapped && WEAPON_TYPES[mapped]) {
     const newWt = WEAPON_TYPES[mapped];
