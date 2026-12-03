@@ -2182,3 +2182,79 @@ body.perf-no-blur *::after {
     font-size: 17px;
   }
 }
+
+/* === v21.0: 2D WEAPON TIER ICON IMAGES (INVENTORY / FORGE / SHOP / DUEL / LOOT) === */
+.wep-icon-img {
+  width: 86%;
+  height: 86%;
+  max-width: 52px;
+  max-height: 52px;
+  object-fit: contain;
+  display: block;
+  margin: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.72));
+}
+.has-wep-img .rpg-icon,
+.has-wep-img .rpg-slot-icon,
+.has-wep-img .slot-icon,
+.has-wep-img .fg-tile-icon {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  line-height: 1 !important;
+}
+.wep-icon-img.detail {
+  width: 92%;
+  height: 92%;
+  max-width: 68px;
+  max-height: 68px;
+  filter: drop-shadow(0 3px 8px rgba(56, 189, 248, 0.35));
+}
+.wep-icon-img.shop {
+  width: 44px;
+  height: 44px;
+  max-width: 44px;
+  max-height: 44px;
+}
+.wep-icon-img.loot {
+  width: 30px;
+  height: 30px;
+  max-width: 30px;
+  max-height: 30px;
+  margin: 0;
+  flex-shrink: 0;
+}
+.duel-item-row-flex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.duel-item-body {
+  flex: 1;
+  min-width: 0;
+}
+.duel-wep-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 2px;
+}
+.duel-wep-thumb.sm {
+  width: 34px;
+  height: 34px;
+}
+.wep-icon-img.duel {
+  width: 100%;
+  height: 100%;
+  max-width: 36px;
+  max-height: 36px;
+}
