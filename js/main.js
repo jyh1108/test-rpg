@@ -46,7 +46,8 @@ import {
   refreshWeaponIcons,
   getInvAvatarCanvas,
   consumeInvAvatarDragDelta,
-  setInvAvatarWeaponLabel
+  setInvAvatarWeaponLabel,
+  getHpPotionIconPath
 } from './weaponIcons.js';
 installWeaponSystem();
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
@@ -192,6 +193,14 @@ if (!MP_SYSTEM_ENABLED && typeof document !== 'undefined' && document.body) {
 function isMpConsumableId(id) {
   return typeof id === 'string' && id.startsWith('mp_');
 }
+function compactTwoQuickSlots(slots) {
+  if (!Array.isArray(slots)) return [null, null, null];
+  const cleaned = slots.map((id) => ((!MP_SYSTEM_ENABLED && isMpConsumableId(id)) ? null : (id || null)));
+  const s0 = cleaned[0] || null;
+  const s1 = cleaned[1] || cleaned[2] || null;
+  // Keep length 3 (with index 2 null) for save compatibility while displaying 2 active quickslots
+  return [s0, s1, null];
+}
 
 function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, customRates = null, forcedSetId = null, forcedLevel = null, forcedElement = null, isStarter = false }) {
   const floorData = FLOORS.find((f) => f.floor === floorNum) || FLOORS[0];
@@ -313,7 +322,7 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
 
   const starterCons = createStarterConsumables('warrior');
   if (!MP_SYSTEM_ENABLED && Array.isArray(starterCons.quickSlots)) {
-    starterCons.quickSlots = starterCons.quickSlots.map((id) => (isMpConsumableId(id) ? null : id));
+    starterCons.quickSlots = compactTwoQuickSlots(starterCons.quickSlots);
   }
 
   return {
@@ -416,7 +425,7 @@ function hydrateCharacter(c) {
   if (c.mobKills === undefined) c.mobKills = 0;
   ensureConsumablesSave(c);
   if (!MP_SYSTEM_ENABLED && Array.isArray(c.quickSlots)) {
-    c.quickSlots = c.quickSlots.map((id) => (isMpConsumableId(id) ? null : id));
+    c.quickSlots = compactTwoQuickSlots(c.quickSlots);
   }
   ensureMaterialsSave(c);
   ensureQuestsSave(c);
@@ -4104,7 +4113,6 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyE') triggerSkill2();
     if (e.code === 'Digit1') triggerQuickSlot(0);
     if (e.code === 'Digit2') triggerQuickSlot(1);
-    if (e.code === 'Digit3') triggerQuickSlot(2);
   }
 });
 window.addEventListener('keyup', (e) => (keys[e.code] = false));
@@ -4598,8 +4606,12 @@ function updateHud() {
       document.getElementById('btn-skill2')?.classList.remove('no-mp');
     }
 
-    for (let i = 0; i < 3; i++) {
+    if (save.quickSlots && save.quickSlots[2]) {
+      save.quickSlots = compactTwoQuickSlots(save.quickSlots);
+    }
+    for (let i = 0; i < 2; i++) {
       const btn = document.getElementById(`qslot-${i}`);
+      if (!btn) continue;
       if (!MP_SYSTEM_ENABLED && save.quickSlots && isMpConsumableId(save.quickSlots[i])) {
         save.quickSlots[i] = null;
       }
@@ -4608,7 +4620,19 @@ function updateHud() {
       const qty = def ? getConsumableCount(save, itemId) : 0;
       const rarCls = def ? `rarity-${def.rarityId}` : '';
       btn.className = `qslot-btn ${rarCls} ${!def || qty <= 0 ? 'empty' : ''}`;
-      document.getElementById(`qslot-icon-${i}`).textContent = def ? def.icon : '➕';
+      const iconEl = document.getElementById(`qslot-icon-${i}`);
+      if (iconEl) {
+        const potImg = def ? getHpPotionIconPath(itemId) : null;
+        if (potImg) {
+          if (iconEl.dataset.potSrc !== potImg) {
+            iconEl.dataset.potSrc = potImg;
+            iconEl.innerHTML = `<img class="qslot-potion-img" src="${potImg}" alt="${def.shortName}" />`;
+          }
+        } else {
+          if (iconEl.dataset.potSrc) delete iconEl.dataset.potSrc;
+          iconEl.textContent = def ? def.icon : '➕';
+        }
+      }
       document.getElementById(`qslot-lbl-${i}`).textContent = def ? def.shortName : '비움';
       document.getElementById(`qslot-qty-${i}`).textContent = def ? qty : '';
       const cdEl = document.getElementById(`qslot-cd-${i}`);
@@ -4878,8 +4902,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v217Note = {
+    version: 'v2.1.7 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[3D 장착 무기 크기 전체 축소] 캐릭터 손에 들리는 8종 3D 무기 및 방패 크기를 전체적으로 약 22% 축소해 캐릭터 체형과 자연스럽게 조화되도록 개선',
+      '[등급별 SAO 스타일 HP 포션 4종 2D 이미지 적용(assets/consumables)] 일반(앰플)·희귀(플라스크)·영웅(랜턴)·전설(결정 비약) 투명 PNG 포션 아이콘을 전투 퀵슬롯·인벤토리 소모품·상점 전체에 자동 연동',
+      '[전투 포션 퀵슬롯 2칸 슬림화] MP 삭제에 맞춰 전투 퀵슬롯을 3칸에서 2칸(1번 체력 · 2번 버프)으로 축소하고 기존 3번 슬롯 버프 포션을 2번 슬롯으로 자동 이관'
+    ]
+  };
   const v216Note = {
-    version: 'v2.1.6 (현재 버전)',
+    version: 'v2.1.6',
     date: '2026-12-03',
     items: [
       '[보스 4중 사선 체력바 상단 이동 & 반투명화] 보스 몸체와 바닥 패턴을 가리지 않도록 4중(중간보스 2중) 사선 체력바를 보스 머리 위쪽으로 올리고, 반투명(66%) 처리해 시야와 패턴 가독성 개선',
@@ -5319,7 +5352,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

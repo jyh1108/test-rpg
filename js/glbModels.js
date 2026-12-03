@@ -143,12 +143,15 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
   const handleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.4 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.3 });
 
+  // v21.7: Slightly slimmer, well-proportioned 3D weapon scale across all 8 weapon types
+  const WEAPON_3D_SCALE = 0.78;
   const makeHandMount = () => {
     const mount = new THREE.Group();
     mount.name = '__kiritoWeaponMount';
     // Palm grip center; rotate X +90° so +Y blade geometry extends straight forward along +Z out of fist!
     mount.position.set(0, 0.085, 0.025);
     mount.rotation.set(Math.PI / 2, 0, 0);
+    mount.scale.setScalar(WEAPON_3D_SCALE);
     return mount;
   };
 
@@ -174,6 +177,7 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
       shieldGrp.name = '__kiritoShieldMount';
       shieldGrp.position.set(-0.065, 0.06, 0.02);
       shieldGrp.rotation.set(0, -Math.PI / 2, 0);
+      shieldGrp.scale.setScalar(0.80);
       const disc = new THREE.Mesh(
         new THREE.CylinderGeometry(0.34, 0.34, 0.045, 16),
         new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.55, roughness: 0.35 })

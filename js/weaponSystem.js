@@ -1270,9 +1270,10 @@ export function createWeaponHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly 
   hair.position.y = 1.58;
   g.add(hair);
 
-  // Right-hand weapon pivot
+  // Right-hand weapon pivot (v21.7: slightly slimmer 3D weapon proportion)
   const weaponPivot = new THREE.Group();
   weaponPivot.position.set(-0.42, 1.05, 0.12);
+  weaponPivot.scale.setScalar(0.78);
   g.add(weaponPivot);
 
   const bladeMat = new THREE.MeshStandardMaterial({
@@ -1368,6 +1369,7 @@ export function createWeaponHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly 
     // Left blade (Dark Repulser cyan crystal vibe)
     const leftPivot = new THREE.Group();
     leftPivot.position.set(0.42, 1.05, 0.12);
+    leftPivot.scale.setScalar(0.78);
     const lBlade = new THREE.Mesh(
       new THREE.BoxGeometry(0.11, 1.28, 0.04),
       new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 0.55, metalness: 0.5, roughness: 0.2 })

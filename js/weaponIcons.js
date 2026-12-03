@@ -276,6 +276,8 @@ export function refreshWeaponIcons() {
   enhanceRoot(invEl, save, itemMap, 'inventory');
   enhanceRoot(fgEl, save, itemMap, 'forge');
   enhanceRoot(shEl, save, itemMap, 'shop');
+  enhanceConsumablePotionsIn(invEl, save, 'inventory');
+  enhanceConsumablePotionsIn(shEl, save, 'shop');
   upgradeNativeSelectsIn(invEl);
   upgradeNativeSelectsIn(fgEl);
   upgradeNativeSelectsIn(shEl);
@@ -296,6 +298,10 @@ export function preloadWeaponIconImages() {
       const img = new Image();
       img.src = `./assets/gear/icons/${slotId}_t${t}.png`;
     });
+  });
+  ['hp_common', 'hp_rare', 'hp_epic', 'hp_legendary'].forEach((pid) => {
+    const img = new Image();
+    img.src = `./assets/consumables/${pid}.png`;
   });
 }
 
@@ -415,6 +421,201 @@ function openBatchSalvageConfirmModal(count, onConfirm) {
 
 
 
+
+
+// ==========================================================
+// v21.7: GRADE-BASED HP POTION 2D PNG ICONS & 2-SLOT QUICKSLOT CLEANUP
+// ==========================================================
+const HP_POTION_ICON_FILES = {
+  hp_common: './assets/consumables/hp_common.png',
+  hp_shabby: './assets/consumables/hp_common.png',
+  hp_rare: './assets/consumables/hp_rare.png',
+  hp_uncommon: './assets/consumables/hp_rare.png',
+  hp_epic: './assets/consumables/hp_epic.png',
+  hp_legendary: './assets/consumables/hp_legendary.png',
+  hp_unique: './assets/consumables/hp_legendary.png'
+};
+
+export function getHpPotionIconPath(itemId) {
+  if (!itemId || typeof itemId !== 'string') return null;
+  if (HP_POTION_ICON_FILES[itemId]) return HP_POTION_ICON_FILES[itemId];
+  if (itemId.startsWith('hp_')) {
+    if (itemId.includes('legend') || itemId.includes('unique') || itemId.includes('max')) return HP_POTION_ICON_FILES.hp_legendary;
+    if (itemId.includes('epic') || itemId.includes('high')) return HP_POTION_ICON_FILES.hp_epic;
+    if (itemId.includes('rare') || itemId.includes('mid')) return HP_POTION_ICON_FILES.hp_rare;
+    return HP_POTION_ICON_FILES.hp_common;
+  }
+  return null;
+}
+
+function injectPotionImgIntoBox(container, potionId, sizeClass = 'slot') {
+  if (!container || !potionId) return false;
+  const path = getHpPotionIconPath(potionId);
+  if (!path) return false;
+
+  const existing = container.querySelector('img.potion-icon-img');
+  if (existing && existing.getAttribute('src') === path) return true;
+  if (existing) {
+    existing.src = path;
+    return true;
+  }
+
+  const makePotImg = () => {
+    const img = document.createElement('img');
+    img.className = `potion-icon-img ${sizeClass}`.trim();
+    img.src = path;
+    img.alt = potionId;
+    img.loading = 'lazy';
+    img.draggable = false;
+    return img;
+  };
+
+  // Dedicated icon child holder
+  const iconChild = container.querySelector(
+    ':scope > .rpg-icon, :scope > .rpg-slot-icon, :scope > .slot-icon, :scope > .cons-icon, :scope > .inv-item-icon, :scope > .inv-detail-icon'
+  );
+  if (iconChild) {
+    iconChild.innerHTML = '';
+    iconChild.appendChild(makePotImg());
+    container.classList.add('has-potion-img');
+    return true;
+  }
+
+  // Shop .sh-icon-box
+  if (container.classList.contains('sh-icon-box')) {
+    Array.from(container.childNodes).forEach((node) => {
+      if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+        node.textContent = '';
+      }
+    });
+    container.appendChild(makePotImg());
+    container.classList.add('has-potion-img');
+    return true;
+  }
+
+  // Direct child span/div containing only the 🧪 emoji
+  const candidates = Array.from(container.children).filter((ch) => {
+    const cls = String(ch.className || '');
+    if (cls.includes('badge') || cls.includes('tag') || cls.includes('qty') || cls.includes('cnt') || cls.includes('num') || cls.includes('label') || cls.includes('name')) {
+      return false;
+    }
+    const txt = (ch.textContent || '').trim();
+    return txt.length > 0 && txt.length <= 4 && ch.children.length === 0;
+  });
+  if (candidates.length > 0) {
+    candidates[0].innerHTML = '';
+    candidates[0].appendChild(makePotImg());
+    container.classList.add('has-potion-img');
+    return true;
+  }
+
+  // Bare text node fallback
+  let cleared = false;
+  Array.from(container.childNodes).forEach((node) => {
+    if (node.nodeType === Node.TEXT_NODE && node.textContent.trim().length > 0 && node.textContent.trim().length <= 4) {
+      node.textContent = '';
+      cleared = true;
+    }
+  });
+  if (cleared) {
+    container.appendChild(makePotImg());
+    container.classList.add('has-potion-img');
+    return true;
+  }
+  return false;
+}
+
+function enhanceConsumablePotionsIn(root, save, kind) {
+  if (!root) return;
+
+  // 1) Shop consumable cards ([data-buypot^="hp_"]) & Special Deals
+  if (kind === 'shop') {
+    root.querySelectorAll('[data-buypot^="hp_"]').forEach((btn) => {
+      const potId = btn.dataset.buypot;
+      const card = btn.closest('.sh-card');
+      const iconBox = card?.querySelector('.sh-icon-box');
+      if (iconBox) injectPotionImgIntoBox(iconBox, potId, 'shop');
+    });
+    if (Array.isArray(save?.merchantDeals)) {
+      root.querySelectorAll('[data-buydeal]').forEach((btn) => {
+        const idx = Number(btn.dataset.buydeal);
+        const deal = save.merchantDeals[idx];
+        if (!deal || deal.kind !== 'consumable' || !getHpPotionIconPath(deal.itemId)) return;
+        const card = btn.closest('.sh-card');
+        const iconBox = card?.querySelector('.sh-icon-box');
+        if (iconBox) injectPotionImgIntoBox(iconBox, deal.itemId, 'shop');
+      });
+    }
+    return;
+  }
+
+  // 2) Inventory Consumables tab: replace hp_* icons & hide Slot 3 quickslot assignment button
+  if (kind === 'inventory') {
+    const allEls = root.querySelectorAll('*');
+    for (let i = 0; i < allEls.length; i++) {
+      const el = allEls[i];
+      if (!el.attributes) continue;
+
+      let matchedHpId = null;
+      let isThirdQuickSlotBtn = false;
+
+      for (let a = 0; a < el.attributes.length; a++) {
+        const at = el.attributes[a];
+        if (!at.name.startsWith('data-')) continue;
+        if (typeof at.value === 'string' && at.value.startsWith('hp_')) {
+          matchedHpId = at.value;
+        }
+        if ((at.name.includes('qslot') || at.name.includes('slotidx') || at.name.includes('qidx')) && at.value === '2') {
+          isThirdQuickSlotBtn = true;
+        }
+      }
+
+      if (isThirdQuickSlotBtn) {
+        el.classList.add('qslot3-hidden-ui');
+        continue;
+      }
+
+      if (el.tagName === 'BUTTON') {
+        const bt = (el.textContent || '').replace(/\s+/g, '');
+        if (bt.includes('슬롯3') || bt.includes('3번슬롯') || bt.includes('퀵슬롯3') || bt === '3번장착') {
+          el.classList.add('qslot3-hidden-ui');
+          continue;
+        }
+      }
+
+      if (matchedHpId && !isActionButton(el)) {
+        injectPotionImgIntoBox(el, matchedHpId, 'slot');
+      }
+    }
+
+    // Detail popup for selected HP potion
+    const detailPanel = root.querySelector('.inv-detail-overlay, .inv-detail-modal, .inv-detail-card, .inv-detail-panel, .inv-item-detail, .inv-popup');
+    if (detailPanel) {
+      const btnWithHp = Array.from(detailPanel.querySelectorAll('*')).find((node) => {
+        if (!node.attributes) return false;
+        for (let a = 0; a < node.attributes.length; a++) {
+          const at = node.attributes[a];
+          if (at.name.startsWith('data-') && typeof at.value === 'string' && at.value.startsWith('hp_')) return true;
+        }
+        return false;
+      });
+      if (btnWithHp) {
+        let hpId = null;
+        for (let a = 0; a < btnWithHp.attributes.length; a++) {
+          const at = btnWithHp.attributes[a];
+          if (at.name.startsWith('data-') && typeof at.value === 'string' && at.value.startsWith('hp_')) {
+            hpId = at.value;
+            break;
+          }
+        }
+        if (hpId) {
+          const iconBox = detailPanel.querySelector('.inv-detail-icon, .detail-icon-box, .rpg-slot, .rpg-cell') || detailPanel;
+          injectPotionImgIntoBox(iconBox, hpId, 'detail');
+        }
+      }
+    }
+  }
+}
 
 // ==========================================================
 // v21.6: HIDE ALL MP UI / STATS / REGEN / POTIONS ACROSS MODALS
@@ -947,6 +1148,7 @@ export function initWeaponIconRenderer(getSaveCallback) {
       if (kind === 'inventory' || kind === 'forge' || kind === 'shop') {
         const itemMap = buildEquipMap(save);
         enhanceRoot(el, save, itemMap, kind);
+        enhanceConsumablePotionsIn(el, save, kind);
       }
       if (kind === 'inventory' && performance.now() <= preserveInvScrollUntil) {
         restoreInvScrollState();
