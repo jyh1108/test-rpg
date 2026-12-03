@@ -2271,3 +2271,68 @@ body.perf-no-blur *::after {
   max-width: 36px;
   max-height: 36px;
 }
+
+/* === v21.3.1: BATCH SALVAGE CONFIRMATION MODAL === */
+.inv-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(2, 6, 23, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.inv-confirm-card {
+  width: min(92vw, 330px);
+  background: linear-gradient(165deg, #1e1633, #110d20);
+  border: 1.5px solid rgba(248, 113, 113, 0.65);
+  border-radius: 14px;
+  padding: 16px 15px 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+  color: #f8fafc;
+  text-align: center;
+}
+.inv-confirm-title {
+  font-size: 15px;
+  font-weight: 900;
+  color: #fca5a5;
+  margin-bottom: 10px;
+}
+.inv-confirm-body p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #e2e8f0;
+}
+.inv-confirm-body strong {
+  color: #fde047;
+}
+.inv-confirm-sub {
+  font-size: 10.5px !important;
+  color: #94a3b8 !important;
+  margin-bottom: 14px !important;
+}
+.inv-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.inv-confirm-btn {
+  padding: 10px 8px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.inv-confirm-btn.cancel {
+  background: rgba(51, 65, 85, 0.85);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+}
+.inv-confirm-btn.ok {
+  background: linear-gradient(180deg, #dc2626, #991b1b);
+  border-color: rgba(252, 165, 165, 0.55);
+  color: #fff;
+}
