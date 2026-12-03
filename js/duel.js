@@ -1,5 +1,5 @@
 import { RARITIES, WEAPON_TYPES, EQUIP_SLOTS, SLOT_ITEM_SUFFIX } from './data.js';
-import { getWeaponIconPath } from './weaponSystem.js';
+import { getItemIconPath } from './weaponSystem.js';
 import { createPartyNetSync } from './netSync.js';
 import {
   getCloudStatus,
@@ -140,7 +140,7 @@ function renderWagerDetailCard(w) {
     const r = RARITIES[it.rarityId] || RARITIES.common;
     const plusStr = (it.plus || 0) > 0 ? `+${it.plus} ` : '';
     const slotLabel = EQUIP_SLOTS[it.slot]?.label || SLOT_ITEM_SUFFIX[it.slot] || '장비';
-    const wepImg = getWeaponIconPath(it);
+    const wepImg = getItemIconPath(it);
     return `
       <div class="duel-wager-display item rarity-${it.rarityId || 'common'}">
         <div class="duel-item-row-flex">
@@ -619,7 +619,7 @@ function renderWagerPickerPanel(save, currentWager, modeKey) {
                 const plusStr = (it.plus || 0) > 0 ? `+${it.plus} ` : '';
                 const isSel = it.uid === curItemUid;
                 const isLocked = Boolean(it.locked);
-                const wepImg = getWeaponIconPath(it);
+                const wepImg = getItemIconPath(it);
                 return `
                   <button type="button" class="duel-bag-item ${isSel ? 'selected' : ''} ${isLocked ? 'locked' : ''}" data-duid="${it.uid}" ${isLocked ? 'disabled' : ''}>
                     <div class="duel-item-row-flex">

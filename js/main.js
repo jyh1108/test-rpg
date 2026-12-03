@@ -37,6 +37,7 @@ import {
   createWeaponHeroMesh,
   getWeaponIconTier,
   getWeaponIconPath,
+  getItemIconPath,
   getWeaponTierName
 } from './weaponSystem.js';
 import { initWeaponIconRenderer, preloadWeaponIconImages, refreshWeaponIcons } from './weaponIcons.js';
@@ -242,6 +243,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
 
     return {
       uid: uid('gr'), slot, rarityId, floor: floorNum, itemLevel, setId,
+      isStarter: Boolean(isStarter),
       name: `${setObj.name} ${SLOT_ITEM_SUFFIX[slot] || '장비'}`, patk: 0, matk: 0, hp, def, stats, plus: 0, pity: 0,
       locked: false, tradeable: !isStarter
     };
@@ -2975,7 +2977,7 @@ function handleDungeonVictory() {
             const rar = RARITIES[item.rarityId], setObj = GEAR_SETS[item.setId];
             const slotMeta = EQUIP_SLOTS.find((s) => s.id === item.slot), eff = getEffectiveItemValues(item);
             const mainLine = item.slot === 'weapon' ? `물공 ${eff.patk} / 마공 ${eff.matk}` : `HP +${eff.hp} / 방어 +${eff.def}`;
-            const wepImg = getWeaponIconPath(item);
+            const wepImg = getItemIconPath(item);
             const iconHtml = wepImg ? `<img class="wep-icon-img loot" src="${wepImg}" alt="" />` : slotMeta.icon;
             return `<div class="gear-item-card rarity-${item.rarityId}"><div class="gear-top"><h4 class="text-${item.rarityId}" style="display:flex;align-items:center;gap:6px">${iconHtml}<span>[${rar.name} Lv.${item.itemLevel}] ${item.name}</span></h4><span class="gear-badge">${setObj.name}</span></div><div class="gear-stats">${mainLine} | ${formatStatBadges(item.stats)}</div></div>`;
           })
@@ -4503,8 +4505,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v211Note = {
+    version: 'v2.1.1 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[전 부위 방어구·장신구 21종 2D 전용 아이콘 적용(assets/gear/icons)] 머리·갑옷·하의·신발·망토·목걸이·반지 7부위 × 3단계(기본 가죽 t0 · Lv.1~10 강철/사파이어 t1 · Lv.11~20+ 흑요석/자수정 t2) 투명 배경 PNG 아이콘을 인벤토리·대장간·상점·결투장·보상창 전체에 적용'
+    ]
+  };
   const v2101Note = {
-    version: 'v2.1.0.1 (현재 버전)',
+    version: 'v2.1.0.1',
     date: '2026-12-03',
     items: [
       '[인벤토리 무기 이미지 미표시 버그 수정] js/weaponIcons.js가 참조하던 인벤토리 컨테이너 ID를 실제 ID(#inv-root)로 수정하고, 기존 인벤토리·대장간의 SVG 무기 아이콘과 모든 data-* UID 속성을 자동 감지해 24종 2D PNG 무기 이미지로 즉시 교체하도록 보강'
@@ -4880,7 +4889,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

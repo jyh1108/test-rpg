@@ -841,12 +841,41 @@ export function getWeaponIconTier(item) {
   return 2;
 }
 
+export const GEAR_ICON_SLOTS = [
+  'head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'
+];
+
+export function isStarterGearItem(item) {
+  if (!item) return false;
+  if (item.isStarter === true) return true;
+  if (item.tradeable === false && (item.itemLevel || 1) <= 1) return true;
+  return false;
+}
+
+export function getGearIconTier(item) {
+  if (!item) return 1;
+  if (isStarterGearItem(item)) return 0;
+  const lv = Number(item.itemLevel) || 1;
+  if (lv <= 10) return 1;
+  return 2;
+}
+
 export function getWeaponIconPath(item) {
   if (!item || item.slot !== 'weapon') return null;
   const wId = LEGACY_WEAPON_MIGRATION[item.weaponTypeId] || item.weaponTypeId;
   if (!ACTIVE_WEAPON_ORDER.includes(wId)) return null;
   const tier = getWeaponIconTier(item);
   return `./assets/weapons/icons/${wId}_t${tier}.png`;
+}
+
+export function getItemIconPath(item) {
+  if (!item) return null;
+  if (item.slot === 'weapon') return getWeaponIconPath(item);
+  if (GEAR_ICON_SLOTS.includes(item.slot)) {
+    const tier = getGearIconTier(item);
+    return `./assets/gear/icons/${item.slot}_t${tier}.png`;
+  }
+  return null;
 }
 
 /**
