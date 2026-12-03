@@ -284,6 +284,185 @@ export function preloadWeaponIconImages() {
   });
 }
 
+
+// ==========================================================
+// v21.3.1: INVENTORY SCROLL PRESERVATION & BATCH SALVAGE CONFIRM
+// ==========================================================
+let invScrollSnapshots = new Map();
+let preserveInvScrollUntil = 0;
+let bypassBatchSalvageConfirm = false;
+
+function getScrollNodeKey(el, root) {
+  if (!el) return '';
+  if (el === document.getElementById('modal-inventory')) return '__modal_inventory__';
+  if (el === root) return '__inv_root__';
+  if (el.id) return `#${el.id}`;
+  const cls = String(el.className || '')
+    .trim()
+    .split(/\s+/)
+    .filter((c) => c && c !== 'active' && c !== 'selected' && c !== 'has-wep-img')
+    .slice(0, 2)
+    .join('.');
+  return cls ? `.${cls}` : '';
+}
+
+function captureInvScrollState() {
+  const modal = document.getElementById('modal-inventory');
+  const root = document.getElementById('inv-root') || document.getElementById('inventory-root');
+  if (!root) return;
+
+  const snap = new Map();
+  if (modal && modal.scrollTop > 0) snap.set('__modal_inventory__', modal.scrollTop);
+  if (root.scrollTop > 0) snap.set('__inv_root__', root.scrollTop);
+
+  const descendants = root.querySelectorAll('*');
+  for (let i = 0; i < descendants.length; i++) {
+    const el = descendants[i];
+    if (el.scrollTop > 0) {
+      const k = getScrollNodeKey(el, root);
+      if (k && !snap.has(k)) snap.set(k, el.scrollTop);
+    }
+  }
+  if (snap.size > 0) {
+    invScrollSnapshots = snap;
+  }
+}
+
+function restoreInvScrollState() {
+  if (invScrollSnapshots.size === 0) return;
+  const modal = document.getElementById('modal-inventory');
+  const root = document.getElementById('inv-root') || document.getElementById('inventory-root');
+  if (!root) return;
+
+  const modalTop = invScrollSnapshots.get('__modal_inventory__');
+  if (modal && typeof modalTop === 'number') modal.scrollTop = modalTop;
+
+  const rootTop = invScrollSnapshots.get('__inv_root__');
+  if (typeof rootTop === 'number') root.scrollTop = rootTop;
+
+  invScrollSnapshots.forEach((topVal, key) => {
+    if (key === '__modal_inventory__' || key === '__inv_root__') return;
+    try {
+      const target = root.querySelector(key);
+      if (target) target.scrollTop = topVal;
+    } catch {}
+  });
+}
+
+function isInvTabSwitchClick(target) {
+  if (!target || !target.closest) return false;
+  if (target.closest('[data-rail], .inv-rail-btn, #inv-btn-stats, #inv-btn-trait, #inv-back-bag, .inv-close-btn, .modal-close-btn')) {
+    return true;
+  }
+  const btn = target.closest('button');
+  if (btn) {
+    const txt = (btn.textContent || '').trim();
+    if (txt === '×' || txt === '✕' || txt === '닫기' || txt.includes('가방으로') || txt.includes('현재 능력치')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function openBatchSalvageConfirmModal(count, onConfirm) {
+  const existing = document.getElementById('inv-salvage-confirm-overlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'inv-salvage-confirm-overlay';
+  overlay.className = 'inv-confirm-overlay';
+  overlay.innerHTML = `
+    <div class="inv-confirm-card" role="dialog" aria-modal="true">
+      <div class="inv-confirm-title">🔥 일괄 분해 확인</div>
+      <div class="inv-confirm-body">
+        <p><strong>초라한~일반</strong> 등급 잠금 해제 장비 <strong>${count}개</strong>를 정말 일괄 분해하시겠습니까?</p>
+        <p class="inv-confirm-sub">※ 잠금된 장비와 장착 중인 장비는 제외되며, 분해된 장비는 복구할 수 없습니다.</p>
+      </div>
+      <div class="inv-confirm-actions">
+        <button type="button" class="inv-confirm-btn cancel" id="inv-confirm-cancel">취소</button>
+        <button type="button" class="inv-confirm-btn ok" id="inv-confirm-ok">🔥 분해하기</button>
+      </div>
+    </div>
+  `;
+
+  const close = () => overlay.remove();
+  overlay.addEventListener('click', (ev) => {
+    if (ev.target === overlay) close();
+  });
+  overlay.querySelector('#inv-confirm-cancel')?.addEventListener('click', close);
+  overlay.querySelector('#inv-confirm-ok')?.addEventListener('click', () => {
+    close();
+    if (typeof onConfirm === 'function') onConfirm();
+  });
+
+  document.body.appendChild(overlay);
+}
+
+function setupInvScrollAndConfirmGuards() {
+  const modal = document.getElementById('modal-inventory');
+  if (!modal) return;
+
+  // Track scroll continuously inside inventory modal
+  modal.addEventListener('scroll', () => {
+    captureInvScrollState();
+  }, { capture: true, passive: true });
+
+  // Capture scroll right before any tap/click inside inventory modal
+  modal.addEventListener('pointerdown', (e) => {
+    captureInvScrollState();
+    if (isInvTabSwitchClick(e.target)) {
+      preserveInvScrollUntil = 0;
+      invScrollSnapshots.clear();
+    } else {
+      preserveInvScrollUntil = performance.now() + 650;
+    }
+  }, { capture: true, passive: true });
+
+  // Intercept "일괄분해" click BEFORE inventory.js runs, and show confirmation dialog
+  modal.addEventListener('click', (e) => {
+    if (!isInvTabSwitchClick(e.target)) {
+      captureInvScrollState();
+      preserveInvScrollUntil = performance.now() + 650;
+    }
+
+    if (bypassBatchSalvageConfirm) return;
+    const btn = e.target?.closest?.('button');
+    if (!btn) return;
+    const txt = (btn.textContent || '').replace(/\s+/g, '');
+    const bid = String(btn.id || '').toLowerCase();
+    const isBatchSalvageBtn =
+      txt.includes('일괄분해') ||
+      bid.includes('bulk-salvage') ||
+      bid.includes('batch-salvage') ||
+      bid.includes('salvage-bulk');
+
+    if (!isBatchSalvageBtn) return;
+
+    const save = getSaveFn ? getSaveFn() : null;
+    const eligibleCount = Array.isArray(save?.bag)
+      ? save.bag.filter((it) => it && !it.locked && (it.rarityId === 'shabby' || it.rarityId === 'common')).length
+      : 0;
+
+    // If 0 eligible items, let inventory.js show its normal "없습니다" toast directly
+    if (eligibleCount <= 0) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+
+    openBatchSalvageConfirmModal(eligibleCount, () => {
+      captureInvScrollState();
+      preserveInvScrollUntil = performance.now() + 650;
+      bypassBatchSalvageConfirm = true;
+      try {
+        btn.click();
+      } finally {
+        bypassBatchSalvageConfirm = false;
+      }
+    });
+  }, true);
+}
+
 export function initWeaponIconRenderer(getSaveCallback) {
   getSaveFn = getSaveCallback;
   if (initialized) return;
@@ -323,8 +502,14 @@ export function initWeaponIconRenderer(getSaveCallback) {
       if (!save) return;
       const itemMap = buildEquipMap(save);
       enhanceRoot(el, save, itemMap, kind);
+      if (kind === 'inventory' && performance.now() <= preserveInvScrollUntil) {
+        restoreInvScrollState();
+      }
     };
     const obs = new MutationObserver(() => {
+      if (kind === 'inventory' && performance.now() <= preserveInvScrollUntil) {
+        restoreInvScrollState();
+      }
       if (!scheduled) {
         scheduled = true;
         requestAnimationFrame(run);
@@ -333,6 +518,7 @@ export function initWeaponIconRenderer(getSaveCallback) {
     obs.observe(el, { childList: true, subtree: true });
   };
 
+  setupInvScrollAndConfirmGuards();
   observeTarget('inv-root', 'inventory');
   observeTarget('inventory-root', 'inventory');
   observeTarget('forge-root', 'forge');

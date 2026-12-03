@@ -4522,8 +4522,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2131Note = {
+    version: 'v2.1.3.1 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[인벤토리 스크롤 고정] 특성 능력치(+/-) 투자나 분해 대상 장비 다중 선택 시마다 화면이 맨 위로 튀어 올라가던 현상을 수정해 현재 스크롤 위치를 그대로 유지',
+      '[일괄 분해 확인창 추가] [초라한~일반 일괄분해] 버튼 터치 시 대상 장비 개수와 함께 [정말 분해하시겠습니까?] 확인 팝업이 먼저 뜨도록 안전장치 추가'
+    ]
+  };
   const v213Note = {
-    version: 'v2.1.3 (현재 버전)',
+    version: 'v2.1.3',
     date: '2026-12-03',
     items: [
       '[캐릭터·장비 체력 & 방어력 전반 하향] 기본 체력(450 → 220), 방어구·장신구 HP(-48%)·방어력(-50%), 세트·펫·길드 체력/방어 보너스(-45%), 강화당 체력/방어 증가량을 전체적으로 하향하고 기존 보유 장비에도 1회 자동 반영',
@@ -4923,7 +4931,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
