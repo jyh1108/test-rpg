@@ -4369,8 +4369,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2072Note = {
+    version: 'v2.0.7.2 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[1-1 고블린 던전 멈춤 버그 완전 수정] v20.6 패치 중 js/glbModels.js에서 누락되었던 뼈대 회전 함수(applyParentDeltaEuler)를 복구 — 고블린이 공격·피격·무력화될 때마다 예외가 발생해 3D 렌더링만 정지하던 원인을 100% 해결',
+      '[고블린 머티리얼 & 피격 모션 정리] 고블린 피격 깜빡임 더티 플래그 최적화 및 플레이어 피격 시 이동/공격 모션 끊김 제거'
+    ]
+  };
   const v2071Note = {
-    version: 'v2.0.7.1 (현재 버전)',
+    version: 'v2.0.7.1',
     date: '2026-12-03',
     items: [
       '[결투장 공격 판정 긴급 수정] 결투장에서 플레이어 일반 공격·스킬이 AI 및 상대방에게 정상 적중하고 HP가 즉시 깎이도록 공격 분기 오류 수정',
@@ -4683,7 +4691,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -5220,14 +5228,18 @@ function animate(now) {
       if (tg.timer <= 0) { scene.remove(tg.mesh); state.telegraphs.splice(i, 1); if (tg.onResolve) tg.onResolve(); }
     }
 
-    if (state.combatType === 'duel') {
-      updateDuelCombatFrame(dt, cvx, cvz);
-    } else if (state.combatType === 'dungeon') {
-      updateMobs(dt);
-      updateAllies(dt);
-    } else {
-      updateBoss(dt);
-      updateAllies(dt);
+    try {
+      if (state.combatType === 'duel') {
+        updateDuelCombatFrame(dt, cvx, cvz);
+      } else if (state.combatType === 'dungeon') {
+        updateMobs(dt);
+        updateAllies(dt);
+      } else {
+        updateBoss(dt);
+        updateAllies(dt);
+      }
+    } catch (combatErr) {
+      console.error('[Combat Loop Error]', combatErr);
     }
 
     camera.updateMatrixWorld();

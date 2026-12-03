@@ -591,12 +591,6 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     triggerHit() {
       if (this.dead) return;
       this.hitFlash = 0.18;
-      if (!activeOneShot && !this.downed) {
-        const dur = playOneShot(['hit_chest'], 0.24, false, { splittable: true });
-        this.actionType = 'hit';
-        this.actionDuration = Math.min(0.28, dur);
-        this.actionTimer = this.actionDuration;
-      }
     },
 
     triggerDeath() {
@@ -665,6 +659,17 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       }
     }
   };
+}
+
+// Reusable scratch math objects (zero per-frame GC allocation)
+const _qTmp = new THREE.Quaternion();
+const _eTmp = new THREE.Euler(0, 0, 0, 'YXZ');
+
+function applyParentDeltaEuler(bone, rx, ry, rz) {
+  if (!bone) return;
+  _eTmp.set(rx, ry, rz, 'YXZ');
+  _qTmp.setFromEuler(_eTmp);
+  bone.quaternion.premultiply(_qTmp);
 }
 
 /**
@@ -824,6 +829,7 @@ export function createAnimatedGlbModel(key, opts = {}) {
   };
   playLocomotion('idle', 1.0);
 
+  let wasGoblinEmissiveDirty = false;
   const ctrl = {
     key,
     mixer,
@@ -912,30 +918,33 @@ export function createAnimatedGlbModel(key, opts = {}) {
       cloned.position.set(0, 0, 0);
       cloned.rotation.set(0, 0, 0);
 
-      // Hit / Windup emissive feedback
+      // Dirty-flagged Hit / Windup emissive feedback
       if (this.hitFlash > 0) {
+        wasGoblinEmissiveDirty = true;
         this.hitFlash = Math.max(0, this.hitFlash - dt);
         const f = this.hitFlash / 0.18;
-        uniqueMats.forEach((m) => {
-          m.emissive.setRGB(0.85 * f + (isMidBoss ? 0.2 : 0), 0.18 * f, 0.12 * f);
-          m.emissiveIntensity = 0.25 + f * 0.9;
-        });
+        for (let i = 0; i < uniqueMats.length; i++) {
+          uniqueMats[i].emissive.setRGB(0.85 * f + (isMidBoss ? 0.2 : 0), 0.18 * f, 0.12 * f);
+          uniqueMats[i].emissiveIntensity = 0.25 + f * 0.9;
+        }
       } else if (this.actionType === 'windup' && this.actionTimer > 0) {
+        wasGoblinEmissiveDirty = true;
         const pulse = 0.35 + Math.sin(performance.now() * 0.025) * 0.25;
-        uniqueMats.forEach((m) => {
-          m.emissive.setRGB(0.95, 0.28, 0.08);
-          m.emissiveIntensity = pulse;
-        });
-      } else {
-        uniqueMats.forEach((m) => {
+        for (let i = 0; i < uniqueMats.length; i++) {
+          uniqueMats[i].emissive.setRGB(0.95, 0.28, 0.08);
+          uniqueMats[i].emissiveIntensity = pulse;
+        }
+      } else if (wasGoblinEmissiveDirty) {
+        wasGoblinEmissiveDirty = false;
+        for (let i = 0; i < uniqueMats.length; i++) {
           if (isMidBoss) {
-            m.emissive.setHex(0x3a0f08);
-            m.emissiveIntensity = 0.25;
+            uniqueMats[i].emissive.setHex(0x3a0f08);
+            uniqueMats[i].emissiveIntensity = 0.25;
           } else {
-            m.emissive.setHex(0x000000);
-            m.emissiveIntensity = 0;
+            uniqueMats[i].emissive.setHex(0x000000);
+            uniqueMats[i].emissiveIntensity = 0;
           }
-        });
+        }
       }
 
       // Death collapse
