@@ -2167,8 +2167,8 @@ function performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow, aimX,
   const opp = state.duel.opp;
 
   if (skillObj?.blinkToBoss) {
-    state.player.x += aimX * 3.2;
-    state.player.z += aimZ * 3.2;
+    state.player.x += aimX * 2.3;
+    state.player.z += aimZ * 2.3;
     clampArenaPos(state.player);
     state.player.invulnTimer = 0.32;
     showToast(`👤 ${skillObj.name}! 전방 급습!`);
@@ -2211,20 +2211,20 @@ function performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow, aimX,
 
   if (wt.isRanged) {
     spawnDirectionalProjectile(
-      state.player.x + aimX * 0.45,
-      state.player.z + aimZ * 0.45,
+      state.player.x + aimX * 0.42,
+      state.player.z + aimZ * 0.42,
       aimX,
       aimZ,
-      range + 1.8,
+      range,
       skillObj?.projColor || wt.projColor || 0xc084fc,
-      1.15,
+      0.85,
       () => applyPvpHitToOpp()
     );
     return;
   }
 
   const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
-  if (isTargetInAimCone(opp.x, opp.z, aimX, aimZ, range + 0.55, minDot, 0.65)) {
+  if (isTargetInAimCone(opp.x, opp.z, aimX, aimZ, range, minDot, 0.38)) {
     applyPvpHitToOpp();
   }
 }
@@ -2313,7 +2313,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
         // Duel AI stops completely in place while swinging or casting a skill
         oMoving = false;
       } else {
-        const reach = (opp.wep?.range || 2.8) + 0.9;
+        const reach = (opp.wep?.range || 1.75) + 0.38;
         if (dist <= reach && opp.atkCd <= 0) {
           // Stop in place, face target, and swing cleanly
           oMoving = false;
@@ -2341,7 +2341,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
             handleDuelIncomingHit({ dmg: rawAiDmg, crit: useSk && Math.random() < 0.25, elem: 'none' });
           }
         } else {
-          const desiredDist = opp.wep?.isRanged ? 5.8 : Math.max(2.1, (opp.wep?.range || 2.8) * 0.86);
+          const desiredDist = opp.wep?.isRanged ? 4.3 : Math.max(1.15, (opp.wep?.range || 1.75) * 0.86);
           let mvX = 0, mvZ = 0;
           if (dist > desiredDist + 0.35) {
             mvX = dx / dist;
@@ -2707,22 +2707,27 @@ function spawnDirectionalProjectile(sx, sz, dirX, dirZ, maxDist, color, hitRadiu
 }
 
 function getMeleeAimMinDot(weaponTypeId, isSkill) {
-  if (isSkill) return 0.38; // Clean frontal skill cone (~135°, strictly in front)
-  if (weaponTypeId === 'rapier' || weaponTypeId === 'dagger') return 0.64; // Focused forward thrust/stab (~100°)
-  if (weaponTypeId === 'greatsword' || weaponTypeId === 'axe_mace') return 0.36; // Wide frontal heavy cleave (~138°)
-  return 0.50; // Crisp frontal slash (~120°)
+  if (isSkill) {
+    if (weaponTypeId === 'rapier') return 0.60;
+    if (weaponTypeId === 'greatsword' || weaponTypeId === 'axe_mace') return 0.28;
+    return 0.42;
+  }
+  if (weaponTypeId === 'rapier') return 0.72; // Long narrow linear thrust (~88°)
+  if (weaponTypeId === 'dagger') return 0.62; // Short tight stab (~103°)
+  if (weaponTypeId === 'greatsword') return 0.32; // Broad sweeping two-handed cleave (~142°)
+  if (weaponTypeId === 'axe_mace') return 0.38; // Heavy wide smash (~135°)
+  return 0.50; // Standard frontal slash (~120°) for sword/shield, 1h sword, dual blades
 }
 
-function isTargetInAimCone(tx, tz, aimX, aimZ, maxRange, minDot, targetRadius = 0.55) {
+function isTargetInAimCone(tx, tz, aimX, aimZ, maxRange, minDot, targetRadius = 0.38) {
   const dx = tx - state.player.x;
   const dz = tz - state.player.z;
   const dist = Math.hypot(dx, dz);
   if (dist > maxRange + targetRadius) return false;
   if (dist < 0.001) return true;
   const forwardProj = dx * aimX + dz * aimZ;
-  // Strictly prevent hitting enemies behind the player
-  if (forwardProj < -0.10) return false;
-  if (dist <= 0.60 && forwardProj >= 0) return true;
+  if (forwardProj < -0.05) return false;
+  if (dist <= 0.52 && forwardProj >= 0) return true;
   const dot = forwardProj / dist;
   return dot >= minDot;
 }
@@ -3021,8 +3026,8 @@ function performAttack(skillObj = null) {
 
   // Forward blink for shadow ambush skills along manual aim direction
   if (skillObj?.blinkToBoss) {
-    state.player.x += aimX * 3.2;
-    state.player.z += aimZ * 3.2;
+    state.player.x += aimX * 2.3;
+    state.player.z += aimZ * 2.3;
     clampArenaPos(state.player);
     state.player.invulnTimer = 0.4;
     showToast(`👤 ${skillObj.name}! 전방 급습!`);
@@ -3034,15 +3039,15 @@ function performAttack(skillObj = null) {
 
   if (state.combatType === 'dungeon') {
     if (wt.isRanged) {
-      const splashRadius = skillObj ? 3.2 : 0;
+      const splashRadius = skillObj ? 2.4 : 0;
       spawnDirectionalProjectile(
-        state.player.x + aimX * 0.45,
-        state.player.z + aimZ * 0.45,
+        state.player.x + aimX * 0.42,
+        state.player.z + aimZ * 0.42,
         aimX,
         aimZ,
-        range + 1.8,
+        range,
         skillObj?.projColor || wt.projColor || 0x38bdf8,
-        1.15,
+        0.90,
         (hitMob) => {
           if (!hitMob || hitMob.hp <= 0) return;
           onBasicAttackMpGain();
@@ -3057,12 +3062,12 @@ function performAttack(skillObj = null) {
       return;
     }
 
-    // Melee dungeon attack: stand in place and hit enemies strictly in facing cone
+    // Melee dungeon attack: stand in place and hit enemies strictly within weapon reach & facing cone
     const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
     const hitTargets = state.mobs.filter((m) => {
       if (!m || m.hp <= 0) return false;
-      const mobRadius = m.isMidBoss ? 0.95 : 0.65;
-      return isTargetInAimCone(m.x, m.z, aimX, aimZ, range + 0.55, minDot, mobRadius);
+      const mobRadius = m.isMidBoss ? 0.68 : 0.38;
+      return isTargetInAimCone(m.x, m.z, aimX, aimZ, range, minDot, mobRadius);
     });
 
     if (hitTargets.length > 0) {
@@ -3102,13 +3107,13 @@ function performAttack(skillObj = null) {
 
   if (wt.isRanged) {
     spawnDirectionalProjectile(
-      state.player.x + aimX * 0.45,
-      state.player.z + aimZ * 0.45,
+      state.player.x + aimX * 0.42,
+      state.player.z + aimZ * 0.42,
       aimX,
       aimZ,
-      range + 1.8,
+      range,
       skillObj?.projColor || wt.projColor || 0x38bdf8,
-      1.25,
+      0.95,
       (hitTarget, isTotem) => applyHitToBossEntity(hitTarget, isTotem)
     );
     return;
@@ -3118,11 +3123,11 @@ function performAttack(skillObj = null) {
 
   for (let ti = state.totems.length - 1; ti >= 0; ti--) {
     const t = state.totems[ti];
-    if (isTargetInAimCone(t.x, t.z, aimX, aimZ, range + 0.55, minDot, 0.8)) {
+    if (isTargetInAimCone(t.x, t.z, aimX, aimZ, range, minDot, 0.52)) {
       applyHitToBossEntity(t, true);
     }
   }
-  if (state.boss && state.boss.hp > 0 && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, range + 0.65, minDot, 1.45)) {
+  if (state.boss && state.boss.hp > 0 && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, range, minDot, 1.05)) {
     applyHitToBossEntity(state.boss, false);
   }
 }
@@ -3664,7 +3669,7 @@ function updateAllies(dt) {
       if (a.swingTimer > 0) {
         // Ally stops completely in place while swinging
         aMoving = false;
-      } else if (a.atkTimer <= 0 && dist <= a.wep.range + 1.1) {
+      } else if (a.atkTimer <= 0 && dist <= a.wep.range + 0.45) {
         aMoving = false;
         a.mesh.rotation.y = Math.atan2(dx, dz);
         a.atkTimer = Math.max(1.1, a.wep.atkCd * 1.45);
@@ -3703,7 +3708,7 @@ function updateAllies(dt) {
     let aMoving = false;
     if (a.swingTimer > 0 && !shareTg) {
       aMoving = false;
-    } else if (a.atkTimer <= 0 && dist <= desiredRange + 1.1 && !shareTg) {
+    } else if (a.atkTimer <= 0 && dist <= desiredRange + 0.55 && !shareTg) {
       aMoving = false;
       a.mesh.rotation.y = Math.atan2(dx, dz);
       a.atkTimer = Math.max(1.1, a.wep.atkCd * 1.45);
@@ -4487,8 +4492,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2093Note = {
+    version: 'v2.0.9.3 (현재 버전)',
+    date: '2026-12-03',
+    items: [
+      '[전 무기 공격 범위 전체 축소 & 무기별 리치 차별화] 3D 무기 길이에 비해 과도하게 길던 사거리와 숨은 패딩(+0.55~+1.8m)을 전면 제거하고 8종 무기·32종 스킬의 사거리와 전방 각도를 개성 있게 재조정 (단검 1.35 · 검방 1.60 · 한손검 1.75 · 이도류 1.80 · 둔기 1.95 · 레이피어 2.20 · 대검 2.45 · 지팡이 5.20)'
+    ]
+  };
   const v2092Note = {
-    version: 'v2.0.9.2 (현재 버전)',
+    version: 'v2.0.9.2',
     date: '2026-12-03',
     items: [
       '[전 캐릭터·AI·몬스터·보스 공격 시 제자리 멈춤 통일] 결투장 AI 도전자, 던전 몬스터·중간보스, 층 보스, AI 파티원 모두가 공격 및 스킬 시전 중에는 이동을 완전히 멈추고 제자리에 발을 고정한 채 타격하도록 통일 적용'
@@ -4842,7 +4854,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
