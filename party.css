@@ -1279,7 +1279,7 @@ body.perf-no-blur *::after {
   width: min(88vw, 345px) !important;
   max-width: 345px !important;
   padding: 5px 8px !important;
-  margin: 4px auto 0 !important;
+  margin: 7px auto 0 !important;
   border-radius: 9px !important;
   border-width: 1.5px !important;
   gap: 3px !important;
@@ -1998,18 +1998,16 @@ body.perf-no-blur *::after {
 
 /* === IN-ARENA 1:1 PVP TOP HUD === */
 .duel-hud {
-  position: fixed;
-  top: 66px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(94vw, 520px);
+  position: relative;
+  margin: 7px auto 0;
+  width: min(94vw, 500px);
   z-index: 26;
   pointer-events: none;
-  background: rgba(2, 6, 23, 0.82);
-  border: 1px solid rgba(244, 63, 94, 0.55);
+  background: rgba(2, 6, 23, 0.84);
+  border: 1px solid rgba(244, 63, 94, 0.58);
   border-radius: 12px;
   padding: 6px 10px;
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 .duel-hud-row {
   display: grid;
@@ -2176,8 +2174,9 @@ body.perf-no-blur *::after {
     padding: 0;
   }
   .duel-hud {
-    top: 60px;
-    padding: 5px 7px;
+    margin-top: 6px;
+    width: min(95vw, 460px);
+    padding: 5px 8px;
   }
   .duel-timer-box strong {
     font-size: 17px;
