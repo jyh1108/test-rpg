@@ -20,6 +20,21 @@ export const MODEL_PORTRAIT_SPECS = {
     rimColor: 0x4ade80,
     keyColor: 0xfff3dc
   },
+  boss_f2: {
+    glbKey: 'goblin_assassin',
+    scale: 1.55,
+    isBoss: true,
+    rotY: 0.32,
+    camElev: 0.10,
+    targetYBias: 0.16,
+    zoom: 1.36,
+    bgTop: '#3b0764',
+    bgMid: '#1e1035',
+    bgBot: '#090512',
+    glowColor: 'rgba(217, 70, 239, 0.42)',
+    rimColor: 0xe879f9,
+    keyColor: 0xfff0f6
+  },
   mob_1_1: {
     glbKey: 'pig_base',
     scale: 1.18,

@@ -944,11 +944,17 @@ function buildMobMesh(floorNum, isMidBoss = false) {
   return mesh;
 }
 
-// Smart Boss Builder: Floor 1 Boss -> forest_pig.glb (Giant Forest Boar)
+// Smart Boss Builder: Floor 1 -> forest_pig.glb, Floor 2 -> goblin_assassin.glb
 function buildBossMesh(floorNum) {
   if (floorNum === 1) {
     const glb = createAnimatedGlbModel('forest_pig', {
       scale: 0.088,
+      isBoss: true
+    });
+    if (glb) return glb;
+  } else if (floorNum === 2) {
+    const glb = createAnimatedGlbModel('goblin_assassin', {
+      scale: 1.85,
       isBoss: true
     });
     if (glb) return glb;
@@ -1478,7 +1484,7 @@ function updateBossWorldHud(bossObj, w, h, modalOpen) {
     bossObj.lastHpVal = -1;
   }
 
-  if (modalOpen) {
+  if (modalOpen || (bossObj.stealthTimer || 0) > 0 || bossObj.isStealthed) {
     if (bossObj.hudVisible) {
       bossObj.overheadEl.style.display = 'none';
       bossObj.saoSideEl.style.display = 'none';
@@ -1487,9 +1493,10 @@ function updateBossWorldHud(bossObj, w, h, modalOpen) {
     return;
   }
 
-  const isGiantBoarBoss = bossObj.mesh?.userData?.glbKey === 'forest_pig';
-  _mobProjVec.set(bossObj.x, isGiantBoarBoss ? 3.55 : 3.15, bossObj.z).project(camera);
-  _bossSideProjVec.set(bossObj.x, isGiantBoarBoss ? 3.65 : 3.25, bossObj.z).project(camera);
+  const gKey = bossObj.mesh?.userData?.glbKey;
+  const hudY = gKey === 'forest_pig' ? 3.55 : (gKey === 'goblin_assassin' ? 2.75 : 3.15);
+  _mobProjVec.set(bossObj.x, hudY, bossObj.z).project(camera);
+  _bossSideProjVec.set(bossObj.x, hudY + 0.10, bossObj.z).project(camera);
 
   if (_mobProjVec.z > -1 && _mobProjVec.z < 1) {
     const hx = ((_mobProjVec.x * 0.5 + 0.5) * w) | 0;
@@ -1712,7 +1719,8 @@ function buildHostWorldSnapshot() {
         st: Math.round(b.stagger || 0),
         stT: Number((b.staggeredTimer || 0).toFixed(2)),
         p2: Boolean(b.phase2),
-        cs: Boolean(b.castingSpecial)
+        cs: Boolean(b.castingSpecial),
+        stlh: Boolean((b.stealthTimer || 0) > 0)
       }
     };
   }
@@ -1815,12 +1823,17 @@ function applyClientWorldSnapshot(ws) {
       if (b.data?.floor === 1) {
         setMechanicBanner('🐗 [광폭 2페이즈] 자이언트 보어가 광폭 돌진 박치기를 개방합니다!');
         showToast('🐗 보스 2페이즈! 광폭 돌진 박치기 개방!');
+      } else if (b.data?.floor === 2) {
+        setMechanicBanner('🗡️ [2페이즈 각성] 고블린 암살자가 은신 기습을 개방하고 공격 속도가 빨라집니다!');
+        showToast('🗡️ 보스 2페이즈! 은신 기습 개방 & 공속 증가!');
       } else {
         setMechanicBanner('❄️ [2페이즈 각성] 빙결 폭풍 패턴 개방!');
         showToast('❄️ 보스 2페이즈 각성!');
       }
     }
     b.castingSpecial = Boolean(rb.cs);
+    b.isStealthed = Boolean(rb.stlh);
+    if (b.mesh) b.mesh.visible = !b.isStealthed;
   }
 }
 
@@ -3843,13 +3856,14 @@ function performAttack(skillObj = null) {
       applyHitToBossEntity(t, true);
     }
   }
-  if (state.boss && state.boss.hp > 0 && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, range, minDot, 1.05)) {
+  if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, range, minDot, 1.05)) {
     applyHitToBossEntity(state.boss, false);
   }
 }
 
 function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 0, dmgType = 'phys', elemInfo = null) {
   if (!state.boss || state.boss.hp <= 0) return;
+  if (!fromRemote && ((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed)) return;
 
   if (!fromRemote) {
     combatVfx.spawnHitSparks({
@@ -3898,6 +3912,13 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       state.shakeTimer = 0.35;
       setMechanicBanner('🐗 [광폭 2페이즈] 자이언트 보어가 광폭 돌진 박치기를 개방합니다!');
       showToast('🐗 보스 체력 50% 이하! 광폭 돌진 박치기 개방!');
+    } else if (state.boss.data.floor === 2) {
+      state.boss.phase2 = true;
+      state.boss.forceNextStealth = true;
+      state.boss.actionTimer = Math.min(state.boss.actionTimer || 1.0, 0.65);
+      state.shakeTimer = 0.32;
+      setMechanicBanner('🗡️ [2페이즈 각성] 고블린 암살자가 은신 기습을 개방하고 공격 속도가 증가합니다!');
+      showToast('🗡️ HP 2줄 이하! 2초 은신 기습 개방 & 공격 속도 증가!');
     }
   }
   if (state.boss.hp <= 0 && !state.victoryPending) {
@@ -4311,6 +4332,11 @@ function updateBoss(dt) {
 
   if (b.staggeredTimer > 0) {
     b.chargeTimer = 0;
+    b.stealthLeapTimer = 0;
+    b.stealthTimer = 0;
+    b.isStealthed = false;
+    b.pendingStabs = [];
+    if (b.mesh) b.mesh.visible = true;
     b.staggeredTimer -= dt;
     if (bCtrl) {
       bCtrl.staggered = true;
@@ -4342,33 +4368,202 @@ function updateBoss(dt) {
   const tankAlly = candidates.find((c) => !c.isPlayer && c.ref.weaponTypeId === 'sword_shield');
   if (tankAlly && save.equipped.weapon?.weaponTypeId !== 'sword_shield' && Math.random() < 0.65) target = tankAlly;
 
+  const isFloor2Assassin = b.data.floor === 2;
+
+  // Helper: Launch Floor 2 Goblin Assassin Skill 1 (Lunging Long-Arm Stab Dash) or Skill 2 (3-Hit Rapid Stab)
+  const triggerGoblinAssassinSkill = (skillIdx, fromAmbush = false) => {
+    const tdx = target.ref.x - b.x;
+    const tdz = target.ref.z - b.z;
+    const aimAng = Math.atan2(tdx, tdz);
+    // Phase 2 slightly boosts attack speed (telegraph gauge fills ~28% faster!)
+    const speedMult = b.phase2 ? 0.78 : 1.0;
+    b.rotY = aimAng;
+    b.mesh.rotation.y = aimAng;
+
+    if (skillIdx === 1) {
+      // Skill 1: Long-Arm Fast Lunging Stab Dash (fixed line border -> fills -> fast dash thrust!)
+      const dashLen = 9.6;
+      const dashWidth = 2.4;
+      const windupSec = Number((0.92 * speedMult).toFixed(2));
+      b.swingTimer = windupSec + 0.78;
+      if (bCtrl) bCtrl.triggerWindup(windupSec);
+      const bannerTxt = fromAmbush
+        ? '🗡️ [은신 기습!] 고블린 암살자가 고속 돌진 찌르기를 시전합니다!'
+        : '🗡️ 고블린 암살자가 전방으로 빠르게 찌르기 돌진을 준비합니다!';
+      setMechanicBanner(bannerTxt);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'line', x: b.x, z: b.z, radius: dashLen, width: dashWidth, angle: aimAng,
+          duration: windupSec, color: 0xef4444, dmgMult: 1.25, banner: bannerTxt
+        });
+      }
+      createTelegraph({
+        type: 'line', x: b.x, z: b.z, radius: dashLen, width: dashWidth, angle: aimAng,
+        duration: windupSec, color: 0xef4444,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) {
+            setMechanicBanner('');
+            return;
+          }
+          const cb = state.boss;
+          cb.rotY = aimAng;
+          cb.mesh.rotation.y = aimAng;
+          cb.chargeDirX = Math.sin(aimAng);
+          cb.chargeDirZ = Math.cos(aimAng);
+          cb.chargeType = 'assassin_thrust';
+          cb.chargeSpeed = 19.2;
+          cb.chargeHitR = 1.95;
+          cb.chargeDmgMult = 1.25;
+          cb.chargeTimer = 0.46;
+          cb.chargeHitPlayer = false;
+          cb.chargeHitAllies = new Set();
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(0);
+          combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0xef4444, maxRadius: 2.2, duration: 0.22 });
+        }
+      });
+    } else {
+      // Skill 2: Rapid 3-Hit Back-and-Forth Stab Flurry (fixed cone border -> fills -> 3 consecutive stabs!)
+      const stabRadius = 4.9;
+      const windupSec = Number((1.02 * speedMult).toFixed(2));
+      b.swingTimer = windupSec + 0.85;
+      if (bCtrl) bCtrl.triggerWindup(windupSec);
+      const bannerTxt = fromAmbush
+        ? '🗡️ [은신 기습!] 고블린 암살자가 3연속 찌르기를 시전합니다!'
+        : '';
+      if (bannerTxt) setMechanicBanner(bannerTxt);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'cone', x: b.x, z: b.z, radius: stabRadius, angle: aimAng,
+          duration: windupSec, color: 0xd946ef, dmgMult: 1.35, banner: bannerTxt || undefined
+        });
+      }
+      createTelegraph({
+        type: 'cone', x: b.x, z: b.z, radius: stabRadius, angle: aimAng,
+        duration: windupSec, color: 0xd946ef,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) {
+            setMechanicBanner('');
+            return;
+          }
+          const cb = state.boss;
+          cb.rotY = aimAng;
+          cb.mesh.rotation.y = aimAng;
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(1);
+          const fx = Math.sin(aimAng), fz = Math.cos(aimAng);
+          // Queue 3 rapid back-and-forth thrust strikes synchronized with the 3-stab arm animation!
+          cb.pendingStabs = [
+            { delay: 0.06, ang: aimAng, radius: stabRadius, mult: 0.46, fx, fz },
+            { delay: 0.27, ang: aimAng, radius: stabRadius, mult: 0.46, fx, fz },
+            { delay: 0.48, ang: aimAng, radius: stabRadius, mult: 0.54, fx, fz, isFinal: true }
+          ];
+        }
+      });
+    }
+  };
+
+  // Floor 2 Boss Skill 3 Phase A: High Leap into Shadow Smoke -> 2.0s Stealth
+  if ((b.stealthLeapTimer || 0) > 0) {
+    b.stealthLeapTimer = Math.max(0, b.stealthLeapTimer - dt);
+    if (bCtrl) bCtrl.update(dt);
+    if (b.stealthLeapTimer <= 0) {
+      b.stealthTimer = 2.0;
+      b.isStealthed = true;
+      if (b.mesh) b.mesh.visible = false;
+      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xa855f7, maxRadius: 3.0, duration: 0.32 });
+      combatVfx.spawnHitSparks({ x: b.x, y: 1.4, z: b.z, color: 0xc084fc, count: 14 });
+      setMechanicBanner('💨 [은신] 고블린 암살자가 2초간 은신했습니다! 기습에 대비하세요!');
+    }
+    if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), false);
+    return;
+  }
+
+  // Floor 2 Boss Skill 3 Phase B: 2.0s Complete Stealth -> Reappear & Instant Skill 1 or Skill 2 Ambush!
+  if ((b.stealthTimer || 0) > 0) {
+    b.stealthTimer = Math.max(0, b.stealthTimer - dt);
+    b.isStealthed = true;
+    if (b.mesh) b.mesh.visible = false;
+    if (b.stealthTimer <= 0) {
+      b.isStealthed = false;
+      const ambushSkill = Math.random() < 0.5 ? 1 : 2;
+      const flankAng = (target.ref.rotY || 0) + Math.PI + (Math.random() - 0.5) * 1.4;
+      const ambushDist = ambushSkill === 1 ? 5.2 : 3.2;
+      b.x = target.ref.x + Math.sin(flankAng) * ambushDist;
+      b.z = target.ref.z + Math.cos(flankAng) * ambushDist;
+      clampArenaPos(b);
+      b.rotY = Math.atan2(target.ref.x - b.x, target.ref.z - b.z);
+      if (b.mesh) {
+        b.mesh.position.set(b.x, 0, b.z);
+        b.mesh.rotation.y = b.rotY;
+        b.mesh.visible = true;
+      }
+      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xd946ef, maxRadius: 2.8, duration: 0.28 });
+      combatVfx.spawnHitSparks({ x: b.x, y: 1.2, z: b.z, color: 0xf0abfc, count: 14 });
+      showToast('🗡️ 은신 해제! 고블린 암살자의 기습!');
+      b.actionTimer = 2.15;
+      triggerGoblinAssassinSkill(ambushSkill, true);
+    }
+    if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), false);
+    return;
+  }
+
+  // Process queued 3-hit rapid stabs for Floor 2 Goblin Assassin
+  if (Array.isArray(b.pendingStabs) && b.pendingStabs.length > 0) {
+    for (let si = b.pendingStabs.length - 1; si >= 0; si--) {
+      const st = b.pendingStabs[si];
+      st.delay -= dt;
+      if (st.delay <= 0) {
+        b.pendingStabs.splice(si, 1);
+        const sx = b.x + st.fx * 1.65;
+        const sz = b.z + st.fz * 1.65;
+        combatVfx.spawnHitSparks({ x: sx, y: 1.15, z: sz, color: st.isFinal ? 0xf43f5e : 0xe879f9, count: st.isFinal ? 12 : 7 });
+        combatVfx.spawnSkillWave({ x: sx, z: sz, color: st.isFinal ? 0xf43f5e : 0xd946ef, maxRadius: st.isFinal ? 2.4 : 1.7, duration: 0.18 });
+        if (isPointInCone(state.player.x, state.player.z, b.x, b.z, st.radius, st.ang)) {
+          damagePlayer(Math.round(b.data.atk * st.mult), b.element || 'none');
+        }
+        state.allies.forEach((a) => {
+          if (!a.downed && isPointInCone(a.x, a.z, b.x, b.z, st.radius, st.ang)) {
+            const rawAlly = Math.round(b.data.atk * st.mult * 0.75);
+            const dmg = Math.max(8, rawAlly - a.shield);
+            a.shield = Math.max(0, a.shield - rawAlly);
+            a.hp = Math.max(0, a.hp - dmg);
+            if (a.hp <= 0) a.downed = true;
+          }
+        });
+        if (st.isFinal) setMechanicBanner('');
+      }
+    }
+  }
+
   b.swingTimer = Math.max(0, (b.swingTimer || 0) - dt);
   const dx = target.ref.x - b.x, dz = target.ref.z - b.z, dist = Math.hypot(dx, dz);
   let bossRushingNow = false;
 
-  // v21.10: Floor 1 Boss Phase 2 Furious Rush-Headbutt Charge physics
+  // Dash / Rush-Charge physics (shared by Floor 1 Boar Headbutt & Floor 2 Goblin Assassin Stab Dash!)
   if ((b.chargeTimer || 0) > 0) {
     b.chargeTimer = Math.max(0, b.chargeTimer - dt);
     bossRushingNow = true;
-    const rushSpd = 14.2;
+    const isAssassinThrust = b.chargeType === 'assassin_thrust';
+    const rushSpd = b.chargeSpeed || 14.2;
     b.x += (b.chargeDirX || 0) * rushSpd * dt;
     b.z += (b.chargeDirZ || 1) * rushSpd * dt;
     clampArenaPos(b);
     b.mesh.position.set(b.x, 0, b.z);
     b.mesh.rotation.y = b.rotY;
 
-    const hitR = 2.45;
+    const hitR = b.chargeHitR || 2.45;
+    const hitMult = b.chargeDmgMult || 1.35;
     if (!b.chargeHitPlayer && !state.player.downed && Math.hypot(state.player.x - b.x, state.player.z - b.z) <= hitR) {
       b.chargeHitPlayer = true;
       state.shakeTimer = 0.28;
-      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf97316, maxRadius: 3.4, duration: 0.30 });
-      damagePlayer(Math.round(b.data.atk * 1.35), b.element || 'none');
+      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: isAssassinThrust ? 0xef4444 : 0xf97316, maxRadius: isAssassinThrust ? 2.6 : 3.4, duration: 0.28 });
+      if (isAssassinThrust) combatVfx.spawnHitSparks({ x: b.x, y: 1.2, z: b.z, color: 0xf43f5e, count: 14 });
+      damagePlayer(Math.round(b.data.atk * hitMult), b.element || 'none');
     }
     if (!b.chargeHitAllies) b.chargeHitAllies = new Set();
     state.allies.forEach((a, aIdx) => {
       if (!a.downed && !b.chargeHitAllies.has(aIdx) && Math.hypot(a.x - b.x, a.z - b.z) <= hitR) {
         b.chargeHitAllies.add(aIdx);
-        const rawAlly = Math.round(b.data.atk * 0.9);
+        const rawAlly = Math.round(b.data.atk * (isAssassinThrust ? 0.85 : 0.9));
         const dmg = Math.max(10, rawAlly - a.shield);
         a.shield = Math.max(0, a.shield - rawAlly);
         a.hp = Math.max(0, a.hp - dmg);
@@ -4376,20 +4571,20 @@ function updateBoss(dt) {
       }
     });
     if (b.chargeTimer <= 0) {
-      // End-of-charge impact shockwave & brief recovery window
-      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xef4444, maxRadius: 3.0, duration: 0.28 });
+      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: isAssassinThrust ? 0xd946ef : 0xef4444, maxRadius: isAssassinThrust ? 2.2 : 3.0, duration: 0.24 });
       setMechanicBanner('');
     }
   }
 
-  const bossAttackingNow = b.castingSpecial || b.swingTimer > 0 || bossRushingNow;
+  const bossAttackingNow = b.castingSpecial || b.swingTimer > 0 || bossRushingNow || (Array.isArray(b.pendingStabs) && b.pendingStabs.length > 0);
 
   let bossMoving = false;
   if (!bossAttackingNow) {
     b.rotY = Math.atan2(dx, dz);
     b.mesh.rotation.y = b.rotY;
-    if (dist > 3.2) {
-      const spd = b.phase2 ? 3.5 : 2.6;
+    const stopDist = isFloor2Assassin ? 3.0 : 3.2;
+    if (dist > stopDist) {
+      const spd = isFloor2Assassin ? (b.phase2 ? 4.4 : 3.5) : (b.phase2 ? 3.5 : 2.6);
       b.x += (dx / dist) * spd * dt; b.z += (dz / dist) * spd * dt;
       clampArenaPos(b);
       b.mesh.position.set(b.x, 0, b.z);
@@ -4400,11 +4595,31 @@ function updateBoss(dt) {
   b.actionTimer -= dt;
   if (b.actionTimer <= 0 && !bossAttackingNow) {
     const mech = b.data.mechanicType;
-    b.actionTimer = b.phase2 ? 2.65 : 3.4;
     const isFloor1Boar = b.data.floor === 1;
+    b.actionTimer = isFloor2Assassin
+      ? (b.phase2 ? 2.15 : 2.85)
+      : (b.phase2 ? 2.65 : 3.4);
 
-    // Pattern A (Floor 1 Boss Phase 2 — HP <= 50%, 2 bars lost): Furious Rush Headbutt Charge!
-    if (isFloor1Boar && b.phase2 && (b.forceNextCharge || Math.random() < 0.46)) {
+    if (isFloor2Assassin) {
+      // === FLOOR 2 BOSS: GOBLIN ASSASSIN (Skills 1, 2 + Phase 2 Skill 3 Stealth Ambush) ===
+      if (b.phase2 && (b.forceNextStealth || Math.random() < 0.38)) {
+        b.forceNextStealth = false;
+        b.stealthLeapTimer = 0.36;
+        b.swingTimer = 0.40;
+        b.rotY = Math.atan2(dx, dz);
+        b.mesh.rotation.y = b.rotY;
+        if (bCtrl) bCtrl.triggerStealthLeap(0.36);
+        combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xc084fc, maxRadius: 2.6, duration: 0.28 });
+        setMechanicBanner('💨 고블린 암살자가 도약하며 그림자 속으로 몸을 숨깁니다!');
+      } else if (dist > 4.6 || Math.random() < 0.50) {
+        // Skill 1: Fast Lunging Stab Dash
+        triggerGoblinAssassinSkill(1, false);
+      } else {
+        // Skill 2: Rapid 3-Hit Back-and-Forth Stab Flurry
+        triggerGoblinAssassinSkill(2, false);
+      }
+    } else if (isFloor1Boar && b.phase2 && (b.forceNextCharge || Math.random() < 0.46)) {
+      // Pattern A (Floor 1 Boss Phase 2 — HP <= 50%, 2 bars lost): Furious Rush Headbutt Charge!
       b.forceNextCharge = false;
       const chargeAng = Math.atan2(dx, dz);
       const chargeLen = 10.6;
@@ -4435,6 +4650,10 @@ function updateBoss(dt) {
           cb.mesh.rotation.y = chargeAng;
           cb.chargeDirX = Math.sin(chargeAng);
           cb.chargeDirZ = Math.cos(chargeAng);
+          cb.chargeType = 'boar_headbutt';
+          cb.chargeSpeed = 14.2;
+          cb.chargeHitR = 2.45;
+          cb.chargeDmgMult = 1.35;
           cb.chargeTimer = 0.72;
           cb.chargeHitPlayer = false;
           cb.chargeHitAllies = new Set();
@@ -4443,7 +4662,7 @@ function updateBoss(dt) {
         }
       });
     } else if (isFloor1Boar && Math.random() < 0.34) {
-      // Pattern B (Floor 1 Boss NEW): Earth Stomp Slam (circular shockwave around boss)
+      // Pattern B (Floor 1 Boss): Earth Stomp Slam (circular fill-gauge telegraph)
       const slamRadius = 4.6;
       const slamDur = 1.25;
       b.swingTimer = slamDur + 0.45;
@@ -4497,13 +4716,14 @@ function updateBoss(dt) {
       b.swingTimer = 0.75;
       spawnPoisonTotems();
     } else if ((mech === 'share_stack' || (mech === 'emperor_phase2' && b.phase2)) && Math.random() < 0.5) {
+      const shareDur = b.phase2 ? 2.25 : 2.6;
       b.swingTimer = 0.9;
       setMechanicBanner('🟠 쉐어(집결) 표식! 파티원들과 주황 원 안에 함께 뭉치세요!');
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({ type: 'share', x: state.player.x, z: state.player.z, radius: 3.3, duration: 2.6, color: 0xf97316, dmgMult: 2.4, banner: '🟠 쉐어(집결) 표식! 파티원들과 주황 원 안에 함께 뭉치세요!' });
+        broadcastOnlineTelegraph({ type: 'share', x: state.player.x, z: state.player.z, radius: 3.3, duration: shareDur, color: 0xf97316, dmgMult: 2.4, banner: '🟠 쉐어(집결) 표식! 파티원들과 주황 원 안에 함께 뭉치세요!' });
       }
       createTelegraph({
-        type: 'share', x: state.player.x, z: state.player.z, radius: 3.3, duration: 2.6, color: 0xf97316,
+        type: 'share', x: state.player.x, z: state.player.z, radius: 3.3, duration: shareDur, color: 0xf97316,
         onResolve: () => {
           setMechanicBanner('');
           let insideCount = 1;
@@ -4514,18 +4734,19 @@ function updateBoss(dt) {
         }
       });
     } else {
-      // Pattern C: Front Cone Tusk Gore / Cleave (fixed forward telegraph & accurate cone hit check!)
+      // Pattern C: Front Cone Attack (all bosses 1F~5F share fixed-border speed-synced fill gauge!)
       const coneAng = Math.atan2(dx, dz);
       const coneRadius = 5.5;
+      const coneDur = b.phase2 ? 1.12 : 1.35;
       b.rotY = coneAng;
       b.mesh.rotation.y = b.rotY;
-      b.swingTimer = 1.45;
+      b.swingTimer = coneDur + 0.15;
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({ type: 'cone', x: b.x, z: b.z, radius: coneRadius, angle: coneAng, duration: 1.35, color: 0xef4444, dmgMult: 1.0 });
+        broadcastOnlineTelegraph({ type: 'cone', x: b.x, z: b.z, radius: coneRadius, angle: coneAng, duration: coneDur, color: 0xef4444, dmgMult: 1.0 });
       }
-      if (bCtrl) bCtrl.triggerWindup(1.15);
+      if (bCtrl) bCtrl.triggerWindup(coneDur * 0.85);
       createTelegraph({
-        type: 'cone', x: b.x, z: b.z, radius: coneRadius, angle: coneAng, duration: 1.35, color: 0xef4444,
+        type: 'cone', x: b.x, z: b.z, radius: coneRadius, angle: coneAng, duration: coneDur, color: 0xef4444,
         onResolve: () => {
           if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
           if (state.boss.mesh?.userData?.animCtrl) {
@@ -4645,6 +4866,10 @@ function updateAllies(dt) {
       return;
     }
 
+    if ((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) {
+      if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.update(dt); }
+      return;
+    }
     const shareTg = state.telegraphs.find((tg) => tg.type === 'share');
     let goalX = state.boss.x, goalZ = state.boss.z, targetTotem = null;
     if (shareTg) { goalX = shareTg.x; goalZ = shareTg.z; }
@@ -5524,8 +5749,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2117Note = {
+    version: 'v2.1.17 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[2층 보스 리뉴얼: 그림자 고블린 암살자] 2층 보스를 초경량 최적화한 3D 모델(goblin_assassin.glb, 1.51MB → 311KB / 1 드로우콜)과 전용 3D 초상화로 전면 교체',
+      '[고블린 암살자 전용 3종 스킬 & 2페이즈 은신] ① 팔을 길게 뻗어 빠르게 찌르며 돌진(직선 게이지) · ② 팔을 앞뒤로 왕복하는 3연속 찌르기(전방 부채꼴 게이지) · ③ HP 2줄(50%) 이하 시 도약 후 2초간 완전 은신 → 플레이어 측·후방에서 1·2번 스킬 기습 + 2페이즈 공격 속도(게이지 차오름 속도 약 +28%) 증가',
+      '[전 층 보스(1F~5F) 범위공격 게이지 통일] 1~5층 모든 보스 패턴(원형·부채꼴·직선 돌진·쉐어)과 멀티 동기화 장판에 고정 테두리 + 속도 연동 게이지 차오름 방식 적용'
+    ]
+  };
   const v2116Note = {
-    version: 'v2.1.16 (현재 버전)',
+    version: 'v2.1.16',
     date: '2026-12-04',
     items: [
       '[보스 범위공격 게이지 차오름 표시 개편] 단순히 투명도만 진해지던 기존 장판을 고정 외곽 테두리 + 공격 속도에 맞춰 안쪽에서 바깥 테두리까지 실시간으로 차오르는 게이지 방식(원형·부채꼴·직선 돌진·쉐어 전 패턴)으로 전면 개선해 정확한 회피 타이밍 파악 가능',
@@ -6087,7 +6321,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

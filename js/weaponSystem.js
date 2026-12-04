@@ -809,6 +809,13 @@ export function installWeaponSystem() {
         f.name = '숲의 폭군 자이언트 보어';
         f.gimmick = '포효 후 광폭화 돌진! 무력화 스킬로 폭주를 저지하세요.';
       }
+      // v21.17: Floor 2 Boss -> Goblin Assassin (그림자 고블린 암살자)
+      if (f.floor === 2) {
+        f.theme = '붉은 협곡 (고블린 암살단)';
+        f.name = '그림자 고블린 암살자';
+        f.mechanicType = 'goblin_assassin';
+        f.gimmick = '고속 돌진 찌르기 · 3연 찌르기! HP 2줄 이하 시 2초 은신 기습 & 공격속도 증가';
+      }
     });
   }
 

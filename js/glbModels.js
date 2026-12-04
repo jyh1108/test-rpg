@@ -10,7 +10,8 @@ export const GLB_PATHS = {
   warrior_sword_shield: './assets/models/warrior_sword_shield.glb',
   goblin_dual: './assets/models/goblin_dual.glb',
   pig_base: './assets/models/pig_base.glb',
-  forest_pig: './assets/models/forest_pig.glb'
+  forest_pig: './assets/models/forest_pig.glb',
+  goblin_assassin: './assets/models/goblin_assassin.glb'
 };
 
 const loader = new GLTFLoader();
@@ -891,6 +892,7 @@ export function createAnimatedGlbModel(key, opts = {}) {
   // Ultra-lightweight Blob Shadow disc (visible when real ShadowMap is off for cool phones!)
   const blobR =
     key === 'forest_pig' ? 2.15
+    : key === 'goblin_assassin' ? 0.72 * scale
     : key === 'pig_base' ? 0.88 * scale
     : (key === 'goblin_dual' ? 0.62 : 0.68) * scale;
   const blobShadow = new THREE.Mesh(getSharedBlobGeo(), getSharedBlobMat());
@@ -903,9 +905,12 @@ export function createAnimatedGlbModel(key, opts = {}) {
 
   // Subtle ground ring for Floor Boss / Mid-Boss / Ally readability
   if (isBoss) {
+    const rIn = key === 'goblin_assassin' ? 1.25 : 1.85;
+    const rOut = key === 'goblin_assassin' ? 1.54 : 2.22;
+    const rCol = key === 'goblin_assassin' ? 0xc026d3 : 0xef4444;
     const bossRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.85, 2.22, 36),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+      new THREE.RingGeometry(rIn, rOut, 36),
+      new THREE.MeshBasicMaterial({ color: rCol, transparent: true, opacity: 0.76, side: THREE.DoubleSide })
     );
     bossRing.rotation.x = -Math.PI / 2;
     bossRing.position.y = 0.05;
@@ -1021,6 +1026,15 @@ export function createAnimatedGlbModel(key, opts = {}) {
         this.actionTimer = this.actionDuration;
         return { variant: v, duration: this.actionDuration };
       }
+      if (key === 'goblin_assassin') {
+        const v = typeof comboStep === 'number' ? comboStep : 0;
+        this.comboIndex = v;
+        this.actionType = 'attack';
+        // v === 0: Skill 1 Lunging Long-Arm Stab Dash (0.50s), v === 1: Skill 2 Rapid 3-Hit Back-and-Forth Stab (0.68s)
+        this.actionDuration = v === 1 ? 0.68 : 0.50;
+        this.actionTimer = this.actionDuration;
+        return { variant: v, duration: this.actionDuration };
+      }
 
       if (typeof comboStep === 'number') this.comboIndex = comboStep % 3;
       else this.comboIndex = (this.comboIndex + 1) % 3;
@@ -1048,6 +1062,13 @@ export function createAnimatedGlbModel(key, opts = {}) {
       if (this.dead) return;
       this.actionType = 'windup';
       this.actionDuration = Math.max(0.3, duration);
+      this.actionTimer = this.actionDuration;
+    },
+
+    triggerStealthLeap(duration = 0.36) {
+      if (this.dead) return;
+      this.actionType = 'stealth_leap';
+      this.actionDuration = Math.max(0.2, duration);
       this.actionTimer = this.actionDuration;
     },
 
@@ -1160,6 +1181,8 @@ export function createAnimatedGlbModel(key, opts = {}) {
           this._applyPigCombatPose(p);
         } else if (key === 'forest_pig') {
           this._applyForestPigCombatPose(p);
+        } else if (key === 'goblin_assassin') {
+          this._applyGoblinAssassinCombatPose(p);
         }
 
         if (this.actionTimer <= 0) {
@@ -1354,6 +1377,79 @@ export function createAnimatedGlbModel(key, opts = {}) {
           cloned.position.y = env * 0.26;
           cloned.rotation.z = (p < 0.35 ? -0.16 * (p / 0.35) : 0.18 * env) * decay;
         }
+      }
+    },
+
+    _applyGoblinAssassinCombatPose(p) {
+      if (this.actionType === 'stealth_leap') {
+        // Skill 3: High acrobatic shadow jump before vanishing into 2s stealth
+        const arch = Math.sin(p * Math.PI * 0.85);
+        cloned.position.y = arch * 2.15;
+        cloned.position.z = baseOffsetZ - p * 0.35;
+        cloned.rotation.x = -p * 0.75;
+        applyParentDeltaEuler(bones.Spine1, 0.32 * arch, 0, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.25 * arch, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, 0.35 * arch, -0.55 * arch, -0.75 * arch);
+        applyParentDeltaEuler(bones.LeftArm, 0.35 * arch, 0.55 * arch, 0.75 * arch);
+        return;
+      }
+
+      if (this.actionType === 'windup') {
+        // Low coiled assassin stance, right dagger pulled back ready to strike
+        const w = Math.min(1, p * 1.45);
+        const tremble = Math.sin(performance.now() * 0.045) * 0.05;
+        cloned.position.y = -0.14 * w;
+        cloned.position.z = baseOffsetZ - 0.16 * w;
+        applyParentDeltaEuler(bones.Spine1, 0.26 * w, -0.32 * w + tremble, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.22 * w, -0.38 * w, 0);
+        applyParentDeltaEuler(bones.RightArm, 0.08 * w, -0.58 * w, -0.82 * w);
+        applyParentDeltaEuler(bones.RightForeArm, 0.12 * w, 0.82 * w, 0);
+        applyParentDeltaEuler(bones.LeftArm, 0.15 * w, 0.65 * w, 0.65 * w);
+        return;
+      }
+
+      if (this.actionType !== 'attack') return;
+
+      if (this.comboIndex === 0) {
+        // Skill 1: Long-Arm Forward Thrust Dash (arm stretches fully straight forward while dashing!)
+        const hold = p < 0.14 ? (p / 0.14) : (p > 0.82 ? (1 - p) / 0.18 : 1.0);
+        cloned.position.y = -0.16 * hold;
+        cloned.position.z = baseOffsetZ + 0.42 * hold;
+        applyParentDeltaEuler(bones.Spine1, 0.34 * hold, 0.42 * hold, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.26 * hold, 0.48 * hold, 0);
+        applyParentDeltaEuler(bones.Head, -0.24 * hold, -0.42 * hold, 0);
+        // RightArm: rz(-1.15) lifts to horizontal, ry(+1.48) points straight forward (+Z)!
+        applyParentDeltaEuler(bones.RightShoulder, 0, 0.25 * hold, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.06 * hold, 1.48 * hold, -1.15 * hold);
+        applyParentDeltaEuler(bones.RightForeArm, -0.12 * hold, -0.34 * hold, 0);
+        applyParentDeltaEuler(bones.LeftArm, 0.25 * hold, -0.75 * hold, 0.55 * hold);
+      } else {
+        // Skill 2: Rapid 3-Hit Back-and-Forth Stab Flurry!
+        const decay = p > 0.86 ? (1 - p) / 0.14 : 1.0;
+        const cycle = (p * 3.0) % 1.0; // 3 crisp thrust cycles
+        // 0..0.28 pull back -> 0.28..0.68 explosive forward thrust -> 0.68..1.0 retract
+        let thrust = 0;
+        if (cycle < 0.28) {
+          thrust = -Math.sin((cycle / 0.28) * Math.PI * 0.5);
+        } else if (cycle < 0.68) {
+          thrust = -1 + ((cycle - 0.28) / 0.40) * 2.0;
+        } else {
+          thrust = 1 - ((cycle - 0.68) / 0.32) * 1.4;
+        }
+        const fExt = Math.max(0, thrust);   // 0..1 forward reach
+        const bRet = Math.max(0, -thrust);  // 0..1 pull-back cock
+
+        cloned.position.y = -0.10 * decay;
+        cloned.position.z = baseOffsetZ + (fExt * 0.34 - bRet * 0.14) * decay;
+        applyParentDeltaEuler(bones.Spine1, 0.24 * decay, (fExt * 0.38 - bRet * 0.32) * decay, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.18 * decay, (fExt * 0.44 - bRet * 0.38) * decay, 0);
+        applyParentDeltaEuler(bones.Head, -0.16 * decay, -(fExt * 0.32 - bRet * 0.25) * decay, 0);
+
+        const armRy = (fExt * 1.48 - bRet * 0.68) * decay;
+        const armRz = (-0.82 - fExt * 0.36) * decay;
+        applyParentDeltaEuler(bones.RightArm, -0.05 * fExt * decay, armRy, armRz);
+        applyParentDeltaEuler(bones.RightForeArm, (bRet * 0.22 - fExt * 0.14) * decay, (bRet * 0.92 - fExt * 0.34) * decay, 0);
+        applyParentDeltaEuler(bones.LeftArm, 0.18 * decay, (bRet * 0.45 - fExt * 0.55) * decay, 0.62 * decay);
       }
     }
   };
