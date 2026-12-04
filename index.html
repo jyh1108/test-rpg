@@ -32,7 +32,7 @@
   <!-- SCREEN 1: CHARACTER SELECT & CREATION OVERLAY -->
   <div id="char-screen" class="char-screen">
     <div class="char-header">
-      <div class="game-logo">AINCRAD RAID</div>
+      <div class="game-logo" id="char-screen-title">AINCRAD RAID</div>
       <div class="game-subtitle" id="char-screen-subtitle">캐릭터 선택 (최대 3슬롯)</div>
     </div>
 
@@ -43,17 +43,16 @@
       </div>
     </div>
 
-    <div id="char-create-view" class="char-bottom-sheet hidden">
-      <div class="create-top-bar">
-        <span class="create-step-title">✨ 새 모험가 생성 — 자유 무기 시스템</span>
+    <div id="char-create-view" class="char-bottom-sheet char-create-compact hidden">
+      <div class="create-top-bar" id="create-top-bar">
         <button id="btn-back-select" class="mini-pill-btn">← 목록으로</button>
       </div>
       <div id="create-class-grid" class="create-class-grid"></div>
-      <div id="create-class-detail" class="create-class-detail"></div>
       <div class="create-footer">
-        <input id="input-char-name" type="text" maxlength="12" placeholder="캐릭터 닉네임 (최대 12자)" />
-        <button id="btn-confirm-create" class="sao-btn orange">생성 및 시작</button>
+        <input id="input-char-name" type="text" maxlength="6" autocomplete="off" spellcheck="false" placeholder="닉네임 (최대 6자, 특수문자 제외)" />
+        <button id="btn-confirm-create" class="sao-btn orange">생성</button>
       </div>
+      <div id="create-name-error" class="create-name-error hidden"></div>
     </div>
   </div>
 
