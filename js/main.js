@@ -3593,7 +3593,9 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
   mob.hp = Math.max(0, mob.hp - finalDmg);
 
   if (mob.isMidBoss && mob.staggeredTimer <= 0 && staggerGain > 0) {
-    mob.stagger = Math.min(100, mob.stagger + staggerGain);
+    const extraPeers = Object.values(state.remotePeers).filter((p) => p && !p.downed && p.mode === 'combat').length;
+    const midMaxStagger = 220 + extraPeers * 55;
+    mob.stagger = Math.min(100, mob.stagger + (staggerGain / midMaxStagger) * 100);
     if (mob.stagger >= 100) {
       mob.stagger = 0; mob.staggeredTimer = 3.5;
       showToast('💥 중간보스 무력화(STAGGER BREAK)!');
@@ -3893,7 +3895,9 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   state.boss.hp = Math.max(0, state.boss.hp - dmg);
   if (state.boss.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerHit();
   if (state.boss.staggeredTimer <= 0 && staggerGain > 0) {
-    state.boss.stagger = Math.min(100, state.boss.stagger + staggerGain);
+    const extraPeers = Object.values(state.remotePeers).filter((p) => p && !p.downed && p.mode === 'combat').length;
+    const bossMaxStagger = 280 + extraPeers * 70; // v21.18: 2.8x stagger resistance (+party scaling)
+    state.boss.stagger = Math.min(100, state.boss.stagger + (staggerGain / bossMaxStagger) * 100);
     if (state.boss.stagger >= 100) {
       state.boss.stagger = 0; state.boss.staggeredTimer = 4.0; state.boss.castingSpecial = false;
       setMechanicBanner('⚡ 무력화(BREAK) 성공! 4초간 피해량 145%!');
@@ -4106,10 +4110,10 @@ function updateMobs(dt) {
   }
 
   const candidates = [];
-  if (!state.player.downed) candidates.push({ isPlayer: true, ref: state.player });
-  state.allies.forEach((a) => { if (!a.downed) candidates.push({ isPlayer: false, ref: a }); });
-  Object.values(state.remotePeers).forEach((p) => {
-    if (p && !p.downed && p.mode === 'combat') candidates.push({ isPlayer: false, isRemote: true, ref: p });
+  if (!state.player.downed) candidates.push({ id: 'player', isPlayer: true, ref: state.player });
+  state.allies.forEach((a, idx) => { if (!a.downed) candidates.push({ id: `ally_${idx}`, isPlayer: false, ref: a }); });
+  Object.entries(state.remotePeers).forEach(([k, p]) => {
+    if (p && !p.downed && p.mode === 'combat') candidates.push({ id: `remote_${k}`, isPlayer: false, isRemote: true, ref: p });
   });
   if (candidates.length === 0) return handleDefeat();
 
@@ -4132,11 +4136,20 @@ function updateMobs(dt) {
       mCtrl.staggered = false;
     }
 
-    let target = candidates[0], bestD = Infinity;
-    candidates.forEach((c) => {
-      const d = Math.hypot(c.ref.x - m.x, c.ref.z - m.z);
-      if (d < bestD) { bestD = d; target = c; }
-    });
+    m.aggroTimer = Math.max(0, (m.aggroTimer || 0) - dt);
+    let target = candidates.find((c) => c.id === m.aggroTargetId) || null;
+    if (!target || m.aggroTimer <= 0) {
+      let bestC = candidates[0], bestScore = Infinity;
+      candidates.forEach((c) => {
+        const d = Math.hypot(c.ref.x - m.x, c.ref.z - m.z);
+        const tankBias = c.ref.weaponTypeId === 'sword_shield' ? 0.78 : 1.0;
+        const score = d * tankBias * (0.88 + Math.random() * 0.24);
+        if (score < bestScore) { bestScore = score; bestC = c; }
+      });
+      target = bestC;
+      m.aggroTargetId = target.id;
+      m.aggroTimer = 3.5 + Math.random() * 2.0;
+    }
 
     if (!Array.isArray(m.pendingHits)) m.pendingHits = [];
     const isPigMob = mCtrl?.key === 'pig_base';
@@ -4357,16 +4370,73 @@ function updateBoss(dt) {
   }
 
   const candidates = [];
-  if (!state.player.downed) candidates.push({ isPlayer: true, ref: state.player });
-  state.allies.forEach((a) => { if (!a.downed) candidates.push({ isPlayer: false, ref: a }); });
-  Object.values(state.remotePeers).forEach((p) => {
-    if (p && !p.downed && p.mode === 'combat') candidates.push({ isPlayer: false, isRemote: true, ref: p });
+  if (!state.player.downed) {
+    candidates.push({
+      id: 'player',
+      name: save?.name || '플레이어',
+      isPlayer: true,
+      weaponTypeId: save?.equipped?.weapon?.weaponTypeId || 'sword_shield',
+      ref: state.player
+    });
+  }
+  state.allies.forEach((a, idx) => {
+    if (!a.downed) {
+      candidates.push({
+        id: `ally_${idx}`,
+        name: a.name || `파티원 ${idx + 1}`,
+        isPlayer: false,
+        weaponTypeId: a.weaponTypeId,
+        ref: a
+      });
+    }
+  });
+  Object.entries(state.remotePeers).forEach(([k, p]) => {
+    if (p && !p.downed && p.mode === 'combat') {
+      candidates.push({
+        id: `remote_${k}`,
+        name: p.name || '파티원',
+        isPlayer: false,
+        isRemote: true,
+        weaponTypeId: p.weaponTypeId,
+        ref: p
+      });
+    }
   });
   if (candidates.length === 0) return handleDefeat();
 
-  let target = candidates[0];
-  const tankAlly = candidates.find((c) => !c.isPlayer && c.ref.weaponTypeId === 'sword_shield');
-  if (tankAlly && save.equipped.weapon?.weaponTypeId !== 'sword_shield' && Math.random() < 0.65) target = tankAlly;
+  // v21.18: Sticky Rotating Party Aggro (holds 6.0~8.5s per target, never flickers mid-attack!)
+  const bossBusyNow = b.castingSpecial || (b.swingTimer || 0) > 0 || (b.chargeTimer || 0) > 0 || (b.stealthLeapTimer || 0) > 0 || (b.stealthTimer || 0) > 0 || (Array.isArray(b.pendingStabs) && b.pendingStabs.length > 0);
+  if (!bossBusyNow) {
+    b.aggroTimer = Math.max(0, (b.aggroTimer || 0) - dt);
+  }
+  let target = candidates.find((c) => c.id === b.aggroTargetId) || null;
+  if (!target || (!bossBusyNow && b.aggroTimer <= 0)) {
+    const prevId = b.aggroTargetId;
+    if (candidates.length === 1) {
+      target = candidates[0];
+    } else {
+      // Weighted rotation: Tanks hold higher weight, previous target reduced so aggro naturally shifts every 6~8.5s
+      const weights = candidates.map((c) => {
+        let w = c.weaponTypeId === 'sword_shield' ? 1.85 : 1.0;
+        if (prevId && c.id === prevId) w *= 0.30;
+        return w;
+      });
+      const totalW = weights.reduce((s, v) => s + v, 0);
+      let roll = Math.random() * totalW;
+      target = candidates[candidates.length - 1];
+      for (let ci = 0; ci < candidates.length; ci++) {
+        roll -= weights[ci];
+        if (roll <= 0) { target = candidates[ci]; break; }
+      }
+    }
+    const switched = Boolean(prevId && prevId !== target.id && candidates.length > 1);
+    b.aggroTargetId = target.id;
+    b.aggroTimer = 6.0 + Math.random() * 2.5;
+    if (switched) {
+      const shortName = (target.name || '').split('_')[0];
+      spawnFloatingText(`🎯 어그로: ${shortName}`, b.x, b.z, '#fbbf24');
+    }
+  }
 
   const isFloor2Assassin = b.data.floor === 2;
 
@@ -4381,11 +4451,11 @@ function updateBoss(dt) {
     b.mesh.rotation.y = aimAng;
 
     if (skillIdx === 1) {
-      // Skill 1: Long-Arm Fast Lunging Stab Dash (fixed line border -> fills -> fast dash thrust!)
+      // Skill 1: Long-Arm Fast Lunging Stab Dash (v21.18 buffed damage!)
       const dashLen = 9.6;
       const dashWidth = 2.4;
-      const windupSec = Number((0.92 * speedMult).toFixed(2));
-      b.swingTimer = windupSec + 0.78;
+      const windupSec = Number((0.88 * speedMult).toFixed(2));
+      b.swingTimer = windupSec + 0.74;
       if (bCtrl) bCtrl.triggerWindup(windupSec);
       const bannerTxt = fromAmbush
         ? '🗡️ [은신 기습!] 고블린 암살자가 고속 돌진 찌르기를 시전합니다!'
@@ -4394,7 +4464,7 @@ function updateBoss(dt) {
       if (isOnlineHost(save)) {
         broadcastOnlineTelegraph({
           type: 'line', x: b.x, z: b.z, radius: dashLen, width: dashWidth, angle: aimAng,
-          duration: windupSec, color: 0xef4444, dmgMult: 1.25, banner: bannerTxt
+          duration: windupSec, color: 0xef4444, dmgMult: 1.48, banner: bannerTxt
         });
       }
       createTelegraph({
@@ -4411,9 +4481,9 @@ function updateBoss(dt) {
           cb.chargeDirX = Math.sin(aimAng);
           cb.chargeDirZ = Math.cos(aimAng);
           cb.chargeType = 'assassin_thrust';
-          cb.chargeSpeed = 19.2;
+          cb.chargeSpeed = 19.6;
           cb.chargeHitR = 1.95;
-          cb.chargeDmgMult = 1.25;
+          cb.chargeDmgMult = 1.48;
           cb.chargeTimer = 0.46;
           cb.chargeHitPlayer = false;
           cb.chargeHitAllies = new Set();
@@ -4422,19 +4492,19 @@ function updateBoss(dt) {
         }
       });
     } else {
-      // Skill 2: Rapid 3-Hit Back-and-Forth Stab Flurry (fixed cone border -> fills -> 3 consecutive stabs!)
-      const stabRadius = 4.9;
-      const windupSec = Number((1.02 * speedMult).toFixed(2));
-      b.swingTimer = windupSec + 0.85;
+      // Skill 2: Faster 3-Hit Back-and-Forth Stab Flurry (v21.18 buffed damage + faster speed!)
+      const stabRadius = 5.0;
+      const windupSec = Number((0.86 * speedMult).toFixed(2));
+      b.swingTimer = windupSec + 0.64;
       if (bCtrl) bCtrl.triggerWindup(windupSec);
       const bannerTxt = fromAmbush
-        ? '🗡️ [은신 기습!] 고블린 암살자가 3연속 찌르기를 시전합니다!'
+        ? '🗡️ [은신 기습!] 고블린 암살자가 고속 3연속 찌르기를 시전합니다!'
         : '';
       if (bannerTxt) setMechanicBanner(bannerTxt);
       if (isOnlineHost(save)) {
         broadcastOnlineTelegraph({
           type: 'cone', x: b.x, z: b.z, radius: stabRadius, angle: aimAng,
-          duration: windupSec, color: 0xd946ef, dmgMult: 1.35, banner: bannerTxt || undefined
+          duration: windupSec, color: 0xd946ef, dmgMult: 1.95, banner: bannerTxt || undefined
         });
       }
       createTelegraph({
@@ -4450,11 +4520,11 @@ function updateBoss(dt) {
           cb.mesh.rotation.y = aimAng;
           if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(1);
           const fx = Math.sin(aimAng), fz = Math.cos(aimAng);
-          // Queue 3 rapid back-and-forth thrust strikes synchronized with the 3-stab arm animation!
+          // Faster 3-hit back-and-forth thrust cadence synced to 0.52s animation (0.15s interval)
           cb.pendingStabs = [
-            { delay: 0.06, ang: aimAng, radius: stabRadius, mult: 0.46, fx, fz },
-            { delay: 0.27, ang: aimAng, radius: stabRadius, mult: 0.46, fx, fz },
-            { delay: 0.48, ang: aimAng, radius: stabRadius, mult: 0.54, fx, fz, isFinal: true }
+            { delay: 0.04, ang: aimAng, radius: stabRadius, mult: 0.68, fx, fz },
+            { delay: 0.19, ang: aimAng, radius: stabRadius, mult: 0.68, fx, fz },
+            { delay: 0.35, ang: aimAng, radius: stabRadius, mult: 0.84, fx, fz, isFinal: true }
           ];
         }
       });
@@ -4499,7 +4569,9 @@ function updateBoss(dt) {
       combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xd946ef, maxRadius: 2.8, duration: 0.28 });
       combatVfx.spawnHitSparks({ x: b.x, y: 1.2, z: b.z, color: 0xf0abfc, count: 14 });
       showToast('🗡️ 은신 해제! 고블린 암살자의 기습!');
-      b.actionTimer = 2.15;
+      b.aggroTargetId = target.id;
+      b.aggroTimer = Math.max(b.aggroTimer || 0, 5.5);
+      b.actionTimer = 2.10;
       triggerGoblinAssassinSkill(ambushSkill, true);
     }
     if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), false);
@@ -5749,8 +5821,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2118Note = {
+    version: 'v2.1.18 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[2층 고블린 암살자 화력·공속·체력 상향] 기본 공격력 대폭 상향(90 → 146) 및 돌진 찌르기(1.48배)·3연속 찌르기(0.68×2 + 0.84배) 대미지 강화, 3연 찌르기 시전·연타 속도 약 22% 가속, 2층 보스 체력 약 25% 상향(타 층 보스 체력도 소폭 +12% 보강)',
+      '[보스 무력화(그로기) 요구치 2.8배 상향] 너무 자주 무력화되던 문제를 개선해 보스 무력화 요구 수치를 2.8배(100 → 280, 멀티 파티 인원당 +70 추가)로 대폭 늘리고 던전 중간보스도 2.2배로 조정',
+      '[파티 어그로 고정 및 주기적 전환 시스템] 매 프레임 어그로가 튀어 보스·몬스터가 와리가리하던 현상을 제거하고, 보스는 6~8.5초(던전 몹 3.5~5.5초) 동안 대상 어그로를 안정적으로 유지한 뒤 다음 파티원으로 자연스럽게 전환되도록 개선'
+    ]
+  };
   const v2117Note = {
-    version: 'v2.1.17 (현재 버전)',
+    version: 'v2.1.17',
     date: '2026-12-04',
     items: [
       '[2층 보스 리뉴얼: 그림자 고블린 암살자] 2층 보스를 초경량 최적화한 3D 모델(goblin_assassin.glb, 1.51MB → 311KB / 1 드로우콜)과 전용 3D 초상화로 전면 교체',
@@ -6321,7 +6402,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

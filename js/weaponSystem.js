@@ -800,7 +800,8 @@ export function installWeaponSystem() {
         f.maxLv = cfg.maxLv;
       }
       if (typeof f.maxHp === 'number' && !f._bal213) {
-        f.maxHp = Math.round(f.maxHp * 1.45);
+        const hpMult = f.floor === 2 ? 1.82 : 1.62;
+        f.maxHp = Math.round(f.maxHp * hpMult);
         f._bal213 = true;
       }
       // v21.9: Floor 1 Boss -> Forest Pig (숲의 폭군 자이언트 보어)
@@ -809,12 +810,16 @@ export function installWeaponSystem() {
         f.name = '숲의 폭군 자이언트 보어';
         f.gimmick = '포효 후 광폭화 돌진! 무력화 스킬로 폭주를 저지하세요.';
       }
-      // v21.17: Floor 2 Boss -> Goblin Assassin (그림자 고블린 암살자)
+      // v21.17~21.18: Floor 2 Boss -> Goblin Assassin (그림자 고블린 암살자 — ATK/HP 상향)
       if (f.floor === 2) {
         f.theme = '붉은 협곡 (고블린 암살단)';
         f.name = '그림자 고블린 암살자';
         f.mechanicType = 'goblin_assassin';
-        f.gimmick = '고속 돌진 찌르기 · 3연 찌르기! HP 2줄 이하 시 2초 은신 기습 & 공격속도 증가';
+        if (!f._bal2118) {
+          f.atk = Math.round((f.atk || 90) * 1.62); // 90 -> 146
+          f._bal2118 = true;
+        }
+        f.gimmick = '고속 돌진 찌르기 · 고속 3연 찌르기! HP 2줄 이하 시 2초 은신 기습 & 공격속도 증가';
       }
     });
   }

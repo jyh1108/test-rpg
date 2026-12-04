@@ -1030,8 +1030,8 @@ export function createAnimatedGlbModel(key, opts = {}) {
         const v = typeof comboStep === 'number' ? comboStep : 0;
         this.comboIndex = v;
         this.actionType = 'attack';
-        // v === 0: Skill 1 Lunging Long-Arm Stab Dash (0.50s), v === 1: Skill 2 Rapid 3-Hit Back-and-Forth Stab (0.68s)
-        this.actionDuration = v === 1 ? 0.68 : 0.50;
+        // v === 0: Skill 1 Lunging Long-Arm Stab Dash (0.48s), v === 1: Skill 2 Faster 3-Hit Back-and-Forth Stab (0.52s)
+        this.actionDuration = v === 1 ? 0.52 : 0.48;
         this.actionTimer = this.actionDuration;
         return { variant: v, duration: this.actionDuration };
       }
