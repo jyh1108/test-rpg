@@ -2310,6 +2310,11 @@ function clearCombatEntities() {
   state.victoryPending = null;
   state.victoryDelay = 0;
   combatVfx.clear();
+  const lowHpVigClear = document.getElementById('low-hp-vignette');
+  if (lowHpVigClear) {
+    lowHpVigClear.style.opacity = '0';
+    lowHpVigClear.classList.remove('critical');
+  }
 }
 
 function buildDistinctAiAllyMesh(preferredKeys, usedModelKeys, weaponTypeId) {
@@ -3451,9 +3456,9 @@ function grantPartyHeal(ratio) {
 
 function grantPartyShield(ratio) {
   const shAmt = Math.round(state.player.maxHp * ratio);
-  state.player.shield = Math.min(state.player.maxHp * 0.65, state.player.shield + shAmt);
+  state.player.shield = Math.min(Math.round(state.player.maxHp * 0.65), Math.round(state.player.shield + shAmt));
   spawnFloatingText(`SHIELD +${shAmt}`, state.player.x, state.player.z, '#38bdf8');
-  state.allies.forEach((a) => { if (!a.downed) a.shield = Math.min(a.maxHp * 0.65, a.shield + Math.round(a.maxHp * ratio)); });
+  state.allies.forEach((a) => { if (!a.downed) a.shield = Math.min(Math.round(a.maxHp * 0.65), Math.round(a.shield + Math.round(a.maxHp * ratio))); });
 }
 
 function mergeConsumableSummary(list) {
@@ -3780,8 +3785,8 @@ function performAttack(skillObj = null) {
     broadcastOnlineAction(skillObj ? (isSk2 ? 'skill2' : 'skill1') : 'attack', pCtrl ? pCtrl.comboIndex : 0);
   }
 
-  if (skillObj?.healParty) { grantPartyHeal(skillObj.healParty); showToast(`💚 ${skillObj.name} (Lv.${skillObj.level})! 파티 회복!`); }
-  if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); showToast(`💠 ${skillObj.name} (Lv.${skillObj.level})! 보호막 전개!`); }
+  if (skillObj?.healParty) { grantPartyHeal(skillObj.healParty); }
+  if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); }
 
   const onBasicAttackMpGain = () => {
     if (MP_SYSTEM_ENABLED && !skillObj) state.player.mp = Math.min(state.player.maxMp, state.player.mp + 4);
@@ -4963,8 +4968,8 @@ function updateAllies(dt) {
       a.supportTimer -= dt;
       if (a.supportTimer <= 0) {
         a.supportTimer = 8.5;
-        if (state.player.hp < state.player.maxHp * 0.65) { grantPartyHeal(0.22); showToast(`💚 [${a.name}] 성스러운 치유!`); }
-        else { grantPartyShield(0.25); showToast(`💠 [${a.name}] 아케인 보호막!`); }
+        if (state.player.hp < state.player.maxHp * 0.65) { grantPartyHeal(0.22); }
+        else { grantPartyShield(0.25); }
       }
     }
     if (state.player.downed) {
@@ -5526,10 +5531,25 @@ function updateHud() {
   hpFill.style.width = `${hpPct}%`;
   hpFill.classList.toggle('mid', hpPct < 50 && hpPct >= 25);
   hpFill.classList.toggle('low', hpPct < 25);
+  const lowHpVig = document.getElementById('low-hp-vignette');
+  if (lowHpVig) {
+    if (state.mode === 'combat' && hpPct < 50) {
+      const danger = Math.max(0, Math.min(1, (50 - hpPct) / 50));
+      // Smooth ramp from subtle edge tint at 49% to vivid red frame near 0% (center stays 100% clear)
+      const vigAlpha = Number((0.12 + Math.pow(danger, 1.12) * 0.88).toFixed(3));
+      lowHpVig.style.opacity = String(vigAlpha);
+      lowHpVig.style.setProperty('--low-hp-danger', danger.toFixed(3));
+      lowHpVig.classList.toggle('critical', hpPct < 25);
+    } else {
+      lowHpVig.style.opacity = '0';
+      lowHpVig.classList.remove('critical');
+    }
+  }
   document.getElementById('hud-shield-fill').style.width = `${shPct}%`;
-  document.getElementById('hud-hp-text').textContent = state.player.shield > 0
-    ? `${state.player.hp}+${state.player.shield} / ${state.player.maxHp}`
-    : `${state.player.hp} / ${state.player.maxHp}`;
+  const shRounded = Math.round(state.player.shield || 0);
+  document.getElementById('hud-hp-text').textContent = shRounded > 0
+    ? `${Math.round(state.player.hp)}+${shRounded} / ${Math.round(state.player.maxHp)}`
+    : `${Math.round(state.player.hp)} / ${Math.round(state.player.maxHp)}`;
 
   if (MP_SYSTEM_ENABLED) {
     const mpPct = Math.max(0, (state.player.mp / Math.max(1, state.player.maxMp)) * 100);
@@ -5889,8 +5909,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2122Note = {
+    version: 'v2.1.22 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[팀 스킬 알림 팝업 제거] 전투 중 파티원(AI 포함)의 치유·보호막 스킬 발동 시 상단에 뜨던 알림창을 꺼서 화면 가림 해소(체력 회복·보호막 효과는 정상 적용)',
+      '[저체력(50% 미만) 화면 테두리 붉은 경고 효과] 전투 중 내 HP가 50% 미만으로 떨어지면 0%에 가까워질수록 화면 가장자리가 점점 붉게 물들고, 25% 미만에서는 은은한 심장 박동 효과를 추가(화면 중앙은 완전 투명 유지로 보스 장판 회피 방해 없음)',
+      '[보호막 수치 소수점 정리] 좌측 상단 HP 바의 보호막 수치(+7.25 등)를 깔끔한 정수로 표시되도록 수정'
+    ]
+  };
   const v2121Note = {
-    version: 'v2.1.21 (현재 버전)',
+    version: 'v2.1.21',
     date: '2026-12-04',
     items: [
       '[상단 보스 체력바 위치 상향 & 시야 확보] 파티원 목록을 상단 바 밖으로 분리해 보스 체력바를 상단 바로 아래로 100px 이상 끌어올려 전투 시야 방해를 제거하고, STAGGER 텍스트 잘림도 함께 수정',
@@ -6497,7 +6526,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
