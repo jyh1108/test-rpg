@@ -5356,8 +5356,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v21151Note = {
+    version: 'v2.1.15.1 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[마을 3D 주민 12명 분산 배치] 넓어진 광장의 12개 독립 구역(중앙 분수대 양측 · 북쪽 대로 좌/우 · 길드 앞 · 파티/퀘스트 게시판 · 대장간 · 상점 · 결투장 · 거래소 · 장비 보관함 · 스킬 훈련장)에 철갑 기사 4명 · 도적 4명 · 클라인풍 무사 4명을 겹치지 않게 고루 배치',
+      '[12인 경량화 유지] 기존 3종 경량 GLB의 GPU 버퍼·머티리얼을 공유하고, 15Hz 분산 뼈대 업데이트(프레임당 2~3명만 연산)로 모바일 발열·프레임 저하 방지'
+    ]
+  };
   const v2115Note = {
-    version: 'v2.1.15 (현재 버전)',
+    version: 'v2.1.15',
     date: '2026-12-04',
     items: [
       '[시작의 마을 광장 대폭 확장(약 2.7배)] 이동 가능 광장을 기존 27×24m에서 46×44m 규모로 넓히고, 외곽 성벽(반경 56m)·바닥 타일·중앙 모자이크·북쪽 대로를 확장해 탁 트인 시야와 쾌적한 이동 동선 확보',
@@ -5903,7 +5911,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

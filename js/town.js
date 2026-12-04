@@ -2278,41 +2278,88 @@ export function createTownWorld(scene) {
   ].forEach(([bx, bz, c1, c2]) => group.add(createSaoBanner(bx, bz, c1, c2)));
 
   // =========================================================================
-  // 9. ULTRA-LIGHTWEIGHT 3D TOWN RESIDENTS (5 GLB WALKERS) & FLOATING LIGHT MOTES
+  // 9. ULTRA-LIGHTWEIGHT 3D TOWN RESIDENTS (12 GLB WALKERS — 12 DISJOINT ZONES)
   // =========================================================================
   const VILLAGER_CONFIGS = [
-    // 1) Iron Sword-Shield Knight strolling clockwise inside the Central Teleport Mosaic
+    // 1~2) Central Teleport Fountain Ring (exact 180° opposite, synced timing -> always 11m apart!)
     {
-      modelKey: 'knight', scale: 0.98, mode: 'orbit',
-      cx: 0, cz: 1.0, radius: 5.55, angle: 0.45, angSpeed: 0.22, walkRate: 1.0,
-      pauseEvery: 11.5, pauseDur: 3.4, animAccum: 0.00
+      modelKey: 'knight', scale: 0.98, mode: 'orbit', fixedTiming: true,
+      cx: 0, cz: 1.0, radius: 5.5, angle: 0.35, angSpeed: 0.20, walkRate: 0.98,
+      pauseEvery: 14.0, pauseDur: 3.0, animAccum: 0.000
     },
-    // 2) Elf Rogue strolling counter-clockwise around the Outer Fountain Ring
     {
-      modelKey: 'rogue', scale: 0.96, mode: 'orbit',
-      cx: 0, cz: 1.0, radius: 9.2, angle: 3.55, angSpeed: -0.15, walkRate: 1.05,
-      pauseEvery: 13.0, pauseDur: 3.0, animAccum: 0.01
+      modelKey: 'rogue', scale: 0.95, mode: 'orbit', fixedTiming: true,
+      cx: 0, cz: 1.0, radius: 5.5, angle: 3.49, angSpeed: 0.20, walkRate: 1.02,
+      pauseEvery: 14.0, pauseDur: 3.0, animAccum: 0.006
     },
-    // 3) Klein-style Warrior patrolling the wide North Boulevard toward Aincrad Gate
+    // 3~4) North Gate Boulevard (West & East lanes, always separated across the 6.4m boulevard)
     {
-      modelKey: 'klein', scale: 0.96, mode: 'path',
-      waypoints: [[-2.2, -6.8], [-2.2, -16.8], [2.2, -16.8], [2.2, -6.8]],
-      wpIdx: 0, moveSpeed: 1.35, walkRate: 1.0,
-      pauseEvery: 9.5, pauseDur: 3.8, animAccum: 0.02
+      modelKey: 'klein', scale: 0.97, mode: 'path',
+      waypoints: [[-2.3, -7.2], [-2.3, -17.2], [-1.4, -17.2], [-1.4, -7.2]],
+      wpIdx: 0, moveSpeed: 1.30, walkRate: 1.00,
+      pauseEvery: 11.0, pauseDur: 3.4, animAccum: 0.011
     },
-    // 4) Iron Sword-Shield Knight patrolling the West Promenade (Guild <-> Forge <-> Arena)
     {
       modelKey: 'knight', scale: 0.96, mode: 'path',
-      waypoints: [[-11.8, -9.8], [-11.6, 1.2], [-12.5, 11.4], [-11.2, 13.8], [-11.6, 1.2]],
-      wpIdx: 1, moveSpeed: 1.28, walkRate: 0.98,
-      pauseEvery: 12.0, pauseDur: 3.5, animAccum: 0.03
+      waypoints: [[2.3, -17.2], [2.3, -7.2], [1.4, -7.2], [1.4, -17.2]],
+      wpIdx: 0, moveSpeed: 1.25, walkRate: 0.96,
+      pauseEvery: 12.5, pauseDur: 3.2, animAccum: 0.017
     },
-    // 5) Elf Rogue patrolling the East Promenade (Quest <-> Shop <-> Market)
+    // 5) North-West Guild Hall Courtyard
     {
-      modelKey: 'rogue', scale: 0.95, mode: 'path',
-      waypoints: [[11.8, -9.8], [11.6, 1.2], [12.5, 11.4], [11.2, 13.8], [11.6, 1.2]],
-      wpIdx: 2, moveSpeed: 1.32, walkRate: 1.02,
-      pauseEvery: 10.5, pauseDur: 3.2, animAccum: 0.04
+      modelKey: 'rogue', scale: 0.94, mode: 'path',
+      waypoints: [[-14.2, -12.6], [-11.0, -16.8], [-10.6, -11.4], [-14.0, -10.8]],
+      wpIdx: 0, moveSpeed: 1.22, walkRate: 1.02,
+      pauseEvery: 10.5, pauseDur: 3.8, animAccum: 0.022
+    },
+    // 6) North-East Party Board <-> Quest Board Courtyard
+    {
+      modelKey: 'klein', scale: 0.96, mode: 'path',
+      waypoints: [[9.4, -14.2], [14.6, -14.6], [15.4, -10.8], [11.2, -10.6]],
+      wpIdx: 1, moveSpeed: 1.24, walkRate: 1.00,
+      pauseEvery: 11.5, pauseDur: 3.5, animAccum: 0.028
+    },
+    // 7) West Blacksmith Forge Promenade
+    {
+      modelKey: 'klein', scale: 0.98, mode: 'path',
+      waypoints: [[-13.8, -5.6], [-13.6, 3.6], [-10.6, 3.2], [-10.8, -5.0]],
+      wpIdx: 0, moveSpeed: 1.20, walkRate: 0.96,
+      pauseEvery: 13.0, pauseDur: 3.6, animAccum: 0.033
+    },
+    // 8) East Item & Pet Shop Promenade
+    {
+      modelKey: 'knight', scale: 0.97, mode: 'path',
+      waypoints: [[13.8, 3.6], [13.6, -5.6], [10.6, -5.0], [10.8, 3.2]],
+      wpIdx: 0, moveSpeed: 1.18, walkRate: 0.95,
+      pauseEvery: 12.0, pauseDur: 3.5, animAccum: 0.039
+    },
+    // 9) South-West Duel Arena Courtyard
+    {
+      modelKey: 'rogue', scale: 0.96, mode: 'path',
+      waypoints: [[-15.4, 7.0], [-15.8, 14.0], [-12.0, 14.2], [-11.8, 7.6]],
+      wpIdx: 2, moveSpeed: 1.26, walkRate: 1.04,
+      pauseEvery: 10.0, pauseDur: 3.2, animAccum: 0.044
+    },
+    // 10) South-East Market Booth Courtyard
+    {
+      modelKey: 'klein', scale: 0.95, mode: 'path',
+      waypoints: [[15.4, 14.0], [15.8, 7.0], [12.0, 7.6], [11.8, 14.2]],
+      wpIdx: 2, moveSpeed: 1.24, walkRate: 1.00,
+      pauseEvery: 11.0, pauseDur: 3.4, animAccum: 0.050
+    },
+    // 11) South-West Armory Vault Plaza
+    {
+      modelKey: 'knight', scale: 0.95, mode: 'path',
+      waypoints: [[-8.8, 14.8], [-4.0, 14.8], [-4.0, 10.6], [-8.4, 10.6]],
+      wpIdx: 1, moveSpeed: 1.16, walkRate: 0.94,
+      pauseEvery: 13.5, pauseDur: 3.8, animAccum: 0.055
+    },
+    // 12) South-East Skill Training Dojo Plaza
+    {
+      modelKey: 'rogue', scale: 0.94, mode: 'path',
+      waypoints: [[8.8, 10.6], [4.0, 10.6], [4.0, 14.8], [8.4, 14.8]],
+      wpIdx: 1, moveSpeed: 1.22, walkRate: 1.02,
+      pauseEvery: 12.5, pauseDur: 3.4, animAccum: 0.061
     }
   ];
 
@@ -2384,7 +2431,7 @@ export function createTownWorld(scene) {
       mixer,
       actions,
       activeState: 'walk',
-      walkTimer: (cfg.pauseEvery || 11) * (0.45 + Math.random() * 0.55),
+      walkTimer: cfg.fixedTiming ? (cfg.pauseEvery || 14) : (cfg.pauseEvery || 11) * (0.45 + Math.random() * 0.55),
       pauseTimer: 0,
       animAccum: cfg.animAccum || 0
     };
@@ -2557,7 +2604,7 @@ export function createTownWorld(scene) {
         w.pauseTimer -= dt;
         setVillagerClip(w, 'idle');
         if (w.pauseTimer <= 0) {
-          w.walkTimer = (w.pauseEvery || 11) * (0.8 + Math.random() * 0.45);
+          w.walkTimer = w.fixedTiming ? (w.pauseEvery || 14) : (w.pauseEvery || 11) * (0.8 + Math.random() * 0.45);
           setVillagerClip(w, 'walk');
         }
       } else {
@@ -2599,14 +2646,14 @@ export function createTownWorld(scene) {
         w.mesh.rotation.y = w.rotY;
 
         if (w.walkTimer <= 0) {
-          w.pauseTimer = (w.pauseDur || 3.2) * (0.8 + Math.random() * 0.4);
+          w.pauseTimer = w.fixedTiming ? (w.pauseDur || 3.0) : (w.pauseDur || 3.2) * (0.8 + Math.random() * 0.4);
           setVillagerClip(w, 'idle');
         }
       }
 
-      // Staggered 20Hz skeleton mixer step (keeps mobile CPU/thermals ultra-cool!)
+      // Staggered 15Hz skeleton mixer step (updates only 2~3 of 12 villagers per frame for cool mobile thermals!)
       w.animAccum += dt;
-      if (w.animAccum >= 0.05) {
+      if (w.animAccum >= 0.066) {
         w.mixer.update(w.animAccum);
         w.animAccum = 0;
       }
