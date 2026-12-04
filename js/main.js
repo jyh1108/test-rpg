@@ -4079,10 +4079,16 @@ function updateMobs(dt) {
       }
       const prevX = m.x, prevZ = m.z;
       if (typeof m.tx === 'number' && typeof m.tz === 'number') {
-        const a = Math.min(1, dt * 15);
-        m.x += (m.tx - m.x) * a;
-        m.z += (m.tz - m.z) * a;
-        m.rotY = lerpAngle(m.rotY || 0, m.tRotY ?? m.rotY ?? 0, a);
+        const err = Math.hypot(m.tx - m.x, m.tz - m.z);
+        if (err < 0.05) {
+          m.x = m.tx;
+          m.z = m.tz;
+        } else {
+          const a = Math.min(1, dt * 14);
+          m.x += (m.tx - m.x) * a;
+          m.z += (m.tz - m.z) * a;
+        }
+        m.rotY = lerpAngle(m.rotY || 0, m.tRotY ?? m.rotY ?? 0, Math.min(1, dt * 14));
       }
       m.mesh.position.set(m.x, 0, m.z);
       m.mesh.rotation.y = m.rotY;
@@ -4090,7 +4096,7 @@ function updateMobs(dt) {
       if (mCtrl) {
         mCtrl.staggered = (m.staggeredTimer || 0) > 0;
         const attackingNow = mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0;
-        mCtrl.setLocomotion(spd > 0.35 && !attackingNow && !mCtrl.staggered ? 'run' : 'idle', spd > 0.35 ? 1.2 : 1.0);
+        mCtrl.setLocomotion(spd > 0.72 && !attackingNow && !mCtrl.staggered ? 'run' : 'idle', spd > 0.72 ? 1.2 : 1.0);
         mCtrl.update(dt);
       }
     });
@@ -4189,22 +4195,43 @@ function updateMobs(dt) {
         });
       }
     } else if (!mobSwingingNow) {
-      m.rotY = Math.atan2(dx, dz);
+      // Smooth turn toward target + deadband hysteresis to eliminate 0.1mm micro-shuffling!
+      m.rotY = lerpAngle(m.rotY || 0, Math.atan2(dx, dz), Math.min(1, dt * 12));
       m.mesh.rotation.y = m.rotY;
-      const desiredStop = isPigMob ? (m.isMidBoss ? 3.2 : 2.75) : m.range;
-      if (dist > desiredStop) {
-        const moveSpd = isPigMob ? m.speed * 0.88 : m.speed;
-        m.x += (dx / dist) * moveSpd * dt;
-        m.z += (dz / dist) * moveSpd * dt;
-        mobMoving = true;
+      const desiredStop = isPigMob ? (m.isMidBoss ? 3.15 : 2.7) : m.range;
+      const stopGoal = Math.max(1.25, desiredStop - 0.14);
+      const resumeChaseDist = desiredStop + 0.85;
+
+      if (m.isChasing) {
+        if (dist <= stopGoal) {
+          m.isChasing = false;
+        }
+      } else if (dist > resumeChaseDist) {
+        m.isChasing = true;
       }
+
+      if (m.isChasing && dist > stopGoal) {
+        const moveSpd = isPigMob ? m.speed * 0.88 : m.speed;
+        const step = Math.min(moveSpd * dt, dist - stopGoal);
+        m.x += (dx / dist) * step;
+        m.z += (dz / dist) * step;
+        mobMoving = true;
+        if (dist - step <= stopGoal + 0.02) {
+          m.isChasing = false;
+        }
+      }
+
+      // Soft separation: only separate when chasing or genuinely overlapping (never fight the stop boundary!)
+      const minSep = m.isChasing ? 1.45 : 1.05;
       state.mobs.forEach((other) => {
         if (other === m) return;
         const ox = m.x - other.x, oz = m.z - other.z;
         const od = Math.hypot(ox, oz);
-        if (od > 0.01 && od < 1.55) {
-          m.x += (ox / od) * 1.8 * dt;
-          m.z += (oz / od) * 1.8 * dt;
+        if (od > 0.01 && od < minSep) {
+          const pushSpd = m.isChasing ? 1.55 : 0.95;
+          const pushStep = Math.min(pushSpd * dt, (minSep - od) * 0.5);
+          m.x += (ox / od) * pushStep;
+          m.z += (oz / od) * pushStep;
         }
       });
       clampArenaPos(m);
@@ -4322,17 +4349,23 @@ function updateBoss(dt) {
   if (isOnlineClient(save)) {
     const prevX = b.x, prevZ = b.z;
     if (typeof b.tx === 'number' && typeof b.tz === 'number') {
-      const a = Math.min(1, dt * 15);
-      b.x += (b.tx - b.x) * a;
-      b.z += (b.tz - b.z) * a;
-      b.rotY = lerpAngle(b.rotY || 0, b.tRotY ?? b.rotY ?? 0, a);
+      const err = Math.hypot(b.tx - b.x, b.tz - b.z);
+      if (err < 0.05) {
+        b.x = b.tx;
+        b.z = b.tz;
+      } else {
+        const a = Math.min(1, dt * 14);
+        b.x += (b.tx - b.x) * a;
+        b.z += (b.tz - b.z) * a;
+      }
+      b.rotY = lerpAngle(b.rotY || 0, b.tRotY ?? b.rotY ?? 0, Math.min(1, dt * 14));
     }
     b.mesh.position.set(b.x, 0, b.z);
     b.mesh.rotation.y = b.rotY;
     if (bCtrl) {
       const spd = Math.hypot(b.x - prevX, b.z - prevZ) / Math.max(0.001, dt);
       bCtrl.staggered = (b.staggeredTimer || 0) > 0;
-      bCtrl.setLocomotion(spd > 0.3 ? 'run' : 'idle', spd > 0.3 ? 1.35 : 0.45);
+      bCtrl.setLocomotion(spd > 0.7 ? 'run' : 'idle', spd > 0.7 ? 1.35 : 0.45);
       bCtrl.update(dt);
     } else {
       b.mesh.rotation.z = b.staggeredTimer > 0 ? Math.sin(performance.now() * 0.03) * 0.14 : 0;
@@ -4649,16 +4682,30 @@ function updateBoss(dt) {
 
   let bossMoving = false;
   if (!bossAttackingNow) {
-    b.rotY = Math.atan2(dx, dz);
+    b.rotY = lerpAngle(b.rotY || 0, Math.atan2(dx, dz), Math.min(1, dt * 10));
     b.mesh.rotation.y = b.rotY;
-    const stopDist = isFloor2Assassin ? 3.0 : 3.2;
-    if (dist > stopDist) {
+    const stopDist = isFloor2Assassin ? 2.95 : 3.2;
+    const stopGoal = stopDist - 0.15;
+    const resumeDist = stopDist + 1.05;
+
+    if (b.isChasing) {
+      if (dist <= stopGoal) b.isChasing = false;
+    } else if (dist > resumeDist) {
+      b.isChasing = true;
+    }
+
+    if (b.isChasing && dist > stopGoal) {
       const spd = isFloor2Assassin ? (b.phase2 ? 4.4 : 3.5) : (b.phase2 ? 3.5 : 2.6);
-      b.x += (dx / dist) * spd * dt; b.z += (dz / dist) * spd * dt;
+      const step = Math.min(spd * dt, dist - stopGoal);
+      b.x += (dx / dist) * step;
+      b.z += (dz / dist) * step;
       clampArenaPos(b);
       b.mesh.position.set(b.x, 0, b.z);
       bossMoving = true;
+      if (dist - step <= stopGoal + 0.02) b.isChasing = false;
     }
+  } else {
+    b.isChasing = false;
   }
 
   b.actionTimer -= dt;
@@ -4919,12 +4966,21 @@ function updateAllies(dt) {
         } else {
           damageMob(targetMob, a.atk, false, a.weaponTypeId === 'sword_shield' ? 14 : 6, a.wep.dmgType);
         }
-      } else if (dist > a.wep.range) {
-        aMoving = true;
-        a.x += (dx / dist) * 4.2 * dt;
-        a.z += (dz / dist) * 4.2 * dt;
-        a.mesh.rotation.y = Math.atan2(dx, dz);
       } else {
+        const stopGoal = Math.max(1.2, a.wep.range - 0.12);
+        const resumeDist = a.wep.range + 0.72;
+        if (a.isChasing) {
+          if (dist <= stopGoal) a.isChasing = false;
+        } else if (dist > resumeDist) {
+          a.isChasing = true;
+        }
+        if (a.isChasing && dist > stopGoal) {
+          aMoving = true;
+          const step = Math.min(4.2 * dt, dist - stopGoal);
+          a.x += (dx / dist) * step;
+          a.z += (dz / dist) * step;
+          if (dist - step <= stopGoal + 0.02) a.isChasing = false;
+        }
         a.mesh.rotation.y = Math.atan2(dx, dz);
       }
       a.mesh.position.set(a.x, 0, a.z);
@@ -4965,12 +5021,21 @@ function updateAllies(dt) {
       } else {
         applyBossDamage(a.atk, false, false, a.weaponTypeId === 'sword_shield' ? 16 : 7, a.wep.dmgType);
       }
-    } else if (dist > desiredRange) {
-      aMoving = true;
-      a.x += (dx / dist) * 4.2 * dt;
-      a.z += (dz / dist) * 4.2 * dt;
-      a.mesh.rotation.y = Math.atan2(dx, dz);
     } else {
+      const stopGoal = Math.max(0.7, desiredRange - 0.12);
+      const resumeDist = desiredRange + (shareTg ? 0.35 : 0.8);
+      if (a.isChasing) {
+        if (dist <= stopGoal) a.isChasing = false;
+      } else if (dist > resumeDist) {
+        a.isChasing = true;
+      }
+      if (a.isChasing && dist > stopGoal) {
+        aMoving = true;
+        const step = Math.min(4.2 * dt, dist - stopGoal);
+        a.x += (dx / dist) * step;
+        a.z += (dz / dist) * step;
+        if (dist - step <= stopGoal + 0.02) a.isChasing = false;
+      }
       a.mesh.rotation.y = Math.atan2(dx, dz);
     }
     a.mesh.position.set(a.x, 0, a.z);
@@ -5388,7 +5453,7 @@ function showToast(msg) {
 function updateHud() {
   if (!save) return;
   const stats = getPlayerStats();
-  document.getElementById('hud-class-badge').textContent = `Lv.${save.level || 1}`;
+  document.getElementById('hud-class-badge').textContent = `LV: ${save.level || 1}`;
   document.getElementById('hud-player-name').textContent = save.name;
   const dmgBadge = document.getElementById('hud-dmg-badge');
   dmgBadge.textContent = stats.wepType.dmgType === 'mag' ? '마공' : '물공';
@@ -5428,10 +5493,12 @@ function updateHud() {
   const hpPct = Math.max(0, (state.player.hp / state.player.maxHp) * 100);
   const shPct = Math.min(100, (state.player.shield / state.player.maxHp) * 100);
   const hpFill = document.getElementById('hud-hp-fill');
-  hpFill.style.width = `${hpPct}%`; hpFill.classList.toggle('low', hpPct < 30);
+  hpFill.style.width = `${hpPct}%`;
+  hpFill.classList.toggle('mid', hpPct < 50 && hpPct >= 25);
+  hpFill.classList.toggle('low', hpPct < 25);
   document.getElementById('hud-shield-fill').style.width = `${shPct}%`;
   document.getElementById('hud-hp-text').textContent = state.player.shield > 0
-    ? `${state.player.hp} (+${state.player.shield}) / ${state.player.maxHp}`
+    ? `${state.player.hp}+${state.player.shield} / ${state.player.maxHp}`
     : `${state.player.hp} / ${state.player.maxHp}`;
 
   if (MP_SYSTEM_ENABLED) {
@@ -5606,50 +5673,28 @@ function updateHud() {
       getFloorBossPortraitKey(state.boss.data.floor),
       state.boss.data.portrait
     );
+    // v21.20: Single Total Boss HP Bar (100% -> 0% once = Boss defeated, no ×4 badge or pips)
     const bMax = Math.max(1, state.boss.maxHp);
     const bHp = Math.max(0, state.boss.hp);
-    const bPct = (bHp / bMax) * 100;
-    const totalBars = 4;
-    const barSize = bMax / totalBars;
-    const currentBar = bHp <= 0 ? 0 : Math.min(totalBars, Math.ceil(bHp / barSize));
-    const inBarHp = currentBar > 0 ? bHp - (currentBar - 1) * barSize : 0;
-    const inBarPct = currentBar > 0 ? Math.max(0, Math.min(100, (inBarHp / barSize) * 100)) : 0;
+    const bPct = Math.max(0, Math.min(100, (bHp / bMax) * 100));
 
-    // Bar 1: Red -> Bar 2: Orange -> Bar 3: Yellow -> Bar 4: Emerald Green
-    const saoBarGrads = [
-      'transparent',
-      'linear-gradient(90deg, #a21caf, #ec4899 55%, #fb7185)',
-      'linear-gradient(90deg, #ea580c, #fb923c)',
-      'linear-gradient(90deg, #ca8a04, #facc15)',
-      'linear-gradient(90deg, #4d7c0f, #84cc16 55%, #bef264)'
-    ];
-
-    updateEnemyElemHud(state.boss.element || 'none');
+    updateEnemyElemHud('none');
     if (bossUnderEl) {
-      if (currentBar > 1) {
-        bossUnderEl.style.width = '100%';
-        bossUnderEl.style.background = saoBarGrads[currentBar - 1];
-      } else {
-        bossUnderEl.style.width = '0%';
-      }
+      bossUnderEl.style.width = '0%';
     }
     if (bossFillEl) {
-      bossFillEl.style.background = saoBarGrads[currentBar] || saoBarGrads[1];
-      bossFillEl.style.width = `${inBarPct}%`;
+      bossFillEl.style.background = bPct <= 25
+        ? 'linear-gradient(90deg, #991b1b, #e11d48 52%, #fb7185)'
+        : 'linear-gradient(90deg, #9d174d, #db2777 48%, #f43f5e 85%, #fb7185)';
+      bossFillEl.style.width = `${bPct}%`;
     }
     document.getElementById('boss-hud-floor').textContent = `${state.boss.data.floor}F BOSS`;
     document.getElementById('boss-hud-name').textContent = state.boss.data.name;
     if (bossBarsBadge) {
-      bossBarsBadge.textContent = `×${currentBar}`;
-      bossBarsBadge.classList.toggle('danger', currentBar <= 2);
-      bossBarsBadge.classList.remove('hidden');
+      bossBarsBadge.classList.add('hidden');
     }
     if (bossPipsEl) {
-      bossPipsEl.classList.remove('hidden');
-      const pips = bossPipsEl.querySelectorAll('.sao-pip');
-      pips.forEach((pip, idx) => {
-        pip.classList.toggle('on', idx < currentBar);
-      });
+      bossPipsEl.classList.add('hidden');
     }
     const hpTxtBoss = document.getElementById('boss-hp-text');
     if (hpTxtBoss) { hpTxtBoss.textContent = ''; hpTxtBoss.classList.add('hidden'); }
@@ -5805,8 +5850,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2120Note = {
+    version: 'v2.1.20 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[상단 보스 총 체력바 단일화] 우측 ×4 배지와 4칸 표시를 제거하고, 상단 큰 보스 체력바가 보스 전체 체력(100% → 0%)을 한 번에 보여주어 다 깎이면 바로 처치되도록 직관화',
+      '[좌측 상단 플레이어 SAO 원작 스타일 체력바 리뉴얼] 왼쪽 노치 브래킷 + 닉네임 + 소아온 특유의 우측 계단형 녹색(50% 이하 노랑 · 25% 이하 빨강) HP 바 + 하단 우측 "현재HP / 최대HP | LV: N" 통합 패널로 전면 개편',
+      '[몬스터·보스 사거리 경계 미세 떨림(0.1mm) 수정] 사거리 경계에서 추격과 정지를 반복하며 미세하게 꿈틀거리던 현상을 이동 히스테리시스(정지·재추격 구간 분리) 및 부드러운 거리 보정으로 완전 해소'
+    ]
+  };
   const v2119Note = {
-    version: 'v2.1.19 (현재 버전)',
+    version: 'v2.1.19',
     date: '2026-12-04',
     items: [
       '[MMO 스타일 보스 체력바 UI 전면 개편] 보스 HUD의 투박한 박스와 체력 숫자·속성·공명·노란색 알림창을 모두 제거하고, 메탈릭 원형 엠블럼 + "2F BOSS 그림자 고블린 암살자" 풀네임 + 선명한 네온 발광 메탈 프레임 체력바 + 슬림 무력화 게이지로 고급스럽게 리뉴얼',
@@ -6394,7 +6448,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
