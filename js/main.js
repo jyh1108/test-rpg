@@ -4056,19 +4056,104 @@ function performAttack(skillObj = null) {
     combatVfx.spawnSlashArc({ x: px0 + aimX * (lungeDist * 0.72), z: pz0 + aimZ * (lungeDist * 0.72), rotY, color: 0x7dd3fc, radius: 2.35, tilt: 0.18, duration: 0.28 });
     combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x38bdf8, maxRadius: 2.1, duration: 0.26 });
   } else if (sid === 'horizontal_square') {
-    // 한손검 2번: 4-edge glowing cyan diamond square trails
-    const cx = px0 + aimX * 1.95, cz = pz0 + aimZ * 1.95, r = 1.45;
-    const pts = [
-      [cx - aimX * r, cz - aimZ * r, cx + rightX * r, cz + rightZ * r],
-      [cx + rightX * r, cz + rightZ * r, cx + aimX * r, cz + aimZ * r],
-      [cx + aimX * r, cz + aimZ * r, cx - rightX * r, cz - rightZ * r],
-      [cx - rightX * r, cz - rightZ * r, cx - aimX * r, cz - aimZ * r]
+    // 한손검 3번 [호리존탈 스퀘어]: SAO 4연격 마름모(◇) — 모션에 맞춰 1획씩 순차 드로잉 + 4연타 판정!
+    // Vertex R (Right-Mid) -> T (Top-Center) -> L (Left-Mid) -> B (Bottom-Center) -> R (Diamond Closed!)
+    state.player.swingTimer = 0.98;
+    state.player.skillLockTimer = 1.02;
+    const cx = px0 + aimX * 2.10;
+    const cz = pz0 + aimZ * 2.10;
+    const rFwd = 1.15;
+    const rSide = 1.42;
+
+    // Remember: (-rightX, -rightZ) = Character's RIGHT, (+rightX, +rightZ) = Character's LEFT
+    const vR = { x: cx - rightX * rSide, z: cz - rightZ * rSide, y: 1.16 };
+    const vT = { x: cx + aimX * rFwd,    z: cz + aimZ * rFwd,    y: 2.18 };
+    const vL = { x: cx + rightX * rSide, z: cz + rightZ * rSide, y: 1.16 };
+    const vB = { x: cx - aimX * rFwd,    z: cz - aimZ * rFwd,    y: 0.36 };
+
+    const minDotHs = 0.15; // Wide frontal diamond area coverage
+    const hitRangeHs = Math.max(range, 2.75);
+
+    const dealHorizontalSquareStrike = (ratio, shakeAmt) => {
+      if (state.mode !== 'combat' || state.player.downed) return;
+      const isCritHit = Math.random() < stats.crit;
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
+      state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
+
+      if (state.combatType === 'dungeon') {
+        const hitMobs = state.mobs.filter((m) => {
+          if (!m || m.hp <= 0) return false;
+          const mobRadius = m.isMidBoss ? 0.78 : 0.48;
+          return isTargetInAimCone(m.x, m.z, aimX, aimZ, hitRangeHs, minDotHs, mobRadius);
+        });
+        hitMobs.forEach((m) =>
+          damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
+        );
+      } else if (state.combatType === 'boss' && state.boss) {
+        for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+          const t = state.totems[ti];
+          if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeHs, minDotHs, 0.58)) {
+            t.hp -= strikeDmg;
+            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
+            if (t.hp <= 0) {
+              scene.remove(t.mesh); state.totems.splice(ti, 1);
+            }
+          }
+        }
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeHs, minDotHs, 1.18)) {
+          const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
+          let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
+          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
+          channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+        }
+      }
+    };
+
+    // 4-Beat Sequenced Rhombus Drawing: all 4 strokes stay glowing until ◇ completes, then fade together!
+    const strokes = [
+      { delay: 0.11, hitDelay: 0.19, a: vR, b: vT, dur: 1.08, draw: 0.15, col: 0x38bdf8, w: 0.52, ratio: 0.22, shake: 0.08, isLast: false },
+      { delay: 0.31, hitDelay: 0.39, a: vT, b: vL, dur: 0.88, draw: 0.15, col: 0x67e8f9, w: 0.52, ratio: 0.22, shake: 0.08, isLast: false },
+      { delay: 0.51, hitDelay: 0.59, a: vL, b: vB, dur: 0.68, draw: 0.15, col: 0x38bdf8, w: 0.54, ratio: 0.24, shake: 0.10, isLast: false },
+      { delay: 0.71, hitDelay: 0.80, a: vB, b: vR, dur: 0.50, draw: 0.16, col: 0x7dd3fc, w: 0.62, ratio: 0.32, shake: 0.18, isLast: true }
     ];
-    pts.forEach(([ax, az, bx, bz]) => {
-      combatVfx.spawnSaoSwordTrail({ startX: ax, startZ: az, endX: bx, endZ: bz, y: 1.08, glowColor: 0x38bdf8, coreColor: 0xe0f2fe, width: 0.46, ringCount: 2, ringRadius: 0.55, duration: 0.44 });
+
+    strokes.forEach((st) => {
+      state.pendingSkillEvents.push(
+        {
+          delay: st.delay,
+          fn: () => {
+            combatVfx.spawnSaoSwordTrail({
+              startX: st.a.x, startZ: st.a.z, startY: st.a.y,
+              endX: st.b.x, endZ: st.b.z, endY: st.b.y,
+              glowColor: st.col, coreColor: 0xffffff,
+              width: st.w, ringCount: st.isLast ? 4 : 3, ringRadius: st.isLast ? 0.76 : 0.60,
+              duration: st.dur, drawDuration: st.draw, flashScale: st.isLast ? 2.8 : 2.0
+            });
+          }
+        },
+        {
+          delay: st.hitDelay,
+          fn: () => {
+            combatVfx.spawnHitSparks({
+              x: (st.a.x + st.b.x) * 0.5,
+              y: (st.a.y + st.b.y) * 0.5,
+              z: (st.a.z + st.b.z) * 0.5,
+              color: st.isLast ? 0xe0f2fe : 0x7dd3fc,
+              count: st.isLast ? 12 : 6
+            });
+            if (st.isLast) {
+              combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0x38bdf8, maxRadius: 3.1, duration: 0.38 });
+            }
+            dealHorizontalSquareStrike(st.ratio, st.shake);
+          }
+        }
+      );
     });
-    combatVfx.spawnSlashArc({ x: cx, z: cz, rotY, color: 0x67e8f9, radius: 2.4, tilt: 0.24, duration: 0.30, doubleCross: true });
-    state.shakeTimer = 0.14;
+    return;
   } else if (sid === 'vorpal_strike') {
     // 한손검 3번: Heavy crimson piercing beam lance
     combatVfx.spawnSaoSwordTrail({
@@ -6446,8 +6531,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2130Note = {
+    version: 'v2.1.30 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[한손검 호리존탈 스퀘어 전용 4연격 모션 & 순차 마름모(◇) 임팩트] 오른손 검이 푸른 시안 빛으로 점화되며 ① 우측→상단(1획·22%) → ② 상단→좌측(2획·22%) → ③ 좌측→하단(3획·24%) → ④ 하단→우측 피니시(4획·32% + 충격파) 순서로 4번의 연속 참격 모션에 맞춰 마름모(◇)가 한 획씩 완성되고, 4변이 모두 빛난 뒤 함께 소멸하도록 정밀 구현'
+    ]
+  };
   const v2129Note = {
-    version: 'v2.1.29 (현재 버전)',
+    version: 'v2.1.29',
     date: '2026-12-04',
     items: [
       '[버티컬 아크 모션 중복/과다 휘두름 버그 수정] ① 스킬 시전 중 직전 평타 모션 잔상·평타 홀드/연타 끼어들기를 완전 차단(skillLockTimer)하고, ② 매 프레임 본 회전값 누적 및 Idle 가중치 0 버그를 수정해 정확히 "우상단 사선 내려베기(\) → 꼭짓점 유지 → 좌상단 올려치기(/)" 2획만 깔끔하게 동작하도록 교정',
@@ -7119,7 +7211,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

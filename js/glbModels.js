@@ -835,7 +835,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     aegis_counter:       { clips: ['shield_oneshot', 'sword_attack'],        dur: 0.58, hand: 'both',  color: 0xfde047, leftColor: 0xfbbf24, glowDur: 0.68 },
     // 2) 한손검 (One-Hand Sword)
     sonic_leap:          { clips: ['spear_thrust', 'sword_attack'],          dur: 0.44, hand: 'right', color: 0x38bdf8, glowDur: 0.58 },
-    horizontal_square:   { clips: ['one_hand_slash_combo', 'sword_regular_b'], dur: 0.54, hand: 'right', color: 0x67e8f9, glowDur: 0.62 },
+    horizontal_square:   { clips: ['idle_sword', 'idle_a'], dur: 1.06, hand: 'right', color: 0x67e8f9, glowDur: 1.18, proceduralPose: true },
     vorpal_strike:       { clips: ['spear_thrust', 'sword_attack'],          dur: 0.50, hand: 'right', color: 0xf43f5e, glowDur: 0.64 },
     nova_ascension:      { clips: ['attack_jump', 'one_hand_slash_combo'],   dur: 0.66, hand: 'right', color: 0xfbbf24, glowDur: 0.72 },
     // 3) 레이피어 (Rapier)
@@ -1117,6 +1117,76 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
               ur: lerp3(Z0, pC.ur, t), lr: lerp3(Z0, pC.lr, t), hr: lerp3(Z0, pC.hr, t),
               ul: lerp3(Z0, pC.ul, t), pz: pC.pz * t
             };
+          }
+
+          cloned.position.y = 0;
+          cloned.position.z = cur.pz;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
+        } else if (activeSkillId === 'horizontal_square') {
+          // v21.30 SAO Horizontal Square: Clean 4-Stroke Continuous Rhombus (◇) Motion (1.06s total)
+          // Beat 0 (sp 0.00..0.095, 0.00..0.10s): Quick Windup -> Right-Mid (pR)
+          // Beat 1 (sp 0.095..0.285, 0.10..0.30s): Stroke 1 (R -> T: Right-Mid up to Top-Center)
+          // Beat 2 (sp 0.285..0.475, 0.30..0.50s): Stroke 2 (T -> L: Top-Center down to Left-Mid)
+          // Beat 3 (sp 0.475..0.665, 0.50..0.70s): Stroke 3 (L -> B: Left-Mid down to Bottom-Center)
+          // Beat 4 (sp 0.665..0.855, 0.70..0.91s): Stroke 4 (B -> R: Bottom-Center up-right closing ◇!)
+          // Beat 5 (sp 0.855..1.000, 0.91..1.06s): Clean Return -> Idle_Sword
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendPose = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
+            ul: lerp3(pa.ul, pb.ul, t), pz: pa.pz + (pb.pz - pa.pz) * t
+          });
+          const pZ = {
+            s1: [0, 0, 0], s2: [0, 0, 0], hd: [0, 0, 0],
+            ur: [0, 0, 0], lr: [0, 0, 0], hr: [0, 0, 0], ul: [0, 0, 0], pz: 0
+          };
+          const pR = {
+            s1: [0.04, -0.44, -0.05], s2: [0.04, -0.48, -0.05], hd: [-0.02, 0.34, 0],
+            ur: [-1.26, 0.52, 0.74],  lr: [-0.30, -0.18, 0.48], hr: [-0.75, 0.12, 0],
+            ul: [0.18, 0.28, 0.22],   pz: 0.08
+          };
+          const pT = {
+            s1: [-0.15, 0.08, -0.04], s2: [-0.17, 0.10, -0.04], hd: [0.06, -0.06, 0],
+            ur: [-1.52, 0.78, 0.78],  lr: [-0.42, -0.18, 0.38], hr: [-0.74, 0.06, 0],
+            ul: [0.22, -0.12, 0.26],  pz: 0.14
+          };
+          const pL = {
+            s1: [0.08, 0.62, 0.05],   s2: [0.06, 0.66, 0.05],   hd: [-0.04, -0.42, 0],
+            ur: [-1.18, 0.44, 0.58],  lr: [-0.10, -0.16, 0.42], hr: [-0.72, 0.18, 0],
+            ul: [0.26, -0.48, 0.32],  pz: 0.18
+          };
+          const pB = {
+            s1: [0.26, 0.24, 0.07],   s2: [0.22, 0.28, 0.07],   hd: [-0.18, -0.20, 0],
+            ur: [-0.99, 0.23, 0.51],  lr: [0.02, -0.18, 0.54],  hr: [-0.76, 0.27, 0],
+            ul: [0.30, -0.30, 0.28],  pz: 0.20
+          };
+
+          const snap = (u) => {
+            // Crisp sword-skill slash acceleration (0..0.82 rapid strike, 0.82..1.00 brief corner accent)
+            const c = Math.min(1, u / 0.84);
+            return 1 - Math.pow(1 - c, 2.2);
+          };
+
+          let cur;
+          if (sp < 0.095) {
+            cur = blendPose(pZ, pR, Math.sin((sp / 0.095) * Math.PI * 0.5));
+          } else if (sp < 0.285) {
+            cur = blendPose(pR, pT, snap((sp - 0.095) / 0.190));
+          } else if (sp < 0.475) {
+            cur = blendPose(pT, pL, snap((sp - 0.285) / 0.190));
+          } else if (sp < 0.665) {
+            cur = blendPose(pL, pB, snap((sp - 0.475) / 0.190));
+          } else if (sp < 0.855) {
+            cur = blendPose(pB, pR, snap((sp - 0.665) / 0.190));
+          } else {
+            const raw = (sp - 0.855) / 0.145;
+            cur = blendPose(pR, pZ, raw * raw);
           }
 
           cloned.position.y = 0;
