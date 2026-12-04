@@ -835,7 +835,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     aegis_counter:       { clips: ['shield_oneshot', 'sword_attack'],        dur: 0.58, hand: 'both',  color: 0xfde047, leftColor: 0xfbbf24, glowDur: 0.68 },
     // 2) 한손검 (One-Hand Sword)
     sonic_leap:          { clips: ['spear_thrust', 'sword_attack'],          dur: 0.44, hand: 'right', color: 0x38bdf8, glowDur: 0.58 },
-    horizontal_square:   { clips: ['idle_sword', 'idle_a'], dur: 1.06, hand: 'right', color: 0x67e8f9, glowDur: 1.18, proceduralPose: true },
+    horizontal_square:   { clips: ['idle_sword', 'idle_a'], dur: 1.18, hand: 'right', color: 0x67e8f9, glowDur: 1.52, proceduralPose: true },
     vorpal_strike:       { clips: ['spear_thrust', 'sword_attack'],          dur: 0.50, hand: 'right', color: 0xf43f5e, glowDur: 0.64 },
     nova_ascension:      { clips: ['attack_jump', 'one_hand_slash_combo'],   dur: 0.66, hand: 'right', color: 0xfbbf24, glowDur: 0.72 },
     // 3) 레이피어 (Rapier)
@@ -1134,9 +1134,9 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
           applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
         } else if (activeSkillId === 'horizontal_square') {
-          // v21.31 SAO Horizontal Square: 4-Stroke Dart-Forward & Snap-Back Rhombus (◇) Motion (1.06s total)
-          // On EACH of the 4 strokes, the body explosively darts forward (+1.38~1.65m) into the slash
-          // and zips right back to origin before launching into the next stroke!
+          // v21.32 SAO Horizontal Square: High-Impact Late-Game 4-Stroke Wide Dash & Snap-Back Motion (1.18s)
+          // Each stroke lunges FAR forward (+2.85~3.55m) with wide lateral sweep (±0.95m),
+          // full body yaw twist, aerodynamic sprint lean, and snappy recoil back to start!
           const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
           const blendPose = (pa, pb, t) => ({
             s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
@@ -1148,99 +1148,113 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
             ur: [0, 0, 0], lr: [0, 0, 0], hr: [0, 0, 0], ul: [0, 0, 0]
           };
           const pR = {
-            s1: [0.06, -0.44, -0.05], s2: [0.06, -0.48, -0.05], hd: [-0.04, 0.34, 0],
-            ur: [-1.26, 0.52, 0.74],  lr: [-0.30, -0.18, 0.48], hr: [-0.75, 0.12, 0],
-            ul: [0.20, 0.28, 0.24]
+            s1: [0.08, -0.56, -0.08], s2: [0.08, -0.60, -0.08], hd: [-0.04, 0.42, 0],
+            ur: [-1.30, 0.56, 0.78],  lr: [-0.32, -0.20, 0.50], hr: [-0.78, 0.14, 0],
+            ul: [0.24, 0.34, 0.28]
           };
           const pT = {
-            s1: [-0.14, 0.08, -0.04], s2: [-0.16, 0.10, -0.04], hd: [0.06, -0.06, 0],
-            ur: [-1.52, 0.78, 0.78],  lr: [-0.42, -0.18, 0.38], hr: [-0.74, 0.06, 0],
-            ul: [0.24, -0.12, 0.28]
+            s1: [-0.18, 0.12, -0.05], s2: [-0.20, 0.14, -0.05], hd: [0.08, -0.08, 0],
+            ur: [-1.58, 0.84, 0.82],  lr: [-0.46, -0.20, 0.40], hr: [-0.76, 0.08, 0],
+            ul: [0.26, -0.16, 0.30]
           };
           const pL = {
-            s1: [0.10, 0.62, 0.05],   s2: [0.08, 0.66, 0.05],   hd: [-0.06, -0.42, 0],
-            ur: [-1.18, 0.44, 0.58],  lr: [-0.10, -0.16, 0.42], hr: [-0.72, 0.18, 0],
-            ul: [0.28, -0.48, 0.34]
+            s1: [0.12, 0.72, 0.08],   s2: [0.10, 0.76, 0.08],   hd: [-0.06, -0.48, 0],
+            ur: [-1.22, 0.48, 0.62],  lr: [-0.12, -0.18, 0.44], hr: [-0.74, 0.20, 0],
+            ul: [0.32, -0.54, 0.36]
           };
           const pB = {
-            s1: [0.26, 0.24, 0.07],   s2: [0.22, 0.28, 0.07],   hd: [-0.18, -0.20, 0],
-            ur: [-0.99, 0.23, 0.51],  lr: [0.02, -0.18, 0.54],  hr: [-0.76, 0.27, 0],
-            ul: [0.32, -0.30, 0.30]
+            s1: [0.30, 0.28, 0.09],   s2: [0.26, 0.32, 0.09],   hd: [-0.20, -0.24, 0],
+            ur: [-1.02, 0.25, 0.54],  lr: [0.04, -0.20, 0.56],  hr: [-0.78, 0.28, 0],
+            ul: [0.36, -0.34, 0.32]
           };
 
           const snap = (u) => {
-            const c = Math.min(1, u / 0.76);
-            return 1 - Math.pow(1 - c, 2.3);
+            const c = Math.min(1, u / 0.72);
+            return 1 - Math.pow(1 - c, 2.4);
           };
-          // Rapid forward surge (0..0.44) -> snappy return to origin (0.44..1.00) on every single stroke!
+          // Explosive forward dash (0..0.46) -> fast whip-back to base (0.46..1.00)
           const dartCurve = (u) => {
-            if (u <= 0.44) {
-              const k = u / 0.44;
-              return Math.sin(k * Math.PI * 0.5);
+            if (u <= 0.46) {
+              const k = u / 0.46;
+              return 1 - Math.pow(1 - k, 2.4);
             }
-            const k = (u - 0.44) / 0.56;
-            return Math.pow(Math.cos(k * Math.PI * 0.5), 1.25);
+            const k = (u - 0.46) / 0.54;
+            return Math.pow(Math.cos(k * Math.PI * 0.5), 1.35);
           };
 
           let cur;
           let bodyX = 0;
           let bodyY = 0;
           let bodyZ = 0;
+          let bodyYaw = 0;
           let dartAmt = 0;
 
-          if (sp < 0.095) {
-            const w = Math.sin((sp / 0.095) * Math.PI * 0.5);
+          if (sp < 0.08) {
+            // Beat 0 (0.00..0.09s): Deep coiled crouch-back before 1st explosive surge
+            const w = Math.sin((sp / 0.08) * Math.PI * 0.5);
             cur = blendPose(pZ, pR, w);
-            bodyZ = -0.16 * w; // quick coiled pull-back before 1st dash
-            bodyY = -0.04 * w;
-          } else if (sp < 0.285) {
-            const u = (sp - 0.095) / 0.190;
+            bodyZ = -0.38 * w;
+            bodyY = -0.10 * w;
+            bodyYaw = -0.26 * w;
+          } else if (sp < 0.28) {
+            // Beat 1 (0.09..0.33s): Stroke 1 (R -> T) Huge +2.85m diagonal forward lunge!
+            const u = (sp - 0.08) / 0.20;
             cur = blendPose(pR, pT, snap(u));
             dartAmt = dartCurve(u);
-            bodyZ = -0.12 * (1 - dartAmt) + 1.38 * dartAmt;
-            bodyX = (-0.26 * (1 - u)) * dartAmt;
-            bodyY = -0.07 * dartAmt;
-          } else if (sp < 0.475) {
-            const u = (sp - 0.285) / 0.190;
+            bodyZ = -0.24 * (1 - dartAmt) + 2.85 * dartAmt;
+            bodyX = (-0.88 + 1.05 * u) * dartAmt;
+            bodyY = -0.12 * dartAmt + Math.sin(u * Math.PI) * 0.14;
+            bodyYaw = (-0.36 + 0.52 * u) * dartAmt;
+          } else if (sp < 0.48) {
+            // Beat 2 (0.33..0.57s): Stroke 2 (T -> L) Huge +3.05m sweeping forward lunge!
+            const u = (sp - 0.28) / 0.20;
             cur = blendPose(pT, pL, snap(u));
             dartAmt = dartCurve(u);
-            bodyZ = -0.08 * (1 - dartAmt) + 1.42 * dartAmt;
-            bodyX = (0.28 * u) * dartAmt;
-            bodyY = -0.07 * dartAmt;
-          } else if (sp < 0.665) {
-            const u = (sp - 0.475) / 0.190;
+            bodyZ = -0.20 * (1 - dartAmt) + 3.05 * dartAmt;
+            bodyX = (0.12 + 0.85 * u) * dartAmt;
+            bodyY = -0.12 * dartAmt + Math.sin(u * Math.PI) * 0.14;
+            bodyYaw = (0.14 + 0.34 * u) * dartAmt;
+          } else if (sp < 0.68) {
+            // Beat 3 (0.57..0.80s): Stroke 3 (L -> B) Huge +3.15m low sweeping lunge!
+            const u = (sp - 0.48) / 0.20;
             cur = blendPose(pL, pB, snap(u));
             dartAmt = dartCurve(u);
-            bodyZ = -0.08 * (1 - dartAmt) + 1.46 * dartAmt;
-            bodyX = (0.26 * (1 - u)) * dartAmt;
-            bodyY = -0.08 * dartAmt;
-          } else if (sp < 0.855) {
-            const u = (sp - 0.665) / 0.190;
+            bodyZ = -0.20 * (1 - dartAmt) + 3.15 * dartAmt;
+            bodyX = (0.92 - 1.05 * u) * dartAmt;
+            bodyY = -0.15 * dartAmt;
+            bodyYaw = (0.38 - 0.48 * u) * dartAmt;
+          } else if (sp < 0.88) {
+            // Beat 4 (0.80..1.04s): Stroke 4 (B -> R) Colossal +3.55m finishing surge + backstep recoil!
+            const u = (sp - 0.68) / 0.20;
             cur = blendPose(pB, pR, snap(u));
             dartAmt = dartCurve(u);
-            bodyZ = -0.08 * (1 - dartAmt) + 1.65 * dartAmt; // biggest finishing lunge!
-            bodyX = (-0.24 * u) * dartAmt;
-            bodyY = -0.07 * dartAmt;
+            bodyZ = -0.36 * (1 - dartAmt) + 3.55 * dartAmt;
+            bodyX = (-0.12 - 0.82 * u) * dartAmt;
+            bodyY = Math.sin(u * Math.PI) * 0.28 - 0.08 * dartAmt;
+            bodyYaw = (-0.12 - 0.36 * u) * dartAmt;
           } else {
-            const raw = (sp - 0.855) / 0.145;
+            // Beat 5 (1.04..1.18s): Dramatic backstep landing recoil -> Idle as 4-way # square detonates!
+            const raw = (sp - 0.88) / 0.12;
             const r = 1 - raw * raw;
             cur = blendPose(pZ, pR, r);
-            bodyZ = -0.06 * r;
+            bodyZ = -0.34 * r;
+            bodyY = -0.06 * r;
+            bodyYaw = -0.20 * r;
           }
 
           cloned.position.x = bodyX;
           cloned.position.y = bodyY;
           cloned.position.z = bodyZ;
-          // Add aerodynamic forward dash lean synchronized with each forward dart!
-          const lean1 = 0.24 * dartAmt;
-          const lean2 = 0.16 * dartAmt;
+          cloned.rotation.y = bodyYaw;
+          const lean1 = 0.34 * dartAmt;
+          const lean2 = 0.22 * dartAmt;
           applyProceduralBoneDelta(bones.spine_01, cur.s1[0] + lean1, cur.s1[1], cur.s1[2]);
           applyProceduralBoneDelta(bones.spine_02, cur.s2[0] + lean2, cur.s2[1], cur.s2[2]);
-          applyProceduralBoneDelta(bones.head, cur.hd[0] - 0.26 * dartAmt, cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0] - 0.34 * dartAmt, cur.hd[1], cur.hd[2]);
           applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
           applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
           applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
-          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0] + 0.18 * dartAmt, cur.ul[1], cur.ul[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0] + 0.24 * dartAmt, cur.ul[1], cur.ul[2]);
         } else if (activeSkillId === 'shield_bash') {
           const env = sp < 0.22 ? (sp / 0.22) : (sp > 0.72 ? Math.max(0, (1 - sp) / 0.28) : 1.0);
           cloned.position.z = 0.28 * env;
@@ -2044,12 +2058,12 @@ export function createCombatVfxManager(scene) {
   const saoFlashTex = createSaoFlashTexture();
 
   // Pre-allocated reusable object pools (ZERO runtime WebGL buffer/shader churn!)
-  const SPARK_POOL_SIZE = 32;
+  const SPARK_POOL_SIZE = 48;
   const SLASH_POOL_SIZE = 8;
   const WAVE_POOL_SIZE = 8;
   const SOLID_SHARD_COUNT = 240;
   const GLOW_SHARD_COUNT = 150;
-  const FLASH_POOL_SIZE = 8;
+  const FLASH_POOL_SIZE = 16;
 
   const _dummy = new THREE.Object3D();
   const _tmpColor = new THREE.Color();
@@ -2215,7 +2229,7 @@ export function createCombatVfxManager(scene) {
   const sharedBeamPlaneGeo = new THREE.PlaneGeometry(1, 1);
   const sharedSpiralRingGeo = new THREE.RingGeometry(0.42, 0.52, 22, 1, 0, Math.PI * 1.38);
 
-  const BEAM_POOL_SIZE = 16;
+  const BEAM_POOL_SIZE = 28;
   const beamPool = [];
   for (let i = 0; i < BEAM_POOL_SIZE; i++) {
     const grp = new THREE.Group();
@@ -2261,6 +2275,7 @@ export function createCombatVfxManager(scene) {
       len: 3.5,
       width: 0.42,
       drawDuration: 0,
+      expandFromCenter: false,
       tipFlashDone: true,
       flashScale: 2.3,
       timer: 0,
@@ -2269,7 +2284,7 @@ export function createCombatVfxManager(scene) {
   }
   let beamCursor = 0;
 
-  const RING_POOL_SIZE = 36;
+  const RING_POOL_SIZE = 64;
   const spiralRingPool = [];
   for (let i = 0; i < RING_POOL_SIZE; i++) {
     const mat = new THREE.MeshBasicMaterial({
@@ -2420,6 +2435,7 @@ export function createCombatVfxManager(scene) {
     ringRadius = 0.85,
     duration = 0.42,
     drawDuration = 0,
+    expandFromCenter = false,
     flashScale = 2.3
   }) {
     const sy = typeof startY === 'number' ? startY : y;
@@ -2428,7 +2444,7 @@ export function createCombatVfxManager(scene) {
     const dy = ey - sy;
     const dz = endZ - startZ;
     const len = Math.max(0.75, Math.hypot(dx, dy, dz));
-    const initFrac = drawDuration > 0 ? 0.08 : 1.0;
+    const initFrac = drawDuration > 0 ? (expandFromCenter ? 0.16 : 0.08) : 1.0;
 
     _dirVec.set(dx / len, dy / len, dz / len);
     const b = beamPool[beamCursor];
@@ -2437,6 +2453,7 @@ export function createCombatVfxManager(scene) {
     b.startX = startX; b.startY = sy; b.startZ = startZ;
     b.endX = endX;     b.endY = ey;   b.endZ = endZ;
     b.drawDuration = Math.max(0, drawDuration || 0);
+    b.expandFromCenter = Boolean(expandFromCenter);
     b.tipFlashDone = b.drawDuration <= 0;
     b.flashScale = flashScale;
     b.outerMat.color.setHex(glowColor);
@@ -2444,9 +2461,9 @@ export function createCombatVfxManager(scene) {
     b.outerMat.opacity = 0.96;
     b.coreMat.opacity = 1.0;
     b.grp.position.set(
-      startX + dx * (initFrac * 0.5),
-      sy + dy * (initFrac * 0.5),
-      startZ + dz * (initFrac * 0.5)
+      b.expandFromCenter ? (startX + endX) * 0.5 : startX + dx * (initFrac * 0.5),
+      b.expandFromCenter ? (sy + ey) * 0.5 : sy + dy * (initFrac * 0.5),
+      b.expandFromCenter ? (startZ + endZ) * 0.5 : startZ + dz * (initFrac * 0.5)
     );
     b.grp.quaternion.setFromUnitVectors(_xAxis, _dirVec);
     b.len = len;
@@ -2480,7 +2497,7 @@ export function createCombatVfxManager(scene) {
       slot.maxDuration = slot.timer;
     }
 
-    if (b.drawDuration <= 0) {
+    if (b.drawDuration <= 0 && flashScale > 0) {
       spawnSaoFlash({ x: endX, y: Math.max(0.45, ey), z: endZ, scale: flashScale, duration: 0.26 });
     }
   }
@@ -2893,14 +2910,27 @@ export function createCombatVfxManager(scene) {
           const dx = b.endX - b.startX;
           const dy = b.endY - b.startY;
           const dz = b.endZ - b.startZ;
-          b.grp.position.set(
-            b.startX + dx * (drawP * 0.5),
-            b.startY + dy * (drawP * 0.5),
-            b.startZ + dz * (drawP * 0.5)
-          );
+          if (b.expandFromCenter) {
+            b.grp.position.set(
+              (b.startX + b.endX) * 0.5,
+              (b.startY + b.endY) * 0.5,
+              (b.startZ + b.endZ) * 0.5
+            );
+          } else {
+            b.grp.position.set(
+              b.startX + dx * (drawP * 0.5),
+              b.startY + dy * (drawP * 0.5),
+              b.startZ + dz * (drawP * 0.5)
+            );
+          }
           if (!b.tipFlashDone && rawDraw >= 0.88) {
             b.tipFlashDone = true;
-            spawnSaoFlash({ x: b.endX, y: Math.max(0.35, b.endY), z: b.endZ, scale: b.flashScale || 2.3, duration: 0.24 });
+            if ((b.flashScale || 0) > 0) {
+              spawnSaoFlash({ x: b.endX, y: Math.max(0.35, b.endY), z: b.endZ, scale: b.flashScale, duration: 0.26 });
+              if (b.expandFromCenter) {
+                spawnSaoFlash({ x: b.startX, y: Math.max(0.35, b.startY), z: b.startZ, scale: b.flashScale * 0.9, duration: 0.26 });
+              }
+            }
           }
           const fadeStart = Math.min(0.75, (b.drawDuration / b.maxDuration) + 0.15);
           const fadeP = p <= fadeStart ? 0 : (p - fadeStart) / Math.max(0.05, 1 - fadeStart);

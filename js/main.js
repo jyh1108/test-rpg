@@ -4056,23 +4056,34 @@ function performAttack(skillObj = null) {
     combatVfx.spawnSlashArc({ x: px0 + aimX * (lungeDist * 0.72), z: pz0 + aimZ * (lungeDist * 0.72), rotY, color: 0x7dd3fc, radius: 2.35, tilt: 0.18, duration: 0.28 });
     combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x38bdf8, maxRadius: 2.1, duration: 0.26 });
   } else if (sid === 'horizontal_square') {
-    // 한손검 3번 [호리존탈 스퀘어]: SAO 4연격 마름모(◇) — 모션에 맞춰 1획씩 순차 드로잉 + 4연타 판정!
-    // Vertex R (Right-Mid) -> T (Top-Center) -> L (Left-Mid) -> B (Bottom-Center) -> R (Diamond Closed!)
-    state.player.swingTimer = 0.98;
-    state.player.skillLockTimer = 1.02;
-    const cx = px0 + aimX * 2.10;
-    const cz = pz0 + aimZ * 2.10;
-    const rFwd = 1.15;
-    const rSide = 1.42;
+    // 한손검 3번 [호리존탈 스퀘어] v21.32:
+    // 대형 4연격 전진 돌진·복귀 모션 + 거대 마름모(◇) 1획씩 순차 드로잉 -> 4타 직후 4방향 동시 폭발 & 길게 뻗는 # 잔상!
+    state.player.swingTimer = 1.12;
+    state.player.skillLockTimer = 1.16;
+    const cx = px0 + aimX * 2.85;
+    const cz = pz0 + aimZ * 2.85;
+    const rFwd = 1.90;
+    const rSide = 2.15;
 
-    // Remember: (-rightX, -rightZ) = Character's RIGHT, (+rightX, +rightZ) = Character's LEFT
-    const vR = { x: cx - rightX * rSide, z: cz - rightZ * rSide, y: 1.16 };
-    const vT = { x: cx + aimX * rFwd,    z: cz + aimZ * rFwd,    y: 2.18 };
-    const vL = { x: cx + rightX * rSide, z: cz + rightZ * rSide, y: 1.16 };
-    const vB = { x: cx - aimX * rFwd,    z: cz - aimZ * rFwd,    y: 0.36 };
+    // 4 Square Vertices (Character Right -> Far-Center -> Character Left -> Near-Center)
+    const vR = { x: cx - rightX * rSide, z: cz - rightZ * rSide, y: 1.24 };
+    const vT = { x: cx + aimX * rFwd,    z: cz + aimZ * rFwd,    y: 2.28 };
+    const vL = { x: cx + rightX * rSide, z: cz + rightZ * rSide, y: 1.24 };
+    const vB = { x: cx - aimX * rFwd,    z: cz - aimZ * rFwd,    y: 0.42 };
 
-    const minDotHs = 0.15; // Wide frontal diamond area coverage
-    const hitRangeHs = Math.max(range, 2.75);
+    // Helper: extend a 3D line segment beyond both endpoints so the 4 edges form the iconic SAO '#' extended square!
+    const extendEdge = (pa, pb, pad) => {
+      const dx = pb.x - pa.x, dy = pb.y - pa.y, dz = pb.z - pa.z;
+      const L = Math.max(0.01, Math.hypot(dx, dy, dz));
+      const ux = dx / L, uy = dy / L, uz = dz / L;
+      return {
+        sx: pa.x - ux * pad, sy: Math.max(0.18, pa.y - uy * pad), sz: pa.z - uz * pad,
+        ex: pb.x + ux * pad, ey: Math.max(0.18, pb.y + uy * pad), ez: pb.z + uz * pad
+      };
+    };
+
+    const minDotHs = 0.05; // Huge frontal square AoE matching the visual scale
+    const hitRangeHs = Math.max(range, 4.45);
 
     const dealHorizontalSquareStrike = (ratio, shakeAmt) => {
       if (state.mode !== 'combat' || state.player.downed) return;
@@ -4085,7 +4096,7 @@ function performAttack(skillObj = null) {
       if (state.combatType === 'dungeon') {
         const hitMobs = state.mobs.filter((m) => {
           if (!m || m.hp <= 0) return false;
-          const mobRadius = m.isMidBoss ? 0.78 : 0.48;
+          const mobRadius = m.isMidBoss ? 0.85 : 0.55;
           return isTargetInAimCone(m.x, m.z, aimX, aimZ, hitRangeHs, minDotHs, mobRadius);
         });
         hitMobs.forEach((m) =>
@@ -4094,7 +4105,7 @@ function performAttack(skillObj = null) {
       } else if (state.combatType === 'boss' && state.boss) {
         for (let ti = state.totems.length - 1; ti >= 0; ti--) {
           const t = state.totems[ti];
-          if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeHs, minDotHs, 0.58)) {
+          if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeHs, minDotHs, 0.65)) {
             t.hp -= strikeDmg;
             spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
             if (t.hp <= 0) {
@@ -4102,7 +4113,7 @@ function performAttack(skillObj = null) {
             }
           }
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeHs, minDotHs, 1.18)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeHs, minDotHs, 1.35)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
@@ -4113,32 +4124,33 @@ function performAttack(skillObj = null) {
       }
     };
 
-    // 4-Beat Sequenced Rhombus Drawing: all 4 strokes stay glowing until ◇ completes, then fade together!
+    // Stage 1: 4 Huge Progressive Strokes synced to the 1.18s wide-dart motion!
     const strokes = [
-      { delay: 0.11, hitDelay: 0.19, a: vR, b: vT, dur: 1.08, draw: 0.15, col: 0x38bdf8, w: 0.52, ratio: 0.22, shake: 0.08, isLast: false },
-      { delay: 0.31, hitDelay: 0.39, a: vT, b: vL, dur: 0.88, draw: 0.15, col: 0x67e8f9, w: 0.52, ratio: 0.22, shake: 0.08, isLast: false },
-      { delay: 0.51, hitDelay: 0.59, a: vL, b: vB, dur: 0.68, draw: 0.15, col: 0x38bdf8, w: 0.54, ratio: 0.24, shake: 0.10, isLast: false },
-      { delay: 0.71, hitDelay: 0.80, a: vB, b: vR, dur: 0.50, draw: 0.16, col: 0x7dd3fc, w: 0.62, ratio: 0.32, shake: 0.18, isLast: true }
+      { delay: 0.10, hitDelay: 0.19, a: vR, b: vT, dur: 1.08, draw: 0.17, col: 0x38bdf8, w: 0.78, ratio: 0.18, shake: 0.10 },
+      { delay: 0.34, hitDelay: 0.43, a: vT, b: vL, dur: 0.86, draw: 0.17, col: 0x67e8f9, w: 0.78, ratio: 0.18, shake: 0.10 },
+      { delay: 0.58, hitDelay: 0.67, a: vL, b: vB, dur: 0.64, draw: 0.17, col: 0x38bdf8, w: 0.82, ratio: 0.20, shake: 0.12 },
+      { delay: 0.82, hitDelay: 0.91, a: vB, b: vR, dur: 0.44, draw: 0.17, col: 0x7dd3fc, w: 0.90, ratio: 0.22, shake: 0.16 }
     ];
 
     strokes.forEach((st) => {
+      const seg = extendEdge(st.a, st.b, 0.45);
       state.pendingSkillEvents.push(
         {
           delay: st.delay,
           fn: () => {
             combatVfx.spawnHitSparks({
-              x: px0 + aimX * 0.45,
+              x: px0 + aimX * 0.6,
               y: 0.25,
-              z: pz0 + aimZ * 0.45,
+              z: pz0 + aimZ * 0.6,
               color: 0x67e8f9,
-              count: 5
+              count: 6
             });
             combatVfx.spawnSaoSwordTrail({
-              startX: st.a.x, startZ: st.a.z, startY: st.a.y,
-              endX: st.b.x, endZ: st.b.z, endY: st.b.y,
+              startX: seg.sx, startZ: seg.sz, startY: seg.sy,
+              endX: seg.ex, endZ: seg.ez, endY: seg.ey,
               glowColor: st.col, coreColor: 0xffffff,
-              width: st.w, ringCount: st.isLast ? 4 : 3, ringRadius: st.isLast ? 0.76 : 0.60,
-              duration: st.dur, drawDuration: st.draw, flashScale: st.isLast ? 2.8 : 2.0
+              width: st.w, ringCount: 4, ringRadius: 0.92,
+              duration: st.dur, drawDuration: st.draw, flashScale: 2.6
             });
           }
         },
@@ -4149,16 +4161,54 @@ function performAttack(skillObj = null) {
               x: (st.a.x + st.b.x) * 0.5,
               y: (st.a.y + st.b.y) * 0.5,
               z: (st.a.z + st.b.z) * 0.5,
-              color: st.isLast ? 0xe0f2fe : 0x7dd3fc,
-              count: st.isLast ? 12 : 6
+              color: 0x7dd3fc,
+              count: 8
             });
-            if (st.isLast) {
-              combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0x38bdf8, maxRadius: 3.1, duration: 0.38 });
-            }
             dealHorizontalSquareStrike(st.ratio, st.shake);
           }
         }
       );
+    });
+
+    // Stage 2 (t = 1.00s): 4-WAY SIMULTANEOUS DETONATION & LONG LINGERING '#' AFTERIMAGE TRAILS!
+    state.pendingSkillEvents.push({
+      delay: 1.00,
+      fn: () => {
+        const edges = [
+          [vR, vT, 0x38bdf8],
+          [vT, vL, 0x7dd3fc],
+          [vL, vB, 0x38bdf8],
+          [vB, vR, 0x67e8f9]
+        ];
+        edges.forEach(([ea, eb, col]) => {
+          // 1) Blazing thick 4-way detonation beams stretching far past all 4 corners (~8.4m long!)
+          const burst = extendEdge(ea, eb, 2.55);
+          combatVfx.spawnSaoSwordTrail({
+            startX: burst.sx, startZ: burst.sz, startY: burst.sy,
+            endX: burst.ex, endZ: burst.ez, endY: burst.ey,
+            glowColor: col, coreColor: 0xffffff,
+            width: 1.08, ringCount: 6, ringRadius: 1.18,
+            duration: 1.28, drawDuration: 0.16, expandFromCenter: true, flashScale: 3.4
+          });
+          // 2) Long razor-sharp electric cyan afterimage streak lingering even longer across the arena!
+          const after = extendEdge(ea, eb, 3.25);
+          combatVfx.spawnSaoSwordTrail({
+            startX: after.sx, startZ: after.sz, startY: after.sy + 0.18,
+            endX: after.ex, endZ: after.ez, endY: after.ey + 0.18,
+            glowColor: 0x0ea5e9, coreColor: 0xe0f2fe,
+            width: 0.36, ringCount: 0, ringRadius: 0.5,
+            duration: 1.65, drawDuration: 0.22, expandFromCenter: true, flashScale: 0
+          });
+        });
+
+        // Corner spark eruptions + massive twin shockwaves at the center of the detonated square
+        [vR, vT, vL, vB].forEach((vt) => {
+          combatVfx.spawnHitSparks({ x: vt.x, y: vt.y, z: vt.z, color: 0xe0f2fe, count: 8 });
+        });
+        combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0x38bdf8, maxRadius: 5.4, duration: 0.56 });
+        combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xe0f2fe, maxRadius: 3.9, duration: 0.40 });
+        dealHorizontalSquareStrike(0.22, 0.26);
+      }
     });
     return;
   } else if (sid === 'vorpal_strike') {
@@ -6538,8 +6588,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_32Note = {
+    version: 'v2.1.32 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[호리존탈 스퀘어 후반 주력기급 대폭 강화 — 대형 모션 & 4방향 동시 폭발 # 잔상] 각 획의 전진 돌진 폭을 +2.85~3.55m·좌우 ±0.95m 스텝으로 2배 이상 키워 역동적인 4연속 왕복 참격 모션을 구현하고, 마름모(◇) 이펙트·타격 범위(4.45m)를 대폭 확대',
+      '[4타 직후 4방향 동시 폭발 & 길게 뻗는 잔상] 4타가 끝나는 순간 사각형의 4변이 동시에 양방향으로 길게 뻗어 터지며(약 8.4m # 형태) 푸른 전격 잔상이 1.65초간 여운 있게 남도록 연출하고, 동시 다중 이펙트에서도 끊기지 않도록 VFX 풀 용량을 확장'
+    ]
+  };
   const v2_1_31Note = {
-    version: 'v2.1.31 (현재 버전)',
+    version: 'v2.1.31',
     date: '2026-12-04',
     items: [
       '[호리존탈 스퀘어 4연속 전진 돌진·복귀 모션 강화] 4개의 마름모(◇) 획을 그을 때마다 캐릭터 몸이 전방(+1.38~1.65m)으로 빠르게 파고들어 베고 즉시 제자리로 돌아오는 왕복 돌진 스텝(전진 숙임·측면 위빙·발밑 스파크 포함)을 적용해 박진감 있는 SAO 연격 모션으로 업그레이드'
@@ -7225,7 +7283,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
