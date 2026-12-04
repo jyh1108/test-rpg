@@ -1015,6 +1015,62 @@ function migrateWeaponItem(item) {
   }
 }
 
+
+export const SKILL_STAT_LABELS = {
+  str: '힘',
+  vit: '활력',
+  agi: '민첩',
+  dex: '재주',
+  res: '수완',
+  wil: '의지'
+};
+
+// v21.25: Only each weapon's 1st skill is unlocked by default.
+// Skills 2~4 unlock automatically when invested stat points (save.allocStats) meet reqStats,
+// and re-lock + unequip immediately if stats are reset or reduced below threshold!
+export const SKILL_STAT_REQUIREMENTS = {
+  // 1) 한손검&방패 (sword_shield)
+  shield_bash: null,
+  guardian_sanctuary: { vit: 6, res: 3 },
+  vertical_arc: { str: 10, vit: 8 },
+  aegis_counter: { vit: 18, str: 12 },
+  // 2) 한손검 (one_hand_sword)
+  sonic_leap: null,
+  horizontal_square: { str: 5, agi: 4 },
+  vorpal_strike: { str: 10, dex: 10 },
+  nova_ascension: { str: 12, agi: 20 },
+  // 3) 레이피어 (rapier)
+  linear: null,
+  quadruple_pain: { agi: 5, dex: 4 },
+  flashing_penetrator: { agi: 10, dex: 10 },
+  star_splash: { agi: 16, dex: 16 },
+  // 4) 단검 (dagger)
+  shadow_stitch: null,
+  venom_fang: { agi: 5, dex: 4 },
+  crimson_dance: { agi: 12, str: 8 },
+  phantom_assassinate: { agi: 18, dex: 14 },
+  // 5) 대검 (greatsword)
+  avalanche_cleave: null,
+  cyclone_blade: { str: 6, vit: 3 },
+  earth_shatter: { str: 12, vit: 8 },
+  crimson_execution: { str: 20, vit: 12 },
+  // 6) 둔기/도끼 (axe_mace)
+  skull_crusher: null,
+  seismic_slam: { str: 5, vit: 4 },
+  berserk_whirl: { str: 12, vit: 8 },
+  titan_breaker: { str: 18, vit: 14 },
+  // 7) 지팡이 (staff)
+  arcane_bolt: null,
+  meteor_burst: { wil: 6, res: 3 },
+  holy_sanctuary: { wil: 10, res: 10 },
+  aegis_barrier: { wil: 18, res: 14 },
+  // 8) 이도류 (dual_blades)
+  double_circular: null,
+  starburst_stream: { str: 6, agi: 6 },
+  phantom_rush: { agi: 12, dex: 10 },
+  the_eclipse: { str: 16, agi: 18 }
+};
+
 export function ensureWeaponSystemSave(charObj) {
   if (!charObj) return;
   if (!Array.isArray(charObj.unlockedHiddenWeapons)) charObj.unlockedHiddenWeapons = [];
@@ -1039,38 +1095,92 @@ export function ensureWeaponSystemSave(charObj) {
   (charObj.bag || []).forEach(migrateWeaponItem);
   (charObj.storage || []).forEach(migrateWeaponItem);
 
-  // Ensure default 2-skill loadout exists for every unlocked weapon
+  // v21.25: One-time migration so default 2nd slot starts empty (null) & locked skills are pruned
+  const needsInitMigration = !charObj._skillUnlockV2125;
   ACTIVE_WEAPON_ORDER.forEach((wid) => {
     const wt = WEAPON_TYPES[wid];
     if (!wt) return;
     const cur = charObj.weaponSkillLoadout[wid];
     const pool = wt.skillPool || [];
-    if (
-      !Array.isArray(cur) ||
-      cur.length !== 2 ||
-      !SKILLS[cur[0]] ||
-      !SKILLS[cur[1]] ||
-      !pool.includes(cur[0]) ||
-      !pool.includes(cur[1]) ||
-      cur[0] === cur[1]
-    ) {
-      charObj.weaponSkillLoadout[wid] = [pool[0], pool[1]];
+    if (!Array.isArray(cur) || cur.length !== 2) {
+      charObj.weaponSkillLoadout[wid] = [pool[0] || null, null];
+    } else if (needsInitMigration && cur[0] === pool[0] && cur[1] === pool[1]) {
+      const sk2Unlock = checkWeaponSkillUnlock(SKILLS[cur[1]], charObj);
+      if (!sk2Unlock.unlocked) {
+        charObj.weaponSkillLoadout[wid] = [pool[0] || null, null];
+      }
     }
   });
+  charObj._skillUnlockV2125 = true;
+  pruneLockedWeaponLoadouts(charObj);
 }
 
-// === SKILL UNLOCK & SCALING ===
+// === SKILL UNLOCK (STAT-DRIVEN) & SCALING ===
+export function getSkillStatRequirements(skill) {
+  if (!skill) return null;
+  if (skill.reqStats) return skill.reqStats;
+  return SKILL_STAT_REQUIREMENTS[skill.id] || null;
+}
+
 export function checkWeaponSkillUnlock(skill, save, _totalStats = null) {
-  if (!skill) return { unlocked: false, reason: '존재하지 않는 스킬' };
+  if (!skill) return { unlocked: false, reason: '존재하지 않는 스킬', reqEntries: [] };
   if (skill.hiddenWeapon && !isWeaponUnlocked(save, skill.hiddenWeapon)) {
-    return { unlocked: false, reason: '🔒 히든 무기 [이도류] 해금 필요' };
+    return { unlocked: false, reason: '🔒 히든 무기 [이도류] 해금 필요', reqEntries: [] };
   }
-  const reqLv = skill.reqLevel || 1;
-  const charLv = save?.level || 1;
-  if (charLv < reqLv) {
-    return { unlocked: false, reason: `Lv.${reqLv} 달성 시 해금` };
+  const reqStats = getSkillStatRequirements(skill);
+  if (!reqStats) {
+    return { unlocked: true, reason: '', reqEntries: [] };
   }
-  return { unlocked: true, reason: '' };
+  const alloc = save?.allocStats || {};
+  const reqEntries = Object.entries(reqStats).map(([statKey, reqVal]) => {
+    const curVal = Number(alloc[statKey] || 0);
+    return {
+      key: statKey,
+      label: SKILL_STAT_LABELS[statKey] || statKey,
+      req: reqVal,
+      cur: curVal,
+      met: curVal >= reqVal
+    };
+  });
+  const unmet = reqEntries.filter((e) => !e.met);
+  if (unmet.length > 0) {
+    const summary = reqEntries.map((e) => `${e.label} ${e.cur}/${e.req}`).join(' · ');
+    return {
+      unlocked: false,
+      reason: `🔒 해금 조건 (특성 투자): ${summary}`,
+      reqEntries
+    };
+  }
+  return { unlocked: true, reason: '', reqEntries };
+}
+
+export function pruneLockedWeaponLoadouts(save) {
+  if (!save) return 0;
+  if (!save.weaponSkillLoadout || typeof save.weaponSkillLoadout !== 'object') {
+    save.weaponSkillLoadout = {};
+  }
+  let removedCount = 0;
+  ACTIVE_WEAPON_ORDER.forEach((wid) => {
+    const wt = WEAPON_TYPES[wid];
+    if (!wt) return;
+    const pool = wt.skillPool || [];
+    const cur = Array.isArray(save.weaponSkillLoadout[wid]) ? [...save.weaponSkillLoadout[wid]] : [pool[0] || null, null];
+    let s0 = cur[0] || null;
+    let s1 = cur[1] || null;
+
+    if (!s0 || !SKILLS[s0] || !pool.includes(s0) || !checkWeaponSkillUnlock(SKILLS[s0], save).unlocked) {
+      if (s0 && s0 !== pool[0]) removedCount++;
+      s0 = pool[0] || null;
+    }
+    if (s1) {
+      if (!SKILLS[s1] || !pool.includes(s1) || s1 === s0 || !checkWeaponSkillUnlock(SKILLS[s1], save).unlocked) {
+        removedCount++;
+        s1 = null;
+      }
+    }
+    save.weaponSkillLoadout[wid] = [s0, s1];
+  });
+  return removedCount;
 }
 
 export function scaleWeaponSkill(skill, level = 1) {
@@ -1095,18 +1205,16 @@ export function getWeaponLoadoutIds(save, weaponTypeId) {
   const wt = WEAPON_TYPES[weaponTypeId] || WEAPON_TYPES.sword_shield;
   const pool = wt.skillPool || [];
   const saved = save?.weaponSkillLoadout?.[wt.id];
-  if (
-    Array.isArray(saved) &&
-    saved.length === 2 &&
-    SKILLS[saved[0]] &&
-    SKILLS[saved[1]] &&
-    pool.includes(saved[0]) &&
-    pool.includes(saved[1]) &&
-    saved[0] !== saved[1]
-  ) {
-    return [saved[0], saved[1]];
+  if (Array.isArray(saved) && saved.length === 2) {
+    let s0 = saved[0] && SKILLS[saved[0]] && pool.includes(saved[0]) && checkWeaponSkillUnlock(SKILLS[saved[0]], save).unlocked
+      ? saved[0]
+      : (pool[0] || null);
+    let s1 = saved[1] && SKILLS[saved[1]] && pool.includes(saved[1]) && saved[1] !== s0 && checkWeaponSkillUnlock(SKILLS[saved[1]], save).unlocked
+      ? saved[1]
+      : null;
+    return [s0, s1];
   }
-  return [pool[0], pool[1]];
+  return [pool[0] || null, null];
 }
 
 // === FULL WEAPON-SKILL-STAT PRESET SYSTEM (3 SLOTS) ===
@@ -1122,6 +1230,7 @@ export function resetAllocStatsFree(save) {
   });
   save.allocStats = alloc;
   save.statPoints = (save.statPoints || 0) + refunded;
+  pruneLockedWeaponLoadouts(save);
   return refunded;
 }
 
@@ -1232,6 +1341,7 @@ export function applyWeaponPresetSlot(save, slotIdx) {
     }
   }
 
+  pruneLockedWeaponLoadouts(save);
   save.activeWeaponPresetIdx = slotIdx;
   const wt = WEAPON_TYPES[activeWepType] || WEAPON_TYPES.sword_shield;
   return {

@@ -10,7 +10,8 @@ import {
   getWeaponLoadoutIds,
   saveWeaponPresetSlot,
   applyWeaponPresetSlot,
-  resetAllocStatsFree
+  resetAllocStatsFree,
+  pruneLockedWeaponLoadouts
 } from './weaponSystem.js';
 
 let ctx = null;
@@ -168,8 +169,8 @@ function buildWeaponSkillsTabHtml(save, stats) {
         </div>
         <p>${selWt.desc}</p>
         <div class="wsk-loadout-strip">
-          <div class="wsk-slot-chip"><span>1번 슬롯</span><strong class="wsk-slot-val">${sk1Obj ? `${getSkillIconHtml(sk1Obj.id, 'mini')}<span>${sk1Obj.name}</span>` : '-'}</strong></div>
-          <div class="wsk-slot-chip"><span>2번 슬롯</span><strong class="wsk-slot-val">${sk2Obj ? `${getSkillIconHtml(sk2Obj.id, 'mini')}<span>${sk2Obj.name}</span>` : '-'}</strong></div>
+          <div class="wsk-slot-chip"><span>1번 슬롯</span><strong class="wsk-slot-val">${sk1Obj ? `${getSkillIconHtml(sk1Obj.id, 'mini')}<span>${sk1Obj.name}</span>` : '<span class="wsk-empty-lbl">비어있음</span>'}</strong></div>
+          <div class="wsk-slot-chip ${sk2Obj ? '' : 'empty'}"><span>2번 슬롯</span><strong class="wsk-slot-val">${sk2Obj ? `${getSkillIconHtml(sk2Obj.id, 'mini')}<span>${sk2Obj.name}</span>` : '<span class="wsk-empty-lbl">🔒 미장착</span>'}</strong></div>
         </div>
         ${isEquippedType
           ? `<div class="wsk-eq-status">✔ 현재 착용 중인 무기입니다. 아래에서 전투에 쓸 스킬 2개를 자유롭게 선택하세요.</div>`
@@ -184,6 +185,9 @@ function buildWeaponSkillsTabHtml(save, stats) {
     const lv = (save.skillLevels && save.skillLevels[sid]) || 1;
     const scaled = scaleWeaponSkill(rawSkill, lv);
     const unlockInfo = checkWeaponSkillUnlock(rawSkill, save, stats.totalStats);
+    const reqPillsHtml = (unlockInfo.reqEntries && unlockInfo.reqEntries.length > 0)
+      ? `<div class="wsk-stat-reqs">${unlockInfo.reqEntries.map((e) => `<span class="wsk-stat-req-pill ${e.met ? 'met' : 'unmet'}">${e.met ? '✔' : '🔒'} ${e.label} ${e.cur}/${e.req}</span>`).join('')}</div>`
+      : '';
     const mpCost = getSkillMpCost(scaled);
     const isSlot1 = loadoutIds[0] === sid;
     const isSlot2 = loadoutIds[1] === sid;
@@ -214,6 +218,7 @@ function buildWeaponSkillsTabHtml(save, stats) {
               <span>⚡ 무력화 ${scaled.stagger}</span>
             </div>
             ${extraTags.length ? `<div class="wsk-sk-extras">${extraTags.join(' · ')}</div>` : ''}
+            ${reqPillsHtml}
             <p class="wsk-sk-desc">${scaled.desc}</p>
           </div>
         </div>
@@ -225,12 +230,14 @@ function buildWeaponSkillsTabHtml(save, stats) {
                 ${isSlot1 ? '✔ 1번 장착중' : '1번 슬롯 장착'}
               </button>
               <button class="wsk-btn ${isSlot2 ? 'active-s2' : ''}" data-wsk-equip="${sid}" data-slot="1">
-                ${isSlot2 ? '✔ 2번 장착중' : '2번 슬롯 장착'}
+                ${isSlot2 ? '✔ 2번 해제' : '2번 슬롯 장착'}
               </button>
               <button class="wsk-btn upg" data-wsk-upg="${sid}" ${canUpgrade ? '' : 'disabled'}>
                 ${lv >= maxLv ? '★ MAX' : '⬆ 강화 (1 SP)'}
               </button>`
-            : `<span class="wsk-lock-reason">${unlockInfo.reason}</span>`}
+            : `
+              <span class="wsk-lock-reason">${unlockInfo.reason}</span>
+              <button class="wsk-btn goto-stat" data-wsk-goto-stats="1">📊 특성 투자</button>`}
         </div>
       </div>`;
   }).join('');
@@ -375,12 +382,26 @@ function bindSkillsEvents(save) {
       const cur = [...getWeaponLoadoutIds(save, wid)];
       const otherSlot = slot === 0 ? 1 : 0;
 
-      // If already in the other slot, swap them cleanly
+      const chk = checkWeaponSkillUnlock(SKILLS[sid], save);
+      if (!chk.unlocked) {
+        ctx.showToast(chk.reason || '🔒 해금 조건을 먼저 달성하세요.');
+        return;
+      }
+      if (slot === 1 && cur[1] === sid) {
+        cur[1] = null;
+        save.weaponSkillLoadout[wid] = cur;
+        ctx.persistSave();
+        if (ctx.updateHud) ctx.updateHud();
+        renderSkillsWindow({ preserveScroll: true });
+        ctx.showToast(`⚡ [${WEAPON_TYPES[wid].shortName}] 2번 슬롯 해제`);
+        return;
+      }
       if (cur[otherSlot] === sid) {
-        cur[otherSlot] = cur[slot];
+        cur[otherSlot] = cur[slot] || null;
       }
       cur[slot] = sid;
       save.weaponSkillLoadout[wid] = cur;
+      pruneLockedWeaponLoadouts(save);
       ctx.persistSave();
       if (ctx.updateHud) ctx.updateHud();
       renderSkillsWindow({ preserveScroll: true });
@@ -456,4 +477,10 @@ function bindSkillsEvents(save) {
       if (ctx.openInventoryStats) ctx.openInventoryStats();
     });
   }
+  root.querySelectorAll('[data-wsk-goto-stats]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctx.closeAllModals();
+      if (ctx.openInventoryStats) ctx.openInventoryStats();
+    });
+  });
 }

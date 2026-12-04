@@ -273,8 +273,41 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 4), isOneHand ? darkBladeMat : bladeMat);
     tip.rotation.y = Math.PI / 4;
     tip.position.y = 1.26;
-    rMount.add(grip, pommel, guard, blade, tip);
+
+    // v21.25 SAO Sword Skill Luminous Blade Aura Sheath (ignites bright cyan/crimson/gold during Sword Skills!)
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const auraCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const bladeAura = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.32, 0.085), auraMat);
+    bladeAura.position.y = 0.76;
+    bladeAura.visible = false;
+    const bladeCore = new THREE.Mesh(new THREE.BoxGeometry(0.095, 1.24, 0.048), auraCoreMat);
+    bladeCore.position.y = 0.74;
+    bladeCore.visible = false;
+
+    rMount.add(grip, pommel, guard, blade, tip, bladeAura, bladeCore);
     rightHand.add(rMount);
+    rMount.userData._bladeGlow = {
+      bladeMat: isOneHand ? darkBladeMat : bladeMat,
+      baseEmissive: new THREE.Color(glowColor),
+      baseEmissiveInt: isOneHand ? 0.35 : 0.28,
+      auraMesh: bladeAura,
+      auraMat,
+      coreMesh: bladeCore,
+      coreMat: auraCoreMat
+    };
 
     if (weaponTypeId === 'sword_shield' && leftHand) {
       const shieldGrp = new THREE.Group();
@@ -397,6 +430,12 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
   const { weaponTypeId = 'sword_shield', glowColor = 0x38bdf8 } = opts;
 
   attachKiritoWeapons(bones, weaponTypeId, glowColor);
+  let bladeGlowRef = null;
+  if (bones.hand_r) {
+    bones.hand_r.traverse((ch) => {
+      if (ch.userData && ch.userData._bladeGlow) bladeGlowRef = ch.userData._bladeGlow;
+    });
+  }
 
   if (!asset._clipsByKey) {
     asset._clipsByKey = {};
@@ -626,6 +665,10 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
 
   let wasDowned = false;
   let wasFlashing = false;
+  let activeSkillId = null;
+  let bladeGlowTimer = 0;
+  let bladeGlowDur = 0.55;
+  const bladeGlowColor = new THREE.Color(0x38bdf8);
 
   return {
     key: heroKey,
@@ -665,13 +708,51 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       return { variant: this.comboIndex, duration: this.actionDuration };
     },
 
-    triggerSkill(slot = 1) {
+    triggerSkill(slot = 1, skillId = null) {
       if (this.dead || this.downed) return;
-      const list = slot === 2 ? (skill2Map[weaponTypeId] || ['attack_jump']) : (skill1Map[weaponTypeId] || ['one_hand_slash_combo']);
-      const dur = playOneShot(list, slot === 2 ? 0.68 : 0.58, false, {
-        splittable: true,
+      activeSkillId = skillId;
+      let list = slot === 2 ? (skill2Map[weaponTypeId] || ['attack_jump']) : (skill1Map[weaponTypeId] || ['one_hand_slash_combo']);
+      let targetDur = slot === 2 ? 0.68 : 0.58;
+      let splittable = true;
+
+      if (skillId === 'sonic_leap') {
+        list = ['spear_thrust', 'sword_attack', 'one_hand_slash_combo'];
+        targetDur = 0.44;
+        splittable = false;
+        bladeGlowColor.setHex(0x38bdf8);
+        bladeGlowDur = 0.58;
+        bladeGlowTimer = 0.58;
+      } else if (skillId === 'horizontal_square') {
+        list = ['one_hand_slash_combo', 'sword_regular_b', 'sword_attack'];
+        targetDur = 0.54;
+        splittable = false;
+        bladeGlowColor.setHex(0x67e8f9);
+        bladeGlowDur = 0.62;
+        bladeGlowTimer = 0.62;
+      } else if (skillId === 'vorpal_strike') {
+        list = ['spear_thrust', 'sword_attack'];
+        targetDur = 0.50;
+        splittable = false;
+        bladeGlowColor.setHex(0xf43f5e);
+        bladeGlowDur = 0.64;
+        bladeGlowTimer = 0.64;
+      } else if (skillId === 'nova_ascension') {
+        list = ['attack_jump', 'one_hand_slash_combo'];
+        targetDur = 0.66;
+        splittable = false;
+        bladeGlowColor.setHex(0xfbbf24);
+        bladeGlowDur = 0.72;
+        bladeGlowTimer = 0.72;
+      } else if (weaponTypeId === 'one_hand_sword' || weaponTypeId === 'sword_shield') {
+        bladeGlowColor.setHex(0x38bdf8);
+        bladeGlowDur = 0.46;
+        bladeGlowTimer = 0.46;
+      }
+
+      const dur = playOneShot(list, targetDur, false, {
+        splittable,
         minSpeed: 0.85,
-        maxSpeed: 2.0
+        maxSpeed: 2.2
       });
       this.actionType = slot === 2 ? 'skill2' : 'skill1';
       this.actionDuration = Math.min(0.86, dur);
@@ -748,10 +829,56 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
         return;
       }
 
+      // SAO Blade Ignition Glow Update (one-handed sword luminous blade aura!)
+      if (bladeGlowRef) {
+        if (bladeGlowTimer > 0) {
+          bladeGlowTimer = Math.max(0, bladeGlowTimer - dt);
+          const gp = bladeGlowTimer / Math.max(0.01, bladeGlowDur);
+          const pulse = Math.sin(gp * Math.PI * 0.85);
+          const intens = Math.max(0, Math.min(1, pulse * 1.15));
+          bladeGlowRef.auraMesh.visible = intens > 0.04;
+          bladeGlowRef.coreMesh.visible = intens > 0.06;
+          bladeGlowRef.auraMat.color.copy(bladeGlowColor);
+          bladeGlowRef.auraMat.opacity = 0.78 * intens;
+          bladeGlowRef.coreMat.opacity = 0.92 * intens;
+          bladeGlowRef.auraMesh.scale.set(1 + intens * 0.55, 1 + intens * 0.16, 1 + intens * 0.55);
+          bladeGlowRef.bladeMat.emissive.copy(bladeGlowColor);
+          bladeGlowRef.bladeMat.emissiveIntensity = 0.35 + intens * 2.4;
+        } else if (bladeGlowRef.auraMesh.visible) {
+          bladeGlowRef.auraMesh.visible = false;
+          bladeGlowRef.coreMesh.visible = false;
+          bladeGlowRef.bladeMat.emissive.copy(bladeGlowRef.baseEmissive);
+          bladeGlowRef.bladeMat.emissiveIntensity = bladeGlowRef.baseEmissiveInt;
+        }
+      }
+
       if (this.actionTimer > 0) {
         this.actionTimer = Math.max(0, this.actionTimer - dt);
+        const sp = 1 - this.actionTimer / Math.max(0.01, this.actionDuration);
+
+        if (activeSkillId === 'sonic_leap' || activeSkillId === 'vorpal_strike') {
+          const env = sp < 0.16 ? (sp / 0.16) : (sp > 0.76 ? Math.max(0, (1 - sp) / 0.24) : 1.0);
+          cloned.position.y = -0.06 * env;
+          cloned.position.z = 0.24 * env;
+          applyParentDeltaEuler(bones.spine_01, 0.26 * env, 0.22 * env, 0);
+          applyParentDeltaEuler(bones.spine_02, 0.20 * env, 0.26 * env, 0);
+          applyParentDeltaEuler(bones.head, -0.34 * env, -0.28 * env, 0);
+          applyParentDeltaEuler(bones.upperarm_r, -0.18 * env, 0.52 * env, -0.36 * env);
+          applyParentDeltaEuler(bones.upperarm_l, 0.32 * env, -0.45 * env, 0.38 * env);
+        } else if (activeSkillId === 'nova_ascension') {
+          const arc = Math.sin(sp * Math.PI);
+          cloned.position.y = arc * 0.42;
+          cloned.position.z = arc * 0.22;
+        } else {
+          cloned.position.y = 0;
+          cloned.position.z = 0;
+        }
+
         if (this.actionTimer <= 0) {
           this.actionType = null;
+          activeSkillId = null;
+          cloned.position.y = 0;
+          cloned.position.z = 0;
           if (activeOneShot) {
             const prev = activeOneShot;
             activeOneShot = null;
@@ -834,6 +961,7 @@ export function createAnimatedGlbModel(key, opts = {}) {
          'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand',
          'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand',
          'pelvis', 'spine_01', 'spine_02', 'spine_03', 'head',
+         'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r',
          'hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r',
          'Bip01-Spine_5', 'Bip01-Spine1_6', 'Bip01-Neck_7', 'Bip01-Head_18'].includes(obj.name)
       ) {
@@ -1644,6 +1772,174 @@ export function createCombatVfxManager(scene) {
   }
   let waveCursor = 0;
 
+  // === v21.25 SAO SWORD SKILL LUMINOUS LIGHT RIBBON + SPIRAL WIND RINGS POOL ===
+  const createSaoBeamTex = () => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 256, 64);
+    const gradX = g.createLinearGradient(0, 0, 256, 0);
+    gradX.addColorStop(0.0, 'rgba(255,255,255,0)');
+    gradX.addColorStop(0.18, 'rgba(186,230,253,0.42)');
+    gradX.addColorStop(0.68, 'rgba(255,255,255,0.96)');
+    gradX.addColorStop(0.92, 'rgba(255,255,255,1.0)');
+    gradX.addColorStop(1.0, 'rgba(255,255,255,0)');
+    g.fillStyle = gradX;
+    g.beginPath();
+    g.moveTo(0, 32);
+    g.quadraticCurveTo(140, 2, 246, 22);
+    g.lineTo(256, 32);
+    g.lineTo(246, 42);
+    g.quadraticCurveTo(140, 62, 0, 32);
+    g.closePath();
+    g.fill();
+    const gradY = g.createLinearGradient(0, 0, 0, 64);
+    gradY.addColorStop(0.0, 'rgba(0,0,0,0)');
+    gradY.addColorStop(0.32, 'rgba(255,255,255,0.55)');
+    gradY.addColorStop(0.50, 'rgba(255,255,255,1.0)');
+    gradY.addColorStop(0.68, 'rgba(255,255,255,0.55)');
+    gradY.addColorStop(1.0, 'rgba(0,0,0,0)');
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = gradY;
+    g.fillRect(0, 0, 256, 64);
+    return new THREE.CanvasTexture(c);
+  };
+  const sharedBeamTex = createSaoBeamTex();
+  const sharedBeamPlaneGeo = new THREE.PlaneGeometry(1, 1);
+  const sharedSpiralRingGeo = new THREE.RingGeometry(0.42, 0.52, 22, 1, 0, Math.PI * 1.38);
+
+  const BEAM_POOL_SIZE = 16;
+  const beamPool = [];
+  for (let i = 0; i < BEAM_POOL_SIZE; i++) {
+    const grp = new THREE.Group();
+    grp.visible = false;
+    const outerMat = new THREE.MeshBasicMaterial({
+      map: sharedBeamTex,
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const coreMat = new THREE.MeshBasicMaterial({
+      map: sharedBeamTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 1.0,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const pH = new THREE.Mesh(sharedBeamPlaneGeo, outerMat);
+    pH.rotation.x = -Math.PI / 2;
+    const pV = new THREE.Mesh(sharedBeamPlaneGeo, outerMat);
+    const cH = new THREE.Mesh(sharedBeamPlaneGeo, coreMat);
+    cH.rotation.x = -Math.PI / 2;
+    cH.scale.set(0.96, 0.42, 1);
+    const cV = new THREE.Mesh(sharedBeamPlaneGeo, coreMat);
+    cV.scale.set(0.96, 0.42, 1);
+    const ribbonGrp = new THREE.Group();
+    ribbonGrp.add(pH, pV, cH, cV);
+    grp.add(ribbonGrp);
+    scene.add(grp);
+    beamPool.push({
+      active: false,
+      grp,
+      ribbonGrp,
+      outerMat,
+      coreMat,
+      len: 3.5,
+      width: 0.42,
+      timer: 0,
+      maxDuration: 0.42
+    });
+  }
+  let beamCursor = 0;
+
+  const RING_POOL_SIZE = 36;
+  const spiralRingPool = [];
+  for (let i = 0; i < RING_POOL_SIZE; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const mesh = new THREE.Mesh(sharedSpiralRingGeo, mat);
+    mesh.visible = false;
+    scene.add(mesh);
+    spiralRingPool.push({
+      active: false,
+      mesh,
+      mat,
+      baseScale: 0.9,
+      spinSpd: 7.5,
+      timer: 0,
+      maxDuration: 0.36
+    });
+  }
+  let spiralRingCursor = 0;
+
+  function spawnSaoSwordTrail({
+    startX, startZ, endX, endZ,
+    y = 1.08,
+    glowColor = 0x38bdf8,
+    coreColor = 0xffffff,
+    width = 0.56,
+    ringCount = 6,
+    ringRadius = 0.85,
+    duration = 0.42
+  }) {
+    const dx = endX - startX;
+    const dz = endZ - startZ;
+    const len = Math.max(0.8, Math.hypot(dx, dz));
+    const midX = (startX + endX) * 0.5;
+    const midZ = (startZ + endZ) * 0.5;
+    const yaw = Math.atan2(-dz, dx);
+
+    const b = beamPool[beamCursor];
+    beamCursor = (beamCursor + 1) % BEAM_POOL_SIZE;
+    b.active = true;
+    b.outerMat.color.setHex(glowColor);
+    b.coreMat.color.setHex(coreColor);
+    b.outerMat.opacity = 0.96;
+    b.coreMat.opacity = 1.0;
+    b.grp.position.set(midX, y, midZ);
+    b.grp.rotation.set(0, yaw, 0);
+    b.len = len;
+    b.width = width;
+    b.ribbonGrp.scale.set(len, width, width);
+    b.grp.visible = true;
+    b.timer = duration;
+    b.maxDuration = duration;
+
+    const ringYaw = Math.atan2(dx, dz);
+    for (let r = 0; r < ringCount; r++) {
+      const t = (r + 0.65) / (ringCount + 0.5);
+      const rx = startX + dx * t;
+      const rz = startZ + dz * t;
+      const slot = spiralRingPool[spiralRingCursor];
+      spiralRingCursor = (spiralRingCursor + 1) % RING_POOL_SIZE;
+      slot.active = true;
+      slot.mat.color.setHex(glowColor);
+      slot.mat.opacity = 0.88;
+      slot.mesh.position.set(rx, y + (Math.random() - 0.5) * 0.14, rz);
+      slot.mesh.rotation.set(0, ringYaw, r * 1.15 + Math.random() * 0.4);
+      slot.baseScale = ringRadius * (0.68 + Math.sin(t * Math.PI) * 0.55);
+      slot.mesh.scale.setScalar(slot.baseScale * 0.55);
+      slot.spinSpd = (r % 2 === 0 ? 1 : -1) * (7.0 + Math.random() * 3.5);
+      slot.mesh.visible = true;
+      slot.timer = duration * (0.78 + t * 0.25);
+      slot.maxDuration = slot.timer;
+    }
+
+    spawnSaoFlash({ x: endX, y, z: endZ, scale: 2.3, duration: 0.26 });
+  }
+
   function spawnSlashArc({ x, z, rotY, color = 0x38bdf8, radius = 1.9, tilt = 0.25, scale = 1.0, duration = 0.24, doubleCross = false }) {
     const emit = (tiltZ, delayAngle) => {
       const slot = slashPool[slashCursor];
@@ -1866,6 +2162,14 @@ export function createCombatVfxManager(scene) {
       wavePool[i].active = false;
       wavePool[i].mesh.visible = false;
     }
+    for (let i = 0; i < BEAM_POOL_SIZE; i++) {
+      beamPool[i].active = false;
+      beamPool[i].grp.visible = false;
+    }
+    for (let i = 0; i < RING_POOL_SIZE; i++) {
+      spiralRingPool[i].active = false;
+      spiralRingPool[i].mesh.visible = false;
+    }
     for (let i = 0; i < FLASH_POOL_SIZE; i++) {
       flashPool[i].active = false;
       flashPool[i].sp.visible = false;
@@ -2019,6 +2323,39 @@ export function createCombatVfxManager(scene) {
     }
     if (glowMatDirty) glowShardMesh.instanceMatrix.needsUpdate = true;
 
+    // Update SAO luminous sword light ribbons
+    for (let i = 0; i < BEAM_POOL_SIZE; i++) {
+      const b = beamPool[i];
+      if (!b.active) continue;
+      b.timer -= dt;
+      if (b.timer <= 0) {
+        b.active = false;
+        b.grp.visible = false;
+      } else {
+        const p = 1 - b.timer / b.maxDuration;
+        const wScale = p < 0.14 ? (0.45 + (p / 0.14) * 0.85) : Math.max(0.06, 1.3 * (1 - (p - 0.14) / 0.86));
+        b.ribbonGrp.scale.set(b.len * (0.94 + p * 0.14), b.width * wScale, b.width * wScale);
+        b.outerMat.opacity = Math.max(0, (1 - p * p) * 0.96);
+        b.coreMat.opacity = Math.max(0, (1 - p) * 1.0);
+      }
+    }
+
+    // Update SAO spiraling crescent wind rings
+    for (let i = 0; i < RING_POOL_SIZE; i++) {
+      const r = spiralRingPool[i];
+      if (!r.active) continue;
+      r.timer -= dt;
+      if (r.timer <= 0) {
+        r.active = false;
+        r.mesh.visible = false;
+      } else {
+        const p = 1 - r.timer / r.maxDuration;
+        r.mesh.rotation.z += r.spinSpd * dt;
+        r.mesh.scale.setScalar(r.baseScale * (0.55 + p * 0.92));
+        r.mat.opacity = Math.max(0, (1 - p) * 0.88);
+      }
+    }
+
     // Update dying entities: brief cyan flash + jitter -> explosive SAO polygon shatter!
     for (let i = dyingEntities.length - 1; i >= 0; i--) {
       const d = dyingEntities[i];
@@ -2065,6 +2402,7 @@ export function createCombatVfxManager(scene) {
     spawnSlashArc,
     spawnSkillWave,
     spawnHitSparks,
+    spawnSaoSwordTrail,
     spawnPolygonShatter,
     addDyingMesh,
     clear,

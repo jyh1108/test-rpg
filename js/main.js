@@ -482,11 +482,11 @@ function grantExp(amount) {
 }
 
 function getEquippedWeaponSkills() {
-  if (!save) return [scaleWeaponSkill(SKILLS.shield_bash, 1), scaleWeaponSkill(SKILLS.guardian_sanctuary, 1)];
+  if (!save) return [scaleWeaponSkill(SKILLS.shield_bash, 1), null];
   const eqWep = save.equipped.weapon;
   const wTypeId = eqWep ? eqWep.weaponTypeId : 'sword_shield';
   const ids = getWeaponLoadoutIds(save, wTypeId);
-  return ids.map((sid) => scaleWeaponSkill(SKILLS[sid], (save.skillLevels && save.skillLevels[sid]) || 1));
+  return ids.map((sid) => (sid && SKILLS[sid] ? scaleWeaponSkill(SKILLS[sid], (save.skillLevels && save.skillLevels[sid]) || 1) : null));
 }
 
 function getActiveSetSummary() {
@@ -2471,17 +2471,26 @@ function syncCombatActionButtonIcons(stats) {
     || `./assets/weapons/icons/${stats.wepType.id}_t0.png`;
   setActionBtnImg('atk-icon', wepSrc, stats.wepType.atkIcon, true);
   setActionBtnImg('sk1-icon', stats.sk1?.id ? `./assets/skills/${stats.sk1.id}.png` : null, stats.sk1?.icon || '⚡', false);
-  setActionBtnImg('sk2-icon', stats.sk2?.id ? `./assets/skills/${stats.sk2.id}.png` : null, stats.sk2?.icon || '🌀', false);
+  const sk2Btn = document.getElementById('btn-skill2');
+  const sk2Lbl = document.getElementById('sk2-label');
+  const sk2Mp = document.getElementById('sk2-mp');
+  if (stats.sk2?.id) {
+    setActionBtnImg('sk2-icon', `./assets/skills/${stats.sk2.id}.png`, stats.sk2.icon || '🌀', false);
+    if (sk2Btn) sk2Btn.classList.remove('empty-skill-slot');
+    if (sk2Lbl) sk2Lbl.textContent = stats.sk2.name.slice(0, 4);
+    if (sk2Mp) sk2Mp.textContent = getSkillMpCost(stats.sk2);
+  } else {
+    setActionBtnImg('sk2-icon', null, '🔒', false);
+    if (sk2Btn) sk2Btn.classList.add('empty-skill-slot');
+    if (sk2Lbl) sk2Lbl.textContent = '미장착';
+    if (sk2Mp) sk2Mp.textContent = '-';
+  }
   setActionBtnImg('dodge-icon', './assets/skills/dodge.png', '💨', false);
 
   const sk1Lbl = document.getElementById('sk1-label');
   if (sk1Lbl && stats.sk1) sk1Lbl.textContent = stats.sk1.name.slice(0, 4);
   const sk1Mp = document.getElementById('sk1-mp');
   if (sk1Mp && stats.sk1) sk1Mp.textContent = getSkillMpCost(stats.sk1);
-  const sk2Lbl = document.getElementById('sk2-label');
-  if (sk2Lbl && stats.sk2) sk2Lbl.textContent = stats.sk2.name.slice(0, 4);
-  const sk2Mp = document.getElementById('sk2-mp');
-  if (sk2Mp && stats.sk2) sk2Mp.textContent = getSkillMpCost(stats.sk2);
 }
 
 function setupCommonCombatHud(stats, floorData, portraitKey = null) {
@@ -3837,7 +3846,9 @@ function performAttack(skillObj = null) {
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const stats = getPlayerStats();
   const wt = stats.wepType;
-  const range = skillObj?.range || wt.range;
+  const range = skillObj?.id === 'sonic_leap'
+    ? 4.4
+    : (skillObj?.id === 'vorpal_strike' ? 4.6 : (skillObj?.range || wt.range));
   const staggerGain = skillObj ? skillObj.stagger : 10;
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
@@ -3861,7 +3872,7 @@ function performAttack(skillObj = null) {
   const isSk2 = Boolean(skillObj && stats.sk2 && skillObj.id === stats.sk2.id);
   if (pCtrl) {
     pCtrl.setLocomotion('idle', 1.0);
-    if (skillObj) pCtrl.triggerSkill(isSk2 ? 2 : 1);
+    if (skillObj) pCtrl.triggerSkill(isSk2 ? 2 : 1, skillObj.id);
     else pCtrl.triggerAttack(null, stats.effectiveAtkCd);
   }
   if (state.combatType === 'duel') {
@@ -3882,13 +3893,109 @@ function performAttack(skillObj = null) {
     return;
   }
 
-  // Forward blink for shadow ambush skills along manual aim direction
-  if (skillObj?.blinkToBoss) {
+  // === v21.25 SAO ONE-HANDED SWORD SKILL IMPACT VFX & SMOOTH LUNGE MOTION ===
+  const px0 = state.player.x;
+  const pz0 = state.player.z;
+  const rightX = Math.cos(state.player.rotY);
+  const rightZ = -Math.sin(state.player.rotY);
+
+  if (skillObj?.id === 'sonic_leap') {
+    const lungeDist = 3.25;
+    state.player.dashTimer = 0.20;
+    state.player.dashDuration = 0.20;
+    state.player.dashDist = lungeDist;
+    state.player.dashDirX = aimX;
+    state.player.dashDirZ = aimZ;
+    state.player.dashSparkDone = false;
+    state.player.invulnTimer = 0.36;
+    state.player.swingTimer = 0.44;
+    state.shakeTimer = 0.13;
+
+    const endX = px0 + aimX * (lungeDist + 1.15);
+    const endZ = pz0 + aimZ * (lungeDist + 1.15);
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 - aimX * 0.55 + rightX * 0.28,
+      startZ: pz0 - aimZ * 0.55 + rightZ * 0.28,
+      endX: endX + rightX * 0.14,
+      endZ: endZ + rightZ * 0.14,
+      y: 1.06,
+      glowColor: 0x38bdf8,
+      coreColor: 0xffffff,
+      width: 0.62,
+      ringCount: 7,
+      ringRadius: 0.92,
+      duration: 0.46
+    });
+    combatVfx.spawnSlashArc({
+      x: px0 + aimX * (lungeDist * 0.72),
+      z: pz0 + aimZ * (lungeDist * 0.72),
+      rotY: state.player.rotY,
+      color: 0x7dd3fc,
+      radius: 2.35,
+      tilt: 0.18,
+      duration: 0.28
+    });
+    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x38bdf8, maxRadius: 2.1, duration: 0.26 });
+    combatVfx.spawnHitSparks({ x: px0 + aimX * 1.4, y: 1.05, z: pz0 + aimZ * 1.4, color: 0x7dd3fc, count: 8 });
+  } else if (skillObj?.id === 'horizontal_square') {
+    const cx = px0 + aimX * 1.95;
+    const cz = pz0 + aimZ * 1.95;
+    const r = 1.45;
+    const topX = cx + aimX * r, topZ = cz + aimZ * r;
+    const botX = cx - aimX * r, botZ = cz - aimZ * r;
+    const lftX = cx - rightX * r, lftZ = cz - rightZ * r;
+    const rgtX = cx + rightX * r, rgtZ = cz + rightZ * r;
+    [
+      [botX, botZ, rgtX, rgtZ],
+      [rgtX, rgtZ, topX, topZ],
+      [topX, topZ, lftX, lftZ],
+      [lftX, lftZ, botX, botZ]
+    ].forEach(([ax, az, bx, bz]) => {
+      combatVfx.spawnSaoSwordTrail({
+        startX: ax, startZ: az, endX: bx, endZ: bz,
+        y: 1.08, glowColor: 0x38bdf8, coreColor: 0xe0f2fe,
+        width: 0.46, ringCount: 2, ringRadius: 0.55, duration: 0.44
+      });
+    });
+    combatVfx.spawnSlashArc({ x: cx, z: cz, rotY: state.player.rotY, color: 0x67e8f9, radius: 2.4, tilt: 0.24, duration: 0.30, doubleCross: true });
+    combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0x38bdf8, maxRadius: 2.8, duration: 0.34 });
+    state.shakeTimer = 0.14;
+  } else if (skillObj?.id === 'vorpal_strike') {
+    const reach = 4.65;
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 + rightX * 0.22,
+      startZ: pz0 + rightZ * 0.22,
+      endX: px0 + aimX * reach,
+      endZ: pz0 + aimZ * reach,
+      y: 1.08, glowColor: 0xf43f5e, coreColor: 0xffffff,
+      width: 0.72, ringCount: 7, ringRadius: 1.05, duration: 0.50
+    });
+    combatVfx.spawnSkillWave({ x: px0 + aimX * 2.1, z: pz0 + aimZ * 2.1, color: 0xf43f5e, maxRadius: 3.1, duration: 0.34 });
+    combatVfx.spawnHitSparks({ x: px0 + aimX * 2.4, y: 1.1, z: pz0 + aimZ * 2.4, color: 0xfda4af, count: 10 });
+    state.shakeTimer = 0.18;
+  } else if (skillObj?.id === 'nova_ascension') {
+    const cx = px0 + aimX * 2.05;
+    const cz = pz0 + aimZ * 2.05;
+    const span = 2.05;
+    [
+      [cx - aimX * span - rightX * span * 0.65, cz - aimZ * span - rightZ * span * 0.65, cx + aimX * span + rightX * span * 0.65, cz + aimZ * span + rightZ * span * 0.65, 0xfbbf24],
+      [cx - aimX * span + rightX * span * 0.65, cz - aimZ * span + rightZ * span * 0.65, cx + aimX * span - rightX * span * 0.65, cz + aimZ * span - rightZ * span * 0.65, 0x38bdf8],
+      [cx - rightX * span, cz - rightZ * span, cx + rightX * span, cz + rightZ * span, 0xfde047]
+    ].forEach(([ax, az, bx, bz, col]) => {
+      combatVfx.spawnSaoSwordTrail({
+        startX: ax, startZ: az, endX: bx, endZ: bz,
+        y: 1.16, glowColor: col, coreColor: 0xffffff,
+        width: 0.54, ringCount: 3, ringRadius: 0.72, duration: 0.48
+      });
+    });
+    combatVfx.spawnSlashArc({ x: cx, z: cz, rotY: state.player.rotY, color: 0xfde047, radius: 2.7, tilt: 0.34, duration: 0.32, doubleCross: true });
+    combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xfbbf24, maxRadius: 3.6, duration: 0.40 });
+    state.shakeTimer = 0.20;
+  } else if (skillObj?.blinkToBoss) {
     state.player.x += aimX * 2.3;
     state.player.z += aimZ * 2.3;
     clampArenaPos(state.player);
     state.player.invulnTimer = 0.4;
-    showToast(`👤 ${skillObj.name}! 전방 급습!`);
   }
 
   const isCrit = Math.random() < stats.crit;
@@ -5392,6 +5499,7 @@ function triggerSkill1() {
   if (state.player.sk1Cd > 0 || state.player.downed) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const s = getPlayerStats();
+  if (!s.sk1) return;
   if (MP_SYSTEM_ENABLED) {
     const mpCost = getSkillMpCost(s.sk1);
     if (state.player.mp < mpCost) {
@@ -5408,6 +5516,7 @@ function triggerSkill2() {
   if (state.player.sk2Cd > 0 || state.player.downed) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const s = getPlayerStats();
+  if (!s.sk2) return;
   if (MP_SYSTEM_ENABLED) {
     const mpCost = getSkillMpCost(s.sk2);
     if (state.player.mp < mpCost) {
@@ -5703,10 +5812,10 @@ function updateHud() {
   if (state.mode === 'combat') {
     syncCombatActionButtonIcons(stats);
     if (MP_SYSTEM_ENABLED) {
-      const sk1Cost = getSkillMpCost(stats.sk1);
-      const sk2Cost = getSkillMpCost(stats.sk2);
-      document.getElementById('btn-skill1').classList.toggle('no-mp', state.player.mp < sk1Cost);
-      document.getElementById('btn-skill2').classList.toggle('no-mp', state.player.mp < sk2Cost);
+      const sk1Cost = stats.sk1 ? getSkillMpCost(stats.sk1) : 9999;
+      const sk2Cost = stats.sk2 ? getSkillMpCost(stats.sk2) : 9999;
+      document.getElementById('btn-skill1').classList.toggle('no-mp', !stats.sk1 || state.player.mp < sk1Cost);
+      document.getElementById('btn-skill2').classList.toggle('no-mp', !stats.sk2 || state.player.mp < sk2Cost);
     } else {
       document.getElementById('btn-skill1')?.classList.remove('no-mp');
       document.getElementById('btn-skill2')?.classList.remove('no-mp');
@@ -6001,8 +6110,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2125Note = {
+    version: 'v2.1.25 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[스킬 능력치 해금제 & 2번 슬롯 미장착 시작] 모든 무기의 1번 스킬만 기본 해금되고, 2~4번 스킬은 해당 무기에 맞는 투자 특성 능력치(예: 힘 12 · 민첩 20 등) 달성 시 자동 해금되도록 변경 — 무기 최초 장착 시 2번 슬롯은 비어 있으며, 특성 초기화·감소로 조건 미달 시 스킬이 다시 잠기고 장착 슬롯에서 자동 해제',
+      '[한손검 소드 스킬 SAO 원작 임팩트 & 모션 적용] 한손검 스킬 시전 시 검신 발광 오라 점화와 함께, 소닉 리프 고속 슬라이드 돌진 + 푸른 광선 궤적·나선 바람 고리(원작 연출), 호리존탈 스퀘어 4각 마름모 광선, 보팔 스트라이크 심홍 관통 빔, 노바 어센션 성광 교차 참격 추가'
+    ]
+  };
   const v2124Note = {
-    version: 'v2.1.24 (현재 버전)',
+    version: 'v2.1.24',
     date: '2026-12-04',
     items: [
       '[전 스킬 32종 + 회피 SAO 풍 일러스트 아이콘 전면 교체] 8종 무기 전체 32개 소드 스킬과 회피(대쉬)에 전용 일러스트 아이콘(assets/skills/*.png)을 적용하고, 스킬창 무기 탭·장착 슬롯·프리셋 및 전투 하단 공격/스킬1/스킬2/회피 버튼까지 모두 고화질 이미지로 리뉴얼',
@@ -6635,7 +6752,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

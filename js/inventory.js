@@ -34,6 +34,7 @@ import {
   applyPresetToSave,
   toggleItemLock
 } from './presets.js';
+import { pruneLockedWeaponLoadouts } from './weaponSystem.js';
 
 let ctx = null;
 
@@ -946,7 +947,9 @@ function bindInventoryEvents(save, charLv) {
       const k = btn.dataset.stat;
       if ((save.allocStats[k] || 0) <= 0) return;
       save.allocStats[k]--; save.statPoints++;
+      const removed = pruneLockedWeaponLoadouts(save);
       ctx.persistSave(); ctx.syncPlayerMaxHp(); ctx.updateHud(); renderInventory();
+      if (removed > 0) ctx.showToast('🔒 능력치 미달로 장착 중이던 스킬이 해제되었습니다.');
     });
   });
 
@@ -956,8 +959,11 @@ function bindInventoryEvents(save, charLv) {
       let refunded = 0;
       Object.keys(save.allocStats).forEach((k) => { refunded += save.allocStats[k] || 0; save.allocStats[k] = 0; });
       save.statPoints += refunded;
+      const removed = pruneLockedWeaponLoadouts(save);
       ctx.persistSave(); ctx.syncPlayerMaxHp(); ctx.updateHud(); renderInventory();
-      ctx.showToast(`🔄 특성 포인트 ${refunded} pt 초기화 완료!`);
+      ctx.showToast(removed > 0
+        ? `🔄 특성 ${refunded}pt 초기화 완료! (조건 미달 스킬 ${removed}개 자동 해제)`
+        : `🔄 특성 포인트 ${refunded} pt 초기화 완료!`);
     });
   }
 
