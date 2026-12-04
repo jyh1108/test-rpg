@@ -5356,8 +5356,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2114Note = {
+    version: 'v2.1.14 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[마을 주민 3D 리얼 모델 5인 리뉴얼] 기존 도형 마을 주민을 초경량 최적화한 3종 3D 모델(철갑 검방 기사 2인 · 도적 모험가 2인 · 클라인풍 무사 1인) 총 5명으로 교체하고, 광장 순환 산책 및 자연스러운 걷기(Walk)·휴식(Idle) 모션 적용',
+      '[초경량 파일·렌더링 최적화] 3종 모델의 10~11개 파츠·스킨을 단일 스킨 메시(1 드로우콜)로 통합하고 불필요 모션(Run·Ride) 제거 및 키프레임·정점 경량화로 총 용량을 80.9% 절감(4.85MB → 925KB) + 마을 진입 시 지연 로딩 · 발밑 경량 그림자 · 20Hz 분산 모션 업데이트 적용'
+    ]
+  };
   const v21131Note = {
-    version: 'v2.1.13.1 (현재 버전)',
+    version: 'v2.1.13.1',
     date: '2026-12-04',
     items: [
       '[층 공략 선택 버튼 정리] 1-1 던전·1층 보스·2-1 던전 등 클릭 버튼 안의 미니 썸네일을 제거해 모든 층 버튼 디자인을 깔끔하게 통일 (층 대표 초상화 · 보스 컷인 · 전투 상단 HUD 3D 초상화는 그대로 유지)'
@@ -5886,7 +5894,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

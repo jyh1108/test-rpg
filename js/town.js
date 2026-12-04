@@ -1,4 +1,42 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const VILLAGER_GLB_PATHS = {
+  knight: './assets/models/villager_knight.glb',
+  rogue:  './assets/models/villager_rogue.glb',
+  klein:  './assets/models/villager_klein.glb'
+};
+
+const villagerLoader = new GLTFLoader();
+const villagerAssetCache = {};
+let villagerLoadStarted = false;
+let sharedVillagerBlobGeo = null;
+let sharedVillagerBlobMat = null;
+
+function getVillagerBlobParts() {
+  if (!sharedVillagerBlobGeo) {
+    sharedVillagerBlobGeo = new THREE.PlaneGeometry(1.15, 1.15);
+  }
+  if (!sharedVillagerBlobMat) {
+    const c = document.createElement('canvas');
+    c.width = 48;
+    c.height = 48;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(24, 24, 3, 24, 24, 22);
+    grad.addColorStop(0, 'rgba(2, 6, 23, 0.46)');
+    grad.addColorStop(0.6, 'rgba(2, 6, 23, 0.20)');
+    grad.addColorStop(1, 'rgba(2, 6, 23, 0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 48, 48);
+    sharedVillagerBlobMat = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(c),
+      transparent: true,
+      depthWrite: false
+    });
+  }
+  return { geo: sharedVillagerBlobGeo, mat: sharedVillagerBlobMat };
+}
 
 function enableShadow(obj, cast = true, receive = true) {
   obj.traverse((child) => {
@@ -2234,17 +2272,159 @@ export function createTownWorld(scene) {
   ].forEach(([bx, bz, c1, c2]) => group.add(createSaoBanner(bx, bz, c1, c2)));
 
   // =========================================================================
-  // 9. LIVING SAO PLAYERS STROLLING AROUND TELEPORT SQUARE & FLOATING LIGHT MOTES
+  // 9. ULTRA-LIGHTWEIGHT 3D TOWN RESIDENTS (5 GLB WALKERS) & FLOATING LIGHT MOTES
   // =========================================================================
-  [
-    { angle: 0.4, radius: 4.9, speed: 0.22, tunic: 0x0f172a, hair: 0x111827, cape: 0x1e293b }, // Black Swordsman vibe
-    { angle: 2.5, radius: 5.4, speed: -0.19, tunic: 0xf8fafc, hair: 0xd97706, cape: 0xdc2626 }, // KoB Red-White vibe
-    { angle: 4.4, radius: 4.5, speed: 0.21, tunic: 0x1d4ed8, hair: 0x7c2d12, cape: 0x1e3a8a }   // Blue Knight vibe
-  ].forEach((cfg) => {
-    const npc = createNpcMesh({ tunicColor: cfg.tunic, hairColor: cfg.hair, capeColor: cfg.cape });
-    group.add(npc);
-    walkers.push({ mesh: npc, ...cfg });
-  });
+  const VILLAGER_CONFIGS = [
+    // 1) Iron Sword-Shield Knight strolling clockwise around Central Fountain
+    {
+      modelKey: 'knight', scale: 0.98, mode: 'orbit',
+      cx: 0, cz: 0.8, radius: 4.55, angle: 0.45, angSpeed: 0.24, walkRate: 1.0,
+      pauseEvery: 11.5, pauseDur: 3.4, animAccum: 0.00
+    },
+    // 2) Elf Rogue strolling counter-clockwise around Central Fountain
+    {
+      modelKey: 'rogue', scale: 0.96, mode: 'orbit',
+      cx: 0, cz: 0.8, radius: 5.25, angle: 3.55, angSpeed: -0.22, walkRate: 1.05,
+      pauseEvery: 13.0, pauseDur: 3.0, animAccum: 0.01
+    },
+    // 3) Klein-style Warrior patrolling North Boulevard toward Aincrad Gate
+    {
+      modelKey: 'klein', scale: 0.96, mode: 'path',
+      waypoints: [[-1.55, -4.4], [-1.55, -9.6], [1.55, -9.6], [1.55, -4.4]],
+      wpIdx: 0, moveSpeed: 1.25, walkRate: 1.0,
+      pauseEvery: 9.5, pauseDur: 3.8, animAccum: 0.02
+    },
+    // 4) Iron Sword-Shield Knight patrolling West Side (Forge <-> Duel Arena)
+    {
+      modelKey: 'knight', scale: 0.96, mode: 'path',
+      waypoints: [[-5.6, -2.6], [-5.2, 2.2], [-6.5, 5.2], [-4.2, 7.6], [-5.4, 2.6]],
+      wpIdx: 1, moveSpeed: 1.15, walkRate: 0.95,
+      pauseEvery: 12.0, pauseDur: 3.5, animAccum: 0.03
+    },
+    // 5) Elf Rogue patrolling East Side (Shop <-> Market & Skill Dojo)
+    {
+      modelKey: 'rogue', scale: 0.95, mode: 'path',
+      waypoints: [[5.6, -2.6], [5.2, 2.2], [6.5, 5.2], [4.2, 7.6], [5.4, 2.6]],
+      wpIdx: 2, moveSpeed: 1.22, walkRate: 1.02,
+      pauseEvery: 10.5, pauseDur: 3.2, animAccum: 0.04
+    }
+  ];
+
+  function createVillagerInstance(cfg, asset) {
+    const holder = new THREE.Group();
+    const cloned = SkeletonUtils.clone(asset.scene);
+    cloned.scale.setScalar(cfg.scale || 0.97);
+    cloned.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+        obj.frustumCulled = true;
+      }
+    });
+    holder.add(cloned);
+
+    const { geo, mat } = getVillagerBlobParts();
+    const shadow = new THREE.Mesh(geo, mat);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.035;
+    holder.add(shadow);
+
+    const mixer = new THREE.AnimationMixer(cloned);
+    const clips = asset.animations || [];
+    const idleClip = clips.find((c) => /idle/i.test(c.name)) || clips[0] || null;
+    const walkClip = clips.find((c) => /walk/i.test(c.name)) || idleClip;
+
+    const actions = {
+      idle: idleClip ? mixer.clipAction(idleClip) : null,
+      walk: walkClip ? mixer.clipAction(walkClip) : null
+    };
+    if (actions.idle) {
+      actions.idle.setLoop(THREE.LoopRepeat, Infinity);
+      actions.idle.time = Math.random() * 2.0;
+    }
+    if (actions.walk) {
+      actions.walk.setLoop(THREE.LoopRepeat, Infinity);
+      actions.walk.timeScale = cfg.walkRate || 1.0;
+      actions.walk.time = Math.random() * 1.2;
+      actions.walk.play();
+    } else if (actions.idle) {
+      actions.idle.play();
+    }
+    mixer.update(0.01);
+
+    let sx = 0, sz = 0, sRot = 0;
+    if (cfg.mode === 'orbit') {
+      sx = cfg.cx + Math.cos(cfg.angle) * cfg.radius;
+      sz = cfg.cz + Math.sin(cfg.angle) * cfg.radius;
+      const dir = cfg.angSpeed >= 0 ? 1 : -1;
+      sRot = Math.atan2(-Math.sin(cfg.angle) * dir, Math.cos(cfg.angle) * dir);
+    } else {
+      const p0 = cfg.waypoints[cfg.wpIdx % cfg.waypoints.length];
+      const p1 = cfg.waypoints[(cfg.wpIdx + 1) % cfg.waypoints.length];
+      sx = p0[0];
+      sz = p0[1];
+      sRot = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]);
+    }
+    holder.position.set(sx, 0, sz);
+    holder.rotation.y = sRot;
+    group.add(holder);
+
+    return {
+      ...cfg,
+      x: sx,
+      z: sz,
+      rotY: sRot,
+      mesh: holder,
+      mixer,
+      actions,
+      activeState: 'walk',
+      walkTimer: (cfg.pauseEvery || 11) * (0.45 + Math.random() * 0.55),
+      pauseTimer: 0,
+      animAccum: cfg.animAccum || 0
+    };
+  }
+
+  function spawnVillagersForKey(key) {
+    const asset = villagerAssetCache[key];
+    if (!asset) return;
+    VILLAGER_CONFIGS.forEach((cfg, idx) => {
+      if (cfg.modelKey !== key) return;
+      if (walkers.some((w) => w._slotIdx === idx)) return;
+      const inst = createVillagerInstance(cfg, asset);
+      inst._slotIdx = idx;
+      walkers.push(inst);
+    });
+  }
+
+  function ensureVillagersLoaded() {
+    if (villagerLoadStarted) {
+      Object.keys(villagerAssetCache).forEach(spawnVillagersForKey);
+      return;
+    }
+    villagerLoadStarted = true;
+    Object.entries(VILLAGER_GLB_PATHS).forEach(([key, url]) => {
+      villagerLoader.load(
+        url,
+        (gltf) => {
+          gltf.scene.traverse((obj) => {
+            if (obj.isMesh && obj.material && !Array.isArray(obj.material)) {
+              obj.material.roughness = 0.84;
+              obj.material.metalness = 0.08;
+            }
+          });
+          villagerAssetCache[key] = {
+            scene: gltf.scene,
+            animations: gltf.animations || []
+          };
+          spawnVillagersForKey(key);
+        },
+        undefined,
+        (err) => {
+          console.warn(`[Town Villager GLB] Failed to load ${key}:`, err);
+        }
+      );
+    });
+  }
 
   const motes = [];
   const moteGeo = new THREE.OctahedronGeometry(0.08, 0);
@@ -2350,17 +2530,81 @@ export function createTownWorld(scene) {
       npc.position.y = baseY + Math.sin(elapsed * 2.2 + idx * 1.1) * 0.03;
     });
 
-    // Strolling SAO adventurers around the central Teleport Square
-    walkers.forEach((w) => {
-      w.angle += w.speed * dt;
-      const nx = Math.cos(w.angle) * w.radius;
-      const nz = 0.8 + Math.sin(w.angle) * w.radius;
-      const dir = w.speed >= 0 ? 1 : -1;
-      const tx = -Math.sin(w.angle) * dir;
-      const tz = Math.cos(w.angle) * dir;
-      w.mesh.position.set(nx, Math.abs(Math.sin(elapsed * 5.2 + w.angle)) * 0.08, nz);
-      w.mesh.rotation.y = Math.atan2(tx, tz);
-    });
+    // Ultra-lightweight 3D Town Residents (5 GLB villagers with staggered 20Hz skeleton update)
+    const setVillagerClip = (w, nextState) => {
+      if (w.activeState === nextState) return;
+      const prevAct = w.actions[w.activeState];
+      const nextAct = w.actions[nextState];
+      w.activeState = nextState;
+      if (nextAct && nextAct !== prevAct) {
+        nextAct.reset();
+        nextAct.enabled = true;
+        if (nextState === 'walk') nextAct.timeScale = w.walkRate || 1.0;
+        if (prevAct) nextAct.crossFadeFrom(prevAct, 0.25, false);
+        nextAct.play();
+      }
+    };
+
+    for (let wi = 0; wi < walkers.length; wi++) {
+      const w = walkers[wi];
+      if (w.pauseTimer > 0) {
+        w.pauseTimer -= dt;
+        setVillagerClip(w, 'idle');
+        if (w.pauseTimer <= 0) {
+          w.walkTimer = (w.pauseEvery || 11) * (0.8 + Math.random() * 0.45);
+          setVillagerClip(w, 'walk');
+        }
+      } else {
+        w.walkTimer -= dt;
+        setVillagerClip(w, 'walk');
+        let targetRot = w.rotY;
+
+        if (w.mode === 'orbit') {
+          w.angle += w.angSpeed * dt;
+          w.x = w.cx + Math.cos(w.angle) * w.radius;
+          w.z = w.cz + Math.sin(w.angle) * w.radius;
+          const dir = w.angSpeed >= 0 ? 1 : -1;
+          targetRot = Math.atan2(-Math.sin(w.angle) * dir, Math.cos(w.angle) * dir);
+        } else {
+          const nextIdx = (w.wpIdx + 1) % w.waypoints.length;
+          const tgt = w.waypoints[nextIdx];
+          const dx = tgt[0] - w.x;
+          const dz = tgt[1] - w.z;
+          const dist = Math.hypot(dx, dz);
+          const step = (w.moveSpeed || 1.2) * dt;
+          if (dist <= step + 0.08) {
+            w.x = tgt[0];
+            w.z = tgt[1];
+            w.wpIdx = nextIdx;
+          } else {
+            w.x += (dx / dist) * step;
+            w.z += (dz / dist) * step;
+            targetRot = Math.atan2(dx, dz);
+          }
+        }
+
+        // Smooth shortest-arc turn
+        let dRot = targetRot - w.rotY;
+        while (dRot > Math.PI) dRot -= Math.PI * 2;
+        while (dRot < -Math.PI) dRot += Math.PI * 2;
+        w.rotY += dRot * Math.min(1, dt * 6.5);
+
+        w.mesh.position.set(w.x, 0, w.z);
+        w.mesh.rotation.y = w.rotY;
+
+        if (w.walkTimer <= 0) {
+          w.pauseTimer = (w.pauseDur || 3.2) * (0.8 + Math.random() * 0.4);
+          setVillagerClip(w, 'idle');
+        }
+      }
+
+      // Staggered 20Hz skeleton mixer step (keeps mobile CPU/thermals ultra-cool!)
+      w.animAccum += dt;
+      if (w.animAccum >= 0.05) {
+        w.mixer.update(w.animAccum);
+        w.animAccum = 0;
+      }
+    }
 
     // Drifting sky & lower-deck clouds
     clouds.forEach((cl) => {
@@ -2423,7 +2667,9 @@ export function createTownWorld(scene) {
     group,
     stations,
     setVisible(v) {
-      group.visible = Boolean(v);
+      const show = Boolean(v);
+      group.visible = show;
+      if (show) ensureVillagersLoaded();
     },
     setDetailMode,
     getNearestStation,
