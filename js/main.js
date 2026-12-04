@@ -3132,10 +3132,10 @@ function spawnPoisonTotems() {
   setMechanicBanner('🟣 외곽 맹독 토템 2개 활성화! 토템 파괴 전까지 보스 방어막 적용!');
 }
 
-function setMechanicBanner(text) {
+function setMechanicBanner(_text) {
+  // v21.19: Yellow/orange mechanic alert banner disabled for clean combat visibility
   const el = document.getElementById('boss-mechanic-banner');
-  if (!text) el.classList.add('hidden');
-  else { el.textContent = text; el.classList.remove('hidden'); }
+  if (el) el.classList.add('hidden');
 }
 
 function isPointInCone(px, pz, bx, bz, radius, angle, halfArc = Math.PI / 4 + 0.08) {
@@ -3438,10 +3438,7 @@ function buildClearLootIconsHtml({ gearList = [], materials = [], consumables = 
       ? `<img class="result-loot-img" src="${imgPath}" alt="" />`
       : `<span class="result-loot-emoji">${slotMeta.icon}</span>`;
     let elemBadge = '';
-    if (item.slot === 'weapon' && item.element && item.element !== 'none') {
-      const ed = getElementDef(item.element);
-      if (ed?.icon) elemBadge = `<span class="result-loot-elem">${ed.icon}</span>`;
-    }
+    // v21.19: No element badge on loot tiles
     const tip = `[${rar.name} Lv.${item.itemLevel || 1}] ${item.name}`;
     tiles.push(
       `<button type="button" class="result-loot-slot rarity-${item.rarityId || 'common'}" data-loottip="${tip.replaceAll('"', '&quot;')}">${elemBadge}${inner}<span class="result-loot-badge">Lv.${item.itemLevel || 1}</span></button>`
@@ -5399,10 +5396,7 @@ function updateHud() {
 
   const elemBadge = document.getElementById('hud-elem-badge');
   if (elemBadge) {
-    const we = getElementDef(stats.weaponElement);
-    const isResonance = stats.weaponElement !== 'none' && stats.weaponElement === stats.petElement;
-    elemBadge.textContent = `${we.icon} ${we.shortName}${isResonance ? '·공명' : ''}`;
-    elemBadge.className = `elem-badge elem-${we.id}`;
+    elemBadge.classList.add('hidden');
   }
 
   const cpEl = document.getElementById('hud-cp');
@@ -5539,27 +5533,11 @@ function updateHud() {
     }
   }
 
-  const updateEnemyElemHud = (targetElemId) => {
+  const updateEnemyElemHud = (_targetElemId) => {
     const bElemEl = document.getElementById('boss-hud-elem');
     const bAffEl = document.getElementById('boss-hud-affinity');
-    const te = getElementDef(targetElemId);
-    if (bElemEl) {
-      bElemEl.textContent = `${te.icon} ${te.shortName}`;
-      bElemEl.className = `elem-badge elem-${te.id}`;
-    }
-    if (bAffEl) {
-      const res = calcElementalCombatResult(stats.weaponElement, stats.petElement, te.id, stats.elementPowers);
-      const pctDiff = Math.round((res.mult - 1) * 100);
-      if (pctDiff > 0) {
-        bAffEl.textContent = `${res.relation === 'advantage' ? '▲약점' : res.relation === 'assist' ? '🐾지원' : '✨공명'} +${pctDiff}%`;
-        bAffEl.className = `boss-aff-pill ${res.relation === 'neutral' ? 'res' : 'adv'}`;
-      } else if (pctDiff < 0) {
-        bAffEl.textContent = `▼저항 ${pctDiff}%`;
-        bAffEl.className = 'boss-aff-pill dis';
-      } else {
-        bAffEl.className = 'boss-aff-pill hidden';
-      }
-    }
+    if (bElemEl) bElemEl.classList.add('hidden');
+    if (bAffEl) bAffEl.classList.add('hidden');
   };
 
   const bossHudEl = document.getElementById('boss-hud');
@@ -5585,14 +5563,15 @@ function updateHud() {
       const mbKey = getDungeonMobPortraitKey(dg.floor, true);
       setPortraitImg(bossIconEl, mbKey, floorDefForIcon.portrait);
       const pct = Math.max(0, (midBoss.hp / midBoss.maxHp) * 100);
-      document.getElementById('boss-hud-floor').textContent = `Rank ${dg.floor}`;
+      document.getElementById('boss-hud-floor').textContent = `${dg.floor}F MID`;
       document.getElementById('boss-hud-name').textContent = midBoss.name;
-      updateEnemyElemHud(midBoss.element || 'none');
+      updateEnemyElemHud('none');
       if (bossFillEl) {
-        bossFillEl.style.background = 'linear-gradient(90deg, #a21caf, #ec4899 55%, #fb7185)';
+        bossFillEl.style.background = 'linear-gradient(90deg, #a21caf, #ec4899 55%, #f472b6)';
         bossFillEl.style.width = `${pct}%`;
       }
-      document.getElementById('boss-hp-text').textContent = midBoss.hp.toLocaleString();
+      const hpTxtMid = document.getElementById('boss-hp-text');
+      if (hpTxtMid) { hpTxtMid.textContent = ''; hpTxtMid.classList.add('hidden'); }
       document.getElementById('boss-stagger-fill').style.width = `${midBoss.stagger}%`;
       document.getElementById('boss-stagger-text').textContent = `STAGGER ${Math.round(midBoss.stagger)}%`;
     } else {
@@ -5611,7 +5590,8 @@ function updateHud() {
         bossFillEl.style.background = 'linear-gradient(90deg, #e11d48, #fb7185)';
         bossFillEl.style.width = `${(totHp / maxHp) * 100}%`;
       }
-      document.getElementById('boss-hp-text').textContent = `남은 적 ${state.mobs.length}마리`;
+      const hpTxtWave = document.getElementById('boss-hp-text');
+      if (hpTxtWave) { hpTxtWave.textContent = `남은 적 ${state.mobs.length}마리`; hpTxtWave.classList.remove('hidden'); }
       document.getElementById('boss-stagger-fill').style.width = `${(state.dungeonWave / dg.waves.length) * 100}%`;
       document.getElementById('boss-stagger-text').textContent = `WAVE ${state.dungeonWave} / ${dg.waves.length}`;
     }
@@ -5657,8 +5637,11 @@ function updateHud() {
       bossFillEl.style.background = saoBarGrads[currentBar] || saoBarGrads[1];
       bossFillEl.style.width = `${inBarPct}%`;
     }
+    document.getElementById('boss-hud-floor').textContent = `${state.boss.data.floor}F BOSS`;
+    document.getElementById('boss-hud-name').textContent = state.boss.data.name;
     if (bossBarsBadge) {
       bossBarsBadge.textContent = `×${currentBar}`;
+      bossBarsBadge.classList.toggle('danger', currentBar <= 2);
       bossBarsBadge.classList.remove('hidden');
     }
     if (bossPipsEl) {
@@ -5668,7 +5651,8 @@ function updateHud() {
         pip.classList.toggle('on', idx < currentBar);
       });
     }
-    document.getElementById('boss-hp-text').textContent = bHp.toLocaleString();
+    const hpTxtBoss = document.getElementById('boss-hp-text');
+    if (hpTxtBoss) { hpTxtBoss.textContent = ''; hpTxtBoss.classList.add('hidden'); }
     document.getElementById('boss-stagger-fill').style.width = `${state.boss.stagger}%`;
     document.getElementById('boss-stagger-text').textContent = `STAGGER ${Math.round(state.boss.stagger)}%`;
   }
@@ -5821,8 +5805,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2119Note = {
+    version: 'v2.1.19 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[MMO 스타일 보스 체력바 UI 전면 개편] 보스 HUD의 투박한 박스와 체력 숫자·속성·공명·노란색 알림창을 모두 제거하고, 메탈릭 원형 엠블럼 + "2F BOSS 그림자 고블린 암살자" 풀네임 + 선명한 네온 발광 메탈 프레임 체력바 + 슬림 무력화 게이지로 고급스럽게 리뉴얼',
+      '[속성 · 공명 시스템 일괄 비활성화] 보스 HUD·장비·인벤토리·대장간·상점·펫·능력치 창·타워 목록·전투 텍스트의 모든 속성 표시와 공명 효과를 깔끔하게 제거'
+    ]
+  };
   const v2118Note = {
-    version: 'v2.1.18 (현재 버전)',
+    version: 'v2.1.18',
     date: '2026-12-04',
     items: [
       '[2층 고블린 암살자 화력·공속·체력 상향] 기본 공격력 대폭 상향(90 → 146) 및 돌진 찌르기(1.48배)·3연속 찌르기(0.68×2 + 0.84배) 대미지 강화, 3연 찌르기 시전·연타 속도 약 22% 가속, 2층 보스 체력 약 25% 상향(타 층 보스 체력도 소폭 +12% 보강)',
@@ -6402,7 +6394,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -6433,17 +6425,7 @@ function renderPatchModal() {
         <tbody>${rows}</tbody>
       </table>
     </div>
-    <div class="patch-card" style="margin-top:8px">
-      <div class="patch-card-head"><span class="patch-ver">⚔️ 속성 상성 대미지표 (무기 · 펫 · 보스)</span></div>
-      <div class="elem-chart-box">
-        • <strong>4원소 순환:</strong> 🔥화 &gt; 🍃풍 &gt; ⚡뇌 &gt; 💧수 &gt; 🔥화<br/>
-        &nbsp;&nbsp;↳ 유리(약점): <strong>130% (+30%)</strong> / 불리(저항): <strong>80% (-20%)</strong><br/>
-        • <strong>빛·암 대립:</strong> ✨빛 ↔ 🌑암 상호 약점 <strong>125% (+25%)</strong><br/>
-        • <strong>⚪ 무속성:</strong> 모든 대상 <strong>100%</strong> (유불리 없음)<br/>
-        • <strong>✨ 속성 공명:</strong> 무기 속성 = 펫 속성(원소 일치) 시 <strong>+10%</strong> 추가<br/>
-        • <strong>🐾 펫 지원:</strong> 펫이 적의 약점 속성이면 <strong>+10~15%</strong> 지원
-      </div>
-    </div>`;
+`;
 }
 
 // --- TOWER MODAL ---
@@ -6532,8 +6514,6 @@ function renderTowerModal() {
           <div class="floor-meta">
             <h4 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
               <span>${f.floor}층 · ${f.theme}</span>
-              ${renderElementBadge(getFloorBossElement(f.floor))}
-              <small style="font-size:10px;color:#94a3b8;font-weight:700">${getBossWeaknessHint(getFloorBossElement(f.floor))}</small>
             </h4>
             <p>보스: ${f.name} (Lv.${f.minLv}~${f.maxLv} · ${fMat ? `${fMat.icon}${fMat.shortName}` : '재료'})</p>
           </div>

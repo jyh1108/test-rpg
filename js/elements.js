@@ -15,9 +15,9 @@ export function getElementDef(elemId) {
   return ELEMENTS[elemId] || ELEMENTS.none;
 }
 
-export function renderElementBadge(elemId, compact = false) {
-  const e = getElementDef(elemId);
-  return `<span class="elem-badge elem-${e.id}">${e.icon} ${compact ? e.shortName : e.name}</span>`;
+export function renderElementBadge(_elemId, _compact = false) {
+  // v21.19: Element badges disabled across HUD, equipment, and pets
+  return '';
 }
 
 // --- 1. Floor Boss & Dungeon Elements (Mix of Non-Elemental & Elemental Bosses) ---
@@ -159,97 +159,37 @@ export function calcPlayerElementPowers(wepItem, petObj, petDupLv = 0) {
     powers[petElem] += petPower;
   }
 
-  let resonanceElem = null;
-  if (wepElem !== 'none' && wepElem === petElem && petObj) {
-    resonanceElem = wepElem;
-    powers[wepElem] += 15;
-  }
-
-  return { powers, resonanceElem };
+  // v21.19: Element power & resonance disabled
+  Object.keys(powers).forEach((k) => { powers[k] = 0; });
+  return { powers, resonanceElem: null };
 }
 
 // --- 4. Full Player Attack Elemental Calculation (Weapon + Pet Synergy + Element Power) ---
-export function calcElementalCombatResult(weaponElemId, petElemId, targetElemId, elementPowers = null) {
-  const wepId = ELEMENTS[weaponElemId] ? weaponElemId : 'none';
-  const petId = ELEMENTS[petElemId] ? petElemId : 'none';
-  const tgtId = ELEMENTS[targetElemId] ? targetElemId : 'none';
-
-  const base = getPairElementMult(wepId, tgtId);
-  let mult = base.mult;
-  let relation = base.relation;
-  let resonance = false;
-  let petAssist = false;
-
-  // 1. Elemental Resonance: Weapon & Pet share the same non-none element -> +10% bonus!
-  if (wepId !== 'none' && wepId === petId) {
-    resonance = true;
-    mult *= 1.10;
-  }
-
-  // 2. Pet Weakness Assist: If weapon isn't hitting weakness, but pet element is strong vs target
-  if (relation !== 'advantage' && petId !== 'none' && tgtId !== 'none') {
-    const petVs = getPairElementMult(petId, tgtId);
-    if (petVs.relation === 'advantage') {
-      petAssist = true;
-      mult *= (wepId === 'none' ? 1.15 : 1.10);
-      if (relation === 'neutral') relation = 'assist';
-    }
-  }
-
-  // 3. Per-Element Power Bonus (+0.5% damage per 1 point of active weapon element power)
-  let powerBonusPct = 0;
-  if (elementPowers && typeof elementPowers[wepId] === 'number' && elementPowers[wepId] > 0) {
-    powerBonusPct = elementPowers[wepId] * 0.005;
-    mult *= (1 + powerBonusPct);
-  }
-
-  mult = Number(mult.toFixed(3));
-  const atkColor = getElementDef(wepId !== 'none' ? wepId : petId).color;
-
+export function calcElementalCombatResult(_weaponElemId, _petElemId, _targetElemId, _elementPowers = null) {
+  // v21.19: Element & resonance modifiers neutralized (pure 100% combat damage)
+  const noneDef = getElementDef('none');
   return {
-    mult,
-    relation,      // 'advantage' | 'assist' | 'neutral' | 'disadvantage'
-    resonance,
-    petAssist,
-    powerBonusPct,
-    atkColor,
-    weaponElem: getElementDef(wepId),
-    petElem: getElementDef(petId),
-    targetElem: getElementDef(tgtId)
+    mult: 1.0,
+    relation: 'neutral',
+    resonance: false,
+    petAssist: false,
+    powerBonusPct: 0,
+    atkColor: '#ffffff',
+    weaponElem: noneDef,
+    petElem: noneDef,
+    targetElem: noneDef
   };
 }
 
 // --- 5. Incoming Damage Elemental Calculation (Enemy Attack -> Player Defense) ---
-export function calcIncomingElementMult(enemyElemId, playerWepElemId, playerPetElemId) {
-  const eId = ELEMENTS[enemyElemId] ? enemyElemId : 'none';
-  if (eId === 'none') return { mult: 1.0, relation: 'neutral' };
-
-  const defId = playerWepElemId && playerWepElemId !== 'none'
-    ? playerWepElemId
-    : (playerPetElemId && playerPetElemId !== 'none' ? playerPetElemId : 'none');
-
-  if (defId === 'none') return { mult: 1.0, relation: 'neutral' };
-
-  const vs = getPairElementMult(eId, defId);
-  if (vs.relation === 'advantage') return { mult: 1.12, relation: 'weak' };
-  if (vs.relation === 'disadvantage') return { mult: 0.88, relation: 'resist' };
+export function calcIncomingElementMult(_enemyElemId, _playerWepElemId, _playerPetElemId) {
   return { mult: 1.0, relation: 'neutral' };
 }
 
-export function getElementHintText(elemId) {
-  const e = getElementDef(elemId);
-  if (e.id === 'none') return '상성 유불리 없음 (모든 대상 100%)';
-  const strong = e.strongAgainst ? getElementDef(e.strongAgainst) : null;
-  const weak = e.weakTo ? getElementDef(e.weakTo) : null;
-  if (e.id === 'light' || e.id === 'dark') {
-    return `${strong.icon}${strong.name} 상호 약점 (+25%)`;
-  }
-  return `${strong.icon}${strong.shortName} 유리(+30%) · ${weak.icon}${weak.shortName} 불리(-20%)`;
+export function getElementHintText(_elemId) {
+  return '';
 }
 
-export function getBossWeaknessHint(targetElemId) {
-  const t = getElementDef(targetElemId);
-  if (t.id === 'none' || !t.weakTo) return '약점 없음';
-  const w = getElementDef(t.weakTo);
-  return `약점: ${w.icon}${w.shortName}`;
+export function getBossWeaknessHint(_targetElemId) {
+  return '';
 }

@@ -251,8 +251,8 @@ function buildEnhanceCenterHtml(save, entry) {
       </div>
       ${curEff.def > 0 ? `<div class="fg-stat-line"><span>🛡️ 방어력</span><span>+${curEff.def}${diffSpan(nextEff.def, curEff.def)}</span></div>` : ''}
       <div class="fg-stat-line" style="font-size:10.5px;color:#94a3b8;font-weight:700">
-        <span>무기 유형 · 속성</span>
-        <span>${wt ? wt.name : '무기'} · ${renderElementBadge(item.element, true)} · Lv.${item.itemLevel || 1}</span>
+        <span>무기 유형</span>
+        <span>${wt ? wt.name : '무기'} · Lv.${item.itemLevel || 1}</span>
       </div>`;
   } else {
     primaryStatsHtml = `
@@ -333,7 +333,7 @@ function buildEnhanceCenterHtml(save, entry) {
       <div class="rpg-slot fg-pedestal-slot rarity-${item.rarityId} ${item.locked ? 'item-locked' : ''}">
         ${item.locked ? '<span class="rpg-badge-itemlock">🔐</span>' : ''}
         ${info.plus > 0 ? `<span class="rpg-badge-plus">+${info.plus}</span>` : ''}
-        ${item.slot === 'weapon' ? `<span class="slot-elem-dot">${getElementDef(item.element).icon}</span>` : ''}
+        
         ${getItemSvgIcon(item)}
         <span class="rpg-badge-lv">Lv.${item.itemLevel || 1}</span>
       </div>
@@ -443,7 +443,7 @@ function buildCraftedResultOverlay(item) {
             <span class="rpg-badge-lv">Lv.${item.itemLevel || 1}</span>
           </div>
           <h4 class="text-${item.rarityId}" style="font-size:15px">[${rar.name}] ${item.name}</h4>
-          <div style="font-size:11px;color:#94a3b8">${slotMeta.name} ${item.slot === 'weapon' ? renderElementBadge(item.element, true) : ''} · 요구 Lv.${item.itemLevel || 1} · ${setObj ? setObj.name : ''}</div>
+          <div style="font-size:11px;color:#94a3b8">${slotMeta.name} · 요구 Lv.${item.itemLevel || 1}${setObj ? ` · ${setObj.name}` : ''}</div>
         </div>
         <div style="background:#0b1120;border:1px solid #334155;border-radius:8px;padding:9px;font-size:11.5px;line-height:1.5;margin-bottom:10px;text-align:center">
           <div><strong>${mainStat}</strong></div>
@@ -467,7 +467,7 @@ function buildRightGridHtml(totalCount, filtered, selectedEntry) {
             <div class="fg-tile rarity-${item.rarityId} ${isSel ? 'selected' : ''}" data-fguid="${item.uid}" title="${item.name}">
               <span class="fg-tile-src ${source}">${item.locked ? "🔐" : ""}${sourceLabel}</span>
               ${item.plus > 0 ? `<span class="rpg-badge-plus">+${item.plus}</span>` : ''}
-              ${item.slot === 'weapon' ? `<span class="slot-elem-dot">${getElementDef(item.element).icon}</span>` : ''}
+              
               ${getItemSvgIcon(item)}
               <span class="rpg-badge-lv">Lv.${item.itemLevel || 1}</span>
             </div>`;

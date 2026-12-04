@@ -110,9 +110,7 @@ function renderSlotCell(item, placeholderLabel, charLevel = 1, extraAttrs = '', 
       : tooHigh
         ? `<span class="rpg-badge-lock">🔒</span>`
         : '';
-  const elemDot = item.slot === 'weapon'
-    ? `<span class="slot-elem-dot">${getElementDef(item.element).icon}</span>`
-    : '';
+  const elemDot = '';
   return `
     <div class="rpg-slot rarity-${item.rarityId} ${isSelectedSalvage ? 'selected-salvage' : ''} ${tooHigh ? 'lv-locked-item' : ''} ${item.locked ? 'item-locked' : ''}" ${extraAttrs}>
       ${checkHtml}
@@ -184,19 +182,17 @@ function renderInventory() {
   const presetBtnsHtml = Array.from({ length: PRESET_COUNT }, (_, idx) => {
     const p = save.presets[idx];
     const isAct = save.activePresetIdx === idx;
-    const elemIcon = p ? getElementDef(p.wepElem || 'none').icon : '➕';
     const petIc = p && p.petIcon ? p.petIcon : '';
     return `
       <button class="inv-preset-btn ${isAct ? 'active' : ''} ${p ? '' : 'empty'}" data-preset-load="${idx}" title="${p ? `프리셋 ${idx + 1} 불러오기` : `빈 프리셋 ${idx + 1}`}">
         <span class="inv-preset-title">프리셋 ${idx + 1}</span>
-        <span class="inv-preset-meta">${p ? `${elemIcon}${petIc} ${p.cp ? p.cp.toLocaleString() : ''}` : '비어있음'}</span>
+        <span class="inv-preset-meta">${p ? `${petIc ? `${petIc} ` : ''}${p.cp ? p.cp.toLocaleString() : '저장됨'}` : '비어있음'}</span>
       </button>`;
   }).join('');
   const eqPet = getEquippedPetBonuses(save);
   const eqPetSlotHtml = eqPet.pet
     ? `<div class="rpg-slot rarity-${eqPet.pet.rarityId}" id="inv-eq-pet-slot" title="${eqPet.pet.name}">
          ${eqPet.dupLv > 0 ? `<span class="rpg-badge-plus">+${eqPet.dupLv}</span>` : ''}
-         <span class="slot-elem-dot">${getElementDef(eqPet.pet.element).icon}</span>
          <span class="inv-pet-slot-emoji">${eqPet.pet.icon}</span>
          <span class="rpg-badge-lv">${eqPet.pet.name.slice(0, 4)}</span>
        </div>`
@@ -364,24 +360,7 @@ function buildRightPanelHtml(save, stats, charLv) {
           <div class="derived-row"><span>스킬 쿨감</span><strong>${Math.round(stats.cdr * 100)}%</strong></div>
           <div class="derived-row"><span>치명타</span><strong>${Math.round(stats.crit * 100)}%</strong></div>
         </div>
-        <div class="elem-stats-panel">
-          <div class="elem-stats-head">
-            <span>⚔️ 속성별 능력치 (속성 강화)</span>
-            <span class="elem-stats-sub">${stats.resonanceElem ? `✨ ${getElementDef(stats.resonanceElem).name} 공명 +15` : '무기+펫 합산 · 1당 +0.5%'}</span>
-          </div>
-          <div class="elem-stats-grid">
-            ${ELEMENT_ORDER.map((eid) => {
-              const e = ELEMENTS[eid];
-              const val = (stats.elementPowers && stats.elementPowers[eid]) || 0;
-              const pct = (val * 0.5).toFixed(1);
-              return `
-                <div class="elem-stat-row ${val > 0 ? 'active' : ''}">
-                  <span>${renderElementBadge(eid)}</span>
-                  <span class="elem-stat-val">${val}${val > 0 ? `<span class="elem-stat-pct">(+${pct}%)</span>` : ''}</span>
-                </div>`;
-            }).join('')}
-          </div>
-        </div>
+
       </div>`;
   }
 
@@ -692,8 +671,7 @@ function buildItemDetailOverlay(save, target, charLv) {
 
   const mainLines =
     item.slot === 'weapon'
-      ? `<div style="margin-bottom:4px">무기 속성: ${renderElementBadge(item.element)} <small style="color:#94a3b8">${getElementHintText(item.element)}</small></div>
-         <div>물리공격력: <strong>${eff.patk}</strong>${diffTag(eff.patk, curEff.patk)}</div>
+      ? `<div>물리공격력: <strong>${eff.patk}</strong>${diffTag(eff.patk, curEff.patk)}</div>
          <div>마법공격력: <strong>${eff.matk}</strong>${diffTag(eff.matk, curEff.matk)}</div>`
       : `<div>최대 체력: <strong>+${eff.hp}</strong>${diffTag(eff.hp, curEff.hp)}</div>
          <div>방어력: <strong>+${eff.def}</strong>${diffTag(eff.def, curEff.def)}</div>`;
@@ -796,7 +774,7 @@ function bindInventoryEvents(save, charLv) {
         ctx.updateHud();
         renderInventory();
         const extra = res.missingCount > 0 ? ` (미보유 장비 ${res.missingCount}개 제외)` : '';
-        ctx.showToast(`⚡ 프리셋 ${idx + 1} 적용 완료! (${res.elemDef.icon}${res.elemDef.name}${extra})`);
+        ctx.showToast(`⚡ 프리셋 ${idx + 1} 적용 완료!${extra}`);
       }
     });
   });
