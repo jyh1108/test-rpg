@@ -335,7 +335,7 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
 
   return {
     id: uid('char'),
-    name: name.trim() || `모험가_${Math.floor(10 + Math.random() * 89)}`,
+    name: name.trim() || `모험가${Math.floor(10 + Math.random() * 89)}`,
     gender: gender === 'female' ? 'female' : 'male',
     jobId: 'adventurer', level: 1, exp: 0, unlockedFloor: 1,
     unlockedHiddenWeapons: [],
@@ -2048,7 +2048,15 @@ function openCharacterScreen(forceCreate = false) {
 
 function showCharSelectView() {
   state.mode = 'char_select';
-  document.getElementById('char-screen-subtitle').textContent = `캐릭터 선택 (${account.characters.length} / 3 슬롯)`;
+  const screenEl = document.getElementById('char-screen');
+  if (screenEl) screenEl.classList.remove('is-create-mode');
+  const titleEl = document.getElementById('char-screen-title');
+  if (titleEl) titleEl.textContent = 'AINCRAD RAID';
+  const subEl = document.getElementById('char-screen-subtitle');
+  if (subEl) {
+    subEl.textContent = `캐릭터 선택 (${account.characters.length} / 3 슬롯)`;
+    subEl.classList.remove('hidden');
+  }
   document.getElementById('char-select-view').classList.remove('hidden');
   document.getElementById('char-create-view').classList.add('hidden');
 
@@ -2117,13 +2125,39 @@ function showCharSelectView() {
   }
 }
 
+function setCreateNameError(msg) {
+  const errEl = document.getElementById('create-name-error');
+  if (!errEl) return;
+  if (!msg) {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  } else {
+    errEl.textContent = msg;
+    errEl.classList.remove('hidden');
+  }
+}
+
 function showCharCreateView() {
   state.mode = 'char_create';
   state.createGender = 'male';
-  document.getElementById('char-screen-subtitle').textContent = '신규 모험가 생성 — 성별과 닉네임을 선택하세요';
+  const screenEl = document.getElementById('char-screen');
+  if (screenEl) screenEl.classList.add('is-create-mode');
+  const titleEl = document.getElementById('char-screen-title');
+  if (titleEl) titleEl.textContent = '캐릭터 생성';
+  const subEl = document.getElementById('char-screen-subtitle');
+  if (subEl) {
+    subEl.textContent = '';
+    subEl.classList.add('hidden');
+  }
   document.getElementById('char-select-view').classList.add('hidden');
   document.getElementById('char-create-view').classList.remove('hidden');
-  document.getElementById('btn-back-select').classList.toggle('hidden', account.characters.length === 0);
+  const topBarEl = document.getElementById('create-top-bar');
+  const hasChars = account.characters.length > 0;
+  document.getElementById('btn-back-select').classList.toggle('hidden', !hasChars);
+  if (topBarEl) topBarEl.classList.toggle('hidden', !hasChars);
+  const inputEl = document.getElementById('input-char-name');
+  if (inputEl) inputEl.value = '';
+  setCreateNameError('');
   renderCreateClassUI();
 }
 
@@ -2136,17 +2170,11 @@ function renderCreateClassUI() {
     grid.innerHTML = `
       <button type="button" class="gender-card male ${selGender === 'male' ? 'selected' : ''}" data-gender="male">
         <span class="gender-ico">♂</span>
-        <div class="gender-txt">
-          <strong>남성 캐릭터</strong>
-          <small>키리토 3D 외형</small>
-        </div>
+        <div class="gender-txt"><strong>남자</strong></div>
       </button>
       <button type="button" class="gender-card female ${selGender === 'female' ? 'selected' : ''}" data-gender="female">
         <span class="gender-ico">♀</span>
-        <div class="gender-txt">
-          <strong>여성 캐릭터</strong>
-          <small>유우키 3D 외형</small>
-        </div>
+        <div class="gender-txt"><strong>여자</strong></div>
       </button>`;
     grid.querySelectorAll('.gender-card').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2157,27 +2185,36 @@ function renderCreateClassUI() {
       });
     });
   }
-  const detail = document.getElementById('create-class-detail');
-  if (detail) {
-    detail.innerHTML = `
-      <div class="adv-create-box">
-        <h4 style="margin:0;color:#e0f2fe;font-size:13px">⚔️ 아인크라드 모험가 <span class="gender-badge ${selGender}" style="margin-left:4px">${selGender === 'female' ? '♀ 여성' : '♂ 남성'}</span> <span class="dmg-type-badge phys" style="margin-left:3px">자유 무기</span></h4>
-        <div class="create-detail-meta" style="font-size:10.8px;color:#cbd5e1;line-height:1.4">
-          성별은 <strong>캐릭터 생성 시에만 선택</strong>할 수 있으며, 무기 교체에 따라 3D 장비와 소드 스킬이 자유롭게 바뀝니다. (시작 무기: <strong>🛡️ 한손검&amp;방패</strong>)
-        </div>
-        <div class="adv-wep-chips">
-          <span class="adv-wep-chip starter">🛡️ 한손검&amp;방패 (시작)</span>
-          <span class="adv-wep-chip">⚔️ 한손검</span>
-          <span class="adv-wep-chip">🤺 레이피어</span>
-          <span class="adv-wep-chip">🔪 단검</span>
-          <span class="adv-wep-chip">🗡️ 대검</span>
-          <span class="adv-wep-chip">🪓 둔기</span>
-          <span class="adv-wep-chip">🔮 지팡이</span>
-          <span class="adv-wep-chip hidden-tag">🔒 이도류</span>
-        </div>
-      </div>`;
-  }
   setPreviewMesh('sword_shield', selGender === 'female' ? 0xc084fc : 0x38bdf8, selGender);
+}
+
+// Korean IME-safe nickname sanitizer (max 6 chars, Korean/English/digits only — no special chars or spaces!)
+const charNameInputEl = document.getElementById('input-char-name');
+if (charNameInputEl) {
+  let isComposingName = false;
+  const cleanNameInput = () => {
+    const prev = charNameInputEl.value;
+    const filtered = prev.replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9]/g, '').slice(0, 6);
+    if (filtered !== prev) {
+      charNameInputEl.value = filtered;
+      setCreateNameError('특수문자·공백 없이 한글·영문·숫자 6자 이내로 입력해 주세요.');
+    } else {
+      setCreateNameError('');
+    }
+  };
+  charNameInputEl.addEventListener('compositionstart', () => { isComposingName = true; });
+  charNameInputEl.addEventListener('compositionend', () => {
+    isComposingName = false;
+    cleanNameInput();
+  });
+  charNameInputEl.addEventListener('input', () => {
+    if (!isComposingName) cleanNameInput();
+  });
+  charNameInputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !isComposingName) {
+      document.getElementById('btn-confirm-create')?.click();
+    }
+  });
 }
 
 document.getElementById('btn-back-select').addEventListener('click', showCharSelectView);
@@ -2186,13 +2223,30 @@ document.getElementById('btn-enter-world').addEventListener('click', () => {
   if (chosen) loginCharacter(chosen);
 });
 document.getElementById('btn-confirm-create').addEventListener('click', () => {
-  if (account.characters.length >= 3) return alert('캐릭터 슬롯(최대 3개)이 가득 찼습니다.');
+  if (account.characters.length >= 3) return setCreateNameError('캐릭터 슬롯(최대 3개)이 가득 찼습니다.');
   const inputEl = document.getElementById('input-char-name');
-  const newChar = createCharacterData(inputEl.value.trim(), 'adventurer', state.createGender || 'male');
+  const rawName = (inputEl?.value || '').trim();
+  if (!rawName) {
+    setCreateNameError('닉네임을 입력해 주세요. (1~6자, 특수문자 제외)');
+    inputEl?.focus();
+    return;
+  }
+  if (rawName.length > 6) {
+    setCreateNameError('닉네임은 6글자 이내로 입력해 주세요.');
+    inputEl?.focus();
+    return;
+  }
+  if (!/^[가-힣a-zA-Z0-9]{1,6}$/.test(rawName)) {
+    setCreateNameError('특수문자·공백·초성 없이 한글·영문·숫자만 입력해 주세요.');
+    inputEl?.focus();
+    return;
+  }
+  setCreateNameError('');
+  const newChar = createCharacterData(rawName, 'adventurer', state.createGender || 'male');
   account.characters.push(newChar);
   account.lastCharId = newChar.id;
   persistAccount();
-  inputEl.value = '';
+  if (inputEl) inputEl.value = '';
   loginCharacter(newChar);
 });
 
@@ -2406,6 +2460,7 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
     floorData.portrait
   );
   document.getElementById('boss-mechanic-banner').classList.add('hidden');
+  document.getElementById('toast-banner')?.classList.add('hidden');
 
   document.getElementById('atk-icon').textContent = stats.wepType.atkIcon;
   document.getElementById('sk1-icon').textContent = stats.sk1.icon;
@@ -5478,6 +5533,12 @@ function positionToastSafely(el) {
 function showToast(msg) {
   const el = document.getElementById('toast-banner');
   if (!el) return;
+  // v21.23: Suppress all combat toast popups so gameplay sightline stays 100% clean
+  if (state.mode === 'combat') {
+    el.classList.add('hidden');
+    clearTimeout(toastTimeout);
+    return;
+  }
   el.textContent = msg;
   el.classList.remove('hidden');
   positionToastSafely(el);
@@ -5909,8 +5970,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2123Note = {
+    version: 'v2.1.23 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[전투 중 상단 토스트 알림 전면 제거] 은신 해제·무력화·2페이즈·웨이브·드랍 등 전투 중 화면 중앙 상단을 가리던 모든 팝업 알림을 비활성화해 쾌적한 전투 시야 확보',
+      '[캐릭터 생성창 심플 리뉴얼] 상단에 "캐릭터 생성" 제목만 깔끔하게 표시하고 불필요한 설명·무기 목록·"키리토/유우키 모델" 문구를 제거해 3D 아바타 미리보기와 남자/여자 선택에만 집중하도록 개편',
+      '[닉네임 6자 제한 & 특수문자 차단] 캐릭터 닉네임을 최대 6자 이내, 특수문자·공백을 제외한 한글·영문·숫자만 입력 가능하도록 실시간 필터 및 검증 적용'
+    ]
+  };
   const v2122Note = {
-    version: 'v2.1.22 (현재 버전)',
+    version: 'v2.1.22',
     date: '2026-12-04',
     items: [
       '[팀 스킬 알림 팝업 제거] 전투 중 파티원(AI 포함)의 치유·보호막 스킬 발동 시 상단에 뜨던 알림창을 꺼서 화면 가림 해소(체력 회복·보호막 효과는 정상 적용)',
@@ -6526,7 +6596,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -7077,9 +7147,15 @@ function animate(now) {
         state.previewMesh.userData.animCtrl.update(dt);
       }
     }
-    _camGoalVec.set(0, 2.4, 5.2);
-    camera.position.lerp(_camGoalVec, 0.1);
-    camera.lookAt(0, 0.9, 0);
+    if (state.mode === 'char_create') {
+      _camGoalVec.set(0, 1.85, 4.45);
+      camera.position.lerp(_camGoalVec, 0.12);
+      camera.lookAt(0, 0.72, 0);
+    } else {
+      _camGoalVec.set(0, 2.4, 5.2);
+      camera.position.lerp(_camGoalVec, 0.1);
+      camera.lookAt(0, 0.9, 0);
+    }
     renderer.render(scene, camera);
     return;
   }
