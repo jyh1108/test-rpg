@@ -19,6 +19,16 @@ const ui = {
   selectedWeaponId: 'sword_shield'
 };
 
+function getSkillIconHtml(skillId, sizeCls = 'card') {
+  if (!skillId) return '';
+  return `<img class="sao-skill-img ${sizeCls}" src="./assets/skills/${skillId}.png" alt="" loading="lazy" draggable="false" />`;
+}
+
+function getWeaponTabIconHtml(wid, unlocked = true, cls = 'wsk-wep-img') {
+  if (!unlocked) return '🔒';
+  return `<img class="${cls}" src="./assets/weapons/icons/${wid}_t0.png" alt="" loading="lazy" draggable="false" />`;
+}
+
 export function initSkillsUI(callbacks) {
   ctx = callbacks;
 }
@@ -51,9 +61,13 @@ function findBestBagWeaponOfType(save, weaponTypeId) {
   return candidates[0];
 }
 
-function renderSkillsWindow() {
+function renderSkillsWindow(opts = {}) {
   const root = document.getElementById('skills-root');
   if (!root || !ctx) return;
+  const preserveScroll = Boolean(opts && opts.preserveScroll);
+  const prevBody = preserveScroll ? root.querySelector('.wsk-body') : null;
+  const savedScrollTop = prevBody ? prevBody.scrollTop : 0;
+
   const save = ctx.getSave();
   ensureWeaponSystemSave(save);
   const stats = ctx.getPlayerStats();
@@ -93,6 +107,17 @@ function renderSkillsWindow() {
     </div>
   `;
 
+  if (preserveScroll && savedScrollTop > 0) {
+    const nextBody = root.querySelector('.wsk-body');
+    if (nextBody) {
+      nextBody.scrollTop = savedScrollTop;
+      requestAnimationFrame(() => {
+        const b2 = root.querySelector('.wsk-body');
+        if (b2) b2.scrollTop = savedScrollTop;
+      });
+    }
+  }
+
   bindSkillsEvents(save);
 }
 
@@ -110,7 +135,7 @@ function buildWeaponSkillsTabHtml(save, stats) {
 
     return `
       <button class="wsk-wep-pill ${isSel ? 'active' : ''} ${!unlocked ? 'hidden-wep' : ''}" data-wsk-wep="${wid}">
-        <span class="wsk-wep-ico">${unlocked ? wt.icon : '🔒'}</span>
+        <span class="wsk-wep-ico">${getWeaponTabIconHtml(wid, unlocked)}</span>
         <span class="wsk-wep-nm">${wt.shortName}</span>
         ${isEq ? '<span class="wsk-tag eq">착용</span>' : (!unlocked ? '<span class="wsk-tag hid">히든</span>' : (hasBag ? '<span class="wsk-tag own">보유</span>' : ''))}
       </button>`;
@@ -138,13 +163,13 @@ function buildWeaponSkillsTabHtml(save, stats) {
     : `
       <div class="wsk-banner">
         <div class="wsk-banner-top">
-          <h4>${selWt.icon} ${selWt.name} <small>${selWt.roleTag || ''}</small></h4>
+          <h4 class="wsk-banner-heading">${getWeaponTabIconHtml(selWt.id, true, 'wsk-banner-wep-img')}<span>${selWt.name}</span><small>${selWt.roleTag || ''}</small></h4>
           <span class="dmg-type-badge ${selWt.dmgType}">${selWt.dmgType === 'mag' ? '마공' : '물공'}</span>
         </div>
         <p>${selWt.desc}</p>
         <div class="wsk-loadout-strip">
-          <div class="wsk-slot-chip"><span>1번 슬롯</span><strong>${sk1Obj ? `${sk1Obj.icon} ${sk1Obj.name}` : '-'}</strong></div>
-          <div class="wsk-slot-chip"><span>2번 슬롯</span><strong>${sk2Obj ? `${sk2Obj.icon} ${sk2Obj.name}` : '-'}</strong></div>
+          <div class="wsk-slot-chip"><span>1번 슬롯</span><strong class="wsk-slot-val">${sk1Obj ? `${getSkillIconHtml(sk1Obj.id, 'mini')}<span>${sk1Obj.name}</span>` : '-'}</strong></div>
+          <div class="wsk-slot-chip"><span>2번 슬롯</span><strong class="wsk-slot-val">${sk2Obj ? `${getSkillIconHtml(sk2Obj.id, 'mini')}<span>${sk2Obj.name}</span>` : '-'}</strong></div>
         </div>
         ${isEquippedType
           ? `<div class="wsk-eq-status">✔ 현재 착용 중인 무기입니다. 아래에서 전투에 쓸 스킬 2개를 자유롭게 선택하세요.</div>`
@@ -174,7 +199,7 @@ function buildWeaponSkillsTabHtml(save, stats) {
     return `
       <div class="wsk-skill-card ${!unlockInfo.unlocked ? 'locked' : ''} ${isSlot1 || isSlot2 ? 'equipped' : ''}">
         <div class="wsk-sk-top">
-          <div class="wsk-sk-ico">${scaled.icon}</div>
+          <div class="wsk-sk-ico has-skill-img">${getSkillIconHtml(scaled.id, 'card')}</div>
           <div class="wsk-sk-info">
             <div class="wsk-sk-name-row">
               <strong>${scaled.name}</strong>
@@ -259,12 +284,12 @@ function buildPresetsTabHtml(save, stats) {
     return `
       <div class="wsk-preset-card ${isActive ? 'active' : ''}">
         <div class="wsk-pr-head">
-          <strong>${wt.icon} 프리셋 ${idx + 1}: ${pr.name}</strong>
+          <strong class="wsk-pr-title">${getWeaponTabIconHtml(wt.id, true, 'wsk-banner-wep-img')}<span>프리셋 ${idx + 1}: ${pr.name}</span></strong>
           ${isActive ? '<span class="wsk-tag eq">사용중</span>' : ''}
         </div>
         <div class="wsk-pr-details">
           <div>무기: <strong>${pr.weaponName}${pr.weaponPlus ? ` +${pr.weaponPlus}` : ''}</strong> (장비 ${gearCount}부위)</div>
-          <div>스킬: <strong>${s1 ? `${s1.icon}${s1.name}` : '-'}</strong> / <strong>${s2 ? `${s2.icon}${s2.name}` : '-'}</strong></div>
+          <div class="wsk-pr-sk-line">스킬: <strong class="wsk-inline-sk">${s1 ? `${getSkillIconHtml(s1.id, 'tiny')}${s1.name}` : '-'}</strong> / <strong class="wsk-inline-sk">${s2 ? `${getSkillIconHtml(s2.id, 'tiny')}${s2.name}` : '-'}</strong></div>
           <div>펫: <strong>${petDef ? `${petDef.icon} ${petDef.name}` : '없음'}</strong> · 특성: <span>${statLine}</span></div>
         </div>
         <div class="wsk-pr-actions">
@@ -278,7 +303,7 @@ function buildPresetsTabHtml(save, stats) {
     <div class="wsk-banner">
       <div class="wsk-banner-top">
         <h4>현재 장착 세팅</h4>
-        <span class="dmg-type-badge ${curWt.dmgType}">${curWt.icon} ${curWt.shortName}</span>
+        <span class="dmg-type-badge ${curWt.dmgType}">${curWt.shortName}</span>
       </div>
       <p>
         무기: <strong>${eqWep ? eqWep.name : '없음'}</strong> ·
@@ -336,7 +361,7 @@ function bindSkillsEvents(save) {
       if (ctx.syncPlayerMaxHp) ctx.syncPlayerMaxHp();
       ctx.persistSave();
       if (ctx.updateHud) ctx.updateHud();
-      renderSkillsWindow();
+      renderSkillsWindow({ preserveScroll: true });
       ctx.showToast(`⚔️ [${item.name}] 장착! 전용 스킬과 외형이 즉시 전환되었습니다.`);
     });
   }
@@ -358,7 +383,7 @@ function bindSkillsEvents(save) {
       save.weaponSkillLoadout[wid] = cur;
       ctx.persistSave();
       if (ctx.updateHud) ctx.updateHud();
-      renderSkillsWindow();
+      renderSkillsWindow({ preserveScroll: true });
       ctx.showToast(`⚡ [${WEAPON_TYPES[wid].shortName}] ${slot + 1}번 슬롯에 [${SKILLS[sid].name}] 장착!`);
     });
   });
@@ -377,7 +402,7 @@ function bindSkillsEvents(save) {
       save.skillLevels[sid] = curLv + 1;
       ctx.persistSave();
       if (ctx.updateHud) ctx.updateHud();
-      renderSkillsWindow();
+      renderSkillsWindow({ preserveScroll: true });
       ctx.showToast(`⬆ [${sk.name}] Lv.${curLv + 1} 강화 완료!`);
     });
   });
@@ -389,7 +414,7 @@ function bindSkillsEvents(save) {
       const pr = saveWeaponPresetSlot(save, idx);
       if (pr) {
         ctx.persistSave();
-        renderSkillsWindow();
+        renderSkillsWindow({ preserveScroll: true });
         ctx.showToast(`💾 프리셋 ${idx + 1} [${pr.name}] 저장 완료!`);
       }
     });
@@ -405,7 +430,7 @@ function bindSkillsEvents(save) {
       if (ctx.syncPlayerMaxHp) ctx.syncPlayerMaxHp();
       ctx.persistSave();
       if (ctx.updateHud) ctx.updateHud();
-      renderSkillsWindow();
+      renderSkillsWindow({ preserveScroll: true });
       ctx.showToast(res.msg);
     });
   });
@@ -419,7 +444,7 @@ function bindSkillsEvents(save) {
       if (ctx.syncPlayerMaxHp) ctx.syncPlayerMaxHp();
       ctx.persistSave();
       if (ctx.updateHud) ctx.updateHud();
-      renderSkillsWindow();
+      renderSkillsWindow({ preserveScroll: true });
       ctx.showToast(`🔄 특성 포인트 ${refunded}pt가 무료 초기화되었습니다!`);
     });
   }

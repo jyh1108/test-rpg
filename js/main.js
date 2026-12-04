@@ -2448,6 +2448,42 @@ function setPortraitImg(el, portraitKey, fallbackUrl) {
   return has3d;
 }
 
+function setActionBtnImg(spanId, imgSrc, fallbackText = '', isWeapon = false) {
+  const el = document.getElementById(spanId);
+  if (!el) return;
+  const btn = el.closest('.act-btn');
+  if (imgSrc) {
+    if (el.dataset.iconSrc !== imgSrc) {
+      el.dataset.iconSrc = imgSrc;
+      el.innerHTML = `<img class="${isWeapon ? 'act-wep-img' : 'act-skill-img'}" src="${imgSrc}" alt="" draggable="false" />`;
+    }
+    if (btn) btn.classList.add(isWeapon ? 'has-wep-art' : 'has-skill-art');
+  } else {
+    delete el.dataset.iconSrc;
+    el.textContent = fallbackText;
+    if (btn) btn.classList.remove('has-skill-art', 'has-wep-art');
+  }
+}
+
+function syncCombatActionButtonIcons(stats) {
+  if (!stats) return;
+  const wepSrc = (stats.wepItem ? getWeaponIconPath(stats.wepItem) : null)
+    || `./assets/weapons/icons/${stats.wepType.id}_t0.png`;
+  setActionBtnImg('atk-icon', wepSrc, stats.wepType.atkIcon, true);
+  setActionBtnImg('sk1-icon', stats.sk1?.id ? `./assets/skills/${stats.sk1.id}.png` : null, stats.sk1?.icon || '⚡', false);
+  setActionBtnImg('sk2-icon', stats.sk2?.id ? `./assets/skills/${stats.sk2.id}.png` : null, stats.sk2?.icon || '🌀', false);
+  setActionBtnImg('dodge-icon', './assets/skills/dodge.png', '💨', false);
+
+  const sk1Lbl = document.getElementById('sk1-label');
+  if (sk1Lbl && stats.sk1) sk1Lbl.textContent = stats.sk1.name.slice(0, 4);
+  const sk1Mp = document.getElementById('sk1-mp');
+  if (sk1Mp && stats.sk1) sk1Mp.textContent = getSkillMpCost(stats.sk1);
+  const sk2Lbl = document.getElementById('sk2-label');
+  if (sk2Lbl && stats.sk2) sk2Lbl.textContent = stats.sk2.name.slice(0, 4);
+  const sk2Mp = document.getElementById('sk2-mp');
+  if (sk2Mp && stats.sk2) sk2Mp.textContent = getSkillMpCost(stats.sk2);
+}
+
 function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   resetMovementInput();
   setTownEnvironment(false);
@@ -2462,13 +2498,7 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   document.getElementById('boss-mechanic-banner').classList.add('hidden');
   document.getElementById('toast-banner')?.classList.add('hidden');
 
-  document.getElementById('atk-icon').textContent = stats.wepType.atkIcon;
-  document.getElementById('sk1-icon').textContent = stats.sk1.icon;
-  document.getElementById('sk1-label').textContent = stats.sk1.name.slice(0, 4);
-  document.getElementById('sk1-mp').textContent = getSkillMpCost(stats.sk1);
-  document.getElementById('sk2-icon').textContent = stats.sk2.icon;
-  document.getElementById('sk2-label').textContent = stats.sk2.name.slice(0, 4);
-  document.getElementById('sk2-mp').textContent = getSkillMpCost(stats.sk2);
+  syncCombatActionButtonIcons(stats);
 }
 
 function enterTown() {
@@ -5671,6 +5701,7 @@ function updateHud() {
   }
 
   if (state.mode === 'combat') {
+    syncCombatActionButtonIcons(stats);
     if (MP_SYSTEM_ENABLED) {
       const sk1Cost = getSkillMpCost(stats.sk1);
       const sk2Cost = getSkillMpCost(stats.sk2);
@@ -5970,8 +6001,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2124Note = {
+    version: 'v2.1.24 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[전 스킬 32종 + 회피 SAO 풍 일러스트 아이콘 전면 교체] 8종 무기 전체 32개 소드 스킬과 회피(대쉬)에 전용 일러스트 아이콘(assets/skills/*.png)을 적용하고, 스킬창 무기 탭·장착 슬롯·프리셋 및 전투 하단 공격/스킬1/스킬2/회피 버튼까지 모두 고화질 이미지로 리뉴얼',
+      '[스킬 강화·장착 시 스크롤 튐(화면 올라감) 수정] 스킬 창에서 아래쪽 스킬을 강화(1 SP)하거나 1·2번 슬롯에 장착할 때 목록이 맨 위로 올라가던 버그를 수정해 현재 스크롤 위치를 그대로 유지'
+    ]
+  };
   const v2123Note = {
-    version: 'v2.1.23 (현재 버전)',
+    version: 'v2.1.23',
     date: '2026-12-04',
     items: [
       '[전투 중 상단 토스트 알림 전면 제거] 은신 해제·무력화·2페이즈·웨이브·드랍 등 전투 중 화면 중앙 상단을 가리던 모든 팝업 알림을 비활성화해 쾌적한 전투 시야 확보',
@@ -6596,7 +6635,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
