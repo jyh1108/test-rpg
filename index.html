@@ -62,8 +62,8 @@
       <div class="player-status-box sao-player-hud">
         <div class="sao-hud-top">
           <div class="sao-hud-notch" aria-hidden="true">
-            <svg viewBox="0 0 12 34" preserveAspectRatio="none">
-              <path d="M0,0 L12,0 L12,34 L0,34 L0,25.5 L4.6,25.5 C7.8,25.5 9.2,22 9.2,17 C9.2,12 7.8,8.5 4.6,8.5 L0,8.5 Z" fill="rgba(98, 94, 88, 0.88)" stroke="rgba(22, 20, 18, 0.9)" stroke-width="1"/>
+            <svg viewBox="0 0 11 32" preserveAspectRatio="none">
+              <path d="M0.5,0.5 L10.5,0.5 L10.5,31.5 L0.5,31.5 L0.5,24.2 L4.4,24.2 C7.2,24.2 8.2,21.2 8.2,16 C8.2,10.8 7.2,7.8 4.4,7.8 L0.5,7.8 Z" fill="rgba(164, 170, 178, 0.42)" stroke="rgba(235, 240, 245, 0.46)" stroke-width="1"/>
             </svg>
           </div>
           <div class="sao-hud-plate">
@@ -103,7 +103,6 @@
           <span>쿨감 <strong id="hud-cdr">0%</strong></span>
         </div>
         <div class="active-buffs-row" id="active-buffs-row"></div>
-        <div class="party-mini-list" id="party-mini-list"></div>
       </div>
 
       <div class="currency-box">
@@ -147,6 +146,8 @@
       </div>
       <div id="boss-mechanic-banner" class="mechanic-banner hidden">⚠️ 보스 기믹 경고</div>
     </div>
+
+    <div class="party-mini-list sao-party-stack" id="party-mini-list"></div>
 
     <!-- 1:1 PvP DUEL TOP HUD -->
     <div id="duel-hud" class="duel-hud hidden">
@@ -303,7 +304,6 @@
       </div>
 
       <div class="action-cluster">
-        <button id="btn-revive" class="act-btn revive hidden"><span>💚</span><small>부활</small></button>
         <button id="btn-dodge" class="act-btn dodge"><span>💨</span><small>회피</small><div id="cd-dodge" class="cd-overlay"></div></button>
         <button id="btn-skill1" class="act-btn skill1">
           <div id="sk1-mp" class="sk-mp-tag">20</div>
