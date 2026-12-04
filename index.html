@@ -59,19 +59,37 @@
   <!-- MAIN GAME HUD OVERLAY -->
   <div id="ui-layer" class="hidden">
     <header class="top-bar">
-      <div class="player-status-box">
-        <div class="status-header">
-          <span id="hud-class-badge" class="class-badge">Lv.1</span>
-          <span id="hud-player-name" class="player-name">KIRITO</span>
+      <div class="player-status-box sao-player-hud">
+        <div class="sao-hud-top">
+          <div class="sao-hud-notch" aria-hidden="true">
+            <svg viewBox="0 0 12 34" preserveAspectRatio="none">
+              <path d="M0,0 L12,0 L12,34 L0,34 L0,25.5 L4.6,25.5 C7.8,25.5 9.2,22 9.2,17 C9.2,12 7.8,8.5 4.6,8.5 L0,8.5 Z" fill="rgba(98, 94, 88, 0.88)" stroke="rgba(22, 20, 18, 0.9)" stroke-width="1"/>
+            </svg>
+          </div>
+          <div class="sao-hud-plate">
+            <span id="hud-player-name" class="player-name">Kirito</span>
+            <div class="sao-hp-shell">
+              <div class="sao-hp-inner">
+                <div class="hp-bar-wrap">
+                  <div id="hud-hp-fill" class="hp-bar-fill"></div>
+                  <div id="hud-shield-fill" class="shield-bar-fill" style="width:0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="sao-hud-sub-row">
+          <div class="sao-hud-sub-pill">
+            <span id="hud-hp-text" class="hp-text">1000 / 1000</span>
+            <span class="sao-sub-sep" aria-hidden="true"></span>
+            <span id="hud-class-badge" class="class-badge">LV: 1</span>
+          </div>
+        </div>
+        <div class="status-header sao-legacy-hidden">
           <span id="hud-dmg-badge" class="dmg-type-badge phys">물공</span>
           <span id="hud-elem-badge" class="elem-badge elem-none">⚪ 무</span>
           <span id="hud-floor-tag" class="floor-tag">TOWN // 1F</span>
           <span id="hud-cloud-status" class="cloud-status-pill connecting">☁️ 연결중</span>
-        </div>
-        <div class="hp-bar-wrap">
-          <div id="hud-hp-fill" class="hp-bar-fill"></div>
-          <div id="hud-shield-fill" class="shield-bar-fill" style="width:0%"></div>
-          <span id="hud-hp-text" class="hp-text">1000 / 1000</span>
         </div>
         <div class="mp-bar-wrap">
           <div id="hud-mp-fill" class="mp-bar-fill"></div>
