@@ -11,7 +11,10 @@ export const GLB_PATHS = {
   goblin_dual: './assets/models/goblin_dual.glb',
   pig_base: './assets/models/pig_base.glb',
   forest_pig: './assets/models/forest_pig.glb',
-  goblin_assassin: './assets/models/goblin_assassin.glb'
+  goblin_assassin: './assets/models/goblin_assassin.glb',
+  villager_klein: './assets/models/villager_klein.glb',
+  villager_knight: './assets/models/villager_knight.glb',
+  villager_rogue: './assets/models/villager_rogue.glb'
 };
 
 const loader = new GLTFLoader();
@@ -957,9 +960,10 @@ export function createAnimatedGlbModel(key, opts = {}) {
 
   let activeLoco = null;
   const playLocomotion = (name, timeScale = 1.0) => {
-    const target = actions[name] || actions.idle || Object.values(actions)[0];
+    const fallbackWalk = name === 'run' && !actions.run && actions.walk;
+    const target = actions[name] || (fallbackWalk ? actions.walk : null) || actions.idle || Object.values(actions)[0];
     if (!target) return;
-    target.timeScale = timeScale;
+    target.timeScale = fallbackWalk ? timeScale * 1.45 : timeScale;
     if (activeLoco === target) return;
     if (activeLoco) {
       target.reset().setEffectiveWeight(1).play();
@@ -1173,7 +1177,7 @@ export function createAnimatedGlbModel(key, opts = {}) {
           applyParentDeltaEuler(bones.Spine2, 0.35 * arch, 0.2 * arch, 0);
           applyParentDeltaEuler(bones.LeftArm, -0.9 * arch, 0.5 * arch, 0);
           applyParentDeltaEuler(bones.RightArm, 0.55 * arch, 0, -0.35 * arch);
-        } else if (key === 'warrior_sword_shield') {
+        } else if (key === 'warrior_sword_shield' || key === 'villager_klein' || key === 'villager_knight' || key === 'villager_rogue') {
           this._applyWarriorCombatPose(p);
         } else if (key === 'goblin_dual') {
           this._applyGoblinCombatPose(p);

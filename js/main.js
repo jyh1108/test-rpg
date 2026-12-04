@@ -2312,16 +2312,56 @@ function clearCombatEntities() {
   combatVfx.clear();
 }
 
+function buildDistinctAiAllyMesh(preferredKeys, usedModelKeys, weaponTypeId) {
+  if (isGlbEnabled()) {
+    const scaleByKey = {
+      yuuki: 0.90,
+      kirito: 0.92,
+      villager_klein: 1.02,
+      villager_knight: 1.04,
+      villager_rogue: 1.02,
+      warrior_sword_shield: 1.04
+    };
+    for (const modelKey of preferredKeys) {
+      if (usedModelKeys.has(modelKey)) continue;
+      const glb = createAnimatedGlbModel(modelKey, {
+        scale: scaleByKey[modelKey] || 1.02,
+        weaponTypeId,
+        isAlly: true,
+        glowColor: 0x22c55e
+      });
+      if (glb) {
+        usedModelKeys.add(modelKey);
+        return glb;
+      }
+    }
+  }
+  return createWeaponHeroMesh(weaponTypeId, 0x22c55e, true, perfConfig.shadows);
+}
+
 function spawnAiSquad(stats) {
   if (!save.aiSquad || isOnlineMultiParty(save)) return;
   const refAtk = Math.max(stats.patk, stats.matk);
+  // Exclude player's own 3D model so AI allies NEVER overlap with player or each other
+  const playerModelKey = state.player.mesh?.userData?.glbKey || (save?.gender === 'female' ? 'yuuki' : 'kirito');
+  const usedModelKeys = new Set([playerModelKey]);
+
   [
-    { name: 'KLEIN_검방', weaponTypeId: 'sword_shield', gender: 'male', x: -2.5, z: 7.5 },
-    { name: 'ASUNA_섬광', weaponTypeId: 'rapier', gender: 'female', x: 2.5, z: 7.5 },
-    { name: 'SILICA_지팡이', weaponTypeId: 'staff', gender: 'female', x: 0, z: 9.8 }
+    {
+      name: 'KLEIN_검방', weaponTypeId: 'sword_shield', x: -2.5, z: 7.5,
+      modelPrefs: ['villager_klein', 'villager_knight', 'warrior_sword_shield', 'villager_rogue', 'kirito', 'yuuki']
+    },
+    {
+      name: 'ASUNA_섬광', weaponTypeId: 'rapier', x: 2.5, z: 7.5,
+      modelPrefs: ['yuuki', 'villager_rogue', 'villager_knight', 'villager_klein', 'warrior_sword_shield', 'kirito']
+    },
+    {
+      name: 'SILICA_지팡이', weaponTypeId: 'staff', x: 0, z: 9.8,
+      modelPrefs: ['villager_rogue', 'villager_knight', 'warrior_sword_shield', 'villager_klein', 'yuuki', 'kirito']
+    }
   ].forEach((p) => {
     const wt = WEAPON_TYPES[p.weaponTypeId];
-    const mesh = createWeaponHeroMesh(p.weaponTypeId, 0x22c55e, true, perfConfig.shadows);
+    const mesh = buildDistinctAiAllyMesh(p.modelPrefs, usedModelKeys, p.weaponTypeId);
     mesh.position.set(p.x, 0, p.z);
     scene.add(mesh);
     state.allies.push({
@@ -3957,7 +3997,17 @@ function damagePlayer(rawDmg, attackerElem = 'none') {
   }
   if (state.player.hp <= 0) {
     state.player.downed = true;
-    showToast('💀 전투 불능! 파티원이 2초간 곁에 있으면 부활합니다!');
+    const hasLiveRemotePeer = isOnlineMultiParty(save) && Object.values(state.remotePeers).some((p) => p && !p.downed && p.mode === 'combat');
+    if (hasLiveRemotePeer) {
+      showToast('💀 전투 불능!');
+    } else {
+      showToast('💀 전투 불능! 쓰러졌습니다...');
+      setTimeout(() => {
+        if (state.mode === 'combat' && state.player.downed && !state.victoryPending) {
+          handleDefeat();
+        }
+      }, 750);
+    }
   }
 }
 
@@ -4900,10 +4950,6 @@ function updateAllies(dt) {
   if (state.mode !== 'combat') return;
   if (state.combatType === 'boss' && !state.boss) return;
 
-  let nearDowned = null;
-  state.allies.forEach((a) => { if (a.downed && Math.hypot(a.x - state.player.x, a.z - state.player.z) < 2.5) nearDowned = a; });
-  document.getElementById('btn-revive').classList.toggle('hidden', !(nearDowned && !state.player.downed));
-
   state.allies.forEach((a) => {
     const aCtrl = a.mesh?.userData?.animCtrl;
     if (a.downed) {
@@ -4922,17 +4968,7 @@ function updateAllies(dt) {
       }
     }
     if (state.player.downed) {
-      const dx = state.player.x - a.x, dz = state.player.z - a.z, d = Math.hypot(dx, dz);
-      if (d > 1.4) { a.x += (dx / d) * 6.0 * dt; a.z += (dz / d) * 6.0 * dt; }
-      else {
-        state.player.reviveProgress += dt;
-        if (state.player.reviveProgress >= 2.0) {
-          state.player.downed = false; state.player.hp = Math.round(state.player.maxHp * 0.6); state.player.reviveProgress = 0;
-          showToast(`💚 ${a.name} 님이 부활시켰습니다!`);
-        }
-      }
-      a.mesh.position.set(a.x, 0, a.z);
-      if (aCtrl) { aCtrl.setLocomotion(d > 1.4 ? 'run' : 'idle', 1.05); aCtrl.update(dt); }
+      if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.update(dt); }
       return;
     }
 
@@ -5374,13 +5410,7 @@ document.querySelectorAll('.qslot-btn').forEach((btn) => {
   bindCombatActionBtn(btn, () => triggerQuickSlot(Number(btn.dataset.qidx)));
 });
 
-document.getElementById('btn-revive').addEventListener('click', () => {
-  state.allies.forEach((a) => {
-    if (a.downed && Math.hypot(a.x - state.player.x, a.z - state.player.z) < 2.8) {
-      a.downed = false; a.hp = Math.round(a.maxHp * 0.65); showToast(`💚 ${a.name} 부활 완료!`);
-    }
-  });
-});
+// v21.21: Revive feature removed
 
 document.querySelectorAll('.ping-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -5529,12 +5559,21 @@ function updateHud() {
     buffsRow.innerHTML = nextBuffsHtml;
   }
 
-  const onlineRows = Object.values(state.remotePeers).map((p) => {
-    const pct = Math.max(0, Math.min(100, ((p.hp || 0) / Math.max(1, p.maxHp || 1)) * 100));
-    return `<div class="party-mini-item"><span>${p.name}</span><div class="mini-hp-track"><div class="mini-hp-fill" style="width:${pct}%"></div></div></div>`;
-  });
-  const aiRows = state.allies.map(
-    (a) => `<div class="party-mini-item"><span>${a.name.split('_')[0]}</span><div class="mini-hp-track"><div class="mini-hp-fill" style="width:${Math.max(0, (a.hp / a.maxHp) * 100)}%"></div></div></div>`
+  const renderSaoPartyRow = (displayName, hpVal, maxHpVal, isDowned = false) => {
+    const pct = isDowned ? 0 : Math.max(0, Math.min(100, ((hpVal || 0) / Math.max(1, maxHpVal || 1)) * 100));
+    const hpStateCls = isDowned ? 'dead' : (pct < 25 ? 'low' : (pct < 50 ? 'mid' : ''));
+    return `<div class="sao-party-row${isDowned ? ' downed' : ''}">`
+      + `<div class="sao-p-notch" aria-hidden="true"><svg viewBox="0 0 8 20" preserveAspectRatio="none"><path d="M0.5,0.5 L7.5,0.5 L7.5,19.5 L0.5,19.5 L0.5,14.8 L3.2,14.8 C5.2,14.8 5.9,13 5.9,10 C5.9,7 5.2,5.2 3.2,5.2 L0.5,5.2 Z" fill="rgba(164, 170, 178, 0.40)" stroke="rgba(235, 240, 245, 0.42)" stroke-width="0.9"/></svg></div>`
+      + `<div class="sao-p-plate">`
+      + `<span class="sao-p-name">${displayName}</span>`
+      + `<div class="sao-p-hp-shell"><div class="sao-p-hp-inner"><div class="sao-p-hp-fill ${hpStateCls}" style="width:${pct.toFixed(1)}%"></div></div></div>`
+      + `</div></div>`;
+  };
+  const onlineRows = Object.values(state.remotePeers).map((p) =>
+    renderSaoPartyRow(p.name || '파티원', p.hp || 0, p.maxHp || 1, Boolean(p.downed))
+  );
+  const aiRows = state.allies.map((a) =>
+    renderSaoPartyRow(a.name.split('_')[0], a.hp, a.maxHp, Boolean(a.downed))
   );
   let syncBadge = '';
   if (isOnlineMultiParty(save)) {
@@ -5850,8 +5889,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2121Note = {
+    version: 'v2.1.21 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[상단 보스 체력바 위치 상향 & 시야 확보] 파티원 목록을 상단 바 밖으로 분리해 보스 체력바를 상단 바로 아래로 100px 이상 끌어올려 전투 시야 방해를 제거하고, STAGGER 텍스트 잘림도 함께 수정',
+      '[SAO 원작 스타일 플레이어·파티원 통합 체력바 고도화] 반투명 실버그레이 플레이트·좌측 C자 노치·선명한 계단형 녹색 HP 바를 더 정교하게 다듬고, 모든 AI·온라인 파티원 체력바도 동일한 소아온 스타일로 통일',
+      '[AI 파티원 3D 모델 전면 적용 & 중복 방지] 네모 도형이던 AI 파티원 3인(KLEIN·ASUNA·SILICA)을 플레이어 캐릭터 모델을 제외한 서로 겹치지 않는 3D 모델(클라인·유우키·도적·철갑 기사)로 교체',
+      '[부활 시스템 삭제] 전투 중 부활 버튼과 자동 부활 로직을 제거'
+    ]
+  };
   const v2120Note = {
-    version: 'v2.1.20 (현재 버전)',
+    version: 'v2.1.20',
     date: '2026-12-04',
     items: [
       '[상단 보스 총 체력바 단일화] 우측 ×4 배지와 4칸 표시를 제거하고, 상단 큰 보스 체력바가 보스 전체 체력(100% → 0%)을 한 번에 보여주어 다 깎이면 바로 처치되도록 직관화',
@@ -6448,7 +6497,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
