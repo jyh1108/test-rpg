@@ -898,6 +898,8 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     triggerAttack(comboStep = null, targetAtkCd = 0.72) {
       if (this.dead || this.downed) return null;
       restoreProceduralBones();
+      cloned.position.set(0, 0, 0);
+      cloned.rotation.y = 0;
       activeSkillId = null;
       isProceduralSkill = false;
       const pool = attackPools[weaponTypeId] || attackPools.sword_shield;
@@ -973,6 +975,8 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     triggerDodge(dashVisualDur = 0.34) {
       if (this.dead || this.downed) return;
       restoreProceduralBones();
+      cloned.position.set(0, 0, 0);
+      cloned.rotation.y = 0;
       activeSkillId = null;
       isProceduralSkill = false;
       const dur = playOneShot(['roll', 'dodge_back'], dashVisualDur, false, {
@@ -1055,6 +1059,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
         this.actionTimer = Math.max(0, this.actionTimer - dt);
         const sp = 1 - this.actionTimer / Math.max(0.01, this.actionDuration);
         cloned.rotation.y = 0;
+        cloned.position.x = 0;
         cloned.position.y = 0;
         cloned.position.z = 0;
 
@@ -1129,75 +1134,113 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
           applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
         } else if (activeSkillId === 'horizontal_square') {
-          // v21.30 SAO Horizontal Square: Clean 4-Stroke Continuous Rhombus (◇) Motion (1.06s total)
-          // Beat 0 (sp 0.00..0.095, 0.00..0.10s): Quick Windup -> Right-Mid (pR)
-          // Beat 1 (sp 0.095..0.285, 0.10..0.30s): Stroke 1 (R -> T: Right-Mid up to Top-Center)
-          // Beat 2 (sp 0.285..0.475, 0.30..0.50s): Stroke 2 (T -> L: Top-Center down to Left-Mid)
-          // Beat 3 (sp 0.475..0.665, 0.50..0.70s): Stroke 3 (L -> B: Left-Mid down to Bottom-Center)
-          // Beat 4 (sp 0.665..0.855, 0.70..0.91s): Stroke 4 (B -> R: Bottom-Center up-right closing ◇!)
-          // Beat 5 (sp 0.855..1.000, 0.91..1.06s): Clean Return -> Idle_Sword
+          // v21.31 SAO Horizontal Square: 4-Stroke Dart-Forward & Snap-Back Rhombus (◇) Motion (1.06s total)
+          // On EACH of the 4 strokes, the body explosively darts forward (+1.38~1.65m) into the slash
+          // and zips right back to origin before launching into the next stroke!
           const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
           const blendPose = (pa, pb, t) => ({
             s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
             ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
-            ul: lerp3(pa.ul, pb.ul, t), pz: pa.pz + (pb.pz - pa.pz) * t
+            ul: lerp3(pa.ul, pb.ul, t)
           });
           const pZ = {
             s1: [0, 0, 0], s2: [0, 0, 0], hd: [0, 0, 0],
-            ur: [0, 0, 0], lr: [0, 0, 0], hr: [0, 0, 0], ul: [0, 0, 0], pz: 0
+            ur: [0, 0, 0], lr: [0, 0, 0], hr: [0, 0, 0], ul: [0, 0, 0]
           };
           const pR = {
-            s1: [0.04, -0.44, -0.05], s2: [0.04, -0.48, -0.05], hd: [-0.02, 0.34, 0],
+            s1: [0.06, -0.44, -0.05], s2: [0.06, -0.48, -0.05], hd: [-0.04, 0.34, 0],
             ur: [-1.26, 0.52, 0.74],  lr: [-0.30, -0.18, 0.48], hr: [-0.75, 0.12, 0],
-            ul: [0.18, 0.28, 0.22],   pz: 0.08
+            ul: [0.20, 0.28, 0.24]
           };
           const pT = {
-            s1: [-0.15, 0.08, -0.04], s2: [-0.17, 0.10, -0.04], hd: [0.06, -0.06, 0],
+            s1: [-0.14, 0.08, -0.04], s2: [-0.16, 0.10, -0.04], hd: [0.06, -0.06, 0],
             ur: [-1.52, 0.78, 0.78],  lr: [-0.42, -0.18, 0.38], hr: [-0.74, 0.06, 0],
-            ul: [0.22, -0.12, 0.26],  pz: 0.14
+            ul: [0.24, -0.12, 0.28]
           };
           const pL = {
-            s1: [0.08, 0.62, 0.05],   s2: [0.06, 0.66, 0.05],   hd: [-0.04, -0.42, 0],
+            s1: [0.10, 0.62, 0.05],   s2: [0.08, 0.66, 0.05],   hd: [-0.06, -0.42, 0],
             ur: [-1.18, 0.44, 0.58],  lr: [-0.10, -0.16, 0.42], hr: [-0.72, 0.18, 0],
-            ul: [0.26, -0.48, 0.32],  pz: 0.18
+            ul: [0.28, -0.48, 0.34]
           };
           const pB = {
             s1: [0.26, 0.24, 0.07],   s2: [0.22, 0.28, 0.07],   hd: [-0.18, -0.20, 0],
             ur: [-0.99, 0.23, 0.51],  lr: [0.02, -0.18, 0.54],  hr: [-0.76, 0.27, 0],
-            ul: [0.30, -0.30, 0.28],  pz: 0.20
+            ul: [0.32, -0.30, 0.30]
           };
 
           const snap = (u) => {
-            // Crisp sword-skill slash acceleration (0..0.82 rapid strike, 0.82..1.00 brief corner accent)
-            const c = Math.min(1, u / 0.84);
-            return 1 - Math.pow(1 - c, 2.2);
+            const c = Math.min(1, u / 0.76);
+            return 1 - Math.pow(1 - c, 2.3);
+          };
+          // Rapid forward surge (0..0.44) -> snappy return to origin (0.44..1.00) on every single stroke!
+          const dartCurve = (u) => {
+            if (u <= 0.44) {
+              const k = u / 0.44;
+              return Math.sin(k * Math.PI * 0.5);
+            }
+            const k = (u - 0.44) / 0.56;
+            return Math.pow(Math.cos(k * Math.PI * 0.5), 1.25);
           };
 
           let cur;
+          let bodyX = 0;
+          let bodyY = 0;
+          let bodyZ = 0;
+          let dartAmt = 0;
+
           if (sp < 0.095) {
-            cur = blendPose(pZ, pR, Math.sin((sp / 0.095) * Math.PI * 0.5));
+            const w = Math.sin((sp / 0.095) * Math.PI * 0.5);
+            cur = blendPose(pZ, pR, w);
+            bodyZ = -0.16 * w; // quick coiled pull-back before 1st dash
+            bodyY = -0.04 * w;
           } else if (sp < 0.285) {
-            cur = blendPose(pR, pT, snap((sp - 0.095) / 0.190));
+            const u = (sp - 0.095) / 0.190;
+            cur = blendPose(pR, pT, snap(u));
+            dartAmt = dartCurve(u);
+            bodyZ = -0.12 * (1 - dartAmt) + 1.38 * dartAmt;
+            bodyX = (-0.26 * (1 - u)) * dartAmt;
+            bodyY = -0.07 * dartAmt;
           } else if (sp < 0.475) {
-            cur = blendPose(pT, pL, snap((sp - 0.285) / 0.190));
+            const u = (sp - 0.285) / 0.190;
+            cur = blendPose(pT, pL, snap(u));
+            dartAmt = dartCurve(u);
+            bodyZ = -0.08 * (1 - dartAmt) + 1.42 * dartAmt;
+            bodyX = (0.28 * u) * dartAmt;
+            bodyY = -0.07 * dartAmt;
           } else if (sp < 0.665) {
-            cur = blendPose(pL, pB, snap((sp - 0.475) / 0.190));
+            const u = (sp - 0.475) / 0.190;
+            cur = blendPose(pL, pB, snap(u));
+            dartAmt = dartCurve(u);
+            bodyZ = -0.08 * (1 - dartAmt) + 1.46 * dartAmt;
+            bodyX = (0.26 * (1 - u)) * dartAmt;
+            bodyY = -0.08 * dartAmt;
           } else if (sp < 0.855) {
-            cur = blendPose(pB, pR, snap((sp - 0.665) / 0.190));
+            const u = (sp - 0.665) / 0.190;
+            cur = blendPose(pB, pR, snap(u));
+            dartAmt = dartCurve(u);
+            bodyZ = -0.08 * (1 - dartAmt) + 1.65 * dartAmt; // biggest finishing lunge!
+            bodyX = (-0.24 * u) * dartAmt;
+            bodyY = -0.07 * dartAmt;
           } else {
             const raw = (sp - 0.855) / 0.145;
-            cur = blendPose(pR, pZ, raw * raw);
+            const r = 1 - raw * raw;
+            cur = blendPose(pZ, pR, r);
+            bodyZ = -0.06 * r;
           }
 
-          cloned.position.y = 0;
-          cloned.position.z = cur.pz;
-          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
-          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
-          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          cloned.position.x = bodyX;
+          cloned.position.y = bodyY;
+          cloned.position.z = bodyZ;
+          // Add aerodynamic forward dash lean synchronized with each forward dart!
+          const lean1 = 0.24 * dartAmt;
+          const lean2 = 0.16 * dartAmt;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0] + lean1, cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0] + lean2, cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0] - 0.26 * dartAmt, cur.hd[1], cur.hd[2]);
           applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
           applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
           applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
-          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0] + 0.18 * dartAmt, cur.ul[1], cur.ul[2]);
         } else if (activeSkillId === 'shield_bash') {
           const env = sp < 0.22 ? (sp / 0.22) : (sp > 0.72 ? Math.max(0, (1 - sp) / 0.28) : 1.0);
           cloned.position.z = 0.28 * env;
@@ -1234,6 +1277,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           this.actionType = null;
           activeSkillId = null;
           isProceduralSkill = false;
+          cloned.position.x = 0;
           cloned.position.y = 0;
           cloned.position.z = 0;
           cloned.rotation.y = 0;

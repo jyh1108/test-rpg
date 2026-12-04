@@ -4126,6 +4126,13 @@ function performAttack(skillObj = null) {
         {
           delay: st.delay,
           fn: () => {
+            combatVfx.spawnHitSparks({
+              x: px0 + aimX * 0.45,
+              y: 0.25,
+              z: pz0 + aimZ * 0.45,
+              color: 0x67e8f9,
+              count: 5
+            });
             combatVfx.spawnSaoSwordTrail({
               startX: st.a.x, startZ: st.a.z, startY: st.a.y,
               endX: st.b.x, endZ: st.b.z, endY: st.b.y,
@@ -6531,8 +6538,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2131Note = {
+    version: 'v2.1.31 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[호리존탈 스퀘어 4연속 전진 돌진·복귀 모션 강화] 4개의 마름모(◇) 획을 그을 때마다 캐릭터 몸이 전방(+1.38~1.65m)으로 빠르게 파고들어 베고 즉시 제자리로 돌아오는 왕복 돌진 스텝(전진 숙임·측면 위빙·발밑 스파크 포함)을 적용해 박진감 있는 SAO 연격 모션으로 업그레이드'
+    ]
+  };
   const v2130Note = {
-    version: 'v2.1.30 (현재 버전)',
+    version: 'v2.1.30',
     date: '2026-12-04',
     items: [
       '[한손검 호리존탈 스퀘어 전용 4연격 모션 & 순차 마름모(◇) 임팩트] 오른손 검이 푸른 시안 빛으로 점화되며 ① 우측→상단(1획·22%) → ② 상단→좌측(2획·22%) → ③ 좌측→하단(3획·24%) → ④ 하단→우측 피니시(4획·32% + 충격파) 순서로 4번의 연속 참격 모션에 맞춰 마름모(◇)가 한 획씩 완성되고, 4변이 모두 빛난 뒤 함께 소멸하도록 정밀 구현'
@@ -7211,7 +7225,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2131Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
