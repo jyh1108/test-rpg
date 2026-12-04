@@ -107,7 +107,7 @@ const NEW_SKILLS = {
   // === 2. 한손검 (one_hand_sword) ===
   sonic_leap: {
     id: 'sonic_leap',
-    name: '소닉 리프',
+    name: '레이지 스파이크',
     icon: '💨',
     weaponTypeId: 'one_hand_sword',
     dmgType: 'phys',
@@ -1033,7 +1033,7 @@ export const SKILL_STAT_REQUIREMENTS = {
   shield_bash: null,
   guardian_sanctuary: { vit: 10, res: 6 },
   aegis_counter: { vit: 24, str: 16 },
-  // 2) 한손검 (one_hand_sword — 5스킬: 소닉 리프 다음 버티컬 아크)
+  // 2) 한손검 (one_hand_sword — 5스킬: 레이지 스파이크 다음 버티컬 아크)
   sonic_leap: null,
   vertical_arc: { str: 8, agi: 5 },
   horizontal_square: { str: 14, agi: 8 },

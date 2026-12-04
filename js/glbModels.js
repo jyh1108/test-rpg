@@ -657,12 +657,14 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     if (!target) return;
     target.setLoop(THREE.LoopRepeat, Infinity);
     target.timeScale = mode === 'run' ? speedScale * 0.92 : speedScale * 0.95;
-    if (activeLoco === target && target.isRunning()) return;
+    if (activeLoco === target && target.isRunning() && target.getEffectiveWeight() >= 0.99) return;
+    target.stopFading();
+    target.enabled = true;
     if (activeLoco && activeLoco !== target) {
       target.reset().setEffectiveWeight(1).play();
       activeLoco.crossFadeTo(target, 0.14, false);
     } else {
-      target.reset().setEffectiveWeight(1).play();
+      target.setEffectiveWeight(1).play();
     }
     activeLoco = target;
   };
@@ -750,6 +752,22 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
   let wasDowned = false;
   let wasFlashing = false;
   let activeSkillId = null;
+  let isProceduralSkill = false;
+  const savedProceduralQuats = new Map();
+  const applyProceduralBoneDelta = (bone, rx, ry, rz) => {
+    if (!bone) return;
+    if (!savedProceduralQuats.has(bone)) {
+      savedProceduralQuats.set(bone, bone.quaternion.clone());
+    }
+    applyParentDeltaEuler(bone, rx, ry, rz);
+  };
+  const restoreProceduralBones = () => {
+    if (savedProceduralQuats.size === 0) return;
+    savedProceduralQuats.forEach((q, bone) => {
+      bone.quaternion.copy(q);
+    });
+    savedProceduralQuats.clear();
+  };
   let rightGlowTimer = 0;
   let rightGlowDur = 0.55;
   const rightGlowColor = new THREE.Color(0x38bdf8);
@@ -813,7 +831,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     // 1) 검방패 (Sword & Shield): Shield skills glow LEFT SHIELD ONLY! Sword skills glow RIGHT SWORD ONLY!
     shield_bash:         { clips: ['shield_oneshot', 'defend'],              dur: 0.46, hand: 'left',  color: 0x38bdf8, glowDur: 0.58 },
     guardian_sanctuary:  { clips: ['defend', 'power_burst'],                 dur: 0.60, hand: 'left',  color: 0xfbbf24, glowDur: 0.72 },
-    vertical_arc:        { clips: ['idle_sword', 'idle_a'], dur: 0.94, hand: 'right', color: 0x38bdf8, glowDur: 1.02, proceduralPose: true },
+    vertical_arc:        { clips: ['idle_sword', 'idle_a'], dur: 0.82, hand: 'right', color: 0x38bdf8, glowDur: 0.90, proceduralPose: true },
     aegis_counter:       { clips: ['shield_oneshot', 'sword_attack'],        dur: 0.58, hand: 'both',  color: 0xfde047, leftColor: 0xfbbf24, glowDur: 0.68 },
     // 2) 한손검 (One-Hand Sword)
     sonic_leap:          { clips: ['spear_thrust', 'sword_attack'],          dur: 0.44, hand: 'right', color: 0x38bdf8, glowDur: 0.58 },
@@ -869,12 +887,19 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
 
     setLocomotion(mode, speedScale = 1.0) {
       if (this.dead || this.downed) return;
+      if (isProceduralSkill && this.actionTimer > 0) {
+        desiredLocoMode = mode;
+        desiredLocoSpeed = speedScale;
+        return;
+      }
       playLoco(mode, speedScale);
     },
 
     triggerAttack(comboStep = null, targetAtkCd = 0.72) {
       if (this.dead || this.downed) return null;
+      restoreProceduralBones();
       activeSkillId = null;
+      isProceduralSkill = false;
       const pool = attackPools[weaponTypeId] || attackPools.sword_shield;
       if (typeof comboStep === 'number') this.comboIndex = ((comboStep % pool.length) + pool.length) % pool.length;
       else this.comboIndex = (this.comboIndex + 1) % pool.length;
@@ -905,18 +930,35 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
         igniteWeaponGlow('right', 0x38bdf8, 0.46);
       }
 
+      restoreProceduralBones();
       let dur = targetDur;
       if (prof?.proceduralPose) {
+        isProceduralSkill = true;
         if (activeOneShot) {
-          activeOneShot.fadeOut(0.06);
+          activeOneShot.stop();
           activeOneShot = null;
           activeOneShotKey = null;
           activeOneShotSplittable = false;
           activeOneShotIsUpper = false;
         }
-        stopLowerLoco(0.06);
-        playLoco('idle', 0.35);
+        stopLowerLoco(0);
+        if (activeLoco) {
+          activeLoco.stop();
+          activeLoco = null;
+        }
+        const idleKey = getIdleClipName();
+        const idleAct = getAction(idleKey) || getAction('idle_a') || getAction(Object.keys(clipsByKey)[0]);
+        if (idleAct) {
+          idleAct.stopFading();
+          idleAct.enabled = true;
+          idleAct.reset();
+          idleAct.setLoop(THREE.LoopRepeat, Infinity);
+          idleAct.timeScale = 0.05;
+          idleAct.setEffectiveWeight(1).play();
+          activeLoco = idleAct;
+        }
       } else {
+        isProceduralSkill = false;
         dur = Math.min(0.86, playOneShot(list, targetDur, false, {
           splittable: false,
           minSpeed: 0.85,
@@ -930,7 +972,9 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
 
     triggerDodge(dashVisualDur = 0.34) {
       if (this.dead || this.downed) return;
+      restoreProceduralBones();
       activeSkillId = null;
+      isProceduralSkill = false;
       const dur = playOneShot(['roll', 'dodge_back'], dashVisualDur, false, {
         splittable: false,
         minSpeed: 1.6,
@@ -973,6 +1017,8 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
         playLoco('idle', 1.0);
       }
 
+      // Always restore any procedurally-overridden bones BEFORE mixer evaluates this frame (zero accumulation!)
+      restoreProceduralBones();
       mixer.update(dt);
 
       // Dirty-flagged hit flash emissive feedback (zero material churn when idle)
@@ -1013,107 +1059,96 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
         cloned.position.z = 0;
 
         if (activeSkillId === 'vertical_arc') {
-          // v21.28 Vertical Arc (One-Handed Sword 2-Hit V-Slash, mathematically solved on Kirito/Yuuki Idle_Sword!)
-          // Pose A (High-Right Windup): tip=(-0.82, 1.99, 0.55)
-          // Pose B (Low-Center Vertex): tip=(+0.01, 0.26, 1.23)
-          // Pose C (High-Left Uppercut): tip=(+0.94, 2.16, 0.81)
+          // v21.29 Vertical Arc: Clean 2-Stroke V-Slash ONLY (0.82s total, zero extra fidget/accumulation!)
+          // 0.00..0.13s (sp 0.00..0.16): Raise glowing right sword to High-Right (Pose A)
+          // 0.13..0.34s (sp 0.16..0.41): Stroke 1 (\) Downward Diagonal Slash -> Low-Center (Pose A -> Pose B)
+          // 0.34..0.47s (sp 0.41..0.57): Clean Hold at V Vertex (Pose B — zero jitter while Stroke 1 glows!)
+          // 0.47..0.68s (sp 0.57..0.83): Stroke 2 (/) Upward Diagonal Uppercut -> High-Left (Pose B -> Pose C)
+          // 0.68..0.82s (sp 0.83..1.00): Clean Return to Idle (Pose C -> Idle)
           const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
           const Z0 = [0, 0, 0];
           const pA = {
             s1: [-0.10, -0.34, -0.06], s2: [-0.10, -0.36, -0.06], hd: [0.04, 0.22, 0],
             ur: [-1.60, 0.86, 0.92],   lr: [-0.56, -0.19, 0.43],  hr: [-0.80, 0.06, 0],
-            ul: [0.22, 0.28, 0.24],    py: 0.03, pz: -0.04
+            ul: [0.18, 0.24, 0.20],    pz: -0.03
           };
           const pB = {
-            s1: [0.28, 0.34, 0.08],    s2: [0.24, 0.38, 0.08],    hd: [-0.20, -0.26, 0],
+            s1: [0.26, 0.32, 0.08],    s2: [0.22, 0.36, 0.08],    hd: [-0.18, -0.24, 0],
             ur: [-0.99, 0.23, 0.51],   lr: [0.02, -0.18, 0.54],   hr: [-0.76, 0.27, 0],
-            ul: [0.34, -0.38, 0.30],   py: -0.08, pz: 0.22
+            ul: [0.30, -0.34, 0.28],   pz: 0.18
           };
           const pC = {
-            s1: [-0.16, 0.58, -0.10],  s2: [-0.18, 0.62, -0.10],  hd: [0.06, -0.34, 0],
+            s1: [-0.14, 0.56, -0.08],  s2: [-0.16, 0.60, -0.08],  hd: [0.05, -0.32, 0],
             ur: [-1.38, 0.64, 0.62],   lr: [-0.24, -0.16, 0.32],  hr: [-0.70, 0.06, 0],
-            ul: [0.26, -0.52, 0.34],   py: 0.18, pz: 0.26
+            ul: [0.24, -0.48, 0.32],   pz: 0.20
           };
 
           let cur;
-          if (sp < 0.14) {
-            // Beat 0 (0.00..0.13s): Raise glowing right sword high-right (Idle -> Pose A)
-            const t = Math.sin((sp / 0.14) * Math.PI * 0.5);
+          if (sp < 0.16) {
+            const t = Math.sin((sp / 0.16) * Math.PI * 0.5);
             cur = {
               s1: lerp3(Z0, pA.s1, t), s2: lerp3(Z0, pA.s2, t), hd: lerp3(Z0, pA.hd, t),
               ur: lerp3(Z0, pA.ur, t), lr: lerp3(Z0, pA.lr, t), hr: lerp3(Z0, pA.hr, t),
-              ul: lerp3(Z0, pA.ul, t), py: pA.py * t, pz: pA.pz * t
+              ul: lerp3(Z0, pA.ul, t), pz: pA.pz * t
             };
-          } else if (sp < 0.37) {
-            // Beat 1 (0.13..0.35s): Stroke 1 Diagonal Downward Slash from Right -> Low-Center (Pose A -> Pose B)
-            const raw = (sp - 0.14) / 0.23;
-            const t = 1 - Math.pow(1 - raw, 2.3);
+          } else if (sp < 0.41) {
+            const raw = (sp - 0.16) / 0.25;
+            const t = 1 - Math.pow(1 - raw, 2.2);
             cur = {
               s1: lerp3(pA.s1, pB.s1, t), s2: lerp3(pA.s2, pB.s2, t), hd: lerp3(pA.hd, pB.hd, t),
               ur: lerp3(pA.ur, pB.ur, t), lr: lerp3(pA.lr, pB.lr, t), hr: lerp3(pA.hr, pB.hr, t),
-              ul: lerp3(pA.ul, pB.ul, t),
-              py: pA.py + (pB.py - pA.py) * t,
-              pz: pA.pz + (pB.pz - pA.pz) * t
+              ul: lerp3(pA.ul, pB.ul, t), pz: pA.pz + (pB.pz - pA.pz) * t
             };
-          } else if (sp < 0.51) {
-            // Beat 2 (0.35..0.48s): Brief coiled hold at bottom V vertex (Stroke 1 shines alone!)
-            const coil = Math.sin(((sp - 0.37) / 0.14) * Math.PI) * 0.03;
-            cur = { ...pB, py: pB.py - coil, pz: pB.pz + coil * 0.5 };
-          } else if (sp < 0.77) {
-            // Beat 3 (0.48..0.72s): Stroke 2 Explosive Upward Diagonal Slash -> High-Left (Pose B -> Pose C)
-            const raw = (sp - 0.51) / 0.26;
+          } else if (sp < 0.57) {
+            cur = pB;
+          } else if (sp < 0.83) {
+            const raw = (sp - 0.57) / 0.26;
             const t = 1 - Math.pow(1 - raw, 2.1);
-            const hop = Math.sin(raw * Math.PI) * 0.14;
             cur = {
               s1: lerp3(pB.s1, pC.s1, t), s2: lerp3(pB.s2, pC.s2, t), hd: lerp3(pB.hd, pC.hd, t),
               ur: lerp3(pB.ur, pC.ur, t), lr: lerp3(pB.lr, pC.lr, t), hr: lerp3(pB.hr, pC.hr, t),
-              ul: lerp3(pB.ul, pC.ul, t),
-              py: pB.py + (pC.py - pB.py) * t + hop,
-              pz: pB.pz + (pC.pz - pB.pz) * t
+              ul: lerp3(pB.ul, pC.ul, t), pz: pB.pz + (pC.pz - pB.pz) * t
             };
           } else {
-            // Beat 4 (0.72..0.94s): Smooth recovery (Pose C -> Idle)
-            const raw = (sp - 0.77) / 0.23;
+            const raw = (sp - 0.83) / 0.17;
             const t = 1 - raw * raw;
             cur = {
               s1: lerp3(Z0, pC.s1, t), s2: lerp3(Z0, pC.s2, t), hd: lerp3(Z0, pC.hd, t),
               ur: lerp3(Z0, pC.ur, t), lr: lerp3(Z0, pC.lr, t), hr: lerp3(Z0, pC.hr, t),
-              ul: lerp3(Z0, pC.ul, t), py: pC.py * t, pz: pC.pz * t
+              ul: lerp3(Z0, pC.ul, t), pz: pC.pz * t
             };
           }
 
-          cloned.position.y = cur.py;
+          cloned.position.y = 0;
           cloned.position.z = cur.pz;
-          applyParentDeltaEuler(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
-          applyParentDeltaEuler(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
-          applyParentDeltaEuler(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
-          applyParentDeltaEuler(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
-          applyParentDeltaEuler(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
-          applyParentDeltaEuler(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
-          applyParentDeltaEuler(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
         } else if (activeSkillId === 'shield_bash') {
-          // Shield-First Forward Ramming Bash: left shoulder & shield drive hard forward!
           const env = sp < 0.22 ? (sp / 0.22) : (sp > 0.72 ? Math.max(0, (1 - sp) / 0.28) : 1.0);
           cloned.position.z = 0.28 * env;
           cloned.position.y = -0.05 * env;
-          applyParentDeltaEuler(bones.spine_01, 0.20 * env, -0.34 * env, 0);
-          applyParentDeltaEuler(bones.spine_02, 0.16 * env, -0.32 * env, 0);
-          applyParentDeltaEuler(bones.upperarm_l, -0.38 * env, 0.62 * env, 0.25 * env);
-          applyParentDeltaEuler(bones.upperarm_r, 0.25 * env, -0.40 * env, -0.25 * env);
+          applyProceduralBoneDelta(bones.spine_01, 0.20 * env, -0.34 * env, 0);
+          applyProceduralBoneDelta(bones.spine_02, 0.16 * env, -0.32 * env, 0);
+          applyProceduralBoneDelta(bones.upperarm_l, -0.38 * env, 0.62 * env, 0.25 * env);
+          applyProceduralBoneDelta(bones.upperarm_r, 0.25 * env, -0.40 * env, -0.25 * env);
         } else if (activeSkillId === 'guardian_sanctuary' || activeSkillId === 'aegis_barrier') {
           const env = Math.sin(sp * Math.PI);
-          applyParentDeltaEuler(bones.spine_01, -0.08 * env, -0.15 * env, 0);
-          applyParentDeltaEuler(bones.upperarm_l, -0.55 * env, 0.45 * env, 0.30 * env);
+          applyProceduralBoneDelta(bones.spine_01, -0.08 * env, -0.15 * env, 0);
+          applyProceduralBoneDelta(bones.upperarm_l, -0.55 * env, 0.45 * env, 0.30 * env);
         } else if (activeSkillId === 'sonic_leap' || activeSkillId === 'vorpal_strike' || activeSkillId === 'linear' || activeSkillId === 'flashing_penetrator' || activeSkillId === 'phantom_rush') {
-          // Aerodynamic forward thrust lunge (1000010658.png posture!)
           const env = sp < 0.16 ? (sp / 0.16) : (sp > 0.76 ? Math.max(0, (1 - sp) / 0.24) : 1.0);
           cloned.position.y = -0.06 * env;
           cloned.position.z = 0.25 * env;
-          applyParentDeltaEuler(bones.spine_01, 0.26 * env, 0.22 * env, 0);
-          applyParentDeltaEuler(bones.spine_02, 0.20 * env, 0.26 * env, 0);
-          applyParentDeltaEuler(bones.head, -0.34 * env, -0.28 * env, 0);
-          applyParentDeltaEuler(bones.upperarm_r, -0.18 * env, 0.52 * env, -0.36 * env);
-          applyParentDeltaEuler(bones.upperarm_l, 0.32 * env, -0.45 * env, 0.38 * env);
+          applyProceduralBoneDelta(bones.spine_01, 0.26 * env, 0.22 * env, 0);
+          applyProceduralBoneDelta(bones.spine_02, 0.20 * env, 0.26 * env, 0);
+          applyProceduralBoneDelta(bones.head, -0.34 * env, -0.28 * env, 0);
+          applyProceduralBoneDelta(bones.upperarm_r, -0.18 * env, 0.52 * env, -0.36 * env);
+          applyProceduralBoneDelta(bones.upperarm_l, 0.32 * env, -0.45 * env, 0.38 * env);
         } else if (activeSkillId === 'cyclone_blade' || activeSkillId === 'berserk_whirl' || activeSkillId === 'crimson_dance' || activeSkillId === 'double_circular') {
           // 360-degree whirlwind spin!
           cloned.rotation.y = sp * Math.PI * 2;
@@ -1125,12 +1160,18 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
         }
 
         if (this.actionTimer <= 0) {
+          const wasProc = isProceduralSkill;
           this.actionType = null;
           activeSkillId = null;
+          isProceduralSkill = false;
           cloned.position.y = 0;
           cloned.position.z = 0;
           cloned.rotation.y = 0;
-          if (activeOneShot) {
+          if (wasProc) {
+            restoreProceduralBones();
+            activeLoco = null;
+            playLoco(desiredLocoMode, desiredLocoSpeed);
+          } else if (activeOneShot) {
             const prev = activeOneShot;
             activeOneShot = null;
             activeOneShotKey = null;

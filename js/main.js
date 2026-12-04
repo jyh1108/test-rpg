@@ -1151,6 +1151,7 @@ function resetMovementInput() {
     state.player.dashTimer = 0;
     state.player.faceLockTimer = 0;
   state.player.swingTimer = 0;
+  state.player.skillLockTimer = 0;
   state.pendingSkillEvents = [];
   }
 }
@@ -2480,7 +2481,7 @@ function syncCombatActionButtonIcons(stats) {
   if (stats.sk2?.id) {
     setActionBtnImg('sk2-icon', `./assets/skills/${stats.sk2.id}.png`, stats.sk2.icon || '🌀', false);
     if (sk2Btn) sk2Btn.classList.remove('empty-skill-slot');
-    if (sk2Lbl) sk2Lbl.textContent = stats.sk2.name.slice(0, 4);
+    if (sk2Lbl) sk2Lbl.textContent = stats.sk2.name.slice(0, 4).trim();
     if (sk2Mp) sk2Mp.textContent = getSkillMpCost(stats.sk2);
   } else {
     setActionBtnImg('sk2-icon', null, '🔒', false);
@@ -2491,7 +2492,7 @@ function syncCombatActionButtonIcons(stats) {
   setActionBtnImg('dodge-icon', './assets/skills/dodge.png', '💨', false);
 
   const sk1Lbl = document.getElementById('sk1-label');
-  if (sk1Lbl && stats.sk1) sk1Lbl.textContent = stats.sk1.name.slice(0, 4);
+  if (sk1Lbl && stats.sk1) sk1Lbl.textContent = stats.sk1.name.slice(0, 4).trim();
   const sk1Mp = document.getElementById('sk1-mp');
   if (sk1Mp && stats.sk1) sk1Mp.textContent = getSkillMpCost(stats.sk1);
 }
@@ -3870,7 +3871,10 @@ function performAttack(skillObj = null) {
   state.player.faceLockTimer = 0;
 
   // Stop in place during the swing so facing & animation align 100%
-  state.player.swingTimer = skillObj ? 0.40 : Math.max(0.24, Math.min(0.46, stats.effectiveAtkCd * 0.58));
+  state.player.swingTimer = skillObj ? 0.46 : Math.max(0.24, Math.min(0.46, stats.effectiveAtkCd * 0.58));
+  if (skillObj) {
+    state.player.skillLockTimer = Math.max(state.player.skillLockTimer || 0, state.player.swingTimer);
+  }
   const pCtrl = state.player.mesh?.userData?.animCtrl;
   const isSk2 = Boolean(skillObj && stats.sk2 && skillObj.id === stats.sk2.id);
   if (pCtrl) {
@@ -3927,7 +3931,8 @@ function performAttack(skillObj = null) {
     state.shakeTimer = 0.12;
   } else if (sid === 'vertical_arc') {
     // 한손검 2번 [버티컬 아크]: 오른쪽 상단 사선 내려베기(1획) -> 꼭짓점 전환 -> 올려베기(2획) V자 완성!
-    state.player.swingTimer = 0.86;
+    state.player.swingTimer = 0.80;
+    state.player.skillLockTimer = 0.82;
     // Note: in Three.js Y-up, (rightX, rightZ) = (cos(rotY), -sin(rotY)) is character's LEFT; (-rightX, -rightZ) is character's RIGHT!
     // Tilt the V slightly forward at the top tips (dist 2.38) vs closer bottom vertex (dist 1.78) so the V reads HUGE from the 53° top-down camera!
     const topDist = 2.38;
@@ -5780,6 +5785,7 @@ if (townInteractBtnEl) {
 
 function triggerAttack() {
   if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0) return;
+  if ((state.player.skillLockTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   if (state.player.atkCd > 0) return;
   state.player.atkCd = getPlayerStats().effectiveAtkCd;
@@ -5816,6 +5822,9 @@ function triggerDodge() {
   state.player.dashDirZ = dirZ;
   state.player.dashSparkDone = false;
   state.player.faceLockTimer = 0;
+  state.player.swingTimer = 0;
+  state.player.skillLockTimer = 0;
+  state.pendingSkillEvents = [];
   if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerDodge(0.32);
   combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x34d399, maxRadius: 1.1, duration: 0.22 });
   if (state.combatType === 'duel') recordMyDuelAction('dodge', 0);
@@ -6437,8 +6446,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2129Note = {
+    version: 'v2.1.29 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[버티컬 아크 모션 중복/과다 휘두름 버그 수정] ① 스킬 시전 중 직전 평타 모션 잔상·평타 홀드/연타 끼어들기를 완전 차단(skillLockTimer)하고, ② 매 프레임 본 회전값 누적 및 Idle 가중치 0 버그를 수정해 정확히 "우상단 사선 내려베기(\) → 꼭짓점 유지 → 좌상단 올려치기(/)" 2획만 깔끔하게 동작하도록 교정',
+      '[한손검 1번 스킬 명칭 변경] 기존 "소닉 리프"를 SAO 원작 고속 돌진 베기에 맞는 "레이지 스파이크"로 개명 (기존 강화 레벨·세이브·아이콘 100% 유지)'
+    ]
+  };
   const v2128Note = {
-    version: 'v2.1.28 (현재 버전)',
+    version: 'v2.1.28',
     date: '2026-12-04',
     items: [
       '[버티컬 아크 → 한손검 이전 (무기별 스킬 개수 가변화)] 버티컬 아크를 검방패에서 한손검의 2번째 스킬(소닉 리프 바로 다음, 해금 조건: 힘 8 · 민첩 5)로 이전해 검방패 3스킬 · 한손검 5스킬 구조로 개편',
@@ -7102,7 +7119,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -7761,9 +7778,10 @@ function animate(now) {
     }
 
     if (state.player.faceLockTimer > 0) state.player.faceLockTimer = Math.max(0, state.player.faceLockTimer - dt);
+    if ((state.player.skillLockTimer || 0) > 0) state.player.skillLockTimer = Math.max(0, state.player.skillLockTimer - dt);
 
-    // Continuous attack while holding Attack button (mobile multi-touch) or Space key (PC)
-    if ((attackHoldActive || keys['Space']) && !state.player.downed && state.player.dashTimer <= 0 && state.player.atkCd <= 0) {
+    // Continuous attack while holding Attack button (mobile multi-touch) or Space key (PC) — paused during active skills!
+    if ((attackHoldActive || keys['Space']) && !state.player.downed && state.player.dashTimer <= 0 && (state.player.skillLockTimer || 0) <= 0 && state.player.atkCd <= 0) {
       triggerAttack();
     }
 
