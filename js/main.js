@@ -1970,7 +1970,7 @@ initPartyBoardUI({
     if (!out || state.mode !== 'combat' || !isOnlineClient(save)) return;
     if (out.type === 'dungeon_victory' && state.combatType === 'dungeon') {
       if (!state.victoryPending) {
-        state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
+        clearAllTelegraphs();
         state.victoryPending = 'dungeon';
         state.victoryDelay = 1.80;
       }
@@ -1983,7 +1983,7 @@ initPartyBoardUI({
           state.boss.hp = 0;
           state.shakeTimer = 0.35;
         }
-        state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
+        clearAllTelegraphs();
         state.victoryPending = 'boss';
         state.victoryDelay = 2.35;
       }
@@ -2279,7 +2279,7 @@ function clearCombatEntities() {
   clearAllMobHpBars();
   state.mobs.forEach((m) => scene.remove(m.mesh)); state.mobs = [];
   state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
-  state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
+  clearAllTelegraphs();
   state.projectiles.forEach((p) => { scene.remove(p.mesh); if (p.mat) p.mat.dispose(); }); state.projectiles = [];
   if (state.duel?.opp?.mesh) {
     scene.remove(state.duel.opp.mesh);
@@ -3143,26 +3143,194 @@ function isPointInLine(px, pz, bx, bz, length, width, angle) {
   return perp <= (width * 0.5) + 0.35;
 }
 
+function disposeTelegraph(tg) {
+  if (!tg || !tg.mesh) return;
+  scene.remove(tg.mesh);
+  tg.mesh.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material) {
+      if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+      else obj.material.dispose();
+    }
+  });
+}
+
+function clearAllTelegraphs() {
+  state.telegraphs.forEach(disposeTelegraph);
+  state.telegraphs = [];
+}
+
 function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration, color, onResolve }) {
-  let geom;
+  const group = new THREE.Group();
+  const safeDur = Math.max(0.05, duration || 1.0);
+  const borderW = Math.min(0.22, Math.max(0.11, radius * 0.032));
+
+  // Brighter highlight tint for crisp outer border & expanding leading edge
+  const edgeColor = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.38);
+
+  const baseMat = new THREE.MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity: 0.16,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const fillMat = new THREE.MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity: 0.44,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const borderMat = new THREE.MeshBasicMaterial({
+    color: edgeColor,
+    transparent: true,
+    opacity: 0.88,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const leadMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+
+  let fillMesh = null;
+  let leadMesh = null;
+
   if (type === 'circle' || type === 'share') {
-    geom = new THREE.CircleGeometry(radius, 32);
+    const segs = 36;
+    const baseMesh = new THREE.Mesh(new THREE.CircleGeometry(radius, segs), baseMat);
+    baseMesh.renderOrder = 1;
+    group.add(baseMesh);
+
+    fillMesh = new THREE.Mesh(new THREE.CircleGeometry(radius, segs), fillMat);
+    fillMesh.position.z = 0.008;
+    fillMesh.scale.set(0.02, 0.02, 1);
+    fillMesh.renderOrder = 2;
+    group.add(fillMesh);
+
+    const outerRing = new THREE.Mesh(
+      new THREE.RingGeometry(Math.max(0.08, radius - borderW), radius, segs),
+      borderMat
+    );
+    outerRing.position.z = 0.016;
+    outerRing.renderOrder = 3;
+    group.add(outerRing);
+
+    leadMesh = new THREE.Mesh(
+      new THREE.RingGeometry(Math.max(0.04, radius - borderW * 0.78), radius, segs),
+      leadMat
+    );
+    leadMesh.position.z = 0.022;
+    leadMesh.scale.set(0.02, 0.02, 1);
+    leadMesh.renderOrder = 4;
+    group.add(leadMesh);
+
+    if (type === 'share') {
+      // Extra inner guide ring for stack/share readability
+      const innerGuide = new THREE.Mesh(
+        new THREE.RingGeometry(radius * 0.44, radius * 0.50, 28),
+        borderMat
+      );
+      innerGuide.position.z = 0.018;
+      innerGuide.renderOrder = 3;
+      group.add(innerGuide);
+    }
   } else if (type === 'line') {
-    geom = new THREE.PlaneGeometry(width, radius);
-    geom.translate(0, radius * 0.5, 0);
+    const baseGeo = new THREE.PlaneGeometry(width, radius);
+    baseGeo.translate(0, radius * 0.5, 0);
+    const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+    baseMesh.renderOrder = 1;
+    group.add(baseMesh);
+
+    const fillGeo = new THREE.PlaneGeometry(width, radius);
+    fillGeo.translate(0, radius * 0.5, 0);
+    fillMesh = new THREE.Mesh(fillGeo, fillMat);
+    fillMesh.position.z = 0.008;
+    fillMesh.scale.set(1, 0.02, 1);
+    fillMesh.renderOrder = 2;
+    group.add(fillMesh);
+
+    // Fixed rectangular outer border (left, right, back, front)
+    const sideW = Math.min(0.16, borderW);
+    [-width * 0.5 + sideW * 0.5, width * 0.5 - sideW * 0.5].forEach((sx) => {
+      const sideBar = new THREE.Mesh(new THREE.PlaneGeometry(sideW, radius), borderMat);
+      sideBar.position.set(sx, radius * 0.5, 0.016);
+      sideBar.renderOrder = 3;
+      group.add(sideBar);
+    });
+    [sideW * 0.5, radius - sideW * 0.5].forEach((sy) => {
+      const capBar = new THREE.Mesh(new THREE.PlaneGeometry(width, sideW), borderMat);
+      capBar.position.set(0, sy, 0.016);
+      capBar.renderOrder = 3;
+      group.add(capBar);
+    });
+
+    // Moving front bar showing exact charge fill progress along the lane
+    leadMesh = new THREE.Mesh(new THREE.PlaneGeometry(width, sideW * 1.25), leadMat);
+    leadMesh.position.set(0, sideW * 0.65, 0.022);
+    leadMesh.renderOrder = 4;
+    group.add(leadMesh);
   } else {
-    geom = new THREE.CircleGeometry(radius, 24, -Math.PI / 4, Math.PI / 2);
+    // Front Cone (-45° ~ +45° around local +X)
+    const segs = 28;
+    const baseMesh = new THREE.Mesh(new THREE.CircleGeometry(radius, segs, -Math.PI / 4, Math.PI / 2), baseMat);
+    baseMesh.renderOrder = 1;
+    group.add(baseMesh);
+
+    fillMesh = new THREE.Mesh(new THREE.CircleGeometry(radius, segs, -Math.PI / 4, Math.PI / 2), fillMat);
+    fillMesh.position.z = 0.008;
+    fillMesh.scale.set(0.02, 0.02, 1);
+    fillMesh.renderOrder = 2;
+    group.add(fillMesh);
+
+    // Fixed outer arc + left/right straight edges
+    const outerArc = new THREE.Mesh(
+      new THREE.RingGeometry(Math.max(0.08, radius - borderW), radius, segs, 1, -Math.PI / 4, Math.PI / 2),
+      borderMat
+    );
+    outerArc.position.z = 0.016;
+    outerArc.renderOrder = 3;
+    group.add(outerArc);
+
+    const edgeW = Math.min(0.14, borderW * 0.9);
+    [-Math.PI / 4, Math.PI / 4].forEach((aEdge) => {
+      const sideGeo = new THREE.PlaneGeometry(radius, edgeW);
+      sideGeo.translate(radius * 0.5, 0, 0);
+      const sideMesh = new THREE.Mesh(sideGeo, borderMat);
+      sideMesh.rotation.z = aEdge;
+      sideMesh.position.z = 0.016;
+      sideMesh.renderOrder = 3;
+      group.add(sideMesh);
+    });
+
+    leadMesh = new THREE.Mesh(
+      new THREE.RingGeometry(Math.max(0.04, radius - borderW * 0.78), radius, segs, 1, -Math.PI / 4, Math.PI / 2),
+      leadMat
+    );
+    leadMesh.position.z = 0.022;
+    leadMesh.scale.set(0.02, 0.02, 1);
+    leadMesh.renderOrder = 4;
+    group.add(leadMesh);
   }
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false });
-  const mesh = new THREE.Mesh(geom, mat);
-  mesh.rotation.x = -Math.PI / 2;
+
+  group.rotation.x = -Math.PI / 2;
   // Euler 'XYZ' with Rx(-PI/2): local +X -> (cos(rz),0,-sin(rz)), local +Y -> (-sin(rz),0,-cos(rz))
   // Match boss forward (sin(angle), 0, cos(angle)):
-  if (type === 'cone') mesh.rotation.z = angle - Math.PI / 2;
-  else if (type === 'line') mesh.rotation.z = angle + Math.PI;
-  mesh.position.set(x, 0.06, z);
-  scene.add(mesh);
-  state.telegraphs.push({ type, x, z, radius, width, angle, timer: duration, maxDuration: duration, mesh, onResolve });
+  if (type === 'cone') group.rotation.z = angle - Math.PI / 2;
+  else if (type === 'line') group.rotation.z = angle + Math.PI;
+  group.position.set(x, 0.055, z);
+  scene.add(group);
+
+  state.telegraphs.push({
+    type, x, z, radius, width, angle,
+    timer: safeDur, maxDuration: safeDur,
+    mesh: group, fillMesh, leadMesh, fillMat, borderMat, leadMat,
+    onResolve
+  });
 }
 
 const _sharedProjGeo = new THREE.SphereGeometry(0.22, 6, 6);
@@ -3435,7 +3603,7 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
         state.dungeonWaveDelay = 1.65;
         showToast(`✅ WAVE ${state.dungeonWave} 클리어! 다음 웨이브 접근 중...`);
       } else if (!state.victoryPending) {
-        state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
+        clearAllTelegraphs();
         setMechanicBanner('');
         if (isOnlineHost(save)) broadcastOnlineOutcome('dungeon_victory');
         state.victoryPending = 'dungeon';
@@ -3734,7 +3902,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   }
   if (state.boss.hp <= 0 && !state.victoryPending) {
     removeBossWorldHud(state.boss);
-    state.telegraphs.forEach((tg) => scene.remove(tg.mesh)); state.telegraphs = [];
+    clearAllTelegraphs();
     state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
     setMechanicBanner('');
     if (state.boss.mesh) {
@@ -5356,8 +5524,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2116Note = {
+    version: 'v2.1.16 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[보스 범위공격 게이지 차오름 표시 개편] 단순히 투명도만 진해지던 기존 장판을 고정 외곽 테두리 + 공격 속도에 맞춰 안쪽에서 바깥 테두리까지 실시간으로 차오르는 게이지 방식(원형·부채꼴·직선 돌진·쉐어 전 패턴)으로 전면 개선해 정확한 회피 타이밍 파악 가능',
+      '[장판 선단 발광 & 리소스 정리] 차오르는 끝선에 밝은 선단 표시와 발동 직전(88%~100%) 경고 하이라이트를 추가하고, 장판 종료 시 GPU 지오메트리·머티리얼을 자동 해제하도록 최적화'
+    ]
+  };
   const v21151Note = {
-    version: 'v2.1.15.1 (현재 버전)',
+    version: 'v2.1.15.1',
     date: '2026-12-04',
     items: [
       '[마을 3D 주민 12명 분산 배치] 넓어진 광장의 12개 독립 구역(중앙 분수대 양측 · 북쪽 대로 좌/우 · 길드 앞 · 파티/퀘스트 게시판 · 대장간 · 상점 · 결투장 · 거래소 · 장비 보관함 · 스킬 훈련장)에 철갑 기사 4명 · 도적 4명 · 클라인풍 무사 4명을 겹치지 않게 고루 배치',
@@ -5911,7 +6087,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -6706,9 +6882,33 @@ function animate(now) {
     for (let i = state.telegraphs.length - 1; i >= 0; i--) {
       const tg = state.telegraphs[i];
       tg.timer -= dt;
-      if (tg.type === 'share') { tg.x = state.player.x; tg.z = state.player.z; tg.mesh.position.set(tg.x, 0.05, tg.z); }
-      tg.mesh.material.opacity = 0.25 + (1 - tg.timer / tg.maxDuration) * 0.45;
-      if (tg.timer <= 0) { scene.remove(tg.mesh); state.telegraphs.splice(i, 1); if (tg.onResolve) tg.onResolve(); }
+      if (tg.type === 'share') {
+        tg.x = state.player.x;
+        tg.z = state.player.z;
+        tg.mesh.position.set(tg.x, 0.055, tg.z);
+      }
+      const p = Math.max(0, Math.min(1, 1 - tg.timer / Math.max(0.01, tg.maxDuration)));
+      const s = Math.max(0.02, p);
+      if (tg.fillMesh) {
+        if (tg.type === 'line') {
+          tg.fillMesh.scale.set(1, s, 1);
+          if (tg.leadMesh) tg.leadMesh.position.y = Math.max(0.08, tg.radius * s);
+        } else {
+          tg.fillMesh.scale.set(s, s, 1);
+          if (tg.leadMesh) tg.leadMesh.scale.set(s, s, 1);
+        }
+      }
+      // Subtle warning flash right before full fill (last 12%) for crisp dodge timing
+      const nearHit = p >= 0.88 ? (p - 0.88) / 0.12 : 0;
+      if (tg.fillMat) tg.fillMat.opacity = 0.42 + p * 0.16 + nearHit * 0.16;
+      if (tg.leadMat) tg.leadMat.opacity = 0.72 + nearHit * 0.28;
+      if (tg.borderMat) tg.borderMat.opacity = 0.85 + nearHit * 0.15;
+
+      if (tg.timer <= 0) {
+        disposeTelegraph(tg);
+        state.telegraphs.splice(i, 1);
+        if (tg.onResolve) tg.onResolve();
+      }
     }
 
     try {
