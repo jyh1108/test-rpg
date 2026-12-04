@@ -813,7 +813,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     // 1) 검방패 (Sword & Shield): Shield skills glow LEFT SHIELD ONLY! Sword skills glow RIGHT SWORD ONLY!
     shield_bash:         { clips: ['shield_oneshot', 'defend'],              dur: 0.46, hand: 'left',  color: 0x38bdf8, glowDur: 0.58 },
     guardian_sanctuary:  { clips: ['defend', 'power_burst'],                 dur: 0.60, hand: 'left',  color: 0xfbbf24, glowDur: 0.72 },
-    vertical_arc:        { clips: ['one_hand_slash_combo', 'sword_regular_c'], dur: 0.54, hand: 'right', color: 0x38bdf8, glowDur: 0.62 },
+    vertical_arc:        { clips: ['idle_sword', 'idle_a'], dur: 0.94, hand: 'right', color: 0x38bdf8, glowDur: 1.02, proceduralPose: true },
     aegis_counter:       { clips: ['shield_oneshot', 'sword_attack'],        dur: 0.58, hand: 'both',  color: 0xfde047, leftColor: 0xfbbf24, glowDur: 0.68 },
     // 2) 한손검 (One-Hand Sword)
     sonic_leap:          { clips: ['spear_thrust', 'sword_attack'],          dur: 0.44, hand: 'right', color: 0x38bdf8, glowDur: 0.58 },
@@ -874,6 +874,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
 
     triggerAttack(comboStep = null, targetAtkCd = 0.72) {
       if (this.dead || this.downed) return null;
+      activeSkillId = null;
       const pool = attackPools[weaponTypeId] || attackPools.sword_shield;
       if (typeof comboStep === 'number') this.comboIndex = ((comboStep % pool.length) + pool.length) % pool.length;
       else this.comboIndex = (this.comboIndex + 1) % pool.length;
@@ -904,18 +905,32 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
         igniteWeaponGlow('right', 0x38bdf8, 0.46);
       }
 
-      const dur = playOneShot(list, targetDur, false, {
-        splittable: false,
-        minSpeed: 0.85,
-        maxSpeed: 2.25
-      });
+      let dur = targetDur;
+      if (prof?.proceduralPose) {
+        if (activeOneShot) {
+          activeOneShot.fadeOut(0.06);
+          activeOneShot = null;
+          activeOneShotKey = null;
+          activeOneShotSplittable = false;
+          activeOneShotIsUpper = false;
+        }
+        stopLowerLoco(0.06);
+        playLoco('idle', 0.35);
+      } else {
+        dur = Math.min(0.86, playOneShot(list, targetDur, false, {
+          splittable: false,
+          minSpeed: 0.85,
+          maxSpeed: prof?.maxSpeed || 2.25
+        }));
+      }
       this.actionType = slot === 2 ? 'skill2' : 'skill1';
-      this.actionDuration = Math.min(0.86, dur);
+      this.actionDuration = dur;
       this.actionTimer = this.actionDuration;
     },
 
     triggerDodge(dashVisualDur = 0.34) {
       if (this.dead || this.downed) return;
+      activeSkillId = null;
       const dur = playOneShot(['roll', 'dodge_back'], dashVisualDur, false, {
         splittable: false,
         minSpeed: 1.6,
@@ -997,7 +1012,86 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
         cloned.position.y = 0;
         cloned.position.z = 0;
 
-        if (activeSkillId === 'shield_bash') {
+        if (activeSkillId === 'vertical_arc') {
+          // v21.28 Vertical Arc (One-Handed Sword 2-Hit V-Slash, mathematically solved on Kirito/Yuuki Idle_Sword!)
+          // Pose A (High-Right Windup): tip=(-0.82, 1.99, 0.55)
+          // Pose B (Low-Center Vertex): tip=(+0.01, 0.26, 1.23)
+          // Pose C (High-Left Uppercut): tip=(+0.94, 2.16, 0.81)
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const Z0 = [0, 0, 0];
+          const pA = {
+            s1: [-0.10, -0.34, -0.06], s2: [-0.10, -0.36, -0.06], hd: [0.04, 0.22, 0],
+            ur: [-1.60, 0.86, 0.92],   lr: [-0.56, -0.19, 0.43],  hr: [-0.80, 0.06, 0],
+            ul: [0.22, 0.28, 0.24],    py: 0.03, pz: -0.04
+          };
+          const pB = {
+            s1: [0.28, 0.34, 0.08],    s2: [0.24, 0.38, 0.08],    hd: [-0.20, -0.26, 0],
+            ur: [-0.99, 0.23, 0.51],   lr: [0.02, -0.18, 0.54],   hr: [-0.76, 0.27, 0],
+            ul: [0.34, -0.38, 0.30],   py: -0.08, pz: 0.22
+          };
+          const pC = {
+            s1: [-0.16, 0.58, -0.10],  s2: [-0.18, 0.62, -0.10],  hd: [0.06, -0.34, 0],
+            ur: [-1.38, 0.64, 0.62],   lr: [-0.24, -0.16, 0.32],  hr: [-0.70, 0.06, 0],
+            ul: [0.26, -0.52, 0.34],   py: 0.18, pz: 0.26
+          };
+
+          let cur;
+          if (sp < 0.14) {
+            // Beat 0 (0.00..0.13s): Raise glowing right sword high-right (Idle -> Pose A)
+            const t = Math.sin((sp / 0.14) * Math.PI * 0.5);
+            cur = {
+              s1: lerp3(Z0, pA.s1, t), s2: lerp3(Z0, pA.s2, t), hd: lerp3(Z0, pA.hd, t),
+              ur: lerp3(Z0, pA.ur, t), lr: lerp3(Z0, pA.lr, t), hr: lerp3(Z0, pA.hr, t),
+              ul: lerp3(Z0, pA.ul, t), py: pA.py * t, pz: pA.pz * t
+            };
+          } else if (sp < 0.37) {
+            // Beat 1 (0.13..0.35s): Stroke 1 Diagonal Downward Slash from Right -> Low-Center (Pose A -> Pose B)
+            const raw = (sp - 0.14) / 0.23;
+            const t = 1 - Math.pow(1 - raw, 2.3);
+            cur = {
+              s1: lerp3(pA.s1, pB.s1, t), s2: lerp3(pA.s2, pB.s2, t), hd: lerp3(pA.hd, pB.hd, t),
+              ur: lerp3(pA.ur, pB.ur, t), lr: lerp3(pA.lr, pB.lr, t), hr: lerp3(pA.hr, pB.hr, t),
+              ul: lerp3(pA.ul, pB.ul, t),
+              py: pA.py + (pB.py - pA.py) * t,
+              pz: pA.pz + (pB.pz - pA.pz) * t
+            };
+          } else if (sp < 0.51) {
+            // Beat 2 (0.35..0.48s): Brief coiled hold at bottom V vertex (Stroke 1 shines alone!)
+            const coil = Math.sin(((sp - 0.37) / 0.14) * Math.PI) * 0.03;
+            cur = { ...pB, py: pB.py - coil, pz: pB.pz + coil * 0.5 };
+          } else if (sp < 0.77) {
+            // Beat 3 (0.48..0.72s): Stroke 2 Explosive Upward Diagonal Slash -> High-Left (Pose B -> Pose C)
+            const raw = (sp - 0.51) / 0.26;
+            const t = 1 - Math.pow(1 - raw, 2.1);
+            const hop = Math.sin(raw * Math.PI) * 0.14;
+            cur = {
+              s1: lerp3(pB.s1, pC.s1, t), s2: lerp3(pB.s2, pC.s2, t), hd: lerp3(pB.hd, pC.hd, t),
+              ur: lerp3(pB.ur, pC.ur, t), lr: lerp3(pB.lr, pC.lr, t), hr: lerp3(pB.hr, pC.hr, t),
+              ul: lerp3(pB.ul, pC.ul, t),
+              py: pB.py + (pC.py - pB.py) * t + hop,
+              pz: pB.pz + (pC.pz - pB.pz) * t
+            };
+          } else {
+            // Beat 4 (0.72..0.94s): Smooth recovery (Pose C -> Idle)
+            const raw = (sp - 0.77) / 0.23;
+            const t = 1 - raw * raw;
+            cur = {
+              s1: lerp3(Z0, pC.s1, t), s2: lerp3(Z0, pC.s2, t), hd: lerp3(Z0, pC.hd, t),
+              ur: lerp3(Z0, pC.ur, t), lr: lerp3(Z0, pC.lr, t), hr: lerp3(Z0, pC.hr, t),
+              ul: lerp3(Z0, pC.ul, t), py: pC.py * t, pz: pC.pz * t
+            };
+          }
+
+          cloned.position.y = cur.py;
+          cloned.position.z = cur.pz;
+          applyParentDeltaEuler(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyParentDeltaEuler(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyParentDeltaEuler(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyParentDeltaEuler(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyParentDeltaEuler(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyParentDeltaEuler(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+          applyParentDeltaEuler(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
+        } else if (activeSkillId === 'shield_bash') {
           // Shield-First Forward Ramming Bash: left shoulder & shield drive hard forward!
           const env = sp < 0.22 ? (sp / 0.22) : (sp > 0.72 ? Math.max(0, (1 - sp) / 0.28) : 1.0);
           cloned.position.z = 0.28 * env;
@@ -1045,7 +1139,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
             stopLowerLoco(0.08);
             activeLoco = null;
             playLoco(desiredLocoMode, desiredLocoSpeed);
-            prev.fadeOut(0.10);
+            if (prev !== activeLoco) prev.fadeOut(0.10);
           }
         }
       }
@@ -2007,8 +2101,13 @@ export function createCombatVfxManager(scene) {
       ribbonGrp,
       outerMat,
       coreMat,
+      startX: 0, startY: 1, startZ: 0,
+      endX: 1, endY: 1, endZ: 0,
       len: 3.5,
       width: 0.42,
+      drawDuration: 0,
+      tipFlashDone: true,
+      flashScale: 2.3,
       timer: 0,
       maxDuration: 0.42
     });
@@ -2035,6 +2134,7 @@ export function createCombatVfxManager(scene) {
       mat,
       baseScale: 0.9,
       spinSpd: 7.5,
+      revealDelay: 0,
       timer: 0,
       maxDuration: 0.36
     });
@@ -2163,7 +2263,9 @@ export function createCombatVfxManager(scene) {
     width = 0.56,
     ringCount = 6,
     ringRadius = 0.85,
-    duration = 0.42
+    duration = 0.42,
+    drawDuration = 0,
+    flashScale = 2.3
   }) {
     const sy = typeof startY === 'number' ? startY : y;
     const ey = typeof endY === 'number' ? endY : y;
@@ -2171,23 +2273,30 @@ export function createCombatVfxManager(scene) {
     const dy = ey - sy;
     const dz = endZ - startZ;
     const len = Math.max(0.75, Math.hypot(dx, dy, dz));
-    const midX = (startX + endX) * 0.5;
-    const midY = (sy + ey) * 0.5;
-    const midZ = (startZ + endZ) * 0.5;
+    const initFrac = drawDuration > 0 ? 0.08 : 1.0;
 
     _dirVec.set(dx / len, dy / len, dz / len);
     const b = beamPool[beamCursor];
     beamCursor = (beamCursor + 1) % BEAM_POOL_SIZE;
     b.active = true;
+    b.startX = startX; b.startY = sy; b.startZ = startZ;
+    b.endX = endX;     b.endY = ey;   b.endZ = endZ;
+    b.drawDuration = Math.max(0, drawDuration || 0);
+    b.tipFlashDone = b.drawDuration <= 0;
+    b.flashScale = flashScale;
     b.outerMat.color.setHex(glowColor);
     b.coreMat.color.setHex(coreColor);
     b.outerMat.opacity = 0.96;
     b.coreMat.opacity = 1.0;
-    b.grp.position.set(midX, midY, midZ);
+    b.grp.position.set(
+      startX + dx * (initFrac * 0.5),
+      sy + dy * (initFrac * 0.5),
+      startZ + dz * (initFrac * 0.5)
+    );
     b.grp.quaternion.setFromUnitVectors(_xAxis, _dirVec);
     b.len = len;
     b.width = width;
-    b.ribbonGrp.scale.set(len, width, width);
+    b.ribbonGrp.scale.set(len * initFrac, width, width);
     b.grp.visible = true;
     b.timer = duration;
     b.maxDuration = duration;
@@ -2209,12 +2318,16 @@ export function createCombatVfxManager(scene) {
       slot.baseScale = ringRadius * (0.68 + Math.sin(t * Math.PI) * 0.55);
       slot.mesh.scale.setScalar(slot.baseScale * 0.55);
       slot.spinSpd = (r % 2 === 0 ? 1 : -1) * (7.0 + Math.random() * 3.5);
-      slot.mesh.visible = true;
-      slot.timer = duration * (0.78 + t * 0.25);
+      const rDelay = b.drawDuration > 0 ? t * b.drawDuration : 0;
+      slot.revealDelay = rDelay;
+      slot.mesh.visible = rDelay <= 0;
+      slot.timer = Math.max(0.18, (duration - rDelay) * (0.76 + t * 0.22));
       slot.maxDuration = slot.timer;
     }
 
-    spawnSaoFlash({ x: endX, y: Math.max(0.45, ey), z: endZ, scale: 2.3, duration: 0.26 });
+    if (b.drawDuration <= 0) {
+      spawnSaoFlash({ x: endX, y: Math.max(0.45, ey), z: endZ, scale: flashScale, duration: 0.26 });
+    }
   }
 
   function spawnSlashArc({ x, z, rotY, color = 0x38bdf8, radius = 1.9, tilt = 0.25, scale = 1.0, duration = 0.24, doubleCross = false }) {
@@ -2608,7 +2721,7 @@ export function createCombatVfxManager(scene) {
     }
     if (glowMatDirty) glowShardMesh.instanceMatrix.needsUpdate = true;
 
-    // Update SAO luminous sword light ribbons
+    // Update SAO luminous sword light ribbons (supports both instant & progressive stroke drawing!)
     for (let i = 0; i < BEAM_POOL_SIZE; i++) {
       const b = beamPool[i];
       if (!b.active) continue;
@@ -2617,18 +2730,47 @@ export function createCombatVfxManager(scene) {
         b.active = false;
         b.grp.visible = false;
       } else {
-        const p = 1 - b.timer / b.maxDuration;
-        const wScale = p < 0.14 ? (0.45 + (p / 0.14) * 0.85) : Math.max(0.06, 1.3 * (1 - (p - 0.14) / 0.86));
-        b.ribbonGrp.scale.set(b.len * (0.94 + p * 0.14), b.width * wScale, b.width * wScale);
-        b.outerMat.opacity = Math.max(0, (1 - p * p) * 0.96);
-        b.coreMat.opacity = Math.max(0, (1 - p) * 1.0);
+        const elapsed = b.maxDuration - b.timer;
+        const p = elapsed / b.maxDuration;
+        if (b.drawDuration > 0) {
+          const rawDraw = Math.min(1, elapsed / b.drawDuration);
+          const drawP = Math.max(0.08, 1 - Math.pow(1 - rawDraw, 2.2));
+          const dx = b.endX - b.startX;
+          const dy = b.endY - b.startY;
+          const dz = b.endZ - b.startZ;
+          b.grp.position.set(
+            b.startX + dx * (drawP * 0.5),
+            b.startY + dy * (drawP * 0.5),
+            b.startZ + dz * (drawP * 0.5)
+          );
+          if (!b.tipFlashDone && rawDraw >= 0.88) {
+            b.tipFlashDone = true;
+            spawnSaoFlash({ x: b.endX, y: Math.max(0.35, b.endY), z: b.endZ, scale: b.flashScale || 2.3, duration: 0.24 });
+          }
+          const fadeStart = Math.min(0.75, (b.drawDuration / b.maxDuration) + 0.15);
+          const fadeP = p <= fadeStart ? 0 : (p - fadeStart) / Math.max(0.05, 1 - fadeStart);
+          const wScale = rawDraw < 1 ? (0.75 + 0.42 * rawDraw) : Math.max(0.08, 1.17 * (1 - fadeP * 0.85));
+          b.ribbonGrp.scale.set(b.len * drawP, b.width * wScale, b.width * wScale);
+          b.outerMat.opacity = Math.max(0, (1 - fadeP * fadeP) * 0.98);
+          b.coreMat.opacity = Math.max(0, (1 - fadeP) * 1.0);
+        } else {
+          const wScale = p < 0.14 ? (0.45 + (p / 0.14) * 0.85) : Math.max(0.06, 1.3 * (1 - (p - 0.14) / 0.86));
+          b.ribbonGrp.scale.set(b.len * (0.94 + p * 0.14), b.width * wScale, b.width * wScale);
+          b.outerMat.opacity = Math.max(0, (1 - p * p) * 0.96);
+          b.coreMat.opacity = Math.max(0, (1 - p) * 1.0);
+        }
       }
     }
 
-    // Update SAO spiraling crescent wind rings
+    // Update SAO spiraling crescent wind rings (with staggered revealDelay synced to stroke tip!)
     for (let i = 0; i < RING_POOL_SIZE; i++) {
       const r = spiralRingPool[i];
       if (!r.active) continue;
+      if (r.revealDelay > 0) {
+        r.revealDelay -= dt;
+        if (r.revealDelay <= 0) r.mesh.visible = true;
+        continue;
+      }
       r.timer -= dt;
       if (r.timer <= 0) {
         r.active = false;

@@ -76,16 +76,16 @@ const NEW_SKILLS = {
     id: 'vertical_arc',
     name: '버티컬 아크',
     icon: '⚡',
-    weaponTypeId: 'sword_shield',
+    weaponTypeId: 'one_hand_sword',
     dmgType: 'phys',
-    cd: 5.8,
+    cd: 5.6,
     mpCost: 22,
-    range: 2.0,
+    range: 2.2,
     stagger: 32,
-    scale: { phys: 2.35, mag: 0 },
+    scale: { phys: 2.45, mag: 0 },
     maxLevel: 5,
-    reqLevel: 3,
-    desc: '검을 V자 궤적으로 베어 올리고 내려찍는 2연속 소드 스킬입니다.'
+    reqLevel: 2,
+    desc: '오른쪽에서부터 사선으로 내려벤 후 다시 올려쳐 V자 궤도를 그리는 한손검 2연격 소드 스킬입니다.'
   },
   aegis_counter: {
     id: 'aegis_counter',
@@ -576,7 +576,7 @@ const NEW_WEAPON_TYPES = {
     mainStats: ['vit', 'str', 'res'],
     roleTag: '밸런스 · 수호',
     desc: '안정적인 방어력과 높은 무력화로 전열을 지키는 기본 무기입니다.',
-    skillPool: ['shield_bash', 'guardian_sanctuary', 'vertical_arc', 'aegis_counter'],
+    skillPool: ['shield_bash', 'guardian_sanctuary', 'aegis_counter'],
     hidden: false
   },
   one_hand_sword: {
@@ -598,7 +598,7 @@ const NEW_WEAPON_TYPES = {
     mainStats: ['str', 'agi', 'dex'],
     roleTag: '기동 · 소드스킬',
     desc: '방패 없이 민첩하게 휘두르며 빠른 소드 스킬 연계를 펼치는 직검입니다.',
-    skillPool: ['sonic_leap', 'horizontal_square', 'vorpal_strike', 'nova_ascension'],
+    skillPool: ['sonic_leap', 'vertical_arc', 'horizontal_square', 'vorpal_strike', 'nova_ascension'],
     hidden: false
   },
   rapier: {
@@ -1029,14 +1029,14 @@ export const SKILL_STAT_LABELS = {
 // Skills 2~4 unlock automatically when invested stat points (save.allocStats) meet reqStats,
 // and re-lock + unequip immediately if stats are reset or reduced below threshold!
 export const SKILL_STAT_REQUIREMENTS = {
-  // 1) 한손검&방패 (sword_shield)
+  // 1) 한손검&방패 (sword_shield — 3스킬)
   shield_bash: null,
   guardian_sanctuary: { vit: 10, res: 6 },
-  vertical_arc: { str: 18, vit: 14 },
-  aegis_counter: { vit: 30, str: 20 },
-  // 2) 한손검 (one_hand_sword)
+  aegis_counter: { vit: 24, str: 16 },
+  // 2) 한손검 (one_hand_sword — 5스킬: 소닉 리프 다음 버티컬 아크)
   sonic_leap: null,
-  horizontal_square: { str: 10, agi: 6 },
+  vertical_arc: { str: 8, agi: 5 },
+  horizontal_square: { str: 14, agi: 8 },
   vorpal_strike: { str: 18, dex: 14 },
   nova_ascension: { str: 22, agi: 30 },
   // 3) 레이피어 (rapier)
@@ -1096,7 +1096,7 @@ export function ensureWeaponSystemSave(charObj) {
   (charObj.storage || []).forEach(migrateWeaponItem);
 
   // v21.25: One-time migration so default 2nd slot starts empty (null) & locked skills are pruned
-  const needsInitMigration = !charObj._skillUnlockV2126;
+  const needsInitMigration = !charObj._skillUnlockV2128;
   ACTIVE_WEAPON_ORDER.forEach((wid) => {
     const wt = WEAPON_TYPES[wid];
     if (!wt) return;
@@ -1111,7 +1111,7 @@ export function ensureWeaponSystemSave(charObj) {
       }
     }
   });
-  charObj._skillUnlockV2126 = true;
+  charObj._skillUnlockV2128 = true;
   pruneLockedWeaponLoadouts(charObj);
 }
 

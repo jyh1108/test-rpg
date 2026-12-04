@@ -1151,6 +1151,7 @@ function resetMovementInput() {
     state.player.dashTimer = 0;
     state.player.faceLockTimer = 0;
   state.player.swingTimer = 0;
+  state.pendingSkillEvents = [];
   }
 }
 
@@ -1221,6 +1222,7 @@ const state = {
   dungeonExp: 0,
   dungeonCol: 0,
   mobs: [],
+  pendingSkillEvents: [],
   patchTab: 'notes',
   saoMenuTab: 'profile',
   pendingAiEntry: null,
@@ -2348,6 +2350,7 @@ function clearCombatEntities() {
   state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
   clearAllTelegraphs();
   state.projectiles.forEach((p) => { scene.remove(p.mesh); if (p.mat) p.mat.dispose(); }); state.projectiles = [];
+  state.pendingSkillEvents = [];
   if (state.duel?.opp?.mesh) {
     scene.remove(state.duel.opp.mesh);
   }
@@ -3923,20 +3926,108 @@ function performAttack(skillObj = null) {
     combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0xfde047, maxRadius: 3.6, duration: 0.45 });
     state.shakeTimer = 0.12;
   } else if (sid === 'vertical_arc') {
-    // 검방 3번: V-shaped vertical upward + downward electric-blue sword trails (SWORD ONLY glows!)
-    const tx = px0 + aimX * 2.15, tz = pz0 + aimZ * 2.15;
-    combatVfx.spawnSaoSwordTrail({
-      startX: tx - rightX * 0.75, startZ: tz - rightZ * 0.75, startY: 0.35,
-      endX: tx, endZ: tz, endY: 2.55,
-      glowColor: 0x38bdf8, coreColor: 0xffffff, width: 0.56, ringCount: 4, ringRadius: 0.68, duration: 0.42
-    });
-    combatVfx.spawnSaoSwordTrail({
-      startX: tx, startZ: tz, startY: 2.55,
-      endX: tx + rightX * 0.75, endZ: tz + rightZ * 0.75, endY: 0.32,
-      glowColor: 0x60a5fa, coreColor: 0xe0f2fe, width: 0.56, ringCount: 4, ringRadius: 0.68, duration: 0.46
-    });
-    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0x38bdf8, maxRadius: 2.6, duration: 0.32 });
-    state.shakeTimer = 0.14;
+    // 한손검 2번 [버티컬 아크]: 오른쪽 상단 사선 내려베기(1획) -> 꼭짓점 전환 -> 올려베기(2획) V자 완성!
+    state.player.swingTimer = 0.86;
+    // Note: in Three.js Y-up, (rightX, rightZ) = (cos(rotY), -sin(rotY)) is character's LEFT; (-rightX, -rightZ) is character's RIGHT!
+    // Tilt the V slightly forward at the top tips (dist 2.38) vs closer bottom vertex (dist 1.78) so the V reads HUGE from the 53° top-down camera!
+    const topDist = 2.38;
+    const vtxDist = 1.78;
+    const halfSpan = 1.28;
+    const topR_x = px0 + aimX * topDist - rightX * halfSpan;
+    const topR_z = pz0 + aimZ * topDist - rightZ * halfSpan;
+    const vtx_x  = px0 + aimX * vtxDist;
+    const vtx_z  = pz0 + aimZ * vtxDist;
+    const topL_x = px0 + aimX * topDist + rightX * halfSpan;
+    const topL_z = pz0 + aimZ * topDist + rightZ * halfSpan;
+    const minDotVa = getMeleeAimMinDot(wt.id, true);
+    const hitRangeVa = Math.max(range, 2.45);
+
+    const dealVerticalArcStrike = (ratio, shakeAmt) => {
+      if (state.mode !== 'combat' || state.player.downed) return;
+      const isCritHit = Math.random() < stats.crit;
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
+      state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
+
+      if (state.combatType === 'dungeon') {
+        const hitMobs = state.mobs.filter((m) => {
+          if (!m || m.hp <= 0) return false;
+          const mobRadius = m.isMidBoss ? 0.72 : 0.44;
+          return isTargetInAimCone(m.x, m.z, aimX, aimZ, hitRangeVa, minDotVa, mobRadius);
+        });
+        hitMobs.forEach((m) =>
+          damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
+        );
+      } else if (state.combatType === 'boss' && state.boss) {
+        for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+          const t = state.totems[ti];
+          if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeVa, minDotVa, 0.55)) {
+            t.hp -= strikeDmg;
+            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
+            if (t.hp <= 0) {
+              scene.remove(t.mesh); state.totems.splice(ti, 1);
+            }
+          }
+        }
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeVa, minDotVa, 1.12)) {
+          const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
+          let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
+          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
+          channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+        }
+      }
+    };
+
+    // Strict 2-Beat Sync with 0.94s Vertical Arc Motion:
+    // t=0.14s: Stroke 1 (High-Right -> Low-Center) draws over 0.20s -> glows ALONE until t=0.48s!
+    // t=0.24s: 1st hit lands at vertex (45%)
+    // t=0.48s: Stroke 2 (Low-Center -> High-Left) draws UP over 0.20s, visually forging the V!
+    // t=0.58s: 2nd hit finish lands (55%) + cyan burst wave!
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.14,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: topR_x, startZ: topR_z, startY: 2.55,
+            endX: vtx_x, endZ: vtx_z, endY: 0.25,
+            glowColor: 0x38bdf8, coreColor: 0xffffff,
+            width: 0.62, ringCount: 4, ringRadius: 0.72,
+            duration: 0.96, drawDuration: 0.20, flashScale: 2.2
+          });
+        }
+      },
+      {
+        delay: 0.24,
+        fn: () => {
+          combatVfx.spawnHitSparks({ x: vtx_x, y: 0.45, z: vtx_z, color: 0x7dd3fc, count: 9 });
+          dealVerticalArcStrike(0.45, 0.12);
+        }
+      },
+      {
+        delay: 0.48,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: vtx_x, startZ: vtx_z, startY: 0.25,
+            endX: topL_x, endZ: topL_z, endY: 2.65,
+            glowColor: 0x7dd3fc, coreColor: 0xffffff,
+            width: 0.68, ringCount: 5, ringRadius: 0.82,
+            duration: 0.64, drawDuration: 0.20, flashScale: 2.9
+          });
+        }
+      },
+      {
+        delay: 0.58,
+        fn: () => {
+          combatVfx.spawnSkillWave({ x: vtx_x, z: vtx_z, color: 0x38bdf8, maxRadius: 2.9, duration: 0.36 });
+          combatVfx.spawnHitSparks({ x: topL_x, y: 1.75, z: topL_z, color: 0xe0f2fe, count: 12 });
+          dealVerticalArcStrike(0.55, 0.18);
+        }
+      }
+    );
+    return;
   } else if (sid === 'aegis_counter') {
     // 검방 4번: Golden Shield shockwave wall + blazing golden-white sword counter-lance!
     combatVfx.spawnShieldBurst({ x: px0, z: pz0, rotY, color: 0xfbbf24, coreColor: 0xffffff, radius: 2.05, travelDist: 2.2, duration: 0.38 });
@@ -6346,8 +6437,23 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2128Note = {
+    version: 'v2.1.28 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[버티컬 아크 → 한손검 이전 (무기별 스킬 개수 가변화)] 버티컬 아크를 검방패에서 한손검의 2번째 스킬(소닉 리프 바로 다음, 해금 조건: 힘 8 · 민첩 5)로 이전해 검방패 3스킬 · 한손검 5스킬 구조로 개편',
+      '[버티컬 아크 전용 2연격 모션 & 순차 V 임팩트 정밀 동기화] 기존 클립과 충돌 없도록 전용 3단계 V-슬래시 모션(우측 상단 치켜들기 → 사선 내려베기 → 하단 꼭짓점 전환 → 사선 올려치기)으로 전면 교체하고, 1획 내려베기 광선이 먼저 그려져 유지된 뒤 0.34초 후 올려치기 모션에 맞춰 2획 광선이 꼭짓점에서 위로 뻗으며 V자가 완성되도록 타이밍·각도를 정밀 조정'
+    ]
+  };
+  const v2127Note = {
+    version: 'v2.1.27',
+    date: '2026-12-04',
+    items: [
+      '[검방패 버티컬 아크 전용 V자 2연격 모션 & 한 획씩 그려지는 임팩트] 오른손 검만 푸르게 점화되며 ① 1획(우상단 → 중앙 하단 내려베기) 모션에 맞춰 첫 번째 광선 획(\)과 나선 고리가 검끝을 따라 그려지며 1타(45%) 적중 → ② 2획(중앙 하단 꼭짓점 → 좌상단 올려베기) 모션에 맞춰 두 번째 광선 획(/)이 그려져 완전한 V자를 완성하며 2타 피니시(55%)가 터지도록 정밀 구현'
+    ]
+  };
   const v2126Note = {
-    version: 'v2.1.26 (현재 버전)',
+    version: 'v2.1.26',
     date: '2026-12-04',
     items: [
       '[스킬창 특성 투자 버튼 제거 & 해금 요구치 상향] 잠긴 스킬 카드의 "📊 특성 투자" 버튼을 제거해 UI를 깔끔하게 정리하고, 2~4번 스킬의 능력치 요구치를 성장 구간에 맞게 대폭 상향(2번 합 16~20 · 3번 합 32~36 · 4번 합 50~56)',
@@ -6996,7 +7102,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -7836,6 +7942,16 @@ function animate(now) {
     }
     floor1Arena.update(now * 0.001);
     duelArena.update(now * 0.001);
+    if (Array.isArray(state.pendingSkillEvents) && state.pendingSkillEvents.length > 0) {
+      for (let ei = state.pendingSkillEvents.length - 1; ei >= 0; ei--) {
+        const ev = state.pendingSkillEvents[ei];
+        ev.delay -= dt;
+        if (ev.delay <= 0) {
+          state.pendingSkillEvents.splice(ei, 1);
+          try { if (ev.fn) ev.fn(); } catch (err) { console.error('[Skill Event Error]', err); }
+        }
+      }
+    }
     combatVfx.update(dt);
 
     if (state.victoryPending) {
