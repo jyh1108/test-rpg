@@ -3846,8 +3846,8 @@ function performAttack(skillObj = null) {
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const stats = getPlayerStats();
   const wt = stats.wepType;
-  const range = skillObj?.id === 'sonic_leap'
-    ? 4.4
+  const range = (skillObj?.id === 'sonic_leap' || skillObj?.id === 'flashing_penetrator' || skillObj?.id === 'phantom_rush')
+    ? 4.5
     : (skillObj?.id === 'vorpal_strike' ? 4.6 : (skillObj?.range || wt.range));
   const staggerGain = skillObj ? skillObj.stagger : 10;
   const scale = skillObj ? skillObj.scale : wt.scale;
@@ -3893,109 +3893,345 @@ function performAttack(skillObj = null) {
     return;
   }
 
-  // === v21.25 SAO ONE-HANDED SWORD SKILL IMPACT VFX & SMOOTH LUNGE MOTION ===
+  // === v21.26 DISTINCT PER-SKILL IMPACT VFX & MOTION FOR ALL 32 WEAPON SKILLS ===
   const px0 = state.player.x;
   const pz0 = state.player.z;
-  const rightX = Math.cos(state.player.rotY);
-  const rightZ = -Math.sin(state.player.rotY);
+  const rotY = state.player.rotY;
+  const rightX = Math.cos(rotY);
+  const rightZ = -Math.sin(rotY);
+  const sid = skillObj?.id || null;
 
-  if (skillObj?.id === 'sonic_leap') {
-    const lungeDist = 3.25;
-    state.player.dashTimer = 0.20;
-    state.player.dashDuration = 0.20;
+  const startSkillLunge = (lungeDist, lungeDur = 0.19, invuln = 0.34) => {
+    state.player.dashTimer = lungeDur;
+    state.player.dashDuration = lungeDur;
     state.player.dashDist = lungeDist;
     state.player.dashDirX = aimX;
     state.player.dashDirZ = aimZ;
     state.player.dashSparkDone = false;
-    state.player.invulnTimer = 0.36;
+    state.player.invulnTimer = invuln;
+  };
+
+  if (sid === 'shield_bash') {
+    // 검방 1번: Shield-first bash ramming burst (glows LEFT SHIELD only + curved shield impact wave!)
+    startSkillLunge(1.65, 0.15, 0.28);
+    combatVfx.spawnShieldBurst({ x: px0, z: pz0, rotY, color: 0x38bdf8, coreColor: 0xe0f2fe, radius: 1.75, travelDist: 2.1, duration: 0.36 });
+    combatVfx.spawnHitSparks({ x: px0 + aimX * 1.5, y: 1.05, z: pz0 + aimZ * 1.5, color: 0x7dd3fc, count: 10 });
+    state.shakeTimer = 0.15;
+  } else if (sid === 'guardian_sanctuary') {
+    // 검방 2번: Radiant golden-cyan sacred protective dome around shield & party!
+    combatVfx.spawnSacredDome({ x: px0, z: pz0, radius: 3.1, color: 0xfbbf24, ringColor: 0x38bdf8, opacity: 0.46, duration: 0.82 });
+    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0xfde047, maxRadius: 3.6, duration: 0.45 });
+    state.shakeTimer = 0.12;
+  } else if (sid === 'vertical_arc') {
+    // 검방 3번: V-shaped vertical upward + downward electric-blue sword trails (SWORD ONLY glows!)
+    const tx = px0 + aimX * 2.15, tz = pz0 + aimZ * 2.15;
+    combatVfx.spawnSaoSwordTrail({
+      startX: tx - rightX * 0.75, startZ: tz - rightZ * 0.75, startY: 0.35,
+      endX: tx, endZ: tz, endY: 2.55,
+      glowColor: 0x38bdf8, coreColor: 0xffffff, width: 0.56, ringCount: 4, ringRadius: 0.68, duration: 0.42
+    });
+    combatVfx.spawnSaoSwordTrail({
+      startX: tx, startZ: tz, startY: 2.55,
+      endX: tx + rightX * 0.75, endZ: tz + rightZ * 0.75, endY: 0.32,
+      glowColor: 0x60a5fa, coreColor: 0xe0f2fe, width: 0.56, ringCount: 4, ringRadius: 0.68, duration: 0.46
+    });
+    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0x38bdf8, maxRadius: 2.6, duration: 0.32 });
+    state.shakeTimer = 0.14;
+  } else if (sid === 'aegis_counter') {
+    // 검방 4번: Golden Shield shockwave wall + blazing golden-white sword counter-lance!
+    combatVfx.spawnShieldBurst({ x: px0, z: pz0, rotY, color: 0xfbbf24, coreColor: 0xffffff, radius: 2.05, travelDist: 2.2, duration: 0.38 });
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 + rightX * 0.25, startZ: pz0 + rightZ * 0.25, y: 1.08,
+      endX: px0 + aimX * 3.8, endZ: pz0 + aimZ * 3.8,
+      glowColor: 0xfde047, coreColor: 0xffffff, width: 0.64, ringCount: 5, ringRadius: 0.9, duration: 0.46
+    });
+    state.shakeTimer = 0.18;
+  } else if (sid === 'sonic_leap') {
+    // 한손검 1번: High-speed SAO Sonic Leap cyan ribbon + 7 spiraling wind rings!
+    const lungeDist = 3.25;
+    startSkillLunge(lungeDist, 0.20, 0.36);
     state.player.swingTimer = 0.44;
     state.shakeTimer = 0.13;
-
-    const endX = px0 + aimX * (lungeDist + 1.15);
-    const endZ = pz0 + aimZ * (lungeDist + 1.15);
     combatVfx.spawnSaoSwordTrail({
-      startX: px0 - aimX * 0.55 + rightX * 0.28,
-      startZ: pz0 - aimZ * 0.55 + rightZ * 0.28,
-      endX: endX + rightX * 0.14,
-      endZ: endZ + rightZ * 0.14,
-      y: 1.06,
-      glowColor: 0x38bdf8,
-      coreColor: 0xffffff,
-      width: 0.62,
-      ringCount: 7,
-      ringRadius: 0.92,
-      duration: 0.46
+      startX: px0 - aimX * 0.55 + rightX * 0.28, startZ: pz0 - aimZ * 0.55 + rightZ * 0.28,
+      endX: px0 + aimX * (lungeDist + 1.15) + rightX * 0.14, endZ: pz0 + aimZ * (lungeDist + 1.15) + rightZ * 0.14,
+      y: 1.06, glowColor: 0x38bdf8, coreColor: 0xffffff, width: 0.62, ringCount: 7, ringRadius: 0.92, duration: 0.46
     });
-    combatVfx.spawnSlashArc({
-      x: px0 + aimX * (lungeDist * 0.72),
-      z: pz0 + aimZ * (lungeDist * 0.72),
-      rotY: state.player.rotY,
-      color: 0x7dd3fc,
-      radius: 2.35,
-      tilt: 0.18,
-      duration: 0.28
-    });
+    combatVfx.spawnSlashArc({ x: px0 + aimX * (lungeDist * 0.72), z: pz0 + aimZ * (lungeDist * 0.72), rotY, color: 0x7dd3fc, radius: 2.35, tilt: 0.18, duration: 0.28 });
     combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x38bdf8, maxRadius: 2.1, duration: 0.26 });
-    combatVfx.spawnHitSparks({ x: px0 + aimX * 1.4, y: 1.05, z: pz0 + aimZ * 1.4, color: 0x7dd3fc, count: 8 });
-  } else if (skillObj?.id === 'horizontal_square') {
-    const cx = px0 + aimX * 1.95;
-    const cz = pz0 + aimZ * 1.95;
-    const r = 1.45;
-    const topX = cx + aimX * r, topZ = cz + aimZ * r;
-    const botX = cx - aimX * r, botZ = cz - aimZ * r;
-    const lftX = cx - rightX * r, lftZ = cz - rightZ * r;
-    const rgtX = cx + rightX * r, rgtZ = cz + rightZ * r;
-    [
-      [botX, botZ, rgtX, rgtZ],
-      [rgtX, rgtZ, topX, topZ],
-      [topX, topZ, lftX, lftZ],
-      [lftX, lftZ, botX, botZ]
-    ].forEach(([ax, az, bx, bz]) => {
-      combatVfx.spawnSaoSwordTrail({
-        startX: ax, startZ: az, endX: bx, endZ: bz,
-        y: 1.08, glowColor: 0x38bdf8, coreColor: 0xe0f2fe,
-        width: 0.46, ringCount: 2, ringRadius: 0.55, duration: 0.44
-      });
+  } else if (sid === 'horizontal_square') {
+    // 한손검 2번: 4-edge glowing cyan diamond square trails
+    const cx = px0 + aimX * 1.95, cz = pz0 + aimZ * 1.95, r = 1.45;
+    const pts = [
+      [cx - aimX * r, cz - aimZ * r, cx + rightX * r, cz + rightZ * r],
+      [cx + rightX * r, cz + rightZ * r, cx + aimX * r, cz + aimZ * r],
+      [cx + aimX * r, cz + aimZ * r, cx - rightX * r, cz - rightZ * r],
+      [cx - rightX * r, cz - rightZ * r, cx - aimX * r, cz - aimZ * r]
+    ];
+    pts.forEach(([ax, az, bx, bz]) => {
+      combatVfx.spawnSaoSwordTrail({ startX: ax, startZ: az, endX: bx, endZ: bz, y: 1.08, glowColor: 0x38bdf8, coreColor: 0xe0f2fe, width: 0.46, ringCount: 2, ringRadius: 0.55, duration: 0.44 });
     });
-    combatVfx.spawnSlashArc({ x: cx, z: cz, rotY: state.player.rotY, color: 0x67e8f9, radius: 2.4, tilt: 0.24, duration: 0.30, doubleCross: true });
-    combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0x38bdf8, maxRadius: 2.8, duration: 0.34 });
+    combatVfx.spawnSlashArc({ x: cx, z: cz, rotY, color: 0x67e8f9, radius: 2.4, tilt: 0.24, duration: 0.30, doubleCross: true });
     state.shakeTimer = 0.14;
-  } else if (skillObj?.id === 'vorpal_strike') {
-    const reach = 4.65;
+  } else if (sid === 'vorpal_strike') {
+    // 한손검 3번: Heavy crimson piercing beam lance
     combatVfx.spawnSaoSwordTrail({
-      startX: px0 + rightX * 0.22,
-      startZ: pz0 + rightZ * 0.22,
-      endX: px0 + aimX * reach,
-      endZ: pz0 + aimZ * reach,
-      y: 1.08, glowColor: 0xf43f5e, coreColor: 0xffffff,
-      width: 0.72, ringCount: 7, ringRadius: 1.05, duration: 0.50
+      startX: px0 + rightX * 0.22, startZ: pz0 + rightZ * 0.22,
+      endX: px0 + aimX * 4.65, endZ: pz0 + aimZ * 4.65,
+      y: 1.08, glowColor: 0xf43f5e, coreColor: 0xffffff, width: 0.72, ringCount: 7, ringRadius: 1.05, duration: 0.50
     });
     combatVfx.spawnSkillWave({ x: px0 + aimX * 2.1, z: pz0 + aimZ * 2.1, color: 0xf43f5e, maxRadius: 3.1, duration: 0.34 });
-    combatVfx.spawnHitSparks({ x: px0 + aimX * 2.4, y: 1.1, z: pz0 + aimZ * 2.4, color: 0xfda4af, count: 10 });
     state.shakeTimer = 0.18;
-  } else if (skillObj?.id === 'nova_ascension') {
-    const cx = px0 + aimX * 2.05;
-    const cz = pz0 + aimZ * 2.05;
-    const span = 2.05;
+  } else if (sid === 'nova_ascension') {
+    // 한손검 4번: Blazing gold + cyan criss-crossing starburst trails
+    const cx = px0 + aimX * 2.05, cz = pz0 + aimZ * 2.05, span = 2.05;
     [
       [cx - aimX * span - rightX * span * 0.65, cz - aimZ * span - rightZ * span * 0.65, cx + aimX * span + rightX * span * 0.65, cz + aimZ * span + rightZ * span * 0.65, 0xfbbf24],
       [cx - aimX * span + rightX * span * 0.65, cz - aimZ * span + rightZ * span * 0.65, cx + aimX * span - rightX * span * 0.65, cz + aimZ * span - rightZ * span * 0.65, 0x38bdf8],
       [cx - rightX * span, cz - rightZ * span, cx + rightX * span, cz + rightZ * span, 0xfde047]
     ].forEach(([ax, az, bx, bz, col]) => {
-      combatVfx.spawnSaoSwordTrail({
-        startX: ax, startZ: az, endX: bx, endZ: bz,
-        y: 1.16, glowColor: col, coreColor: 0xffffff,
-        width: 0.54, ringCount: 3, ringRadius: 0.72, duration: 0.48
-      });
+      combatVfx.spawnSaoSwordTrail({ startX: ax, startZ: az, endX: bx, endZ: bz, y: 1.16, glowColor: col, coreColor: 0xffffff, width: 0.54, ringCount: 3, ringRadius: 0.72, duration: 0.48 });
     });
-    combatVfx.spawnSlashArc({ x: cx, z: cz, rotY: state.player.rotY, color: 0xfde047, radius: 2.7, tilt: 0.34, duration: 0.32, doubleCross: true });
     combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xfbbf24, maxRadius: 3.6, duration: 0.40 });
     state.shakeTimer = 0.20;
+  } else if (sid === 'linear') {
+    // 레이피어 1번: Blinding rose-pink razor thrust streak
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 + rightX * 0.18, startZ: pz0 + rightZ * 0.18,
+      endX: px0 + aimX * 4.0, endZ: pz0 + aimZ * 4.0,
+      y: 1.08, glowColor: 0xf472b6, coreColor: 0xffffff, width: 0.36, ringCount: 5, ringRadius: 0.62, duration: 0.36
+    });
+    state.shakeTimer = 0.10;
+  } else if (sid === 'quadruple_pain') {
+    // 레이피어 2번: 4 synchronized magenta piercing thrust flashes
+    [-0.55, -0.18, 0.18, 0.55].forEach((off, idx) => {
+      combatVfx.spawnSaoSwordTrail({
+        startX: px0 + rightX * off * 0.5, startZ: pz0 + rightZ * off * 0.5, y: 0.92 + (idx % 2) * 0.28,
+        endX: px0 + aimX * 3.7 + rightX * off, endZ: pz0 + aimZ * 3.7 + rightZ * off,
+        glowColor: idx % 2 === 0 ? 0xe879f9 : 0xf472b6, coreColor: 0xffffff, width: 0.30, ringCount: 2, ringRadius: 0.45, duration: 0.38
+      });
+    });
+    state.shakeTimer = 0.13;
+  } else if (sid === 'flashing_penetrator') {
+    // 레이피어 3번: High-speed sonic comet dash thrust + 8 sonic boom rings!
+    startSkillLunge(3.1, 0.18, 0.36);
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 - aimX * 0.5, startZ: pz0 - aimZ * 0.5,
+      endX: px0 + aimX * 4.8, endZ: pz0 + aimZ * 4.8,
+      y: 1.08, glowColor: 0xf472b6, coreColor: 0xffffff, width: 0.68, ringCount: 8, ringRadius: 1.08, duration: 0.48
+    });
+    state.shakeTimer = 0.16;
+  } else if (sid === 'star_splash') {
+    // 레이피어 4번: 8-way radiating rose-gold starlight burst
+    const cx = px0 + aimX * 2.0, cz = pz0 + aimZ * 2.0;
+    for (let k = 0; k < 4; k++) {
+      const a = rotY + (k * Math.PI) / 4;
+      const sx = Math.sin(a) * 1.9, sz = Math.cos(a) * 1.9;
+      combatVfx.spawnSaoSwordTrail({
+        startX: cx - sx, startZ: cz - sz, endX: cx + sx, endZ: cz + sz,
+        y: 1.08 + (k % 2) * 0.18, glowColor: k % 2 === 0 ? 0xfda4af : 0xf472b6, coreColor: 0xffffff,
+        width: 0.34, ringCount: 2, ringRadius: 0.48, duration: 0.44
+      });
+    }
+    combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xf472b6, maxRadius: 3.1, duration: 0.36 });
+    state.shakeTimer = 0.16;
+  } else if (sid === 'shadow_stitch') {
+    // 단검 1번: Smooth violet shadow lunge + dark mist wave + purple dagger streak
+    startSkillLunge(2.65, 0.17, 0.40);
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 - aimX * 0.4, startZ: pz0 - aimZ * 0.4,
+      endX: px0 + aimX * 3.5, endZ: pz0 + aimZ * 3.5,
+      y: 0.98, glowColor: 0xa855f7, coreColor: 0xf5d0fe, width: 0.50, ringCount: 5, ringRadius: 0.78, duration: 0.40
+    });
+    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x7e22ce, maxRadius: 2.3, duration: 0.30 });
+    state.shakeTimer = 0.12;
+  } else if (sid === 'venom_fang') {
+    // 단검 2번: Neon emerald toxic twin-fang slashes
+    const tx = px0 + aimX * 1.7, tz = pz0 + aimZ * 1.7;
+    combatVfx.spawnSlashArc({ x: tx, z: tz, rotY, color: 0x22c55e, radius: 2.15, tilt: 0.38, duration: 0.28, doubleCross: true });
+    combatVfx.spawnSaoSwordTrail({
+      startX: tx - rightX * 1.1, startZ: tz - rightZ * 1.1, startY: 1.45,
+      endX: tx + rightX * 1.1, endZ: tz + rightZ * 1.1, endY: 0.65,
+      glowColor: 0x22c55e, coreColor: 0xdcfce7, width: 0.42, ringCount: 3, ringRadius: 0.55, duration: 0.36
+    });
+    combatVfx.spawnHitSparks({ x: tx, y: 1.0, z: tz, color: 0x4ade80, count: 10 });
+    state.shakeTimer = 0.11;
+  } else if (sid === 'crimson_dance') {
+    // 단검 3번: Swirling crimson-violet razor tornado
+    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY, color: 0xf43f5e, radius: 2.7, tilt: 0.25, duration: 0.34, doubleCross: true });
+    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY: rotY + Math.PI, color: 0xa855f7, radius: 2.7, tilt: -0.25, duration: 0.34, doubleCross: true });
+    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0xf43f5e, maxRadius: 3.1, duration: 0.36 });
+    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x9333ea, maxRadius: 2.4, duration: 0.28 });
+    state.shakeTimer = 0.15;
+  } else if (sid === 'phantom_assassinate') {
+    // 단검 4번: Lethal glowing crimson-purple X cross-slash!
+    const cx = px0 + aimX * 2.0, cz = pz0 + aimZ * 2.0, s = 1.65;
+    combatVfx.spawnSaoSwordTrail({
+      startX: cx - rightX * s, startZ: cz - rightZ * s, startY: 2.05,
+      endX: cx + rightX * s, endZ: cz + rightZ * s, endY: 0.35,
+      glowColor: 0xe11d48, coreColor: 0xffffff, width: 0.58, ringCount: 4, ringRadius: 0.68, duration: 0.46
+    });
+    combatVfx.spawnSaoSwordTrail({
+      startX: cx + rightX * s, startZ: cz + rightZ * s, startY: 2.05,
+      endX: cx - rightX * s, endZ: cz - rightZ * s, endY: 0.35,
+      glowColor: 0xa855f7, coreColor: 0xffffff, width: 0.58, ringCount: 4, ringRadius: 0.68, duration: 0.46
+    });
+    combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xe11d48, maxRadius: 3.2, duration: 0.36 });
+    state.shakeTimer = 0.19;
+  } else if (sid === 'avalanche_cleave') {
+    // 대검 1번: Steep downward ice-blue vertical slam + shattering cold wave!
+    const tx = px0 + aimX * 2.2, tz = pz0 + aimZ * 2.2;
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 + aimX * 0.4, startZ: pz0 + aimZ * 0.4, startY: 3.1,
+      endX: tx, endZ: tz, endY: 0.22,
+      glowColor: 0x38bdf8, coreColor: 0xffffff, width: 0.78, ringCount: 5, ringRadius: 0.95, duration: 0.46
+    });
+    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0x38bdf8, maxRadius: 3.3, duration: 0.38 });
+    combatVfx.spawnHitSparks({ x: tx, y: 0.45, z: tz, color: 0xbae6fd, count: 12 });
+    state.shakeTimer = 0.17;
+  } else if (sid === 'cyclone_blade') {
+    // 대검 2번: Wide 360-degree silver-cyan whirlwind tornado
+    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY, color: 0x67e8f9, radius: 3.2, tilt: 0.08, duration: 0.38, doubleCross: true });
+    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY: rotY + Math.PI, color: 0x38bdf8, radius: 3.2, tilt: -0.08, duration: 0.38, doubleCross: true });
+    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x67e8f9, maxRadius: 3.6, duration: 0.40 });
+    state.shakeTimer = 0.15;
+  } else if (sid === 'earth_shatter') {
+    // 대검 3번: 3 molten magma fissures splitting forward across the ground!
+    [-0.42, 0, 0.42].forEach((da) => {
+      const a = rotY + da;
+      combatVfx.spawnSaoSwordTrail({
+        startX: px0 + Math.sin(a) * 0.6, startZ: pz0 + Math.cos(a) * 0.6, y: 0.24,
+        endX: px0 + Math.sin(a) * 4.3, endZ: pz0 + Math.cos(a) * 4.3,
+        glowColor: 0xf97316, coreColor: 0xfef08a, width: 0.56, ringCount: 3, ringRadius: 0.62, duration: 0.48
+      });
+    });
+    combatVfx.spawnSkillWave({ x: px0 + aimX * 2.0, z: pz0 + aimZ * 2.0, color: 0xf97316, maxRadius: 3.8, duration: 0.42 });
+    state.shakeTimer = 0.22;
+  } else if (sid === 'crimson_execution') {
+    // 대검 4번: Colossal blazing crimson flame guillotine slash
+    const tx = px0 + aimX * 2.4, tz = pz0 + aimZ * 2.4;
+    combatVfx.spawnSaoSwordTrail({
+      startX: tx - rightX * 1.4, startZ: tz - rightZ * 1.4, startY: 3.2,
+      endX: tx + rightX * 1.4, endZ: tz + rightZ * 1.4, endY: 0.25,
+      glowColor: 0xef4444, coreColor: 0xfef08a, width: 0.92, ringCount: 6, ringRadius: 1.15, duration: 0.52
+    });
+    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xef4444, maxRadius: 4.0, duration: 0.44 });
+    combatVfx.spawnHitSparks({ x: tx, y: 0.9, z: tz, color: 0xfb923c, count: 14 });
+    state.shakeTimer = 0.24;
+  } else if (sid === 'skull_crusher') {
+    // 둔기/도끼 1번: Heavy golden-orange axe overhead smash crater
+    const tx = px0 + aimX * 2.0, tz = pz0 + aimZ * 2.0;
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 + aimX * 0.5, startZ: pz0 + aimZ * 0.5, startY: 2.75,
+      endX: tx, endZ: tz, endY: 0.2,
+      glowColor: 0xf59e0b, coreColor: 0xffffff, width: 0.70, ringCount: 4, ringRadius: 0.85, duration: 0.42
+    });
+    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xf59e0b, maxRadius: 3.2, duration: 0.36 });
+    state.shakeTimer = 0.18;
+  } else if (sid === 'seismic_slam') {
+    // 둔기/도끼 2번: Double volcanic magma seismic shockwave rings!
+    const tx = px0 + aimX * 1.8, tz = pz0 + aimZ * 1.8;
+    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xf97316, maxRadius: 4.2, duration: 0.46 });
+    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xfacc15, maxRadius: 2.6, duration: 0.30 });
+    combatVfx.spawnHitSparks({ x: tx, y: 0.4, z: tz, color: 0xfb923c, count: 14 });
+    state.shakeTimer = 0.22;
+  } else if (sid === 'berserk_whirl') {
+    // 둔기/도끼 3번: Fiery crimson-orange raging axe tornado
+    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY, color: 0xef4444, radius: 3.0, tilt: 0.14, duration: 0.38, doubleCross: true });
+    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY: rotY + Math.PI, color: 0xf97316, radius: 3.0, tilt: -0.14, duration: 0.38, doubleCross: true });
+    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0xf97316, maxRadius: 3.5, duration: 0.40 });
+    state.shakeTimer = 0.16;
+  } else if (sid === 'titan_breaker') {
+    // 둔기/도끼 4번: Vertical sky-to-ground golden thunderbolt pillar!
+    const tx = px0 + aimX * 2.2, tz = pz0 + aimZ * 2.2;
+    combatVfx.spawnSaoSwordTrail({
+      startX: tx, startZ: tz, startY: 5.8,
+      endX: tx, endZ: tz, endY: 0.12,
+      glowColor: 0xfacc15, coreColor: 0xffffff, width: 0.92, ringCount: 7, ringRadius: 1.25, duration: 0.52
+    });
+    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xfacc15, maxRadius: 4.3, duration: 0.44 });
+    state.shakeTimer = 0.25;
+  } else if (sid === 'arcane_bolt') {
+    // 지팡이 1번: Violet arcane magic circle + glowing amethyst energy lance
+    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0xa855f7, maxRadius: 1.85, duration: 0.34 });
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 + aimX * 0.5, startZ: pz0 + aimZ * 0.5, y: 1.35,
+      endX: px0 + aimX * 5.2, endZ: pz0 + aimZ * 5.2,
+      glowColor: 0xa855f7, coreColor: 0xf5d0fe, width: 0.48, ringCount: 5, ringRadius: 0.72, duration: 0.40
+    });
+  } else if (sid === 'meteor_burst') {
+    // 지팡이 2번: Blazing orange-purple meteor crashing diagonally from the sky!
+    const tx = px0 + aimX * 4.2, tz = pz0 + aimZ * 4.2;
+    combatVfx.spawnSaoSwordTrail({
+      startX: tx - aimX * 2.4 - rightX * 1.4, startZ: tz - aimZ * 2.4 - rightZ * 1.4, startY: 5.6,
+      endX: tx, endZ: tz, endY: 0.25,
+      glowColor: 0xf97316, coreColor: 0xfef08a, width: 0.96, ringCount: 6, ringRadius: 1.25, duration: 0.54
+    });
+    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xa855f7, maxRadius: 4.2, duration: 0.46 });
+    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xf97316, maxRadius: 3.1, duration: 0.36 });
+    state.shakeTimer = 0.22;
+  } else if (sid === 'holy_sanctuary') {
+    // 지팡이 3번: Emerald-gold healing sanctuary dome + rising pillar of light!
+    combatVfx.spawnSacredDome({ x: px0, z: pz0, radius: 3.3, color: 0x4ade80, ringColor: 0xfde047, opacity: 0.42, duration: 0.85 });
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0, startZ: pz0, startY: 0.1,
+      endX: px0, endZ: pz0, endY: 4.2,
+      glowColor: 0x4ade80, coreColor: 0xfef9c3, width: 0.85, ringCount: 5, ringRadius: 1.35, duration: 0.62
+    });
+  } else if (sid === 'aegis_barrier') {
+    // 지팡이 4번: Crystalline cyan-violet magic barrier dome
+    combatVfx.spawnSacredDome({ x: px0, z: pz0, radius: 3.2, color: 0x38bdf8, ringColor: 0xa855f7, opacity: 0.48, duration: 0.85 });
+  } else if (sid === 'double_circular') {
+    // 이도류 1번: Twin black-cyan & sky-blue double circular ring slashes
+    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY, color: 0x38bdf8, radius: 2.75, tilt: 0.22, duration: 0.34, doubleCross: true });
+    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY: rotY + Math.PI * 0.75, color: 0xa855f7, radius: 2.75, tilt: -0.22, duration: 0.34, doubleCross: true });
+    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x67e8f9, maxRadius: 3.2, duration: 0.36 });
+    state.shakeTimer = 0.14;
+  } else if (sid === 'starburst_stream') {
+    // 이도류 2번: Iconic multi-angle criss-crossing Starburst Stream starlight flurry!
+    const cx = px0 + aimX * 2.1, cz = pz0 + aimZ * 2.1, s = 2.0;
+    [
+      [cx - rightX * s, cz - rightZ * s, 1.85, cx + rightX * s, cz + rightZ * s, 0.55, 0x38bdf8],
+      [cx + rightX * s, cz + rightZ * s, 1.85, cx - rightX * s, cz - rightZ * s, 0.55, 0x60a5fa],
+      [cx - aimX * s, cz - aimZ * s, 1.25, cx + aimX * s, cz + aimZ * s, 1.25, 0xe0f2fe],
+      [cx - rightX * s * 0.8, cz - rightZ * s * 0.8, 0.55, cx + rightX * s * 0.8, cz + rightZ * s * 0.8, 1.95, 0x818cf8]
+    ].forEach(([ax, az, ay, bx, bz, by, col]) => {
+      combatVfx.spawnSaoSwordTrail({ startX: ax, startZ: az, startY: ay, endX: bx, endZ: bz, endY: by, glowColor: col, coreColor: 0xffffff, width: 0.48, ringCount: 3, ringRadius: 0.65, duration: 0.50 });
+    });
+    combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0x60a5fa, maxRadius: 3.5, duration: 0.42 });
+    state.shakeTimer = 0.20;
+  } else if (sid === 'phantom_rush') {
+    // 이도류 3번: High-speed twin lightning blitz lunge with parallel violet + cyan blade trails!
+    startSkillLunge(3.4, 0.19, 0.38);
+    const ex = px0 + aimX * 4.5, ez = pz0 + aimZ * 4.5;
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 - aimX * 0.4 + rightX * 0.38, startZ: pz0 - aimZ * 0.4 + rightZ * 0.38, y: 1.12,
+      endX: ex + rightX * 0.28, endZ: ez + rightZ * 0.28,
+      glowColor: 0xa855f7, coreColor: 0xffffff, width: 0.52, ringCount: 5, ringRadius: 0.80, duration: 0.44
+    });
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 - aimX * 0.4 - rightX * 0.38, startZ: pz0 - aimZ * 0.4 - rightZ * 0.38, y: 0.96,
+      endX: ex - rightX * 0.28, endZ: ez - rightZ * 0.28,
+      glowColor: 0x38bdf8, coreColor: 0xffffff, width: 0.52, ringCount: 5, ringRadius: 0.80, duration: 0.44
+    });
+    state.shakeTimer = 0.16;
+  } else if (sid === 'the_eclipse') {
+    // 이도류 4번: Dark violet Eclipse Corona + giant blazing golden X-slash!
+    const cx = px0 + aimX * 2.2, cz = pz0 + aimZ * 2.2, s = 2.15;
+    combatVfx.spawnSacredDome({ x: cx, z: cz, radius: 2.8, color: 0x7c3aed, ringColor: 0xf59e0b, opacity: 0.38, duration: 0.65 });
+    combatVfx.spawnSaoSwordTrail({
+      startX: cx - rightX * s, startZ: cz - rightZ * s, startY: 2.35,
+      endX: cx + rightX * s, endZ: cz + rightZ * s, endY: 0.35,
+      glowColor: 0xf59e0b, coreColor: 0xffffff, width: 0.72, ringCount: 5, ringRadius: 0.85, duration: 0.54
+    });
+    combatVfx.spawnSaoSwordTrail({
+      startX: cx + rightX * s, startZ: cz + rightZ * s, startY: 2.35,
+      endX: cx - rightX * s, endZ: cz - rightZ * s, endY: 0.35,
+      glowColor: 0xfde047, coreColor: 0xffffff, width: 0.72, ringCount: 5, ringRadius: 0.85, duration: 0.54
+    });
+    state.shakeTimer = 0.24;
   } else if (skillObj?.blinkToBoss) {
-    state.player.x += aimX * 2.3;
-    state.player.z += aimZ * 2.3;
-    clampArenaPos(state.player);
-    state.player.invulnTimer = 0.4;
+    startSkillLunge(2.5, 0.18, 0.38);
   }
 
   const isCrit = Math.random() < stats.crit;
@@ -6110,8 +6346,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2126Note = {
+    version: 'v2.1.26 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[스킬창 특성 투자 버튼 제거 & 해금 요구치 상향] 잠긴 스킬 카드의 "📊 특성 투자" 버튼을 제거해 UI를 깔끔하게 정리하고, 2~4번 스킬의 능력치 요구치를 성장 구간에 맞게 대폭 상향(2번 합 16~20 · 3번 합 32~36 · 4번 합 50~56)',
+      '[전 무기 8종 · 32개 스킬 개별 전용 임팩트 & 부위별 발광 분리] 오른손 무기 발광과 왼손 방패/보조검 발광을 완전히 분리해 검방 실드 배시·수호의 성역은 왼손 방패만 빛나고 버티컬 아크는 오른손 검만 빛나도록 개선했으며, 모든 32개 스킬마다 방패 충격파 벽·신성 보호 돔·수직 참격·화염/빙결/번개/메테오/성광 X참격 등 서로 다른 전용 이펙트와 모션을 적용'
+    ]
+  };
   const v2125Note = {
-    version: 'v2.1.25 (현재 버전)',
+    version: 'v2.1.25',
     date: '2026-12-04',
     items: [
       '[스킬 능력치 해금제 & 2번 슬롯 미장착 시작] 모든 무기의 1번 스킬만 기본 해금되고, 2~4번 스킬은 해당 무기에 맞는 투자 특성 능력치(예: 힘 12 · 민첩 20 등) 달성 시 자동 해금되도록 변경 — 무기 최초 장착 시 2번 슬롯은 비어 있으며, 특성 초기화·감소로 조건 미달 시 스킬이 다시 잠기고 장착 슬롯에서 자동 해제',
@@ -6752,7 +6996,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

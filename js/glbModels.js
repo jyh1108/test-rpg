@@ -261,6 +261,42 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
 
   const rMount = makeHandMount();
 
+  // Helper: attach an additive SAO luminous glow sheath onto any blade/head/orb/shield!
+  const attachBoxGlow = (parent, w, h, d, posY, targetMat, baseInt = 0.28) => {
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const auraMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), auraMat);
+    auraMesh.position.y = posY;
+    auraMesh.visible = false;
+    const coreMesh = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, h * 0.94, d * 0.6), coreMat);
+    coreMesh.position.y = posY;
+    coreMesh.visible = false;
+    parent.add(auraMesh, coreMesh);
+    return {
+      targetMat,
+      baseEmissive: new THREE.Color(glowColor),
+      baseEmissiveInt: baseInt,
+      auraMesh,
+      auraMat,
+      coreMesh,
+      coreMat,
+      scaleAmp: [0.55, 0.16, 0.55]
+    };
+  };
+
   if (weaponTypeId === 'sword_shield' || weaponTypeId === 'one_hand_sword') {
     const isOneHand = weaponTypeId === 'one_hand_sword';
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.24, 6), handleMat);
@@ -273,41 +309,9 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 4), isOneHand ? darkBladeMat : bladeMat);
     tip.rotation.y = Math.PI / 4;
     tip.position.y = 1.26;
-
-    // v21.25 SAO Sword Skill Luminous Blade Aura Sheath (ignites bright cyan/crimson/gold during Sword Skills!)
-    const auraMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    });
-    const auraCoreMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
-    const bladeAura = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.32, 0.085), auraMat);
-    bladeAura.position.y = 0.76;
-    bladeAura.visible = false;
-    const bladeCore = new THREE.Mesh(new THREE.BoxGeometry(0.095, 1.24, 0.048), auraCoreMat);
-    bladeCore.position.y = 0.74;
-    bladeCore.visible = false;
-
-    rMount.add(grip, pommel, guard, blade, tip, bladeAura, bladeCore);
+    rMount.add(grip, pommel, guard, blade, tip);
+    rMount.userData._rightGlow = attachBoxGlow(rMount, 0.16, 1.32, 0.085, 0.76, isOneHand ? darkBladeMat : bladeMat, isOneHand ? 0.35 : 0.28);
     rightHand.add(rMount);
-    rMount.userData._bladeGlow = {
-      bladeMat: isOneHand ? darkBladeMat : bladeMat,
-      baseEmissive: new THREE.Color(glowColor),
-      baseEmissiveInt: isOneHand ? 0.35 : 0.28,
-      auraMesh: bladeAura,
-      auraMat,
-      coreMesh: bladeCore,
-      coreMat: auraCoreMat
-    };
 
     if (weaponTypeId === 'sword_shield' && leftHand) {
       const shieldGrp = new THREE.Group();
@@ -315,18 +319,56 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
       shieldGrp.position.set(-0.065, 0.06, 0.02);
       shieldGrp.rotation.set(0, -Math.PI / 2, 0);
       shieldGrp.scale.setScalar(0.80);
-      const disc = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.34, 0.34, 0.045, 16),
-        new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.55, roughness: 0.35 })
-      );
+      const shieldDiscMat = new THREE.MeshStandardMaterial({
+        color: 0x1e3a5f,
+        emissive: 0x000000,
+        emissiveIntensity: 0,
+        metalness: 0.55,
+        roughness: 0.35
+      });
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.045, 16), shieldDiscMat);
       disc.rotation.x = Math.PI / 2;
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.032, 8, 24), goldMat);
-      const boss = new THREE.Mesh(
-        new THREE.SphereGeometry(0.085, 10, 8),
-        new THREE.MeshBasicMaterial({ color: glowColor })
-      );
+      const bossMat = new THREE.MeshBasicMaterial({ color: glowColor });
+      const boss = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), bossMat);
       boss.position.z = 0.02;
-      shieldGrp.add(disc, rim, boss);
+
+      // v21.26 Dedicated Left-Hand Shield Energy Aura (lights up on Shield Bash / Guardian Sanctuary / Aegis Counter!)
+      const shAuraMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const shCoreMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const shAuraMesh = new THREE.Mesh(new THREE.CircleGeometry(0.46, 24), shAuraMat);
+      shAuraMesh.position.z = 0.055;
+      shAuraMesh.visible = false;
+      const shCoreMesh = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.055, 8, 26), shCoreMat);
+      shCoreMesh.position.z = 0.05;
+      shCoreMesh.visible = false;
+
+      shieldGrp.add(disc, rim, boss, shAuraMesh, shCoreMesh);
+      shieldGrp.userData._leftGlow = {
+        targetMat: shieldDiscMat,
+        bossMat,
+        baseEmissive: new THREE.Color(0x000000),
+        baseEmissiveInt: 0,
+        auraMesh: shAuraMesh,
+        auraMat: shAuraMat,
+        coreMesh: shCoreMesh,
+        coreMat: shCoreMat,
+        scaleAmp: [0.42, 0.42, 0.1]
+      };
       leftHand.add(shieldGrp);
     }
   } else if (weaponTypeId === 'rapier') {
@@ -339,6 +381,7 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
     const blade = new THREE.Mesh(new THREE.ConeGeometry(0.032, 1.28, 6), bladeMat);
     blade.position.y = 0.78;
     rMount.add(grip, cup, cross, blade);
+    rMount.userData._rightGlow = attachBoxGlow(rMount, 0.10, 1.38, 0.07, 0.80, bladeMat, 0.28);
     rightHand.add(rMount);
   } else if (weaponTypeId === 'dagger') {
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 6), handleMat);
@@ -348,6 +391,7 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
     blade.scale.set(1, 1, 0.45);
     blade.position.y = 0.40;
     rMount.add(grip, guard, blade);
+    rMount.userData._rightGlow = attachBoxGlow(rMount, 0.13, 0.68, 0.07, 0.42, bladeMat, 0.28);
     rightHand.add(rMount);
   } else if (weaponTypeId === 'greatsword') {
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.36, 6), handleMat);
@@ -359,6 +403,7 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
     tip.rotation.y = Math.PI / 4;
     tip.position.y = 1.89;
     rMount.add(grip, guard, blade, tip);
+    rMount.userData._rightGlow = attachBoxGlow(rMount, 0.34, 1.88, 0.12, 1.10, darkBladeMat, 0.35);
     rightHand.add(rMount);
   } else if (weaponTypeId === 'axe_mace') {
     const shaft = new THREE.Mesh(
@@ -371,6 +416,7 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
     const spike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 6), bladeMat);
     spike.position.y = 1.36;
     rMount.add(shaft, head, spike);
+    rMount.userData._rightGlow = attachBoxGlow(rMount, 0.66, 0.58, 0.18, 1.14, bladeMat, 0.28);
     rightHand.add(rMount);
   } else if (weaponTypeId === 'staff') {
     const rod = new THREE.Mesh(
@@ -378,20 +424,51 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
       new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.5 })
     );
     rod.position.y = 0.52;
-    const orb = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.16, 0),
-      new THREE.MeshBasicMaterial({ color: glowColor || 0xc084fc })
-    );
+    const orbMat = new THREE.MeshBasicMaterial({ color: glowColor || 0xc084fc });
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), orbMat);
     orb.position.y = 1.44;
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(0.24, 0.024, 6, 20),
       new THREE.MeshBasicMaterial({ color: 0xe9d5ff })
     );
     ring.position.y = 1.44;
-    rMount.add(rod, orb, ring);
+
+    const stAuraMat = new THREE.MeshBasicMaterial({
+      color: 0xc084fc,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const stCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const stAuraMesh = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), stAuraMat);
+    stAuraMesh.position.y = 1.44;
+    stAuraMesh.visible = false;
+    const stCoreMesh = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 8, 22), stCoreMat);
+    stCoreMesh.position.y = 1.44;
+    stCoreMesh.visible = false;
+
+    rMount.add(rod, orb, ring, stAuraMesh, stCoreMesh);
+    rMount.userData._rightGlow = {
+      targetMat: null,
+      bossMat: orbMat,
+      baseEmissive: new THREE.Color(glowColor || 0xc084fc),
+      baseEmissiveInt: 0,
+      auraMesh: stAuraMesh,
+      auraMat: stAuraMat,
+      coreMesh: stCoreMesh,
+      coreMat: stCoreMat,
+      scaleAmp: [0.65, 0.65, 0.65]
+    };
     rightHand.add(rMount);
   } else if (weaponTypeId === 'dual_blades') {
-    const makeBlade = (mat) => {
+    const makeBlade = (mat, keyName, baseInt) => {
       const m = makeHandMount();
       const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.24, 6), handleMat);
       const guard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.06), handleMat);
@@ -402,10 +479,11 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
       tip.rotation.y = Math.PI / 4;
       tip.position.y = 1.26;
       m.add(grip, guard, blade, tip);
+      m.userData[keyName] = attachBoxGlow(m, 0.16, 1.32, 0.085, 0.76, mat, baseInt);
       return m;
     };
-    rightHand.add(makeBlade(darkBladeMat));
-    if (leftHand) leftHand.add(makeBlade(cyanBladeMat));
+    rightHand.add(makeBlade(darkBladeMat, '_rightGlow', 0.35));
+    if (leftHand) leftHand.add(makeBlade(cyanBladeMat, '_leftGlow', 0.45));
   }
 }
 
@@ -430,10 +508,16 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
   const { weaponTypeId = 'sword_shield', glowColor = 0x38bdf8 } = opts;
 
   attachKiritoWeapons(bones, weaponTypeId, glowColor);
-  let bladeGlowRef = null;
+  let rightGlowRef = null;
+  let leftGlowRef = null;
   if (bones.hand_r) {
     bones.hand_r.traverse((ch) => {
-      if (ch.userData && ch.userData._bladeGlow) bladeGlowRef = ch.userData._bladeGlow;
+      if (ch.userData && ch.userData._rightGlow) rightGlowRef = ch.userData._rightGlow;
+    });
+  }
+  if (bones.hand_l) {
+    bones.hand_l.traverse((ch) => {
+      if (ch.userData && ch.userData._leftGlow) leftGlowRef = ch.userData._leftGlow;
     });
   }
 
@@ -666,9 +750,107 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
   let wasDowned = false;
   let wasFlashing = false;
   let activeSkillId = null;
-  let bladeGlowTimer = 0;
-  let bladeGlowDur = 0.55;
-  const bladeGlowColor = new THREE.Color(0x38bdf8);
+  let rightGlowTimer = 0;
+  let rightGlowDur = 0.55;
+  const rightGlowColor = new THREE.Color(0x38bdf8);
+  let leftGlowTimer = 0;
+  let leftGlowDur = 0.55;
+  const leftGlowColor = new THREE.Color(0x38bdf8);
+
+  const igniteWeaponGlow = (handMode, hexColor, dur = 0.56, leftHex = null) => {
+    if (handMode === 'right' || handMode === 'both') {
+      rightGlowColor.setHex(hexColor);
+      rightGlowDur = dur;
+      rightGlowTimer = dur;
+    } else {
+      rightGlowTimer = 0;
+    }
+    if (handMode === 'left' || handMode === 'both') {
+      leftGlowColor.setHex(leftHex ?? hexColor);
+      leftGlowDur = dur;
+      leftGlowTimer = dur;
+    } else {
+      leftGlowTimer = 0;
+    }
+  };
+
+  const updateGlowRef = (ref, timer, dur, color) => {
+    if (!ref) return;
+    if (timer > 0) {
+      const gp = timer / Math.max(0.01, dur);
+      const pulse = Math.sin(gp * Math.PI * 0.85);
+      const intens = Math.max(0, Math.min(1, pulse * 1.18));
+      ref.auraMesh.visible = intens > 0.04;
+      ref.coreMesh.visible = intens > 0.06;
+      ref.auraMat.color.copy(color);
+      ref.auraMat.opacity = 0.84 * intens;
+      ref.coreMat.opacity = 0.94 * intens;
+      const [ax, ay, az] = ref.scaleAmp || [0.55, 0.16, 0.55];
+      ref.auraMesh.scale.set(1 + intens * ax, 1 + intens * ay, 1 + intens * az);
+      ref.coreMesh.scale.set(1 + intens * ax * 0.55, 1 + intens * ay * 0.55, 1 + intens * az * 0.55);
+      if (ref.targetMat && ref.targetMat.emissive) {
+        ref.targetMat.emissive.copy(color);
+        ref.targetMat.emissiveIntensity = 0.45 + intens * 2.5;
+      }
+      if (ref.bossMat && ref.bossMat.color) {
+        ref.bossMat.color.copy(color);
+      }
+    } else if (ref.auraMesh.visible) {
+      ref.auraMesh.visible = false;
+      ref.coreMesh.visible = false;
+      if (ref.targetMat && ref.targetMat.emissive) {
+        ref.targetMat.emissive.copy(ref.baseEmissive);
+        ref.targetMat.emissiveIntensity = ref.baseEmissiveInt;
+      }
+      if (ref.bossMat && ref.bossMat.color) {
+        ref.bossMat.color.setHex(glowColor || 0x38bdf8);
+      }
+    }
+  };
+
+  // Dedicated animation clips, glow hand ('left' = Shield/Offhand, 'right' = Main Weapon, 'both' = Both!), & glow colors for ALL 32 skills
+  const SKILL_ANIM_PROFILES = {
+    // 1) 검방패 (Sword & Shield): Shield skills glow LEFT SHIELD ONLY! Sword skills glow RIGHT SWORD ONLY!
+    shield_bash:         { clips: ['shield_oneshot', 'defend'],              dur: 0.46, hand: 'left',  color: 0x38bdf8, glowDur: 0.58 },
+    guardian_sanctuary:  { clips: ['defend', 'power_burst'],                 dur: 0.60, hand: 'left',  color: 0xfbbf24, glowDur: 0.72 },
+    vertical_arc:        { clips: ['one_hand_slash_combo', 'sword_regular_c'], dur: 0.54, hand: 'right', color: 0x38bdf8, glowDur: 0.62 },
+    aegis_counter:       { clips: ['shield_oneshot', 'sword_attack'],        dur: 0.58, hand: 'both',  color: 0xfde047, leftColor: 0xfbbf24, glowDur: 0.68 },
+    // 2) 한손검 (One-Hand Sword)
+    sonic_leap:          { clips: ['spear_thrust', 'sword_attack'],          dur: 0.44, hand: 'right', color: 0x38bdf8, glowDur: 0.58 },
+    horizontal_square:   { clips: ['one_hand_slash_combo', 'sword_regular_b'], dur: 0.54, hand: 'right', color: 0x67e8f9, glowDur: 0.62 },
+    vorpal_strike:       { clips: ['spear_thrust', 'sword_attack'],          dur: 0.50, hand: 'right', color: 0xf43f5e, glowDur: 0.64 },
+    nova_ascension:      { clips: ['attack_jump', 'one_hand_slash_combo'],   dur: 0.66, hand: 'right', color: 0xfbbf24, glowDur: 0.72 },
+    // 3) 레이피어 (Rapier)
+    linear:              { clips: ['spear_thrust', 'sword_attack'],          dur: 0.42, hand: 'right', color: 0xf472b6, glowDur: 0.54 },
+    quadruple_pain:      { clips: ['one_hand_slash_combo', 'spear_thrust'],  dur: 0.52, hand: 'right', color: 0xe879f9, glowDur: 0.60 },
+    flashing_penetrator: { clips: ['spear_thrust', 'sword_attack'],          dur: 0.46, hand: 'right', color: 0xfbcfe8, glowDur: 0.64 },
+    star_splash:         { clips: ['one_hand_slash_combo', 'attack_jump'],   dur: 0.62, hand: 'right', color: 0xfda4af, glowDur: 0.70 },
+    // 4) 단검 (Dagger)
+    shadow_stitch:       { clips: ['dagger_stab', 'dual_wield_cross_slash'], dur: 0.42, hand: 'right', color: 0xa855f7, glowDur: 0.56 },
+    venom_fang:          { clips: ['dagger_stab', 'sword_regular_a'],        dur: 0.46, hand: 'right', color: 0x22c55e, glowDur: 0.58 },
+    crimson_dance:       { clips: ['dual_wield_combo', 'dual_wield_cross_slash'], dur: 0.56, hand: 'right', color: 0xf43f5e, glowDur: 0.64 },
+    phantom_assassinate: { clips: ['dual_wield_cross_slash', 'attack_jump'], dur: 0.54, hand: 'right', color: 0xe11d48, glowDur: 0.66 },
+    // 5) 대검 (Greatsword)
+    avalanche_cleave:    { clips: ['two_handed_overhead_slam', 'attack_ground_pound'], dur: 0.56, hand: 'right', color: 0x38bdf8, glowDur: 0.64 },
+    cyclone_blade:       { clips: ['two_handed_horizontal_swing', 'sword_regular_c'], dur: 0.60, hand: 'right', color: 0x67e8f9, glowDur: 0.66 },
+    earth_shatter:       { clips: ['attack_ground_pound', 'two_handed_overhead_slam'], dur: 0.62, hand: 'right', color: 0xf97316, glowDur: 0.68 },
+    crimson_execution:   { clips: ['two_handed_overhead_slam', 'attack_jump'], dur: 0.64, hand: 'right', color: 0xef4444, glowDur: 0.72 },
+    // 6) 둔기/도끼 (Axe/Mace)
+    skull_crusher:       { clips: ['two_handed_overhead_slam', 'attack_ground_pound'], dur: 0.54, hand: 'right', color: 0xf59e0b, glowDur: 0.62 },
+    seismic_slam:        { clips: ['attack_ground_pound', 'two_handed_overhead_slam'], dur: 0.60, hand: 'right', color: 0xf97316, glowDur: 0.68 },
+    berserk_whirl:       { clips: ['two_handed_horizontal_swing', 'dual_wield_combo'], dur: 0.60, hand: 'right', color: 0xef4444, glowDur: 0.66 },
+    titan_breaker:       { clips: ['attack_jump', 'attack_ground_pound'],    dur: 0.66, hand: 'right', color: 0xfacc15, glowDur: 0.74 },
+    // 7) 지팡이 (Staff)
+    arcane_bolt:         { clips: ['two-hand_blast', 'power_burst'],         dur: 0.48, hand: 'right', color: 0xa855f7, glowDur: 0.58 },
+    meteor_burst:        { clips: ['power_burst', 'two-hand_blast'],         dur: 0.62, hand: 'right', color: 0xf97316, glowDur: 0.70 },
+    holy_sanctuary:      { clips: ['power_burst', 'defend'],                 dur: 0.60, hand: 'right', color: 0x4ade80, glowDur: 0.72 },
+    aegis_barrier:       { clips: ['defend', 'power_burst'],                 dur: 0.58, hand: 'right', color: 0x38bdf8, glowDur: 0.72 },
+    // 8) 이도류 (Dual Blades)
+    double_circular:     { clips: ['dual_wield_cross_slash', 'dual_wield_combo'], dur: 0.50, hand: 'both', color: 0x38bdf8, leftColor: 0x67e8f9, glowDur: 0.62 },
+    starburst_stream:    { clips: ['dual_wield_combo', 'dual_wield_cross_slash'], dur: 0.66, hand: 'both', color: 0x60a5fa, leftColor: 0xe0f2fe, glowDur: 0.76 },
+    phantom_rush:        { clips: ['spear_thrust', 'dual_wield_cross_slash'], dur: 0.46, hand: 'both', color: 0xa855f7, leftColor: 0x38bdf8, glowDur: 0.62 },
+    the_eclipse:         { clips: ['attack_jump', 'dual_wield_combo'],       dur: 0.68, hand: 'both', color: 0xf59e0b, leftColor: 0xa855f7, glowDur: 0.78 }
+  };
 
   return {
     key: heroKey,
@@ -711,48 +893,21 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     triggerSkill(slot = 1, skillId = null) {
       if (this.dead || this.downed) return;
       activeSkillId = skillId;
-      let list = slot === 2 ? (skill2Map[weaponTypeId] || ['attack_jump']) : (skill1Map[weaponTypeId] || ['one_hand_slash_combo']);
-      let targetDur = slot === 2 ? 0.68 : 0.58;
-      let splittable = true;
-
-      if (skillId === 'sonic_leap') {
-        list = ['spear_thrust', 'sword_attack', 'one_hand_slash_combo'];
-        targetDur = 0.44;
-        splittable = false;
-        bladeGlowColor.setHex(0x38bdf8);
-        bladeGlowDur = 0.58;
-        bladeGlowTimer = 0.58;
-      } else if (skillId === 'horizontal_square') {
-        list = ['one_hand_slash_combo', 'sword_regular_b', 'sword_attack'];
-        targetDur = 0.54;
-        splittable = false;
-        bladeGlowColor.setHex(0x67e8f9);
-        bladeGlowDur = 0.62;
-        bladeGlowTimer = 0.62;
-      } else if (skillId === 'vorpal_strike') {
-        list = ['spear_thrust', 'sword_attack'];
-        targetDur = 0.50;
-        splittable = false;
-        bladeGlowColor.setHex(0xf43f5e);
-        bladeGlowDur = 0.64;
-        bladeGlowTimer = 0.64;
-      } else if (skillId === 'nova_ascension') {
-        list = ['attack_jump', 'one_hand_slash_combo'];
-        targetDur = 0.66;
-        splittable = false;
-        bladeGlowColor.setHex(0xfbbf24);
-        bladeGlowDur = 0.72;
-        bladeGlowTimer = 0.72;
-      } else if (weaponTypeId === 'one_hand_sword' || weaponTypeId === 'sword_shield') {
-        bladeGlowColor.setHex(0x38bdf8);
-        bladeGlowDur = 0.46;
-        bladeGlowTimer = 0.46;
+      const prof = skillId ? SKILL_ANIM_PROFILES[skillId] : null;
+      const list = prof
+        ? prof.clips
+        : (slot === 2 ? (skill2Map[weaponTypeId] || ['attack_jump']) : (skill1Map[weaponTypeId] || ['one_hand_slash_combo']));
+      const targetDur = prof ? prof.dur : (slot === 2 ? 0.68 : 0.58);
+      if (prof) {
+        igniteWeaponGlow(prof.hand, prof.color, prof.glowDur || 0.60, prof.leftColor ?? null);
+      } else {
+        igniteWeaponGlow('right', 0x38bdf8, 0.46);
       }
 
       const dur = playOneShot(list, targetDur, false, {
-        splittable,
+        splittable: false,
         minSpeed: 0.85,
-        maxSpeed: 2.2
+        maxSpeed: 2.25
       });
       this.actionType = slot === 2 ? 'skill2' : 'skill1';
       this.actionDuration = Math.min(0.86, dur);
@@ -829,49 +984,50 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
         return;
       }
 
-      // SAO Blade Ignition Glow Update (one-handed sword luminous blade aura!)
-      if (bladeGlowRef) {
-        if (bladeGlowTimer > 0) {
-          bladeGlowTimer = Math.max(0, bladeGlowTimer - dt);
-          const gp = bladeGlowTimer / Math.max(0.01, bladeGlowDur);
-          const pulse = Math.sin(gp * Math.PI * 0.85);
-          const intens = Math.max(0, Math.min(1, pulse * 1.15));
-          bladeGlowRef.auraMesh.visible = intens > 0.04;
-          bladeGlowRef.coreMesh.visible = intens > 0.06;
-          bladeGlowRef.auraMat.color.copy(bladeGlowColor);
-          bladeGlowRef.auraMat.opacity = 0.78 * intens;
-          bladeGlowRef.coreMat.opacity = 0.92 * intens;
-          bladeGlowRef.auraMesh.scale.set(1 + intens * 0.55, 1 + intens * 0.16, 1 + intens * 0.55);
-          bladeGlowRef.bladeMat.emissive.copy(bladeGlowColor);
-          bladeGlowRef.bladeMat.emissiveIntensity = 0.35 + intens * 2.4;
-        } else if (bladeGlowRef.auraMesh.visible) {
-          bladeGlowRef.auraMesh.visible = false;
-          bladeGlowRef.coreMesh.visible = false;
-          bladeGlowRef.bladeMat.emissive.copy(bladeGlowRef.baseEmissive);
-          bladeGlowRef.bladeMat.emissiveIntensity = bladeGlowRef.baseEmissiveInt;
-        }
-      }
+      // Independent Left-Hand (Shield/Offhand) & Right-Hand (Weapon) SAO Glow Update
+      if (rightGlowTimer > 0) rightGlowTimer = Math.max(0, rightGlowTimer - dt);
+      if (leftGlowTimer > 0) leftGlowTimer = Math.max(0, leftGlowTimer - dt);
+      updateGlowRef(rightGlowRef, rightGlowTimer, rightGlowDur, rightGlowColor);
+      updateGlowRef(leftGlowRef, leftGlowTimer, leftGlowDur, leftGlowColor);
 
       if (this.actionTimer > 0) {
         this.actionTimer = Math.max(0, this.actionTimer - dt);
         const sp = 1 - this.actionTimer / Math.max(0.01, this.actionDuration);
+        cloned.rotation.y = 0;
+        cloned.position.y = 0;
+        cloned.position.z = 0;
 
-        if (activeSkillId === 'sonic_leap' || activeSkillId === 'vorpal_strike') {
+        if (activeSkillId === 'shield_bash') {
+          // Shield-First Forward Ramming Bash: left shoulder & shield drive hard forward!
+          const env = sp < 0.22 ? (sp / 0.22) : (sp > 0.72 ? Math.max(0, (1 - sp) / 0.28) : 1.0);
+          cloned.position.z = 0.28 * env;
+          cloned.position.y = -0.05 * env;
+          applyParentDeltaEuler(bones.spine_01, 0.20 * env, -0.34 * env, 0);
+          applyParentDeltaEuler(bones.spine_02, 0.16 * env, -0.32 * env, 0);
+          applyParentDeltaEuler(bones.upperarm_l, -0.38 * env, 0.62 * env, 0.25 * env);
+          applyParentDeltaEuler(bones.upperarm_r, 0.25 * env, -0.40 * env, -0.25 * env);
+        } else if (activeSkillId === 'guardian_sanctuary' || activeSkillId === 'aegis_barrier') {
+          const env = Math.sin(sp * Math.PI);
+          applyParentDeltaEuler(bones.spine_01, -0.08 * env, -0.15 * env, 0);
+          applyParentDeltaEuler(bones.upperarm_l, -0.55 * env, 0.45 * env, 0.30 * env);
+        } else if (activeSkillId === 'sonic_leap' || activeSkillId === 'vorpal_strike' || activeSkillId === 'linear' || activeSkillId === 'flashing_penetrator' || activeSkillId === 'phantom_rush') {
+          // Aerodynamic forward thrust lunge (1000010658.png posture!)
           const env = sp < 0.16 ? (sp / 0.16) : (sp > 0.76 ? Math.max(0, (1 - sp) / 0.24) : 1.0);
           cloned.position.y = -0.06 * env;
-          cloned.position.z = 0.24 * env;
+          cloned.position.z = 0.25 * env;
           applyParentDeltaEuler(bones.spine_01, 0.26 * env, 0.22 * env, 0);
           applyParentDeltaEuler(bones.spine_02, 0.20 * env, 0.26 * env, 0);
           applyParentDeltaEuler(bones.head, -0.34 * env, -0.28 * env, 0);
           applyParentDeltaEuler(bones.upperarm_r, -0.18 * env, 0.52 * env, -0.36 * env);
           applyParentDeltaEuler(bones.upperarm_l, 0.32 * env, -0.45 * env, 0.38 * env);
-        } else if (activeSkillId === 'nova_ascension') {
+        } else if (activeSkillId === 'cyclone_blade' || activeSkillId === 'berserk_whirl' || activeSkillId === 'crimson_dance' || activeSkillId === 'double_circular') {
+          // 360-degree whirlwind spin!
+          cloned.rotation.y = sp * Math.PI * 2;
+          cloned.position.y = Math.sin(sp * Math.PI) * 0.16;
+        } else if (activeSkillId === 'nova_ascension' || activeSkillId === 'titan_breaker' || activeSkillId === 'the_eclipse' || activeSkillId === 'star_splash') {
           const arc = Math.sin(sp * Math.PI);
-          cloned.position.y = arc * 0.42;
+          cloned.position.y = arc * 0.45;
           cloned.position.z = arc * 0.22;
-        } else {
-          cloned.position.y = 0;
-          cloned.position.z = 0;
         }
 
         if (this.actionTimer <= 0) {
@@ -879,6 +1035,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           activeSkillId = null;
           cloned.position.y = 0;
           cloned.position.z = 0;
+          cloned.rotation.y = 0;
           if (activeOneShot) {
             const prev = activeOneShot;
             activeOneShot = null;
@@ -1884,9 +2041,123 @@ export function createCombatVfxManager(scene) {
   }
   let spiralRingCursor = 0;
 
+  const _xAxis = new THREE.Vector3(1, 0, 0);
+  const _zAxis = new THREE.Vector3(0, 0, 1);
+  const _dirVec = new THREE.Vector3();
+  const _ringQ = new THREE.Quaternion();
+  const _spinQ = new THREE.Quaternion();
+
+  // v21.26 Sacred Protective Dome Pool (Guardian Sanctuary, Holy Sanctuary, Aegis Barrier, Eclipse Corona)
+  const sharedDomeGeo = new THREE.SphereGeometry(1, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  const sharedShieldArcGeo = new THREE.CylinderGeometry(1.0, 1.08, 1.45, 18, 1, true, -Math.PI * 0.34, Math.PI * 0.68);
+  const DOME_POOL_SIZE = 8;
+  const domePool = [];
+  for (let i = 0; i < DOME_POOL_SIZE; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const mesh = new THREE.Mesh(sharedDomeGeo, mat);
+    mesh.visible = false;
+    scene.add(mesh);
+    domePool.push({ active: false, mesh, mat, maxRadius: 2.6, baseOpacity: 0.42, timer: 0, maxDuration: 0.68 });
+  }
+  let domeCursor = 0;
+
+  const SHIELD_WALL_POOL_SIZE = 8;
+  const shieldWallPool = [];
+  for (let i = 0; i < SHIELD_WALL_POOL_SIZE; i++) {
+    const grp = new THREE.Group();
+    grp.visible = false;
+    const outerMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const innerMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const outerMesh = new THREE.Mesh(sharedShieldArcGeo, outerMat);
+    const innerMesh = new THREE.Mesh(sharedShieldArcGeo, innerMat);
+    innerMesh.scale.set(0.92, 0.72, 0.92);
+    grp.add(outerMesh, innerMesh);
+    scene.add(grp);
+    shieldWallPool.push({
+      active: false,
+      grp,
+      outerMat,
+      innerMat,
+      startX: 0,
+      startZ: 0,
+      dirX: 0,
+      dirZ: 1,
+      travelDist: 2.0,
+      maxScale: 1.8,
+      timer: 0,
+      maxDuration: 0.34
+    });
+  }
+  let shieldWallCursor = 0;
+
+  function spawnSacredDome({ x, z, radius = 2.6, color = 0xfbbf24, ringColor = 0x7dd3fc, opacity = 0.42, duration = 0.72 }) {
+    const d = domePool[domeCursor];
+    domeCursor = (domeCursor + 1) % DOME_POOL_SIZE;
+    d.active = true;
+    d.mat.color.setHex(color);
+    d.mat.opacity = opacity;
+    d.baseOpacity = opacity;
+    d.maxRadius = radius;
+    d.mesh.position.set(x, 0.04, z);
+    d.mesh.scale.set(0.35, 0.35, 0.35);
+    d.mesh.visible = true;
+    d.timer = duration;
+    d.maxDuration = duration;
+    spawnSkillWave({ x, z, color: ringColor, maxRadius: radius * 1.15, duration: duration * 0.75 });
+  }
+
+  function spawnShieldBurst({ x, z, rotY, color = 0x38bdf8, coreColor = 0xffffff, radius = 1.75, travelDist = 2.1, duration = 0.34 }) {
+    const sw = shieldWallPool[shieldWallCursor];
+    shieldWallCursor = (shieldWallCursor + 1) % SHIELD_WALL_POOL_SIZE;
+    const fx = Math.sin(rotY);
+    const fz = Math.cos(rotY);
+    sw.active = true;
+    sw.outerMat.color.setHex(color);
+    sw.innerMat.color.setHex(coreColor);
+    sw.outerMat.opacity = 0.9;
+    sw.innerMat.opacity = 0.95;
+    sw.startX = x + fx * 0.45;
+    sw.startZ = z + fz * 0.45;
+    sw.dirX = fx;
+    sw.dirZ = fz;
+    sw.travelDist = travelDist;
+    sw.maxScale = radius;
+    sw.grp.position.set(sw.startX, 0.95, sw.startZ);
+    sw.grp.rotation.set(0, rotY, 0);
+    sw.grp.scale.set(radius * 0.55, 0.85, radius * 0.55);
+    sw.grp.visible = true;
+    sw.timer = duration;
+    sw.maxDuration = duration;
+    spawnSaoFlash({ x: x + fx * 1.1, y: 1.05, z: z + fz * 1.1, scale: 2.6, duration: 0.24 });
+    spawnSkillWave({ x: x + fx * 1.35, z: z + fz * 1.35, color, maxRadius: radius * 1.55, duration: 0.32 });
+  }
+
   function spawnSaoSwordTrail({
     startX, startZ, endX, endZ,
     y = 1.08,
+    startY = null,
+    endY = null,
     glowColor = 0x38bdf8,
     coreColor = 0xffffff,
     width = 0.56,
@@ -1894,13 +2165,17 @@ export function createCombatVfxManager(scene) {
     ringRadius = 0.85,
     duration = 0.42
   }) {
+    const sy = typeof startY === 'number' ? startY : y;
+    const ey = typeof endY === 'number' ? endY : y;
     const dx = endX - startX;
+    const dy = ey - sy;
     const dz = endZ - startZ;
-    const len = Math.max(0.8, Math.hypot(dx, dz));
+    const len = Math.max(0.75, Math.hypot(dx, dy, dz));
     const midX = (startX + endX) * 0.5;
+    const midY = (sy + ey) * 0.5;
     const midZ = (startZ + endZ) * 0.5;
-    const yaw = Math.atan2(-dz, dx);
 
+    _dirVec.set(dx / len, dy / len, dz / len);
     const b = beamPool[beamCursor];
     beamCursor = (beamCursor + 1) % BEAM_POOL_SIZE;
     b.active = true;
@@ -1908,8 +2183,8 @@ export function createCombatVfxManager(scene) {
     b.coreMat.color.setHex(coreColor);
     b.outerMat.opacity = 0.96;
     b.coreMat.opacity = 1.0;
-    b.grp.position.set(midX, y, midZ);
-    b.grp.rotation.set(0, yaw, 0);
+    b.grp.position.set(midX, midY, midZ);
+    b.grp.quaternion.setFromUnitVectors(_xAxis, _dirVec);
     b.len = len;
     b.width = width;
     b.ribbonGrp.scale.set(len, width, width);
@@ -1917,18 +2192,20 @@ export function createCombatVfxManager(scene) {
     b.timer = duration;
     b.maxDuration = duration;
 
-    const ringYaw = Math.atan2(dx, dz);
+    _ringQ.setFromUnitVectors(_zAxis, _dirVec);
     for (let r = 0; r < ringCount; r++) {
       const t = (r + 0.65) / (ringCount + 0.5);
       const rx = startX + dx * t;
+      const ry = sy + dy * t;
       const rz = startZ + dz * t;
       const slot = spiralRingPool[spiralRingCursor];
       spiralRingCursor = (spiralRingCursor + 1) % RING_POOL_SIZE;
       slot.active = true;
       slot.mat.color.setHex(glowColor);
       slot.mat.opacity = 0.88;
-      slot.mesh.position.set(rx, y + (Math.random() - 0.5) * 0.14, rz);
-      slot.mesh.rotation.set(0, ringYaw, r * 1.15 + Math.random() * 0.4);
+      slot.mesh.position.set(rx, ry + (Math.random() - 0.5) * 0.12, rz);
+      _spinQ.setFromAxisAngle(_zAxis, r * 1.15 + Math.random() * 0.4);
+      slot.mesh.quaternion.copy(_ringQ).multiply(_spinQ);
       slot.baseScale = ringRadius * (0.68 + Math.sin(t * Math.PI) * 0.55);
       slot.mesh.scale.setScalar(slot.baseScale * 0.55);
       slot.spinSpd = (r % 2 === 0 ? 1 : -1) * (7.0 + Math.random() * 3.5);
@@ -1937,7 +2214,7 @@ export function createCombatVfxManager(scene) {
       slot.maxDuration = slot.timer;
     }
 
-    spawnSaoFlash({ x: endX, y, z: endZ, scale: 2.3, duration: 0.26 });
+    spawnSaoFlash({ x: endX, y: Math.max(0.45, ey), z: endZ, scale: 2.3, duration: 0.26 });
   }
 
   function spawnSlashArc({ x, z, rotY, color = 0x38bdf8, radius = 1.9, tilt = 0.25, scale = 1.0, duration = 0.24, doubleCross = false }) {
@@ -2170,6 +2447,14 @@ export function createCombatVfxManager(scene) {
       spiralRingPool[i].active = false;
       spiralRingPool[i].mesh.visible = false;
     }
+    for (let i = 0; i < DOME_POOL_SIZE; i++) {
+      domePool[i].active = false;
+      domePool[i].mesh.visible = false;
+    }
+    for (let i = 0; i < SHIELD_WALL_POOL_SIZE; i++) {
+      shieldWallPool[i].active = false;
+      shieldWallPool[i].grp.visible = false;
+    }
     for (let i = 0; i < FLASH_POOL_SIZE; i++) {
       flashPool[i].active = false;
       flashPool[i].sp.visible = false;
@@ -2350,9 +2635,47 @@ export function createCombatVfxManager(scene) {
         r.mesh.visible = false;
       } else {
         const p = 1 - r.timer / r.maxDuration;
-        r.mesh.rotation.z += r.spinSpd * dt;
+        r.mesh.rotateZ(r.spinSpd * dt);
         r.mesh.scale.setScalar(r.baseScale * (0.55 + p * 0.92));
         r.mat.opacity = Math.max(0, (1 - p) * 0.88);
+      }
+    }
+
+    // Update Sacred Protective Domes
+    for (let i = 0; i < DOME_POOL_SIZE; i++) {
+      const d = domePool[i];
+      if (!d.active) continue;
+      d.timer -= dt;
+      if (d.timer <= 0) {
+        d.active = false;
+        d.mesh.visible = false;
+      } else {
+        const p = 1 - d.timer / d.maxDuration;
+        const easeOut = 1 - Math.pow(1 - p, 3);
+        const rad = d.maxRadius * (0.38 + easeOut * 0.68);
+        d.mesh.scale.set(rad, rad * 0.86, rad);
+        d.mesh.rotation.y += dt * 1.4;
+        d.mat.opacity = d.baseOpacity * (p < 0.2 ? (p / 0.2) : Math.max(0, 1 - (p - 0.2) / 0.8));
+      }
+    }
+
+    // Update Directional Shield Impact Shockwave Walls
+    for (let i = 0; i < SHIELD_WALL_POOL_SIZE; i++) {
+      const sw = shieldWallPool[i];
+      if (!sw.active) continue;
+      sw.timer -= dt;
+      if (sw.timer <= 0) {
+        sw.active = false;
+        sw.grp.visible = false;
+      } else {
+        const p = 1 - sw.timer / sw.maxDuration;
+        const easeOut = 1 - Math.pow(1 - p, 2);
+        sw.grp.position.x = sw.startX + sw.dirX * sw.travelDist * easeOut;
+        sw.grp.position.z = sw.startZ + sw.dirZ * sw.travelDist * easeOut;
+        const sc = sw.maxScale * (0.55 + easeOut * 0.72);
+        sw.grp.scale.set(sc, 0.85 + easeOut * 0.35, sc);
+        sw.outerMat.opacity = Math.max(0, (1 - p) * 0.90);
+        sw.innerMat.opacity = Math.max(0, (1 - p * 1.1) * 0.95);
       }
     }
 
@@ -2403,6 +2726,8 @@ export function createCombatVfxManager(scene) {
     spawnSkillWave,
     spawnHitSparks,
     spawnSaoSwordTrail,
+    spawnSacredDome,
+    spawnShieldBurst,
     spawnPolygonShatter,
     addDyingMesh,
     clear,

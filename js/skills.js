@@ -235,9 +235,7 @@ function buildWeaponSkillsTabHtml(save, stats) {
               <button class="wsk-btn upg" data-wsk-upg="${sid}" ${canUpgrade ? '' : 'disabled'}>
                 ${lv >= maxLv ? '★ MAX' : '⬆ 강화 (1 SP)'}
               </button>`
-            : `
-              <span class="wsk-lock-reason">${unlockInfo.reason}</span>
-              <button class="wsk-btn goto-stat" data-wsk-goto-stats="1">📊 특성 투자</button>`}
+            : `<span class="wsk-lock-reason">${unlockInfo.reqEntries?.length ? '🔒 위 특성 능력치 달성 시 자동 해금' : unlockInfo.reason}</span>`}
         </div>
       </div>`;
   }).join('');
@@ -477,10 +475,5 @@ function bindSkillsEvents(save) {
       if (ctx.openInventoryStats) ctx.openInventoryStats();
     });
   }
-  root.querySelectorAll('[data-wsk-goto-stats]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      ctx.closeAllModals();
-      if (ctx.openInventoryStats) ctx.openInventoryStats();
-    });
-  });
+
 }

@@ -1031,44 +1031,44 @@ export const SKILL_STAT_LABELS = {
 export const SKILL_STAT_REQUIREMENTS = {
   // 1) 한손검&방패 (sword_shield)
   shield_bash: null,
-  guardian_sanctuary: { vit: 6, res: 3 },
-  vertical_arc: { str: 10, vit: 8 },
-  aegis_counter: { vit: 18, str: 12 },
+  guardian_sanctuary: { vit: 10, res: 6 },
+  vertical_arc: { str: 18, vit: 14 },
+  aegis_counter: { vit: 30, str: 20 },
   // 2) 한손검 (one_hand_sword)
   sonic_leap: null,
-  horizontal_square: { str: 5, agi: 4 },
-  vorpal_strike: { str: 10, dex: 10 },
-  nova_ascension: { str: 12, agi: 20 },
+  horizontal_square: { str: 10, agi: 6 },
+  vorpal_strike: { str: 18, dex: 14 },
+  nova_ascension: { str: 22, agi: 30 },
   // 3) 레이피어 (rapier)
   linear: null,
-  quadruple_pain: { agi: 5, dex: 4 },
-  flashing_penetrator: { agi: 10, dex: 10 },
-  star_splash: { agi: 16, dex: 16 },
+  quadruple_pain: { agi: 10, dex: 6 },
+  flashing_penetrator: { agi: 18, dex: 14 },
+  star_splash: { agi: 26, dex: 24 },
   // 4) 단검 (dagger)
   shadow_stitch: null,
-  venom_fang: { agi: 5, dex: 4 },
-  crimson_dance: { agi: 12, str: 8 },
-  phantom_assassinate: { agi: 18, dex: 14 },
+  venom_fang: { agi: 10, dex: 6 },
+  crimson_dance: { agi: 20, str: 12 },
+  phantom_assassinate: { agi: 28, dex: 22 },
   // 5) 대검 (greatsword)
   avalanche_cleave: null,
-  cyclone_blade: { str: 6, vit: 3 },
-  earth_shatter: { str: 12, vit: 8 },
-  crimson_execution: { str: 20, vit: 12 },
+  cyclone_blade: { str: 10, vit: 6 },
+  earth_shatter: { str: 20, vit: 12 },
+  crimson_execution: { str: 32, vit: 18 },
   // 6) 둔기/도끼 (axe_mace)
   skull_crusher: null,
-  seismic_slam: { str: 5, vit: 4 },
-  berserk_whirl: { str: 12, vit: 8 },
-  titan_breaker: { str: 18, vit: 14 },
+  seismic_slam: { str: 10, vit: 6 },
+  berserk_whirl: { str: 20, vit: 12 },
+  titan_breaker: { str: 30, vit: 20 },
   // 7) 지팡이 (staff)
   arcane_bolt: null,
-  meteor_burst: { wil: 6, res: 3 },
-  holy_sanctuary: { wil: 10, res: 10 },
-  aegis_barrier: { wil: 18, res: 14 },
+  meteor_burst: { wil: 10, res: 6 },
+  holy_sanctuary: { wil: 18, res: 14 },
+  aegis_barrier: { wil: 28, res: 22 },
   // 8) 이도류 (dual_blades)
   double_circular: null,
-  starburst_stream: { str: 6, agi: 6 },
-  phantom_rush: { agi: 12, dex: 10 },
-  the_eclipse: { str: 16, agi: 18 }
+  starburst_stream: { str: 10, agi: 10 },
+  phantom_rush: { agi: 20, dex: 16 },
+  the_eclipse: { str: 26, agi: 30 }
 };
 
 export function ensureWeaponSystemSave(charObj) {
@@ -1096,7 +1096,7 @@ export function ensureWeaponSystemSave(charObj) {
   (charObj.storage || []).forEach(migrateWeaponItem);
 
   // v21.25: One-time migration so default 2nd slot starts empty (null) & locked skills are pruned
-  const needsInitMigration = !charObj._skillUnlockV2125;
+  const needsInitMigration = !charObj._skillUnlockV2126;
   ACTIVE_WEAPON_ORDER.forEach((wid) => {
     const wt = WEAPON_TYPES[wid];
     if (!wt) return;
@@ -1111,7 +1111,7 @@ export function ensureWeaponSystemSave(charObj) {
       }
     }
   });
-  charObj._skillUnlockV2125 = true;
+  charObj._skillUnlockV2126 = true;
   pruneLockedWeaponLoadouts(charObj);
 }
 
