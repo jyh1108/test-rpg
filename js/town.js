@@ -152,7 +152,7 @@ function createSaoPlazaStoneTexture() {
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(14, 14);
+  tex.repeat.set(21, 21);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -1317,12 +1317,12 @@ export function createTownWorld(scene) {
   // Floating Aincrad Sky Islands & Misty Arched Sky-Aqueduct Bridges framed cleanly left & right of the Tower
   const floatingIslands = [];
   [
-    [-31, 15.5, -49, 1.05],
-    [32,  16.0, -48, 1.05],
-    [-56, 14.5, -24, 1.05],
-    [56,  15.0, -22, 1.05],
-    [-46, 20.0,  34, 1.05],
-    [48,  19.5,  36, 1.05]
+    [-38, 16.5, -62, 1.12],
+    [39,  17.0, -61, 1.12],
+    [-70, 15.5, -28, 1.10],
+    [70,  16.0, -26, 1.10],
+    [-58, 21.0,  46, 1.10],
+    [60,  20.5,  48, 1.10]
   ].forEach(([ix, iy, iz, isc], idx) => {
     const isl = createFloatingIsland(ix, iy, iz, isc);
     isl.userData = { baseY: iy, phase: idx * 1.15 };
@@ -1331,10 +1331,10 @@ export function createTownWorld(scene) {
   });
 
   // Distant Pale Blue-White Arched Aqueduct Sky-Bridges spanning left & right of the Tower
-  group.add(createSkyAqueduct(-36, 3.8, -39, 0.18, 6));
-  group.add(createSkyAqueduct(36,  3.8, -39, -0.18, 6));
-  group.add(createSkyAqueduct(-56, 4.5, 16, Math.PI * 0.48, 6));
-  group.add(createSkyAqueduct(56,  4.5, 16, -Math.PI * 0.48, 6));
+  group.add(createSkyAqueduct(-46, 4.2, -52, 0.18, 6));
+  group.add(createSkyAqueduct(46,  4.2, -52, -0.18, 6));
+  group.add(createSkyAqueduct(-68, 4.8, 22, Math.PI * 0.48, 6));
+  group.add(createSkyAqueduct(68,  4.8, 22, -Math.PI * 0.48, 6));
 
   // Drifting High Sky Clouds & Lower Sea-of-Clouds surrounding the Floating Castle
   [
@@ -1350,27 +1350,27 @@ export function createTownWorld(scene) {
     clouds.push(cl);
   });
 
-  // 1. Massive Stone Floating City Platform (NO green meadow!)
+  // 1. Grand Expanded Stone Floating City Platform (v21.15 Spacious Layout)
   const plazaGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(88, 92),
+    new THREE.PlaneGeometry(136, 140),
     new THREE.MeshStandardMaterial({ map: stonePlazaTex, roughness: 0.86, metalness: 0.04 })
   );
   plazaGround.rotation.x = -Math.PI / 2;
-  plazaGround.position.set(0, 0, -4);
+  plazaGround.position.set(0, 0, -5);
   plazaGround.receiveShadow = true;
   group.add(plazaGround);
 
-  // Outer Floating Castle Stone Under-Deck (visible beyond walls instead of grass)
+  // Outer Floating Castle Stone Under-Deck (expanded for 56m citadel wall)
   const outerDeck = new THREE.Mesh(
-    new THREE.CylinderGeometry(72, 58, 8, 32),
+    new THREE.CylinderGeometry(94, 76, 8, 32),
     new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })
   );
   outerDeck.position.set(0, -4.08, -6);
   group.add(outerDeck);
 
-  // Iconic SAO Central Teleport Square Mosaic Floor (0, 0.5) — Open & Unobstructed Sightline to the 100F Tower!
+  // Iconic SAO Central Teleport Square Mosaic Floor (0, 1.0)
   const mosaicDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(5.8, 48),
+    new THREE.CircleGeometry(7.2, 48),
     new THREE.MeshStandardMaterial({
       map: createTeleportMosaicTexture(),
       transparent: true,
@@ -1378,32 +1378,32 @@ export function createTownWorld(scene) {
     })
   );
   mosaicDisc.rotation.x = -Math.PI / 2;
-  mosaicDisc.position.set(0, 0.02, 0.8);
+  mosaicDisc.position.set(0, 0.02, 1.0);
   mosaicDisc.receiveShadow = true;
   group.add(mosaicDisc);
 
-  // Luminous Translucent Blue Ceremonial Carpet leading straight from Fountain to Tower Gate
+  // Wide Luminous Translucent Blue Ceremonial Boulevard leading from Fountain to Tower Gate
   const boulevard = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 16.5),
+    new THREE.PlaneGeometry(6.4, 24.0),
     new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.36, depthWrite: false })
   );
   boulevard.rotation.x = -Math.PI / 2;
-  boulevard.position.set(0, 0.024, -5.8);
+  boulevard.position.set(0, 0.024, -10.4);
   group.add(boulevard);
 
-  [-2.55, 2.55].forEach((lx) => {
+  [-3.15, 3.15].forEach((lx) => {
     const lineGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.16, 15.8),
+      new THREE.PlaneGeometry(0.18, 23.4),
       new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82 })
     );
     lineGlow.rotation.x = -Math.PI / 2;
-    lineGlow.position.set(lx, 0.028, -5.8);
+    lineGlow.position.set(lx, 0.028, -10.4);
     group.add(lineGlow);
   });
 
-  // Restored Iconic Central Blue Crystal Fountain (0, 0.8) inside SAO Teleport Square
+  // Restored Iconic Central Blue Crystal Fountain (0, 1.0) inside SAO Teleport Square
   const fountainGroup = new THREE.Group();
-  fountainGroup.position.set(0, 0, 0.8);
+  fountainGroup.position.set(0, 0, 1.0);
   group.add(fountainGroup);
 
   const fStepBase = new THREE.Mesh(
@@ -1484,18 +1484,18 @@ export function createTownWorld(scene) {
   fountainGroup.add(fOrbit2);
 
   enableShadow(fountainGroup, true, true);
-  colliders.push({ x: 0, z: 0.8, hw: 2.75, hd: 2.75 });
+  colliders.push({ x: 0, z: 1.0, hw: 2.95, hd: 2.95 });
 
-  const fountainLight = new THREE.PointLight(0x38bdf8, 2.2, 14);
-  fountainLight.position.set(0, 4.5, 0.8);
+  const fountainLight = new THREE.PointLight(0x38bdf8, 2.2, 16);
+  fountainLight.position.set(0, 4.5, 1.0);
   group.add(fountainLight);
 
-  // 4 Low Ornate SAO Teleport Plaza Corner Obelisks around the central fountain
+  // 4 Low Ornate SAO Teleport Plaza Corner Obelisks around the expanded central mosaic (radius 7.4)
   const obeliskCrystals = [];
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2 + Math.PI / 4;
-    const ox = Math.cos(a) * 5.65;
-    const oz = 0.8 + Math.sin(a) * 5.65;
+    const ox = Math.cos(a) * 7.4;
+    const oz = 1.0 + Math.sin(a) * 7.4;
     const ob = new THREE.Group();
     ob.position.set(ox, 0, oz);
     const ped = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.35, 0.68), ivoryStoneMat);
@@ -1509,6 +1509,7 @@ export function createTownWorld(scene) {
     ob.add(cry);
     obeliskCrystals.push(cry);
     group.add(enableShadow(ob, true, true));
+    colliders.push({ x: ox, z: oz, hw: 0.42, hd: 0.42 });
   }
 
   // Warm ambient bounce light for bright SAO city feel
@@ -1516,19 +1517,18 @@ export function createTownWorld(scene) {
   group.add(warmHemi);
 
   // =========================================================================
-  // 2. NORTH CENTERPIECE: COLOSSAL 100-FLOOR AINCRAD TOWER (0, -24.5)
-  //    -> Grand Gate at z = -14.9 -> Interaction Ring at (0, -11.5) = "층 공략 게이트"
+  // 2. NORTH CENTERPIECE: COLOSSAL 100-FLOOR AINCRAD TOWER (0, -37.0)
   // =========================================================================
   const aincradTower = createAincrad100FloorTower(towerMasonryMat, ivoryStoneMat, darkIronMat);
-  aincradTower.position.set(0, 0, -27.2);
+  aincradTower.position.set(0, 0, -37.0);
   group.add(aincradTower);
 
-  const towerGateLight = new THREE.PointLight(0x38bdf8, 3.4, 22);
-  towerGateLight.position.set(0, 4.6, -12.8);
+  const towerGateLight = new THREE.PointLight(0x38bdf8, 3.4, 24);
+  towerGateLight.position.set(0, 4.8, -22.2);
   group.add(towerGateLight);
 
-  colliders.push({ x: 0, z: -27.2, hw: 11.4, hd: 14.0 });
-  const portalRing = createInteractRing(0, -10.8, 1.95, 0x38bdf8);
+  colliders.push({ x: 0, z: -37.0, hw: 11.4, hd: 14.4 });
+  const portalRing = createInteractRing(0, -19.0, 2.0, 0x38bdf8);
   group.add(portalRing);
   stations.push({
     id: 'tower',
@@ -1538,20 +1538,20 @@ export function createTownWorld(scene) {
     theme: 'tower',
     hasBuiltInSign: true,
     x: 0,
-    z: -10.8,
+    z: -19.0,
     labelX: 0,
     labelY: 9.4,
-    labelZ: -13.6,
-    radius: 3.2,
+    labelZ: -23.4,
+    radius: 3.4,
     ring: portalRing
   });
 
   // =========================================================================
-  // 2.5 PARTY RECRUITMENT BOARD RIGHT NEXT TO GATE ENTRANCE (7.1, -11.6)
+  // 2.5 PARTY RECRUITMENT BOARD RIGHT OF GATE ENTRANCE (12.4, -18.8)
   // =========================================================================
   const partyBoardGroup = new THREE.Group();
-  partyBoardGroup.position.set(7.1, 0, -11.6);
-  partyBoardGroup.rotation.y = -0.28;
+  partyBoardGroup.position.set(12.4, 0, -18.8);
+  partyBoardGroup.rotation.y = -0.22;
   group.add(partyBoardGroup);
 
   // Stone platform + Ornate SAO Holo Party Notice Board
@@ -1609,12 +1609,12 @@ export function createTownWorld(scene) {
   partyBoardGroup.add(partyNpc);
   npcs.push(partyNpc);
 
-  const pbLight = new THREE.PointLight(0x38bdf8, 1.9, 9);
-  pbLight.position.set(7.1, 2.6, -10.2);
+  const pbLight = new THREE.PointLight(0x38bdf8, 1.9, 11);
+  pbLight.position.set(12.4, 2.6, -17.2);
   group.add(pbLight);
 
-  colliders.push({ x: 7.1, z: -11.6, hw: 2.05, hd: 1.25 });
-  const partyBoardRing = createInteractRing(6.3, -9.3, 1.45, 0x0ea5e9);
+  colliders.push({ x: 12.4, z: -18.8, hw: 2.05, hd: 1.25 });
+  const partyBoardRing = createInteractRing(11.5, -15.5, 1.45, 0x0ea5e9);
   group.add(partyBoardRing);
   stations.push({
     id: 'partyboard',
@@ -1622,12 +1622,12 @@ export function createTownWorld(scene) {
     icon: '👥',
     actionText: '멀티 파티 모집 · 참가',
     theme: 'partyboard',
-    x: 6.3,
-    z: -9.3,
-    labelX: 7.1,
+    x: 11.5,
+    z: -15.5,
+    labelX: 12.4,
     labelY: 4.1,
-    labelZ: -11.2,
-    radius: 2.45,
+    labelZ: -18.4,
+    radius: 2.5,
     ring: partyBoardRing
   });
 
@@ -1635,7 +1635,7 @@ export function createTownWorld(scene) {
   // 3. WEST: LISBETH-STYLE BLACKSMITH FORGE (-11.0, -0.8)
   // =========================================================================
   const forgeGroup = new THREE.Group();
-  forgeGroup.position.set(-11.0, 0, -0.8);
+  forgeGroup.position.set(-19.6, 0, -1.0);
   group.add(forgeGroup);
 
   const forgeBody = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.8, 5.8), wallSandMat);
@@ -1703,14 +1703,14 @@ export function createTownWorld(scene) {
   forgeGroup.add(smithNpc);
   npcs.push(smithNpc);
 
-  const forgeLight = new THREE.PointLight(0xf97316, 3.0, 12);
-  forgeLight.position.set(-8.8, 2.1, -2.2);
+  const forgeLight = new THREE.PointLight(0xf97316, 3.0, 13);
+  forgeLight.position.set(-17.4, 2.1, -2.4);
   group.add(forgeLight);
 
-  group.add(createBarrelAndCrates(-8.8, 3.0, woodMat));
+  group.add(createBarrelAndCrates(-17.6, 2.8, woodMat));
 
-  colliders.push({ x: -10.6, z: -0.8, hw: 3.3, hd: 3.1 });
-  const forgeRing = createInteractRing(-6.4, -0.5, 1.5, 0xf97316);
+  colliders.push({ x: -19.2, z: -1.0, hw: 3.3, hd: 3.1 });
+  const forgeRing = createInteractRing(-14.2, -0.7, 1.5, 0xf97316);
   group.add(forgeRing);
   stations.push({
     id: 'forge',
@@ -1718,12 +1718,12 @@ export function createTownWorld(scene) {
     icon: '🔨',
     actionText: '장비 강화 · 제작',
     theme: 'forge',
-    x: -6.4,
-    z: -0.5,
-    labelX: -9.5,
+    x: -14.2,
+    z: -0.7,
+    labelX: -18.1,
     labelY: 2.85,
-    labelZ: -0.1,
-    radius: 2.5,
+    labelZ: -0.3,
+    radius: 2.6,
     ring: forgeRing
   });
 
@@ -1731,7 +1731,7 @@ export function createTownWorld(scene) {
   // 4. EAST: SAO ITEM & PET SHOP (11.0, -0.8)
   // =========================================================================
   const shopGroup = new THREE.Group();
-  shopGroup.position.set(11.0, 0, -0.8);
+  shopGroup.position.set(19.6, 0, -1.0);
   group.add(shopGroup);
 
   const shopBody = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.9, 5.8), wallIvoryMat);
@@ -1790,14 +1790,14 @@ export function createTownWorld(scene) {
   shopGroup.add(shopNpc);
   npcs.push(shopNpc);
 
-  const shopLight = new THREE.PointLight(0xfde68a, 1.8, 10);
-  shopLight.position.set(8.2, 2.5, -0.8);
+  const shopLight = new THREE.PointLight(0xfde68a, 1.8, 12);
+  shopLight.position.set(16.8, 2.5, -1.0);
   group.add(shopLight);
 
-  group.add(createBarrelAndCrates(8.8, 3.0, woodMat));
+  group.add(createBarrelAndCrates(17.6, 2.8, woodMat));
 
-  colliders.push({ x: 10.6, z: -0.8, hw: 3.3, hd: 3.1 });
-  const shopRing = createInteractRing(6.4, -0.5, 1.5, 0xfbbf24);
+  colliders.push({ x: 19.2, z: -1.0, hw: 3.3, hd: 3.1 });
+  const shopRing = createInteractRing(14.2, -0.7, 1.5, 0xfbbf24);
   group.add(shopRing);
   stations.push({
     id: 'shop',
@@ -1805,12 +1805,12 @@ export function createTownWorld(scene) {
     icon: '🏪',
     actionText: '포션 · 펫 소환',
     theme: 'shop',
-    x: 6.4,
-    z: -0.5,
-    labelX: 9.5,
+    x: 14.2,
+    z: -0.7,
+    labelX: 18.1,
     labelY: 2.85,
-    labelZ: -0.7,
-    radius: 2.5,
+    labelZ: -0.9,
+    radius: 2.6,
     ring: shopRing
   });
 
@@ -1818,8 +1818,8 @@ export function createTownWorld(scene) {
   // 5. NORTH-WEST: KNIGHTS OF THE BLOOD / GRAND GUILD HALL (-10.4, -9.8)
   // =========================================================================
   const guildGroup = new THREE.Group();
-  guildGroup.position.set(-10.4, 0, -9.8);
-  guildGroup.rotation.y = 0.28;
+  guildGroup.position.set(-18.2, 0, -16.4);
+  guildGroup.rotation.y = 0.32;
   group.add(guildGroup);
 
   const guildSteps = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.32, 1.8), ivoryStoneMat);
@@ -1855,8 +1855,8 @@ export function createTownWorld(scene) {
   guildGroup.add(guildNpc);
   npcs.push(guildNpc);
 
-  colliders.push({ x: -10.4, z: -9.8, hw: 2.9, hd: 2.5 });
-  const guildRing = createInteractRing(-8.6, -6.2, 1.45, 0x818cf8);
+  colliders.push({ x: -18.2, z: -16.4, hw: 3.0, hd: 2.6 });
+  const guildRing = createInteractRing(-15.8, -12.2, 1.45, 0x818cf8);
   group.add(guildRing);
   stations.push({
     id: 'guild',
@@ -1864,12 +1864,12 @@ export function createTownWorld(scene) {
     icon: '🏰',
     actionText: '길드 · 출석 · 미션',
     theme: 'guild',
-    x: -8.6,
-    z: -6.2,
-    labelX: -9.7,
+    x: -15.8,
+    z: -12.2,
+    labelX: -17.3,
     labelY: 3.1,
-    labelZ: -7.5,
-    radius: 2.45,
+    labelZ: -13.9,
+    radius: 2.5,
     ring: guildRing
   });
 
@@ -1877,8 +1877,8 @@ export function createTownWorld(scene) {
   // 6. NORTH-EAST: INFORMATION BROKER & QUEST BOARD (10.4, -9.8)
   // =========================================================================
   const questGroup = new THREE.Group();
-  questGroup.position.set(10.4, 0, -9.8);
-  questGroup.rotation.y = -0.28;
+  questGroup.position.set(19.6, 0, -13.2);
+  questGroup.rotation.y = -0.40;
   group.add(questGroup);
 
   const boardBack = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.35, 0.28), woodMat);
@@ -1915,8 +1915,8 @@ export function createTownWorld(scene) {
   questGroup.add(questNpc);
   npcs.push(questNpc);
 
-  colliders.push({ x: 10.4, z: -9.8, hw: 2.3, hd: 1.6 });
-  const questRing = createInteractRing(8.6, -6.2, 1.45, 0x34d399);
+  colliders.push({ x: 19.6, z: -13.2, hw: 2.3, hd: 1.6 });
+  const questRing = createInteractRing(17.1, -10.2, 1.45, 0x34d399);
   group.add(questRing);
   stations.push({
     id: 'quest',
@@ -1924,12 +1924,12 @@ export function createTownWorld(scene) {
     icon: '📋',
     actionText: '퀘스트 확인 · 보상',
     theme: 'quest',
-    x: 8.6,
-    z: -6.2,
-    labelX: 9.7,
+    x: 17.1,
+    z: -10.2,
+    labelX: 18.8,
     labelY: 3.1,
-    labelZ: -8.0,
-    radius: 2.45,
+    labelZ: -11.9,
+    radius: 2.5,
     ring: questRing
   });
 
@@ -1937,7 +1937,7 @@ export function createTownWorld(scene) {
   // 7. SOUTH-WEST & SOUTH-EAST FUTURE ZONES: DUEL ARENA & AUCTION HOUSE
   // =========================================================================
   const arenaGate = new THREE.Group();
-  arenaGate.position.set(-11.4, 0, 5.4);
+  arenaGate.position.set(-19.8, 0, 10.6);
   group.add(arenaGate);
   [-1.25, 1.25].forEach((px) => {
     const p = new THREE.Mesh(
@@ -1955,8 +1955,8 @@ export function createTownWorld(scene) {
   arenaGate.add(arenaArch);
   enableShadow(arenaGate, true, true);
 
-  colliders.push({ x: -11.4, z: 5.4, hw: 1.2, hd: 2.0 });
-  const arenaRing = createInteractRing(-8.3, 5.4, 1.3, 0xf43f5e);
+  colliders.push({ x: -19.8, z: 10.6, hw: 1.3, hd: 2.0 });
+  const arenaRing = createInteractRing(-16.2, 10.6, 1.35, 0xf43f5e);
   group.add(arenaRing);
   stations.push({
     id: 'arena',
@@ -1965,17 +1965,17 @@ export function createTownWorld(scene) {
     actionText: '1:1 PvP 결투장 입장',
     theme: 'arena',
     comingSoon: false,
-    x: -8.3,
-    z: 5.4,
-    labelX: -10.8,
+    x: -16.2,
+    z: 10.6,
+    labelX: -19.2,
     labelY: 4.3,
-    labelZ: 5.4,
-    radius: 2.25,
+    labelZ: 10.6,
+    radius: 2.4,
     ring: arenaRing
   });
 
   const marketBooth = new THREE.Group();
-  marketBooth.position.set(11.4, 0, 5.4);
+  marketBooth.position.set(19.8, 0, 10.6);
   group.add(marketBooth);
   const marketBase = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 3.4), woodMat);
   marketBase.position.y = 0.55;
@@ -1993,8 +1993,8 @@ export function createTownWorld(scene) {
   });
   enableShadow(marketBooth, true, true);
 
-  colliders.push({ x: 11.4, z: 5.4, hw: 1.4, hd: 2.0 });
-  const marketRing = createInteractRing(8.3, 5.4, 1.3, 0x10b981);
+  colliders.push({ x: 19.8, z: 10.6, hw: 1.5, hd: 2.0 });
+  const marketRing = createInteractRing(16.2, 10.6, 1.35, 0x10b981);
   group.add(marketRing);
   stations.push({
     id: 'market',
@@ -2003,12 +2003,12 @@ export function createTownWorld(scene) {
     actionText: '유저 거래소 (준비중)',
     theme: 'soon',
     comingSoon: true,
-    x: 8.3,
-    z: 5.4,
-    labelX: 10.8,
+    x: 16.2,
+    z: 10.6,
+    labelX: 19.2,
     labelY: 3.4,
-    labelZ: 5.4,
-    radius: 2.25,
+    labelZ: 10.6,
+    radius: 2.4,
     ring: marketRing
   });
 
@@ -2016,7 +2016,7 @@ export function createTownWorld(scene) {
   // 7.5 SOUTH PLAZA: INVENTORY ARMORY VAULT (-4.6, 11.3) & SKILL TRAINING DOJO (4.6, 11.3)
   // =========================================================================
   const invGroup = new THREE.Group();
-  invGroup.position.set(-4.6, 0, 11.3);
+  invGroup.position.set(-8.6, 0, 19.4);
   group.add(invGroup);
 
   // Stone platform + Timber Canopy
@@ -2082,8 +2082,8 @@ export function createTownWorld(scene) {
   invGroup.add(invNpc);
   npcs.push(invNpc);
 
-  colliders.push({ x: -4.6, z: 11.4, hw: 2.3, hd: 1.45 });
-  const invRing = createInteractRing(-4.6, 8.75, 1.4, 0x14b8a6);
+  colliders.push({ x: -8.6, z: 19.4, hw: 2.35, hd: 1.5 });
+  const invRing = createInteractRing(-8.6, 16.1, 1.4, 0x14b8a6);
   group.add(invRing);
   stations.push({
     id: 'inventory',
@@ -2091,18 +2091,18 @@ export function createTownWorld(scene) {
     icon: '🎒',
     actionText: '인벤토리 · 장비 장착',
     theme: 'inventory',
-    x: -4.6,
-    z: 8.75,
-    labelX: -4.6,
+    x: -8.6,
+    z: 16.1,
+    labelX: -8.6,
     labelY: 3.35,
-    labelZ: 10.9,
-    radius: 2.35,
+    labelZ: 18.9,
+    radius: 2.4,
     ring: invRing
   });
 
   // --- Skill Training Corner (South-East, 4.6, 11.3) ---
   const skillGroup = new THREE.Group();
-  skillGroup.position.set(4.6, 0, 11.3);
+  skillGroup.position.set(8.6, 0, 19.4);
   group.add(skillGroup);
 
   const skillDais = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.24, 2.5), ivoryStoneMat);
@@ -2163,12 +2163,12 @@ export function createTownWorld(scene) {
   skillGroup.add(skillNpc);
   npcs.push(skillNpc);
 
-  const skillLight = new THREE.PointLight(0xc084fc, 1.8, 9);
-  skillLight.position.set(5.75, 2.2, 11.55);
+  const skillLight = new THREE.PointLight(0xc084fc, 1.8, 11);
+  skillLight.position.set(9.75, 2.2, 19.65);
   group.add(skillLight);
 
-  colliders.push({ x: 4.6, z: 11.4, hw: 2.3, hd: 1.45 });
-  const skillRing = createInteractRing(4.6, 8.75, 1.4, 0xc084fc);
+  colliders.push({ x: 8.6, z: 19.4, hw: 2.35, hd: 1.5 });
+  const skillRing = createInteractRing(8.6, 16.1, 1.4, 0xc084fc);
   group.add(skillRing);
   stations.push({
     id: 'skills',
@@ -2176,12 +2176,12 @@ export function createTownWorld(scene) {
     icon: '⚡',
     actionText: '스킬 · 특성 · 마스터리',
     theme: 'skills',
-    x: 4.6,
-    z: 8.75,
-    labelX: 4.6,
+    x: 8.6,
+    z: 16.1,
+    labelX: 8.6,
     labelY: 3.25,
-    labelZ: 10.9,
-    radius: 2.35,
+    labelZ: 18.9,
+    radius: 2.4,
     ring: skillRing
   });
 
@@ -2190,122 +2190,128 @@ export function createTownWorld(scene) {
   //    * Replaces all forest trees & green mountains!
   // =========================================================================
 
-  // Bright White SAO Courtyard Low Walls framing left/right of the Tower Plaza (keeps sky & floating islands wide open!)
-  group.add(createStoneArchColonnade(-16.5, 12.6, -0.35, 4, ivoryStoneMat));
-  group.add(createStoneArchColonnade(16.5, 12.6, 0.35, 4, ivoryStoneMat));
+  // Bright White SAO Courtyard Colonnades cleanly framing SW & SE corners (zero overlap with houses/stations!)
+  group.add(createStoneArchColonnade(-25.8, 19.2, -0.45, 3, ivoryStoneMat));
+  group.add(createStoneArchColonnade(25.8, 19.2, 0.45, 3, ivoryStoneMat));
 
   // Sleek low white terrace walls flanking north-west & north-east behind Guild/Quest
   const brightWallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72 });
   [
-    [-16.8, -14.2, 0.25],
-    [16.8, -14.2, -0.25]
+    [-26.2, -22.2, 0.28],
+    [26.2, -22.2, -0.28]
   ].forEach(([wx, wz, ry]) => {
-    const wSeg = new THREE.Mesh(new THREE.BoxGeometry(8.8, 3.4, 0.9), brightWallMat);
+    const wSeg = new THREE.Mesh(new THREE.BoxGeometry(9.0, 3.4, 0.9), brightWallMat);
     wSeg.position.set(wx, 1.7, wz);
     wSeg.rotation.y = ry;
     group.add(wSeg);
   });
 
-  // Surrounding SAO Townhouses (kept on East, West, and South so North Sky & Floating Islands shine!)
+  // Surrounding SAO Townhouses set well behind the expanded plaza (zero clipping with colonnades or shops!)
   [
-    [-22.5, 2.2, Math.PI * 0.5, wallStoneMat, roofBlueSlateMat, 6.2, 6.4, 5.0],
-    [22.5, 2.2, -Math.PI * 0.5, wallIvoryMat, roofTerraMat, 6.2, 6.4, 5.0],
-    [-19.5, 14.5, Math.PI * 0.72, wallSandMat, roofTerraMat, 6.2, 6.6, 5.2],
-    [19.5, 14.5, -Math.PI * 0.72, wallIvoryMat, roofBlueSlateMat, 6.2, 6.6, 5.2],
-    [-10.2, 22.0, Math.PI, wallIvoryMat, roofTerraMat, 6.8, 7.2, 5.4],
-    [10.2, 22.0, Math.PI, wallStoneMat, roofBlueSlateMat, 6.8, 7.2, 5.4],
-    [0, 24.5, Math.PI, wallSandMat, roofBlueSlateMat, 7.4, 8.6, 5.8]
+    [-34.0, -8.5, Math.PI * 0.5, wallStoneMat, roofBlueSlateMat, 6.4, 6.8, 5.2],
+    [-34.0,  6.5, Math.PI * 0.5, wallIvoryMat, roofTerraMat,     6.4, 6.4, 5.2],
+    [ 34.0, -8.5, -Math.PI * 0.5, wallIvoryMat, roofTerraMat,    6.4, 6.8, 5.2],
+    [ 34.0,  6.5, -Math.PI * 0.5, wallStoneMat, roofBlueSlateMat,6.4, 6.4, 5.2],
+    [-32.0, 25.5, Math.PI * 0.72, wallSandMat, roofTerraMat,     6.4, 6.8, 5.4],
+    [ 32.0, 25.5, -Math.PI * 0.72, wallIvoryMat, roofBlueSlateMat,6.4, 6.8, 5.4],
+    [-15.5, 32.0, Math.PI, wallIvoryMat, roofTerraMat,           7.0, 7.4, 5.6],
+    [ 15.5, 32.0, Math.PI, wallStoneMat, roofBlueSlateMat,       7.0, 7.4, 5.6],
+    [  0.0, 34.5, Math.PI, wallSandMat, roofBlueSlateMat,        7.6, 8.8, 6.0]
   ].forEach(([hx, hz, ry, wm, rm, w, h, d]) => {
     group.add(createSaoTownhouse(hx, hz, ry, wm, rm, w, h, d));
   });
 
-  // Clean Low White Floating-City Perimeter Parapet (only low balustrade on North so Floating Islands & Sky Bridges stand out!)
+  // Grand Floating-City Perimeter Parapet (expanded radius 56m)
   const wallRingCount = 16;
-  const wallRadius = 40.5;
+  const wallRadius = 56.0;
   for (let i = 0; i < wallRingCount; i++) {
     const a = (i / wallRingCount) * Math.PI * 2;
     const wx = Math.cos(a) * wallRadius;
-    const wz = -4 + Math.sin(a) * wallRadius;
-    const isNorthArc = wz < -12;
+    const wz = -5 + Math.sin(a) * wallRadius;
+    const isNorthArc = wz < -18;
 
-    const wallH = isNorthArc ? 2.2 : 5.4;
-    const wallSeg = new THREE.Mesh(new THREE.BoxGeometry(16.2, wallH, 1.5), isNorthArc ? brightWallMat : warmMarbleMat);
+    const wallH = isNorthArc ? 2.2 : 5.6;
+    const wallSeg = new THREE.Mesh(new THREE.BoxGeometry(22.4, wallH, 1.6), isNorthArc ? brightWallMat : warmMarbleMat);
     wallSeg.position.set(wx, wallH / 2, wz);
     wallSeg.rotation.y = -a + Math.PI / 2;
     group.add(wallSeg);
 
     if (!isNorthArc && i % 2 === 0) {
-      const wt = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.5, 13.0, 10), ivoryStoneMat);
-      wt.position.set(wx, 6.5, wz);
+      const wt = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.7, 13.5, 10), ivoryStoneMat);
+      wt.position.set(wx, 6.75, wz);
       group.add(wt);
 
       const cap = new THREE.Mesh(
-        new THREE.ConeGeometry(2.8, 4.6, 10),
+        new THREE.ConeGeometry(3.1, 4.8, 10),
         i % 4 === 0 ? roofBlueSlateMat : roofTerraMat
       );
-      cap.position.set(wx, 15.3, wz);
+      cap.position.set(wx, 15.8, wz);
       group.add(cap);
     }
   }
 
-  // South Terrace Stone Balustrade (clean open boulevard behind Inventory & Skill stations)
-  [-9.8, 9.8].forEach((fx) => {
+  // South Terrace Stone Balustrade behind Inventory & Skill stations (wide open center promenade)
+  [-15.6, 15.6].forEach((fx) => {
     const lowWall = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.85, 0.65), ivoryStoneMat);
-    lowWall.position.set(fx, 0.425, 13.5);
+    lowWall.position.set(fx, 0.425, 24.4);
     const topCap = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.18, 0.8), warmMarbleMat);
-    topCap.position.set(fx, 0.92, 13.5);
+    topCap.position.set(fx, 0.92, 24.4);
     group.add(enableShadow(lowWall, true, true));
     group.add(enableShadow(topCap, true, true));
   });
 
-  // Streetlamps & Royal Aincrad / Knights of the Blood Banners lining the Boulevard
+  // Streetlamps & Royal Aincrad / Knights of the Blood Banners cleanly flanking walkways (zero ring/path overlap!)
   [
-    [-5.4, 4.6], [5.4, 4.6],
-    [-4.8, -4.6], [4.8, -4.6],
-    [-4.6, -10.8], [3.05, -12.2]
-  ].forEach(([lx, lz]) => group.add(createLampPost(lx, lz)));
+    [-9.8, 9.2],   [9.8, 9.2],
+    [-9.8, -8.4],  [9.8, -8.4],
+    [-7.2, -18.5], [7.2, -18.5],
+    [-14.2, 17.8], [14.2, 17.8]
+  ].forEach(([lx, lz]) => {
+    group.add(createLampPost(lx, lz));
+    colliders.push({ x: lx, z: lz, hw: 0.32, hd: 0.32 });
+  });
 
   [
-    [-3.1, -3.5, 0x1d4ed8, 0xe0f2fe], [3.1, -3.5, 0x1d4ed8, 0xe0f2fe],
-    [-3.1, -8.5, 0xb91c1c, 0xfef3c7], [3.1, -8.5, 0xb91c1c, 0xfef3c7],
-    [-2.0, 10.6, 0x1d4ed8, 0xe0f2fe], [2.0, 10.6, 0x1d4ed8, 0xe0f2fe]
+    [-4.3, -6.8,  0x1d4ed8, 0xe0f2fe], [4.3, -6.8,  0x1d4ed8, 0xe0f2fe],
+    [-4.3, -14.2, 0xb91c1c, 0xfef3c7], [4.3, -14.2, 0xb91c1c, 0xfef3c7],
+    [-3.6, 18.2,  0x1d4ed8, 0xe0f2fe], [3.6, 18.2,  0x1d4ed8, 0xe0f2fe]
   ].forEach(([bx, bz, c1, c2]) => group.add(createSaoBanner(bx, bz, c1, c2)));
 
   // =========================================================================
   // 9. ULTRA-LIGHTWEIGHT 3D TOWN RESIDENTS (5 GLB WALKERS) & FLOATING LIGHT MOTES
   // =========================================================================
   const VILLAGER_CONFIGS = [
-    // 1) Iron Sword-Shield Knight strolling clockwise around Central Fountain
+    // 1) Iron Sword-Shield Knight strolling clockwise inside the Central Teleport Mosaic
     {
       modelKey: 'knight', scale: 0.98, mode: 'orbit',
-      cx: 0, cz: 0.8, radius: 4.55, angle: 0.45, angSpeed: 0.24, walkRate: 1.0,
+      cx: 0, cz: 1.0, radius: 5.55, angle: 0.45, angSpeed: 0.22, walkRate: 1.0,
       pauseEvery: 11.5, pauseDur: 3.4, animAccum: 0.00
     },
-    // 2) Elf Rogue strolling counter-clockwise around Central Fountain
+    // 2) Elf Rogue strolling counter-clockwise around the Outer Fountain Ring
     {
       modelKey: 'rogue', scale: 0.96, mode: 'orbit',
-      cx: 0, cz: 0.8, radius: 5.25, angle: 3.55, angSpeed: -0.22, walkRate: 1.05,
+      cx: 0, cz: 1.0, radius: 9.2, angle: 3.55, angSpeed: -0.15, walkRate: 1.05,
       pauseEvery: 13.0, pauseDur: 3.0, animAccum: 0.01
     },
-    // 3) Klein-style Warrior patrolling North Boulevard toward Aincrad Gate
+    // 3) Klein-style Warrior patrolling the wide North Boulevard toward Aincrad Gate
     {
       modelKey: 'klein', scale: 0.96, mode: 'path',
-      waypoints: [[-1.55, -4.4], [-1.55, -9.6], [1.55, -9.6], [1.55, -4.4]],
-      wpIdx: 0, moveSpeed: 1.25, walkRate: 1.0,
+      waypoints: [[-2.2, -6.8], [-2.2, -16.8], [2.2, -16.8], [2.2, -6.8]],
+      wpIdx: 0, moveSpeed: 1.35, walkRate: 1.0,
       pauseEvery: 9.5, pauseDur: 3.8, animAccum: 0.02
     },
-    // 4) Iron Sword-Shield Knight patrolling West Side (Forge <-> Duel Arena)
+    // 4) Iron Sword-Shield Knight patrolling the West Promenade (Guild <-> Forge <-> Arena)
     {
       modelKey: 'knight', scale: 0.96, mode: 'path',
-      waypoints: [[-5.6, -2.6], [-5.2, 2.2], [-6.5, 5.2], [-4.2, 7.6], [-5.4, 2.6]],
-      wpIdx: 1, moveSpeed: 1.15, walkRate: 0.95,
+      waypoints: [[-11.8, -9.8], [-11.6, 1.2], [-12.5, 11.4], [-11.2, 13.8], [-11.6, 1.2]],
+      wpIdx: 1, moveSpeed: 1.28, walkRate: 0.98,
       pauseEvery: 12.0, pauseDur: 3.5, animAccum: 0.03
     },
-    // 5) Elf Rogue patrolling East Side (Shop <-> Market & Skill Dojo)
+    // 5) Elf Rogue patrolling the East Promenade (Quest <-> Shop <-> Market)
     {
       modelKey: 'rogue', scale: 0.95, mode: 'path',
-      waypoints: [[5.6, -2.6], [5.2, 2.2], [6.5, 5.2], [4.2, 7.6], [5.4, 2.6]],
-      wpIdx: 2, moveSpeed: 1.22, walkRate: 1.02,
+      waypoints: [[11.8, -9.8], [11.6, 1.2], [12.5, 11.4], [11.2, 13.8], [11.6, 1.2]],
+      wpIdx: 2, moveSpeed: 1.32, walkRate: 1.02,
       pauseEvery: 10.5, pauseDur: 3.2, animAccum: 0.04
     }
   ];
@@ -2436,9 +2442,9 @@ export function createTownWorld(scene) {
     m.userData = {
       isTower,
       cx: 0,
-      cz: isTower ? -14.8 : 0.8,
+      cz: isTower ? -24.5 : 1.0,
       angle: Math.random() * Math.PI * 2,
-      r: isTower ? (1.8 + Math.random() * 4.5) : (2.5 + Math.random() * 6.5),
+      r: isTower ? (2.2 + Math.random() * 5.2) : (3.5 + Math.random() * 11.5),
       baseY: isTower ? (1.2 + Math.random() * 8.5) : (0.9 + Math.random() * 3.5),
       speed: 0.25 + Math.random() * 0.45,
       phase: Math.random() * Math.PI * 2
@@ -2457,8 +2463,8 @@ export function createTownWorld(scene) {
   group.add(playerFootRing);
 
   function clampTownPosition(pos) {
-    pos.x = Math.max(-13.6, Math.min(13.6, pos.x));
-    pos.z = Math.max(-13.2, Math.min(11.4, pos.z));
+    pos.x = Math.max(-23.2, Math.min(23.2, pos.x));
+    pos.z = Math.max(-22.2, Math.min(22.2, pos.z));
 
     const pr = 0.56;
     for (const box of colliders) {
@@ -2486,7 +2492,7 @@ export function createTownWorld(scene) {
       b.position.y = 4.1 + Math.sin(elapsed * 2.2 + idx * Math.PI) * 0.1;
     });
     if (playerPos) {
-      const gateDist = Math.hypot(playerPos.x, playerPos.z + 10.8);
+      const gateDist = Math.hypot(playerPos.x, playerPos.z + 19.0);
       const signScale = gateDist <= 3.6 ? (1.06 + Math.sin(elapsed * 5.0) * 0.03) : 1.0;
       tu.gateSignMesh.scale.setScalar(signScale);
     }

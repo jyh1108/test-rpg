@@ -626,10 +626,10 @@ dirLight.shadow.mapSize.width = 1024;
 dirLight.shadow.mapSize.height = 1024;
 dirLight.shadow.camera.near = 4;
 dirLight.shadow.camera.far = 96;
-dirLight.shadow.camera.left = -30;
-dirLight.shadow.camera.right = 30;
-dirLight.shadow.camera.top = 30;
-dirLight.shadow.camera.bottom = -30;
+dirLight.shadow.camera.left = -44;
+dirLight.shadow.camera.right = 44;
+dirLight.shadow.camera.top = 44;
+dirLight.shadow.camera.bottom = -44;
 dirLight.shadow.bias = -0.0008;
 scene.add(dirLight);
 
@@ -1166,7 +1166,7 @@ function setTownEnvironment(isTown) {
   if (isTown) {
     scene.background.setHex(0x6bbcf5);
     scene.fog.color.setHex(0xd6edff);
-    scene.fog.density = 0.0030;
+    scene.fog.density = 0.0022;
     dirLight.color.setHex(0xfff5dc);
     dirLight.intensity = 1.6;
     if (uiLayer) uiLayer.classList.add('town-3d-active');
@@ -2363,7 +2363,7 @@ function enterTown() {
   clearCombatEntities();
   resetMovementInput();
   const stats = getPlayerStats();
-  state.player.x = 0; state.player.z = 6.2; state.player.rotY = Math.PI;
+  state.player.x = 0; state.player.z = 8.6; state.player.rotY = Math.PI;
   resetTownCamera();
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
@@ -4620,7 +4620,7 @@ gameCanvas.addEventListener('mousedown', (e) => {
 gameCanvas.addEventListener('wheel', (e) => {
   if (state.mode !== 'town' || isAnyModalOpen()) return;
   e.preventDefault();
-  townCam.distance = Math.max(8.5, Math.min(23.5, townCam.distance + e.deltaY * 0.01));
+  townCam.distance = Math.max(8.5, Math.min(28.0, townCam.distance + e.deltaY * 0.01));
 }, { passive: false });
 
 gameCanvas.addEventListener('touchstart', (e) => {
@@ -4652,7 +4652,7 @@ gameCanvas.addEventListener('touchmove', (e) => {
       freeTouches[0].clientY - freeTouches[1].clientY
     );
     if (townCam.pinchDist > 0) {
-      townCam.distance = Math.max(8.5, Math.min(23.5, townCam.distance - (d - townCam.pinchDist) * 0.035));
+      townCam.distance = Math.max(8.5, Math.min(28.0, townCam.distance - (d - townCam.pinchDist) * 0.035));
     }
     townCam.pinchDist = d;
     return;
@@ -5356,8 +5356,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2115Note = {
+    version: 'v2.1.15 (현재 버전)',
+    date: '2026-12-04',
+    items: [
+      '[시작의 마을 광장 대폭 확장(약 2.7배)] 이동 가능 광장을 기존 27×24m에서 46×44m 규모로 넓히고, 외곽 성벽(반경 56m)·바닥 타일·중앙 모자이크·북쪽 대로를 확장해 탁 트인 시야와 쾌적한 이동 동선 확보',
+      '[건물·게시판·회랑·가로등 겹침 전면 해소] 붙어 있던 파티 모집 게시판과 퀘스트 게시판을 9m 이상 분리하고, 대장간·상점·길드·결투장·거래소·장비 보관함·스킬 훈련장·돌기둥 회랑·배경 주택가·가로등·깃발의 모든 겹침과 간섭을 제거',
+      '[마을 이동속도 & 주민 산책 동선 보정] 넓어진 광장에 맞춰 마을 이동속도를 소폭 상향(6.5 → 7.6)하고, 5명의 3D 마을 주민 순찰 경로도 중앙 분수·북쪽 대로·동서 산책로로 넓게 재배치'
+    ]
+  };
   const v2114Note = {
-    version: 'v2.1.14 (현재 버전)',
+    version: 'v2.1.14',
     date: '2026-12-04',
     items: [
       '[마을 주민 3D 리얼 모델 5인 리뉴얼] 기존 도형 마을 주민을 초경량 최적화한 3종 3D 모델(철갑 검방 기사 2인 · 도적 모험가 2인 · 클라인풍 무사 1인) 총 5명으로 교체하고, 광장 순환 산책 및 자연스러운 걷기(Walk)·휴식(Idle) 모션 적용',
@@ -5894,7 +5903,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -6495,7 +6504,7 @@ function animate(now) {
     }
 
     const len = Math.hypot(mx, mz);
-    const townSpeed = 6.5;
+    const townSpeed = 7.6;
     let tvx = 0, tvz = 0;
     if (len > 0.05) {
       const ix = mx / Math.max(1, len);
