@@ -3852,7 +3852,7 @@ function performAttack(skillObj = null) {
   const wt = stats.wepType;
   const range = (skillObj?.id === 'sonic_leap' || skillObj?.id === 'flashing_penetrator' || skillObj?.id === 'phantom_rush')
     ? 4.5
-    : (skillObj?.id === 'vorpal_strike' ? 4.6 : (skillObj?.range || wt.range));
+    : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.range || wt.range));
   const staggerGain = skillObj ? skillObj.stagger : 10;
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
@@ -4212,14 +4212,146 @@ function performAttack(skillObj = null) {
     });
     return;
   } else if (sid === 'vorpal_strike') {
-    // 한손검 3번: Heavy crimson piercing beam lance
-    combatVfx.spawnSaoSwordTrail({
-      startX: px0 + rightX * 0.22, startZ: pz0 + rightZ * 0.22,
-      endX: px0 + aimX * 4.65, endZ: pz0 + aimZ * 4.65,
-      y: 1.08, glowColor: 0xf43f5e, coreColor: 0xffffff, width: 0.72, ringCount: 7, ringRadius: 1.05, duration: 0.50
-    });
-    combatVfx.spawnSkillWave({ x: px0 + aimX * 2.1, z: pz0 + aimZ * 2.1, color: 0xf43f5e, maxRadius: 3.1, duration: 0.34 });
-    state.shakeTimer = 0.18;
+    // 한손검 4번 [샤프 네일 (Sharp Nail)] v21.33:
+    // 붉은 검광 3연격: ① 우하단→좌상단 낮게 베어올리기 → ② 좌→우 수평 후려치기 → ③ 우상단→좌하단 날카롭게 베어내리기!
+    state.player.swingTimer = 0.98;
+    state.player.skillLockTimer = 1.02;
+    const cx = px0 + aimX * 2.45;
+    const cz = pz0 + aimZ * 2.45;
+    const minDotSn = 0.10;
+    const hitRangeSn = Math.max(range, 3.95);
+
+    const dealSharpNailStrike = (ratio, shakeAmt) => {
+      if (state.mode !== 'combat' || state.player.downed) return;
+      const isCritHit = Math.random() < stats.crit;
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
+      state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
+
+      if (state.combatType === 'dungeon') {
+        const hitMobs = state.mobs.filter((m) => {
+          if (!m || m.hp <= 0) return false;
+          const mobRadius = m.isMidBoss ? 0.82 : 0.52;
+          return isTargetInAimCone(m.x, m.z, aimX, aimZ, hitRangeSn, minDotSn, mobRadius);
+        });
+        hitMobs.forEach((m) =>
+          damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
+        );
+      } else if (state.combatType === 'boss' && state.boss) {
+        for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+          const t = state.totems[ti];
+          if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeSn, minDotSn, 0.62)) {
+            t.hp -= strikeDmg;
+            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
+            if (t.hp <= 0) {
+              scene.remove(t.mesh); state.totems.splice(ti, 1);
+            }
+          }
+        }
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSn, minDotSn, 1.28)) {
+          const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
+          let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
+          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
+          channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+        }
+      }
+    };
+
+    // Remember: (-rightX, -rightZ) = Character's RIGHT (우), (+rightX, +rightZ) = Character's LEFT (좌)
+    // Stroke 1: 우하단(Right-Low) -> 좌상단(Left-High) 낮게 베어올리기
+    const s1A = { x: cx - aimX * 0.65 - rightX * 1.85, z: cz - aimZ * 0.65 - rightZ * 1.85, y: 0.26 };
+    const s1B = { x: cx + aimX * 0.75 + rightX * 1.75, z: cz + aimZ * 0.75 + rightZ * 1.75, y: 2.25 };
+    // Stroke 2: 좌(Left) -> 우(Right) 수평 후려치기
+    const s2A = { x: cx + aimX * 0.15 + rightX * 2.25, z: cz + aimZ * 0.15 + rightZ * 2.25, y: 1.32 };
+    const s2B = { x: cx + aimX * 0.25 - rightX * 2.25, z: cz + aimZ * 0.25 - rightZ * 2.25, y: 1.44 };
+    // Stroke 3: 우상단(Right-High) -> 좌하단(Left-Low) 날카롭게 베어내리기 (길고 굵은 피니시!)
+    const s3A = { x: cx + aimX * 0.95 - rightX * 2.15, z: cz + aimZ * 0.95 - rightZ * 2.15, y: 2.85 };
+    const s3B = { x: cx - aimX * 0.65 + rightX * 2.15, z: cz - aimZ * 0.65 + rightZ * 2.15, y: 0.20 };
+
+    state.pendingSkillEvents.push(
+      // --- 1격 (t=0.12s): 우하단 -> 좌상단 낮게 베어올리기 ---
+      {
+        delay: 0.12,
+        fn: () => {
+          combatVfx.spawnHitSparks({ x: px0 + aimX * 0.5, y: 0.24, z: pz0 + aimZ * 0.5, color: 0xf87171, count: 6 });
+          combatVfx.spawnSaoSwordTrail({
+            startX: s1A.x, startZ: s1A.z, startY: s1A.y,
+            endX: s1B.x, endZ: s1B.z, endY: s1B.y,
+            glowColor: 0xef4444, coreColor: 0xffffff,
+            width: 0.76, ringCount: 5, ringRadius: 0.88,
+            duration: 0.96, drawDuration: 0.18, flashScale: 2.4
+          });
+        }
+      },
+      {
+        delay: 0.21,
+        fn: () => {
+          combatVfx.spawnHitSparks({ x: cx, y: 1.15, z: cz, color: 0xfca5a5, count: 9 });
+          dealSharpNailStrike(0.26, 0.12);
+        }
+      },
+      // --- 2격 (t=0.40s): 좌 -> 우 수평 강타 후려치기 ---
+      {
+        delay: 0.40,
+        fn: () => {
+          combatVfx.spawnHitSparks({ x: px0 + aimX * 0.6, y: 0.28, z: pz0 + aimZ * 0.6, color: 0xf43f5e, count: 6 });
+          combatVfx.spawnSaoSwordTrail({
+            startX: s2A.x, startZ: s2A.z, startY: s2A.y,
+            endX: s2B.x, endZ: s2B.z, endY: s2B.y,
+            glowColor: 0xf43f5e, coreColor: 0xffffff,
+            width: 0.84, ringCount: 5, ringRadius: 0.94,
+            duration: 0.78, drawDuration: 0.16, flashScale: 2.6
+          });
+          combatVfx.spawnSlashArc({
+            x: cx, z: cz, rotY, color: 0xef4444,
+            radius: 2.95, tilt: 0.04, duration: 0.30
+          });
+        }
+      },
+      {
+        delay: 0.48,
+        fn: () => {
+          combatVfx.spawnHitSparks({ x: cx, y: 1.35, z: cz, color: 0xfda4af, count: 10 });
+          dealSharpNailStrike(0.28, 0.14);
+        }
+      },
+      // --- 3격 (t=0.68s): 우상단 -> 좌하단 날카롭게 베어내리기 (피니시!) ---
+      {
+        delay: 0.68,
+        fn: () => {
+          combatVfx.spawnHitSparks({ x: px0 + aimX * 0.8, y: 0.3, z: pz0 + aimZ * 0.8, color: 0xff1e42, count: 8 });
+          // Main thick razor crimson cleave
+          combatVfx.spawnSaoSwordTrail({
+            startX: s3A.x, startZ: s3A.z, startY: s3A.y,
+            endX: s3B.x, endZ: s3B.z, endY: s3B.y,
+            glowColor: 0xdc2626, coreColor: 0xffffff,
+            width: 1.06, ringCount: 7, ringRadius: 1.15,
+            duration: 0.96, drawDuration: 0.16, flashScale: 3.4
+          });
+          // Long lingering razor-thin crimson afterimage streak slicing past the target!
+          combatVfx.spawnSaoSwordTrail({
+            startX: s3A.x + aimX * 0.75 - rightX * 0.95, startZ: s3A.z + aimZ * 0.75 - rightZ * 0.95, startY: 3.35,
+            endX: s3B.x - aimX * 0.65 + rightX * 0.95, endZ: s3B.z - aimZ * 0.65 + rightZ * 0.95, endY: 0.16,
+            glowColor: 0xf43f5e, coreColor: 0xffe4e6,
+            width: 0.38, ringCount: 0, ringRadius: 0.5,
+            duration: 1.35, drawDuration: 0.19, flashScale: 0
+          });
+        }
+      },
+      {
+        delay: 0.77,
+        fn: () => {
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xef4444, maxRadius: 4.5, duration: 0.48 });
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xfda4af, maxRadius: 3.0, duration: 0.34 });
+          combatVfx.spawnHitSparks({ x: cx, y: 0.9, z: cz, color: 0xfef2f2, count: 14 });
+          dealSharpNailStrike(0.46, 0.24);
+        }
+      }
+    );
+    return;
   } else if (sid === 'nova_ascension') {
     // 한손검 4번: Blazing gold + cyan criss-crossing starburst trails
     const cx = px0 + aimX * 2.05, cz = pz0 + aimZ * 2.05, span = 2.05;
@@ -6588,8 +6720,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_33Note = {
+    version: 'v2.1.33 (현재 버전)',
+    date: '2026-12-05',
+    items: [
+      '[한손검 4번 스킬 개명 및 전면 리뉴얼: 보팔 스트라이크 → 샤프 네일 (3연격)] 붉은 검광을 두른 SAO 원작 3연격 소드 스킬 "샤프 네일"로 개편(기존 강화 레벨·세이브·아이콘 100% 유지)',
+      '[샤프 네일 전용 3연격 모션 & 붉은 검광 임팩트] ① 우하단에서 좌상단으로 낮게 베어올리는 제 1격(26%) → ② 좌에서 우로 강하게 후려치는 수평 제 2격(28%) → ③ 우상단에서 좌하단으로 날카롭게 베어내리는 제 3격 피니시(46% + 붉은 전격 잔상·이중 충격파)를 모션과 한 획씩 정밀 동기화'
+    ]
+  };
   const v2_1_32Note = {
-    version: 'v2.1.32 (현재 버전)',
+    version: 'v2.1.32',
     date: '2026-12-04',
     items: [
       '[호리존탈 스퀘어 후반 주력기급 대폭 강화 — 대형 모션 & 4방향 동시 폭발 # 잔상] 각 획의 전진 돌진 폭을 +2.85~3.55m·좌우 ±0.95m 스텝으로 2배 이상 키워 역동적인 4연속 왕복 참격 모션을 구현하고, 마름모(◇) 이펙트·타격 범위(4.45m)를 대폭 확대',
@@ -7283,7 +7423,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

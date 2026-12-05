@@ -836,7 +836,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     // 2) 한손검 (One-Hand Sword)
     sonic_leap:          { clips: ['spear_thrust', 'sword_attack'],          dur: 0.44, hand: 'right', color: 0x38bdf8, glowDur: 0.58 },
     horizontal_square:   { clips: ['idle_sword', 'idle_a'], dur: 1.18, hand: 'right', color: 0x67e8f9, glowDur: 1.52, proceduralPose: true },
-    vorpal_strike:       { clips: ['spear_thrust', 'sword_attack'],          dur: 0.50, hand: 'right', color: 0xf43f5e, glowDur: 0.64 },
+    vorpal_strike:       { clips: ['idle_sword', 'idle_a'], dur: 1.04, hand: 'right', color: 0xef4444, glowDur: 1.38, proceduralPose: true },
     nova_ascension:      { clips: ['attack_jump', 'one_hand_slash_combo'],   dur: 0.66, hand: 'right', color: 0xfbbf24, glowDur: 0.72 },
     // 3) 레이피어 (Rapier)
     linear:              { clips: ['spear_thrust', 'sword_attack'],          dur: 0.42, hand: 'right', color: 0xf472b6, glowDur: 0.54 },
@@ -1267,7 +1267,132 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           const env = Math.sin(sp * Math.PI);
           applyProceduralBoneDelta(bones.spine_01, -0.08 * env, -0.15 * env, 0);
           applyProceduralBoneDelta(bones.upperarm_l, -0.55 * env, 0.45 * env, 0.30 * env);
-        } else if (activeSkillId === 'sonic_leap' || activeSkillId === 'vorpal_strike' || activeSkillId === 'linear' || activeSkillId === 'flashing_penetrator' || activeSkillId === 'phantom_rush') {
+        } else if (activeSkillId === 'vorpal_strike') {
+          // v21.33 SAO Sharp Nail (샤프 네일): Crimson 3-Hit Sword Skill Motion (1.04s total)
+          // 1격 (Right-Low -> Left-High): 우하단부터 낮게 베어올리기
+          // 2격 (Left -> Right):          좌에서 우로 강하게 수평 후려치기
+          // 3격 (Right-High -> Left-Low): 우상단에서 좌하단으로 날카롭게 베어내리기
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendPose = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
+            ul: lerp3(pa.ul, pb.ul, t)
+          });
+          const pZ = {
+            s1: [0, 0, 0], s2: [0, 0, 0], hd: [0, 0, 0],
+            ur: [0, 0, 0], lr: [0, 0, 0], hr: [0, 0, 0], ul: [0, 0, 0]
+          };
+          // Right-Low (우하단 낮게 웅크린 시작 자세)
+          const pRL = {
+            s1: [0.32, -0.46, -0.09], s2: [0.28, -0.50, -0.09], hd: [-0.22, 0.36, 0],
+            ur: [-0.80, 0.16, 0.44],  lr: [0.10, -0.16, 0.56],  hr: [-0.74, 0.24, 0],
+            ul: [0.26, 0.30, 0.24]
+          };
+          // Left-High (1격 올려베기 끝 자세)
+          const pLU = {
+            s1: [-0.16, 0.62, -0.08], s2: [-0.18, 0.66, -0.08], hd: [0.06, -0.38, 0],
+            ur: [-1.42, 0.68, 0.64],  lr: [-0.26, -0.16, 0.32], hr: [-0.70, 0.06, 0],
+            ul: [0.24, -0.52, 0.34]
+          };
+          // Left-Mid (2격 좌->우 수평 후려치기 시작)
+          const pL = {
+            s1: [0.12, 0.72, 0.06],   s2: [0.10, 0.76, 0.06],   hd: [-0.06, -0.46, 0],
+            ur: [-1.18, 0.46, 0.58],  lr: [-0.10, -0.18, 0.42], hr: [-0.72, 0.18, 0],
+            ul: [0.30, -0.54, 0.36]
+          };
+          // Right-Mid (2격 좌->우 수평 후려치기 끝)
+          const pR = {
+            s1: [0.10, -0.62, -0.08], s2: [0.08, -0.66, -0.08], hd: [-0.04, 0.44, 0],
+            ur: [-1.28, 0.56, 0.76],  lr: [-0.30, -0.20, 0.48], hr: [-0.76, 0.14, 0],
+            ul: [0.22, 0.36, 0.26]
+          };
+          // Right-High (3격 우상단 치켜들기)
+          const pRU = {
+            s1: [-0.14, -0.44, -0.08], s2: [-0.14, -0.48, -0.08], hd: [0.06, 0.30, 0],
+            ur: [-1.62, 0.88, 0.94],   lr: [-0.58, -0.20, 0.44],  hr: [-0.80, 0.06, 0],
+            ul: [0.22, 0.30, 0.24]
+          };
+          // Left-Low (3격 좌하단 날카로운 베어내리기 피니시)
+          const pLL = {
+            s1: [0.36, 0.58, 0.12],   s2: [0.30, 0.62, 0.12],   hd: [-0.24, -0.40, 0],
+            ur: [-0.86, 0.18, 0.46],  lr: [0.08, -0.18, 0.56],  hr: [-0.76, 0.28, 0],
+            ul: [0.34, -0.46, 0.34]
+          };
+
+          const snap = (u) => {
+            const c = Math.min(1, u / 0.76);
+            return 1 - Math.pow(1 - c, 2.35);
+          };
+          const lungeCurve = (u) => {
+            if (u <= 0.48) return 1 - Math.pow(1 - u / 0.48, 2.3);
+            return Math.pow(Math.cos(((u - 0.48) / 0.52) * Math.PI * 0.5), 1.3);
+          };
+
+          let cur;
+          let bodyX = 0, bodyY = 0, bodyZ = 0, bodyYaw = 0, lungeAmt = 0;
+
+          if (sp < 0.105) {
+            // Beat 0 (0.00..0.11s): Low coiled crouch on right side
+            const w = Math.sin((sp / 0.105) * Math.PI * 0.5);
+            cur = blendPose(pZ, pRL, w);
+            bodyZ = -0.32 * w;
+            bodyY = -0.14 * w;
+            bodyYaw = -0.32 * w;
+          } else if (sp < 0.365) {
+            // Beat 1 (0.11..0.38s): 1st Strike — Low diagonal upward slash (Right-Low -> Left-High)
+            const u = (sp - 0.105) / 0.260;
+            cur = blendPose(pRL, pLU, snap(u));
+            lungeAmt = lungeCurve(u);
+            bodyZ = -0.22 * (1 - lungeAmt) + 1.65 * lungeAmt;
+            bodyX = (-0.52 + 0.95 * u) * lungeAmt;
+            bodyY = (-0.12 + 0.24 * Math.sin(u * Math.PI)) * lungeAmt;
+            bodyYaw = (-0.34 + 0.72 * snap(u)) * lungeAmt;
+          } else if (sp < 0.635) {
+            // Beat 2 (0.38..0.66s): 2nd Strike — Ferocious Left -> Right horizontal whip slash!
+            const u = (sp - 0.365) / 0.270;
+            cur = u < 0.14
+              ? blendPose(pLU, pL, u / 0.14)
+              : blendPose(pL, pR, snap((u - 0.14) / 0.86));
+            lungeAmt = lungeCurve(u);
+            bodyZ = -0.16 * (1 - lungeAmt) + 1.95 * lungeAmt;
+            bodyX = (0.62 - 1.24 * snap(u)) * lungeAmt;
+            bodyY = -0.10 * lungeAmt;
+            bodyYaw = (0.42 - 0.94 * snap(u)) * lungeAmt;
+          } else if (sp < 0.895) {
+            // Beat 3 (0.66..0.93s): 3rd Strike — High-Right -> Left-Low razor downward cleave finisher!
+            const u = (sp - 0.635) / 0.260;
+            cur = u < 0.18
+              ? blendPose(pR, pRU, u / 0.18)
+              : blendPose(pRU, pLL, snap((u - 0.18) / 0.82));
+            lungeAmt = lungeCurve(u);
+            bodyZ = -0.24 * (1 - lungeAmt) + 2.55 * lungeAmt;
+            bodyX = (-0.58 + 1.12 * snap(u)) * lungeAmt;
+            bodyY = u < 0.35
+              ? Math.sin((u / 0.35) * Math.PI * 0.5) * 0.26
+              : (0.26 * (1 - (u - 0.35) / 0.65) - 0.14 * lungeAmt);
+            bodyYaw = (-0.42 + 0.88 * snap(u)) * lungeAmt;
+          } else {
+            // Beat 4 (0.93..1.04s): Crisp recovery back to Idle_Sword
+            const raw = (sp - 0.895) / 0.105;
+            const r = 1 - raw * raw;
+            cur = blendPose(pZ, pLL, r);
+            bodyZ = -0.16 * r;
+            bodyY = -0.06 * r;
+            bodyYaw = 0.16 * r;
+          }
+
+          cloned.position.x = bodyX;
+          cloned.position.y = bodyY;
+          cloned.position.z = bodyZ;
+          cloned.rotation.y = bodyYaw;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0] + 0.20 * lungeAmt, cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0] + 0.14 * lungeAmt, cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0] - 0.20 * lungeAmt, cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0] + 0.18 * lungeAmt, cur.ul[1], cur.ul[2]);
+        } else if (activeSkillId === 'sonic_leap' || activeSkillId === 'linear' || activeSkillId === 'flashing_penetrator' || activeSkillId === 'phantom_rush') {
           const env = sp < 0.16 ? (sp / 0.16) : (sp > 0.76 ? Math.max(0, (1 - sp) / 0.24) : 1.0);
           cloned.position.y = -0.06 * env;
           cloned.position.z = 0.25 * env;

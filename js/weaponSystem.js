@@ -138,18 +138,18 @@ const NEW_SKILLS = {
   },
   vorpal_strike: {
     id: 'vorpal_strike',
-    name: '보팔 스트라이크',
+    name: '샤프 네일',
     icon: '☄️',
     weaponTypeId: 'one_hand_sword',
     dmgType: 'phys',
     cd: 7.2,
     mpCost: 28,
-    range: 2.45,
+    range: 2.65,
     stagger: 42,
     scale: { phys: 3.15, mag: 0 },
     maxLevel: 5,
     reqLevel: 3,
-    desc: '검끝에 심홍빛 기운을 모아 전방을 꿰뚫는 중거리 고위력 찌르기입니다.'
+    desc: '붉은 검광을 두르고 우하단 올려베기 → 좌에서 우 수평 강타 → 우상단 내려베기로 적을 찢는 한손검 3연격 소드 스킬입니다.'
   },
   nova_ascension: {
     id: 'nova_ascension',
