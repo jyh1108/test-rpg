@@ -760,6 +760,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
   let wasFlashing = false;
   let activeSkillId = null;
   let isProceduralSkill = false;
+  let starSplashPhase = 0;
   const savedProceduralQuats = new Map();
   const applyProceduralBoneDelta = (bone, rx, ry, rz) => {
     if (!bone) return;
@@ -851,7 +852,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     linear:              { clips: ['spear_thrust', 'sword_attack'],          dur: 0.42, hand: 'right', color: 0xf472b6, glowDur: 0.54 },
     quadruple_pain:      { clips: ['spear_thrust', 'sword_attack'],          dur: 0.48, repeatCount: 4, maxSpeed: 28.0, hand: 'right', color: 0xe879f9, glowDur: 0.72 },
     flashing_penetrator: { clips: ['spear_thrust', 'sword_attack'],          dur: 0.46, hand: 'right', color: 0xfbcfe8, glowDur: 0.64 },
-    star_splash:         { clips: ['one_hand_slash_combo', 'attack_jump'],   dur: 0.62, hand: 'right', color: 0xfda4af, glowDur: 0.70 },
+    star_splash:         { clips: ['spear_thrust', 'sword_attack'],          dur: 1.60, openingDur: 0.44, repeatCount: 4, maxSpeed: 28.0, hand: 'right', color: 0xfda4af, glowDur: 1.92, multiPhase: 'star_splash' },
     // 4) 단검 (Dagger)
     shadow_stitch:       { clips: ['dagger_stab', 'dual_wield_cross_slash'], dur: 0.42, hand: 'right', color: 0xa855f7, glowDur: 0.56 },
     venom_fang:          { clips: ['dagger_stab', 'sword_regular_a'],        dur: 0.46, hand: 'right', color: 0x22c55e, glowDur: 0.58 },
@@ -911,6 +912,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       cloned.rotation.y = 0;
       activeSkillId = null;
       isProceduralSkill = false;
+      starSplashPhase = 0;
       const pool = attackPools[weaponTypeId] || attackPools.sword_shield;
       if (typeof comboStep === 'number') this.comboIndex = ((comboStep % pool.length) + pool.length) % pool.length;
       else this.comboIndex = (this.comboIndex + 1) % pool.length;
@@ -942,8 +944,19 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       }
 
       restoreProceduralBones();
+      starSplashPhase = 0;
       let dur = targetDur;
-      if (prof?.proceduralPose) {
+      if (prof?.multiPhase === 'star_splash') {
+        // Stage 0 (0.00..0.44s): Rapid 4x Spear_Thrust opening (exact Quadruple Pain motion!)
+        isProceduralSkill = false;
+        playOneShot(list, prof.openingDur || 0.44, false, {
+          splittable: false,
+          minSpeed: 1.0,
+          maxSpeed: prof.maxSpeed || 28.0,
+          repeatCount: prof.repeatCount || 4
+        });
+        dur = targetDur;
+      } else if (prof?.proceduralPose) {
         isProceduralSkill = true;
         if (activeOneShot) {
           activeOneShot.stop();
@@ -991,6 +1004,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       cloned.rotation.y = 0;
       activeSkillId = null;
       isProceduralSkill = false;
+      starSplashPhase = 0;
       const dur = playOneShot(['roll', 'dodge_back'], dashVisualDur, false, {
         splittable: false,
         minSpeed: 1.6,
@@ -1730,7 +1744,135 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
           applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
           applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
-        } else if (activeSkillId === 'titan_breaker' || activeSkillId === 'the_eclipse' || activeSkillId === 'star_splash') {
+        } else if (activeSkillId === 'star_splash') {
+          // v21.40 SAO Star Splash (스타 스플래시): 3-Act Rapier Ultimate (1.60s total)
+          // Act 1 (0.00..0.44s): Quadruple Pain 4x rapid Spear_Thrust opening!
+          // Act 2 (0.44..1.14s): Wide side-to-side 5-stroke Star (★) weaving slashes!
+          // Act 3 (1.14..1.60s): Blazing center piercing Spear_Thrust detonation ("파악~!") + recoil!
+          const el = sp * this.actionDuration;
+
+          if (el < 0.44) {
+            // Act 1: Exact rapid 4-thrust fencing footwork (0.11s × 4)
+            const seg = (el / 0.44) * 4;
+            const idx = Math.min(3, Math.floor(seg));
+            const u = seg - idx;
+            const pulse = Math.sin(u * Math.PI);
+            const sideT = [-0.24, 0.24, -0.18, 0.0];
+            const yawT  = [-0.15, 0.15, -0.11, 0.0];
+            const fwdB  = [0.24, 0.48, 0.72, 0.98];
+            cloned.position.z = fwdB[idx] + 0.48 * pulse;
+            cloned.position.x = sideT[idx] * (0.35 + 0.65 * pulse);
+            cloned.position.y = -0.05 * pulse;
+            cloned.rotation.y = yawT[idx] * pulse;
+          } else if (el < 1.14) {
+            // Transition cleanly from 4x Spear_Thrust -> Idle_Sword for wide procedural 5-stroke star weave
+            if (starSplashPhase === 0) {
+              starSplashPhase = 1;
+              isProceduralSkill = true;
+              if (activeOneShot) {
+                activeOneShot.stop();
+                activeOneShot = null;
+                activeOneShotKey = null;
+                activeOneShotSplittable = false;
+                activeOneShotIsUpper = false;
+              }
+              stopLowerLoco(0);
+              if (activeLoco) {
+                activeLoco.stop();
+                activeLoco = null;
+              }
+              const idleKey = getIdleClipName();
+              const idleAct = getAction(idleKey) || getAction('idle_a') || getAction(Object.keys(clipsByKey)[0]);
+              if (idleAct) {
+                idleAct.stopFading();
+                idleAct.enabled = true;
+                idleAct.reset();
+                idleAct.setLoop(THREE.LoopRepeat, Infinity);
+                idleAct.timeScale = 0.05;
+                idleAct.setEffectiveWeight(1).play();
+                activeLoco = idleAct;
+              }
+            }
+
+            // Act 2 (0.44..1.14s): 5 wide darting star strokes (0.14s each)
+            const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+            const blendPose = (pa, pb, t) => ({
+              s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+              ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
+              ul: lerp3(pa.ul, pb.ul, t)
+            });
+            // 5 crisp fencing sweep poses matching the 5 star vertices (LL -> Top -> LR -> UL -> UR -> LL)
+            const pLL = { s1:[0.26, 0.56, 0.08],  s2:[0.22, 0.60, 0.08],  hd:[-0.16,-0.38,0], ur:[-0.90, 0.22, 0.48], lr:[0.04,-0.16, 0.52], hr:[-0.74, 0.24,0], ul:[0.30,-0.44, 0.34] };
+            const pT  = { s1:[-0.18, 0.04,-0.04], s2:[-0.20, 0.06,-0.04], hd:[0.08, -0.04,0], ur:[-1.58, 0.84, 0.84], lr:[-0.44,-0.18, 0.38], hr:[-0.74, 0.06,0], ul:[0.24,-0.14, 0.30] };
+            const pLR = { s1:[0.26,-0.52,-0.08],  s2:[0.22,-0.56,-0.08],  hd:[-0.16, 0.36,0], ur:[-0.86, 0.18, 0.46], lr:[0.06,-0.16, 0.54], hr:[-0.74, 0.22,0], ul:[0.24, 0.34, 0.26] };
+            const pUL = { s1:[-0.08, 0.74, 0.06], s2:[-0.10, 0.78, 0.06], hd:[0.02, -0.48,0], ur:[-1.34, 0.58, 0.64], lr:[-0.18,-0.18, 0.36], hr:[-0.72, 0.14,0], ul:[0.30,-0.56, 0.38] };
+            const pUR = { s1:[-0.08,-0.68,-0.08], s2:[-0.10,-0.72,-0.08], hd:[0.02,  0.46,0], ur:[-1.44, 0.70, 0.82], lr:[-0.36,-0.20, 0.44], hr:[-0.76, 0.12,0], ul:[0.22, 0.42, 0.30] };
+
+            const starSeq = [
+              // Stroke 1: Lower-Left -> Top
+              { from: pLL, to: pT,  x0:  0.85, x1:  0.00, z0: 1.35, z1: 2.45, yPeak: 0.34, yaw0:  0.34, yaw1: -0.04 },
+              // Stroke 2: Top -> Lower-Right
+              { from: pT,  to: pLR, x0:  0.00, x1: -1.15, z0: 2.35, z1: 1.65, yPeak: 0.24, yaw0: -0.06, yaw1: -0.44 },
+              // Stroke 3: Lower-Right -> Upper-Left (wide diagonal sweep!)
+              { from: pLR, to: pUL, x0: -1.15, x1:  1.32, z0: 1.65, z1: 2.35, yPeak: 0.28, yaw0: -0.44, yaw1:  0.48 },
+              // Stroke 4: Upper-Left -> Upper-Right (wide horizontal crossbar!)
+              { from: pUL, to: pUR, x0:  1.32, x1: -1.32, z0: 2.35, z1: 2.35, yPeak: 0.22, yaw0:  0.48, yaw1: -0.52 },
+              // Stroke 5: Upper-Right -> Lower-Left (closing ★!)
+              { from: pUR, to: pLL, x0: -1.32, x1:  0.92, z0: 2.35, z1: 1.55, yPeak: 0.26, yaw0: -0.52, yaw1:  0.42 }
+            ];
+            const idx = Math.min(4, Math.floor((el - 0.44) / 0.14));
+            const u = ((el - 0.44) - idx * 0.14) / 0.14;
+            const s = 1 - Math.pow(1 - Math.min(1, u / 0.80), 2.3);
+            const seg = starSeq[idx];
+            const cur = blendPose(seg.from, seg.to, s);
+            const hop = Math.sin(u * Math.PI);
+
+            cloned.position.x = seg.x0 + (seg.x1 - seg.x0) * s;
+            cloned.position.z = seg.z0 + (seg.z1 - seg.z0) * s + 0.32 * hop;
+            cloned.position.y = seg.yPeak * hop;
+            cloned.rotation.y = seg.yaw0 + (seg.yaw1 - seg.yaw0) * s;
+
+            applyProceduralBoneDelta(bones.spine_01, cur.s1[0] + 0.18 * hop, cur.s1[1], cur.s1[2]);
+            applyProceduralBoneDelta(bones.spine_02, cur.s2[0] + 0.14 * hop, cur.s2[1], cur.s2[2]);
+            applyProceduralBoneDelta(bones.head, cur.hd[0] - 0.16 * hop, cur.hd[1], cur.hd[2]);
+            applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+            applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+            applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+            applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0] + 0.18 * hop, cur.ul[1], cur.ul[2]);
+          } else {
+            // Act 3 (1.14..1.60s): Blazing Center Piercing Finisher ("파악~!") using real Spear_Thrust clip!
+            if (starSplashPhase < 2) {
+              starSplashPhase = 2;
+              isProceduralSkill = false;
+              restoreProceduralBones();
+              playOneShot(['spear_thrust', 'sword_attack'], 0.38, false, {
+                splittable: false,
+                minSpeed: 1.0,
+                maxSpeed: 12.0,
+                repeatCount: 1
+              });
+            }
+            const u = Math.min(1, (el - 1.14) / 0.46);
+            if (u < 0.45) {
+              // Explosive lunge straight through the heart of the glowing ★!
+              const k = 1 - Math.pow(1 - u / 0.45, 2.5);
+              cloned.position.x = 0.92 * (1 - k);
+              cloned.position.z = 1.55 + 1.50 * k;
+              cloned.position.y = -0.08 * k;
+              cloned.rotation.y = 0.42 * (1 - k);
+              applyProceduralBoneDelta(bones.spine_01, 0.24 * k, 0.20 * k, 0);
+              applyProceduralBoneDelta(bones.spine_02, 0.18 * k, 0.22 * k, 0);
+              applyProceduralBoneDelta(bones.head, -0.28 * k, -0.20 * k, 0);
+            } else {
+              // Crisp graceful backstep recovery to origin
+              const r = 1 - Math.pow((u - 0.45) / 0.55, 1.5);
+              cloned.position.x = 0;
+              cloned.position.z = 3.05 * r;
+              cloned.position.y = Math.sin(((u - 0.45) / 0.55) * Math.PI) * 0.18;
+              cloned.rotation.y = 0;
+            }
+          }
+        } else if (activeSkillId === 'titan_breaker' || activeSkillId === 'the_eclipse') {
           const arc = Math.sin(sp * Math.PI);
           cloned.position.y = arc * 0.45;
           cloned.position.z = arc * 0.22;
@@ -1741,6 +1883,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           this.actionType = null;
           activeSkillId = null;
           isProceduralSkill = false;
+          starSplashPhase = 0;
           cloned.position.x = 0;
           cloned.position.y = 0;
           cloned.position.z = 0;
@@ -2508,12 +2651,12 @@ export function createCombatVfxManager(scene) {
   const saoFlashTex = createSaoFlashTexture();
 
   // Pre-allocated reusable object pools (ZERO runtime WebGL buffer/shader churn!)
-  const SPARK_POOL_SIZE = 48;
+  const SPARK_POOL_SIZE = 64;
   const SLASH_POOL_SIZE = 14;
-  const WAVE_POOL_SIZE = 8;
+  const WAVE_POOL_SIZE = 12;
   const SOLID_SHARD_COUNT = 240;
   const GLOW_SHARD_COUNT = 150;
-  const FLASH_POOL_SIZE = 16;
+  const FLASH_POOL_SIZE = 20;
 
   const _dummy = new THREE.Object3D();
   const _tmpColor = new THREE.Color();
@@ -2679,7 +2822,7 @@ export function createCombatVfxManager(scene) {
   const sharedBeamPlaneGeo = new THREE.PlaneGeometry(1, 1);
   const sharedSpiralRingGeo = new THREE.RingGeometry(0.42, 0.52, 22, 1, 0, Math.PI * 1.38);
 
-  const BEAM_POOL_SIZE = 34;
+  const BEAM_POOL_SIZE = 40;
   const beamPool = [];
   for (let i = 0; i < BEAM_POOL_SIZE; i++) {
     const grp = new THREE.Group();
@@ -2734,7 +2877,7 @@ export function createCombatVfxManager(scene) {
   }
   let beamCursor = 0;
 
-  const RING_POOL_SIZE = 72;
+  const RING_POOL_SIZE = 84;
   const spiralRingPool = [];
   for (let i = 0; i < RING_POOL_SIZE; i++) {
     const mat = new THREE.MeshBasicMaterial({

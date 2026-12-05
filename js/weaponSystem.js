@@ -256,12 +256,12 @@ const NEW_SKILLS = {
     dmgType: 'phys',
     cd: 8.5,
     mpCost: 34,
-    range: 2.55,
-    stagger: 42,
+    range: 2.95,
+    stagger: 46,
     scale: { phys: 3.75, mag: 0 },
     maxLevel: 5,
     reqLevel: 5,
-    desc: '별빛이 흩어지듯 8연속 초고속 찌르기를 퍼붓는 레이피어 상급 오의입니다.'
+    desc: '초고속 4연속 찌르기로 적을 꿰뚫은 뒤 좌우로 크게 파고들며 거대한 5각 별(★)을 그려내고, 중심을 관통해 사방으로 성광을 폭발시키는 레이피어 최상급 오의입니다.'
   },
 
   // === 2.8 단검 (dagger) ===

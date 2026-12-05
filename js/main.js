@@ -3876,7 +3876,7 @@ function performAttack(skillObj = null) {
   const wt = stats.wepType;
   const range = (skillObj?.id === 'sonic_leap' || skillObj?.id === 'flashing_penetrator' || skillObj?.id === 'phantom_rush')
     ? 4.5
-    : (skillObj?.id === 'nova_ascension' ? 4.45 : (skillObj?.id === 'quadruple_pain' ? 4.25 : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.id === 'sunlight_slant' ? 3.45 : (skillObj?.range || wt.range)))));
+    : (skillObj?.id === 'star_splash' ? 4.65 : (skillObj?.id === 'nova_ascension' ? 4.45 : (skillObj?.id === 'quadruple_pain' ? 4.25 : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.id === 'sunlight_slant' ? 3.45 : (skillObj?.range || wt.range))))));
   const staggerGain = skillObj ? skillObj.stagger : 10;
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
@@ -4994,19 +4994,211 @@ function performAttack(skillObj = null) {
     });
     state.shakeTimer = 0.16;
   } else if (sid === 'star_splash') {
-    // 레이피어 4번: 8-way radiating rose-gold starlight burst
-    const cx = px0 + aimX * 2.0, cz = pz0 + aimZ * 2.0;
-    for (let k = 0; k < 4; k++) {
-      const a = rotY + (k * Math.PI) / 4;
-      const sx = Math.sin(a) * 1.9, sz = Math.cos(a) * 1.9;
-      combatVfx.spawnSaoSwordTrail({
-        startX: cx - sx, startZ: cz - sz, endX: cx + sx, endZ: cz + sz,
-        y: 1.08 + (k % 2) * 0.18, glowColor: k % 2 === 0 ? 0xfda4af : 0xf472b6, coreColor: 0xffffff,
-        width: 0.34, ringCount: 2, ringRadius: 0.48, duration: 0.44
-      });
-    }
-    combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xf472b6, maxRadius: 3.1, duration: 0.36 });
-    state.shakeTimer = 0.16;
+    // 레이피어 4번 [스타 스플래시 (Star Splash)] v21.40:
+    // ① 초고속 쿼드러플 4연속 찌르기(0.00..0.44s) -> ② 좌우로 파고들며 거대 5각 별(★) 5획 순차 그리기(0.44..1.14s) -> ③ 중심 관통 "파악~!" 8방향 성광 폭발 & 잔상(1.20s)!
+    state.player.swingTimer = 1.56;
+    state.player.skillLockTimer = 1.60;
+    const cx = px0 + aimX * 2.75;
+    const cz = pz0 + aimZ * 2.75;
+    const minDotSs = 0.06;
+    const hitRangeSs = Math.max(range, 4.65);
+
+    const dealStarSplashStrike = (ratio, shakeAmt, isFinisher = false) => {
+      if (state.mode !== 'combat' || state.player.downed) return;
+      const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
+      state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
+
+      if (state.combatType === 'dungeon') {
+        const hitMobs = state.mobs.filter((m) => {
+          if (!m || m.hp <= 0) return false;
+          const mobRadius = m.isMidBoss ? 0.85 : 0.56;
+          return isFinisher
+            ? Math.hypot(m.x - cx, m.z - cz) <= 4.55
+            : isTargetInAimCone(m.x, m.z, aimX, aimZ, hitRangeSs, minDotSs, mobRadius);
+        });
+        hitMobs.forEach((m) =>
+          damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
+        );
+      } else if (state.combatType === 'boss' && state.boss) {
+        for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+          const t = state.totems[ti];
+          if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeSs, minDotSs, 0.68)) {
+            t.hp -= strikeDmg;
+            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
+            if (t.hp <= 0) {
+              scene.remove(t.mesh); state.totems.splice(ti, 1);
+            }
+          }
+        }
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSs, minDotSs, 1.42)) {
+          const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
+          let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
+          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
+          channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+        }
+      }
+    };
+
+    // === ACT 1 (0.00..0.44s): Quadruple-Pain Style 4-Hit Blazing Rapier Thrust Opening ===
+    const openThrusts = [
+      { delay: 0.03, hitDelay: 0.06, sFwd: 0.35, eFwd: 4.15, s0: -0.22, s1: -0.42, y0: 1.24, y1: 1.42, col: 0xf472b6 },
+      { delay: 0.14, hitDelay: 0.17, sFwd: 0.55, eFwd: 4.30, s0:  0.22, s1:  0.42, y0: 1.24, y1: 1.42, col: 0xfda4af },
+      { delay: 0.25, hitDelay: 0.28, sFwd: 0.78, eFwd: 4.45, s0: -0.18, s1: -0.34, y0: 0.94, y1: 0.88, col: 0xe879f9 },
+      { delay: 0.36, hitDelay: 0.39, sFwd: 0.95, eFwd: 4.65, s0:  0.00, s1:  0.00, y0: 1.12, y1: 1.18, col: 0xf472b6 }
+    ];
+    openThrusts.forEach((th) => {
+      const sx = px0 + aimX * th.sFwd + rightX * th.s0;
+      const sz = pz0 + aimZ * th.sFwd + rightZ * th.s0;
+      const ex = px0 + aimX * th.eFwd + rightX * th.s1;
+      const ez = pz0 + aimZ * th.eFwd + rightZ * th.s1;
+      state.pendingSkillEvents.push(
+        {
+          delay: th.delay,
+          fn: () => {
+            combatVfx.spawnSaoSwordTrail({
+              startX: sx, startZ: sz, startY: th.y0,
+              endX: ex, endZ: ez, endY: th.y1,
+              glowColor: th.col, coreColor: 0xffffff,
+              width: 0.44, ringCount: 4, ringRadius: 0.64,
+              duration: 0.46, drawDuration: 0.065, flashScale: 2.0
+            });
+          }
+        },
+        {
+          delay: th.hitDelay,
+          fn: () => {
+            combatVfx.spawnHitSparks({ x: (sx + ex) * 0.55, y: th.y1, z: (sz + ez) * 0.55, color: th.col, count: 6 });
+            dealStarSplashStrike(0.07, 0.07, false);
+          }
+        }
+      );
+    });
+
+    // === ACT 2 (0.44..1.14s): 5-Stroke Giant Glowing 5-Pointed Star (★) Drawn Stroke-by-Stroke! ===
+    // 5 pentagram vertices tilted cleanly toward the 53° combat camera so ★ reads HUGE & unmistakable!
+    const rSide = 2.15;
+    const rFwd = 1.65;
+    const yMid = 1.32;
+    const rY = 0.96;
+    const starVerts = [0, 1, 2, 3, 4].map((k) => {
+      const a = (k * Math.PI * 2) / 5;
+      const u = Math.sin(a); // + = Left, - = Right
+      const v = Math.cos(a); // + = Far/Up, - = Near/Down
+      return {
+        x: cx + rightX * (u * rSide) + aimX * (v * rFwd),
+        z: cz + rightZ * (u * rSide) + aimZ * (v * rFwd),
+        y: Math.max(0.30, yMid + v * rY)
+      };
+    });
+    const extendStarEdge = (pa, pb, pad) => {
+      const dx = pb.x - pa.x, dy = pb.y - pa.y, dz = pb.z - pa.z;
+      const L = Math.max(0.01, Math.hypot(dx, dy, dz));
+      const ux = dx / L, uy = dy / L, uz = dz / L;
+      return {
+        sx: pa.x - ux * pad, sy: Math.max(0.20, pa.y - uy * pad), sz: pa.z - uz * pad,
+        ex: pb.x + ux * pad, ey: Math.max(0.20, pb.y + uy * pad), ez: pb.z + uz * pad
+      };
+    };
+
+    // Continuous classic 5-stroke ★ sequence: V2->V0, V0->V3, V3->V1, V1->V4, V4->V2!
+    const starStrokes = [
+      { delay: 0.46, hitDelay: 0.52, a: starVerts[2], b: starVerts[0], dur: 1.06, col: 0xfda4af },
+      { delay: 0.60, hitDelay: 0.66, a: starVerts[0], b: starVerts[3], dur: 0.92, col: 0xf472b6 },
+      { delay: 0.74, hitDelay: 0.80, a: starVerts[3], b: starVerts[1], dur: 0.78, col: 0xfde047 },
+      { delay: 0.88, hitDelay: 0.94, a: starVerts[1], b: starVerts[4], dur: 0.64, col: 0xf472b6 },
+      { delay: 1.02, hitDelay: 1.08, a: starVerts[4], b: starVerts[2], dur: 0.52, col: 0xe879f9 }
+    ];
+    starStrokes.forEach((st) => {
+      const seg = extendStarEdge(st.a, st.b, 0.34);
+      state.pendingSkillEvents.push(
+        {
+          delay: st.delay,
+          fn: () => {
+            combatVfx.spawnSaoSwordTrail({
+              startX: seg.sx, startZ: seg.sz, startY: seg.sy,
+              endX: seg.ex, endZ: seg.ez, endY: seg.ey,
+              glowColor: st.col, coreColor: 0xffffff,
+              width: 0.66, ringCount: 3, ringRadius: 0.78,
+              duration: st.dur, drawDuration: 0.11, flashScale: 2.3
+            });
+          }
+        },
+        {
+          delay: st.hitDelay,
+          fn: () => {
+            combatVfx.spawnHitSparks({
+              x: (st.a.x + st.b.x) * 0.5,
+              y: (st.a.y + st.b.y) * 0.5,
+              z: (st.a.z + st.b.z) * 0.5,
+              color: st.col,
+              count: 8
+            });
+            dealStarSplashStrike(0.09, 0.10, false);
+          }
+        }
+      );
+    });
+
+    // === ACT 3 (1.18s): CLIMAX "파악~!" STAR SPLASH DETONATION! ===
+    state.pendingSkillEvents.push(
+      {
+        delay: 1.18,
+        fn: () => {
+          // 1) Blazing central piercing beam straight through the heart of the glowing ★!
+          combatVfx.spawnSaoSwordTrail({
+            startX: px0 + aimX * 0.4, startZ: pz0 + aimZ * 0.4, startY: 1.18,
+            endX: px0 + aimX * 6.2, endZ: pz0 + aimZ * 6.2, endY: 1.32,
+            glowColor: 0xf472b6, coreColor: 0xffffff,
+            width: 0.96, ringCount: 7, ringRadius: 1.25,
+            duration: 0.95, drawDuration: 0.12, flashScale: 3.6
+          });
+        }
+      },
+      {
+        delay: 1.24,
+        fn: () => {
+          // 2) "파악~!" 8-way radial Star Splash light lances bursting outward from the star center!
+          const rayLen = 4.25;
+          const rayCols = [0xf472b6, 0xfda4af, 0xfde047, 0xe879f9];
+          for (let k = 0; k < 4; k++) {
+            const ang = rotY + (k * Math.PI) / 4;
+            const dx = Math.sin(ang) * rayLen;
+            const dz = Math.cos(ang) * rayLen;
+            const yTilt = (k % 2 === 0 ? 0.42 : -0.32);
+            // Thick explosive starburst ray
+            combatVfx.spawnSaoSwordTrail({
+              startX: cx - dx, startZ: cz - dz, startY: 1.22 - yTilt,
+              endX: cx + dx, endZ: cz + dz, endY: 1.22 + yTilt,
+              glowColor: rayCols[k], coreColor: 0xffffff,
+              width: 0.88, ringCount: 3, ringRadius: 0.86,
+              duration: 1.12, drawDuration: 0.13, expandFromCenter: true, flashScale: 2.9
+            });
+            // Long razor-thin lingering starlight afterimage streak!
+            combatVfx.spawnSaoSwordTrail({
+              startX: cx - dx * 1.24, startZ: cz - dz * 1.24, startY: 1.36 - yTilt * 0.8,
+              endX: cx + dx * 1.24, endZ: cz + dz * 1.24, endY: 1.36 + yTilt * 0.8,
+              glowColor: k % 2 === 0 ? 0xf9a8d4 : 0xfef08a, coreColor: 0xffffff,
+              width: 0.30, ringCount: 0, ringRadius: 0.45,
+              duration: 1.48, drawDuration: 0.18, expandFromCenter: true, flashScale: 0
+            });
+          }
+          // 3) All 5 star tips erupt in sparks + giant triple Star Splash shockwave rings!
+          starVerts.forEach((vt) => {
+            combatVfx.spawnHitSparks({ x: vt.x, y: vt.y, z: vt.z, color: 0xfef08a, count: 7 });
+          });
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xf472b6, maxRadius: 5.6, duration: 0.56 });
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xfda4af, maxRadius: 4.2, duration: 0.44 });
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xffffff, maxRadius: 2.8, duration: 0.30 });
+          dealStarSplashStrike(0.27, 0.28, true);
+        }
+      }
+    );
+    return;
   } else if (sid === 'shadow_stitch') {
     // 단검 1번: Smooth violet shadow lunge + dark mist wave + purple dagger streak
     startSkillLunge(2.65, 0.17, 0.40);
@@ -7386,8 +7578,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_40Note = {
+    version: 'v2.1.40 (현재 버전)',
+    date: '2026-12-05',
+    items: [
+      '[레이피어 최상급 오의 "스타 스플래시" 화려한 3막 모션 & 5각 별(★) 폭발 임팩트 구현] ① 초반 쿼드러플 페인 방식의 초고속 4연속 찌르기(Spear_Thrust 4회·0.44s) → ② 좌우·대각선으로 크게 파고들며 허공에 거대한 5각 별(★)을 5획으로 순차 그려내는 와이드 스텝 난무(0.44~1.14s) → ③ 완성된 별의 정중앙을 꿰뚫으며 8방향 성광 폭발("파악~!")·장거리 별빛 잔상·5꼭짓점 스파크·3중 충격파가 한꺼번에 터지는 SAO 오의 연출 적용'
+    ]
+  };
   const v2_1_39Note = {
-    version: 'v2.1.39 (현재 버전)',
+    version: 'v2.1.39',
     date: '2026-12-05',
     items: [
       '[레이피어 "쿼드러플 페인" 4연속 찌르기 초고속화 (2배속)] 4회 연속 찌르기 모션(Spear_Thrust)의 배속 상한(maxSpeed 28.0)과 주기 하한을 해제해 전체 시전 시간을 0.96초 → 0.48초(1타당 0.12초)로 2배 빠르게 가속하고, 4연타 광선·타격 타이밍(0.03s → 0.15s → 0.27s → 0.39s)까지 섬광처럼 1:1 재동기화'
@@ -8134,7 +8333,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
