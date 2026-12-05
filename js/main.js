@@ -3876,7 +3876,7 @@ function performAttack(skillObj = null) {
   const wt = stats.wepType;
   const range = (skillObj?.id === 'sonic_leap' || skillObj?.id === 'flashing_penetrator' || skillObj?.id === 'phantom_rush')
     ? 4.5
-    : (skillObj?.id === 'nova_ascension' ? 4.45 : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.id === 'sunlight_slant' ? 3.45 : (skillObj?.range || wt.range))));
+    : (skillObj?.id === 'nova_ascension' ? 4.45 : (skillObj?.id === 'quadruple_pain' ? 4.25 : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.id === 'sunlight_slant' ? 3.45 : (skillObj?.range || wt.range)))));
   const staggerGain = skillObj ? skillObj.stagger : 10;
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
@@ -4880,15 +4880,110 @@ function performAttack(skillObj = null) {
     });
     state.shakeTimer = 0.10;
   } else if (sid === 'quadruple_pain') {
-    // 레이피어 2번: 4 synchronized magenta piercing thrust flashes
-    [-0.55, -0.18, 0.18, 0.55].forEach((off, idx) => {
-      combatVfx.spawnSaoSwordTrail({
-        startX: px0 + rightX * off * 0.5, startZ: pz0 + rightZ * off * 0.5, y: 0.92 + (idx % 2) * 0.28,
-        endX: px0 + aimX * 3.7 + rightX * off, endZ: pz0 + aimZ * 3.7 + rightZ * off,
-        glowColor: idx % 2 === 0 ? 0xe879f9 : 0xf472b6, coreColor: 0xffffff, width: 0.30, ringCount: 2, ringRadius: 0.45, duration: 0.38
-      });
+    // 레이피어 2번 [쿼드러플 페인 (Quadruple Pain)] v21.38:
+    // 찌르기 모션(spear_thrust) 4회 연속 재생(0.24s × 4 = 0.96s)에 맞춰 4연속 마젠타-핑크 급소 찌르기 광선 & 4연타 판정!
+    state.player.swingTimer = 0.94;
+    state.player.skillLockTimer = 0.96;
+    const minDotQp = 0.38;
+    const hitRangeQp = Math.max(range, 4.25);
+
+    const dealQuadruplePainStrike = (ratio, shakeAmt, isFinisher = false) => {
+      if (state.mode !== 'combat' || state.player.downed) return;
+      const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.12) : stats.crit);
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
+      state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
+
+      if (state.combatType === 'dungeon') {
+        const hitMobs = state.mobs.filter((m) => {
+          if (!m || m.hp <= 0) return false;
+          const mobRadius = m.isMidBoss ? 0.80 : 0.52;
+          return isTargetInAimCone(m.x, m.z, aimX, aimZ, hitRangeQp, minDotQp, mobRadius);
+        });
+        hitMobs.forEach((m) =>
+          damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
+        );
+      } else if (state.combatType === 'boss' && state.boss) {
+        for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+          const t = state.totems[ti];
+          if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeQp, minDotQp, 0.60)) {
+            t.hp -= strikeDmg;
+            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
+            if (t.hp <= 0) {
+              scene.remove(t.mesh); state.totems.splice(ti, 1);
+            }
+          }
+        }
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeQp, minDotQp, 1.25)) {
+          const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
+          let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
+          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
+          channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+        }
+      }
+    };
+
+    // 4 consecutive thrusts strictly synced to each 0.24s Spear_Thrust cycle!
+    // (-rightX, -rightZ) = Character RIGHT, (+rightX, +rightZ) = Character LEFT
+    const thrusts = [
+      { delay: 0.07, hitDelay: 0.12, startFwd: 0.35, endFwd: 4.15, side0: -0.22, side1: -0.44, y0: 1.24, y1: 1.42, col: 0xf472b6, w: 0.42, rings: 4, rRad: 0.62, dur: 0.88, draw: 0.11, ratio: 0.20, shake: 0.08, isLast: false },
+      { delay: 0.31, hitDelay: 0.36, startFwd: 0.55, endFwd: 4.30, side0:  0.22, side1:  0.44, y0: 1.24, y1: 1.42, col: 0xe879f9, w: 0.44, rings: 4, rRad: 0.66, dur: 0.72, draw: 0.11, ratio: 0.22, shake: 0.09, isLast: false },
+      { delay: 0.55, hitDelay: 0.60, startFwd: 0.78, endFwd: 4.50, side0: -0.18, side1: -0.34, y0: 0.92, y1: 0.86, col: 0xf472b6, w: 0.48, rings: 5, rRad: 0.72, dur: 0.58, draw: 0.11, ratio: 0.24, shake: 0.11, isLast: false },
+      { delay: 0.79, hitDelay: 0.85, startFwd: 0.95, endFwd: 5.20, side0:  0.00, side1:  0.00, y0: 1.12, y1: 1.16, col: 0xe879f9, w: 0.76, rings: 7, rRad: 1.02, dur: 0.76, draw: 0.13, ratio: 0.34, shake: 0.20, isLast: true }
+    ];
+
+    thrusts.forEach((th) => {
+      const sx = px0 + aimX * th.startFwd + rightX * th.side0;
+      const sz = pz0 + aimZ * th.startFwd + rightZ * th.side0;
+      const ex = px0 + aimX * th.endFwd + rightX * th.side1;
+      const ez = pz0 + aimZ * th.endFwd + rightZ * th.side1;
+      const midX = px0 + aimX * (th.endFwd * 0.62) + rightX * th.side1 * 0.6;
+      const midZ = pz0 + aimZ * (th.endFwd * 0.62) + rightZ * th.side1 * 0.6;
+
+      state.pendingSkillEvents.push(
+        {
+          delay: th.delay,
+          fn: () => {
+            combatVfx.spawnSaoSwordTrail({
+              startX: sx, startZ: sz, startY: th.y0,
+              endX: ex, endZ: ez, endY: th.y1,
+              glowColor: th.col, coreColor: 0xffffff,
+              width: th.w, ringCount: th.rings, ringRadius: th.rRad,
+              duration: th.dur, drawDuration: th.draw, flashScale: th.isLast ? 3.2 : 2.1
+            });
+            if (th.isLast) {
+              // Long lingering razor-pink piercing afterimage streak on the 4th thrust!
+              combatVfx.spawnSaoSwordTrail({
+                startX: sx, startZ: sz, startY: th.y0 + 0.06,
+                endX: px0 + aimX * 5.85, endZ: pz0 + aimZ * 5.85, endY: th.y1 + 0.06,
+                glowColor: 0xf472b6, coreColor: 0xfdf2f8,
+                width: 0.30, ringCount: 0, ringRadius: 0.45,
+                duration: 0.96, drawDuration: 0.15, flashScale: 0
+              });
+            }
+          }
+        },
+        {
+          delay: th.hitDelay,
+          fn: () => {
+            combatVfx.spawnHitSparks({
+              x: midX, y: th.y1, z: midZ,
+              color: th.isLast ? 0xf5d0fe : 0xf9a8d4,
+              count: th.isLast ? 14 : 7
+            });
+            if (th.isLast) {
+              combatVfx.spawnSkillWave({ x: midX, z: midZ, color: 0xe879f9, maxRadius: 3.5, duration: 0.40 });
+              combatVfx.spawnSkillWave({ x: midX, z: midZ, color: 0xf472b6, maxRadius: 2.3, duration: 0.28 });
+            }
+            dealQuadruplePainStrike(th.ratio, th.shake, th.isLast);
+          }
+        }
+      );
     });
-    state.shakeTimer = 0.13;
+    return;
   } else if (sid === 'flashing_penetrator') {
     // 레이피어 3번: High-speed sonic comet dash thrust + 8 sonic boom rings!
     startSkillLunge(3.1, 0.18, 0.36);
@@ -7291,8 +7386,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_38Note = {
+    version: 'v2.1.38 (현재 버전)',
+    date: '2026-12-05',
+    items: [
+      '[레이피어 "쿼드러플 페인" 4연속 찌르기 모션 & 순차 임팩트 구현] 내장 찌르기 모션(Spear_Thrust)을 0.24초 템포로 4회 연속 재생(총 0.96초)하면서 매 찌르기마다 전진 펜싱 스텝을 연동하고, 각 찌르기 모션 타이밍에 맞춰 4개의 로즈핑크·마젠타 관통 광선과 4연타 판정(20%→22%→24%→34% 피니시 대형 관통 빔·잔상·이중 충격파)이 한 번씩 순서대로 터지도록 정밀 동기화'
+    ]
+  };
   const v2_1_37Note = {
-    version: 'v2.1.37 (현재 버전)',
+    version: 'v2.1.37',
     date: '2026-12-05',
     items: [
       '[검방패 "수호의 성역" 전면 리뉴얼 — 7초 지속 보호막 · 15초 쿨타임 · 성역 밖 광역 넉백] 보호막에 7초 지속시간(만료 시 자동 소멸·HUD 남은 초 표시)을 부여하고 쿨타임을 15초로 조정했으며, 방패 전개 모션과 함께 성역(4.0m) 안의 주변 몬스터와 보스를 실제 물리 넉백(포물선 비산 + 공격 캔슬)으로 성역 범위 밖으로 시원하게 날려버리도록 구현',
@@ -8025,7 +8127,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
