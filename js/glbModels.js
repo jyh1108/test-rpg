@@ -830,6 +830,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
   const SKILL_ANIM_PROFILES = {
     // 1) 검방패 (Sword & Shield): Shield skills glow LEFT SHIELD ONLY! Sword skills glow RIGHT SWORD ONLY!
     shield_bash:         { clips: ['shield_oneshot', 'defend'],              dur: 0.46, hand: 'left',  color: 0x38bdf8, glowDur: 0.58 },
+    sunlight_slant:      { clips: ['idle_shield', 'idle_a'],                 dur: 0.80, hand: 'right', color: 0xfacc15, glowDur: 0.96, proceduralPose: true },
     guardian_sanctuary:  { clips: ['defend', 'power_burst'],                 dur: 0.60, hand: 'left',  color: 0xfbbf24, glowDur: 0.72 },
     vertical_arc:        { clips: ['idle_sword', 'idle_a'], dur: 0.82, hand: 'right', color: 0x38bdf8, glowDur: 0.90, proceduralPose: true },
     aegis_counter:       { clips: ['shield_oneshot', 'sword_attack'],        dur: 0.58, hand: 'both',  color: 0xfde047, leftColor: 0xfbbf24, glowDur: 0.68 },
@@ -1255,6 +1256,82 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
           applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
           applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0] + 0.24 * dartAmt, cur.ul[1], cur.ul[2]);
+        } else if (activeSkillId === 'sunlight_slant') {
+          // v21.35 검방패 2번 [선라이트 슬랜트 (Sunlight Slant)]:
+          // 노란 검광이 점화된 오른손 검으로 몸을 살짝 돌려 우상단 -> 좌하단으로 강하게 사선 베기! (0.80s)
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendPose = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
+            ul: lerp3(pa.ul, pb.ul, t)
+          });
+          const pZ = {
+            s1: [0, 0, 0], s2: [0, 0, 0], hd: [0, 0, 0],
+            ur: [0, 0, 0], lr: [0, 0, 0], hr: [0, 0, 0], ul: [0, 0, 0]
+          };
+          // High-Right Coiled Windup (몸을 우측으로 살짝 비틀고 오른손 검을 오른쪽 위로 치켜듦, 왼손 방패는 단단히 고정)
+          const pRU = {
+            s1: [-0.14, -0.44, -0.09], s2: [-0.14, -0.48, -0.09], hd: [0.05, 0.34, 0],
+            ur: [-1.54, 0.86, 0.88],   lr: [-0.52, -0.18, 0.40],  hr: [-0.76, 0.06, 0],
+            ul: [0.10, 0.24, 0.16]
+          };
+          // Low-Left Heavy Follow-Through (몸을 좌측으로 강하게 비틀며 오른손 검을 왼쪽 아래로 끝까지 내려그음!)
+          const pLL = {
+            s1: [0.34, 0.56, 0.12],    s2: [0.28, 0.60, 0.12],    hd: [-0.22, -0.38, 0],
+            ur: [-0.82, 0.16, 0.44],   lr: [0.08, -0.16, 0.54],   hr: [-0.74, 0.26, 0],
+            ul: [0.28, -0.34, 0.28]
+          };
+
+          let cur;
+          let bodyX = 0, bodyY = 0, bodyZ = 0, bodyYaw = 0;
+
+          if (sp < 0.275) {
+            // Beat 0 (0.00..0.22s): 몸을 오른쪽으로 살짝 돌리며 검에 노란 기운 응축 (Idle -> pRU)
+            const w = Math.sin((sp / 0.275) * Math.PI * 0.5);
+            cur = blendPose(pZ, pRU, w);
+            bodyZ = -0.24 * w;
+            bodyX = -0.14 * w;
+            bodyY = -0.05 * w;
+            bodyYaw = -0.48 * w;
+          } else if (sp < 0.55) {
+            // Beat 1 (0.22..0.44s): 몸을 강하게 돌리며 전방으로 치고 나가 우상단 -> 좌하단 사선 베기! (pRU -> pLL)
+            const raw = (sp - 0.275) / 0.275;
+            const s = 1 - Math.pow(1 - raw, 2.5);
+            cur = blendPose(pRU, pLL, s);
+            bodyZ = -0.24 + 1.68 * s;
+            bodyX = -0.14 + 0.48 * s;
+            bodyY = -0.05 + Math.sin(raw * Math.PI) * 0.16 - 0.08 * s;
+            bodyYaw = -0.48 + 1.12 * s;
+          } else if (sp < 0.75) {
+            // Beat 2 (0.44..0.60s): 묵직한 단타 절단 팔로우스루 정지 (pLL)
+            const settle = Math.sin(((sp - 0.55) / 0.20) * Math.PI) * 0.04;
+            cur = pLL;
+            bodyZ = 1.44 + settle;
+            bodyX = 0.34;
+            bodyY = -0.13 - settle * 0.5;
+            bodyYaw = 0.64;
+          } else {
+            // Beat 3 (0.60..0.80s): 깔끔하게 방패 가드 자세로 복귀 (pLL -> Idle)
+            const raw = (sp - 0.75) / 0.25;
+            const r = 1 - raw * raw;
+            cur = blendPose(pZ, pLL, r);
+            bodyZ = 1.44 * r;
+            bodyX = 0.34 * r;
+            bodyY = -0.13 * r;
+            bodyYaw = 0.64 * r;
+          }
+
+          cloned.position.x = bodyX;
+          cloned.position.y = bodyY;
+          cloned.position.z = bodyZ;
+          cloned.rotation.y = bodyYaw;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
         } else if (activeSkillId === 'shield_bash') {
           const env = sp < 0.22 ? (sp / 0.22) : (sp > 0.72 ? Math.max(0, (1 - sp) / 0.28) : 1.0);
           cloned.position.z = 0.28 * env;

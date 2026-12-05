@@ -3852,7 +3852,7 @@ function performAttack(skillObj = null) {
   const wt = stats.wepType;
   const range = (skillObj?.id === 'sonic_leap' || skillObj?.id === 'flashing_penetrator' || skillObj?.id === 'phantom_rush')
     ? 4.5
-    : (skillObj?.id === 'nova_ascension' ? 4.45 : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.range || wt.range)));
+    : (skillObj?.id === 'nova_ascension' ? 4.45 : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.id === 'sunlight_slant' ? 3.45 : (skillObj?.range || wt.range))));
   const staggerGain = skillObj ? skillObj.stagger : 10;
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
@@ -3924,6 +3924,109 @@ function performAttack(skillObj = null) {
     combatVfx.spawnShieldBurst({ x: px0, z: pz0, rotY, color: 0x38bdf8, coreColor: 0xe0f2fe, radius: 1.75, travelDist: 2.1, duration: 0.36 });
     combatVfx.spawnHitSparks({ x: px0 + aimX * 1.5, y: 1.05, z: pz0 + aimZ * 1.5, color: 0x7dd3fc, count: 10 });
     state.shakeTimer = 0.15;
+  } else if (sid === 'sunlight_slant') {
+    // 검방패 2번 [선라이트 슬랜트 (Sunlight Slant)] v21.35:
+    // 노란 검광 응축(0.04s) -> 몸을 살짝 돌려 우상단 -> 좌하단 강타 사선 베기(0.23s) -> 황금 충격파 & 묵직한 일격 적중(0.31s)
+    state.player.swingTimer = 0.76;
+    state.player.skillLockTimer = 0.80;
+    const cx = px0 + aimX * 2.30;
+    const cz = pz0 + aimZ * 2.30;
+    const minDotSl = 0.14;
+    const hitRangeSl = Math.max(range, 3.45);
+
+    // (-rightX, -rightZ) = Character RIGHT (우), (+rightX, +rightZ) = Character LEFT (좌)
+    const slTopR = { x: cx + aimX * 0.78 - rightX * 2.10, z: cz + aimZ * 0.78 - rightZ * 2.10, y: 2.85 };
+    const slBotL = { x: cx - aimX * 0.58 + rightX * 2.10, z: cz - aimZ * 0.58 + rightZ * 2.10, y: 0.22 };
+
+    const dealSunlightSlantHit = () => {
+      if (state.mode !== 'combat' || state.player.downed) return;
+      const isCritHit = Math.random() < stats.crit;
+      const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      state.shakeTimer = Math.max(state.shakeTimer || 0, 0.22);
+
+      if (state.combatType === 'dungeon') {
+        const hitMobs = state.mobs.filter((m) => {
+          if (!m || m.hp <= 0) return false;
+          const mobRadius = m.isMidBoss ? 0.80 : 0.50;
+          return isTargetInAimCone(m.x, m.z, aimX, aimZ, hitRangeSl, minDotSl, mobRadius);
+        });
+        hitMobs.forEach((m) =>
+          damageMob(m, strikeDmg, isCritHit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
+        );
+      } else if (state.combatType === 'boss' && state.boss) {
+        for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+          const t = state.totems[ti];
+          if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeSl, minDotSl, 0.62)) {
+            t.hp -= strikeDmg;
+            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
+            if (t.hp <= 0) {
+              scene.remove(t.mesh); state.totems.splice(ti, 1);
+            }
+          }
+        }
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSl, minDotSl, 1.24)) {
+          const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
+          let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
+          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          applyBossDamage(finalDmg, isCritHit, false, staggerGain, dmgType, elemInfo);
+          channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+        }
+      }
+    };
+
+    state.pendingSkillEvents.push(
+      // Beat 0 (0.04s): 노란 검광 응축 스파크 (오른쪽 위 준비 자세)
+      {
+        delay: 0.04,
+        fn: () => {
+          combatVfx.spawnHitSparks({
+            x: px0 - rightX * 0.65,
+            y: 1.85,
+            z: pz0 - rightZ * 0.65,
+            color: 0xfef08a,
+            count: 7
+          });
+        }
+      },
+      // Beat 1 (0.23s): 우상단 -> 좌하단 강렬한 노란 사선 참격 광선 + 얇은 잔상!
+      {
+        delay: 0.23,
+        fn: () => {
+          combatVfx.spawnHitSparks({ x: px0 + aimX * 0.55, y: 0.25, z: pz0 + aimZ * 0.55, color: 0xfacc15, count: 6 });
+          combatVfx.spawnSaoSwordTrail({
+            startX: slTopR.x, startZ: slTopR.z, startY: slTopR.y,
+            endX: slBotL.x, endZ: slBotL.z, endY: slBotL.y,
+            glowColor: 0xfacc15, coreColor: 0xffffff,
+            width: 1.04, ringCount: 6, ringRadius: 1.12,
+            duration: 0.96, drawDuration: 0.16, flashScale: 3.3
+          });
+          combatVfx.spawnSaoSwordTrail({
+            startX: slTopR.x + aimX * 0.65 - rightX * 0.85, startZ: slTopR.z + aimZ * 0.65 - rightZ * 0.85, startY: 3.30,
+            endX: slBotL.x - aimX * 0.55 + rightX * 0.85, endZ: slBotL.z - aimZ * 0.55 + rightZ * 0.85, endY: 0.16,
+            glowColor: 0xfef08a, coreColor: 0xffffff,
+            width: 0.36, ringCount: 0, ringRadius: 0.5,
+            duration: 1.32, drawDuration: 0.19, flashScale: 0
+          });
+          combatVfx.spawnSlashArc({
+            x: cx, z: cz, rotY, color: 0xfacc15,
+            radius: 3.15, tilt: 0.58, duration: 0.34
+          });
+        }
+      },
+      // Beat 2 (0.31s): 황금 충격파 & 단타 강격 적중!
+      {
+        delay: 0.31,
+        fn: () => {
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xfacc15, maxRadius: 4.1, duration: 0.44 });
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xfef9c3, maxRadius: 2.6, duration: 0.30 });
+          combatVfx.spawnHitSparks({ x: cx, y: 1.05, z: cz, color: 0xfef08a, count: 14 });
+          dealSunlightSlantHit();
+        }
+      }
+    );
+    return;
   } else if (sid === 'guardian_sanctuary') {
     // 검방 2번: Radiant golden-cyan sacred protective dome around shield & party!
     combatVfx.spawnSacredDome({ x: px0, z: pz0, radius: 3.1, color: 0xfbbf24, ringColor: 0x38bdf8, opacity: 0.46, duration: 0.82 });
@@ -6873,8 +6976,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_35Note = {
+    version: 'v2.1.35 (현재 버전)',
+    date: '2026-12-05',
+    items: [
+      '[검방패 2번째 신규 스킬 추가: 선라이트 슬랜트 (Sunlight Slant)] 한손검&방패 2번 자리에 전용 일러스트 아이콘(assets/skills/sunlight_slant.png)과 함께 신규 사선 참격 스킬 추가(해금 조건: 힘 8 · 활력 5 · 검방패 총 4스킬)',
+      '[선라이트 슬랜트 전용 모션 & 노란 검광 임팩트] 방패가 아닌 오른손 검만 눈부신 노란 빛으로 점화되며, 몸을 오른쪽으로 살짝 비틀어 힘을 모은 뒤 전방으로 강하게 몸통을 돌리며 오른쪽 위 → 왼쪽 아래로 내려긋는 묵직한 사선 참격 광선·잔상·황금 이중 충격파 구현'
+    ]
+  };
   const v2_1_34Note = {
-    version: 'v2.1.34 (현재 버전)',
+    version: 'v2.1.34',
     date: '2026-12-05',
     items: [
       '[한손검 최상급 오의 "노바 어센션" 10연격 모션 & 회전 피니시 구현] SAO 원작에 맞춰 ① 1~4타 고속 교차 4연격 → ② 5~8타 가속 난무 4연격 → ③ 9타 공중 도약 어센션 올려베기 → ④ 10타 피니시 고속 540° 몸 회전 참격(360° 이중 회전 호 + 황금·시안 6갈래 노바 성광 폭발 + 상승 빛기둥 + 3중 충격파)까지 10연타 전 타격을 모션과 1:1 정밀 동기화'
@@ -7583,7 +7694,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
