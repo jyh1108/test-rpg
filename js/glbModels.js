@@ -761,6 +761,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
   let activeSkillId = null;
   let isProceduralSkill = false;
   let starSplashPhase = 0;
+  let luminousStingPhase = 0;
   const savedProceduralQuats = new Map();
   const applyProceduralBoneDelta = (bone, rx, ry, rz) => {
     if (!bone) return;
@@ -852,6 +853,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     linear:              { clips: ['spear_thrust', 'sword_attack'],          dur: 0.42, hand: 'right', color: 0xf472b6, glowDur: 0.54 },
     quadruple_pain:      { clips: ['spear_thrust', 'sword_attack'],          dur: 0.48, repeatCount: 4, maxSpeed: 28.0, hand: 'right', color: 0xe879f9, glowDur: 0.72 },
     flashing_penetrator: { clips: ['spear_thrust', 'sword_attack'],          dur: 0.46, hand: 'right', color: 0xfbcfe8, glowDur: 0.64 },
+    luminous_sting:      { clips: ['spear_thrust', 'sword_attack'],          dur: 1.52, chargeDur: 0.34, thrustDur: 1.04, repeatCount: 10, maxSpeed: 36.0, hand: 'right', color: 0xf472b6, glowDur: 1.72, multiPhase: 'luminous_sting' },
     star_splash:         { clips: ['spear_thrust', 'sword_attack'],          dur: 1.60, openingDur: 0.44, repeatCount: 4, maxSpeed: 28.0, hand: 'right', color: 0xfda4af, glowDur: 1.92, multiPhase: 'star_splash' },
     // 4) 단검 (Dagger)
     shadow_stitch:       { clips: ['dagger_stab', 'dual_wield_cross_slash'], dur: 0.42, hand: 'right', color: 0xa855f7, glowDur: 0.56 },
@@ -913,6 +915,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       activeSkillId = null;
       isProceduralSkill = false;
       starSplashPhase = 0;
+      luminousStingPhase = 0;
       const pool = attackPools[weaponTypeId] || attackPools.sword_shield;
       if (typeof comboStep === 'number') this.comboIndex = ((comboStep % pool.length) + pool.length) % pool.length;
       else this.comboIndex = (this.comboIndex + 1) % pool.length;
@@ -945,8 +948,36 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
 
       restoreProceduralBones();
       starSplashPhase = 0;
+      luminousStingPhase = 0;
       let dur = targetDur;
-      if (prof?.multiPhase === 'star_splash') {
+      if (prof?.multiPhase === 'luminous_sting') {
+        // Stage 0 (0.00..0.34s): Coiled backstep & energy charge on clean Idle_Sword!
+        isProceduralSkill = true;
+        if (activeOneShot) {
+          activeOneShot.stop();
+          activeOneShot = null;
+          activeOneShotKey = null;
+          activeOneShotSplittable = false;
+          activeOneShotIsUpper = false;
+        }
+        stopLowerLoco(0);
+        if (activeLoco) {
+          activeLoco.stop();
+          activeLoco = null;
+        }
+        const idleKey = getIdleClipName();
+        const idleAct = getAction(idleKey) || getAction('idle_a') || getAction(Object.keys(clipsByKey)[0]);
+        if (idleAct) {
+          idleAct.stopFading();
+          idleAct.enabled = true;
+          idleAct.reset();
+          idleAct.setLoop(THREE.LoopRepeat, Infinity);
+          idleAct.timeScale = 0.05;
+          idleAct.setEffectiveWeight(1).play();
+          activeLoco = idleAct;
+        }
+        dur = targetDur;
+      } else if (prof?.multiPhase === 'star_splash') {
         // Stage 0 (0.00..0.44s): Rapid 4x Spear_Thrust opening (exact Quadruple Pain motion!)
         isProceduralSkill = false;
         playOneShot(list, prof.openingDur || 0.44, false, {
@@ -1005,6 +1036,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       activeSkillId = null;
       isProceduralSkill = false;
       starSplashPhase = 0;
+      luminousStingPhase = 0;
       const dur = playOneShot(['roll', 'dodge_back'], dashVisualDur, false, {
         splittable: false,
         minSpeed: 1.6,
@@ -1618,6 +1650,64 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
           applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
           applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0] + 0.18 * lungeAmt, cur.ul[1], cur.ul[2]);
+        } else if (activeSkillId === 'luminous_sting') {
+          // v21.41 레이피어 4번 [루미너스 스팅 (Luminous Sting)]:
+          // ① 0.00..0.34s: 살짝 뒤로 빠지며(-0.68m) 낮게 웅크려 기 응축!
+          // ② 0.34..1.38s: 내장 찌르기(Spear_Thrust) 10회 초고속 연속 재생(0.104s × 10) + 전진 펜싱 스텝!
+          // ③ 1.38..1.52s: 깔끔한 제자리 복귀
+          const el = sp * this.actionDuration;
+
+          if (el < 0.34) {
+            // Act 1: Backstep + coiled fencing charge posture
+            const w = Math.sin(Math.min(1, el / 0.24) * Math.PI * 0.5);
+            const vib = el > 0.18 ? Math.sin((el - 0.18) * 65) * 0.015 : 0;
+            cloned.position.z = -0.68 * w + vib;
+            cloned.position.x = -0.10 * w;
+            cloned.position.y = -0.11 * w;
+            cloned.rotation.y = -0.28 * w;
+            applyProceduralBoneDelta(bones.spine_01, 0.24 * w, -0.34 * w, -0.05 * w);
+            applyProceduralBoneDelta(bones.spine_02, 0.18 * w, -0.36 * w, -0.05 * w);
+            applyProceduralBoneDelta(bones.head, -0.22 * w, 0.38 * w, 0);
+            applyProceduralBoneDelta(bones.upperarm_r, -0.38 * w, -0.24 * w, 0.18 * w);
+            applyProceduralBoneDelta(bones.lowerarm_r, 0.42 * w, 0.12 * w, 0.32 * w);
+            applyProceduralBoneDelta(bones.upperarm_l, -0.28 * w, 0.52 * w, 0.24 * w);
+          } else if (el < 1.38) {
+            // Act 2: Trigger real 10x rapid Spear_Thrust clip seamlessly!
+            if (luminousStingPhase === 0) {
+              luminousStingPhase = 1;
+              isProceduralSkill = false;
+              restoreProceduralBones();
+              playOneShot(['spear_thrust', 'sword_attack'], 1.04, false, {
+                splittable: false,
+                minSpeed: 1.0,
+                maxSpeed: 36.0,
+                repeatCount: 10
+              });
+            }
+            const tRel = el - 0.34;
+            const seg = (tRel / 1.04) * 10;
+            const idx = Math.min(9, Math.floor(seg));
+            const u = seg - idx;
+            const pulse = Math.sin(u * Math.PI);
+            // Smooth rapid forward surge from -0.68m -> +1.45m, climaxing at +2.15m on 10th thrust!
+            const surge = Math.min(1, tRel / 0.18);
+            const baseZ = -0.68 * (1 - surge) + (0.48 + idx * 0.115) * surge;
+            const boost = idx === 9 ? 0.72 : 0.36;
+            const sidePattern = [-0.18, 0.18, -0.22, 0.22, -0.14, 0.14, -0.20, 0.20, -0.12, 0.0];
+            const yawPattern  = [-0.12, 0.12, -0.14, 0.14, -0.09, 0.09, -0.13, 0.13, -0.08, 0.0];
+            cloned.position.z = baseZ + boost * pulse;
+            cloned.position.x = sidePattern[idx] * (0.35 + 0.65 * pulse);
+            cloned.position.y = -0.07 * pulse;
+            cloned.rotation.y = yawPattern[idx] * pulse;
+          } else {
+            // Act 3: Crisp backstep return to origin
+            const raw = (el - 1.38) / 0.14;
+            const r = 1 - raw * raw;
+            cloned.position.z = 1.52 * r;
+            cloned.position.x = 0;
+            cloned.position.y = Math.sin(raw * Math.PI) * 0.10;
+            cloned.rotation.y = 0;
+          }
         } else if (activeSkillId === 'quadruple_pain') {
           // v21.38 Quadruple Pain: 4x consecutive Spear_Thrust clip + crisp fencing step-in footwork per thrust!
           const seg = sp * 4;
@@ -1884,6 +1974,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           activeSkillId = null;
           isProceduralSkill = false;
           starSplashPhase = 0;
+          luminousStingPhase = 0;
           cloned.position.x = 0;
           cloned.position.y = 0;
           cloned.position.z = 0;

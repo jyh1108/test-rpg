@@ -3876,7 +3876,7 @@ function performAttack(skillObj = null) {
   const wt = stats.wepType;
   const range = (skillObj?.id === 'sonic_leap' || skillObj?.id === 'flashing_penetrator' || skillObj?.id === 'phantom_rush')
     ? 4.5
-    : (skillObj?.id === 'star_splash' ? 4.65 : (skillObj?.id === 'nova_ascension' ? 4.45 : (skillObj?.id === 'quadruple_pain' ? 4.25 : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.id === 'sunlight_slant' ? 3.45 : (skillObj?.range || wt.range))))));
+    : (skillObj?.id === 'luminous_sting' ? 4.85 : (skillObj?.id === 'star_splash' ? 4.65 : (skillObj?.id === 'nova_ascension' ? 4.45 : (skillObj?.id === 'quadruple_pain' ? 4.25 : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.id === 'sunlight_slant' ? 3.45 : (skillObj?.range || wt.range)))))));
   const staggerGain = skillObj ? skillObj.stagger : 10;
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
@@ -4993,6 +4993,144 @@ function performAttack(skillObj = null) {
       y: 1.08, glowColor: 0xf472b6, coreColor: 0xffffff, width: 0.68, ringCount: 8, ringRadius: 1.08, duration: 0.48
     });
     state.shakeTimer = 0.16;
+  } else if (sid === 'luminous_sting') {
+    // 레이피어 4번 [루미너스 스팅 (Luminous Sting)] v21.41:
+    // ① 0.00..0.34s: 살짝 뒤로 빠지며 기 모으기(응축 링 + 스파크) -> ② 0.36..1.26s: 0.10초 간격 초고속 10연격 순수 찌르기 난무!
+    state.player.swingTimer = 1.48;
+    state.player.skillLockTimer = 1.52;
+    const minDotLs = 0.32;
+    const hitRangeLs = Math.max(range, 4.85);
+
+    const dealLuminousStingStrike = (ratio, shakeAmt, isFinisher = false) => {
+      if (state.mode !== 'combat' || state.player.downed) return;
+      const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
+      state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
+
+      if (state.combatType === 'dungeon') {
+        const hitMobs = state.mobs.filter((m) => {
+          if (!m || m.hp <= 0) return false;
+          const mobRadius = m.isMidBoss ? 0.84 : 0.56;
+          return isTargetInAimCone(m.x, m.z, aimX, aimZ, hitRangeLs, minDotLs, mobRadius);
+        });
+        hitMobs.forEach((m) =>
+          damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
+        );
+      } else if (state.combatType === 'boss' && state.boss) {
+        for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+          const t = state.totems[ti];
+          if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeLs, minDotLs, 0.65)) {
+            t.hp -= strikeDmg;
+            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
+            if (t.hp <= 0) {
+              scene.remove(t.mesh); state.totems.splice(ti, 1);
+            }
+          }
+        }
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeLs, minDotLs, 1.35)) {
+          const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
+          let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
+          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
+          channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+        }
+      }
+    };
+
+    // === ACT 1 (0.04s & 0.18s): Backstep Energy Gathering VFX ===
+    const chargeX = px0 - aimX * 0.58;
+    const chargeZ = pz0 - aimZ * 0.58;
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.04,
+        fn: () => {
+          combatVfx.spawnSkillWave({ x: chargeX, z: chargeZ, color: 0xf472b6, maxRadius: 2.1, duration: 0.30 });
+          combatVfx.spawnHitSparks({ x: chargeX - rightX * 0.35, y: 1.05, z: chargeZ - rightZ * 0.35, color: 0xf9a8d4, count: 8 });
+        }
+      },
+      {
+        delay: 0.18,
+        fn: () => {
+          combatVfx.spawnSkillWave({ x: chargeX, z: chargeZ, color: 0xe879f9, maxRadius: 1.45, duration: 0.20 });
+          combatVfx.spawnHitSparks({ x: chargeX - rightX * 0.25, y: 1.12, z: chargeZ - rightZ * 0.25, color: 0xffffff, count: 10 });
+        }
+      }
+    );
+
+    // === ACT 2 (0.36s ~ 1.26s): 10 Blistering Pure Piercing Thrusts (0.10s cadence × 10!) ===
+    const tenThrusts = [
+      // (side0, side1, y0, y1, endFwd, col, w, rings, rRad, ratio, shake)
+      [-0.24, -0.56, 1.32, 1.56, 4.45, 0xf472b6, 0.38, 3, 0.56, 0.075, 0.06],
+      [ 0.24,  0.56, 1.32, 1.56, 4.55, 0xe879f9, 0.38, 3, 0.56, 0.075, 0.06],
+      [-0.30, -0.72, 1.02, 1.08, 4.65, 0xfda4af, 0.40, 3, 0.60, 0.075, 0.07],
+      [ 0.30,  0.72, 1.02, 1.08, 4.75, 0xf472b6, 0.40, 3, 0.60, 0.075, 0.07],
+      [-0.18, -0.38, 0.84, 0.72, 4.85, 0xe879f9, 0.42, 4, 0.64, 0.075, 0.07],
+      [ 0.18,  0.38, 0.84, 0.72, 4.95, 0xfde047, 0.42, 4, 0.64, 0.075, 0.08],
+      [-0.26, -0.60, 1.46, 1.72, 5.05, 0xf472b6, 0.46, 4, 0.68, 0.075, 0.08],
+      [ 0.26,  0.60, 1.46, 1.72, 5.15, 0xe879f9, 0.46, 4, 0.68, 0.075, 0.09],
+      [-0.14, -0.26, 1.18, 1.24, 5.30, 0xfda4af, 0.52, 5, 0.76, 0.075, 0.10],
+      [ 0.00,  0.00, 1.14, 1.20, 6.40, 0xe879f9, 0.92, 8, 1.22, 0.325, 0.24]  // 10th Finisher!
+    ];
+
+    tenThrusts.forEach((cfg, idx) => {
+      const [s0, s1, y0, y1, endFwd, col, w, rings, rRad, ratio, shake] = cfg;
+      const isLast = idx === 9;
+      const delay = 0.36 + idx * 0.10;
+      const hitDelay = delay + (isLast ? 0.045 : 0.032);
+      const startFwd = 0.25 + idx * 0.11;
+      const sx = px0 + aimX * startFwd + rightX * s0;
+      const sz = pz0 + aimZ * startFwd + rightZ * s0;
+      const ex = px0 + aimX * endFwd + rightX * s1;
+      const ez = pz0 + aimZ * endFwd + rightZ * s1;
+      const midX = px0 + aimX * (endFwd * 0.58) + rightX * (s1 * 0.55);
+      const midZ = pz0 + aimZ * (endFwd * 0.58) + rightZ * (s1 * 0.55);
+
+      state.pendingSkillEvents.push(
+        {
+          delay,
+          fn: () => {
+            combatVfx.spawnSaoSwordTrail({
+              startX: sx, startZ: sz, startY: y0,
+              endX: ex, endZ: ez, endY: y1,
+              glowColor: col, coreColor: 0xffffff,
+              width: w, ringCount: rings, ringRadius: rRad,
+              duration: isLast ? 0.96 : 0.46,
+              drawDuration: isLast ? 0.09 : 0.055,
+              flashScale: isLast ? 3.5 : 1.9
+            });
+            if (isLast) {
+              // Long lingering razor-pink piercing afterimage needle on 10th thrust!
+              combatVfx.spawnSaoSwordTrail({
+                startX: sx - aimX * 0.35, startZ: sz - aimZ * 0.35, startY: y0 + 0.06,
+                endX: px0 + aimX * 7.20, endZ: pz0 + aimZ * 7.20, endY: y1 + 0.08,
+                glowColor: 0xf472b6, coreColor: 0xffffff,
+                width: 0.32, ringCount: 0, ringRadius: 0.5,
+                duration: 1.25, drawDuration: 0.12, flashScale: 0
+              });
+            }
+          }
+        },
+        {
+          delay: hitDelay,
+          fn: () => {
+            combatVfx.spawnHitSparks({
+              x: midX, y: y1, z: midZ,
+              color: isLast ? 0xfef08a : col,
+              count: isLast ? 16 : 6
+            });
+            if (isLast) {
+              combatVfx.spawnSkillWave({ x: midX, z: midZ, color: 0xe879f9, maxRadius: 4.3, duration: 0.46 });
+              combatVfx.spawnSkillWave({ x: midX, z: midZ, color: 0xf472b6, maxRadius: 2.9, duration: 0.32 });
+            }
+            dealLuminousStingStrike(ratio, shake, isLast);
+          }
+        }
+      );
+    });
+    return;
   } else if (sid === 'star_splash') {
     // 레이피어 4번 [스타 스플래시 (Star Splash)] v21.40:
     // ① 초고속 쿼드러플 4연속 찌르기(0.00..0.44s) -> ② 좌우로 파고들며 거대 5각 별(★) 5획 순차 그리기(0.44..1.14s) -> ③ 중심 관통 "파악~!" 8방향 성광 폭발 & 잔상(1.20s)!
@@ -7578,8 +7716,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_41Note = {
+    version: 'v2.1.41 (현재 버전)',
+    date: '2026-12-05',
+    items: [
+      '[레이피어 4번째 신규 스킬 추가: 루미너스 스팅 (Luminous Sting)] 스타 스플래시 바로 앞 자리에 전용 일러스트 아이콘(assets/skills/luminous_sting.png)과 함께 10연격 순수 찌르기 스킬 추가 (해금 조건: 민첩 22 · 재주 18 · 레이피어 총 5스킬)',
+      '[루미너스 스팅 전용 모션 & 10연타 관통 임팩트] ① 살짝 뒤로 물러나(-0.68m) 낮게 웅크리며 검끝에 핑크·마젠타 기운을 모으는 기 모으기 동작(0.00~0.34s) → ② 내장 찌르기 모션(Spear_Thrust)을 0.104초 간격으로 10회 연속 초고속 재생하며 전방으로 파고들어 10발의 직선 관통 광선(1~9타 각 7.5% → 10타 피니시 6.4m 대형 관통 빔·장거리 잔상·이중 충격파 32.5%)을 퍼붓는 SAO 섬광 연격 구현'
+    ]
+  };
   const v2_1_40Note = {
-    version: 'v2.1.40 (현재 버전)',
+    version: 'v2.1.40',
     date: '2026-12-05',
     items: [
       '[레이피어 최상급 오의 "스타 스플래시" 화려한 3막 모션 & 5각 별(★) 폭발 임팩트 구현] ① 초반 쿼드러플 페인 방식의 초고속 4연속 찌르기(Spear_Thrust 4회·0.44s) → ② 좌우·대각선으로 크게 파고들며 허공에 거대한 5각 별(★)을 5획으로 순차 그려내는 와이드 스텝 난무(0.44~1.14s) → ③ 완성된 별의 정중앙을 꿰뚫으며 8방향 성광 폭발("파악~!")·장거리 별빛 잔상·5꼭짓점 스파크·3중 충격파가 한꺼번에 터지는 SAO 오의 연출 적용'
@@ -8333,7 +8479,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

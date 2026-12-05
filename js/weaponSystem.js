@@ -248,6 +248,21 @@ const NEW_SKILLS = {
     reqLevel: 3,
     desc: '빛의 궤적을 남기며 적에게 순간 돌진해 관통 일격을 꽂아 넣습니다.'
   },
+  luminous_sting: {
+    id: 'luminous_sting',
+    name: '루미너스 스팅',
+    icon: '✨',
+    weaponTypeId: 'rapier',
+    dmgType: 'phys',
+    cd: 7.6,
+    mpCost: 30,
+    range: 2.85,
+    stagger: 40,
+    scale: { phys: 3.45, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 4,
+    desc: '살짝 뒤로 물러나 검끝에 눈부신 기운을 응축한 뒤, 눈이 따라갈 수 없는 속도로 10연속 직선 찌르기를 퍼붓는 레이피어 고속 연격기입니다.'
+  },
   star_splash: {
     id: 'star_splash',
     name: '스타 스플래시',
@@ -654,7 +669,7 @@ const NEW_WEAPON_TYPES = {
     mainStats: ['dex', 'agi', 'str'],
     roleTag: '초고속 · 관통 연격',
     desc: '긴 리치와 섬광 같은 연격 속도로 적의 약점을 꿰뚫는 세검(레이피어)입니다.',
-    skillPool: ['linear', 'quadruple_pain', 'flashing_penetrator', 'star_splash'],
+    skillPool: ['linear', 'quadruple_pain', 'flashing_penetrator', 'luminous_sting', 'star_splash'],
     hidden: false
   },
   dagger: {
@@ -1075,11 +1090,12 @@ export const SKILL_STAT_REQUIREMENTS = {
   horizontal_square: { str: 14, agi: 8 },
   vorpal_strike: { str: 18, dex: 14 },
   nova_ascension: { str: 22, agi: 30 },
-  // 3) 레이피어 (rapier)
+  // 3) 레이피어 (rapier — 5스킬: 스타 스플래시 이전에 루미너스 스팅 배치)
   linear: null,
   quadruple_pain: { agi: 10, dex: 6 },
-  flashing_penetrator: { agi: 18, dex: 14 },
-  star_splash: { agi: 26, dex: 24 },
+  flashing_penetrator: { agi: 16, dex: 12 },
+  luminous_sting: { agi: 22, dex: 18 },
+  star_splash: { agi: 28, dex: 24 },
   // 4) 단검 (dagger)
   shadow_stitch: null,
   venom_fang: { agi: 10, dex: 6 },
@@ -1132,7 +1148,7 @@ export function ensureWeaponSystemSave(charObj) {
   (charObj.storage || []).forEach(migrateWeaponItem);
 
   // v21.25: One-time migration so default 2nd slot starts empty (null) & locked skills are pruned
-  const needsInitMigration = !charObj._skillUnlockV2136;
+  const needsInitMigration = !charObj._skillUnlockV2141;
   ACTIVE_WEAPON_ORDER.forEach((wid) => {
     const wt = WEAPON_TYPES[wid];
     if (!wt) return;
@@ -1147,7 +1163,7 @@ export function ensureWeaponSystemSave(charObj) {
       }
     }
   });
-  charObj._skillUnlockV2136 = true;
+  charObj._skillUnlockV2141 = true;
   pruneLockedWeaponLoadouts(charObj);
 }
 
