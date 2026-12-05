@@ -5582,7 +5582,7 @@ function performAttack(skillObj = null) {
     });
     return;
   } else if (sid === 'crimson_dance') {
-    // 단검 4번 [혈영 난무]: 720° 고속 2회전 붉은 그림자 폭풍 (4연타 광역)
+    // 단검 4번 [혈영 난무] v21.45: 날카로운 3D 진홍·보라 초승달 칼날 회오리 + 접선 고속 검광 섬광 (4연타 광역)
     state.player.swingTimer = 1.00;
     state.player.skillLockTimer = 1.04;
     [0.12, 0.34, 0.56, 0.78].forEach((delay, idx) => {
@@ -5591,8 +5591,34 @@ function performAttack(skillObj = null) {
       state.pendingSkillEvents.push({
         delay,
         fn: () => {
-          combatVfx.spawnSlashArc({ x: cx, z: cz, rotY: rotY + idx * 1.5, color: idx % 2 === 0 ? 0xf43f5e : 0xa855f7, radius: isLast ? 3.6 : 2.95, tilt: idx % 2 === 0 ? 0.22 : -0.22, duration: 0.36, doubleCross: true });
-          combatVfx.spawnSkillWave({ x: cx, z: cz, color: idx % 2 === 0 ? 0xf43f5e : 0x9333ea, maxRadius: isLast ? 4.2 : 3.1, duration: 0.38 });
+          const priCol = idx % 2 === 0 ? 0xe11d48 : 0xa855f7;
+          const secCol = idx % 2 === 0 ? 0xa855f7 : 0xf43f5e;
+          combatVfx.spawnSlashArc({
+            x: cx, z: cz, y: 0.96 + (idx % 2) * 0.22,
+            rotY: rotY + idx * 1.75,
+            color: priCol, secondaryColor: secCol,
+            radius: isLast ? 3.55 : 2.95,
+            tilt: (idx % 2 === 0 ? 0.28 : -0.28),
+            spinArc: isLast ? 4.4 : 3.8,
+            duration: isLast ? 0.44 : 0.36,
+            doubleCross: true
+          });
+          // Sharp tangential razor wind-slashes whipping off the spin perimeter!
+          const tanCount = isLast ? 3 : 2;
+          for (let k = 0; k < tanCount; k++) {
+            const a = rotY + idx * 1.3 + (k * Math.PI * 2) / tanCount;
+            const rTan = isLast ? 2.15 : 1.75;
+            const pxT = cx + Math.cos(a) * rTan, pzT = cz + Math.sin(a) * rTan;
+            const txV = -Math.sin(a) * 1.65, tzV = Math.cos(a) * 1.65;
+            combatVfx.spawnSaoSwordTrail({
+              startX: pxT - txV, startZ: pzT - tzV, startY: 0.85 + k * 0.28,
+              endX: pxT + txV, endZ: pzT + tzV, endY: 1.25 - k * 0.16,
+              glowColor: k % 2 === 0 ? priCol : secCol, coreColor: 0xffffff,
+              width: isLast ? 0.42 : 0.30, ringCount: 1, ringRadius: 0.45,
+              duration: 0.42, drawDuration: 0.08, flashScale: isLast ? 2.0 : 0
+            });
+          }
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: priCol, maxRadius: isLast ? 4.1 : 3.0, duration: 0.36 });
           combatVfx.spawnHitSparks({ x: cx, y: 1.05, z: cz, color: isLast ? 0xfda4af : 0xd8b4fe, count: isLast ? 14 : 8 });
           dealSkillAreaStrike({ ratio: isLast ? 0.40 : 0.20, shake: isLast ? 0.20 : 0.10, centerX: cx, centerZ: cz, circleRadius: isLast ? 3.8 : 3.2, critBonus: 0.12 });
         }
@@ -5698,7 +5724,7 @@ function performAttack(skillObj = null) {
     );
     return;
   } else if (sid === 'cyclone_blade') {
-    // 대검 2번 [사이클론 블레이드]: 720° 초대형 대검 2회전 회오리 (4연타 광역)
+    // 대검 2번 [사이클론 블레이드] v21.45: 날카로운 빙청·백광 3D 대검 칼날 회오리 + 접선 섬광 궤적 (4연타 광역)
     state.player.swingTimer = 1.08;
     state.player.skillLockTimer = 1.12;
     [0.16, 0.38, 0.60, 0.82].forEach((delay, idx) => {
@@ -5707,8 +5733,32 @@ function performAttack(skillObj = null) {
       state.pendingSkillEvents.push({
         delay,
         fn: () => {
-          combatVfx.spawnSlashArc({ x: cx, z: cz, rotY: rotY + idx * 1.57, color: idx % 2 === 0 ? 0x67e8f9 : 0x38bdf8, radius: isLast ? 4.2 : 3.55, tilt: idx % 2 === 0 ? 0.10 : -0.10, duration: 0.40, doubleCross: true });
-          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0x38bdf8, maxRadius: isLast ? 4.8 : 3.7, duration: 0.42 });
+          const priCol = idx % 2 === 0 ? 0x38bdf8 : 0x0ea5e9;
+          const secCol = 0x67e8f9;
+          combatVfx.spawnSlashArc({
+            x: cx, z: cz, y: 1.04 + (idx % 2) * 0.20,
+            rotY: rotY + idx * 1.65,
+            color: priCol, secondaryColor: secCol,
+            radius: isLast ? 4.15 : 3.55,
+            tilt: idx % 2 === 0 ? 0.18 : -0.18,
+            spinArc: isLast ? 4.3 : 3.7,
+            duration: isLast ? 0.46 : 0.38,
+            doubleCross: true
+          });
+          for (let k = 0; k < 2; k++) {
+            const a = rotY + idx * 1.4 + k * Math.PI;
+            const rTan = isLast ? 2.65 : 2.25;
+            const pxT = cx + Math.cos(a) * rTan, pzT = cz + Math.sin(a) * rTan;
+            const txV = -Math.sin(a) * 1.95, tzV = Math.cos(a) * 1.95;
+            combatVfx.spawnSaoSwordTrail({
+              startX: pxT - txV, startZ: pzT - tzV, startY: 0.95 + k * 0.35,
+              endX: pxT + txV, endZ: pzT + tzV, endY: 1.25 - k * 0.20,
+              glowColor: k === 0 ? 0x38bdf8 : 0x67e8f9, coreColor: 0xffffff,
+              width: isLast ? 0.46 : 0.34, ringCount: 1, ringRadius: 0.52,
+              duration: 0.44, drawDuration: 0.08, flashScale: isLast ? 2.2 : 0
+            });
+          }
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0x38bdf8, maxRadius: isLast ? 4.7 : 3.6, duration: 0.40 });
           combatVfx.spawnHitSparks({ x: cx, y: 1.1, z: cz, color: 0xe0f2fe, count: isLast ? 14 : 7 });
           dealSkillAreaStrike({ ratio: isLast ? 0.34 : 0.22, shake: isLast ? 0.20 : 0.11, centerX: cx, centerZ: cz, circleRadius: isLast ? 4.3 : 3.6 });
         }
@@ -5977,8 +6027,28 @@ function performAttack(skillObj = null) {
       state.pendingSkillEvents.push({
         delay,
         fn: () => {
-          combatVfx.spawnSlashArc({ x: cx, z: cz, rotY: rotY + idx * 1.9, color: idx % 2 === 0 ? 0xef4444 : 0xf97316, radius: 3.45, tilt: idx % 2 === 0 ? 0.16 : -0.16, duration: 0.38, doubleCross: true });
-          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xf97316, maxRadius: 3.7, duration: 0.38 });
+          const priCol = idx % 2 === 0 ? 0xef4444 : 0xf97316;
+          const secCol = idx % 2 === 0 ? 0xf97316 : 0xfacc15;
+          combatVfx.spawnSlashArc({
+            x: cx, z: cz, y: 1.00 + (idx % 2) * 0.22,
+            rotY: rotY + idx * 1.95,
+            color: priCol, secondaryColor: secCol,
+            radius: 3.45, tilt: idx % 2 === 0 ? 0.24 : -0.24,
+            spinArc: 4.0, duration: 0.38, doubleCross: true
+          });
+          for (let k = 0; k < 2; k++) {
+            const a = rotY + idx * 1.6 + k * Math.PI;
+            const pxT = cx + Math.cos(a) * 2.15, pzT = cz + Math.sin(a) * 2.15;
+            const txV = -Math.sin(a) * 1.85, tzV = Math.cos(a) * 1.85;
+            combatVfx.spawnSaoSwordTrail({
+              startX: pxT - txV, startZ: pzT - tzV, startY: 0.92 + k * 0.3,
+              endX: pxT + txV, endZ: pzT + tzV, endY: 1.25 - k * 0.15,
+              glowColor: k === 0 ? 0xef4444 : 0xf97316, coreColor: 0xfef08a,
+              width: 0.38, ringCount: 1, ringRadius: 0.5,
+              duration: 0.40, drawDuration: 0.08, flashScale: 0
+            });
+          }
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xf97316, maxRadius: 3.6, duration: 0.36 });
           combatVfx.spawnHitSparks({ x: cx, y: 1.05, z: cz, color: 0xfb923c, count: 9 });
           dealSkillAreaStrike({ ratio: 0.20, shake: 0.12, centerX: cx, centerZ: cz, circleRadius: 3.6 });
         }
@@ -6261,7 +6331,7 @@ function performAttack(skillObj = null) {
     );
     return;
   } else if (sid === 'double_circular') {
-    // 이도류 1번 [더블 서큘러]: 고속 전진 + 쌍검 2연속 360° 원형 회전 베기!
+    // 이도류 1번 [더블 서큘러] v21.45: 쌍검 청광·보라 초승달 칼날 이중 회전 + 접선 검광!
     state.player.swingTimer = 0.76;
     state.player.skillLockTimer = 0.80;
     const cx1 = px0 + aimX * 1.45, cz1 = pz0 + aimZ * 1.45;
@@ -6270,7 +6340,7 @@ function performAttack(skillObj = null) {
       {
         delay: 0.14,
         fn: () => {
-          combatVfx.spawnSlashArc({ x: cx1, z: cz1, rotY, color: 0x38bdf8, radius: 3.1, tilt: 0.18, duration: 0.36, doubleCross: true });
+          combatVfx.spawnSlashArc({ x: cx1, z: cz1, y: 1.02, rotY, color: 0x38bdf8, secondaryColor: 0x818cf8, radius: 3.15, tilt: 0.26, spinArc: 4.0, duration: 0.38, doubleCross: true });
           combatVfx.spawnSkillWave({ x: cx1, z: cz1, color: 0x67e8f9, maxRadius: 3.4, duration: 0.36 });
           dealSkillAreaStrike({ ratio: 0.45, shake: 0.12, centerX: cx1, centerZ: cz1, circleRadius: 3.4 });
         }
@@ -6278,8 +6348,19 @@ function performAttack(skillObj = null) {
       {
         delay: 0.42,
         fn: () => {
-          combatVfx.spawnSlashArc({ x: cx2, z: cz2, rotY: rotY + Math.PI, color: 0x60a5fa, radius: 3.5, tilt: -0.18, duration: 0.40, doubleCross: true });
-          combatVfx.spawnSlashArc({ x: cx2, z: cz2, rotY, color: 0xa855f7, radius: 3.3, tilt: 0.24, duration: 0.38, doubleCross: true });
+          combatVfx.spawnSlashArc({ x: cx2, z: cz2, y: 0.98, rotY: rotY + Math.PI, color: 0x38bdf8, secondaryColor: 0xa855f7, radius: 3.6, tilt: -0.26, spinArc: 4.4, duration: 0.44, doubleCross: true });
+          for (let k = 0; k < 2; k++) {
+            const a = rotY + 0.55 + k * Math.PI;
+            const pxT = cx2 + Math.cos(a) * 2.2, pzT = cz2 + Math.sin(a) * 2.2;
+            const txV = -Math.sin(a) * 2.0, tzV = Math.cos(a) * 2.0;
+            combatVfx.spawnSaoSwordTrail({
+              startX: pxT - txV, startZ: pzT - tzV, startY: 0.90 + k * 0.35,
+              endX: pxT + txV, endZ: pzT + tzV, endY: 1.35 - k * 0.2,
+              glowColor: k === 0 ? 0x38bdf8 : 0xa855f7, coreColor: 0xffffff,
+              width: 0.42, ringCount: 2, ringRadius: 0.55,
+              duration: 0.46, drawDuration: 0.08, flashScale: 2.2
+            });
+          }
           combatVfx.spawnSkillWave({ x: cx2, z: cz2, color: 0x38bdf8, maxRadius: 4.1, duration: 0.42 });
           combatVfx.spawnHitSparks({ x: cx2, y: 1.15, z: cz2, color: 0xe0f2fe, count: 14 });
           dealSkillAreaStrike({ ratio: 0.55, shake: 0.18, centerX: cx2, centerZ: cz2, circleRadius: 3.8, critBonus: 0.10 });
@@ -8731,8 +8812,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_45Note = {
+    version: 'v2.1.45 (현재 버전)',
+    date: '2026-12-05',
+    items: [
+      '[모든 회전 참격 & 충격파 이펙트 날카로운 SAO 초승달 칼날로 전면 리뉴얼] 뭉툭한 단색 도넛 조각처럼 보이던 기존 회전 이펙트(spawnSlashArc)를 양끝이 바늘처럼 뾰족하게 가늘어지는 3D 나선 초승달 지오메트리 + 고대비 애니메 속도선 텍스처 + 순백 발광 칼날 코어 + 외곽 잔상 리본의 3중 레이어 구조로 교체하고, 바닥 충격파(spawnSkillWave) 역시 얇고 선명한 네온 림 링으로 세련되게 개선',
+      '[회전 스킬 4종(혈영 난무 · 사이클론 블레이드 · 광전사 회전 · 더블 서큘러) 입체 회오리 강화] 각 회전 박자마다 서로 다른 높이·각도로 교차하는 2색 초승달 회오리와 외곽에서 튀어나가는 날카로운 접선 검광 섬광을 추가해 밝은 초원에서도 선명하고 날카로운 타격감 구현'
+    ]
+  };
   const v2_1_44Note = {
-    version: 'v2.1.44 (현재 버전)',
+    version: 'v2.1.44',
     date: '2026-12-05',
     items: [
       '[검방패 남은 2종 완성: 실드 배시 · 이지스 카운터] 실드 배시는 왼손 방패만 빛나며 몸을 실어 밀어치는 전용 방패 돌진 모션·충격파 벽·몬스터 밀어내기로 업그레이드했고, 이지스 카운터는 황금 이지스 방어 충격파(6초 보호막) → 사선 반격 올려베기 → 5.6m 백금·황금 관통 반격 빔 3연타 오의로 전면 리뉴얼',
@@ -9521,7 +9610,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

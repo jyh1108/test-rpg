@@ -3350,8 +3350,140 @@ export function createCombatVfxManager(scene) {
 
   // Shared unit geometries (created ONCE, never allocated/disposed per hit!)
   const sharedSparkGeo = new THREE.OctahedronGeometry(0.085, 0);
-  const sharedSlashGeo = new THREE.RingGeometry(0.55, 1.0, 18, 1, -Math.PI * 0.45, Math.PI * 0.9);
-  const sharedWaveGeo = new THREE.RingGeometry(0.45, 0.85, 24);
+
+  // === v21.45 RAZOR-SHARP ANIME CRESCENT SLASH & SLEEK SHOCKWAVE GEOMETRIES ===
+  function createTaperedCrescentGeo(arcAngle = Math.PI * 1.42, rOuter = 1.0, maxThick = 0.27, yRise = 0.24, segs = 40) {
+    const pos = [];
+    const uvs = [];
+    const idx = [];
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs; // 0 = needle tail, 1 = razor leading tip
+      const theta = -arcAngle * 0.5 + u * arcAngle;
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+      // Asymmetric razor crescent taper: wispy needle tail -> sleek curved blade peaking near u=0.72 -> needle-sharp tip!
+      const env = Math.pow(Math.sin(u * Math.PI), 0.72) * (0.24 + 0.96 * Math.pow(u, 0.72));
+      const ro = rOuter * (0.84 + 0.16 * Math.pow(u, 0.55));
+      const ri = Math.max(0.16, ro - maxThick * env);
+      const y = (u - 0.5) * yRise;
+      pos.push(sinT * ri, y - 0.02 * env, cosT * ri);
+      pos.push(sinT * ro, y + 0.02 * env, cosT * ro);
+      uvs.push(u, 0, u, 1);
+      if (i < segs) {
+        const a = i * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function createShockwaveRingGeo(rInner = 0.76, rOuter = 1.0, segs = 48) {
+    const pos = [];
+    const uvs = [];
+    const idx = [];
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const a = u * Math.PI * 2;
+      const c = Math.cos(a), s = Math.sin(a);
+      pos.push(c * rInner, s * rInner, 0);
+      pos.push(c * rOuter, s * rOuter, 0);
+      uvs.push(u, 0, u, 1);
+      if (i < segs) {
+        const k = i * 2;
+        idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    return geo;
+  }
+
+  function createRazorSlashTex(mode = 'blade') {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 256, 64);
+
+    if (mode === 'blade') {
+      // Radial gradient (y=0 inner trailing haze -> y=64 outer razor cutting edge!)
+      const gY = g.createLinearGradient(0, 0, 0, 64);
+      gY.addColorStop(0.00, 'rgba(255,255,255,0)');
+      gY.addColorStop(0.28, 'rgba(255,255,255,0.22)');
+      gY.addColorStop(0.62, 'rgba(255,255,255,0.78)');
+      gY.addColorStop(0.84, 'rgba(255,255,255,1.0)');
+      gY.addColorStop(0.95, 'rgba(255,255,255,0.85)');
+      gY.addColorStop(1.00, 'rgba(255,255,255,0)');
+      g.fillStyle = gY;
+      g.fillRect(0, 0, 256, 64);
+
+      // Sharp anime speed-line fiber streaks carved along the slash arc
+      g.globalCompositeOperation = 'source-atop';
+      for (let s = 0; s < 5; s++) {
+        const sy = 14 + s * 9;
+        g.fillStyle = s >= 3 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.35)';
+        g.fillRect(0, sy, 256, s === 4 ? 5 : 2.2);
+      }
+      // Longitudinal alpha envelope: wispy tail (left) -> blazing tip (right)
+      g.globalCompositeOperation = 'destination-in';
+      const gX = g.createLinearGradient(0, 0, 256, 0);
+      gX.addColorStop(0.00, 'rgba(255,255,255,0)');
+      gX.addColorStop(0.18, 'rgba(255,255,255,0.38)');
+      gX.addColorStop(0.58, 'rgba(255,255,255,0.95)');
+      gX.addColorStop(0.88, 'rgba(255,255,255,1.0)');
+      gX.addColorStop(1.00, 'rgba(255,255,255,0)');
+      g.fillStyle = gX;
+      g.fillRect(0, 0, 256, 64);
+    } else if (mode === 'core') {
+      // Ultra-sharp white-hot cutting edge core
+      const gY = g.createLinearGradient(0, 0, 0, 64);
+      gY.addColorStop(0.00, 'rgba(255,255,255,0)');
+      gY.addColorStop(0.45, 'rgba(255,255,255,0.45)');
+      gY.addColorStop(0.75, 'rgba(255,255,255,1.0)');
+      gY.addColorStop(0.92, 'rgba(255,255,255,0.95)');
+      gY.addColorStop(1.00, 'rgba(255,255,255,0)');
+      g.fillStyle = gY;
+      g.fillRect(0, 0, 256, 64);
+      g.globalCompositeOperation = 'destination-in';
+      const gX = g.createLinearGradient(0, 0, 256, 0);
+      gX.addColorStop(0.00, 'rgba(255,255,255,0)');
+      gX.addColorStop(0.28, 'rgba(255,255,255,0.45)');
+      gX.addColorStop(0.76, 'rgba(255,255,255,1.0)');
+      gX.addColorStop(0.96, 'rgba(255,255,255,0.85)');
+      gX.addColorStop(1.00, 'rgba(255,255,255,0)');
+      g.fillStyle = gX;
+      g.fillRect(0, 0, 256, 64);
+    } else {
+      // Sleek shockwave ring texture (transparent inner -> sharp neon leading rim)
+      const gY = g.createLinearGradient(0, 0, 0, 64);
+      gY.addColorStop(0.00, 'rgba(255,255,255,0)');
+      gY.addColorStop(0.46, 'rgba(255,255,255,0.16)');
+      gY.addColorStop(0.76, 'rgba(255,255,255,0.82)');
+      gY.addColorStop(0.89, 'rgba(255,255,255,1.0)');
+      gY.addColorStop(0.96, 'rgba(255,255,255,0.55)');
+      gY.addColorStop(1.00, 'rgba(255,255,255,0)');
+      g.fillStyle = gY;
+      g.fillRect(0, 0, 256, 64);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  const sharedSlashBladeGeo = createTaperedCrescentGeo(Math.PI * 1.46, 1.00, 0.28, 0.26, 40);
+  const sharedSlashCoreGeo  = createTaperedCrescentGeo(Math.PI * 1.38, 1.01, 0.10, 0.24, 36);
+  const sharedSlashStreakGeo = createTaperedCrescentGeo(Math.PI * 1.56, 1.12, 0.08, -0.18, 36);
+  const sharedSlashBladeTex = createRazorSlashTex('blade');
+  const sharedSlashCoreTex  = createRazorSlashTex('core');
+  const sharedWaveGeo = createShockwaveRingGeo(0.74, 1.0, 48);
+  const sharedWaveTex = createRazorSlashTex('wave');
 
   // Sharp asymmetric triangular glass/polygon shard geometry for SAO monster disintegration
   const shardGeo = new THREE.BufferGeometry();
@@ -3384,7 +3516,7 @@ export function createCombatVfxManager(scene) {
 
   // Pre-allocated reusable object pools (ZERO runtime WebGL buffer/shader churn!)
   const SPARK_POOL_SIZE = 80;
-  const SLASH_POOL_SIZE = 18;
+  const SLASH_POOL_SIZE = 28;
   const WAVE_POOL_SIZE = 16;
   const SOLID_SHARD_COUNT = 240;
   const GLOW_SHARD_COUNT = 150;
@@ -3480,40 +3612,85 @@ export function createCombatVfxManager(scene) {
 
   const slashPool = [];
   for (let i = 0; i < SLASH_POOL_SIZE; i++) {
-    const mat = new THREE.MeshBasicMaterial({
+    // Layer 1: High-contrast colored razor blade (vivid even on bright daylight grass!)
+    const bladeMat = new THREE.MeshBasicMaterial({
+      map: sharedSlashBladeTex,
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.95,
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const mesh = new THREE.Mesh(sharedSlashGeo, mat);
-    mesh.rotation.x = -Math.PI / 2;
+    // Layer 2: Additive luminous neon bloom + white-hot razor cutting edge core!
+    const coreMat = new THREE.MeshBasicMaterial({
+      map: sharedSlashCoreTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 1.0,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    // Layer 3: Sleek offset outer speed-ribbon streak!
+    const streakMat = new THREE.MeshBasicMaterial({
+      map: sharedSlashCoreTex,
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const bladeMesh = new THREE.Mesh(sharedSlashBladeGeo, bladeMat);
+    const coreMesh = new THREE.Mesh(sharedSlashCoreGeo, coreMat);
+    coreMesh.position.y = 0.015;
+    const streakMesh = new THREE.Mesh(sharedSlashStreakGeo, streakMat);
+    streakMesh.position.y = 0.11;
+    streakMesh.rotation.y = -0.42;
+
+    const tiltGrp = new THREE.Group();
+    tiltGrp.add(bladeMesh, coreMesh, streakMesh);
     const grp = new THREE.Group();
-    grp.add(mesh);
+    grp.add(tiltGrp);
     grp.visible = false;
     scene.add(grp);
     slashPool.push({
-      active: false, grp, mesh, mat,
-      baseRotY: 0, baseScale: 1, timer: 0, maxDuration: 0.24
+      active: false, grp, tiltGrp, bladeMat, coreMat, streakMat,
+      baseRotY: 0, spinArc: 3.2, baseScale: 1, timer: 0, maxDuration: 0.32
     });
   }
   let slashCursor = 0;
 
   const wavePool = [];
   for (let i = 0; i < WAVE_POOL_SIZE; i++) {
+    // Sleek razor-thin dual-layer shockwave ring (zero chunky flat donut!)
     const mat = new THREE.MeshBasicMaterial({
+      map: sharedWaveTex,
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const mesh = new THREE.Mesh(sharedWaveGeo, mat);
+    const rimMat = new THREE.MeshBasicMaterial({
+      map: sharedWaveTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const outerMesh = new THREE.Mesh(sharedWaveGeo, mat);
+    const rimMesh = new THREE.Mesh(sharedWaveGeo, rimMat);
+    rimMesh.scale.set(1.01, 1.01, 1);
+    rimMesh.position.z = 0.015;
+    const mesh = new THREE.Group();
+    mesh.add(outerMesh, rimMesh);
     mesh.rotation.x = -Math.PI / 2;
     mesh.visible = false;
     scene.add(mesh);
-    wavePool.push({ active: false, mesh, mat, maxRadius: 3.6, timer: 0, maxDuration: 0.34 });
+    wavePool.push({ active: false, mesh, mat, rimMat, maxRadius: 3.6, timer: 0, maxDuration: 0.34 });
   }
   let waveCursor = 0;
 
@@ -3827,25 +4004,45 @@ export function createCombatVfxManager(scene) {
     }
   }
 
-  function spawnSlashArc({ x, z, rotY, color = 0x38bdf8, radius = 1.9, tilt = 0.25, scale = 1.0, duration = 0.24, doubleCross = false }) {
-    const emit = (tiltZ, delayAngle) => {
+  function spawnSlashArc({
+    x, z, rotY,
+    color = 0x38bdf8,
+    secondaryColor = null,
+    y = 1.05,
+    radius = 1.9,
+    tilt = 0.25,
+    scale = 1.0,
+    duration = 0.28,
+    spinArc = 3.4,
+    doubleCross = false
+  }) {
+    const emit = (tiltX, tiltZ, angleOff, yOff, colHex, radMult, arcDir) => {
       const slot = slashPool[slashCursor];
       slashCursor = (slashCursor + 1) % SLASH_POOL_SIZE;
       slot.active = true;
-      slot.mat.color.setHex(color);
-      slot.mat.opacity = 0.9;
-      slot.grp.position.set(x, 1.05, z);
-      slot.baseRotY = rotY + delayAngle;
+      slot.bladeMat.color.setHex(colHex);
+      slot.bladeMat.opacity = 0.96;
+      slot.coreMat.opacity = 1.0;
+      slot.streakMat.color.setHex(colHex);
+      slot.streakMat.opacity = 0.82;
+      slot.grp.position.set(x, y + yOff, z);
+      slot.baseRotY = rotY + angleOff;
+      slot.spinArc = spinArc * arcDir;
       slot.grp.rotation.y = slot.baseRotY;
-      slot.mesh.rotation.y = tiltZ;
-      slot.baseScale = radius * scale;
-      slot.grp.scale.setScalar(slot.baseScale * 0.72);
+      slot.tiltGrp.rotation.set(tiltX, 0, tiltZ);
+      slot.baseScale = radius * scale * radMult;
+      slot.grp.scale.set(slot.baseScale * 0.72, slot.baseScale * 0.65, slot.baseScale * 0.72);
       slot.grp.visible = true;
       slot.timer = duration;
       slot.maxDuration = duration;
     };
-    emit(tilt, 0);
-    if (doubleCross) emit(-tilt, 0.12);
+    const tSign = tilt >= 0 ? 1 : -1;
+    const tMag = Math.max(0.14, Math.min(0.65, Math.abs(tilt) * 1.45));
+    emit(tMag * tSign, tMag * 0.55 * tSign, -0.65, 0, color, 1.0, 1);
+    if (doubleCross) {
+      // Second angled razor crescent slicing across in 3D for a sleek anime cyclone!
+      emit(-tMag * tSign * 0.92, -tMag * 0.65 * tSign, Math.PI * 0.78, 0.22, secondaryColor ?? color, 0.94, 1);
+    }
   }
 
   function spawnSkillWave({ x, z, color = 0x38bdf8, maxRadius = 3.6, duration = 0.34 }) {
@@ -3853,9 +4050,10 @@ export function createCombatVfxManager(scene) {
     waveCursor = (waveCursor + 1) % WAVE_POOL_SIZE;
     slot.active = true;
     slot.mat.color.setHex(color);
-    slot.mat.opacity = 0.85;
+    slot.mat.opacity = 0.88;
+    slot.rimMat.opacity = 0.92;
     slot.mesh.position.set(x, 0.14, z);
-    slot.mesh.scale.set(0.5, 0.5, 1);
+    slot.mesh.scale.set(0.45, 0.45, 1);
     slot.mesh.visible = true;
     slot.maxRadius = maxRadius;
     slot.timer = duration;
@@ -4118,9 +4316,16 @@ export function createCombatVfxManager(scene) {
         sl.grp.visible = false;
       } else {
         const p = 1 - sl.timer / sl.maxDuration;
-        sl.grp.scale.setScalar(sl.baseScale * (0.72 + p * 0.52));
-        sl.grp.rotation.y = sl.baseRotY + (p - 0.5) * 1.35;
-        sl.mat.opacity = Math.max(0, (1 - p) * 0.9);
+        // Snappy anime whip spin (fast ease-out burst -> sleek lingering razor trail!)
+        const whip = 1 - Math.pow(1 - p, 2.35);
+        const radScale = sl.baseScale * (0.76 + whip * 0.36);
+        const yScale = sl.baseScale * (0.68 + whip * 0.24);
+        sl.grp.scale.set(radScale, yScale, radScale);
+        sl.grp.rotation.y = sl.baseRotY + whip * sl.spinArc;
+        const fade = p < 0.22 ? 1.0 : Math.max(0, 1 - Math.pow((p - 0.22) / 0.78, 1.35));
+        sl.bladeMat.opacity = 0.96 * fade;
+        sl.coreMat.opacity = 1.0 * Math.pow(fade, 1.15);
+        sl.streakMat.opacity = 0.80 * Math.pow(fade, 1.25);
       }
     }
 
@@ -4133,9 +4338,12 @@ export function createCombatVfxManager(scene) {
         w.mesh.visible = false;
       } else {
         const p = 1 - w.timer / w.maxDuration;
-        const sc = 0.5 + p * (w.maxRadius / 0.85);
+        const ease = 1 - Math.pow(1 - p, 2.1);
+        const sc = 0.42 + ease * w.maxRadius;
         w.mesh.scale.set(sc, sc, 1);
-        w.mat.opacity = Math.max(0, (1 - p) * 0.85);
+        const fade = Math.max(0, Math.pow(1 - p, 1.3));
+        w.mat.opacity = 0.86 * fade;
+        w.rimMat.opacity = 0.92 * fade;
       }
     }
 
