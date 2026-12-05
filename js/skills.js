@@ -58,7 +58,7 @@ function getOwnedWeaponTypes(save) {
 function findBestBagWeaponOfType(save, weaponTypeId) {
   const candidates = (save?.bag || []).filter((it) => it && it.slot === 'weapon' && it.weaponTypeId === weaponTypeId);
   if (candidates.length === 0) return null;
-  candidates.sort((a, b) => ((b.patk || 0) + (b.matk || 0) + (b.plus || 0) * 15) - ((a.patk || 0) + (a.matk || 0) + (a.plus || 0) * 15));
+  candidates.sort((a, b) => ((b.patk || 0) + (b.plus || 0) * 15) - ((a.patk || 0) + (a.plus || 0) * 15));
   return candidates[0];
 }
 
@@ -156,7 +156,6 @@ function buildWeaponSkillsTabHtml(save, stats) {
       <div class="wsk-banner locked">
         <div class="wsk-banner-top">
           <h4>🔒 ${selWt.name} <span class="wsk-tag hid">히든 무기</span></h4>
-          <span class="dmg-type-badge ${selWt.dmgType}">${selWt.dmgType === 'mag' ? '마공' : '물공'}</span>
         </div>
         <p>${selWt.desc}</p>
         <div class="wsk-hidden-notice">${selWt.hiddenHint || '🔒 추후 히든 해금 조건 업데이트 예정입니다.'}</div>
@@ -165,7 +164,6 @@ function buildWeaponSkillsTabHtml(save, stats) {
       <div class="wsk-banner">
         <div class="wsk-banner-top">
           <h4 class="wsk-banner-heading">${getWeaponTabIconHtml(selWt.id, true, 'wsk-banner-wep-img')}<span>${selWt.name}</span><small>${selWt.roleTag || ''}</small></h4>
-          <span class="dmg-type-badge ${selWt.dmgType}">${selWt.dmgType === 'mag' ? '마공' : '물공'}</span>
         </div>
         <p>${selWt.desc}</p>
         <div class="wsk-loadout-strip">
@@ -194,7 +192,7 @@ function buildWeaponSkillsTabHtml(save, stats) {
     const maxLv = rawSkill.maxLevel || 5;
     const canUpgrade = unlockInfo.unlocked && (save.skillPoints || 0) > 0 && lv < maxLv;
 
-    const dmgCoef = scaled.dmgType === 'mag' ? scaled.scale.mag : scaled.scale.phys;
+    const dmgCoef = scaled.scale.phys || 0;
     const extraTags = [];
     if (scaled.healParty) extraTags.push(`💚 회복 ${Math.round(scaled.healParty * 100)}%`);
     if (scaled.shieldParty) extraTags.push(scaled.shieldDuration ? `💠 보호막 ${Math.round(scaled.shieldParty * 100)}% (${scaled.shieldDuration}s)` : `💠 보호막 ${Math.round(scaled.shieldParty * 100)}%`);
@@ -214,7 +212,7 @@ function buildWeaponSkillsTabHtml(save, stats) {
               ${isSlot2 ? '<span class="wsk-slot-badge s2">SK2 장착</span>' : ''}
             </div>
             <div class="wsk-sk-meta">
-              <span>${scaled.dmgType === 'mag' ? '마공' : '물공'} ${(dmgCoef * 100).toFixed(0)}%</span>
+              <span>공격력 ${(dmgCoef * 100).toFixed(0)}%</span>
               <span>💧 MP ${mpCost}</span>
               <span>⏱ ${scaled.cd}s</span>
               <span>⚡ 무력화 ${scaled.stagger}</span>
@@ -255,7 +253,7 @@ function buildPresetsTabHtml(save, stats) {
   const eqPet = getEquippedPetBonuses(save);
 
   const alloc = save.allocStats || {};
-  const spentStats = ['str', 'vit', 'agi', 'dex', 'res', 'wil'].reduce((s, k) => s + Number(alloc[k] || 0), 0);
+  const spentStats = ['str', 'vit', 'agi', 'dex', 'res'].reduce((s, k) => s + Number(alloc[k] || 0), 0);
 
   const cardsHtml = [0, 1, 2].map((idx) => {
     const pr = save.weaponPresets?.[idx];
@@ -284,8 +282,7 @@ function buildPresetsTabHtml(save, stats) {
       pr.allocStats?.vit ? `활${pr.allocStats.vit}` : '',
       pr.allocStats?.agi ? `민${pr.allocStats.agi}` : '',
       pr.allocStats?.dex ? `재${pr.allocStats.dex}` : '',
-      pr.allocStats?.res ? `수${pr.allocStats.res}` : '',
-      pr.allocStats?.wil ? `의${pr.allocStats.wil}` : ''
+      pr.allocStats?.res ? `수${pr.allocStats.res}` : ''
     ].filter(Boolean).join(' · ') || '투자 특성 없음';
 
     return `
