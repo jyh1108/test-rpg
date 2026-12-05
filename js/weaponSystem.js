@@ -159,12 +159,12 @@ const NEW_SKILLS = {
     dmgType: 'phys',
     cd: 8.8,
     mpCost: 34,
-    range: 2.15,
-    stagger: 38,
+    range: 2.85,
+    stagger: 44,
     scale: { phys: 3.55, mag: 0 },
     maxLevel: 5,
     reqLevel: 5,
-    desc: '빛의 궤적을 그리며 10연격을 쏟아붓는 한손검 상급 오의입니다.'
+    desc: '황금과 청광의 궤적으로 9연속 고속 난무와 도약 올려베기를 가한 뒤, 몸을 고속 회전하며 성광 폭발을 터뜨리는 한손검 최상급 10연격 오의입니다.'
   },
 
   // === 2.5 레이피어 (rapier) ===

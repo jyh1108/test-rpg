@@ -837,7 +837,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     sonic_leap:          { clips: ['spear_thrust', 'sword_attack'],          dur: 0.44, hand: 'right', color: 0x38bdf8, glowDur: 0.58 },
     horizontal_square:   { clips: ['idle_sword', 'idle_a'], dur: 1.18, hand: 'right', color: 0x67e8f9, glowDur: 1.52, proceduralPose: true },
     vorpal_strike:       { clips: ['idle_sword', 'idle_a'], dur: 1.04, hand: 'right', color: 0xef4444, glowDur: 1.38, proceduralPose: true },
-    nova_ascension:      { clips: ['attack_jump', 'one_hand_slash_combo'],   dur: 0.66, hand: 'right', color: 0xfbbf24, glowDur: 0.72 },
+    nova_ascension:      { clips: ['idle_sword', 'idle_a'], dur: 1.88, hand: 'right', color: 0xfbbf24, glowDur: 2.15, proceduralPose: true },
     // 3) 레이피어 (Rapier)
     linear:              { clips: ['spear_thrust', 'sword_attack'],          dur: 0.42, hand: 'right', color: 0xf472b6, glowDur: 0.54 },
     quadruple_pain:      { clips: ['one_hand_slash_combo', 'spear_thrust'],  dur: 0.52, hand: 'right', color: 0xe879f9, glowDur: 0.60 },
@@ -1405,7 +1405,106 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           // 360-degree whirlwind spin!
           cloned.rotation.y = sp * Math.PI * 2;
           cloned.position.y = Math.sin(sp * Math.PI) * 0.16;
-        } else if (activeSkillId === 'nova_ascension' || activeSkillId === 'titan_breaker' || activeSkillId === 'the_eclipse' || activeSkillId === 'star_splash') {
+        } else if (activeSkillId === 'nova_ascension') {
+          // v21.34 SAO Nova Ascension (노바 어센션): 10-Hit One-Handed Sword Ultimate (1.88s total)
+          // 0.00..0.08s: Coiled stance
+          // 0.08..0.64s: Hits 1~4 (고속 교차 4연격: 우하→좌상, 좌상→우하, 우→좌, 좌→우)
+          // 0.64..1.12s: Hits 5~8 (가속 난무 4연격: 우하→좌상, 좌하→우상, 우상→좌하, 좌상→우하)
+          // 1.12..1.34s: Hit 9 (도약 어센션 수직 올려베기)
+          // 1.34..1.72s: Hit 10 (피니시 — 몸을 고속으로 540° 회전하며 일섬 참격!)
+          // 1.72..1.88s: 착지 및 복귀
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendPose = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
+            ul: lerp3(pa.ul, pb.ul, t)
+          });
+          const pZ  = { s1:[0,0,0], s2:[0,0,0], hd:[0,0,0], ur:[0,0,0], lr:[0,0,0], hr:[0,0,0], ul:[0,0,0] };
+          const pRL = { s1:[0.30,-0.46,-0.08], s2:[0.26,-0.50,-0.08], hd:[-0.20,0.34,0], ur:[-0.82,0.16,0.44], lr:[0.10,-0.16,0.56], hr:[-0.74,0.24,0], ul:[0.26,0.30,0.24] };
+          const pLU = { s1:[-0.16,0.62,-0.08], s2:[-0.18,0.66,-0.08], hd:[0.06,-0.38,0], ur:[-1.44,0.68,0.64], lr:[-0.26,-0.16,0.32], hr:[-0.70,0.06,0], ul:[0.24,-0.52,0.34] };
+          const pRU = { s1:[-0.14,-0.46,-0.08], s2:[-0.14,-0.50,-0.08], hd:[0.06,0.30,0], ur:[-1.62,0.88,0.94], lr:[-0.58,-0.20,0.44], hr:[-0.80,0.06,0], ul:[0.22,0.30,0.24] };
+          const pLL = { s1:[0.34,0.58,0.10],   s2:[0.28,0.62,0.10],   hd:[-0.22,-0.38,0], ur:[-0.86,0.18,0.46], lr:[0.08,-0.18,0.56], hr:[-0.76,0.28,0], ul:[0.34,-0.46,0.34] };
+          const pR  = { s1:[0.10,-0.62,-0.08], s2:[0.08,-0.66,-0.08], hd:[-0.04,0.44,0], ur:[-1.28,0.56,0.76], lr:[-0.30,-0.20,0.48], hr:[-0.76,0.14,0], ul:[0.22,0.36,0.26] };
+          const pL  = { s1:[0.12,0.72,0.06],   s2:[0.10,0.76,0.06],   hd:[-0.06,-0.46,0], ur:[-1.18,0.46,0.58], lr:[-0.10,-0.18,0.42], hr:[-0.72,0.18,0], ul:[0.30,-0.54,0.36] };
+          const pSpin = {
+            s1:[0.18, 0.28, 0.06], s2:[0.16, 0.36, 0.06], hd:[-0.12, -0.24, 0],
+            ur:[-1.32, 0.42, 0.92], lr:[-0.18, -0.24, 0.24], hr:[-0.76, 0.12, 0],
+            ul:[0.34, -0.58, 0.48]
+          };
+
+          const snap = (u) => {
+            const c = Math.min(1, u / 0.78);
+            return 1 - Math.pow(1 - c, 2.3);
+          };
+          const el = sp * 1.88;
+          let cur = pZ;
+          let bodyX = 0, bodyY = 0, bodyZ = 0, bodyYaw = 0;
+
+          if (el < 0.08) {
+            const w = Math.sin((el / 0.08) * Math.PI * 0.5);
+            cur = blendPose(pZ, pRL, w);
+            bodyZ = -0.35 * w;
+            bodyY = -0.12 * w;
+            bodyYaw = -0.28 * w;
+          } else if (el < 0.64) {
+            const idx = Math.min(3, Math.floor((el - 0.08) / 0.14));
+            const u = ((el - 0.08) - idx * 0.14) / 0.14;
+            const s = snap(u);
+            const pairs = [[pRL, pLU], [pLU, pRL], [pR, pL], [pL, pR]];
+            cur = blendPose(pairs[idx][0], pairs[idx][1], s);
+            const pulse = Math.sin(u * Math.PI);
+            bodyZ = 0.85 + idx * 0.28 + 0.55 * pulse;
+            bodyX = (idx % 2 === 0 ? -0.45 + 0.90 * s : 0.45 - 0.90 * s) * (0.65 + 0.35 * pulse);
+            bodyY = -0.08 + 0.08 * pulse;
+            bodyYaw = idx % 2 === 0 ? (-0.36 + 0.76 * s) : (0.36 - 0.76 * s);
+          } else if (el < 1.12) {
+            const idx = Math.min(3, Math.floor((el - 0.64) / 0.12));
+            const u = ((el - 0.64) - idx * 0.12) / 0.12;
+            const s = snap(u);
+            const pairs = [[pRL, pLU], [pLL, pRU], [pRU, pLL], [pLU, pRL]];
+            cur = blendPose(pairs[idx][0], pairs[idx][1], s);
+            const pulse = Math.sin(u * Math.PI);
+            bodyZ = 1.78 + idx * 0.14 + 0.48 * pulse;
+            bodyX = (idx % 2 === 0 ? -0.58 + 1.16 * s : 0.58 - 1.16 * s) * 0.85;
+            bodyY = -0.06 + 0.14 * pulse;
+            bodyYaw = idx % 2 === 0 ? (-0.42 + 0.86 * s) : (0.42 - 0.86 * s);
+          } else if (el < 1.34) {
+            const u = (el - 1.12) / 0.22;
+            const s = snap(u);
+            cur = blendPose(pRL, pRU, s);
+            bodyZ = 2.25 + 0.42 * s;
+            bodyX = -0.25 * (1 - s);
+            bodyY = Math.sin(u * Math.PI * 0.5) * 0.74;
+            bodyYaw = -0.45 + 0.85 * s;
+          } else if (el < 1.72) {
+            const u = (el - 1.34) / 0.38;
+            const spinEase = u < 0.82 ? (1 - Math.pow(1 - u / 0.82, 2.0)) : 1.0;
+            cur = u < 0.15 ? blendPose(pRU, pSpin, u / 0.15) : (u < 0.82 ? pSpin : blendPose(pSpin, pLL, (u - 0.82) / 0.18));
+            bodyYaw = 0.40 + spinEase * Math.PI * 3.0; // Full 540° blistering body spin!
+            bodyZ = 2.67 + 0.65 * Math.sin(Math.min(1, u / 0.78) * Math.PI * 0.5) - (u > 0.78 ? ((u - 0.78) / 0.22) * 0.55 : 0);
+            bodyY = Math.max(0, 0.74 * Math.cos(u * Math.PI * 0.52));
+            bodyX = Math.sin(u * Math.PI * 2.0) * 0.22 * (1 - u);
+          } else {
+            const raw = (el - 1.72) / 0.16;
+            const r = 1 - raw * raw;
+            cur = blendPose(pZ, pLL, r);
+            bodyZ = 2.45 * r;
+            bodyY = 0;
+            bodyYaw = 0;
+          }
+
+          cloned.position.x = bodyX;
+          cloned.position.y = bodyY;
+          cloned.position.z = bodyZ;
+          cloned.rotation.y = bodyYaw;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
+        } else if (activeSkillId === 'titan_breaker' || activeSkillId === 'the_eclipse' || activeSkillId === 'star_splash') {
           const arc = Math.sin(sp * Math.PI);
           cloned.position.y = arc * 0.45;
           cloned.position.z = arc * 0.22;
@@ -2184,7 +2283,7 @@ export function createCombatVfxManager(scene) {
 
   // Pre-allocated reusable object pools (ZERO runtime WebGL buffer/shader churn!)
   const SPARK_POOL_SIZE = 48;
-  const SLASH_POOL_SIZE = 8;
+  const SLASH_POOL_SIZE = 14;
   const WAVE_POOL_SIZE = 8;
   const SOLID_SHARD_COUNT = 240;
   const GLOW_SHARD_COUNT = 150;
@@ -2354,7 +2453,7 @@ export function createCombatVfxManager(scene) {
   const sharedBeamPlaneGeo = new THREE.PlaneGeometry(1, 1);
   const sharedSpiralRingGeo = new THREE.RingGeometry(0.42, 0.52, 22, 1, 0, Math.PI * 1.38);
 
-  const BEAM_POOL_SIZE = 28;
+  const BEAM_POOL_SIZE = 34;
   const beamPool = [];
   for (let i = 0; i < BEAM_POOL_SIZE; i++) {
     const grp = new THREE.Group();
@@ -2409,7 +2508,7 @@ export function createCombatVfxManager(scene) {
   }
   let beamCursor = 0;
 
-  const RING_POOL_SIZE = 64;
+  const RING_POOL_SIZE = 72;
   const spiralRingPool = [];
   for (let i = 0; i < RING_POOL_SIZE; i++) {
     const mat = new THREE.MeshBasicMaterial({

@@ -3852,7 +3852,7 @@ function performAttack(skillObj = null) {
   const wt = stats.wepType;
   const range = (skillObj?.id === 'sonic_leap' || skillObj?.id === 'flashing_penetrator' || skillObj?.id === 'phantom_rush')
     ? 4.5
-    : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.range || wt.range));
+    : (skillObj?.id === 'nova_ascension' ? 4.45 : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.range || wt.range)));
   const staggerGain = skillObj ? skillObj.stagger : 10;
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
@@ -4353,17 +4353,170 @@ function performAttack(skillObj = null) {
     );
     return;
   } else if (sid === 'nova_ascension') {
-    // 한손검 4번: Blazing gold + cyan criss-crossing starburst trails
-    const cx = px0 + aimX * 2.05, cz = pz0 + aimZ * 2.05, span = 2.05;
-    [
-      [cx - aimX * span - rightX * span * 0.65, cz - aimZ * span - rightZ * span * 0.65, cx + aimX * span + rightX * span * 0.65, cz + aimZ * span + rightZ * span * 0.65, 0xfbbf24],
-      [cx - aimX * span + rightX * span * 0.65, cz - aimZ * span + rightZ * span * 0.65, cx + aimX * span - rightX * span * 0.65, cz + aimZ * span - rightZ * span * 0.65, 0x38bdf8],
-      [cx - rightX * span, cz - rightZ * span, cx + rightX * span, cz + rightZ * span, 0xfde047]
-    ].forEach(([ax, az, bx, bz, col]) => {
-      combatVfx.spawnSaoSwordTrail({ startX: ax, startZ: az, endX: bx, endZ: bz, y: 1.16, glowColor: col, coreColor: 0xffffff, width: 0.54, ringCount: 3, ringRadius: 0.72, duration: 0.48 });
+    // 한손검 5번 [노바 어센션 (Nova Ascension)] v21.34:
+    // SAO 원작 10연격 오의: 1~4타 고속 교차 4연격 -> 5~8타 가속 난무 4연격 -> 9타 도약 올려베기 -> 10타 고속 몸 회전 피니시 & 성광 폭발!
+    state.player.swingTimer = 1.82;
+    state.player.skillLockTimer = 1.86;
+    const minDotNa = 0.05;
+    const hitRangeNa = Math.max(range, 4.45);
+
+    const dealNovaStrike = (ratio, shakeAmt, isFinisher = false) => {
+      if (state.mode !== 'combat' || state.player.downed) return;
+      const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
+      state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
+
+      if (state.combatType === 'dungeon') {
+        const hitMobs = state.mobs.filter((m) => {
+          if (!m || m.hp <= 0) return false;
+          const mobRadius = m.isMidBoss ? 0.85 : 0.56;
+          return isFinisher
+            ? Math.hypot(m.x - (px0 + aimX * 2.8), m.z - (pz0 + aimZ * 2.8)) <= 4.35
+            : isTargetInAimCone(m.x, m.z, aimX, aimZ, hitRangeNa, minDotNa, mobRadius);
+        });
+        hitMobs.forEach((m) =>
+          damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
+        );
+      } else if (state.combatType === 'boss' && state.boss) {
+        for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+          const t = state.totems[ti];
+          if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeNa, minDotNa, 0.68)) {
+            t.hp -= strikeDmg;
+            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
+            if (t.hp <= 0) {
+              scene.remove(t.mesh); state.totems.splice(ti, 1);
+            }
+          }
+        }
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeNa, minDotNa, 1.40)) {
+          const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
+          let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
+          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
+          channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+        }
+      }
+    };
+
+    const pt = (fwd, side, y) => ({
+      x: px0 + aimX * fwd + rightX * side,
+      z: pz0 + aimZ * fwd + rightZ * side,
+      y
     });
-    combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xfbbf24, maxRadius: 3.6, duration: 0.40 });
-    state.shakeTimer = 0.20;
+
+    const flurry = [
+      // Act 1 (Hits 1~4: 0.14s spacing)
+      { t: 0.09, hit: 0.14, a: pt(1.4, -1.55, 0.35), b: pt(2.2,  1.50, 2.25), col: 0xfbbf24, w: 0.56, draw: 0.11, dur: 0.48, ratio: 0.07, shake: 0.06 },
+      { t: 0.23, hit: 0.28, a: pt(1.6,  1.55, 2.25), b: pt(2.4, -1.50, 0.38), col: 0x38bdf8, w: 0.56, draw: 0.11, dur: 0.48, ratio: 0.07, shake: 0.06 },
+      { t: 0.37, hit: 0.42, a: pt(2.1, -1.95, 1.28), b: pt(2.3,  1.95, 1.32), col: 0xfde047, w: 0.60, draw: 0.11, dur: 0.48, ratio: 0.07, shake: 0.07 },
+      { t: 0.51, hit: 0.56, a: pt(2.3,  1.95, 1.42), b: pt(2.5, -1.95, 1.38), col: 0x67e8f9, w: 0.60, draw: 0.11, dur: 0.48, ratio: 0.07, shake: 0.07 },
+      // Act 2 (Hits 5~8: 0.12s accelerating cross-flurry!)
+      { t: 0.65, hit: 0.70, a: pt(2.1, -1.85, 0.40), b: pt(2.8,  1.75, 2.45), col: 0xfbbf24, w: 0.64, draw: 0.10, dur: 0.52, ratio: 0.08, shake: 0.08 },
+      { t: 0.77, hit: 0.82, a: pt(2.2,  1.85, 0.42), b: pt(2.9, -1.75, 2.45), col: 0x38bdf8, w: 0.64, draw: 0.10, dur: 0.52, ratio: 0.08, shake: 0.08 },
+      { t: 0.89, hit: 0.94, a: pt(2.3, -1.95, 2.55), b: pt(3.0,  1.85, 0.36), col: 0xfde047, w: 0.68, draw: 0.10, dur: 0.56, ratio: 0.08, shake: 0.09 },
+      { t: 1.01, hit: 1.06, a: pt(2.4,  1.95, 2.55), b: pt(3.1, -1.85, 0.36), col: 0x7dd3fc, w: 0.68, draw: 0.10, dur: 0.56, ratio: 0.08, shake: 0.09 }
+    ];
+
+    flurry.forEach((f, idx) => {
+      state.pendingSkillEvents.push(
+        {
+          delay: f.t,
+          fn: () => {
+            combatVfx.spawnSaoSwordTrail({
+              startX: f.a.x, startZ: f.a.z, startY: f.a.y,
+              endX: f.b.x, endZ: f.b.z, endY: f.b.y,
+              glowColor: f.col, coreColor: 0xffffff,
+              width: f.w, ringCount: 3, ringRadius: 0.68,
+              duration: f.dur, drawDuration: f.draw, flashScale: 2.0
+            });
+            if (idx === 2 || idx === 6) {
+              combatVfx.spawnHitSparks({ x: px0 + aimX * (1.2 + idx * 0.2), y: 0.25, z: pz0 + aimZ * (1.2 + idx * 0.2), color: f.col, count: 5 });
+            }
+          }
+        },
+        {
+          delay: f.hit,
+          fn: () => {
+            combatVfx.spawnHitSparks({
+              x: (f.a.x + f.b.x) * 0.5, y: (f.a.y + f.b.y) * 0.5, z: (f.a.z + f.b.z) * 0.5,
+              color: f.col, count: 6
+            });
+            dealNovaStrike(f.ratio, f.shake, false);
+          }
+        }
+      );
+    });
+
+    // Hit 9 (t=1.13s): Soaring Upward Ascension Slash
+    const fCx = px0 + aimX * 2.85;
+    const fCz = pz0 + aimZ * 2.85;
+    state.pendingSkillEvents.push(
+      {
+        delay: 1.13,
+        fn: () => {
+          const p9a = pt(2.45, -0.35, 0.22);
+          const p9b = pt(3.05,  0.35, 3.85);
+          combatVfx.spawnSaoSwordTrail({
+            startX: p9a.x, startZ: p9a.z, startY: p9a.y,
+            endX: p9b.x, endZ: p9b.z, endY: p9b.y,
+            glowColor: 0xfde047, coreColor: 0xffffff,
+            width: 0.92, ringCount: 6, ringRadius: 1.05,
+            duration: 0.78, drawDuration: 0.16, flashScale: 3.1
+          });
+          combatVfx.spawnSkillWave({ x: fCx, z: fCz, color: 0x38bdf8, maxRadius: 3.2, duration: 0.34 });
+        }
+      },
+      {
+        delay: 1.22,
+        fn: () => {
+          combatVfx.spawnHitSparks({ x: fCx, y: 1.85, z: fCz, color: 0xfef08a, count: 10 });
+          dealNovaStrike(0.12, 0.15, false);
+        }
+      },
+      // Hit 10 FINISHER (t=1.38s): High-Speed 540° Body Spin Slash + Colossal Nova Starburst Explosion!
+      {
+        delay: 1.38,
+        fn: () => {
+          combatVfx.spawnSlashArc({ x: fCx, z: fCz, rotY, color: 0xfbbf24, radius: 3.9, tilt: 0.10, duration: 0.44, doubleCross: true });
+          combatVfx.spawnSlashArc({ x: fCx, z: fCz, rotY: rotY + Math.PI, color: 0x38bdf8, radius: 3.9, tilt: -0.10, duration: 0.44, doubleCross: true });
+          combatVfx.spawnSaoSwordTrail({
+            startX: fCx, startZ: fCz, startY: 0.15,
+            endX: fCx, endZ: fCz, endY: 5.6,
+            glowColor: 0xfbbf24, coreColor: 0xffffff,
+            width: 1.15, ringCount: 7, ringRadius: 1.45,
+            duration: 1.15, drawDuration: 0.16, flashScale: 3.6
+          });
+        }
+      },
+      {
+        delay: 1.48,
+        fn: () => {
+          const rayLen = 4.15;
+          for (let k = 0; k < 3; k++) {
+            const ang = rotY + (k * Math.PI) / 3;
+            const dx = Math.sin(ang) * rayLen;
+            const dz = Math.cos(ang) * rayLen;
+            const yOff = 1.15 + (k === 1 ? 0.35 : 0);
+            combatVfx.spawnSaoSwordTrail({
+              startX: fCx - dx, startZ: fCz - dz, startY: yOff - 0.35,
+              endX: fCx + dx, endZ: fCz + dz, endY: yOff + 0.35,
+              glowColor: k % 2 === 0 ? 0xfbbf24 : 0x38bdf8, coreColor: 0xffffff,
+              width: 0.96, ringCount: 4, ringRadius: 0.95,
+              duration: 1.12, drawDuration: 0.14, expandFromCenter: true, flashScale: 3.0
+            });
+          }
+          combatVfx.spawnSkillWave({ x: fCx, z: fCz, color: 0xfbbf24, maxRadius: 5.8, duration: 0.56 });
+          combatVfx.spawnSkillWave({ x: fCx, z: fCz, color: 0x38bdf8, maxRadius: 4.5, duration: 0.44 });
+          combatVfx.spawnSkillWave({ x: fCx, z: fCz, color: 0xffffff, maxRadius: 3.2, duration: 0.30 });
+          combatVfx.spawnHitSparks({ x: fCx, y: 1.45, z: fCz, color: 0xfef08a, count: 16 });
+          dealNovaStrike(0.28, 0.28, true);
+        }
+      }
+    );
+    return;
   } else if (sid === 'linear') {
     // 레이피어 1번: Blinding rose-pink razor thrust streak
     combatVfx.spawnSaoSwordTrail({
@@ -6720,8 +6873,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_34Note = {
+    version: 'v2.1.34 (현재 버전)',
+    date: '2026-12-05',
+    items: [
+      '[한손검 최상급 오의 "노바 어센션" 10연격 모션 & 회전 피니시 구현] SAO 원작에 맞춰 ① 1~4타 고속 교차 4연격 → ② 5~8타 가속 난무 4연격 → ③ 9타 공중 도약 어센션 올려베기 → ④ 10타 피니시 고속 540° 몸 회전 참격(360° 이중 회전 호 + 황금·시안 6갈래 노바 성광 폭발 + 상승 빛기둥 + 3중 충격파)까지 10연타 전 타격을 모션과 1:1 정밀 동기화'
+    ]
+  };
   const v2_1_33Note = {
-    version: 'v2.1.33 (현재 버전)',
+    version: 'v2.1.33',
     date: '2026-12-05',
     items: [
       '[한손검 4번 스킬 개명 및 전면 리뉴얼: 보팔 스트라이크 → 샤프 네일 (3연격)] 붉은 검광을 두른 SAO 원작 3연격 소드 스킬 "샤프 네일"로 개편(기존 강화 레벨·세이브·아이콘 100% 유지)',
@@ -7423,7 +7583,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
