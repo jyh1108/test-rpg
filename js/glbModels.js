@@ -683,7 +683,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     const useUpperSplit = Boolean(splittable && reps === 1 && isMoving && !clamp && getUpperAction(pickedKey) && getLowerAction(getLocoClipKey(desiredLocoMode)));
     const nextAct = useUpperSplit ? getUpperAction(pickedKey) : getAction(pickedKey);
     const clipDur = Math.max(0.25, durations[pickedKey] || 0.8);
-    const perCycleTarget = reps > 1 ? Math.max(0.14, targetDuration / reps) : Math.max(0.28, targetDuration);
+    const perCycleTarget = reps > 1 ? Math.max(0.07, targetDuration / reps) : Math.max(0.28, targetDuration);
     const speed = clamp ? 1.25 : Math.max(minSpeed, Math.min(maxSpeed, clipDur / perCycleTarget));
     const actualDur = (clipDur / speed) * reps;
 
@@ -849,7 +849,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     nova_ascension:      { clips: ['idle_sword', 'idle_a'], dur: 1.88, hand: 'right', color: 0xfbbf24, glowDur: 2.15, proceduralPose: true },
     // 3) 레이피어 (Rapier)
     linear:              { clips: ['spear_thrust', 'sword_attack'],          dur: 0.42, hand: 'right', color: 0xf472b6, glowDur: 0.54 },
-    quadruple_pain:      { clips: ['spear_thrust', 'sword_attack'],          dur: 0.96, repeatCount: 4, maxSpeed: 10.0, hand: 'right', color: 0xe879f9, glowDur: 1.18 },
+    quadruple_pain:      { clips: ['spear_thrust', 'sword_attack'],          dur: 0.48, repeatCount: 4, maxSpeed: 28.0, hand: 'right', color: 0xe879f9, glowDur: 0.72 },
     flashing_penetrator: { clips: ['spear_thrust', 'sword_attack'],          dur: 0.46, hand: 'right', color: 0xfbcfe8, glowDur: 0.64 },
     star_splash:         { clips: ['one_hand_slash_combo', 'attack_jump'],   dur: 0.62, hand: 'right', color: 0xfda4af, glowDur: 0.70 },
     // 4) 단검 (Dagger)
@@ -971,7 +971,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       } else {
         isProceduralSkill = false;
         const reps = prof?.repeatCount || 1;
-        const maxDurCap = reps > 1 ? Math.max(1.2, targetDur + 0.12) : 0.86;
+        const maxDurCap = reps > 1 ? Math.max(0.42, targetDur + 0.08) : 0.86;
         dur = Math.min(maxDurCap, playOneShot(list, targetDur, false, {
           splittable: false,
           minSpeed: 0.85,

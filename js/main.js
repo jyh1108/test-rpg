@@ -4880,10 +4880,10 @@ function performAttack(skillObj = null) {
     });
     state.shakeTimer = 0.10;
   } else if (sid === 'quadruple_pain') {
-    // 레이피어 2번 [쿼드러플 페인 (Quadruple Pain)] v21.38:
-    // 찌르기 모션(spear_thrust) 4회 연속 재생(0.24s × 4 = 0.96s)에 맞춰 4연속 마젠타-핑크 급소 찌르기 광선 & 4연타 판정!
-    state.player.swingTimer = 0.94;
-    state.player.skillLockTimer = 0.96;
+    // 레이피어 2번 [쿼드러플 페인 (Quadruple Pain)] v21.39:
+    // 초고속 섬광 찌르기 모션(spear_thrust) 4회 연속 재생(0.12s × 4 = 0.48s)에 맞춰 4연속 광선 & 4연타 판정!
+    state.player.swingTimer = 0.48;
+    state.player.skillLockTimer = 0.50;
     const minDotQp = 0.38;
     const hitRangeQp = Math.max(range, 4.25);
 
@@ -4926,13 +4926,13 @@ function performAttack(skillObj = null) {
       }
     };
 
-    // 4 consecutive thrusts strictly synced to each 0.24s Spear_Thrust cycle!
+    // 4 consecutive flash thrusts strictly synced to each 0.12s Spear_Thrust cycle (0.48s total)!
     // (-rightX, -rightZ) = Character RIGHT, (+rightX, +rightZ) = Character LEFT
     const thrusts = [
-      { delay: 0.07, hitDelay: 0.12, startFwd: 0.35, endFwd: 4.15, side0: -0.22, side1: -0.44, y0: 1.24, y1: 1.42, col: 0xf472b6, w: 0.42, rings: 4, rRad: 0.62, dur: 0.88, draw: 0.11, ratio: 0.20, shake: 0.08, isLast: false },
-      { delay: 0.31, hitDelay: 0.36, startFwd: 0.55, endFwd: 4.30, side0:  0.22, side1:  0.44, y0: 1.24, y1: 1.42, col: 0xe879f9, w: 0.44, rings: 4, rRad: 0.66, dur: 0.72, draw: 0.11, ratio: 0.22, shake: 0.09, isLast: false },
-      { delay: 0.55, hitDelay: 0.60, startFwd: 0.78, endFwd: 4.50, side0: -0.18, side1: -0.34, y0: 0.92, y1: 0.86, col: 0xf472b6, w: 0.48, rings: 5, rRad: 0.72, dur: 0.58, draw: 0.11, ratio: 0.24, shake: 0.11, isLast: false },
-      { delay: 0.79, hitDelay: 0.85, startFwd: 0.95, endFwd: 5.20, side0:  0.00, side1:  0.00, y0: 1.12, y1: 1.16, col: 0xe879f9, w: 0.76, rings: 7, rRad: 1.02, dur: 0.76, draw: 0.13, ratio: 0.34, shake: 0.20, isLast: true }
+      { delay: 0.03, hitDelay: 0.06, startFwd: 0.35, endFwd: 4.15, side0: -0.22, side1: -0.44, y0: 1.24, y1: 1.42, col: 0xf472b6, w: 0.44, rings: 4, rRad: 0.62, dur: 0.56, draw: 0.065, ratio: 0.20, shake: 0.08, isLast: false },
+      { delay: 0.15, hitDelay: 0.18, startFwd: 0.55, endFwd: 4.30, side0:  0.22, side1:  0.44, y0: 1.24, y1: 1.42, col: 0xe879f9, w: 0.46, rings: 4, rRad: 0.66, dur: 0.48, draw: 0.065, ratio: 0.22, shake: 0.09, isLast: false },
+      { delay: 0.27, hitDelay: 0.30, startFwd: 0.78, endFwd: 4.50, side0: -0.18, side1: -0.34, y0: 0.92, y1: 0.86, col: 0xf472b6, w: 0.50, rings: 5, rRad: 0.72, dur: 0.42, draw: 0.065, ratio: 0.24, shake: 0.11, isLast: false },
+      { delay: 0.39, hitDelay: 0.43, startFwd: 0.95, endFwd: 5.20, side0:  0.00, side1:  0.00, y0: 1.12, y1: 1.16, col: 0xe879f9, w: 0.78, rings: 7, rRad: 1.02, dur: 0.58, draw: 0.080, ratio: 0.34, shake: 0.20, isLast: true }
     ];
 
     thrusts.forEach((th) => {
@@ -7386,8 +7386,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_39Note = {
+    version: 'v2.1.39 (현재 버전)',
+    date: '2026-12-05',
+    items: [
+      '[레이피어 "쿼드러플 페인" 4연속 찌르기 초고속화 (2배속)] 4회 연속 찌르기 모션(Spear_Thrust)의 배속 상한(maxSpeed 28.0)과 주기 하한을 해제해 전체 시전 시간을 0.96초 → 0.48초(1타당 0.12초)로 2배 빠르게 가속하고, 4연타 광선·타격 타이밍(0.03s → 0.15s → 0.27s → 0.39s)까지 섬광처럼 1:1 재동기화'
+    ]
+  };
   const v2_1_38Note = {
-    version: 'v2.1.38 (현재 버전)',
+    version: 'v2.1.38',
     date: '2026-12-05',
     items: [
       '[레이피어 "쿼드러플 페인" 4연속 찌르기 모션 & 순차 임팩트 구현] 내장 찌르기 모션(Spear_Thrust)을 0.24초 템포로 4회 연속 재생(총 0.96초)하면서 매 찌르기마다 전진 펜싱 스텝을 연동하고, 각 찌르기 모션 타이밍에 맞춰 4개의 로즈핑크·마젠타 관통 광선과 4연타 판정(20%→22%→24%→34% 피니시 대형 관통 빔·잔상·이중 충격파)이 한 번씩 순서대로 터지도록 정밀 동기화'
@@ -8127,7 +8134,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
