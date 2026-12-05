@@ -857,7 +857,7 @@ body.perf-no-blur *::after {
 
 .wsk-wep-bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   flex-shrink: 0;
 }
@@ -5030,4 +5030,14 @@ body.no-mp-mode #btn-skill2.no-mp {
 
 .sao-party-row.shielded .sao-p-plate {
   border-color: rgba(125, 211, 252, 0.72) !important;
+}
+
+/* =========================================================================
+ * V21.46 PURE PHYSICAL BLADE SYSTEM — INSTANT HIDE MAGIC ATTACK / BADGES
+ * ========================================================================= */
+.derived-row:has(strong.mag) {
+  display: none !important;
+}
+.dmg-type-badge.mag {
+  display: none !important;
 }
