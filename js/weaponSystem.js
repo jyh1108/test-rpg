@@ -51,12 +51,12 @@ const NEW_SKILLS = {
     dmgType: 'phys',
     cd: 4.5,
     mpCost: 18,
-    range: 1.85,
+    range: 2.35,
     stagger: 52,
     scale: { phys: 1.85, mag: 0 },
     maxLevel: 5,
     reqLevel: 1,
-    desc: '방패로 전방을 강하게 가격해 큰 무력화 피해를 입힙니다.'
+    desc: '푸른 기운을 담은 방패를 전방으로 강하게 밀어 돌진하며 충격파 벽과 함께 큰 무력화 피해를 입힙니다.'
   },
   howl: {
     id: 'howl',
@@ -129,15 +129,16 @@ const NEW_SKILLS = {
     icon: '🌟',
     weaponTypeId: 'sword_shield',
     dmgType: 'phys',
-    cd: 8.0,
+    cd: 8.5,
     mpCost: 30,
-    range: 2.15,
+    range: 2.65,
     stagger: 65,
     scale: { phys: 2.55, mag: 0 },
     shieldParty: 0.18,
+    shieldDuration: 6.0,
     maxLevel: 5,
     reqLevel: 5,
-    desc: '방패 보호막(18%)을 두른 뒤 폭발적인 반격 일격으로 보스 무력화를 파괴합니다.'
+    desc: '황금 이지스 방패로 6초 보호막(18%)과 충격파를 전개한 뒤, 사선 반격과 백금 관통 일격으로 이어지는 3연타 반격 오의입니다.'
   },
 
   // === 2. 한손검 (one_hand_sword) ===
@@ -459,15 +460,16 @@ const NEW_SKILLS = {
     icon: '🌋',
     weaponTypeId: 'axe_mace',
     dmgType: 'phys',
-    cd: 7.5,
+    cd: 8.0,
     mpCost: 26,
-    range: 2.5,
+    range: 2.85,
     stagger: 54,
     scale: { phys: 2.45, mag: 0 },
     shieldParty: 0.16,
+    shieldDuration: 6.0,
     maxLevel: 5,
     reqLevel: 1,
-    desc: '지면 강타로 충격파를 일으키고 파티에 전투 보호막(16%)을 부여합니다.'
+    desc: '높이 도약해 지면을 강타하며 3중 용암 지진파와 6초 파티 보호막(16%)을 일으키는 광역 분쇄기입니다.'
   },
   berserk_whirl: {
     id: 'berserk_whirl',
@@ -492,12 +494,12 @@ const NEW_SKILLS = {
     dmgType: 'phys',
     cd: 9.2,
     mpCost: 36,
-    range: 2.4,
+    range: 2.95,
     stagger: 82,
     scale: { phys: 3.85, mag: 0 },
     maxLevel: 5,
     reqLevel: 5,
-    desc: '보스의 광폭화 게이지를 단숨에 깨뜨리는 최상급 파쇄 일격입니다.'
+    desc: '뇌전을 휘감고 높이 도약해 거대한 황금 낙뢰 기둥과 8방향 천둥 균열로 보스의 무력화를 단숨에 깨뜨리는 최상급 파쇄 오의입니다.'
   },
 
   // === 5. 지팡이 (staff) ===

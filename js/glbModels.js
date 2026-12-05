@@ -838,12 +838,12 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
   // Dedicated animation clips, glow hand ('left' = Shield/Offhand, 'right' = Main Weapon, 'both' = Both!), & glow colors for ALL 32 skills
   const SKILL_ANIM_PROFILES = {
     // 1) 검방패 (Sword & Shield): Shield skills glow LEFT SHIELD ONLY! Sword skills glow RIGHT SWORD ONLY!
-    shield_bash:         { clips: ['shield_oneshot', 'defend'],              dur: 0.46, hand: 'left',  color: 0x38bdf8, glowDur: 0.58 },
+    shield_bash:         { clips: ['idle_shield', 'idle_a'],                 dur: 0.72, hand: 'left',  color: 0x38bdf8, glowDur: 0.88, proceduralPose: true },
     howl:                { clips: ['idle_shield', 'idle_a'],                 dur: 0.92, hand: 'left',  color: 0xf97316, glowDur: 1.12, proceduralPose: true },
     sunlight_slant:      { clips: ['idle_shield', 'idle_a'],                 dur: 0.80, hand: 'right', color: 0xfacc15, glowDur: 0.96, proceduralPose: true },
     guardian_sanctuary:  { clips: ['idle_shield', 'idle_a'],                 dur: 0.82, hand: 'left',  color: 0xfbbf24, glowDur: 1.05, proceduralPose: true },
     vertical_arc:        { clips: ['idle_sword', 'idle_a'], dur: 0.82, hand: 'right', color: 0x38bdf8, glowDur: 0.90, proceduralPose: true },
-    aegis_counter:       { clips: ['shield_oneshot', 'sword_attack'],        dur: 0.58, hand: 'both',  color: 0xfde047, leftColor: 0xfbbf24, glowDur: 0.68 },
+    aegis_counter:       { clips: ['idle_shield', 'idle_a'],                 dur: 1.12, hand: 'both',  color: 0xfde047, leftColor: 0xfbbf24, glowDur: 1.38, proceduralPose: true },
     // 2) 한손검 (One-Hand Sword)
     sonic_leap:          { clips: ['spear_thrust', 'sword_attack'],          dur: 0.44, hand: 'right', color: 0x38bdf8, glowDur: 0.58 },
     horizontal_square:   { clips: ['idle_sword', 'idle_a'], dur: 1.18, hand: 'right', color: 0x67e8f9, glowDur: 1.52, proceduralPose: true },
@@ -867,11 +867,11 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     cascade:             { clips: ['idle_a', 'idle_sword'], dur: 1.08, hand: 'right', color: 0xfbbf24, glowDur: 1.32, proceduralPose: true },
     earth_shatter:       { clips: ['idle_a', 'idle_sword'], dur: 1.04, hand: 'right', color: 0xf97316, glowDur: 1.30, proceduralPose: true },
     crimson_execution:   { clips: ['idle_a', 'idle_sword'], dur: 1.26, hand: 'right', color: 0xef4444, glowDur: 1.56, proceduralPose: true },
-    // 6) 둔기/도끼 (Axe/Mace)
-    skull_crusher:       { clips: ['two_handed_overhead_slam', 'attack_ground_pound'], dur: 0.54, hand: 'right', color: 0xf59e0b, glowDur: 0.62 },
-    seismic_slam:        { clips: ['attack_ground_pound', 'two_handed_overhead_slam'], dur: 0.60, hand: 'right', color: 0xf97316, glowDur: 0.68 },
-    berserk_whirl:       { clips: ['two_handed_horizontal_swing', 'dual_wield_combo'], dur: 0.60, hand: 'right', color: 0xef4444, glowDur: 0.66 },
-    titan_breaker:       { clips: ['attack_jump', 'attack_ground_pound'],    dur: 0.66, hand: 'right', color: 0xfacc15, glowDur: 0.74 },
+    // 6) 둔기/도끼 (Axe/Mace — 4스킬 SAO 전용 모션 전면 개편)
+    skull_crusher:       { clips: ['idle_a', 'idle_sword'], dur: 0.90, hand: 'right', color: 0xf59e0b, glowDur: 1.12, proceduralPose: true },
+    seismic_slam:        { clips: ['idle_a', 'idle_sword'], dur: 1.04, hand: 'right', color: 0xf97316, glowDur: 1.30, proceduralPose: true },
+    berserk_whirl:       { clips: ['idle_a', 'idle_sword'], dur: 1.18, hand: 'right', color: 0xef4444, glowDur: 1.44, proceduralPose: true },
+    titan_breaker:       { clips: ['idle_a', 'idle_sword'], dur: 1.32, hand: 'right', color: 0xfacc15, glowDur: 1.66, proceduralPose: true },
     // 7) 지팡이 (Staff — 5스킬 SAO 마법 모션 개편)
     arcane_bolt:         { clips: ['idle_a', 'idle_sword'], dur: 0.70, hand: 'right', color: 0xa855f7, glowDur: 0.88, proceduralPose: true },
     meteor_burst:        { clips: ['idle_a', 'idle_sword'], dur: 1.08, hand: 'right', color: 0xf97316, glowDur: 1.34, proceduralPose: true },
@@ -1466,13 +1466,103 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
           applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
         } else if (activeSkillId === 'shield_bash') {
-          const env = sp < 0.22 ? (sp / 0.22) : (sp > 0.72 ? Math.max(0, (1 - sp) / 0.28) : 1.0);
-          cloned.position.z = 0.28 * env;
-          cloned.position.y = -0.05 * env;
-          applyProceduralBoneDelta(bones.spine_01, 0.20 * env, -0.34 * env, 0);
-          applyProceduralBoneDelta(bones.spine_02, 0.16 * env, -0.32 * env, 0);
-          applyProceduralBoneDelta(bones.upperarm_l, -0.38 * env, 0.62 * env, 0.25 * env);
-          applyProceduralBoneDelta(bones.upperarm_r, 0.25 * env, -0.40 * env, -0.25 * env);
+          // v21.44 검방패 1번 [실드 배시 (Shield Bash)]: 왼손 방패만 빛나며 강하게 몸을 실어 밀어치는 전용 방패 돌진 모션 (0.72s)
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendP = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t),
+            ul: lerp3(pa.ul, pb.ul, t), ll: lerp3(pa.ll, pb.ll, t)
+          });
+          const pZ = { s1:[0,0,0], s2:[0,0,0], hd:[0,0,0], ur:[0,0,0], lr:[0,0,0], ul:[0,0,0], ll:[0,0,0] };
+          // Coiled brace (왼쪽 어깨·방패를 낮게 당겨 힘 모으기)
+          const pCoil = {
+            s1:[0.24, 0.22, 0.04], s2:[0.20, 0.26, 0.04], hd:[-0.18,-0.18,0],
+            ur:[0.30,-0.32,-0.22], lr:[0.14, 0, 0.12],
+            ul:[0.16, 0.22, 0.16], ll:[0.22, 0.10, 0.12]
+          };
+          // Shield Ram Impact (왼쪽 방패를 정면으로 강하게 들이밀며 몸을 실어 가격!)
+          const pRam = {
+            s1:[0.30,-0.56,-0.08], s2:[0.24,-0.60,-0.08], hd:[-0.22, 0.44,0],
+            ur:[0.44,-0.48,-0.38], lr:[0.18,-0.08, 0.14],
+            ul:[-0.78, 0.92, 0.46], ll:[-0.14, 0.20, 0.22]
+          };
+
+          let cur, by = 0, bz = 0, byaw = 0;
+          if (sp < 0.22) {
+            const w = Math.sin((sp / 0.22) * Math.PI * 0.5);
+            cur = blendP(pZ, pCoil, w);
+            bz = -0.28 * w; by = -0.10 * w; byaw = 0.24 * w;
+          } else if (sp < 0.56) {
+            const u = (sp - 0.22) / 0.34;
+            const s = 1 - Math.pow(1 - Math.min(1, u / 0.78), 2.5);
+            cur = blendP(pCoil, pRam, s);
+            bz = -0.28 + 1.15 * s; by = -0.10 * (1 - s * 0.35); byaw = 0.24 - 0.66 * s;
+          } else if (sp < 0.76) {
+            cur = pRam; bz = 0.87; by = -0.065; byaw = -0.42;
+          } else {
+            const r = 1 - Math.pow((sp - 0.76) / 0.24, 1.5);
+            cur = blendP(pZ, pRam, r);
+            bz = 0.87 * r; by = -0.065 * r; byaw = -0.42 * r;
+          }
+          cloned.position.set(0, by, bz);
+          cloned.rotation.y = byaw;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
+          applyProceduralBoneDelta(bones.lowerarm_l, cur.ll[0], cur.ll[1], cur.ll[2]);
+        } else if (activeSkillId === 'aegis_counter') {
+          // v21.44 검방패 5번 [이지스 카운터 (Aegis Counter)]:
+          // ① 0.00..0.38s 황금 이지스 방어 충격파 전개 -> ② 0.38..0.64s 사선 반격 올려베기 -> ③ 0.64..0.92s 백금 관통 반격 찌르기 -> ④ 복귀 (1.12s)
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendP = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
+            ul: lerp3(pa.ul, pb.ul, t)
+          });
+          const pZ     = { s1:[0,0,0], s2:[0,0,0], hd:[0,0,0], ur:[0,0,0], lr:[0,0,0], hr:[0,0,0], ul:[0,0,0] };
+          const pGuard = { s1:[0.18,-0.46,-0.06], s2:[0.16,-0.48,-0.06], hd:[-0.12, 0.36,0], ur:[0.26,-0.42,-0.28], lr:[0.12, 0, 0.14], hr:[0,0,0], ul:[-0.84, 0.88, 0.48] };
+          const pCutUp = { s1:[-0.16, 0.56,-0.08], s2:[-0.18, 0.60,-0.08], hd:[0.06,-0.34,0], ur:[-1.46, 0.72, 0.66], lr:[-0.28,-0.16, 0.32], hr:[-0.72, 0.06,0], ul:[0.30,-0.46, 0.36] };
+          const pLance = { s1:[0.30, 0.32, 0.04], s2:[0.24, 0.38, 0.04], hd:[-0.28,-0.28,0], ur:[-0.98, 0.52, 0.72], lr:[-0.08,-0.14, 0.24], hr:[-0.74, 0.16,0], ul:[0.42,-0.54, 0.44] };
+          const snap = (u) => 1 - Math.pow(1 - Math.min(1, u / 0.78), 2.4);
+
+          let cur, bx = 0, by = 0, bz = 0, byaw = 0;
+          if (sp < 0.34) {
+            // Act 1: Heavy Aegis Shield Guard Stance + Golden Impact Wall
+            const u = sp / 0.34;
+            const w = u < 0.40 ? Math.sin((u / 0.40) * Math.PI * 0.5) : 1.0;
+            cur = blendP(pZ, pGuard, w);
+            bz = -0.22 * w + (u > 0.40 ? 0.36 * Math.sin(((u - 0.40) / 0.60) * Math.PI) : 0);
+            by = -0.10 * w;
+            byaw = -0.34 * w;
+          } else if (sp < 0.58) {
+            // Act 2: Explosive Counter Diagonal Upward Slash!
+            const u = (sp - 0.34) / 0.24;
+            const s = snap(u);
+            cur = blendP(pGuard, pCutUp, s);
+            bz = 1.45 * s; bx = (-0.36 + 0.72 * s); by = Math.sin(u * Math.PI) * 0.22; byaw = -0.34 + 0.82 * s;
+          } else if (sp < 0.84) {
+            // Act 3: Piercing Golden-White Counter Lance Lunge!
+            const u = (sp - 0.58) / 0.26;
+            const s = snap(u);
+            cur = blendP(pCutUp, pLance, s);
+            bz = 1.45 + 1.15 * s; bx = 0.36 * (1 - s); by = -0.08 * s; byaw = 0.48 - 0.32 * s;
+          } else {
+            const r = 1 - Math.pow((sp - 0.84) / 0.16, 1.5);
+            cur = blendP(pZ, pLance, r);
+            bz = 2.60 * r; by = -0.08 * r; byaw = 0.16 * r;
+          }
+          cloned.position.set(bx, by, bz);
+          cloned.rotation.y = byaw;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
         } else if (activeSkillId === 'guardian_sanctuary') {
           // v21.37 수호의 성역 전용 모션: 방패를 가슴에 모아 힘을 응축 -> 양팔을 넓게 펼쳐 성역 돔 전개 & 주변 적 날리기!
           const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -1732,10 +1822,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           applyProceduralBoneDelta(bones.head, -0.34 * env, -0.28 * env, 0);
           applyProceduralBoneDelta(bones.upperarm_r, -0.18 * env, 0.52 * env, -0.36 * env);
           applyProceduralBoneDelta(bones.upperarm_l, 0.32 * env, -0.45 * env, 0.38 * env);
-        } else if (activeSkillId === 'berserk_whirl') {
-          // 360-degree whirlwind spin!
-          cloned.rotation.y = sp * Math.PI * 2;
-          cloned.position.y = Math.sin(sp * Math.PI) * 0.16;
+
         } else if (activeSkillId === 'nova_ascension') {
           // v21.34 SAO Nova Ascension (노바 어센션): 10-Hit One-Handed Sword Ultimate (1.88s total)
           // 0.00..0.08s: Coiled stance
@@ -2413,10 +2500,113 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
           applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
           applyProceduralBoneDelta(bones.lowerarm_l, cur.ll[0], cur.ll[1], cur.ll[2]);
-        } else if (activeSkillId === 'titan_breaker') {
-          const arc = Math.sin(sp * Math.PI);
-          cloned.position.y = arc * 0.45;
-          cloned.position.z = arc * 0.22;
+        } else if (activeSkillId === 'skull_crusher' || activeSkillId === 'seismic_slam' || activeSkillId === 'berserk_whirl' || activeSkillId === 'titan_breaker') {
+          // v21.44 AXE / MACE (둔기/도끼) 4-SKILL HEAVY TITAN SAO CHOREOGRAPHY
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendP = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
+            ul: lerp3(pa.ul, pb.ul, t)
+          });
+          const pZ    = { s1:[0,0,0], s2:[0,0,0], hd:[0,0,0], ur:[0,0,0], lr:[0,0,0], hr:[0,0,0], ul:[0,0,0] };
+          const pHigh = { s1:[-0.26,-0.16,-0.04], s2:[-0.26,-0.18,-0.04], hd:[-0.16,0.12,0], ur:[-1.74,0.90,0.86], lr:[-0.64,-0.18,0.34], hr:[-0.82,0.04,0], ul:[-1.28,0.50,0.44] };
+          const pSlam = { s1:[0.46, 0.20, 0.06],  s2:[0.40, 0.24, 0.06],  hd:[-0.32,-0.14,0], ur:[-0.76,0.14,0.44], lr:[0.14,-0.16,0.58],  hr:[-0.74,0.28,0], ul:[0.30,-0.32,0.32] };
+          const pR    = { s1:[0.14,-0.66,-0.08],  s2:[0.12,-0.70,-0.08],  hd:[-0.08,0.46,0],  ur:[-1.28,0.58,0.78], lr:[-0.30,-0.20,0.48], hr:[-0.76,0.14,0], ul:[0.24,0.38,0.28] };
+          const pL    = { s1:[0.16, 0.72, 0.08],  s2:[0.14, 0.76, 0.08],  hd:[-0.08,-0.48,0], ur:[-1.18,0.46,0.62], lr:[-0.10,-0.18,0.42], hr:[-0.74,0.18,0], ul:[0.32,-0.56,0.38] };
+          const pSpin = { s1:[0.20, 0.34, 0.06],  s2:[0.18, 0.40, 0.06],  hd:[-0.12,-0.26,0], ur:[-1.30,0.48,0.94], lr:[-0.18,-0.22,0.26], hr:[-0.76,0.12,0], ul:[-0.48,0.64,0.46] };
+          const snap = (u) => 1 - Math.pow(1 - Math.min(1, u / 0.78), 2.5);
+
+          let cur = pZ, bx = 0, by = 0, bz = 0, byaw = 0;
+
+          if (activeSkillId === 'skull_crusher') {
+            // 0.90s: Heavy overhead raise -> crushing vertical axe smash -> crater tremor -> recover
+            if (sp < 0.30) {
+              const w = Math.sin((sp / 0.30) * Math.PI * 0.5);
+              cur = blendP(pZ, pHigh, w); bz = -0.34 * w; by = 0.16 * w; byaw = -0.22 * w;
+            } else if (sp < 0.56) {
+              const u = (sp - 0.30) / 0.26;
+              const s = snap(u);
+              cur = blendP(pHigh, pSlam, s);
+              bz = -0.34 + 2.18 * s; by = 0.16 * (1 - s) - 0.12 * s; byaw = -0.22 + 0.42 * s;
+            } else if (sp < 0.78) {
+              const vib = Math.sin((sp - 0.56) * 85) * 0.018;
+              cur = pSlam; bz = 1.84 + vib; by = -0.12; byaw = 0.20;
+            } else {
+              const r = 1 - Math.pow((sp - 0.78) / 0.22, 1.5);
+              cur = blendP(pZ, pSlam, r); bz = 1.84 * r; by = -0.12 * r; byaw = 0.20 * r;
+            }
+          } else if (activeSkillId === 'seismic_slam') {
+            // 1.04s: High aerial leap (+0.68m) -> volcanic earth-slam -> quake tremor hold -> recover
+            if (sp < 0.35) {
+              const u = sp / 0.35;
+              const w = Math.sin(u * Math.PI * 0.5);
+              cur = blendP(pZ, pHigh, w);
+              bz = 1.10 * w; by = 0.68 * Math.sin(u * Math.PI * 0.62); byaw = -0.16 * w;
+            } else if (sp < 0.55) {
+              const u = (sp - 0.35) / 0.20;
+              const s = snap(u);
+              cur = blendP(pHigh, pSlam, s);
+              bz = 1.10 + 0.72 * s; by = 0.64 * (1 - s) - 0.14 * s; byaw = -0.16 + 0.32 * s;
+            } else if (sp < 0.78) {
+              const vib = Math.sin((sp - 0.55) * 95) * 0.022;
+              cur = pSlam; bz = 1.82 + vib; by = -0.14; byaw = 0.16;
+            } else {
+              const r = 1 - Math.pow((sp - 0.78) / 0.22, 1.5);
+              cur = blendP(pZ, pSlam, r); bz = 1.82 * r; by = -0.14 * r; byaw = 0.16 * r;
+            }
+          } else if (activeSkillId === 'berserk_whirl') {
+            // 1.18s: Raging coil -> 720° (2 full spins) fiery axe tornado advancing forward -> heavy horizontal cleave finisher!
+            if (sp < 0.12) {
+              const w = Math.sin((sp / 0.12) * Math.PI * 0.5);
+              cur = blendP(pZ, pR, w); bz = -0.26 * w; by = -0.10 * w; byaw = -0.52 * w;
+            } else if (sp < 0.72) {
+              const u = (sp - 0.12) / 0.60;
+              cur = pSpin;
+              byaw = -0.52 + u * Math.PI * 4.0;
+              bz = -0.26 + 2.15 * Math.sin(u * Math.PI * 0.65);
+              by = 0.20 * Math.sin(u * Math.PI);
+            } else if (sp < 0.88) {
+              const u = (sp - 0.72) / 0.16;
+              const s = snap(u);
+              cur = blendP(pR, pL, s);
+              bz = 1.78 + 0.65 * s; by = -0.08; byaw = -0.52 + 1.18 * s;
+            } else {
+              const r = 1 - Math.pow((sp - 0.88) / 0.12, 1.5);
+              cur = blendP(pZ, pL, r); bz = 2.43 * r; byaw = 0.66 * r;
+            }
+          } else if (activeSkillId === 'titan_breaker') {
+            // 1.32s: Deep thunder crouch -> towering aerial leap (+0.92m) -> meteoric thunderbolt slam -> crackling tremor!
+            if (sp < 0.16) {
+              const w = Math.sin((sp / 0.16) * Math.PI * 0.5);
+              cur = blendP(pZ, pSlam, w * 0.6);
+              bz = -0.45 * w; by = -0.16 * w; byaw = -0.24 * w;
+            } else if (sp < 0.45) {
+              const u = (sp - 0.16) / 0.29;
+              const w = Math.sin(u * Math.PI * 0.5);
+              cur = blendP(pZ, pHigh, w);
+              bz = -0.45 + 1.95 * w; by = 0.92 * Math.sin(u * Math.PI * 0.62); byaw = -0.24 * (1 - w);
+            } else if (sp < 0.62) {
+              const u = (sp - 0.45) / 0.17;
+              const s = snap(u);
+              cur = blendP(pHigh, pSlam, s);
+              bz = 1.50 + 1.05 * s; by = 0.88 * (1 - s) - 0.16 * s; byaw = 0.26 * s;
+            } else if (sp < 0.84) {
+              const vib = Math.sin((sp - 0.62) * 110) * 0.026;
+              cur = pSlam; bz = 2.55 + vib; by = -0.16; byaw = 0.26;
+            } else {
+              const r = 1 - Math.pow((sp - 0.84) / 0.16, 1.5);
+              cur = blendP(pZ, pSlam, r); bz = 2.55 * r; by = -0.16 * r; byaw = 0.26 * r;
+            }
+          }
+          cloned.position.set(bx, by, bz);
+          cloned.rotation.y = byaw;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
         }
 
         if (this.actionTimer <= 0) {
