@@ -3942,6 +3942,58 @@ function performAttack(skillObj = null) {
     state.player.invulnTimer = invuln;
   };
 
+  // Reusable multi-hit AoE / Cone strike helper for v21.42 SAO sequenced skills
+  const dealSkillAreaStrike = ({
+    ratio = 1.0,
+    shake = 0.12,
+    hitRange = 3.8,
+    minDot = 0.10,
+    centerX = null,
+    centerZ = null,
+    circleRadius = 0,
+    critBonus = 0
+  } = {}) => {
+    if (state.mode !== 'combat' || state.player.downed) return;
+    const isCritHit = Math.random() < Math.min(0.96, stats.crit + critBonus);
+    const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
+    const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+    const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
+    state.shakeTimer = Math.max(state.shakeTimer || 0, shake);
+
+    const checkHit = (tx, tz, extraRad) => {
+      if (circleRadius > 0) {
+        const cxUse = centerX !== null ? centerX : state.player.x;
+        const czUse = centerZ !== null ? centerZ : state.player.z;
+        return Math.hypot(tx - cxUse, tz - czUse) <= circleRadius + extraRad;
+      }
+      return isTargetInAimCone(tx, tz, aimX, aimZ, hitRange, minDot, extraRad);
+    };
+
+    if (state.combatType === 'dungeon') {
+      const hitMobs = state.mobs.filter((m) => m && m.hp > 0 && checkHit(m.x, m.z, m.isMidBoss ? 0.84 : 0.56));
+      hitMobs.forEach((m) =>
+        damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
+      );
+    } else if (state.combatType === 'boss' && state.boss) {
+      for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+        const t = state.totems[ti];
+        if (checkHit(t.x, t.z, 0.65)) {
+          t.hp -= strikeDmg;
+          spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
+          if (t.hp <= 0) { scene.remove(t.mesh); state.totems.splice(ti, 1); }
+        }
+      }
+      if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && checkHit(state.boss.x, state.boss.z, 1.38)) {
+        const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
+        let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
+        if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+        if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+        applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
+        channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+      }
+    }
+  };
+
   if (sid === 'shield_bash') {
     // 검방 1번: Shield-first bash ramming burst (glows LEFT SHIELD only + curved shield impact wave!)
     startSkillLunge(1.65, 0.15, 0.28);
@@ -5338,88 +5390,395 @@ function performAttack(skillObj = null) {
     );
     return;
   } else if (sid === 'shadow_stitch') {
-    // 단검 1번: Smooth violet shadow lunge + dark mist wave + purple dagger streak
-    startSkillLunge(2.65, 0.17, 0.40);
-    combatVfx.spawnSaoSwordTrail({
-      startX: px0 - aimX * 0.4, startZ: pz0 - aimZ * 0.4,
-      endX: px0 + aimX * 3.5, endZ: pz0 + aimZ * 3.5,
-      y: 0.98, glowColor: 0xa855f7, coreColor: 0xf5d0fe, width: 0.50, ringCount: 5, ringRadius: 0.78, duration: 0.40
-    });
-    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x7e22ce, maxRadius: 2.3, duration: 0.30 });
-    state.shakeTimer = 0.12;
+    // 단검 1번 [그림자 습격]: 웅크린 그림자 급습 + 보라 이중 관통 잔상 (2연타)
+    state.player.swingTimer = 0.56;
+    state.player.skillLockTimer = 0.58;
+    startSkillLunge(2.95, 0.18, 0.42);
+    const ex = px0 + aimX * 4.1, ez = pz0 + aimZ * 4.1;
+    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x7e22ce, maxRadius: 2.4, duration: 0.30 });
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.12,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: px0 - aimX * 0.4 + rightX * 0.24, startZ: pz0 - aimZ * 0.4 + rightZ * 0.24, y: 1.02,
+            endX: ex + rightX * 0.16, endZ: ez + rightZ * 0.16,
+            glowColor: 0xa855f7, coreColor: 0xffffff, width: 0.56, ringCount: 5, ringRadius: 0.82, duration: 0.48, drawDuration: 0.11, flashScale: 2.3
+          });
+          dealSkillAreaStrike({ ratio: 0.35, shake: 0.10, hitRange: 4.1, minDot: 0.22 });
+        }
+      },
+      {
+        delay: 0.24,
+        fn: () => {
+          const cx = px0 + aimX * 2.8, cz = pz0 + aimZ * 2.8;
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx - rightX * 1.5, startZ: cz - rightZ * 1.5, startY: 1.55,
+            endX: cx + rightX * 1.5, endZ: cz + rightZ * 1.5, endY: 0.55,
+            glowColor: 0xc084fc, coreColor: 0xffffff, width: 0.62, ringCount: 4, ringRadius: 0.72, duration: 0.48, drawDuration: 0.10, flashScale: 2.6
+          });
+          combatVfx.spawnHitSparks({ x: cx, y: 1.05, z: cz, color: 0xd8b4fe, count: 10 });
+          dealSkillAreaStrike({ ratio: 0.65, shake: 0.16, hitRange: 4.2, minDot: 0.18, critBonus: 0.10 });
+        }
+      }
+    );
+    return;
   } else if (sid === 'venom_fang') {
-    // 단검 2번: Neon emerald toxic twin-fang slashes
-    const tx = px0 + aimX * 1.7, tz = pz0 + aimZ * 1.7;
-    combatVfx.spawnSlashArc({ x: tx, z: tz, rotY, color: 0x22c55e, radius: 2.15, tilt: 0.38, duration: 0.28, doubleCross: true });
-    combatVfx.spawnSaoSwordTrail({
-      startX: tx - rightX * 1.1, startZ: tz - rightZ * 1.1, startY: 1.45,
-      endX: tx + rightX * 1.1, endZ: tz + rightZ * 1.1, endY: 0.65,
-      glowColor: 0x22c55e, coreColor: 0xdcfce7, width: 0.42, ringCount: 3, ringRadius: 0.55, duration: 0.36
+    // 단검 2번 [맹독 송곳니]: 네온 에메랄드 3연격 독아 참격
+    state.player.swingTimer = 0.70;
+    state.player.skillLockTimer = 0.74;
+    const cx = px0 + aimX * 2.05, cz = pz0 + aimZ * 2.05;
+    const vf = [
+      { t: 0.09, hit: 0.15, a: [cx + rightX * 1.55, cz + rightZ * 1.55, 1.55], b: [cx - rightX * 1.55, cz - rightZ * 1.55, 0.75], col: 0x22c55e, w: 0.52, r: 0.28, sh: 0.09 },
+      { t: 0.30, hit: 0.36, a: [cx - rightX * 1.55, cz - rightZ * 1.55, 1.55], b: [cx + rightX * 1.55, cz + rightZ * 1.55, 0.75], col: 0x4ade80, w: 0.56, r: 0.28, sh: 0.10 },
+      { t: 0.50, hit: 0.56, a: [cx - aimX * 0.4, cz - aimZ * 0.4, 0.25], b: [cx + aimX * 0.8, cz + aimZ * 0.8, 2.55], col: 0x10b981, w: 0.72, r: 0.44, sh: 0.17 }
+    ];
+    vf.forEach((f, idx) => {
+      state.pendingSkillEvents.push(
+        {
+          delay: f.t,
+          fn: () => {
+            combatVfx.spawnSaoSwordTrail({
+              startX: f.a[0], startZ: f.a[1], startY: f.a[2],
+              endX: f.b[0], endZ: f.b[1], endY: f.b[2],
+              glowColor: f.col, coreColor: 0xecfdf5, width: f.w, ringCount: idx === 2 ? 5 : 3, ringRadius: idx === 2 ? 0.88 : 0.62,
+              duration: idx === 2 ? 0.68 : 0.50, drawDuration: 0.11, flashScale: idx === 2 ? 2.8 : 2.0
+            });
+          }
+        },
+        {
+          delay: f.hit,
+          fn: () => {
+            combatVfx.spawnHitSparks({ x: cx, y: 1.05, z: cz, color: 0x4ade80, count: idx === 2 ? 12 : 7 });
+            if (idx === 2) combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0x22c55e, maxRadius: 3.1, duration: 0.36 });
+            dealSkillAreaStrike({ ratio: f.r, shake: f.sh, hitRange: 3.35, minDot: 0.15, critBonus: 0.12 });
+          }
+        }
+      );
     });
-    combatVfx.spawnHitSparks({ x: tx, y: 1.0, z: tz, color: 0x4ade80, count: 10 });
-    state.shakeTimer = 0.11;
+    return;
+  } else if (sid === 'rapid_bite') {
+    // 단검 3번 [래피드 바이트] NEW!: 단검 찌르기 6회 초고속 연속 난무!
+    state.player.swingTimer = 0.70;
+    state.player.skillLockTimer = 0.72;
+    const bites = [
+      [-0.36, 1.25, 0xa855f7, 0.36, 0.11, 0.06],
+      [ 0.36, 1.28, 0xf43f5e, 0.36, 0.11, 0.06],
+      [-0.44, 0.92, 0xc084fc, 0.40, 0.11, 0.07],
+      [ 0.44, 0.96, 0xfb7185, 0.40, 0.11, 0.07],
+      [-0.22, 1.44, 0xa855f7, 0.44, 0.11, 0.08],
+      [ 0.00, 1.12, 0xf43f5e, 0.78, 0.45, 0.20]
+    ];
+    bites.forEach(([side, y, col, w, r, sh], idx) => {
+      const isLast = idx === 5;
+      const delay = 0.04 + idx * 0.11;
+      const sx = px0 + aimX * (0.25 + idx * 0.16) + rightX * (side * 0.5);
+      const sz = pz0 + aimZ * (0.25 + idx * 0.16) + rightZ * (side * 0.5);
+      const ex = px0 + aimX * (isLast ? 4.35 : 3.35) + rightX * side;
+      const ez = pz0 + aimZ * (isLast ? 4.35 : 3.35) + rightZ * side;
+      state.pendingSkillEvents.push(
+        {
+          delay,
+          fn: () => {
+            combatVfx.spawnSaoSwordTrail({
+              startX: sx, startZ: sz, startY: y, endX: ex, endZ: ez, endY: y + 0.06,
+              glowColor: col, coreColor: 0xffffff, width: w, ringCount: isLast ? 6 : 3, ringRadius: isLast ? 0.96 : 0.56,
+              duration: isLast ? 0.72 : 0.42, drawDuration: isLast ? 0.09 : 0.06, flashScale: isLast ? 3.1 : 1.9
+            });
+          }
+        },
+        {
+          delay: delay + 0.04,
+          fn: () => {
+            const mx = (sx + ex) * 0.58, mz = (sz + ez) * 0.58;
+            combatVfx.spawnHitSparks({ x: mx, y, z: mz, color: col, count: isLast ? 14 : 6 });
+            if (isLast) combatVfx.spawnSkillWave({ x: mx, z: mz, color: 0xf43f5e, maxRadius: 3.4, duration: 0.38 });
+            dealSkillAreaStrike({ ratio: r, shake: sh, hitRange: 3.85, minDot: 0.22, critBonus: isLast ? 0.18 : 0.08 });
+          }
+        }
+      );
+    });
+    return;
   } else if (sid === 'crimson_dance') {
-    // 단검 3번: Swirling crimson-violet razor tornado
-    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY, color: 0xf43f5e, radius: 2.7, tilt: 0.25, duration: 0.34, doubleCross: true });
-    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY: rotY + Math.PI, color: 0xa855f7, radius: 2.7, tilt: -0.25, duration: 0.34, doubleCross: true });
-    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0xf43f5e, maxRadius: 3.1, duration: 0.36 });
-    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x9333ea, maxRadius: 2.4, duration: 0.28 });
-    state.shakeTimer = 0.15;
-  } else if (sid === 'phantom_assassinate') {
-    // 단검 4번: Lethal glowing crimson-purple X cross-slash!
-    const cx = px0 + aimX * 2.0, cz = pz0 + aimZ * 2.0, s = 1.65;
-    combatVfx.spawnSaoSwordTrail({
-      startX: cx - rightX * s, startZ: cz - rightZ * s, startY: 2.05,
-      endX: cx + rightX * s, endZ: cz + rightZ * s, endY: 0.35,
-      glowColor: 0xe11d48, coreColor: 0xffffff, width: 0.58, ringCount: 4, ringRadius: 0.68, duration: 0.46
-    });
-    combatVfx.spawnSaoSwordTrail({
-      startX: cx + rightX * s, startZ: cz + rightZ * s, startY: 2.05,
-      endX: cx - rightX * s, endZ: cz - rightZ * s, endY: 0.35,
-      glowColor: 0xa855f7, coreColor: 0xffffff, width: 0.58, ringCount: 4, ringRadius: 0.68, duration: 0.46
-    });
-    combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xe11d48, maxRadius: 3.2, duration: 0.36 });
-    state.shakeTimer = 0.19;
-  } else if (sid === 'avalanche_cleave') {
-    // 대검 1번: Steep downward ice-blue vertical slam + shattering cold wave!
-    const tx = px0 + aimX * 2.2, tz = pz0 + aimZ * 2.2;
-    combatVfx.spawnSaoSwordTrail({
-      startX: px0 + aimX * 0.4, startZ: pz0 + aimZ * 0.4, startY: 3.1,
-      endX: tx, endZ: tz, endY: 0.22,
-      glowColor: 0x38bdf8, coreColor: 0xffffff, width: 0.78, ringCount: 5, ringRadius: 0.95, duration: 0.46
-    });
-    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0x38bdf8, maxRadius: 3.3, duration: 0.38 });
-    combatVfx.spawnHitSparks({ x: tx, y: 0.45, z: tz, color: 0xbae6fd, count: 12 });
-    state.shakeTimer = 0.17;
-  } else if (sid === 'cyclone_blade') {
-    // 대검 2번: Wide 360-degree silver-cyan whirlwind tornado
-    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY, color: 0x67e8f9, radius: 3.2, tilt: 0.08, duration: 0.38, doubleCross: true });
-    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY: rotY + Math.PI, color: 0x38bdf8, radius: 3.2, tilt: -0.08, duration: 0.38, doubleCross: true });
-    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x67e8f9, maxRadius: 3.6, duration: 0.40 });
-    state.shakeTimer = 0.15;
-  } else if (sid === 'earth_shatter') {
-    // 대검 3번: 3 molten magma fissures splitting forward across the ground!
-    [-0.42, 0, 0.42].forEach((da) => {
-      const a = rotY + da;
-      combatVfx.spawnSaoSwordTrail({
-        startX: px0 + Math.sin(a) * 0.6, startZ: pz0 + Math.cos(a) * 0.6, y: 0.24,
-        endX: px0 + Math.sin(a) * 4.3, endZ: pz0 + Math.cos(a) * 4.3,
-        glowColor: 0xf97316, coreColor: 0xfef08a, width: 0.56, ringCount: 3, ringRadius: 0.62, duration: 0.48
+    // 단검 4번 [혈영 난무]: 720° 고속 2회전 붉은 그림자 폭풍 (4연타 광역)
+    state.player.swingTimer = 1.00;
+    state.player.skillLockTimer = 1.04;
+    [0.12, 0.34, 0.56, 0.78].forEach((delay, idx) => {
+      const isLast = idx === 3;
+      const cx = px0 + aimX * (0.65 + idx * 0.35), cz = pz0 + aimZ * (0.65 + idx * 0.35);
+      state.pendingSkillEvents.push({
+        delay,
+        fn: () => {
+          combatVfx.spawnSlashArc({ x: cx, z: cz, rotY: rotY + idx * 1.5, color: idx % 2 === 0 ? 0xf43f5e : 0xa855f7, radius: isLast ? 3.6 : 2.95, tilt: idx % 2 === 0 ? 0.22 : -0.22, duration: 0.36, doubleCross: true });
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: idx % 2 === 0 ? 0xf43f5e : 0x9333ea, maxRadius: isLast ? 4.2 : 3.1, duration: 0.38 });
+          combatVfx.spawnHitSparks({ x: cx, y: 1.05, z: cz, color: isLast ? 0xfda4af : 0xd8b4fe, count: isLast ? 14 : 8 });
+          dealSkillAreaStrike({ ratio: isLast ? 0.40 : 0.20, shake: isLast ? 0.20 : 0.10, centerX: cx, centerZ: cz, circleRadius: isLast ? 3.8 : 3.2, critBonus: 0.12 });
+        }
       });
     });
-    combatVfx.spawnSkillWave({ x: px0 + aimX * 2.0, z: pz0 + aimZ * 2.0, color: 0xf97316, maxRadius: 3.8, duration: 0.42 });
-    state.shakeTimer = 0.22;
-  } else if (sid === 'crimson_execution') {
-    // 대검 4번: Colossal blazing crimson flame guillotine slash
-    const tx = px0 + aimX * 2.4, tz = pz0 + aimZ * 2.4;
-    combatVfx.spawnSaoSwordTrail({
-      startX: tx - rightX * 1.4, startZ: tz - rightZ * 1.4, startY: 3.2,
-      endX: tx + rightX * 1.4, endZ: tz + rightZ * 1.4, endY: 0.25,
-      glowColor: 0xef4444, coreColor: 0xfef08a, width: 0.92, ringCount: 6, ringRadius: 1.15, duration: 0.52
+    return;
+  } else if (sid === 'phantom_assassinate') {
+    // 단검 5번 [팬텀 암살]: 뒤로 숨어 순간 급습 -> 1획(\) + 2획(/) 거대 X자 각인 -> 붉은 보라 X 폭발!
+    state.player.swingTimer = 1.10;
+    state.player.skillLockTimer = 1.14;
+    const cx = px0 + aimX * 2.55, cz = pz0 + aimZ * 2.55, s = 2.15;
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.05,
+        fn: () => {
+          combatVfx.spawnSkillWave({ x: px0 - aimX * 0.5, z: pz0 - aimZ * 0.5, color: 0x7e22ce, maxRadius: 2.2, duration: 0.26 });
+        }
+      },
+      {
+        delay: 0.22,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx - rightX * s, startZ: cz - rightZ * s, startY: 2.55,
+            endX: cx + rightX * s, endZ: cz + rightZ * s, endY: 0.28,
+            glowColor: 0xe11d48, coreColor: 0xffffff, width: 0.76, ringCount: 5, ringRadius: 0.85,
+            duration: 1.10, drawDuration: 0.14, flashScale: 2.6
+          });
+          dealSkillAreaStrike({ ratio: 0.25, shake: 0.13, hitRange: 4.35, minDot: 0.12, critBonus: 0.15 });
+        }
+      },
+      {
+        delay: 0.56,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx + rightX * s, startZ: cz + rightZ * s, startY: 2.55,
+            endX: cx - rightX * s, endZ: cz - rightZ * s, endY: 0.28,
+            glowColor: 0xa855f7, coreColor: 0xffffff, width: 0.80, ringCount: 5, ringRadius: 0.88,
+            duration: 0.90, drawDuration: 0.14, flashScale: 2.8
+          });
+          dealSkillAreaStrike({ ratio: 0.25, shake: 0.15, hitRange: 4.35, minDot: 0.12, critBonus: 0.15 });
+        }
+      },
+      {
+        delay: 0.86,
+        fn: () => {
+          const exS = s * 1.55;
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx - rightX * exS, startZ: cz - rightZ * exS, startY: 2.95,
+            endX: cx + rightX * exS, endZ: cz + rightZ * exS, endY: 0.22,
+            glowColor: 0xe11d48, coreColor: 0xffffff, width: 1.05, ringCount: 5, ringRadius: 1.10,
+            duration: 1.25, drawDuration: 0.14, expandFromCenter: true, flashScale: 3.4
+          });
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx + rightX * exS, startZ: cz + rightZ * exS, startY: 2.95,
+            endX: cx - rightX * exS, endZ: cz - rightZ * exS, endY: 0.22,
+            glowColor: 0xa855f7, coreColor: 0xffffff, width: 1.05, ringCount: 5, ringRadius: 1.10,
+            duration: 1.25, drawDuration: 0.14, expandFromCenter: true, flashScale: 3.4
+          });
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xe11d48, maxRadius: 4.8, duration: 0.50 });
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xa855f7, maxRadius: 3.5, duration: 0.36 });
+          combatVfx.spawnHitSparks({ x: cx, y: 1.25, z: cz, color: 0xfda4af, count: 16 });
+          dealSkillAreaStrike({ ratio: 0.50, shake: 0.26, centerX: cx, centerZ: cz, circleRadius: 3.8, critBonus: 0.25 });
+        }
+      }
+    );
+    return;
+  } else if (sid === 'avalanche_cleave') {
+    // 대검 1번 [애벌랜치 클리브]: 높이 치켜든 대검 빙결 수직 강타!
+    state.player.swingTimer = 0.82;
+    state.player.skillLockTimer = 0.86;
+    const tx = px0 + aimX * 2.55, tz = pz0 + aimZ * 2.55;
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.06,
+        fn: () => { combatVfx.spawnHitSparks({ x: px0, y: 2.35, z: pz0, color: 0xbae6fd, count: 8 }); }
+      },
+      {
+        delay: 0.28,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: px0 + aimX * 0.45, startZ: pz0 + aimZ * 0.45, startY: 3.85,
+            endX: tx + aimX * 0.75, endZ: tz + aimZ * 0.75, endY: 0.20,
+            glowColor: 0x38bdf8, coreColor: 0xffffff, width: 1.14, ringCount: 6, ringRadius: 1.22,
+            duration: 0.96, drawDuration: 0.15, flashScale: 3.4
+          });
+          combatVfx.spawnSaoSwordTrail({
+            startX: px0 + aimX * 0.6, startZ: pz0 + aimZ * 0.6, y: 0.22,
+            endX: px0 + aimX * 4.5, endZ: pz0 + aimZ * 4.5,
+            glowColor: 0x7dd3fc, coreColor: 0xffffff, width: 0.42, ringCount: 0, ringRadius: 0.5,
+            duration: 1.15, drawDuration: 0.16, flashScale: 0
+          });
+        }
+      },
+      {
+        delay: 0.36,
+        fn: () => {
+          combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0x38bdf8, maxRadius: 4.5, duration: 0.46 });
+          combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xe0f2fe, maxRadius: 2.9, duration: 0.32 });
+          combatVfx.spawnHitSparks({ x: tx, y: 0.55, z: tz, color: 0xbae6fd, count: 16 });
+          dealSkillAreaStrike({ ratio: 1.0, shake: 0.24, hitRange: 4.15, minDot: 0.12 });
+        }
+      }
+    );
+    return;
+  } else if (sid === 'cyclone_blade') {
+    // 대검 2번 [사이클론 블레이드]: 720° 초대형 대검 2회전 회오리 (4연타 광역)
+    state.player.swingTimer = 1.08;
+    state.player.skillLockTimer = 1.12;
+    [0.16, 0.38, 0.60, 0.82].forEach((delay, idx) => {
+      const isLast = idx === 3;
+      const cx = px0 + aimX * (0.45 + idx * 0.28), cz = pz0 + aimZ * (0.45 + idx * 0.28);
+      state.pendingSkillEvents.push({
+        delay,
+        fn: () => {
+          combatVfx.spawnSlashArc({ x: cx, z: cz, rotY: rotY + idx * 1.57, color: idx % 2 === 0 ? 0x67e8f9 : 0x38bdf8, radius: isLast ? 4.2 : 3.55, tilt: idx % 2 === 0 ? 0.10 : -0.10, duration: 0.40, doubleCross: true });
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0x38bdf8, maxRadius: isLast ? 4.8 : 3.7, duration: 0.42 });
+          combatVfx.spawnHitSparks({ x: cx, y: 1.1, z: cz, color: 0xe0f2fe, count: isLast ? 14 : 7 });
+          dealSkillAreaStrike({ ratio: isLast ? 0.34 : 0.22, shake: isLast ? 0.20 : 0.11, centerX: cx, centerZ: cz, circleRadius: isLast ? 4.3 : 3.6 });
+        }
+      });
     });
-    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xef4444, maxRadius: 4.0, duration: 0.44 });
-    combatVfx.spawnHitSparks({ x: tx, y: 0.9, z: tz, color: 0xfb923c, count: 14 });
-    state.shakeTimer = 0.24;
+    return;
+  } else if (sid === 'cascade') {
+    // 대검 3번 [캐스케이드] NEW!: 1격 청광 올려베기(도약) -> 2격 황금 대지 강타 2연격!
+    state.player.swingTimer = 1.04;
+    state.player.skillLockTimer = 1.08;
+    const cx = px0 + aimX * 2.55, cz = pz0 + aimZ * 2.55;
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.16,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx - aimX * 0.7 - rightX * 1.1, startZ: cz - aimZ * 0.7 - rightZ * 1.1, startY: 0.25,
+            endX: cx + aimX * 0.6 + rightX * 0.7, endZ: cz + aimZ * 0.6 + rightZ * 0.7, endY: 3.45,
+            glowColor: 0x38bdf8, coreColor: 0xffffff, width: 0.88, ringCount: 5, ringRadius: 1.02,
+            duration: 0.78, drawDuration: 0.16, flashScale: 2.8
+          });
+        }
+      },
+      {
+        delay: 0.26,
+        fn: () => {
+          combatVfx.spawnHitSparks({ x: cx, y: 1.65, z: cz, color: 0x7dd3fc, count: 10 });
+          dealSkillAreaStrike({ ratio: 0.38, shake: 0.15, hitRange: 4.1, minDot: 0.12 });
+        }
+      },
+      {
+        delay: 0.54,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx - aimX * 0.4, startZ: cz - aimZ * 0.4, startY: 4.15,
+            endX: cx + aimX * 0.9, endZ: cz + aimZ * 0.9, endY: 0.18,
+            glowColor: 0xfbbf24, coreColor: 0xffffff, width: 1.18, ringCount: 7, ringRadius: 1.30,
+            duration: 1.02, drawDuration: 0.15, flashScale: 3.6
+          });
+          combatVfx.spawnSaoSwordTrail({
+            startX: px0 + aimX * 0.8, startZ: pz0 + aimZ * 0.8, y: 0.24,
+            endX: px0 + aimX * 5.2, endZ: pz0 + aimZ * 5.2,
+            glowColor: 0xf97316, coreColor: 0xfef08a, width: 0.52, ringCount: 3, ringRadius: 0.65,
+            duration: 1.25, drawDuration: 0.18, flashScale: 0
+          });
+        }
+      },
+      {
+        delay: 0.64,
+        fn: () => {
+          combatVfx.spawnSkillWave({ x: cx + aimX * 0.4, z: cz + aimZ * 0.4, color: 0xfbbf24, maxRadius: 4.9, duration: 0.48 });
+          combatVfx.spawnSkillWave({ x: cx + aimX * 0.4, z: cz + aimZ * 0.4, color: 0xf97316, maxRadius: 3.4, duration: 0.36 });
+          combatVfx.spawnHitSparks({ x: cx, y: 0.65, z: cz, color: 0xfef08a, count: 16 });
+          dealSkillAreaStrike({ ratio: 0.62, shake: 0.26, hitRange: 4.5, minDot: 0.10, critBonus: 0.12 });
+        }
+      }
+    );
+    return;
+  } else if (sid === 'earth_shatter') {
+    // 대검 4번 [대지 가르기]: 높이 도약해 대검을 지면에 내리꽂으며 5갈래 용암 균열 폭파! (2연타)
+    state.player.swingTimer = 1.00;
+    state.player.skillLockTimer = 1.04;
+    const tx = px0 + aimX * 2.1, tz = pz0 + aimZ * 2.1;
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.36,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: tx, startZ: tz, startY: 4.2, endX: tx, endZ: tz, endY: 0.16,
+            glowColor: 0xf97316, coreColor: 0xfef08a, width: 1.06, ringCount: 6, ringRadius: 1.20,
+            duration: 0.85, drawDuration: 0.14, flashScale: 3.3
+          });
+          combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xf97316, maxRadius: 4.6, duration: 0.46 });
+          dealSkillAreaStrike({ ratio: 0.40, shake: 0.22, centerX: tx, centerZ: tz, circleRadius: 3.5 });
+        }
+      },
+      {
+        delay: 0.50,
+        fn: () => {
+          [-0.64, -0.32, 0, 0.32, 0.64].forEach((da, idx) => {
+            const a = rotY + da;
+            const len = idx === 2 ? 5.6 : (Math.abs(da) < 0.4 ? 5.1 : 4.6);
+            combatVfx.spawnSaoSwordTrail({
+              startX: tx + Math.sin(a) * 0.35, startZ: tz + Math.cos(a) * 0.35, y: 0.24,
+              endX: tx + Math.sin(a) * len, endZ: tz + Math.cos(a) * len,
+              glowColor: idx % 2 === 0 ? 0xf97316 : 0xef4444, coreColor: 0xfef08a,
+              width: idx === 2 ? 0.84 : 0.62, ringCount: 4, ringRadius: 0.78,
+              duration: 1.25, drawDuration: 0.18, flashScale: 2.5
+            });
+          });
+          combatVfx.spawnSkillWave({ x: tx + aimX * 1.4, z: tz + aimZ * 1.4, color: 0xfacc15, maxRadius: 5.2, duration: 0.52 });
+          combatVfx.spawnHitSparks({ x: tx + aimX * 1.6, y: 0.6, z: tz + aimZ * 1.6, color: 0xfb923c, count: 18 });
+          dealSkillAreaStrike({ ratio: 0.60, shake: 0.26, hitRange: 5.6, minDot: 0.25 });
+        }
+      }
+    );
+    return;
+  } else if (sid === 'crimson_execution') {
+    // 대검 5번 [크림슨 처형]: 1격 초대형 화염 수평 휩쓸기 -> 2격 공중 도약 홍련 단두 참격 & 장거리 잔상!
+    state.player.swingTimer = 1.22;
+    state.player.skillLockTimer = 1.26;
+    const cx = px0 + aimX * 2.65, cz = pz0 + aimZ * 2.65;
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.05,
+        fn: () => { combatVfx.spawnHitSparks({ x: px0 - rightX * 0.6, y: 1.15, z: pz0 - rightZ * 0.6, color: 0xf97316, count: 9 }); }
+      },
+      {
+        delay: 0.22,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx - rightX * 2.75, startZ: cz - rightZ * 2.75, y: 1.28,
+            endX: cx + rightX * 2.75, endZ: cz + rightZ * 2.75,
+            glowColor: 0xef4444, coreColor: 0xfef08a, width: 0.96, ringCount: 6, ringRadius: 1.08,
+            duration: 0.82, drawDuration: 0.16, flashScale: 3.0
+          });
+          combatVfx.spawnSlashArc({ x: cx, z: cz, rotY, color: 0xf97316, radius: 3.8, tilt: 0.06, duration: 0.36 });
+        }
+      },
+      {
+        delay: 0.32,
+        fn: () => { dealSkillAreaStrike({ ratio: 0.32, shake: 0.16, hitRange: 4.4, minDot: 0.08 }); }
+      },
+      {
+        delay: 0.80,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx + aimX * 0.9 - rightX * 2.2, startZ: cz + aimZ * 0.9 - rightZ * 2.2, startY: 4.15,
+            endX: cx - aimX * 0.5 + rightX * 2.2, endZ: cz - aimZ * 0.5 + rightZ * 2.2, endY: 0.20,
+            glowColor: 0xdc2626, coreColor: 0xffffff, width: 1.32, ringCount: 8, ringRadius: 1.42,
+            duration: 1.20, drawDuration: 0.16, flashScale: 3.8
+          });
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx - aimX * 1.4 - rightX * 2.8, startZ: cz - aimZ * 1.4 - rightZ * 2.8, startY: 3.4,
+            endX: cx + aimX * 2.8 + rightX * 2.8, endZ: cz + aimZ * 2.8 + rightZ * 2.8, endY: 0.18,
+            glowColor: 0xf97316, coreColor: 0xfef08a, width: 0.44, ringCount: 0, ringRadius: 0.5,
+            duration: 1.48, drawDuration: 0.20, expandFromCenter: true, flashScale: 0
+          });
+        }
+      },
+      {
+        delay: 0.90,
+        fn: () => {
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xef4444, maxRadius: 5.5, duration: 0.54 });
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xf97316, maxRadius: 4.0, duration: 0.40 });
+          combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xfef08a, maxRadius: 2.6, duration: 0.28 });
+          combatVfx.spawnHitSparks({ x: cx, y: 1.1, z: cz, color: 0xfb923c, count: 18 });
+          dealSkillAreaStrike({ ratio: 0.68, shake: 0.30, centerX: cx, centerZ: cz, circleRadius: 4.4, critBonus: 0.15 });
+        }
+      }
+    );
+    return;
   } else if (sid === 'skull_crusher') {
     // 둔기/도끼 1번: Heavy golden-orange axe overhead smash crater
     const tx = px0 + aimX * 2.0, tz = pz0 + aimZ * 2.0;
@@ -5454,84 +5813,487 @@ function performAttack(skillObj = null) {
     combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xfacc15, maxRadius: 4.3, duration: 0.44 });
     state.shakeTimer = 0.25;
   } else if (sid === 'arcane_bolt') {
-    // 지팡이 1번: Violet arcane magic circle + glowing amethyst energy lance
-    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0xa855f7, maxRadius: 1.85, duration: 0.34 });
-    combatVfx.spawnSaoSwordTrail({
-      startX: px0 + aimX * 0.5, startZ: pz0 + aimZ * 0.5, y: 1.35,
-      endX: px0 + aimX * 5.2, endZ: pz0 + aimZ * 5.2,
-      glowColor: 0xa855f7, coreColor: 0xf5d0fe, width: 0.48, ringCount: 5, ringRadius: 0.72, duration: 0.40
-    });
-  } else if (sid === 'meteor_burst') {
-    // 지팡이 2번: Blazing orange-purple meteor crashing diagonally from the sky!
-    const tx = px0 + aimX * 4.2, tz = pz0 + aimZ * 4.2;
-    combatVfx.spawnSaoSwordTrail({
-      startX: tx - aimX * 2.4 - rightX * 1.4, startZ: tz - aimZ * 2.4 - rightZ * 1.4, startY: 5.6,
-      endX: tx, endZ: tz, endY: 0.25,
-      glowColor: 0xf97316, coreColor: 0xfef08a, width: 0.96, ringCount: 6, ringRadius: 1.25, duration: 0.54
-    });
-    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xa855f7, maxRadius: 4.2, duration: 0.46 });
-    combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xf97316, maxRadius: 3.1, duration: 0.36 });
-    state.shakeTimer = 0.22;
-  } else if (sid === 'holy_sanctuary') {
-    // 지팡이 3번: Emerald-gold healing sanctuary dome + rising pillar of light!
-    combatVfx.spawnSacredDome({ x: px0, z: pz0, radius: 3.3, color: 0x4ade80, ringColor: 0xfde047, opacity: 0.42, duration: 0.85 });
-    combatVfx.spawnSaoSwordTrail({
-      startX: px0, startZ: pz0, startY: 0.1,
-      endX: px0, endZ: pz0, endY: 4.2,
-      glowColor: 0x4ade80, coreColor: 0xfef9c3, width: 0.85, ringCount: 5, ringRadius: 1.35, duration: 0.62
-    });
-  } else if (sid === 'aegis_barrier') {
-    // 지팡이 4번: Crystalline cyan-violet magic barrier dome
-    combatVfx.spawnSacredDome({ x: px0, z: pz0, radius: 3.2, color: 0x38bdf8, ringColor: 0xa855f7, opacity: 0.48, duration: 0.85 });
-  } else if (sid === 'double_circular') {
-    // 이도류 1번: Twin black-cyan & sky-blue double circular ring slashes
-    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY, color: 0x38bdf8, radius: 2.75, tilt: 0.22, duration: 0.34, doubleCross: true });
-    combatVfx.spawnSlashArc({ x: px0, z: pz0, rotY: rotY + Math.PI * 0.75, color: 0xa855f7, radius: 2.75, tilt: -0.22, duration: 0.34, doubleCross: true });
-    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x67e8f9, maxRadius: 3.2, duration: 0.36 });
-    state.shakeTimer = 0.14;
-  } else if (sid === 'starburst_stream') {
-    // 이도류 2번: Iconic multi-angle criss-crossing Starburst Stream starlight flurry!
-    const cx = px0 + aimX * 2.1, cz = pz0 + aimZ * 2.1, s = 2.0;
+    // 지팡이 1번 [아케인 볼트]: 마법진 전개 -> 3연속 자수정 마력 창 연사!
+    state.player.swingTimer = 0.66;
+    state.player.skillLockTimer = 0.70;
+    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0xa855f7, maxRadius: 2.3, duration: 0.42 });
     [
-      [cx - rightX * s, cz - rightZ * s, 1.85, cx + rightX * s, cz + rightZ * s, 0.55, 0x38bdf8],
-      [cx + rightX * s, cz + rightZ * s, 1.85, cx - rightX * s, cz - rightZ * s, 0.55, 0x60a5fa],
-      [cx - aimX * s, cz - aimZ * s, 1.25, cx + aimX * s, cz + aimZ * s, 1.25, 0xe0f2fe],
-      [cx - rightX * s * 0.8, cz - rightZ * s * 0.8, 0.55, cx + rightX * s * 0.8, cz + rightZ * s * 0.8, 1.95, 0x818cf8]
-    ].forEach(([ax, az, ay, bx, bz, by, col]) => {
-      combatVfx.spawnSaoSwordTrail({ startX: ax, startZ: az, startY: ay, endX: bx, endZ: bz, endY: by, glowColor: col, coreColor: 0xffffff, width: 0.48, ringCount: 3, ringRadius: 0.65, duration: 0.50 });
+      { t: 0.14, side: -0.35, col: 0xa855f7, r: 0.30, sh: 0.08, w: 0.48 },
+      { t: 0.28, side:  0.35, col: 0xc084fc, r: 0.30, sh: 0.09, w: 0.50 },
+      { t: 0.42, side:  0.00, col: 0xe879f9, r: 0.40, sh: 0.14, w: 0.68 }
+    ].forEach((b, idx) => {
+      state.pendingSkillEvents.push({
+        delay: b.t,
+        fn: () => {
+          const sx = px0 + aimX * 0.55 + rightX * b.side, sz = pz0 + aimZ * 0.55 + rightZ * b.side;
+          const ex = px0 + aimX * 6.25 + rightX * (b.side * 0.35), ez = pz0 + aimZ * 6.25 + rightZ * (b.side * 0.35);
+          combatVfx.spawnSaoSwordTrail({
+            startX: sx, startZ: sz, y: 1.38, endX: ex, endZ: ez,
+            glowColor: b.col, coreColor: 0xffffff, width: b.w, ringCount: idx === 2 ? 6 : 4, ringRadius: idx === 2 ? 0.88 : 0.65,
+            duration: 0.52, drawDuration: 0.10, flashScale: idx === 2 ? 2.8 : 2.0
+          });
+          combatVfx.spawnHitSparks({ x: px0 + aimX * 3.6, y: 1.25, z: pz0 + aimZ * 3.6, color: b.col, count: 7 });
+          dealSkillAreaStrike({ ratio: b.r, shake: b.sh, hitRange: 6.25, minDot: 0.55 });
+        }
+      });
     });
-    combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0x60a5fa, maxRadius: 3.5, duration: 0.42 });
-    state.shakeTimer = 0.20;
+    return;
+  } else if (sid === 'meteor_burst') {
+    // 지팡이 2번 [메테오 버스트]: 부유 영창 -> 표적 마법진 전개 -> 하늘에서 대운석 사선 낙하 & 대폭발! (2연타)
+    state.player.swingTimer = 1.04;
+    state.player.skillLockTimer = 1.08;
+    const tx = px0 + aimX * 4.45, tz = pz0 + aimZ * 4.45;
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.06,
+        fn: () => {
+          combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xa855f7, maxRadius: 4.1, duration: 0.55 });
+          combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0xf97316, maxRadius: 2.2, duration: 0.40 });
+        }
+      },
+      {
+        delay: 0.44,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: tx - aimX * 2.8 - rightX * 1.8, startZ: tz - aimZ * 2.8 - rightZ * 1.8, startY: 6.8,
+            endX: tx, endZ: tz, endY: 0.25,
+            glowColor: 0xf97316, coreColor: 0xfef08a, width: 1.32, ringCount: 8, ringRadius: 1.48,
+            duration: 0.96, drawDuration: 0.18, flashScale: 4.0
+          });
+          dealSkillAreaStrike({ ratio: 0.35, shake: 0.18, centerX: tx, centerZ: tz, circleRadius: 3.6 });
+        }
+      },
+      {
+        delay: 0.62,
+        fn: () => {
+          combatVfx.spawnSacredDome({ x: tx, z: tz, radius: 4.2, color: 0xf97316, ringColor: 0xa855f7, opacity: 0.48, duration: 0.82 });
+          combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xf97316, maxRadius: 5.4, duration: 0.54 });
+          combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xa855f7, maxRadius: 4.1, duration: 0.42 });
+          combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xfef08a, maxRadius: 2.8, duration: 0.30 });
+          for (let k = 0; k < 2; k++) {
+            const a = rotY + k * Math.PI * 0.5;
+            const dx = Math.sin(a) * 3.8, dz = Math.cos(a) * 3.8;
+            combatVfx.spawnSaoSwordTrail({
+              startX: tx - dx, startZ: tz - dz, y: 0.42, endX: tx + dx, endZ: tz + dz,
+              glowColor: k === 0 ? 0xf97316 : 0xa855f7, coreColor: 0xfef08a, width: 0.66, ringCount: 3, ringRadius: 0.80,
+              duration: 0.92, drawDuration: 0.14, expandFromCenter: true, flashScale: 2.4
+            });
+          }
+          combatVfx.spawnHitSparks({ x: tx, y: 1.15, z: tz, color: 0xfb923c, count: 18 });
+          dealSkillAreaStrike({ ratio: 0.65, shake: 0.28, centerX: tx, centerZ: tz, circleRadius: 4.3, critBonus: 0.10 });
+        }
+      }
+    );
+    return;
+  } else if (sid === 'holy_sanctuary') {
+    // 지팡이 3번 [성스러운 치유]: 부유 성광 축복 돔 + 상승 빛기둥 + 파티원 회복 빛파동 + 적 성광 타격!
+    state.player.swingTimer = 0.92;
+    state.player.skillLockTimer = 0.96;
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.26,
+        fn: () => {
+          combatVfx.spawnSacredDome({ x: px0, z: pz0, radius: 4.2, color: 0x4ade80, ringColor: 0xfde047, opacity: 0.46, duration: 1.05 });
+          combatVfx.spawnSaoSwordTrail({
+            startX: px0, startZ: pz0, startY: 0.12, endX: px0, endZ: pz0, endY: 5.4,
+            glowColor: 0x4ade80, coreColor: 0xfef9c3, width: 1.08, ringCount: 6, ringRadius: 1.55,
+            duration: 0.95, drawDuration: 0.18, flashScale: 3.2
+          });
+          combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x4ade80, maxRadius: 5.2, duration: 0.52 });
+          combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0xfde047, maxRadius: 3.6, duration: 0.38 });
+          state.allies.forEach((a) => {
+            if (!a.downed) combatVfx.spawnHitSparks({ x: a.x, y: 1.2, z: a.z, color: 0x4ade80, count: 8 });
+          });
+          dealSkillAreaStrike({ ratio: 1.0, shake: 0.14, hitRange: 5.8, minDot: 0.25 });
+        }
+      }
+    );
+    return;
+  } else if (sid === 'aegis_barrier') {
+    // 지팡이 4번 [아케인 보호막]: 크리스탈 결계 돔(8초 보호막) + 전방 고출력 마력파!
+    state.player.swingTimer = 0.88;
+    state.player.skillLockTimer = 0.92;
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.24,
+        fn: () => {
+          combatVfx.spawnSacredDome({ x: px0, z: pz0, radius: 3.8, color: 0x38bdf8, ringColor: 0xa855f7, opacity: 0.50, duration: 1.02 });
+          combatVfx.spawnSaoSwordTrail({
+            startX: px0 + aimX * 0.5, startZ: pz0 + aimZ * 0.5, y: 1.25,
+            endX: px0 + aimX * 5.8, endZ: pz0 + aimZ * 5.8,
+            glowColor: 0x38bdf8, coreColor: 0xffffff, width: 0.86, ringCount: 6, ringRadius: 1.10,
+            duration: 0.68, drawDuration: 0.14, flashScale: 3.0
+          });
+          combatVfx.spawnSkillWave({ x: px0 + aimX * 2.2, z: pz0 + aimZ * 2.2, color: 0x38bdf8, maxRadius: 4.5, duration: 0.46 });
+          dealSkillAreaStrike({ ratio: 1.0, shake: 0.16, hitRange: 5.8, minDot: 0.30 });
+        }
+      }
+    );
+    return;
+  } else if (sid === 'starlight_rain') {
+    // 지팡이 5번 [스타라이트 레인] NEW!: 천공 부유 영창 -> 6발 성광 유성우 + 7타 중앙 초대형 빛기둥 성광 폭발!
+    state.player.swingTimer = 1.42;
+    state.player.skillLockTimer = 1.46;
+    const tx = px0 + aimX * 4.55, tz = pz0 + aimZ * 4.55;
+    state.pendingSkillEvents.push({
+      delay: 0.08,
+      fn: () => {
+        combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0x38bdf8, maxRadius: 4.6, duration: 0.72 });
+        combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xa855f7, maxRadius: 3.2, duration: 0.56 });
+      }
+    });
+    const drops = [
+      { t: 0.28, dx: -1.6, dz: -1.1, col: 0x38bdf8 },
+      { t: 0.40, dx:  1.7, dz: -0.9, col: 0xa855f7 },
+      { t: 0.52, dx: -1.3, dz:  1.4, col: 0xfde047 },
+      { t: 0.64, dx:  1.5, dz:  1.3, col: 0x38bdf8 },
+      { t: 0.76, dx: -0.2, dz: -1.7, col: 0xc084fc },
+      { t: 0.88, dx:  0.3, dz:  1.7, col: 0x67e8f9 }
+    ];
+    drops.forEach((dr) => {
+      const ix = tx + rightX * dr.dx + aimX * dr.dz;
+      const iz = tz + rightZ * dr.dx + aimZ * dr.dz;
+      state.pendingSkillEvents.push(
+        {
+          delay: dr.t,
+          fn: () => {
+            combatVfx.spawnSaoSwordTrail({
+              startX: ix - rightX * 1.1, startZ: iz - rightZ * 1.1, startY: 6.8,
+              endX: ix, endZ: iz, endY: 0.18,
+              glowColor: dr.col, coreColor: 0xffffff, width: 0.74, ringCount: 5, ringRadius: 0.92,
+              duration: 0.72, drawDuration: 0.12, flashScale: 2.8
+            });
+          }
+        },
+        {
+          delay: dr.t + 0.09,
+          fn: () => {
+            combatVfx.spawnSkillWave({ x: ix, z: iz, color: dr.col, maxRadius: 2.6, duration: 0.32 });
+            combatVfx.spawnHitSparks({ x: ix, y: 0.55, z: iz, color: dr.col, count: 8 });
+            dealSkillAreaStrike({ ratio: 0.10, shake: 0.10, centerX: tx, centerZ: tz, circleRadius: 4.5 });
+          }
+        }
+      );
+    });
+    state.pendingSkillEvents.push(
+      {
+        delay: 1.08,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: tx, startZ: tz, startY: 7.4, endX: tx, endZ: tz, endY: 0.15,
+            glowColor: 0x38bdf8, coreColor: 0xffffff, width: 1.42, ringCount: 9, ringRadius: 1.65,
+            duration: 1.25, drawDuration: 0.14, flashScale: 4.2
+          });
+        }
+      },
+      {
+        delay: 1.18,
+        fn: () => {
+          for (let k = 0; k < 3; k++) {
+            const a = rotY + (k * Math.PI) / 3;
+            const dx = Math.sin(a) * 4.4, dz = Math.cos(a) * 4.4;
+            combatVfx.spawnSaoSwordTrail({
+              startX: tx - dx, startZ: tz - dz, y: 0.55, endX: tx + dx, endZ: tz + dz,
+              glowColor: k % 2 === 0 ? 0x38bdf8 : 0xa855f7, coreColor: 0xffffff, width: 0.82, ringCount: 4, ringRadius: 0.90,
+              duration: 1.18, drawDuration: 0.15, expandFromCenter: true, flashScale: 2.8
+            });
+          }
+          combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0x38bdf8, maxRadius: 5.8, duration: 0.56 });
+          combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xa855f7, maxRadius: 4.4, duration: 0.44 });
+          combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xfef08a, maxRadius: 3.0, duration: 0.30 });
+          combatVfx.spawnHitSparks({ x: tx, y: 1.35, z: tz, color: 0xe0f2fe, count: 18 });
+          dealSkillAreaStrike({ ratio: 0.40, shake: 0.28, centerX: tx, centerZ: tz, circleRadius: 4.8, critBonus: 0.15 });
+        }
+      }
+    );
+    return;
+  } else if (sid === 'double_circular') {
+    // 이도류 1번 [더블 서큘러]: 고속 전진 + 쌍검 2연속 360° 원형 회전 베기!
+    state.player.swingTimer = 0.76;
+    state.player.skillLockTimer = 0.80;
+    const cx1 = px0 + aimX * 1.45, cz1 = pz0 + aimZ * 1.45;
+    const cx2 = px0 + aimX * 2.25, cz2 = pz0 + aimZ * 2.25;
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.14,
+        fn: () => {
+          combatVfx.spawnSlashArc({ x: cx1, z: cz1, rotY, color: 0x38bdf8, radius: 3.1, tilt: 0.18, duration: 0.36, doubleCross: true });
+          combatVfx.spawnSkillWave({ x: cx1, z: cz1, color: 0x67e8f9, maxRadius: 3.4, duration: 0.36 });
+          dealSkillAreaStrike({ ratio: 0.45, shake: 0.12, centerX: cx1, centerZ: cz1, circleRadius: 3.4 });
+        }
+      },
+      {
+        delay: 0.42,
+        fn: () => {
+          combatVfx.spawnSlashArc({ x: cx2, z: cz2, rotY: rotY + Math.PI, color: 0x60a5fa, radius: 3.5, tilt: -0.18, duration: 0.40, doubleCross: true });
+          combatVfx.spawnSlashArc({ x: cx2, z: cz2, rotY, color: 0xa855f7, radius: 3.3, tilt: 0.24, duration: 0.38, doubleCross: true });
+          combatVfx.spawnSkillWave({ x: cx2, z: cz2, color: 0x38bdf8, maxRadius: 4.1, duration: 0.42 });
+          combatVfx.spawnHitSparks({ x: cx2, y: 1.15, z: cz2, color: 0xe0f2fe, count: 14 });
+          dealSkillAreaStrike({ ratio: 0.55, shake: 0.18, centerX: cx2, centerZ: cz2, circleRadius: 3.8, critBonus: 0.10 });
+        }
+      }
+    );
+    return;
+  } else if (sid === 'end_revolver') {
+    // 이도류 2번 [엔드 리볼버] NEW!: 쌍검 교차 2연격 -> 공중 360° 회전 내려찍기 피니시!
+    state.player.swingTimer = 0.92;
+    state.player.skillLockTimer = 0.96;
+    const cx = px0 + aimX * 2.35, cz = pz0 + aimZ * 2.35;
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.10,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx - rightX * 1.8, startZ: cz - rightZ * 1.8, startY: 0.40,
+            endX: cx + rightX * 1.8, endZ: cz + rightZ * 1.8, endY: 2.35,
+            glowColor: 0x60a5fa, coreColor: 0xffffff, width: 0.66, ringCount: 4, ringRadius: 0.80,
+            duration: 0.66, drawDuration: 0.12, flashScale: 2.3
+          });
+          dealSkillAreaStrike({ ratio: 0.26, shake: 0.11, hitRange: 3.9, minDot: 0.12 });
+        }
+      },
+      {
+        delay: 0.34,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx + rightX * 1.8, startZ: cz + rightZ * 1.8, startY: 0.40,
+            endX: cx - rightX * 1.8, endZ: cz - rightZ * 1.8, endY: 2.35,
+            glowColor: 0xa855f7, coreColor: 0xffffff, width: 0.68, ringCount: 4, ringRadius: 0.82,
+            duration: 0.66, drawDuration: 0.12, flashScale: 2.4
+          });
+          dealSkillAreaStrike({ ratio: 0.26, shake: 0.12, hitRange: 4.0, minDot: 0.12 });
+        }
+      },
+      {
+        delay: 0.62,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx - rightX * 0.42, startZ: cz - rightZ * 0.42, startY: 3.95,
+            endX: cx - rightX * 0.42 + aimX * 0.85, endZ: cz - rightZ * 0.42 + aimZ * 0.85, endY: 0.18,
+            glowColor: 0x38bdf8, coreColor: 0xffffff, width: 0.92, ringCount: 6, ringRadius: 1.05,
+            duration: 0.92, drawDuration: 0.14, flashScale: 3.2
+          });
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx + rightX * 0.42, startZ: cz + rightZ * 0.42, startY: 3.95,
+            endX: cx + rightX * 0.42 + aimX * 0.85, endZ: cz + rightZ * 0.42 + aimZ * 0.85, endY: 0.18,
+            glowColor: 0xa855f7, coreColor: 0xffffff, width: 0.92, ringCount: 6, ringRadius: 1.05,
+            duration: 0.92, drawDuration: 0.14, flashScale: 3.2
+          });
+        }
+      },
+      {
+        delay: 0.72,
+        fn: () => {
+          combatVfx.spawnSkillWave({ x: cx + aimX * 0.4, z: cz + aimZ * 0.4, color: 0x38bdf8, maxRadius: 4.6, duration: 0.46 });
+          combatVfx.spawnSkillWave({ x: cx + aimX * 0.4, z: cz + aimZ * 0.4, color: 0xa855f7, maxRadius: 3.2, duration: 0.34 });
+          combatVfx.spawnHitSparks({ x: cx, y: 0.9, z: cz, color: 0xe0f2fe, count: 16 });
+          dealSkillAreaStrike({ ratio: 0.48, shake: 0.24, centerX: cx, centerZ: cz, circleRadius: 4.0, critBonus: 0.15 });
+        }
+      }
+    );
+    return;
   } else if (sid === 'phantom_rush') {
-    // 이도류 3번: High-speed twin lightning blitz lunge with parallel violet + cyan blade trails!
-    startSkillLunge(3.4, 0.19, 0.38);
-    const ex = px0 + aimX * 4.5, ez = pz0 + aimZ * 4.5;
-    combatVfx.spawnSaoSwordTrail({
-      startX: px0 - aimX * 0.4 + rightX * 0.38, startZ: pz0 - aimZ * 0.4 + rightZ * 0.38, y: 1.12,
-      endX: ex + rightX * 0.28, endZ: ez + rightZ * 0.28,
-      glowColor: 0xa855f7, coreColor: 0xffffff, width: 0.52, ringCount: 5, ringRadius: 0.80, duration: 0.44
+    // 이도류 3번 [팬텀 러시]: 3단 지그재그 번개 돌진 (보라 + 청광 병렬 쌍검 궤적 3연타!)
+    state.player.swingTimer = 0.94;
+    state.player.skillLockTimer = 0.98;
+    const zigs = [
+      { t: 0.10, a: [px0, pz0], b: [px0 + aimX * 2.1 - rightX * 1.1, pz0 + aimZ * 2.1 - rightZ * 1.1], r: 0.24, sh: 0.10, last: false },
+      { t: 0.36, a: [px0 + aimX * 1.9 - rightX * 1.0, pz0 + aimZ * 1.9 - rightZ * 1.0], b: [px0 + aimX * 3.1 + rightX * 1.1, pz0 + aimZ * 3.1 + rightZ * 1.1], r: 0.26, sh: 0.12, last: false },
+      { t: 0.62, a: [px0 + aimX * 2.2 + rightX * 0.9, pz0 + aimZ * 2.2 + rightZ * 0.9], b: [px0 + aimX * 5.6, pz0 + aimZ * 5.6], r: 0.50, sh: 0.22, last: true }
+    ];
+    zigs.forEach((zg) => {
+      state.pendingSkillEvents.push({
+        delay: zg.t,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: zg.a[0] + rightX * 0.34, startZ: zg.a[1] + rightZ * 0.34, y: 1.18,
+            endX: zg.b[0] + rightX * 0.26, endZ: zg.b[1] + rightZ * 0.26,
+            glowColor: 0xa855f7, coreColor: 0xffffff, width: zg.last ? 0.82 : 0.54, ringCount: zg.last ? 6 : 4, ringRadius: zg.last ? 1.02 : 0.74,
+            duration: zg.last ? 0.96 : 0.68, drawDuration: 0.12, flashScale: zg.last ? 3.2 : 2.1
+          });
+          combatVfx.spawnSaoSwordTrail({
+            startX: zg.a[0] - rightX * 0.34, startZ: zg.a[1] - rightZ * 0.34, y: 0.92,
+            endX: zg.b[0] - rightX * 0.26, endZ: zg.b[1] - rightZ * 0.26,
+            glowColor: 0x38bdf8, coreColor: 0xffffff, width: zg.last ? 0.82 : 0.54, ringCount: zg.last ? 6 : 4, ringRadius: zg.last ? 1.02 : 0.74,
+            duration: zg.last ? 0.96 : 0.68, drawDuration: 0.12, flashScale: zg.last ? 3.2 : 2.1
+          });
+          if (zg.last) {
+            combatVfx.spawnSkillWave({ x: px0 + aimX * 3.5, z: pz0 + aimZ * 3.5, color: 0xa855f7, maxRadius: 4.4, duration: 0.44 });
+            combatVfx.spawnSkillWave({ x: px0 + aimX * 3.5, z: pz0 + aimZ * 3.5, color: 0x38bdf8, maxRadius: 3.1, duration: 0.32 });
+          }
+          dealSkillAreaStrike({ ratio: zg.r, shake: zg.sh, hitRange: 4.9, minDot: 0.12, critBonus: zg.last ? 0.15 : 0.05 });
+        }
+      });
     });
-    combatVfx.spawnSaoSwordTrail({
-      startX: px0 - aimX * 0.4 - rightX * 0.38, startZ: pz0 - aimZ * 0.4 - rightZ * 0.38, y: 0.96,
-      endX: ex - rightX * 0.28, endZ: ez - rightZ * 0.28,
-      glowColor: 0x38bdf8, coreColor: 0xffffff, width: 0.52, ringCount: 5, ringRadius: 0.80, duration: 0.44
-    });
-    state.shakeTimer = 0.16;
+    return;
+  } else if (sid === 'starburst_stream') {
+    // 이도류 4번 [스타버스트 스트림 (Starburst Stream)] v21.42: 전설의 SAO 16연격!
+    state.player.swingTimer = 2.12;
+    state.player.skillLockTimer = 2.16;
+    const ptD = (fwd, side, y) => ({ x: px0 + aimX * fwd + rightX * side, z: pz0 + aimZ * fwd + rightZ * side, y });
+    const fCx = px0 + aimX * 2.85, fCz = pz0 + aimZ * 2.85;
+
+    const cols15 = [0x38bdf8, 0x60a5fa, 0xe0f2fe, 0x818cf8];
+    for (let k = 0; k < 15; k++) {
+      const delay = 0.09 + k * 0.103;
+      const fwd = 1.65 + Math.min(1.35, k * 0.10);
+      const isAerial = k >= 12;
+      const col = cols15[k % 4];
+      const pat = k % 4;
+      let a, b;
+      if (pat === 0) { a = ptD(fwd - 0.3, -1.9, isAerial ? 0.8 : 0.35); b = ptD(fwd + 0.5, 1.85, isAerial ? 3.2 : 2.35); }
+      else if (pat === 1) { a = ptD(fwd - 0.3, 1.9, isAerial ? 0.8 : 0.35); b = ptD(fwd + 0.5, -1.85, isAerial ? 3.2 : 2.35); }
+      else if (pat === 2) { a = ptD(fwd, -2.15, isAerial ? 2.1 : 1.28); b = ptD(fwd + 0.2, 2.15, isAerial ? 2.2 : 1.32); }
+      else { a = ptD(fwd - 0.2, -1.85, isAerial ? 3.3 : 2.45); b = ptD(fwd + 0.5, 1.85, isAerial ? 0.7 : 0.35); }
+
+      state.pendingSkillEvents.push(
+        {
+          delay,
+          fn: () => {
+            combatVfx.spawnSaoSwordTrail({
+              startX: a.x, startZ: a.z, startY: a.y, endX: b.x, endZ: b.z, endY: b.y,
+              glowColor: col, coreColor: 0xffffff, width: isAerial ? 0.78 : 0.58,
+              ringCount: isAerial ? 4 : 2, ringRadius: isAerial ? 0.90 : 0.64,
+              duration: 0.48, drawDuration: 0.075, flashScale: isAerial ? 2.6 : 1.9
+            });
+          }
+        },
+        {
+          delay: delay + 0.04,
+          fn: () => {
+            combatVfx.spawnHitSparks({ x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5, z: (a.z + b.z) * 0.5, color: col, count: 5 });
+            dealSkillAreaStrike({ ratio: 0.048, shake: isAerial ? 0.11 : 0.06, hitRange: 4.5, minDot: 0.05 });
+          }
+        }
+      );
+    }
+
+    state.pendingSkillEvents.push(
+      {
+        delay: 1.68,
+        fn: () => {
+          combatVfx.spawnSlashArc({ x: fCx, z: fCz, rotY, color: 0x38bdf8, radius: 4.2, tilt: 0.14, duration: 0.46, doubleCross: true });
+          combatVfx.spawnSlashArc({ x: fCx, z: fCz, rotY: rotY + Math.PI, color: 0xe0f2fe, radius: 4.2, tilt: -0.14, duration: 0.46, doubleCross: true });
+          const exS = 3.6;
+          combatVfx.spawnSaoSwordTrail({
+            startX: fCx - rightX * exS, startZ: fCz - rightZ * exS, startY: 3.15,
+            endX: fCx + rightX * exS, endZ: fCz + rightZ * exS, endY: 0.20,
+            glowColor: 0x38bdf8, coreColor: 0xffffff, width: 1.18, ringCount: 6, ringRadius: 1.25,
+            duration: 1.28, drawDuration: 0.14, expandFromCenter: true, flashScale: 3.6
+          });
+          combatVfx.spawnSaoSwordTrail({
+            startX: fCx + rightX * exS, startZ: fCz + rightZ * exS, startY: 3.15,
+            endX: fCx - rightX * exS, endZ: fCz - rightZ * exS, endY: 0.20,
+            glowColor: 0x60a5fa, coreColor: 0xffffff, width: 1.18, ringCount: 6, ringRadius: 1.25,
+            duration: 1.28, drawDuration: 0.14, expandFromCenter: true, flashScale: 3.6
+          });
+        }
+      },
+      {
+        delay: 1.78,
+        fn: () => {
+          for (let k = 0; k < 3; k++) {
+            const ang = rotY + (k * Math.PI) / 3;
+            const dx = Math.sin(ang) * 4.4, dz = Math.cos(ang) * 4.4;
+            combatVfx.spawnSaoSwordTrail({
+              startX: fCx - dx, startZ: fCz - dz, y: 1.25, endX: fCx + dx, endZ: fCz + dz,
+              glowColor: k % 2 === 0 ? 0x38bdf8 : 0x818cf8, coreColor: 0xffffff, width: 0.78, ringCount: 3, ringRadius: 0.85,
+              duration: 1.20, drawDuration: 0.14, expandFromCenter: true, flashScale: 2.8
+            });
+          }
+          combatVfx.spawnSkillWave({ x: fCx, z: fCz, color: 0x38bdf8, maxRadius: 6.2, duration: 0.58 });
+          combatVfx.spawnSkillWave({ x: fCx, z: fCz, color: 0x60a5fa, maxRadius: 4.8, duration: 0.44 });
+          combatVfx.spawnSkillWave({ x: fCx, z: fCz, color: 0xffffff, maxRadius: 3.3, duration: 0.30 });
+          combatVfx.spawnHitSparks({ x: fCx, y: 1.45, z: fCz, color: 0xe0f2fe, count: 20 });
+          dealSkillAreaStrike({ ratio: 0.28, shake: 0.30, centerX: fCx, centerZ: fCz, circleRadius: 4.8, critBonus: 0.20 });
+        }
+      }
+    );
+    return;
   } else if (sid === 'the_eclipse') {
-    // 이도류 4번: Dark violet Eclipse Corona + giant blazing golden X-slash!
-    const cx = px0 + aimX * 2.2, cz = pz0 + aimZ * 2.2, s = 2.15;
-    combatVfx.spawnSacredDome({ x: cx, z: cz, radius: 2.8, color: 0x7c3aed, ringColor: 0xf59e0b, opacity: 0.38, duration: 0.65 });
-    combatVfx.spawnSaoSwordTrail({
-      startX: cx - rightX * s, startZ: cz - rightZ * s, startY: 2.35,
-      endX: cx + rightX * s, endZ: cz + rightZ * s, endY: 0.35,
-      glowColor: 0xf59e0b, coreColor: 0xffffff, width: 0.72, ringCount: 5, ringRadius: 0.85, duration: 0.54
+    // 이도류 5번 [디 이클립스 (The Eclipse)] v21.42: 이도류 최상위 27연격 오의!
+    state.player.swingTimer = 2.24;
+    state.player.skillLockTimer = 2.28;
+    const fCx = px0 + aimX * 2.95, fCz = pz0 + aimZ * 2.95;
+
+    state.pendingSkillEvents.push({
+      delay: 0.06,
+      fn: () => {
+        combatVfx.spawnSacredDome({ x: fCx, z: fCz, radius: 3.6, color: 0x7c3aed, ringColor: 0xf59e0b, opacity: 0.42, duration: 1.75 });
+        combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0xa855f7, maxRadius: 3.4, duration: 0.42 });
+      }
     });
-    combatVfx.spawnSaoSwordTrail({
-      startX: cx + rightX * s, startZ: cz + rightZ * s, startY: 2.35,
-      endX: cx - rightX * s, endZ: cz - rightZ * s, endY: 0.35,
-      glowColor: 0xfde047, coreColor: 0xffffff, width: 0.72, ringCount: 5, ringRadius: 0.85, duration: 0.54
-    });
-    state.shakeTimer = 0.24;
+
+    for (let k = 0; k < 14; k++) {
+      const isAerial = k >= 12;
+      const delay = isAerial ? (1.44 + (k - 12) * 0.12) : (0.22 + k * 0.095);
+      const ang = rotY + k * 0.62;
+      const rad = isAerial ? 2.5 : 2.15;
+      const dx = Math.sin(ang) * rad, dz = Math.cos(ang) * rad;
+      const yA = isAerial ? 3.45 : (k % 2 === 0 ? 0.38 : 2.38);
+      const yB = isAerial ? 0.55 : (k % 2 === 0 ? 2.38 : 0.38);
+      const col = k % 3 === 0 ? 0xf59e0b : (k % 3 === 1 ? 0xa855f7 : 0xfde047);
+
+      state.pendingSkillEvents.push(
+        {
+          delay,
+          fn: () => {
+            combatVfx.spawnSaoSwordTrail({
+              startX: fCx - dx, startZ: fCz - dz, startY: yA, endX: fCx + dx, endZ: fCz + dz, endY: yB,
+              glowColor: col, coreColor: 0xffffff, width: isAerial ? 0.92 : 0.62,
+              ringCount: isAerial ? 5 : 2, ringRadius: isAerial ? 1.05 : 0.68,
+              duration: 0.52, drawDuration: 0.07, flashScale: isAerial ? 3.0 : 2.0
+            });
+          }
+        },
+        {
+          delay: delay + 0.035,
+          fn: () => {
+            combatVfx.spawnHitSparks({ x: fCx, y: (yA + yB) * 0.5, z: fCz, color: col, count: 6 });
+            dealSkillAreaStrike({ ratio: isAerial ? 0.065 : 0.048, shake: isAerial ? 0.14 : 0.07, centerX: fCx, centerZ: fCz, circleRadius: 4.4 });
+          }
+        }
+      );
+    }
+
+    state.pendingSkillEvents.push(
+      {
+        delay: 1.76,
+        fn: () => {
+          combatVfx.spawnSlashArc({ x: fCx, z: fCz, rotY, color: 0xf59e0b, radius: 4.5, tilt: 0.12, duration: 0.48, doubleCross: true });
+          combatVfx.spawnSlashArc({ x: fCx, z: fCz, rotY: rotY + Math.PI, color: 0xa855f7, radius: 4.5, tilt: -0.12, duration: 0.48, doubleCross: true });
+          combatVfx.spawnSaoSwordTrail({
+            startX: fCx, startZ: fCz, startY: 0.15, endX: fCx, endZ: fCz, endY: 6.4,
+            glowColor: 0xf59e0b, coreColor: 0xffffff, width: 1.30, ringCount: 8, ringRadius: 1.55,
+            duration: 1.35, drawDuration: 0.15, flashScale: 4.0
+          });
+        }
+      },
+      {
+        delay: 1.86,
+        fn: () => {
+          const exS = 4.45;
+          for (let k = 0; k < 4; k++) {
+            const ang = rotY + (k * Math.PI) / 4;
+            const dx = Math.sin(ang) * exS, dz = Math.cos(ang) * exS;
+            const yT = k % 2 === 0 ? 1.35 : 0.45;
+            combatVfx.spawnSaoSwordTrail({
+              startX: fCx - dx, startZ: fCz - dz, startY: 1.35 + (k < 2 ? yT : -yT * 0.5),
+              endX: fCx + dx, endZ: fCz + dz, endY: 1.35 - (k < 2 ? yT : -yT * 0.5),
+              glowColor: k % 2 === 0 ? 0xf59e0b : 0xa855f7, coreColor: 0xffffff,
+              width: k < 2 ? 1.18 : 0.80, ringCount: 4, ringRadius: 1.02,
+              duration: 1.38, drawDuration: 0.14, expandFromCenter: true, flashScale: 3.4
+            });
+          }
+          combatVfx.spawnSkillWave({ x: fCx, z: fCz, color: 0xf59e0b, maxRadius: 6.6, duration: 0.62 });
+          combatVfx.spawnSkillWave({ x: fCx, z: fCz, color: 0xa855f7, maxRadius: 5.2, duration: 0.48 });
+          combatVfx.spawnSkillWave({ x: fCx, z: fCz, color: 0xffffff, maxRadius: 3.6, duration: 0.32 });
+          combatVfx.spawnHitSparks({ x: fCx, y: 1.5, z: fCz, color: 0xfde047, count: 22 });
+          dealSkillAreaStrike({ ratio: 0.294, shake: 0.34, centerX: fCx, centerZ: fCz, circleRadius: 5.2, critBonus: 0.25 });
+        }
+      }
+    );
+    return;
   } else if (skillObj?.blinkToBoss) {
     startSkillLunge(2.5, 0.18, 0.38);
   }
@@ -7716,8 +8478,19 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_42Note = {
+    version: 'v2.1.42 (현재 버전)',
+    date: '2026-12-05',
+    items: [
+      '[단검 · 대검 · 지팡이 · 이도류 4대 무기 20종 스킬 SAO 전면 리뉴얼 & 신규 스킬 4종 추가] 각 무기마다 SAO 원작 감성의 신규 스킬 1종과 전용 일러스트 아이콘(rapid_bite.png · cascade.png · starlight_rain.png · end_revolver.png)을 추가해 모두 5스킬 체제로 통일',
+      '[단검 5종] 그림자 습격(2연타 기습) · 맹독 송곳니(에메랄드 3연격) · NEW 래피드 바이트(6연속 고속 단검 찌르기) · 혈영 난무(720° 2회전 4연타 폭풍) · 팬텀 암살(순차 X 각인 → 붉은·보라 X 대폭발)',
+      '[대검 5종] 애벌랜치 클리브(빙결 수직 강타) · 사이클론 블레이드(720° 대검 2회전) · NEW 캐스케이드(청광 올려베기 도약 → 황금 대지 강타 2연격) · 대지 가르기(도약 내리꽂기 → 5갈래 용암 균열) · 크림슨 처형(화염 수평 휩쓸기 → 도약 홍련 단두 참격)',
+      '[지팡이 5종] 아케인 볼트(마법진 3연속 자수정 창) · 메테오 버스트(부유 영창 → 대운석 낙하 & 대폭발) · 성스러운 치유(부유 성광 돔 & 빛기둥) · 아케인 보호막(8초 지속 결계 돔 + 고출력 마력파) · NEW 스타라이트 레인(천공 부유 → 6발 성광 유성우 + 7타 중앙 초대형 빛기둥)',
+      '[이도류 5종] 더블 서큘러(쌍검 2연속 360° 회전) · NEW 엔드 리볼버(교차 2연격 → 공중 360° 쌍검 내려찍기) · 팬텀 러시(3단 지그재그 번개 돌진) · 스타버스트 스트림(전설의 16연격 쌍검 난무 & 16타 X-스타버스트 폭발) · 디 이클립스(일식 코로나 돔 + 27연격 초광속 난무 + 540° 회전 대폭발)'
+    ]
+  };
   const v2_1_41Note = {
-    version: 'v2.1.41 (현재 버전)',
+    version: 'v2.1.41',
     date: '2026-12-05',
     items: [
       '[레이피어 4번째 신규 스킬 추가: 루미너스 스팅 (Luminous Sting)] 스타 스플래시 바로 앞 자리에 전용 일러스트 아이콘(assets/skills/luminous_sting.png)과 함께 10연격 순수 찌르기 스킬 추가 (해금 조건: 민첩 22 · 재주 18 · 레이피어 총 5스킬)',
@@ -8479,7 +9252,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

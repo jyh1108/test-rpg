@@ -311,6 +311,21 @@ const NEW_SKILLS = {
     reqLevel: 1,
     desc: '단검으로 급소를 연속 베어내어 높은 치명타 효율의 연격을 입힙니다.'
   },
+  rapid_bite: {
+    id: 'rapid_bite',
+    name: '래피드 바이트',
+    icon: '🗡️',
+    weaponTypeId: 'dagger',
+    dmgType: 'phys',
+    cd: 5.8,
+    mpCost: 22,
+    range: 2.05,
+    stagger: 28,
+    scale: { phys: 2.85, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 3,
+    desc: '보이지 않는 속도로 급소를 6연속 찔러내는 단검 고속 연타 소드 스킬입니다.'
+  },
   crimson_dance: {
     id: 'crimson_dance',
     name: '혈영 난무',
@@ -373,6 +388,21 @@ const NEW_SKILLS = {
     maxLevel: 5,
     reqLevel: 1,
     desc: '대검과 함께 360도 회전하며 사방의 적들을 휩쓸어 버립니다.'
+  },
+  cascade: {
+    id: 'cascade',
+    name: '캐스케이드',
+    icon: '⚡',
+    weaponTypeId: 'greatsword',
+    dmgType: 'phys',
+    cd: 7.4,
+    mpCost: 28,
+    range: 3.1,
+    stagger: 46,
+    scale: { phys: 3.15, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 3,
+    desc: '대검으로 적을 하늘 높이 베어 올린 뒤 도약해 황금빛 일격으로 대지에 내리꽂는 2연격 대검 소드 스킬입니다.'
   },
   earth_shatter: {
     id: 'earth_shatter',
@@ -524,16 +554,33 @@ const NEW_SKILLS = {
     icon: '✨',
     weaponTypeId: 'staff',
     dmgType: 'mag',
-    cd: 9.0,
+    cd: 12.0,
     mpCost: 34,
-    range: 5.4,
-    stagger: 24,
+    range: 5.6,
+    stagger: 26,
     scale: { phys: 0, mag: 2.45 },
     shieldParty: 0.30,
+    shieldDuration: 8.0,
+    projColor: 0x38bdf8,
+    maxLevel: 5,
+    reqLevel: 4,
+    desc: '파티 전원에게 8초간 유지되는 30% 마력 보호막을 전개하고 전방에 고출력 마력파를 쏩니다.'
+  },
+  starlight_rain: {
+    id: 'starlight_rain',
+    name: '스타라이트 레인',
+    icon: '🌠',
+    weaponTypeId: 'staff',
+    dmgType: 'mag',
+    cd: 9.8,
+    mpCost: 38,
+    range: 6.4,
+    stagger: 44,
+    scale: { phys: 0, mag: 4.10 },
     projColor: 0x38bdf8,
     maxLevel: 5,
     reqLevel: 5,
-    desc: '파티 전원에게 30% 마력 보호막을 씌우고 적에게 고출력 마력파를 쏩니다.'
+    desc: '공중으로 부유해 천공 마법진을 열어 6발의 성광 유성과 거대한 중앙 빛기둥을 쏟아붓는 지팡이 최상급 마법 오의입니다.'
   },
 
   // === 6. 이도류 [히든] (dual_blades) ===
@@ -553,6 +600,22 @@ const NEW_SKILLS = {
     reqLevel: 1,
     hiddenWeapon: 'dual_blades',
     desc: '[히든] 쌍검을 교차 회전시키며 적에게 순간 돌진하는 2연속 회전 베기입니다.'
+  },
+  end_revolver: {
+    id: 'end_revolver',
+    name: '엔드 리볼버',
+    icon: '🌀',
+    weaponTypeId: 'dual_blades',
+    dmgType: 'phys',
+    cd: 5.6,
+    mpCost: 24,
+    range: 2.35,
+    stagger: 34,
+    scale: { phys: 2.95, mag: 0 },
+    maxLevel: 5,
+    reqLevel: 2,
+    hiddenWeapon: 'dual_blades',
+    desc: '[히든] 쌍검 교차 2연격 후 공중으로 도약해 360도 회전하며 내려찍는 이도류 3연격 소드 스킬입니다.'
   },
   starburst_stream: {
     id: 'starburst_stream',
@@ -691,7 +754,7 @@ const NEW_WEAPON_TYPES = {
     mainStats: ['agi', 'dex', 'str'],
     roleTag: '극치명 · 암살 기동',
     desc: '최상급 공격 속도·짧은 회피 쿨타임·높은 치명타율로 후방을 급습하는 단검입니다.',
-    skillPool: ['shadow_stitch', 'venom_fang', 'crimson_dance', 'phantom_assassinate'],
+    skillPool: ['shadow_stitch', 'venom_fang', 'rapid_bite', 'crimson_dance', 'phantom_assassinate'],
     hidden: false
   },
   greatsword: {
@@ -713,7 +776,7 @@ const NEW_WEAPON_TYPES = {
     mainStats: ['str', 'vit', 'dex'],
     roleTag: '중량 · 광역 폭딜',
     desc: '묵직한 한 방과 넓은 베기 범위로 적 무리를 단숨에 쓸어버리는 대검입니다.',
-    skillPool: ['avalanche_cleave', 'cyclone_blade', 'earth_shatter', 'crimson_execution'],
+    skillPool: ['avalanche_cleave', 'cyclone_blade', 'cascade', 'earth_shatter', 'crimson_execution'],
     hidden: false
   },
   axe_mace: {
@@ -758,7 +821,7 @@ const NEW_WEAPON_TYPES = {
     mainStats: ['wil', 'res', 'dex'],
     roleTag: '원거리 · 마법/지원',
     desc: '장거리 마력 투사체와 광역 폭격, 파티 회복·보호막을 다루는 마도 지팡이입니다.',
-    skillPool: ['arcane_bolt', 'meteor_burst', 'holy_sanctuary', 'aegis_barrier'],
+    skillPool: ['arcane_bolt', 'meteor_burst', 'holy_sanctuary', 'aegis_barrier', 'starlight_rain'],
     hidden: false
   },
   dual_blades: {
@@ -780,7 +843,7 @@ const NEW_WEAPON_TYPES = {
     mainStats: ['str', 'agi', 'dex'],
     roleTag: '히든 · 초고속 극딜',
     desc: '오직 히든 조건을 달성한 모험가만 개방할 수 있는 전설의 쌍검 무기군입니다.',
-    skillPool: ['double_circular', 'starburst_stream', 'phantom_rush', 'the_eclipse'],
+    skillPool: ['double_circular', 'end_revolver', 'phantom_rush', 'starburst_stream', 'the_eclipse'],
     hidden: true,
     hiddenHint: '🔒 히든 무기 — 추후 전용 해금 조건이 업데이트될 예정입니다.'
   }
@@ -1096,30 +1159,34 @@ export const SKILL_STAT_REQUIREMENTS = {
   flashing_penetrator: { agi: 16, dex: 12 },
   luminous_sting: { agi: 22, dex: 18 },
   star_splash: { agi: 28, dex: 24 },
-  // 4) 단검 (dagger)
+  // 4) 단검 (dagger — 5스킬)
   shadow_stitch: null,
   venom_fang: { agi: 10, dex: 6 },
-  crimson_dance: { agi: 20, str: 12 },
+  rapid_bite: { agi: 15, dex: 10 },
+  crimson_dance: { agi: 22, str: 12 },
   phantom_assassinate: { agi: 28, dex: 22 },
-  // 5) 대검 (greatsword)
+  // 5) 대검 (greatsword — 5스킬)
   avalanche_cleave: null,
   cyclone_blade: { str: 10, vit: 6 },
-  earth_shatter: { str: 20, vit: 12 },
+  cascade: { str: 16, vit: 10 },
+  earth_shatter: { str: 22, vit: 14 },
   crimson_execution: { str: 32, vit: 18 },
   // 6) 둔기/도끼 (axe_mace)
   skull_crusher: null,
   seismic_slam: { str: 10, vit: 6 },
   berserk_whirl: { str: 20, vit: 12 },
   titan_breaker: { str: 30, vit: 20 },
-  // 7) 지팡이 (staff)
+  // 7) 지팡이 (staff — 5스킬)
   arcane_bolt: null,
   meteor_burst: { wil: 10, res: 6 },
-  holy_sanctuary: { wil: 18, res: 14 },
-  aegis_barrier: { wil: 28, res: 22 },
-  // 8) 이도류 (dual_blades)
+  holy_sanctuary: { wil: 16, res: 12 },
+  aegis_barrier: { wil: 22, res: 16 },
+  starlight_rain: { wil: 28, res: 22 },
+  // 8) 이도류 (dual_blades — 5스킬)
   double_circular: null,
-  starburst_stream: { str: 10, agi: 10 },
-  phantom_rush: { agi: 20, dex: 16 },
+  end_revolver: { str: 10, agi: 10 },
+  phantom_rush: { agi: 16, dex: 14 },
+  starburst_stream: { str: 20, agi: 20 },
   the_eclipse: { str: 26, agi: 30 }
 };
 
@@ -1148,7 +1215,7 @@ export function ensureWeaponSystemSave(charObj) {
   (charObj.storage || []).forEach(migrateWeaponItem);
 
   // v21.25: One-time migration so default 2nd slot starts empty (null) & locked skills are pruned
-  const needsInitMigration = !charObj._skillUnlockV2141;
+  const needsInitMigration = !charObj._skillUnlockV2142;
   ACTIVE_WEAPON_ORDER.forEach((wid) => {
     const wt = WEAPON_TYPES[wid];
     if (!wt) return;
@@ -1163,7 +1230,7 @@ export function ensureWeaponSystemSave(charObj) {
       }
     }
   });
-  charObj._skillUnlockV2141 = true;
+  charObj._skillUnlockV2142 = true;
   pruneLockedWeaponLoadouts(charObj);
 }
 

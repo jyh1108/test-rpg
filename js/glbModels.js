@@ -855,31 +855,35 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     flashing_penetrator: { clips: ['spear_thrust', 'sword_attack'],          dur: 0.46, hand: 'right', color: 0xfbcfe8, glowDur: 0.64 },
     luminous_sting:      { clips: ['spear_thrust', 'sword_attack'],          dur: 1.52, chargeDur: 0.34, thrustDur: 1.04, repeatCount: 10, maxSpeed: 36.0, hand: 'right', color: 0xf472b6, glowDur: 1.72, multiPhase: 'luminous_sting' },
     star_splash:         { clips: ['spear_thrust', 'sword_attack'],          dur: 1.60, openingDur: 0.44, repeatCount: 4, maxSpeed: 28.0, hand: 'right', color: 0xfda4af, glowDur: 1.92, multiPhase: 'star_splash' },
-    // 4) 단검 (Dagger)
-    shadow_stitch:       { clips: ['dagger_stab', 'dual_wield_cross_slash'], dur: 0.42, hand: 'right', color: 0xa855f7, glowDur: 0.56 },
-    venom_fang:          { clips: ['dagger_stab', 'sword_regular_a'],        dur: 0.46, hand: 'right', color: 0x22c55e, glowDur: 0.58 },
-    crimson_dance:       { clips: ['dual_wield_combo', 'dual_wield_cross_slash'], dur: 0.56, hand: 'right', color: 0xf43f5e, glowDur: 0.64 },
-    phantom_assassinate: { clips: ['dual_wield_cross_slash', 'attack_jump'], dur: 0.54, hand: 'right', color: 0xe11d48, glowDur: 0.66 },
-    // 5) 대검 (Greatsword)
-    avalanche_cleave:    { clips: ['two_handed_overhead_slam', 'attack_ground_pound'], dur: 0.56, hand: 'right', color: 0x38bdf8, glowDur: 0.64 },
-    cyclone_blade:       { clips: ['two_handed_horizontal_swing', 'sword_regular_c'], dur: 0.60, hand: 'right', color: 0x67e8f9, glowDur: 0.66 },
-    earth_shatter:       { clips: ['attack_ground_pound', 'two_handed_overhead_slam'], dur: 0.62, hand: 'right', color: 0xf97316, glowDur: 0.68 },
-    crimson_execution:   { clips: ['two_handed_overhead_slam', 'attack_jump'], dur: 0.64, hand: 'right', color: 0xef4444, glowDur: 0.72 },
+    // 4) 단검 (Dagger — 5스킬 SAO 전면 개편)
+    shadow_stitch:       { clips: ['one_hand_weapon_idle', 'idle_a'], dur: 0.60, hand: 'right', color: 0xa855f7, glowDur: 0.74, proceduralPose: true },
+    venom_fang:          { clips: ['one_hand_weapon_idle', 'idle_a'], dur: 0.74, hand: 'right', color: 0x22c55e, glowDur: 0.90, proceduralPose: true },
+    rapid_bite:          { clips: ['dagger_stab', 'sword_regular_a'], dur: 0.72, repeatCount: 6, maxSpeed: 32.0, hand: 'right', color: 0xa855f7, glowDur: 0.92 },
+    crimson_dance:       { clips: ['one_hand_weapon_idle', 'idle_a'], dur: 1.04, hand: 'right', color: 0xf43f5e, glowDur: 1.24, proceduralPose: true },
+    phantom_assassinate: { clips: ['one_hand_weapon_idle', 'idle_a'], dur: 1.14, hand: 'right', color: 0xe11d48, glowDur: 1.44, proceduralPose: true },
+    // 5) 대검 (Greatsword — 5스킬 SAO 전면 개편)
+    avalanche_cleave:    { clips: ['idle_a', 'idle_sword'], dur: 0.86, hand: 'right', color: 0x38bdf8, glowDur: 1.04, proceduralPose: true },
+    cyclone_blade:       { clips: ['idle_a', 'idle_sword'], dur: 1.12, hand: 'right', color: 0x67e8f9, glowDur: 1.32, proceduralPose: true },
+    cascade:             { clips: ['idle_a', 'idle_sword'], dur: 1.08, hand: 'right', color: 0xfbbf24, glowDur: 1.32, proceduralPose: true },
+    earth_shatter:       { clips: ['idle_a', 'idle_sword'], dur: 1.04, hand: 'right', color: 0xf97316, glowDur: 1.30, proceduralPose: true },
+    crimson_execution:   { clips: ['idle_a', 'idle_sword'], dur: 1.26, hand: 'right', color: 0xef4444, glowDur: 1.56, proceduralPose: true },
     // 6) 둔기/도끼 (Axe/Mace)
     skull_crusher:       { clips: ['two_handed_overhead_slam', 'attack_ground_pound'], dur: 0.54, hand: 'right', color: 0xf59e0b, glowDur: 0.62 },
     seismic_slam:        { clips: ['attack_ground_pound', 'two_handed_overhead_slam'], dur: 0.60, hand: 'right', color: 0xf97316, glowDur: 0.68 },
     berserk_whirl:       { clips: ['two_handed_horizontal_swing', 'dual_wield_combo'], dur: 0.60, hand: 'right', color: 0xef4444, glowDur: 0.66 },
     titan_breaker:       { clips: ['attack_jump', 'attack_ground_pound'],    dur: 0.66, hand: 'right', color: 0xfacc15, glowDur: 0.74 },
-    // 7) 지팡이 (Staff)
-    arcane_bolt:         { clips: ['two-hand_blast', 'power_burst'],         dur: 0.48, hand: 'right', color: 0xa855f7, glowDur: 0.58 },
-    meteor_burst:        { clips: ['power_burst', 'two-hand_blast'],         dur: 0.62, hand: 'right', color: 0xf97316, glowDur: 0.70 },
-    holy_sanctuary:      { clips: ['power_burst', 'defend'],                 dur: 0.60, hand: 'right', color: 0x4ade80, glowDur: 0.72 },
-    aegis_barrier:       { clips: ['defend', 'power_burst'],                 dur: 0.58, hand: 'right', color: 0x38bdf8, glowDur: 0.72 },
-    // 8) 이도류 (Dual Blades)
-    double_circular:     { clips: ['dual_wield_cross_slash', 'dual_wield_combo'], dur: 0.50, hand: 'both', color: 0x38bdf8, leftColor: 0x67e8f9, glowDur: 0.62 },
-    starburst_stream:    { clips: ['dual_wield_combo', 'dual_wield_cross_slash'], dur: 0.66, hand: 'both', color: 0x60a5fa, leftColor: 0xe0f2fe, glowDur: 0.76 },
-    phantom_rush:        { clips: ['spear_thrust', 'dual_wield_cross_slash'], dur: 0.46, hand: 'both', color: 0xa855f7, leftColor: 0x38bdf8, glowDur: 0.62 },
-    the_eclipse:         { clips: ['attack_jump', 'dual_wield_combo'],       dur: 0.68, hand: 'both', color: 0xf59e0b, leftColor: 0xa855f7, glowDur: 0.78 }
+    // 7) 지팡이 (Staff — 5스킬 SAO 마법 모션 개편)
+    arcane_bolt:         { clips: ['idle_a', 'idle_sword'], dur: 0.70, hand: 'right', color: 0xa855f7, glowDur: 0.88, proceduralPose: true },
+    meteor_burst:        { clips: ['idle_a', 'idle_sword'], dur: 1.08, hand: 'right', color: 0xf97316, glowDur: 1.34, proceduralPose: true },
+    holy_sanctuary:      { clips: ['idle_a', 'idle_sword'], dur: 0.96, hand: 'right', color: 0x4ade80, glowDur: 1.22, proceduralPose: true },
+    aegis_barrier:       { clips: ['idle_a', 'idle_sword'], dur: 0.92, hand: 'right', color: 0x38bdf8, glowDur: 1.18, proceduralPose: true },
+    starlight_rain:      { clips: ['idle_a', 'idle_sword'], dur: 1.46, hand: 'right', color: 0x38bdf8, glowDur: 1.78, proceduralPose: true },
+    // 8) 이도류 (Dual Blades — 5스킬 SAO 오의 전면 개편)
+    double_circular:     { clips: ['idle_sword', 'idle_a'], dur: 0.80, hand: 'both', color: 0x38bdf8, leftColor: 0x67e8f9, glowDur: 0.98, proceduralPose: true },
+    end_revolver:        { clips: ['idle_sword', 'idle_a'], dur: 0.96, hand: 'both', color: 0x60a5fa, leftColor: 0xa855f7, glowDur: 1.18, proceduralPose: true },
+    phantom_rush:        { clips: ['idle_sword', 'idle_a'], dur: 0.98, hand: 'both', color: 0xa855f7, leftColor: 0x38bdf8, glowDur: 1.22, proceduralPose: true },
+    starburst_stream:    { clips: ['idle_sword', 'idle_a'], dur: 2.16, hand: 'both', color: 0x38bdf8, leftColor: 0xe0f2fe, glowDur: 2.48, proceduralPose: true },
+    the_eclipse:         { clips: ['idle_sword', 'idle_a'], dur: 2.28, hand: 'both', color: 0xf59e0b, leftColor: 0xa855f7, glowDur: 2.65, proceduralPose: true }
   };
 
   return {
@@ -1521,10 +1525,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
           applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
           applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
-        } else if (activeSkillId === 'aegis_barrier') {
-          const env = Math.sin(sp * Math.PI);
-          applyProceduralBoneDelta(bones.spine_01, -0.08 * env, -0.15 * env, 0);
-          applyProceduralBoneDelta(bones.upperarm_l, -0.55 * env, 0.45 * env, 0.30 * env);
+
         } else if (activeSkillId === 'vorpal_strike') {
           // v21.33 SAO Sharp Nail (샤프 네일): Crimson 3-Hit Sword Skill Motion (1.04s total)
           // 1격 (Right-Low -> Left-High): 우하단부터 낮게 베어올리기
@@ -1722,7 +1723,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           cloned.position.x = sideTargets[idx] * (0.35 + 0.65 * pulse);
           cloned.position.y = -0.05 * pulse;
           cloned.rotation.y = yawTargets[idx] * pulse;
-        } else if (activeSkillId === 'sonic_leap' || activeSkillId === 'linear' || activeSkillId === 'flashing_penetrator' || activeSkillId === 'phantom_rush') {
+        } else if (activeSkillId === 'sonic_leap' || activeSkillId === 'linear' || activeSkillId === 'flashing_penetrator') {
           const env = sp < 0.16 ? (sp / 0.16) : (sp > 0.76 ? Math.max(0, (1 - sp) / 0.24) : 1.0);
           cloned.position.y = -0.06 * env;
           cloned.position.z = 0.25 * env;
@@ -1731,7 +1732,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           applyProceduralBoneDelta(bones.head, -0.34 * env, -0.28 * env, 0);
           applyProceduralBoneDelta(bones.upperarm_r, -0.18 * env, 0.52 * env, -0.36 * env);
           applyProceduralBoneDelta(bones.upperarm_l, 0.32 * env, -0.45 * env, 0.38 * env);
-        } else if (activeSkillId === 'cyclone_blade' || activeSkillId === 'berserk_whirl' || activeSkillId === 'crimson_dance' || activeSkillId === 'double_circular') {
+        } else if (activeSkillId === 'berserk_whirl') {
           // 360-degree whirlwind spin!
           cloned.rotation.y = sp * Math.PI * 2;
           cloned.position.y = Math.sin(sp * Math.PI) * 0.16;
@@ -1962,7 +1963,457 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
               cloned.rotation.y = 0;
             }
           }
-        } else if (activeSkillId === 'titan_breaker' || activeSkillId === 'the_eclipse') {
+        } else if (activeSkillId === 'shadow_stitch' || activeSkillId === 'venom_fang' || activeSkillId === 'rapid_bite' || activeSkillId === 'crimson_dance' || activeSkillId === 'phantom_assassinate') {
+          // v21.42 DAGGER (단검) 5-SKILL SAO CHOREOGRAPHY
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendP = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
+            ul: lerp3(pa.ul, pb.ul, t)
+          });
+          const pZ  = { s1:[0,0,0], s2:[0,0,0], hd:[0,0,0], ur:[0,0,0], lr:[0,0,0], hr:[0,0,0], ul:[0,0,0] };
+          const pLow = { s1:[0.42,-0.32,-0.06], s2:[0.34,-0.34,-0.06], hd:[-0.36,0.24,0], ur:[-0.68,0.18,0.42], lr:[0.22,-0.12,0.52], hr:[-0.60,0.20,0], ul:[0.42,-0.46,0.44] };
+          const pR  = { s1:[0.16,-0.64,-0.08], s2:[0.14,-0.68,-0.08], hd:[-0.10,0.46,0], ur:[-1.24,0.58,0.78], lr:[-0.24,-0.18,0.44], hr:[-0.74,0.14,0], ul:[0.28,0.38,0.28] };
+          const pL  = { s1:[0.18, 0.70, 0.08], s2:[0.16, 0.74, 0.08], hd:[-0.10,-0.48,0], ur:[-1.16,0.44,0.60], lr:[-0.08,-0.16,0.40], hr:[-0.72,0.18,0], ul:[0.34,-0.56,0.38] };
+          const pRU = { s1:[-0.16,-0.48,-0.08], s2:[-0.16,-0.52,-0.08], hd:[0.06,0.32,0], ur:[-1.58,0.86,0.92], lr:[-0.52,-0.18,0.42], hr:[-0.78,0.06,0], ul:[0.24,0.32,0.26] };
+          const pLL = { s1:[0.36, 0.58, 0.10], s2:[0.30, 0.62, 0.10], hd:[-0.24,-0.38,0], ur:[-0.86,0.18,0.48], lr:[0.08,-0.16,0.54], hr:[-0.74,0.26,0], ul:[0.34,-0.46,0.34] };
+          const snap = (u) => 1 - Math.pow(1 - Math.min(1, u / 0.78), 2.3);
+
+          if (activeSkillId === 'rapid_bite') {
+            const seg = sp * 6;
+            const idx = Math.min(5, Math.floor(seg));
+            const u = seg - idx;
+            const pulse = Math.sin(u * Math.PI);
+            const sides = [-0.26, 0.26, -0.32, 0.32, -0.18, 0.0];
+            cloned.position.z = 0.28 + idx * 0.20 + (idx === 5 ? 0.65 : 0.36) * pulse;
+            cloned.position.x = sides[idx] * (0.4 + 0.6 * pulse);
+            cloned.position.y = -0.09 * pulse;
+            cloned.rotation.y = sides[idx] * 0.6 * pulse;
+          } else {
+            let cur = pZ, bx = 0, by = 0, bz = 0, byaw = 0;
+            if (activeSkillId === 'shadow_stitch') {
+              if (sp < 0.24) {
+                const w = Math.sin((sp / 0.24) * Math.PI * 0.5);
+                cur = blendP(pZ, pLow, w);
+                bz = -0.38 * w; by = -0.18 * w; byaw = -0.26 * w;
+              } else if (sp < 0.68) {
+                const u = (sp - 0.24) / 0.44;
+                const s = snap(u);
+                cur = blendP(pR, pL, s);
+                bz = -0.38 + 1.45 * s; bx = (-0.28 + 0.56 * s); by = -0.14 * (1 - u * 0.6); byaw = -0.32 + 0.92 * s;
+              } else {
+                const r = 1 - Math.pow((sp - 0.68) / 0.32, 1.8);
+                cur = blendP(pZ, pL, r);
+                bz = 1.07 * r; bx = 0.28 * r; byaw = 0.60 * r;
+              }
+            } else if (activeSkillId === 'venom_fang') {
+              if (sp < 0.12) {
+                cur = blendP(pZ, pL, sp / 0.12);
+                bz = -0.18 * (sp / 0.12); by = -0.08 * (sp / 0.12);
+              } else if (sp < 0.40) {
+                const u = (sp - 0.12) / 0.28;
+                cur = blendP(pL, pR, snap(u));
+                const p = Math.sin(u * Math.PI);
+                bz = 0.85 + 0.55 * p; bx = (0.45 - 0.90 * snap(u)); by = -0.08; byaw = 0.42 - 0.86 * snap(u);
+              } else if (sp < 0.68) {
+                const u = (sp - 0.40) / 0.28;
+                cur = blendP(pR, pL, snap(u));
+                const p = Math.sin(u * Math.PI);
+                bz = 1.25 + 0.55 * p; bx = (-0.45 + 0.90 * snap(u)); by = -0.08; byaw = -0.44 + 0.88 * snap(u);
+              } else if (sp < 0.88) {
+                const u = (sp - 0.68) / 0.20;
+                cur = blendP(pLow, pRU, snap(u));
+                bz = 1.55 + 0.65 * snap(u); by = Math.sin(u * Math.PI) * 0.26; byaw = -0.22 * snap(u);
+              } else {
+                const r = 1 - (sp - 0.88) / 0.12;
+                cur = blendP(pZ, pRU, r); bz = 2.0 * r;
+              }
+            } else if (activeSkillId === 'crimson_dance') {
+              if (sp < 0.10) {
+                cur = blendP(pZ, pLow, sp / 0.10);
+                by = -0.14 * (sp / 0.10);
+              } else if (sp < 0.86) {
+                const u = (sp - 0.10) / 0.76;
+                cur = { s1:[0.20,0.30,0.06], s2:[0.16,0.36,0.06], hd:[-0.12,-0.24,0], ur:[-1.32,0.44,0.92], lr:[-0.18,-0.22,0.26], hr:[-0.76,0.12,0], ul:[0.34,-0.56,0.46] };
+                byaw = u * Math.PI * 4.0;
+                bz = Math.sin(u * Math.PI) * 1.95;
+                bx = Math.sin(u * Math.PI * 2.0) * 0.55;
+                by = 0.18 * Math.sin(u * Math.PI);
+              } else {
+                const r = 1 - (sp - 0.86) / 0.14;
+                cur = blendP(pZ, pR, r); bz = 0.35 * r;
+              }
+            } else if (activeSkillId === 'phantom_assassinate') {
+              if (sp < 0.18) {
+                const w = Math.sin((sp / 0.18) * Math.PI * 0.5);
+                cur = blendP(pZ, pLow, w);
+                bz = -0.62 * w; by = -0.18 * w; byaw = -0.32 * w;
+              } else if (sp < 0.48) {
+                const u = (sp - 0.18) / 0.30;
+                const s = snap(u);
+                cur = blendP(pRU, pLL, s);
+                bz = -0.62 + 3.05 * s; bx = (-0.65 + 1.30 * s); by = Math.sin(u * Math.PI) * 0.32; byaw = -0.42 + 0.94 * s;
+              } else if (sp < 0.82) {
+                const u = (sp - 0.48) / 0.34;
+                const s = snap(u);
+                cur = blendP(pL, pR, s);
+                bz = 2.43 + 0.85 * Math.sin(u * Math.PI); bx = (0.65 - 1.30 * s); by = Math.sin(u * Math.PI) * 0.40; byaw = 0.52 - 1.12 * s;
+              } else {
+                const raw = (sp - 0.82) / 0.18;
+                const r = 1 - raw * raw;
+                cur = blendP(pZ, pR, r);
+                bz = 2.43 * r - 0.25 * (1 - r); by = Math.sin(raw * Math.PI) * 0.20; byaw = -0.60 * r;
+              }
+            }
+            cloned.position.set(bx, by, bz);
+            cloned.rotation.y = byaw;
+            applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+            applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+            applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+            applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+            applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+            applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+            applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
+          }
+        } else if (activeSkillId === 'avalanche_cleave' || activeSkillId === 'cyclone_blade' || activeSkillId === 'cascade' || activeSkillId === 'earth_shatter' || activeSkillId === 'crimson_execution') {
+          // v21.42 GREATSWORD (대검) 5-SKILL HEAVY SAO CHOREOGRAPHY
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendP = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
+            ul: lerp3(pa.ul, pb.ul, t)
+          });
+          const pZ   = { s1:[0,0,0], s2:[0,0,0], hd:[0,0,0], ur:[0,0,0], lr:[0,0,0], hr:[0,0,0], ul:[0,0,0] };
+          const pHigh = { s1:[-0.24,-0.16,-0.04], s2:[-0.24,-0.18,-0.04], hd:[-0.14,0.12,0], ur:[-1.72,0.88,0.86], lr:[-0.62,-0.18,0.34], hr:[-0.82,0.04,0], ul:[-1.24,0.48,0.42] };
+          const pSlam = { s1:[0.44, 0.22, 0.06],  s2:[0.38, 0.26, 0.06],  hd:[-0.30,-0.16,0], ur:[-0.78,0.14,0.44], lr:[0.12,-0.16,0.58],  hr:[-0.74,0.28,0], ul:[0.28,-0.32,0.30] };
+          const pLowR = { s1:[0.32,-0.48,-0.08],  s2:[0.28,-0.52,-0.08],  hd:[-0.20,0.34,0],  ur:[-0.84,0.18,0.46], lr:[0.10,-0.16,0.56],  hr:[-0.74,0.24,0], ul:[0.26,0.34,0.26] };
+          const pSpin = { s1:[0.18, 0.32, 0.06],  s2:[0.16, 0.38, 0.06],  hd:[-0.10,-0.24,0], ur:[-1.30,0.46,0.92], lr:[-0.18,-0.22,0.26], hr:[-0.76,0.12,0], ul:[-0.45,0.62,0.44] };
+          const pL    = { s1:[0.14, 0.68, 0.08],  s2:[0.12, 0.72, 0.08],  hd:[-0.08,-0.44,0], ur:[-1.18,0.46,0.60], lr:[-0.10,-0.18,0.42], hr:[-0.74,0.18,0], ul:[0.30,-0.54,0.36] };
+          const pR    = { s1:[0.12,-0.64,-0.08],  s2:[0.10,-0.68,-0.08],  hd:[-0.06,0.44,0],  ur:[-1.28,0.56,0.78], lr:[-0.30,-0.20,0.48], hr:[-0.76,0.14,0], ul:[0.24,0.36,0.28] };
+          const snap = (u) => 1 - Math.pow(1 - Math.min(1, u / 0.78), 2.4);
+
+          let cur = pZ, bx = 0, by = 0, bz = 0, byaw = 0;
+          if (activeSkillId === 'avalanche_cleave') {
+            if (sp < 0.30) {
+              const w = Math.sin((sp / 0.30) * Math.PI * 0.5);
+              cur = blendP(pZ, pHigh, w); bz = -0.32 * w; by = 0.14 * w; byaw = -0.20 * w;
+            } else if (sp < 0.56) {
+              const u = (sp - 0.30) / 0.26;
+              const s = snap(u);
+              cur = blendP(pHigh, pSlam, s);
+              bz = -0.32 + 1.88 * s; by = 0.14 * (1 - s) - 0.10 * s; byaw = -0.20 + 0.44 * s;
+            } else if (sp < 0.76) {
+              cur = pSlam; bz = 1.56; by = -0.10; byaw = 0.24;
+            } else {
+              const r = 1 - Math.pow((sp - 0.76) / 0.24, 1.6);
+              cur = blendP(pZ, pSlam, r); bz = 1.56 * r; by = -0.10 * r; byaw = 0.24 * r;
+            }
+          } else if (activeSkillId === 'cyclone_blade') {
+            if (sp < 0.14) {
+              const w = Math.sin((sp / 0.14) * Math.PI * 0.5);
+              cur = blendP(pZ, pR, w); byaw = -0.45 * w; by = -0.08 * w;
+            } else if (sp < 0.84) {
+              const u = (sp - 0.14) / 0.70;
+              cur = pSpin;
+              byaw = -0.45 + u * Math.PI * 4.0;
+              bz = Math.sin(u * Math.PI) * 1.45;
+              by = Math.sin(u * Math.PI) * 0.22;
+            } else {
+              const r = 1 - (sp - 0.84) / 0.16;
+              cur = blendP(pZ, pL, r); bz = 0.35 * r; byaw = 0.35 * r;
+            }
+          } else if (activeSkillId === 'cascade') {
+            if (sp < 0.14) {
+              const w = sp / 0.14;
+              cur = blendP(pZ, pLowR, w); bz = -0.28 * w; by = -0.12 * w; byaw = -0.32 * w;
+            } else if (sp < 0.46) {
+              const u = (sp - 0.14) / 0.32;
+              const s = snap(u);
+              cur = blendP(pLowR, pHigh, s);
+              bz = -0.28 + 1.42 * s; by = -0.12 + 0.64 * Math.sin(u * Math.PI * 0.55); byaw = -0.32 + 0.54 * s;
+            } else if (sp < 0.78) {
+              const u = (sp - 0.46) / 0.32;
+              const s = snap(u);
+              cur = blendP(pHigh, pSlam, s);
+              bz = 1.14 + 1.18 * s; by = Math.max(-0.10, 0.52 * Math.cos(u * Math.PI * 0.58)); byaw = 0.22 - 0.08 * s;
+            } else {
+              const r = 1 - Math.pow((sp - 0.78) / 0.22, 1.6);
+              cur = blendP(pZ, pSlam, r); bz = 2.32 * r; by = -0.10 * r; byaw = 0.14 * r;
+            }
+          } else if (activeSkillId === 'earth_shatter') {
+            if (sp < 0.36) {
+              const u = sp / 0.36;
+              const s = Math.sin(u * Math.PI * 0.5);
+              cur = blendP(pZ, pHigh, s);
+              bz = 1.25 * s; by = 0.72 * Math.sin(u * Math.PI * 0.62); byaw = -0.18 * s;
+            } else if (sp < 0.58) {
+              const u = (sp - 0.36) / 0.22;
+              const s = snap(u);
+              cur = blendP(pHigh, pSlam, s);
+              bz = 1.25 + 0.75 * s; by = 0.68 * (1 - s) - 0.12 * s; byaw = -0.18 + 0.32 * s;
+            } else if (sp < 0.80) {
+              const vib = Math.sin((sp - 0.58) * 90) * 0.02;
+              cur = pSlam; bz = 2.00 + vib; by = -0.12; byaw = 0.14;
+            } else {
+              const r = 1 - Math.pow((sp - 0.80) / 0.20, 1.5);
+              cur = blendP(pZ, pSlam, r); bz = 2.00 * r; by = -0.12 * r; byaw = 0.14 * r;
+            }
+          } else if (activeSkillId === 'crimson_execution') {
+            if (sp < 0.16) {
+              const w = Math.sin((sp / 0.16) * Math.PI * 0.5);
+              cur = blendP(pZ, pR, w); bz = -0.52 * w; by = -0.12 * w; byaw = -0.48 * w;
+            } else if (sp < 0.46) {
+              const u = (sp - 0.16) / 0.30;
+              const s = snap(u);
+              cur = blendP(pR, pL, s);
+              bz = -0.52 + 1.85 * s; bx = (-0.42 + 0.84 * s); by = -0.06; byaw = -0.48 + 1.06 * s;
+            } else if (sp < 0.64) {
+              const u = (sp - 0.46) / 0.18;
+              cur = blendP(pL, pHigh, u);
+              bz = 1.33 + 0.42 * u; bx = 0.42 * (1 - u); by = 0.64 * Math.sin(u * Math.PI * 0.5); byaw = 0.58 - 0.82 * u;
+            } else if (sp < 0.84) {
+              const u = (sp - 0.64) / 0.20;
+              const s = snap(u);
+              cur = blendP(pHigh, pSlam, s);
+              bz = 1.75 + 1.05 * s; by = 0.64 * (1 - s) - 0.14 * s; byaw = -0.24 + 0.56 * s;
+            } else {
+              const r = 1 - Math.pow((sp - 0.84) / 0.16, 1.5);
+              cur = blendP(pZ, pSlam, r); bz = 2.80 * r; by = -0.14 * r; byaw = 0.32 * r;
+            }
+          }
+          cloned.position.set(bx, by, bz);
+          cloned.rotation.y = byaw;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
+        } else if (activeSkillId === 'arcane_bolt' || activeSkillId === 'meteor_burst' || activeSkillId === 'holy_sanctuary' || activeSkillId === 'aegis_barrier' || activeSkillId === 'starlight_rain') {
+          // v21.42 STAFF (지팡이) 5-SKILL CELESTIAL MAGIC CASTING CHOREOGRAPHY
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendP = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
+            ul: lerp3(pa.ul, pb.ul, t)
+          });
+          const pZ    = { s1:[0,0,0], s2:[0,0,0], hd:[0,0,0], ur:[0,0,0], lr:[0,0,0], hr:[0,0,0], ul:[0,0,0] };
+          const pLift = { s1:[-0.22,-0.14,-0.04], s2:[-0.22,-0.16,-0.04], hd:[-0.26,0.08,0], ur:[-1.56,0.72,0.58], lr:[-0.36,-0.14,0.28], hr:[-0.45,0,0], ul:[-1.12,0.52,0.42] };
+          const pCast = { s1:[0.22, 0.24, 0.04],  s2:[0.18, 0.28, 0.04],  hd:[-0.16,-0.20,0], ur:[-0.96,0.34,0.62], lr:[-0.08,-0.12,0.34], hr:[-0.58,0.12,0], ul:[0.26,-0.40,0.34] };
+          const pOpen = { s1:[-0.18, 0.00, 0.00], s2:[-0.18, 0.00, 0.00], hd:[-0.20,0.00,0],  ur:[-1.24,0.52,0.78], lr:[-0.22,-0.16,0.26], hr:[-0.35,0,0], ul:[-1.16,-0.48,0.68] };
+
+          let cur = pZ, bx = 0, by = 0, bz = 0, byaw = 0;
+          if (activeSkillId === 'arcane_bolt') {
+            if (sp < 0.20) {
+              const w = sp / 0.20;
+              cur = blendP(pZ, pLift, w); bz = -0.22 * w;
+            } else if (sp < 0.84) {
+              const seg = ((sp - 0.20) / 0.64) * 3;
+              const pulse = Math.sin((seg - Math.floor(seg)) * Math.PI);
+              cur = blendP(pLift, pCast, 0.45 + 0.55 * pulse);
+              bz = 0.24 + 0.34 * pulse; by = 0.08 * pulse;
+            } else {
+              const r = 1 - (sp - 0.84) / 0.16;
+              cur = blendP(pZ, pCast, r); bz = 0.24 * r;
+            }
+          } else if (activeSkillId === 'meteor_burst') {
+            if (sp < 0.42) {
+              const w = Math.sin((sp / 0.42) * Math.PI * 0.5);
+              cur = blendP(pZ, pLift, w); by = 0.34 * w; bz = -0.22 * w;
+            } else if (sp < 0.68) {
+              const u = (sp - 0.42) / 0.26;
+              const s = 1 - Math.pow(1 - u, 2.4);
+              cur = blendP(pLift, pCast, s);
+              by = 0.34 * (1 - s); bz = -0.22 + 0.64 * s;
+            } else {
+              const r = 1 - Math.pow((sp - 0.68) / 0.32, 1.5);
+              cur = blendP(pZ, pCast, r); bz = 0.42 * r;
+            }
+          } else if (activeSkillId === 'holy_sanctuary' || activeSkillId === 'aegis_barrier') {
+            const arc = Math.sin(sp * Math.PI);
+            by = 0.28 * arc;
+            cur = sp < 0.38
+              ? blendP(pZ, pLift, sp / 0.38)
+              : (sp < 0.74 ? blendP(pLift, pOpen, (sp - 0.38) / 0.36) : blendP(pOpen, pZ, (sp - 0.74) / 0.26));
+          } else if (activeSkillId === 'starlight_rain') {
+            if (sp < 0.22) {
+              const w = Math.sin((sp / 0.22) * Math.PI * 0.5);
+              cur = blendP(pZ, pLift, w); by = 0.54 * w; bz = -0.28 * w; byaw = -0.22 * w;
+            } else if (sp < 0.74) {
+              const u = (sp - 0.22) / 0.52;
+              const sway = Math.sin(u * Math.PI * 6.0);
+              cur = blendP(pLift, pOpen, 0.5 + 0.35 * sway);
+              by = 0.54 + 0.08 * Math.sin(u * Math.PI * 4.0);
+              bz = -0.28 + 0.22 * u;
+              byaw = sway * 0.34;
+            } else if (sp < 0.88) {
+              const u = (sp - 0.74) / 0.14;
+              const s = 1 - Math.pow(1 - u, 2.5);
+              cur = blendP(pLift, pCast, s);
+              by = 0.54 * (1 - s); bz = -0.06 + 0.62 * s;
+            } else {
+              const r = 1 - (sp - 0.88) / 0.12;
+              cur = blendP(pZ, pCast, r); bz = 0.56 * r;
+            }
+          }
+          cloned.position.set(bx, by, bz);
+          cloned.rotation.y = byaw;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
+        } else if (activeSkillId === 'double_circular' || activeSkillId === 'end_revolver' || activeSkillId === 'phantom_rush' || activeSkillId === 'starburst_stream' || activeSkillId === 'the_eclipse') {
+          // v21.42 DUAL BLADES (이도류) 5-SKILL LEGENDARY KIRITO CHOREOGRAPHY (BOTH ARMS!)
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendD = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t),
+            ul: lerp3(pa.ul, pb.ul, t), ll: lerp3(pa.ll, pb.ll, t)
+          });
+          const pZ   = { s1:[0,0,0], s2:[0,0,0], hd:[0,0,0], ur:[0,0,0], lr:[0,0,0], ul:[0,0,0], ll:[0,0,0] };
+          const pRSlash = { s1:[0.20, 0.56, 0.08],  s2:[0.16, 0.62, 0.08],  hd:[-0.12,-0.38,0], ur:[-1.12, 0.44, 0.58], lr:[-0.12,-0.16, 0.44], ul:[-1.38,-0.62,-0.56], ll:[-0.32, 0.14,-0.30] };
+          const pLSlash = { s1:[0.20,-0.56,-0.08],  s2:[0.16,-0.62,-0.08],  hd:[-0.12, 0.38,0], ur:[-1.44, 0.72, 0.84], lr:[-0.38,-0.18, 0.42], ul:[-1.08,-0.34,-0.68], ll:[-0.10, 0.16,-0.44] };
+          const pXOpen  = { s1:[-0.18, 0.00, 0.00], s2:[-0.20, 0.00, 0.00], hd:[-0.14, 0.00,0], ur:[-1.54, 0.82, 0.92], lr:[-0.46,-0.18, 0.36], ul:[-1.48,-0.78,-0.88], ll:[-0.44, 0.18,-0.34] };
+          const pXClose = { s1:[0.38, 0.06, 0.00],  s2:[0.32, 0.08, 0.00],  hd:[-0.28,-0.04,0], ur:[-0.86, 0.22, 0.52], lr:[0.08,-0.16, 0.56],  ul:[-0.84,-0.22,-0.52], ll:[0.08, 0.16,-0.54] };
+          const pSpinD  = { s1:[0.18, 0.26, 0.05],  s2:[0.14, 0.30, 0.05],  hd:[-0.10,-0.20,0], ur:[-1.30, 0.46, 0.94], lr:[-0.18,-0.20, 0.24], ul:[-1.28,-0.46,-0.92], ll:[-0.18, 0.20,-0.24] };
+          const snap = (u) => 1 - Math.pow(1 - Math.min(1, u / 0.78), 2.3);
+
+          let cur = pZ, bx = 0, by = 0, bz = 0, byaw = 0;
+          const el = sp * this.actionDuration;
+
+          if (activeSkillId === 'double_circular') {
+            if (sp < 0.12) {
+              cur = blendD(pZ, pXOpen, sp / 0.12); bz = -0.26 * (sp / 0.12); by = -0.08 * (sp / 0.12);
+            } else if (sp < 0.84) {
+              const u = (sp - 0.12) / 0.72;
+              cur = pSpinD;
+              byaw = u * Math.PI * 4.0;
+              bz = Math.sin(u * Math.PI) * 2.15;
+              by = Math.sin(u * Math.PI) * 0.24;
+            } else {
+              const r = 1 - (sp - 0.84) / 0.16;
+              cur = blendD(pZ, pXClose, r); bz = 0.45 * r;
+            }
+          } else if (activeSkillId === 'end_revolver') {
+            if (sp < 0.28) {
+              const u = sp / 0.28;
+              cur = blendD(pLSlash, pRSlash, snap(u));
+              bz = 0.95 * snap(u); bx = -0.35 + 0.70 * snap(u); byaw = -0.32 + 0.68 * snap(u);
+            } else if (sp < 0.56) {
+              const u = (sp - 0.28) / 0.28;
+              cur = blendD(pRSlash, pLSlash, snap(u));
+              bz = 0.95 + 0.75 * snap(u); bx = 0.35 - 0.70 * snap(u); byaw = 0.36 - 0.72 * snap(u);
+            } else if (sp < 0.86) {
+              const u = (sp - 0.56) / 0.30;
+              cur = u < 0.55 ? blendD(pLSlash, pXOpen, u / 0.55) : blendD(pXOpen, pXClose, (u - 0.55) / 0.45);
+              bz = 1.70 + 0.95 * snap(u);
+              by = Math.sin(u * Math.PI) * 0.72;
+              byaw = u * Math.PI * 2.0;
+            } else {
+              const r = 1 - Math.pow((sp - 0.86) / 0.14, 1.5);
+              cur = blendD(pZ, pXClose, r); bz = 2.65 * r;
+            }
+          } else if (activeSkillId === 'phantom_rush') {
+            if (sp < 0.10) {
+              cur = blendD(pZ, pXClose, sp / 0.10); bz = -0.36 * (sp / 0.10); by = -0.14 * (sp / 0.10);
+            } else if (sp < 0.36) {
+              const u = (sp - 0.10) / 0.26;
+              cur = blendD(pLSlash, pRSlash, snap(u));
+              bz = -0.36 + 2.05 * snap(u); bx = -0.95 * Math.sin(u * Math.PI * 0.7); by = -0.08; byaw = -0.28;
+            } else if (sp < 0.62) {
+              const u = (sp - 0.36) / 0.26;
+              cur = blendD(pRSlash, pLSlash, snap(u));
+              bz = 1.69 + 0.95 * snap(u); bx = -0.75 + 1.65 * snap(u); by = -0.08; byaw = 0.28;
+            } else if (sp < 0.86) {
+              const u = (sp - 0.62) / 0.24;
+              cur = blendD(pXOpen, pXClose, snap(u));
+              bz = 2.64 + 0.95 * snap(u); bx = 0.90 * (1 - snap(u)); by = -0.10; byaw = 0;
+            } else {
+              const r = 1 - Math.pow((sp - 0.86) / 0.14, 1.5);
+              cur = blendD(pZ, pXClose, r); bz = 3.59 * r;
+            }
+          } else if (activeSkillId === 'starburst_stream') {
+            if (el < 0.08) {
+              const w = el / 0.08;
+              cur = blendD(pZ, pXOpen, w); bz = -0.36 * w; by = -0.10 * w;
+            } else if (el < 1.32) {
+              const seg = ((el - 0.08) / 1.24) * 12;
+              const idx = Math.min(11, Math.floor(seg));
+              const u = seg - idx;
+              const s = snap(u);
+              const pairs = [[pLSlash, pRSlash], [pRSlash, pLSlash], [pXOpen, pXClose], [pXClose, pXOpen]];
+              const pr = pairs[idx % 4];
+              cur = blendD(pr[0], pr[1], s);
+              const pulse = Math.sin(u * Math.PI);
+              bz = 0.72 + idx * 0.14 + 0.42 * pulse;
+              bx = (idx % 2 === 0 ? -0.58 + 1.16 * s : 0.58 - 1.16 * s) * 0.85;
+              by = -0.06 + 0.12 * pulse;
+              byaw = idx % 2 === 0 ? (-0.42 + 0.84 * s) : (0.42 - 0.84 * s);
+            } else if (el < 1.66) {
+              const seg = ((el - 1.32) / 0.34) * 3;
+              const idx = Math.min(2, Math.floor(seg));
+              const u = seg - idx;
+              cur = idx % 2 === 0 ? blendD(pXClose, pXOpen, snap(u)) : blendD(pXOpen, pRSlash, snap(u));
+              bz = 2.38 + 0.35 * ((el - 1.32) / 0.34);
+              by = Math.sin(((el - 1.32) / 0.34) * Math.PI * 0.55) * 0.68;
+              byaw = (idx % 2 === 0 ? 1 : -1) * 0.48 * snap(u);
+            } else if (el < 2.02) {
+              const u = (el - 1.66) / 0.36;
+              cur = u < 0.65 ? pSpinD : blendD(pSpinD, pXClose, (u - 0.65) / 0.35);
+              byaw = u * Math.PI * 2.0;
+              bz = 2.73 + 0.78 * snap(u);
+              by = Math.max(0, 0.68 * Math.cos(u * Math.PI * 0.55));
+            } else {
+              const r = 1 - Math.pow((el - 2.02) / 0.14, 1.5);
+              cur = blendD(pZ, pXClose, r); bz = 3.51 * r;
+            }
+          } else if (activeSkillId === 'the_eclipse') {
+            if (el < 0.20) {
+              const w = Math.sin((el / 0.20) * Math.PI * 0.5);
+              cur = blendD(pZ, pXOpen, w); bz = -0.45 * w; by = 0.14 * w;
+            } else if (el < 1.40) {
+              const seg = ((el - 0.20) / 1.20) * 12;
+              const idx = Math.min(11, Math.floor(seg));
+              const u = seg - idx;
+              const s = snap(u);
+              cur = idx % 2 === 0 ? blendD(pLSlash, pRSlash, s) : blendD(pRSlash, pLSlash, s);
+              const pulse = Math.sin(u * Math.PI);
+              bz = 0.90 + idx * 0.14 + 0.52 * pulse;
+              bx = Math.sin((el - 0.20) * 14.0) * 0.85;
+              by = 0.10 + 0.16 * pulse;
+              byaw = (idx % 2 === 0 ? -0.52 + 1.04 * s : 0.52 - 1.04 * s);
+            } else if (el < 1.72) {
+              const u = (el - 1.40) / 0.32;
+              cur = u < 0.5 ? blendD(pXClose, pXOpen, u * 2) : blendD(pXOpen, pSpinD, (u - 0.5) * 2);
+              bz = 2.55 + 0.45 * u;
+              by = Math.sin(u * Math.PI * 0.55) * 0.88;
+              byaw = u * Math.PI * 1.0;
+            } else if (el < 2.12) {
+              const u = (el - 1.72) / 0.40;
+              const spinEase = u < 0.78 ? (1 - Math.pow(1 - u / 0.78, 2.0)) : 1.0;
+              cur = u < 0.75 ? pSpinD : blendD(pSpinD, pXClose, (u - 0.75) / 0.25);
+              byaw = Math.PI + spinEase * Math.PI * 3.0;
+              bz = 3.00 + 0.65 * Math.sin(Math.min(1, u / 0.78) * Math.PI * 0.5);
+              by = Math.max(0, 0.88 * Math.cos(u * Math.PI * 0.54));
+            } else {
+              const r = 1 - Math.pow((el - 2.12) / 0.16, 1.5);
+              cur = blendD(pZ, pXClose, r); bz = 3.20 * r;
+            }
+          }
+          cloned.position.set(bx, by, bz);
+          cloned.rotation.y = byaw;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
+          applyProceduralBoneDelta(bones.lowerarm_l, cur.ll[0], cur.ll[1], cur.ll[2]);
+        } else if (activeSkillId === 'titan_breaker') {
           const arc = Math.sin(sp * Math.PI);
           cloned.position.y = arc * 0.45;
           cloned.position.z = arc * 0.22;
@@ -2742,12 +3193,12 @@ export function createCombatVfxManager(scene) {
   const saoFlashTex = createSaoFlashTexture();
 
   // Pre-allocated reusable object pools (ZERO runtime WebGL buffer/shader churn!)
-  const SPARK_POOL_SIZE = 64;
-  const SLASH_POOL_SIZE = 14;
-  const WAVE_POOL_SIZE = 12;
+  const SPARK_POOL_SIZE = 80;
+  const SLASH_POOL_SIZE = 18;
+  const WAVE_POOL_SIZE = 16;
   const SOLID_SHARD_COUNT = 240;
   const GLOW_SHARD_COUNT = 150;
-  const FLASH_POOL_SIZE = 20;
+  const FLASH_POOL_SIZE = 28;
 
   const _dummy = new THREE.Object3D();
   const _tmpColor = new THREE.Color();
@@ -2913,7 +3364,7 @@ export function createCombatVfxManager(scene) {
   const sharedBeamPlaneGeo = new THREE.PlaneGeometry(1, 1);
   const sharedSpiralRingGeo = new THREE.RingGeometry(0.42, 0.52, 22, 1, 0, Math.PI * 1.38);
 
-  const BEAM_POOL_SIZE = 40;
+  const BEAM_POOL_SIZE = 52;
   const beamPool = [];
   for (let i = 0; i < BEAM_POOL_SIZE; i++) {
     const grp = new THREE.Group();
@@ -2968,7 +3419,7 @@ export function createCombatVfxManager(scene) {
   }
   let beamCursor = 0;
 
-  const RING_POOL_SIZE = 84;
+  const RING_POOL_SIZE = 108;
   const spiralRingPool = [];
   for (let i = 0; i < RING_POOL_SIZE; i++) {
     const mat = new THREE.MeshBasicMaterial({
