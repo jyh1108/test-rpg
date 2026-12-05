@@ -23,6 +23,8 @@ export const REGULAR_WEAPON_IDS = [
 ];
 
 export const HIDDEN_WEAPON_IDS = ['dual_blades'];
+export const STAT_SKILL_UNLOCK_ENABLED = false; // v21.43: 능력치 스킬 해금 제한 해제 (추후 true로 재활성화 가능)
+export const DUAL_BLADES_OPEN_ENABLED = true;   // v21.43: 이도류 즉시 활성화
 
 const LEGACY_WEAPON_MIGRATION = {
   twin_daggers: 'dagger',
@@ -844,7 +846,7 @@ const NEW_WEAPON_TYPES = {
     roleTag: '히든 · 초고속 극딜',
     desc: '오직 히든 조건을 달성한 모험가만 개방할 수 있는 전설의 쌍검 무기군입니다.',
     skillPool: ['double_circular', 'end_revolver', 'phantom_rush', 'starburst_stream', 'the_eclipse'],
-    hidden: true,
+    hidden: !DUAL_BLADES_OPEN_ENABLED,
     hiddenHint: '🔒 히든 무기 — 추후 전용 해금 조건이 업데이트될 예정입니다.'
   }
 };
@@ -1088,6 +1090,7 @@ export function getWeaponTierName(weaponTypeId, itemLevel = 1, isStarter = false
 export function isWeaponUnlocked(save, weaponTypeId) {
   const wt = WEAPON_TYPES[weaponTypeId];
   if (!wt) return false;
+  if (DUAL_BLADES_OPEN_ENABLED && weaponTypeId === 'dual_blades') return true;
   if (!wt.hidden) return true;
   return Boolean(save && Array.isArray(save.unlockedHiddenWeapons) && save.unlockedHiddenWeapons.includes(weaponTypeId));
 }
@@ -1193,6 +1196,9 @@ export const SKILL_STAT_REQUIREMENTS = {
 export function ensureWeaponSystemSave(charObj) {
   if (!charObj) return;
   if (!Array.isArray(charObj.unlockedHiddenWeapons)) charObj.unlockedHiddenWeapons = [];
+  if (DUAL_BLADES_OPEN_ENABLED && !charObj.unlockedHiddenWeapons.includes('dual_blades')) {
+    charObj.unlockedHiddenWeapons.push('dual_blades');
+  }
   if (!charObj.weaponSkillLoadout || typeof charObj.weaponSkillLoadout !== 'object') {
     charObj.weaponSkillLoadout = {};
   }
@@ -1245,6 +1251,9 @@ export function checkWeaponSkillUnlock(skill, save, _totalStats = null) {
   if (!skill) return { unlocked: false, reason: '존재하지 않는 스킬', reqEntries: [] };
   if (skill.hiddenWeapon && !isWeaponUnlocked(save, skill.hiddenWeapon)) {
     return { unlocked: false, reason: '🔒 히든 무기 [이도류] 해금 필요', reqEntries: [] };
+  }
+  if (!STAT_SKILL_UNLOCK_ENABLED) {
+    return { unlocked: true, reason: '', reqEntries: [] };
   }
   const reqStats = getSkillStatRequirements(skill);
   if (!reqStats) {

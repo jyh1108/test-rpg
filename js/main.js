@@ -8478,8 +8478,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_43Note = {
+    version: 'v2.1.43 (현재 버전)',
+    date: '2026-12-05',
+    items: [
+      '[전 무기 스킬 능력치 해금 제한 해제] 모든 8종 무기의 전체 스킬을 능력치 투자 조건 없이 즉시 자유롭게 장착·강화할 수 있도록 해제 (특성 초기화 시에도 스킬이 빠지지 않으며, 추후 스위치 한 줄로 재활성화 가능)',
+      '[히든 무기 "이도류" 즉시 활성화] 이도류 무기군과 5종 전용 스킬(더블 서큘러·엔드 리볼버·팬텀 러시·스타버스트 스트림·디 이클립스)을 즉시 개방하고, 드랍·대장간 및 테스트 도구 [무기 8종 체험 지급]에 이도류를 포함해 바로 장착·테스트할 수 있도록 반영'
+    ]
+  };
   const v2_1_42Note = {
-    version: 'v2.1.42 (현재 버전)',
+    version: 'v2.1.42',
     date: '2026-12-05',
     items: [
       '[단검 · 대검 · 지팡이 · 이도류 4대 무기 20종 스킬 SAO 전면 리뉴얼 & 신규 스킬 4종 추가] 각 무기마다 SAO 원작 감성의 신규 스킬 1종과 전용 일러스트 아이콘(rapid_bite.png · cascade.png · starlight_rain.png · end_revolver.png)을 추가해 모두 5스킬 체제로 통일',
@@ -9252,7 +9260,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -9655,7 +9663,7 @@ function renderPartyModal() {
             🎁 테스트 루비 +500
           </button>
           <button type="button" class="sao-test-btn wep" id="btn-test-weapons-5">
-            ⚔️ 무기 7종 체험 지급
+            ⚔️ 무기 8종 체험 지급 (이도류 포함)
           </button>
         </div>
       </div>
@@ -9682,13 +9690,13 @@ function renderPartyModal() {
     document.getElementById('btn-test-weapons-5')?.addEventListener('click', () => {
       if (!save) return;
       const fl = Math.max(1, Math.min(5, save.unlockedFloor || 1));
-      REGULAR_WEAPON_IDS.forEach((wid) => {
+      ACTIVE_WEAPON_ORDER.forEach((wid) => {
         const it = generateLootItem({ floorNum: fl, forcedSlot: 'weapon', forcedWeaponType: wid, forcedRarity: 'rare' });
         save.bag.unshift(it);
       });
       persistSave();
       updateHud();
-      showToast('⚔️ 무기 7종(검방·한손검·레이피어·단검·대검·둔기·지팡이)을 가방에 지급했습니다!');
+      showToast('⚔️ 무기 8종(검방·한손검·레이피어·단검·대검·둔기·지팡이·이도류)을 가방에 지급했습니다!');
     });
     return;
   }
