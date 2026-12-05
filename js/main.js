@@ -1232,7 +1232,7 @@ const state = {
     x: 0, z: 4, rotY: Math.PI,
     hp: 1000, maxHp: 1000,
     mp: 120, maxMp: 120,
-    shield: 0, downed: false,
+    shield: 0, shieldTimer: 0, downed: false,
     invulnTimer: 0, dodgeCd: 0, sk1Cd: 0, sk2Cd: 0, atkCd: 0, potionCd: 0,
     dashTimer: 0, dashDuration: 0.24, dashDist: 2.35, dashDirX: 0, dashDirZ: 0, dashSparkDone: false,
     faceLockTimer: 0,
@@ -1899,6 +1899,8 @@ initPartyBoardUI({
         tRotY: remote.r || Math.PI,
         hp: remote.hp || 1000,
         maxHp: remote.mhp || 1000,
+        shield: remote.sh || 0,
+        shieldTimer: 0,
         downed: Boolean(remote.dn),
         lastActSeq: remote.aSeq || 0,
         lastSeen: Date.now(),
@@ -1917,6 +1919,7 @@ initPartyBoardUI({
     peer.tRotY = remote.r ?? peer.tRotY;
     peer.hp = remote.hp;
     peer.maxHp = remote.mhp || peer.maxHp;
+    if (typeof remote.sh === 'number') peer.shield = remote.sh;
     peer.downed = Boolean(remote.dn);
     peer.lastSeen = Date.now();
 
@@ -2432,7 +2435,7 @@ function spawnAiSquad(stats) {
       x: p.x, z: p.z,
       hp: Math.round(stats.maxHp * (p.weaponTypeId === 'sword_shield' ? 1.25 : 0.9)),
       maxHp: Math.round(stats.maxHp * (p.weaponTypeId === 'sword_shield' ? 1.25 : 0.9)),
-      shield: 0, atk: Math.round(refAtk * 0.45),
+      shield: 0, shieldTimer: 0, atk: Math.round(refAtk * 0.45),
       downed: false, atkTimer: Math.random(), supportTimer: 4.5, mesh
     });
   });
@@ -2523,7 +2526,7 @@ function enterTown() {
   resetTownCamera();
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
-  state.player.shield = 0; state.player.downed = false; state.player.potionCd = 0;
+  state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false; state.player.potionCd = 0;
   rebuildPlayerMesh();
 
   setTownEnvironment(true);
@@ -2572,6 +2575,7 @@ function startDuelCombat(cfg) {
   state.player.mp = stats.maxMp;
   state.player.maxMp = stats.maxMp;
   state.player.shield = 0;
+  state.player.shieldTimer = 0;
   state.player.downed = false;
   state.player.invulnTimer = 0;
   state.player.dodgeCd = 0;
@@ -3102,7 +3106,7 @@ function startDungeonCombat(dungeonId, opts = {}) {
   state.player.x = spSlot.x; state.player.z = spSlot.z; state.player.rotY = Math.PI;
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
-  state.player.shield = 0; state.player.downed = false;
+  state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false;
   state.player.dodgeCd = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.potionCd = 0;
   rebuildPlayerMesh();
 
@@ -3225,7 +3229,7 @@ function startFloorCombat(floorNum, opts = {}) {
   state.player.x = spSlot.x; state.player.z = spSlot.z; state.player.rotY = Math.PI;
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
-  state.player.shield = 0; state.player.downed = false;
+  state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false;
   state.player.dodgeCd = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.potionCd = 0;
   rebuildPlayerMesh();
 
@@ -3552,11 +3556,31 @@ function grantPartyHeal(ratio) {
   state.allies.forEach((a) => { if (!a.downed) a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * ratio)); });
 }
 
-function grantPartyShield(ratio) {
+function grantPartyShield(ratio, duration = 0) {
   const shAmt = Math.round(state.player.maxHp * ratio);
-  state.player.shield = Math.min(Math.round(state.player.maxHp * 0.65), Math.round(state.player.shield + shAmt));
-  spawnFloatingText(`SHIELD +${shAmt}`, state.player.x, state.player.z, '#38bdf8');
-  state.allies.forEach((a) => { if (!a.downed) a.shield = Math.min(Math.round(a.maxHp * 0.65), Math.round(a.shield + Math.round(a.maxHp * ratio))); });
+  state.player.shield = Math.min(Math.round(state.player.maxHp * 0.65), Math.round((state.player.shield || 0) + shAmt));
+  if (duration > 0) {
+    state.player.shieldTimer = Math.max(state.player.shieldTimer || 0, duration);
+  }
+  spawnFloatingText(duration > 0 ? `SHIELD +${shAmt} (${duration}s)` : `SHIELD +${shAmt}`, state.player.x, state.player.z, '#38bdf8');
+  state.allies.forEach((a) => {
+    if (a.downed) return;
+    const allySh = Math.round(a.maxHp * ratio);
+    a.shield = Math.min(Math.round(a.maxHp * 0.65), Math.round((a.shield || 0) + allySh));
+    if (duration > 0) {
+      a.shieldTimer = Math.max(a.shieldTimer || 0, duration);
+    }
+    combatVfx.spawnHitSparks({ x: a.x, y: 1.15, z: a.z, color: 0x38bdf8, count: 5 });
+  });
+  Object.values(state.remotePeers).forEach((p) => {
+    if (!p || p.downed || p.mode !== 'combat') return;
+    const pMax = Math.max(1, p.maxHp || 1000);
+    const pSh = Math.round(pMax * ratio);
+    p.shield = Math.min(Math.round(pMax * 0.65), Math.round((p.shield || 0) + pSh));
+    if (duration > 0) {
+      p.shieldTimer = Math.max(p.shieldTimer || 0, duration);
+    }
+  });
 }
 
 function mergeConsumableSummary(list) {
@@ -3889,7 +3913,7 @@ function performAttack(skillObj = null) {
   }
 
   if (skillObj?.healParty) { grantPartyHeal(skillObj.healParty); }
-  if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty); }
+  if (skillObj?.shieldParty) { grantPartyShield(skillObj.shieldParty, skillObj.shieldDuration || 0); }
 
   const onBasicAttackMpGain = () => {
     if (MP_SYSTEM_ENABLED && !skillObj) state.player.mp = Math.min(state.player.maxMp, state.player.mp + 4);
@@ -4145,10 +4169,120 @@ function performAttack(skillObj = null) {
     );
     return;
   } else if (sid === 'guardian_sanctuary') {
-    // 검방 2번: Radiant golden-cyan sacred protective dome around shield & party!
-    combatVfx.spawnSacredDome({ x: px0, z: pz0, radius: 3.1, color: 0xfbbf24, ringColor: 0x38bdf8, opacity: 0.46, duration: 0.82 });
-    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0xfde047, maxRadius: 3.6, duration: 0.45 });
-    state.shakeTimer = 0.12;
+    // 검방 4번 [수호의 성역 (Guardian Sanctuary)] v21.37:
+    // 파티 전원 7초 보호막(15초 쿨) + 황금·시안 성역 돔 전개 + 주변 몬스터·보스를 성역 범위(4.0m) 밖으로 강하게 날려버림!
+    state.player.swingTimer = 0.78;
+    state.player.skillLockTimer = 0.80;
+    const sancRad = Number(skillObj?.sanctuaryRadius || 4.0);
+
+    const triggerSanctuaryBlast = () => {
+      if (state.mode !== 'combat' || state.player.downed) return;
+      const sx = state.player.x;
+      const sz = state.player.z;
+      const isCritHit = Math.random() < stats.crit;
+      const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
+      const blastDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      state.shakeTimer = Math.max(state.shakeTimer || 0, 0.22);
+
+      // Radiant Sanctuary Dome + Expanding Golden/Cyan Knockback Shockwaves
+      combatVfx.spawnSacredDome({ x: sx, z: sz, radius: sancRad, color: 0xfbbf24, ringColor: 0x38bdf8, opacity: 0.48, duration: 1.05 });
+      combatVfx.spawnSkillWave({ x: sx, z: sz, color: 0x38bdf8, maxRadius: sancRad + 0.85, duration: 0.50 });
+      combatVfx.spawnSkillWave({ x: sx, z: sz, color: 0xfde047, maxRadius: sancRad + 0.25, duration: 0.36 });
+      combatVfx.spawnHitSparks({ x: sx, y: 1.15, z: sz, color: 0x7dd3fc, count: 14 });
+
+      if (state.combatType === 'dungeon') {
+        state.mobs.forEach((m) => {
+          if (!m || m.hp <= 0) return;
+          const dx = m.x - sx;
+          const dz = m.z - sz;
+          const dist = Math.hypot(dx, dz);
+          if (dist <= sancRad + 0.65) {
+            const nx = dist > 0.08 ? dx / dist : Math.sin(Math.random() * Math.PI * 2);
+            const nz = dist > 0.08 ? dz / dist : Math.cos(Math.random() * Math.PI * 2);
+            const targetDist = sancRad + (m.isMidBoss ? 1.25 : 1.75);
+            const pushDist = Math.max(2.35, targetDist - dist);
+            const kbDur = m.isMidBoss ? 0.30 : 0.36;
+
+            m.kbDuration = kbDur;
+            m.kbTimer = kbDur;
+            m.kbVx = nx * (pushDist / kbDur);
+            m.kbVz = nz * (pushDist / kbDur);
+            m.kbArcY = m.isMidBoss ? 0.55 : 1.05;
+            m.swingTimer = 0;
+            m.chargeTimer = 0;
+            if (Array.isArray(m.pendingHits)) m.pendingHits.length = 0;
+            if (m.mesh?.userData?.animCtrl) m.mesh.userData.animCtrl.triggerHit();
+
+            combatVfx.spawnHitSparks({ x: m.x, y: 1.05, z: m.z, color: 0xfde047, count: 8 });
+            spawnFloatingText('💨 넉백!', m.x, m.z, '#7dd3fc');
+            damageMob(
+              m,
+              blastDmg,
+              isCritHit,
+              staggerGain,
+              dmgType,
+              calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers)
+            );
+          }
+        });
+      } else if (state.combatType === 'boss' && state.boss) {
+        for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+          const t = state.totems[ti];
+          if (Math.hypot(t.x - sx, t.z - sz) <= sancRad + 0.6) {
+            t.hp -= blastDmg;
+            spawnFloatingText(`-${blastDmg}`, t.x, t.z, '#e879f9');
+            if (t.hp <= 0) {
+              scene.remove(t.mesh); state.totems.splice(ti, 1);
+            }
+          }
+        }
+        const b = state.boss;
+        if (b && b.hp > 0 && !((b.stealthTimer || 0) > 0 || b.isStealthed)) {
+          const dx = b.x - sx;
+          const dz = b.z - sz;
+          const dist = Math.hypot(dx, dz);
+          if (dist <= sancRad + 0.85) {
+            // Knock Floor Boss cleanly outside the Sanctuary edge as well (unless casting a major room pattern)
+            if (!b.castingSpecial) {
+              const nx = dist > 0.08 ? dx / dist : aimX;
+              const nz = dist > 0.08 ? dz / dist : aimZ;
+              const targetDist = sancRad + 0.85;
+              const pushDist = Math.max(1.85, targetDist - dist);
+              const kbDur = 0.28;
+              b.kbDuration = kbDur;
+              b.kbTimer = kbDur;
+              b.kbVx = nx * (pushDist / kbDur);
+              b.kbVz = nz * (pushDist / kbDur);
+              b.kbArcY = 0.28;
+              b.swingTimer = 0;
+              b.chargeTimer = 0;
+              if (Array.isArray(b.pendingStabs)) b.pendingStabs.length = 0;
+              spawnFloatingText('💨 넉백!', b.x, b.z, '#7dd3fc');
+            }
+            const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, b.element || 'none', stats.elementPowers);
+            let finalDmg = Math.max(1, Math.round(blastDmg * elemInfo.mult));
+            if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+            if (b.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+            applyBossDamage(finalDmg, isCritHit, false, staggerGain, dmgType, elemInfo);
+            channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+          }
+        }
+      }
+    };
+
+    state.pendingSkillEvents.push(
+      {
+        delay: 0.04,
+        fn: () => {
+          combatVfx.spawnHitSparks({ x: px0 + rightX * 0.45, y: 1.05, z: pz0 + rightZ * 0.45, color: 0xfde047, count: 7 });
+        }
+      },
+      {
+        delay: 0.20,
+        fn: triggerSanctuaryBlast
+      }
+    );
+    return;
   } else if (sid === 'vertical_arc') {
     // 한손검 2번 [버티컬 아크]: 오른쪽 상단 사선 내려베기(1획) -> 꼭짓점 전환 -> 올려베기(2획) V자 완성!
     state.player.swingTimer = 0.80;
@@ -5162,7 +5296,9 @@ function damagePlayer(rawDmg, attackerElem = 'none') {
   state.shakeTimer = 0.14;
   if (state.player.shield > 0) {
     const absorbed = Math.min(state.player.shield, actual);
-    state.player.shield -= absorbed; actual -= absorbed;
+    state.player.shield = Math.max(0, state.player.shield - absorbed);
+    if (state.player.shield <= 0) state.player.shieldTimer = 0;
+    actual -= absorbed;
     spawnFloatingText(`보호막 -${absorbed}`, state.player.x, state.player.z, '#38bdf8');
   }
   if (actual > 0) {
@@ -5348,6 +5484,27 @@ function updateMobs(dt) {
 
   state.mobs.forEach((m) => {
     const mCtrl = m.mesh?.userData?.animCtrl;
+    // v21.37 Smooth Flying Knockback Physics (blasts mobs cleanly outside Sanctuary dome!)
+    if ((m.kbTimer || 0) > 0) {
+      m.kbTimer = Math.max(0, m.kbTimer - dt);
+      const kbDur = Math.max(0.01, m.kbDuration || 0.34);
+      const kbP = 1 - m.kbTimer / kbDur;
+      const easeSpd = Math.max(0.18, 1.55 * (1 - kbP * 0.80));
+      m.x += (m.kbVx || 0) * easeSpd * dt;
+      m.z += (m.kbVz || 0) * easeSpd * dt;
+      clampArenaPos(m);
+      const kbY = Math.sin(kbP * Math.PI) * (m.kbArcY || 0.95);
+      if (m.mesh) m.mesh.position.set(m.x, kbY, m.z);
+      if (mCtrl) {
+        mCtrl.setLocomotion('idle', 0.6);
+        mCtrl.update(dt);
+      }
+      if (m.kbTimer <= 0 && m.mesh) {
+        m.mesh.position.y = 0;
+        combatVfx.spawnHitSparks({ x: m.x, y: 0.25, z: m.z, color: 0xbae6fd, count: 4 });
+      }
+      return;
+    }
     if (m.staggeredTimer > 0) {
       m.staggeredTimer -= dt;
       if (Array.isArray(m.pendingHits)) m.pendingHits.length = 0;
@@ -5596,6 +5753,25 @@ function updateBoss(dt) {
     } else {
       b.mesh.rotation.z = b.staggeredTimer > 0 ? Math.sin(performance.now() * 0.03) * 0.14 : 0;
     }
+    return;
+  }
+
+  if ((b.kbTimer || 0) > 0) {
+    b.kbTimer = Math.max(0, b.kbTimer - dt);
+    const kbDur = Math.max(0.01, b.kbDuration || 0.28);
+    const kbP = 1 - b.kbTimer / kbDur;
+    const easeSpd = Math.max(0.20, 1.50 * (1 - kbP * 0.78));
+    b.x += (b.kbVx || 0) * easeSpd * dt;
+    b.z += (b.kbVz || 0) * easeSpd * dt;
+    clampArenaPos(b);
+    const kbY = Math.sin(kbP * Math.PI) * (b.kbArcY || 0.28);
+    if (b.mesh) b.mesh.position.set(b.x, kbY, b.z);
+    if (bCtrl) {
+      bCtrl.setLocomotion('idle', 0.6);
+      bCtrl.update(dt);
+    }
+    if (b.kbTimer <= 0 && b.mesh) b.mesh.position.y = 0;
+    if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), false);
     return;
   }
 
@@ -6136,6 +6312,10 @@ function updateAllies(dt) {
   if (state.combatType === 'boss' && !state.boss) return;
 
   state.allies.forEach((a) => {
+    if ((a.shieldTimer || 0) > 0) {
+      a.shieldTimer = Math.max(0, a.shieldTimer - dt);
+      if (a.shieldTimer <= 0) a.shield = 0;
+    }
     const aCtrl = a.mesh?.userData?.animCtrl;
     if (a.downed) {
       if (aCtrl) { aCtrl.downed = true; aCtrl.update(dt); }
@@ -6739,8 +6919,11 @@ function updateHud() {
   }
   document.getElementById('hud-shield-fill').style.width = `${shPct}%`;
   const shRounded = Math.round(state.player.shield || 0);
+  const shSecTxt = shRounded > 0 && (state.player.shieldTimer || 0) > 0
+    ? ` (${Math.ceil(state.player.shieldTimer)}s)`
+    : '';
   document.getElementById('hud-hp-text').textContent = shRounded > 0
-    ? `${Math.round(state.player.hp)}+${shRounded} / ${Math.round(state.player.maxHp)}`
+    ? `${Math.round(state.player.hp)}+${shRounded}${shSecTxt} / ${Math.round(state.player.maxHp)}`
     : `${Math.round(state.player.hp)} / ${Math.round(state.player.maxHp)}`;
 
   if (MP_SYSTEM_ENABLED) {
@@ -6771,21 +6954,27 @@ function updateHud() {
     buffsRow.innerHTML = nextBuffsHtml;
   }
 
-  const renderSaoPartyRow = (displayName, hpVal, maxHpVal, isDowned = false) => {
-    const pct = isDowned ? 0 : Math.max(0, Math.min(100, ((hpVal || 0) / Math.max(1, maxHpVal || 1)) * 100));
+  const renderSaoPartyRow = (displayName, hpVal, maxHpVal, isDowned = false, shieldVal = 0) => {
+    const maxH = Math.max(1, maxHpVal || 1);
+    const pct = isDowned ? 0 : Math.max(0, Math.min(100, ((hpVal || 0) / maxH) * 100));
+    const shPct = isDowned ? 0 : Math.max(0, Math.min(100, ((shieldVal || 0) / maxH) * 100));
+    const hasShield = shPct > 0.5;
     const hpStateCls = isDowned ? 'dead' : (pct < 25 ? 'low' : (pct < 50 ? 'mid' : ''));
-    return `<div class="sao-party-row${isDowned ? ' downed' : ''}">`
+    return `<div class="sao-party-row${isDowned ? ' downed' : ''}${hasShield ? ' shielded' : ''}">`
       + `<div class="sao-p-notch" aria-hidden="true"><svg viewBox="0 0 8 20" preserveAspectRatio="none"><path d="M0.5,0.5 L7.5,0.5 L7.5,19.5 L0.5,19.5 L0.5,14.8 L3.2,14.8 C5.2,14.8 5.9,13 5.9,10 C5.9,7 5.2,5.2 3.2,5.2 L0.5,5.2 Z" fill="rgba(164, 170, 178, 0.40)" stroke="rgba(235, 240, 245, 0.42)" stroke-width="0.9"/></svg></div>`
       + `<div class="sao-p-plate">`
       + `<span class="sao-p-name">${displayName}</span>`
-      + `<div class="sao-p-hp-shell"><div class="sao-p-hp-inner"><div class="sao-p-hp-fill ${hpStateCls}" style="width:${pct.toFixed(1)}%"></div></div></div>`
+      + `<div class="sao-p-hp-shell"><div class="sao-p-hp-inner">`
+      + `<div class="sao-p-hp-fill ${hpStateCls}" style="width:${pct.toFixed(1)}%"></div>`
+      + (hasShield ? `<div class="sao-p-shield-fill" style="width:${shPct.toFixed(1)}%"></div>` : '')
+      + `</div></div>`
       + `</div></div>`;
   };
   const onlineRows = Object.values(state.remotePeers).map((p) =>
-    renderSaoPartyRow(p.name || '파티원', p.hp || 0, p.maxHp || 1, Boolean(p.downed))
+    renderSaoPartyRow(p.name || '파티원', p.hp || 0, p.maxHp || 1, Boolean(p.downed), p.shield || 0)
   );
   const aiRows = state.allies.map((a) =>
-    renderSaoPartyRow(a.name.split('_')[0], a.hp, a.maxHp, Boolean(a.downed))
+    renderSaoPartyRow(a.name.split('_')[0], a.hp, a.maxHp, Boolean(a.downed), a.shield || 0)
   );
   let syncBadge = '';
   if (isOnlineMultiParty(save)) {
@@ -7102,8 +7291,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_37Note = {
+    version: 'v2.1.37 (현재 버전)',
+    date: '2026-12-05',
+    items: [
+      '[검방패 "수호의 성역" 전면 리뉴얼 — 7초 지속 보호막 · 15초 쿨타임 · 성역 밖 광역 넉백] 보호막에 7초 지속시간(만료 시 자동 소멸·HUD 남은 초 표시)을 부여하고 쿨타임을 15초로 조정했으며, 방패 전개 모션과 함께 성역(4.0m) 안의 주변 몬스터와 보스를 실제 물리 넉백(포물선 비산 + 공격 캔슬)으로 성역 범위 밖으로 시원하게 날려버리도록 구현',
+      '[파티원 체력바 보호막 시각화] 보호막이 적용되면 내 체력바뿐 아니라 좌측 SAO 파티원(AI·온라인) 체력바에도 푸른 시안 보호막 게이지와 빛나는 외곽선 테두리가 실시간으로 표시되도록 개선'
+    ]
+  };
   const v2_1_36Note = {
-    version: 'v2.1.36 (현재 버전)',
+    version: 'v2.1.36',
     date: '2026-12-05',
     items: [
       '[검방패 2번째 신규 스킬 추가: 하울 (Howl)] 방패를 높이 들고 기합을 내질러 주변 모든 몬스터와 보스의 헤이트를 끌어당겨 자신에게 어그로를 고정(8초~12초, 스킬 레벨 비례)시키는 탱커 전용 도발기 추가 (전용 아이콘 assets/skills/howl.png 포함 · 해금 조건: 활력 6 · 수완 4 · 검방패 총 5스킬)',
@@ -7828,7 +8025,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -8400,6 +8597,18 @@ function animate(now) {
   state.player.atkCd = Math.max(0, state.player.atkCd - dt);
   state.player.potionCd = Math.max(0, state.player.potionCd - dt);
   state.player.invulnTimer = Math.max(0, state.player.invulnTimer - dt);
+  if ((state.player.shieldTimer || 0) > 0) {
+    state.player.shieldTimer = Math.max(0, state.player.shieldTimer - dt);
+    if (state.player.shieldTimer <= 0) {
+      state.player.shield = 0;
+    }
+  }
+  Object.values(state.remotePeers).forEach((p) => {
+    if (p && (p.shieldTimer || 0) > 0) {
+      p.shieldTimer = Math.max(0, p.shieldTimer - dt);
+      if (p.shieldTimer <= 0) p.shield = 0;
+    }
+  });
 
   if (tickActiveBuffs(state.player.activeBuffs, dt)) {
     syncPlayerMaxHp();

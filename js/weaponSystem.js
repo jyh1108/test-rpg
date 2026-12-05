@@ -94,15 +94,17 @@ const NEW_SKILLS = {
     icon: '💠',
     weaponTypeId: 'sword_shield',
     dmgType: 'phys',
-    cd: 9.0,
+    cd: 15.0,
     mpCost: 26,
-    range: 2.05,
-    stagger: 22,
+    range: 4.0,
+    stagger: 28,
     scale: { phys: 1.35, mag: 0 },
     shieldParty: 0.28,
+    shieldDuration: 7.0,
+    sanctuaryRadius: 4.0,
     maxLevel: 5,
     reqLevel: 1,
-    desc: '파티 전원에게 최대 HP 28% 보호막을 전개하며 주변 적을 밀어냅니다.'
+    desc: '방패를 전개해 파티 전원에게 7초간 유지되는 최대 HP 28% 보호막을 부여하고, 성역 안의 모든 주변 몬스터를 성역 범위 밖으로 강하게 날려버립니다.'
   },
   vertical_arc: {
     id: 'vertical_arc',
@@ -1231,6 +1233,8 @@ export function scaleWeaponSkill(skill, level = 1) {
     stagger: Math.round((skill.stagger || 20) * (1 + (lv - 1) * 0.08)),
     healParty: skill.healParty ? Number((skill.healParty + (lv - 1) * 0.03).toFixed(2)) : 0,
     shieldParty: skill.shieldParty ? Number((skill.shieldParty + (lv - 1) * 0.03).toFixed(2)) : 0,
+    shieldDuration: skill.shieldDuration ? Number(skill.shieldDuration) : 0,
+    sanctuaryRadius: skill.sanctuaryRadius ? Number(skill.sanctuaryRadius) : 0,
     tauntDuration: skill.tauntDuration ? Number((skill.tauntDuration + (lv - 1) * 1.0).toFixed(1)) : 0,
     cd: Number(Math.max(1.8, (skill.cd || 5) * (1 - (lv - 1) * 0.04)).toFixed(1))
   };

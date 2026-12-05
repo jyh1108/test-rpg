@@ -832,7 +832,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     shield_bash:         { clips: ['shield_oneshot', 'defend'],              dur: 0.46, hand: 'left',  color: 0x38bdf8, glowDur: 0.58 },
     howl:                { clips: ['idle_shield', 'idle_a'],                 dur: 0.92, hand: 'left',  color: 0xf97316, glowDur: 1.12, proceduralPose: true },
     sunlight_slant:      { clips: ['idle_shield', 'idle_a'],                 dur: 0.80, hand: 'right', color: 0xfacc15, glowDur: 0.96, proceduralPose: true },
-    guardian_sanctuary:  { clips: ['defend', 'power_burst'],                 dur: 0.60, hand: 'left',  color: 0xfbbf24, glowDur: 0.72 },
+    guardian_sanctuary:  { clips: ['idle_shield', 'idle_a'],                 dur: 0.82, hand: 'left',  color: 0xfbbf24, glowDur: 1.05, proceduralPose: true },
     vertical_arc:        { clips: ['idle_sword', 'idle_a'], dur: 0.82, hand: 'right', color: 0x38bdf8, glowDur: 0.90, proceduralPose: true },
     aegis_counter:       { clips: ['shield_oneshot', 'sword_attack'],        dur: 0.58, hand: 'both',  color: 0xfde047, leftColor: 0xfbbf24, glowDur: 0.68 },
     // 2) 한손검 (One-Hand Sword)
@@ -1413,7 +1413,59 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           applyProceduralBoneDelta(bones.spine_02, 0.16 * env, -0.32 * env, 0);
           applyProceduralBoneDelta(bones.upperarm_l, -0.38 * env, 0.62 * env, 0.25 * env);
           applyProceduralBoneDelta(bones.upperarm_r, 0.25 * env, -0.40 * env, -0.25 * env);
-        } else if (activeSkillId === 'guardian_sanctuary' || activeSkillId === 'aegis_barrier') {
+        } else if (activeSkillId === 'guardian_sanctuary') {
+          // v21.37 수호의 성역 전용 모션: 방패를 가슴에 모아 힘을 응축 -> 양팔을 넓게 펼쳐 성역 돔 전개 & 주변 적 날리기!
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendPose = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
+            ul: lerp3(pa.ul, pb.ul, t)
+          });
+          const pZ = { s1:[0,0,0], s2:[0,0,0], hd:[0,0,0], ur:[0,0,0], lr:[0,0,0], hr:[0,0,0], ul:[0,0,0] };
+          const pBrace = {
+            s1:[0.24, -0.16, 0], s2:[0.20, -0.18, 0], hd:[0.18, 0.10, 0],
+            ur:[0.18, -0.22, -0.16], lr:[0.14, 0, 0.12], hr:[0,0,0],
+            ul:[0.22, 0.42, 0.24]
+          };
+          const pExpand = {
+            s1:[-0.18, -0.22, -0.04], s2:[-0.20, -0.24, -0.04], hd:[-0.20, 0.14, 0],
+            ur:[0.32, -0.52, -0.44], lr:[0.06, 0, 0.12], hr:[0.08, 0, 0],
+            ul:[-0.96, 0.78, 0.56]
+          };
+          let cur, bodyY = 0, bodyZ = 0;
+          if (sp < 0.23) {
+            const w = Math.sin((sp / 0.23) * Math.PI * 0.5);
+            cur = blendPose(pZ, pBrace, w);
+            bodyY = -0.12 * w;
+            bodyZ = -0.12 * w;
+          } else if (sp < 0.48) {
+            const raw = (sp - 0.23) / 0.25;
+            const s = 1 - Math.pow(1 - raw, 2.5);
+            cur = blendPose(pBrace, pExpand, s);
+            bodyY = -0.12 + 0.18 * s;
+            bodyZ = -0.12 + 0.30 * s;
+          } else if (sp < 0.76) {
+            cur = pExpand;
+            bodyY = 0.06;
+            bodyZ = 0.18;
+          } else {
+            const raw = (sp - 0.76) / 0.24;
+            const r = 1 - raw * raw;
+            cur = blendPose(pZ, pExpand, r);
+            bodyY = 0.06 * r;
+            bodyZ = 0.18 * r;
+          }
+          cloned.position.x = 0;
+          cloned.position.y = bodyY;
+          cloned.position.z = bodyZ;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
+        } else if (activeSkillId === 'aegis_barrier') {
           const env = Math.sin(sp * Math.PI);
           applyProceduralBoneDelta(bones.spine_01, -0.08 * env, -0.15 * env, 0);
           applyProceduralBoneDelta(bones.upperarm_l, -0.55 * env, 0.45 * env, 0.30 * env);

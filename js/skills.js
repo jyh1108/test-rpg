@@ -197,7 +197,8 @@ function buildWeaponSkillsTabHtml(save, stats) {
     const dmgCoef = scaled.dmgType === 'mag' ? scaled.scale.mag : scaled.scale.phys;
     const extraTags = [];
     if (scaled.healParty) extraTags.push(`💚 회복 ${Math.round(scaled.healParty * 100)}%`);
-    if (scaled.shieldParty) extraTags.push(`💠 보호막 ${Math.round(scaled.shieldParty * 100)}%`);
+    if (scaled.shieldParty) extraTags.push(scaled.shieldDuration ? `💠 보호막 ${Math.round(scaled.shieldParty * 100)}% (${scaled.shieldDuration}s)` : `💠 보호막 ${Math.round(scaled.shieldParty * 100)}%`);
+    if (scaled.sanctuaryRadius) extraTags.push('💨 광역 넉백');
     if (scaled.tauntDuration) extraTags.push(`🔥 도발·어그로 ${scaled.tauntDuration}s`);
     if (scaled.blinkToBoss) extraTags.push('💨 순간돌진');
 
