@@ -830,6 +830,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
   const SKILL_ANIM_PROFILES = {
     // 1) 검방패 (Sword & Shield): Shield skills glow LEFT SHIELD ONLY! Sword skills glow RIGHT SWORD ONLY!
     shield_bash:         { clips: ['shield_oneshot', 'defend'],              dur: 0.46, hand: 'left',  color: 0x38bdf8, glowDur: 0.58 },
+    howl:                { clips: ['idle_shield', 'idle_a'],                 dur: 0.92, hand: 'left',  color: 0xf97316, glowDur: 1.12, proceduralPose: true },
     sunlight_slant:      { clips: ['idle_shield', 'idle_a'],                 dur: 0.80, hand: 'right', color: 0xfacc15, glowDur: 0.96, proceduralPose: true },
     guardian_sanctuary:  { clips: ['defend', 'power_burst'],                 dur: 0.60, hand: 'left',  color: 0xfbbf24, glowDur: 0.72 },
     vertical_arc:        { clips: ['idle_sword', 'idle_a'], dur: 0.82, hand: 'right', color: 0x38bdf8, glowDur: 0.90, proceduralPose: true },
@@ -1256,6 +1257,78 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
           applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
           applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0] + 0.24 * dartAmt, cur.ul[1], cur.ul[2]);
+        } else if (activeSkillId === 'howl') {
+          // v21.36 검방패 2번 [하울 (Howl)]: 방패를 높이 들고 기합을 내지르는 탱커 어그로 도발 모션 (0.92s)
+          const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          const blendPose = (pa, pb, t) => ({
+            s1: lerp3(pa.s1, pb.s1, t), s2: lerp3(pa.s2, pb.s2, t), hd: lerp3(pa.hd, pb.hd, t),
+            ur: lerp3(pa.ur, pb.ur, t), lr: lerp3(pa.lr, pb.lr, t), hr: lerp3(pa.hr, pb.hr, t),
+            ul: lerp3(pa.ul, pb.ul, t)
+          });
+          const pZ = {
+            s1: [0, 0, 0], s2: [0, 0, 0], hd: [0, 0, 0],
+            ur: [0, 0, 0], lr: [0, 0, 0], hr: [0, 0, 0], ul: [0, 0, 0]
+          };
+          // Coiled breath gather (자세를 낮추고 방패를 가슴 쪽으로 모아 기합 준비)
+          const pCoil = {
+            s1: [0.22, -0.14, 0],      s2: [0.20, -0.16, 0],      hd: [0.24, 0.08, 0],
+            ur: [0.22, -0.20, -0.18],  lr: [0.16, 0, 0.14],       hr: [0, 0, 0],
+            ul: [0.18, 0.34, 0.20]
+          };
+          // Shield-Raised Warcry Roar (왼손 방패를 높이 치켜들고 가슴을 활짝 열어 포효! 오른손 검은 뒤로 고정)
+          const pRoar = {
+            s1: [-0.22, -0.26, -0.06], s2: [-0.24, -0.28, -0.06], hd: [-0.32, 0.14, 0],
+            ur: [0.40, -0.44, -0.34],  lr: [0.12, 0, 0.16],       hr: [0.10, 0, 0],
+            ul: [-1.08, 0.66, 0.44]
+          };
+
+          let cur;
+          let bodyY = 0, bodyZ = 0, bodyYaw = 0;
+
+          if (sp < 0.22) {
+            // Beat 0 (0.00..0.20s): 낮게 웅크리며 기합 모으기
+            const w = Math.sin((sp / 0.22) * Math.PI * 0.5);
+            cur = blendPose(pZ, pCoil, w);
+            bodyY = -0.10 * w;
+            bodyZ = -0.14 * w;
+            bodyYaw = -0.12 * w;
+          } else if (sp < 0.46) {
+            // Beat 1 (0.20..0.42s): 방패를 높이 들며 포효 폭발!
+            const raw = (sp - 0.22) / 0.24;
+            const s = 1 - Math.pow(1 - raw, 2.4);
+            cur = blendPose(pCoil, pRoar, s);
+            bodyY = -0.10 + 0.16 * s;
+            bodyZ = -0.14 + 0.38 * s;
+            bodyYaw = -0.12 - 0.16 * s;
+          } else if (sp < 0.78) {
+            // Beat 2 (0.42..0.72s): 방패 치켜든 채 기합 유지 (미세한 포효 떨림)
+            const u = (sp - 0.46) / 0.32;
+            const vib = Math.sin(u * Math.PI * 10) * 0.018 * (1 - u * 0.5);
+            cur = pRoar;
+            bodyY = 0.06 + Math.abs(vib) * 0.6;
+            bodyZ = 0.24 + vib;
+            bodyYaw = -0.28 + vib * 1.4;
+          } else {
+            // Beat 3 (0.72..0.92s): 깔끔하게 방패 가드 자세로 복귀
+            const raw = (sp - 0.78) / 0.22;
+            const r = 1 - raw * raw;
+            cur = blendPose(pZ, pRoar, r);
+            bodyY = 0.06 * r;
+            bodyZ = 0.24 * r;
+            bodyYaw = -0.28 * r;
+          }
+
+          cloned.position.x = 0;
+          cloned.position.y = bodyY;
+          cloned.position.z = bodyZ;
+          cloned.rotation.y = bodyYaw;
+          applyProceduralBoneDelta(bones.spine_01, cur.s1[0], cur.s1[1], cur.s1[2]);
+          applyProceduralBoneDelta(bones.spine_02, cur.s2[0], cur.s2[1], cur.s2[2]);
+          applyProceduralBoneDelta(bones.head, cur.hd[0], cur.hd[1], cur.hd[2]);
+          applyProceduralBoneDelta(bones.upperarm_r, cur.ur[0], cur.ur[1], cur.ur[2]);
+          applyProceduralBoneDelta(bones.lowerarm_r, cur.lr[0], cur.lr[1], cur.lr[2]);
+          applyProceduralBoneDelta(bones.hand_r, cur.hr[0], cur.hr[1], cur.hr[2]);
+          applyProceduralBoneDelta(bones.upperarm_l, cur.ul[0], cur.ul[1], cur.ul[2]);
         } else if (activeSkillId === 'sunlight_slant') {
           // v21.35 검방패 2번 [선라이트 슬랜트 (Sunlight Slant)]:
           // 노란 검광이 점화된 오른손 검으로 몸을 살짝 돌려 우상단 -> 좌하단으로 강하게 사선 베기! (0.80s)

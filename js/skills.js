@@ -198,6 +198,7 @@ function buildWeaponSkillsTabHtml(save, stats) {
     const extraTags = [];
     if (scaled.healParty) extraTags.push(`💚 회복 ${Math.round(scaled.healParty * 100)}%`);
     if (scaled.shieldParty) extraTags.push(`💠 보호막 ${Math.round(scaled.shieldParty * 100)}%`);
+    if (scaled.tauntDuration) extraTags.push(`🔥 도발·어그로 ${scaled.tauntDuration}s`);
     if (scaled.blinkToBoss) extraTags.push('💨 순간돌진');
 
     return `

@@ -3924,6 +3924,123 @@ function performAttack(skillObj = null) {
     combatVfx.spawnShieldBurst({ x: px0, z: pz0, rotY, color: 0x38bdf8, coreColor: 0xe0f2fe, radius: 1.75, travelDist: 2.1, duration: 0.36 });
     combatVfx.spawnHitSparks({ x: px0 + aimX * 1.5, y: 1.05, z: pz0 + aimZ * 1.5, color: 0x7dd3fc, count: 10 });
     state.shakeTimer = 0.15;
+  } else if (sid === 'howl') {
+    // 검방패 2번 [하울 (Howl)] v21.36:
+    // 방패를 높이 들고 기합을 내지르며 주변 몬스터와 보스의 헤이트를 대폭 높여 자신에게 어그로 고정!
+    state.player.swingTimer = 0.86;
+    state.player.skillLockTimer = 0.88;
+    const tauntDur = Number(skillObj?.tauntDuration || 8.0);
+    const tauntRad = Number(skillObj?.tauntRadius || 9.5);
+
+    const applyHowlTauntAndPulse = () => {
+      if (state.mode !== 'combat' || state.player.downed) return;
+      const isCritHit = Math.random() < stats.crit;
+      const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
+      const shoutDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      state.shakeTimer = Math.max(state.shakeTimer || 0, 0.20);
+      spawnFloatingText('📣 하울! 어그로 집중', state.player.x, state.player.z, '#fb923c');
+
+      if (state.combatType === 'dungeon') {
+        let tauntedCount = 0;
+        state.mobs.forEach((m) => {
+          if (!m || m.hp <= 0) return;
+          const d = Math.hypot(m.x - state.player.x, m.z - state.player.z);
+          if (d <= tauntRad) {
+            m.aggroTargetId = 'player';
+            m.aggroTimer = Math.max(m.aggroTimer || 0, tauntDur);
+            tauntedCount++;
+            combatVfx.spawnHitSparks({ x: m.x, y: 1.25, z: m.z, color: 0xf97316, count: 7 });
+            spawnFloatingText('💢 도발!', m.x, m.z, '#f97316');
+            damageMob(
+              m,
+              shoutDmg,
+              isCritHit,
+              staggerGain,
+              dmgType,
+              calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers)
+            );
+          }
+        });
+        if (tauntedCount === 0) {
+          // Even if mobs are slightly farther than 9.5m, pull the whole active wave onto tank!
+          state.mobs.forEach((m) => {
+            if (!m || m.hp <= 0) return;
+            m.aggroTargetId = 'player';
+            m.aggroTimer = Math.max(m.aggroTimer || 0, tauntDur);
+            spawnFloatingText('💢 도발!', m.x, m.z, '#f97316');
+          });
+        }
+      } else if (state.combatType === 'boss' && state.boss && state.boss.hp > 0) {
+        const b = state.boss;
+        b.aggroTargetId = 'player';
+        b.aggroTimer = Math.max(b.aggroTimer || 0, tauntDur);
+        b.tauntLockTimer = Math.max(b.tauntLockTimer || 0, tauntDur);
+        combatVfx.spawnHitSparks({ x: b.x, y: 1.65, z: b.z, color: 0xf97316, count: 12 });
+        spawnFloatingText(`💢 도발! 어그로 (${tauntDur.toFixed(0)}s)`, b.x, b.z, '#fb923c');
+
+        const dBoss = Math.hypot(b.x - state.player.x, b.z - state.player.z);
+        if (dBoss <= tauntRad && !((b.stealthTimer || 0) > 0 || b.isStealthed)) {
+          const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, b.element || 'none', stats.elementPowers);
+          let finalDmg = Math.max(1, Math.round(shoutDmg * elemInfo.mult));
+          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (b.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          applyBossDamage(finalDmg, isCritHit, false, staggerGain, dmgType, elemInfo);
+          channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+        }
+      }
+    };
+
+    state.pendingSkillEvents.push(
+      // Beat 0 (0.05s): 왼손 방패 주변 기합 응축 스파크
+      {
+        delay: 0.05,
+        fn: () => {
+          combatVfx.spawnHitSparks({
+            x: px0 + rightX * 0.45,
+            y: 1.15,
+            z: pz0 + rightZ * 0.45,
+            color: 0xfb923c,
+            count: 7
+          });
+        }
+      },
+      // Beat 1 (0.24s): 방패 치켜들며 기합 폭발! (3중 화염 음파 + 방패 파동 + 상승 투기 기둥 + 어그로 고정)
+      {
+        delay: 0.24,
+        fn: () => {
+          combatVfx.spawnShieldBurst({
+            x: state.player.x, z: state.player.z, rotY,
+            color: 0xf97316, coreColor: 0xfef08a,
+            radius: 2.15, travelDist: 1.6, duration: 0.42
+          });
+          combatVfx.spawnSacredDome({
+            x: state.player.x, z: state.player.z,
+            radius: 3.3, color: 0xf97316, ringColor: 0xef4444,
+            opacity: 0.36, duration: 0.62
+          });
+          combatVfx.spawnSaoSwordTrail({
+            startX: state.player.x, startZ: state.player.z, startY: 0.12,
+            endX: state.player.x, endZ: state.player.z, endY: 4.45,
+            glowColor: 0xf97316, coreColor: 0xfef08a,
+            width: 0.92, ringCount: 6, ringRadius: 1.38,
+            duration: 0.72, drawDuration: 0.16, flashScale: 2.8
+          });
+          combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0xf97316, maxRadius: 6.4, duration: 0.52 });
+          combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0xef4444, maxRadius: 4.6, duration: 0.40 });
+          combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0xfef08a, maxRadius: 2.9, duration: 0.28 });
+          applyHowlTauntAndPulse();
+        }
+      },
+      // Beat 2 (0.42s): 2차 공명 포효 파동 (넓은 어그로 범위 시각화)
+      {
+        delay: 0.42,
+        fn: () => {
+          combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0xfb923c, maxRadius: 7.4, duration: 0.54 });
+          combatVfx.spawnHitSparks({ x: state.player.x, y: 1.55, z: state.player.z, color: 0xfde047, count: 9 });
+        }
+      }
+    );
+    return;
   } else if (sid === 'sunlight_slant') {
     // 검방패 2번 [선라이트 슬랜트 (Sunlight Slant)] v21.35:
     // 노란 검광 응축(0.04s) -> 몸을 살짝 돌려 우상단 -> 좌하단 강타 사선 베기(0.23s) -> 황금 충격파 & 묵직한 일격 적중(0.31s)
@@ -5543,8 +5660,17 @@ function updateBoss(dt) {
   });
   if (candidates.length === 0) return handleDefeat();
 
-  // v21.18: Sticky Rotating Party Aggro (holds 6.0~8.5s per target, never flickers mid-attack!)
+  // v21.18 + v21.36: Sticky Rotating Party Aggro + Tank Taunt Lock (Howl!)
   const bossBusyNow = b.castingSpecial || (b.swingTimer || 0) > 0 || (b.chargeTimer || 0) > 0 || (b.stealthLeapTimer || 0) > 0 || (b.stealthTimer || 0) > 0 || (Array.isArray(b.pendingStabs) && b.pendingStabs.length > 0);
+  if ((b.tauntLockTimer || 0) > 0) {
+    b.tauntLockTimer = Math.max(0, b.tauntLockTimer - dt);
+    if (!state.player.downed) {
+      b.aggroTargetId = 'player';
+      b.aggroTimer = Math.max(b.aggroTimer || 0, b.tauntLockTimer);
+    } else {
+      b.tauntLockTimer = 0;
+    }
+  }
   if (!bossBusyNow) {
     b.aggroTimer = Math.max(0, (b.aggroTimer || 0) - dt);
   }
@@ -6976,8 +7102,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_36Note = {
+    version: 'v2.1.36 (현재 버전)',
+    date: '2026-12-05',
+    items: [
+      '[검방패 2번째 신규 스킬 추가: 하울 (Howl)] 방패를 높이 들고 기합을 내질러 주변 모든 몬스터와 보스의 헤이트를 끌어당겨 자신에게 어그로를 고정(8초~12초, 스킬 레벨 비례)시키는 탱커 전용 도발기 추가 (전용 아이콘 assets/skills/howl.png 포함 · 해금 조건: 활력 6 · 수완 4 · 검방패 총 5스킬)',
+      '[하울 전용 모션 & 화염 포효 임팩트] 왼손 방패만 주황·붉은 투기로 점화되며 낮게 힘을 모은 뒤 방패를 높이 치켜들고 포효하는 전용 모션과 3중 화염 음파·상승 투기 기둥·방패 파동·보스/몬스터 도발 고정 판정(tauntLockTimer) 구현'
+    ]
+  };
   const v2_1_35Note = {
-    version: 'v2.1.35 (현재 버전)',
+    version: 'v2.1.35',
     date: '2026-12-05',
     items: [
       '[검방패 2번째 신규 스킬 추가: 선라이트 슬랜트 (Sunlight Slant)] 한손검&방패 2번 자리에 전용 일러스트 아이콘(assets/skills/sunlight_slant.png)과 함께 신규 사선 참격 스킬 추가(해금 조건: 힘 8 · 활력 5 · 검방패 총 4스킬)',
@@ -7694,7 +7828,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

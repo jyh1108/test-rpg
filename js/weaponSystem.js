@@ -56,6 +56,23 @@ const NEW_SKILLS = {
     reqLevel: 1,
     desc: '방패로 전방을 강하게 가격해 큰 무력화 피해를 입힙니다.'
   },
+  howl: {
+    id: 'howl',
+    name: '하울',
+    icon: '📣',
+    weaponTypeId: 'sword_shield',
+    dmgType: 'phys',
+    cd: 8.5,
+    mpCost: 16,
+    range: 9.5,
+    stagger: 18,
+    scale: { phys: 0.65, mag: 0 },
+    tauntDuration: 8.0,
+    tauntRadius: 9.5,
+    maxLevel: 5,
+    reqLevel: 2,
+    desc: '방패를 높이 들고 강렬한 기합을 내지릅니다. 주변 모든 몬스터와 보스의 헤이트를 크게 높여 자신에게 어그로를 고정시키는 탱커 전용 도발기입니다.'
+  },
   sunlight_slant: {
     id: 'sunlight_slant',
     name: '선라이트 슬랜트',
@@ -591,7 +608,7 @@ const NEW_WEAPON_TYPES = {
     mainStats: ['vit', 'str', 'res'],
     roleTag: '밸런스 · 수호',
     desc: '안정적인 방어력과 높은 무력화로 전열을 지키는 기본 무기입니다.',
-    skillPool: ['shield_bash', 'sunlight_slant', 'guardian_sanctuary', 'aegis_counter'],
+    skillPool: ['shield_bash', 'howl', 'sunlight_slant', 'guardian_sanctuary', 'aegis_counter'],
     hidden: false
   },
   one_hand_sword: {
@@ -1044,10 +1061,11 @@ export const SKILL_STAT_LABELS = {
 // Skills 2~4 unlock automatically when invested stat points (save.allocStats) meet reqStats,
 // and re-lock + unequip immediately if stats are reset or reduced below threshold!
 export const SKILL_STAT_REQUIREMENTS = {
-  // 1) 한손검&방패 (sword_shield — 4스킬: 실드 배시 다음 선라이트 슬랜트)
+  // 1) 한손검&방패 (sword_shield — 5스킬: 실드 배시 다음 하울 → 선라이트 슬랜트)
   shield_bash: null,
-  sunlight_slant: { str: 8, vit: 5 },
-  guardian_sanctuary: { vit: 14, res: 8 },
+  howl: { vit: 6, res: 4 },
+  sunlight_slant: { str: 10, vit: 6 },
+  guardian_sanctuary: { vit: 16, res: 10 },
   aegis_counter: { vit: 26, str: 18 },
   // 2) 한손검 (one_hand_sword — 5스킬: 레이지 스파이크 다음 버티컬 아크)
   sonic_leap: null,
@@ -1112,7 +1130,7 @@ export function ensureWeaponSystemSave(charObj) {
   (charObj.storage || []).forEach(migrateWeaponItem);
 
   // v21.25: One-time migration so default 2nd slot starts empty (null) & locked skills are pruned
-  const needsInitMigration = !charObj._skillUnlockV2135;
+  const needsInitMigration = !charObj._skillUnlockV2136;
   ACTIVE_WEAPON_ORDER.forEach((wid) => {
     const wt = WEAPON_TYPES[wid];
     if (!wt) return;
@@ -1127,7 +1145,7 @@ export function ensureWeaponSystemSave(charObj) {
       }
     }
   });
-  charObj._skillUnlockV2135 = true;
+  charObj._skillUnlockV2136 = true;
   pruneLockedWeaponLoadouts(charObj);
 }
 
@@ -1213,6 +1231,7 @@ export function scaleWeaponSkill(skill, level = 1) {
     stagger: Math.round((skill.stagger || 20) * (1 + (lv - 1) * 0.08)),
     healParty: skill.healParty ? Number((skill.healParty + (lv - 1) * 0.03).toFixed(2)) : 0,
     shieldParty: skill.shieldParty ? Number((skill.shieldParty + (lv - 1) * 0.03).toFixed(2)) : 0,
+    tauntDuration: skill.tauntDuration ? Number((skill.tauntDuration + (lv - 1) * 1.0).toFixed(1)) : 0,
     cd: Number(Math.max(1.8, (skill.cd || 5) * (1 - (lv - 1) * 0.04)).toFixed(1))
   };
 }
