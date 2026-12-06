@@ -5050,10 +5050,17 @@ body.no-mp-mode #btn-skill2.no-mp {
 
 
 /* =========================================================================
- * V21.47 UNIVERSAL BASIC GUARD BUTTON (Hold-to-Guard, Slightly Smaller Than Skills)
+ * V21.47.1 UNIVERSAL BASIC GUARD BUTTON + Q1 POTION SLOT FULL-NAME HOTFIX
  * ========================================================================= */
+#combat-controls.town-move-only #btn-guard,
+#combat-controls.hidden #btn-guard,
+#ui-layer.town-3d-active #btn-guard,
+#btn-guard.hidden {
+  display: none !important;
+}
+
 #btn-guard.act-btn.guard {
-  position: fixed;
+  position: fixed !important;
   right: 98px;
   bottom: 164px;
   width: 50px;
@@ -5100,18 +5107,47 @@ body.no-mp-mode #btn-skill2.no-mp {
 }
 
 #btn-guard.act-btn.guard small {
-  position: absolute;
-  bottom: 2px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 9.5px;
-  font-weight: 800;
-  color: #e0f2fe;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96), 0 0 4px rgba(0, 0, 0, 0.92);
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  transform: none !important;
+  text-align: center !important;
+  font-size: 9px !important;
+  font-weight: 900 !important;
+  color: #e0f2fe !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 0 0 4px rgba(0, 0, 0, 0.94) !important;
   letter-spacing: -0.02em;
   pointer-events: none;
   white-space: nowrap;
   z-index: 2;
+}
+
+/* Full-width 1-slot Q1 potion card in Inventory -> Consumables so name ("HP중급" 등) never truncates */
+:has(> [data-qcard="0"]) {
+  grid-template-columns: 1fr !important;
+}
+
+[data-qcard="0"] {
+  width: 100% !important;
+  max-width: none !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  padding: 8px 12px !important;
+}
+
+[data-qcard="0"] * {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+}
+
+#qslot-0 .qslot-lbl,
+#qslot-lbl-0 {
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
 }
 
 #btn-guard.act-btn.guard .cd-overlay {
