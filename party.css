@@ -5555,3 +5555,343 @@ body.no-mp-mode #btn-skill2.no-mp {
     font-size: 10.5px;
   }
 }
+
+
+/* =========================================================================
+ * V21.49 GLOBAL SAO AINCRAD HOLOGRAPHIC UI & VECTOR ICON SYSTEM
+ * ========================================================================= */
+
+/* 1) Crisp Inline & Solo SAO Vector Icons (replaces raw OS emojis globally) */
+.sao-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.24em;
+  height: 1.24em;
+  vertical-align: -0.22em;
+  margin: 0 2px 0 0;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.72));
+  pointer-events: none;
+}
+
+.sao-ico svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sao-ico.sao-ico-solo {
+  width: 1.48em;
+  height: 1.48em;
+  margin: 0;
+  vertical-align: middle;
+  filter: drop-shadow(0 2px 6px rgba(56, 189, 248, 0.35)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+}
+
+.sao-ico-mat_f1 { filter: drop-shadow(0 0 5px rgba(226, 232, 240, 0.45)); }
+.sao-ico-mat_f2 { filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.55)); }
+.sao-ico-mat_f3 { filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.58)); }
+.sao-ico-mat_f4 { filter: drop-shadow(0 0 7px rgba(249, 115, 22, 0.65)); }
+.sao-ico-mat_f5 { filter: drop-shadow(0 0 7px rgba(125, 211, 252, 0.68)); }
+.sao-ico-col, .sao-ico-craft, .sao-ico-hammer, .sao-ico-random_cube {
+  filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.48));
+}
+
+/* 2) Top HUD Currency Pill & System Buttons (SAO Metallic Frosted Glass) */
+body.sao-theme-v2149 .currency-box {
+  background: linear-gradient(160deg, rgba(18, 28, 44, 0.88) 0%, rgba(10, 16, 28, 0.92) 100%) !important;
+  border: 1px solid rgba(203, 218, 236, 0.45) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+
+body.sao-theme-v2149 #btn-open-patch,
+body.sao-theme-v2149 #btn-open-menu {
+  background: linear-gradient(160deg, rgba(30, 44, 66, 0.92) 0%, rgba(12, 20, 34, 0.95) 100%) !important;
+  border: 1.5px solid rgba(226, 236, 248, 0.62) !important;
+  border-radius: 9px !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+  transition: transform 0.12s ease, border-color 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+body.sao-theme-v2149 #btn-open-patch {
+  border-color: rgba(251, 191, 36, 0.72) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.48), 0 0 8px rgba(245, 158, 11, 0.24), inset 0 1px 0 rgba(254, 240, 138, 0.35) !important;
+}
+
+body.sao-theme-v2149 #btn-open-patch:active,
+body.sao-theme-v2149 #btn-open-menu:active {
+  transform: scale(0.93) !important;
+}
+
+/* 3) Unified SAO Holographic Modal Backdrop & Panels (Forge, Inv, Skills, Tower, Shop, Guild, Quest, Patch, Result) */
+body.sao-theme-v2149 .modal {
+  background: radial-gradient(circle at 50% 25%, rgba(14, 24, 42, 0.78) 0%, rgba(4, 8, 16, 0.88) 100%) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+}
+
+body.sao-theme-v2149 .modal > div:not(.inv-confirm-overlay):not(.inv-detail-overlay) {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.015) 0px,
+      rgba(255, 255, 255, 0.015) 2px,
+      transparent 2px,
+      transparent 8px
+    ),
+    linear-gradient(168deg, rgba(19, 30, 48, 0.95) 0%, rgba(10, 16, 28, 0.97) 58%, rgba(8, 13, 24, 0.98) 100%) !important;
+  border: 1.5px solid rgba(203, 222, 244, 0.44) !important;
+  border-radius: 14px !important;
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.95),
+    0 18px 46px rgba(0, 0, 0, 0.78),
+    0 0 26px rgba(56, 189, 248, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+
+/* Keep transparent modal shells like #skills-root clean while styling their inner .wsk-shell */
+body.sao-theme-v2149 #skills-root.skill-modal-shell {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+body.sao-theme-v2149 .wsk-shell,
+body.sao-theme-v2149 .party-modal-shell {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.015) 0px,
+      rgba(255, 255, 255, 0.015) 2px,
+      transparent 2px,
+      transparent 8px
+    ),
+    linear-gradient(168deg, rgba(19, 30, 48, 0.95) 0%, rgba(10, 16, 28, 0.98) 100%) !important;
+  border: 1.5px solid rgba(203, 222, 244, 0.48) !important;
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.78),
+    0 0 24px rgba(56, 189, 248, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+
+/* Sleek SAO Circular Close Buttons across ALL modals */
+body.sao-theme-v2149 .close-modal,
+body.sao-theme-v2149 .sao-circle-close {
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 32% 28%, rgba(244, 63, 94, 0.85) 0%, rgba(136, 19, 55, 0.94) 100%) !important;
+  border: 1.5px solid rgba(254, 205, 211, 0.82) !important;
+  color: #fff1f2 !important;
+  box-shadow: 0 2px 10px rgba(225, 29, 72, 0.4), inset 0 1px 2px rgba(255, 255, 255, 0.35) !important;
+  transition: transform 0.12s ease, box-shadow 0.14s ease !important;
+}
+
+body.sao-theme-v2149 .close-modal:active,
+body.sao-theme-v2149 .sao-circle-close:active {
+  transform: scale(0.90) !important;
+}
+
+/* 4) LISBETH'S FORGE (#modal-forge) — High-Craft SAO Aincrad Smithy Overhaul */
+#modal-forge > div {
+  border-color: rgba(251, 191, 36, 0.48) !important;
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.95),
+    0 18px 46px rgba(0, 0, 0, 0.82),
+    0 0 28px rgba(245, 158, 11, 0.15),
+    inset 0 1px 0 rgba(254, 243, 199, 0.28) !important;
+}
+
+/* Forge Top Header & Currency Chips */
+#modal-forge h2,
+#modal-forge h3 {
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* Forge Mode Tabs (장비 강화 / 장비 제작) */
+#modal-forge button[data-ftab],
+#modal-forge button[data-tab],
+#modal-forge .forge-tab-btn,
+#modal-forge .forge-mode-btn {
+  border-radius: 10px !important;
+  border: 1.5px solid rgba(148, 163, 184, 0.32) !important;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.82) 0%, rgba(15, 23, 42, 0.92) 100%) !important;
+  color: #cbd5e1 !important;
+  font-weight: 800 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 10px rgba(0, 0, 0, 0.35) !important;
+  transition: transform 0.12s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+#modal-forge button[data-ftab].active,
+#modal-forge button[data-tab].active,
+#modal-forge .forge-tab-btn.active,
+#modal-forge .forge-mode-btn.active {
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 58%, #d97706 100%) !important;
+  border-color: #fef9c3 !important;
+  color: #1c1004 !important;
+  box-shadow:
+    0 0 16px rgba(245, 158, 11, 0.52),
+    inset 0 1px 1px rgba(255, 255, 255, 0.72) !important;
+}
+
+/* Forge 1F ~ 5F Material Selector Tabs (Crystal Glass Pedestal Style!) */
+#modal-forge button[data-cfloor],
+#modal-forge button[data-floor],
+#modal-forge button[data-mat],
+#modal-forge .craft-floor-btn,
+#modal-forge .forge-floor-btn {
+  position: relative !important;
+  border-radius: 11px !important;
+  border: 1.4px solid rgba(148, 163, 184, 0.30) !important;
+  background: linear-gradient(180deg, rgba(28, 40, 62, 0.86) 0%, rgba(12, 19, 34, 0.94) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 3px 8px rgba(0, 0, 0, 0.4) !important;
+  padding: 7px 4px !important;
+  transition: transform 0.12s ease, border-color 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+#modal-forge button[data-cfloor].active,
+#modal-forge button[data-floor].active,
+#modal-forge button[data-mat].active,
+#modal-forge .craft-floor-btn.active,
+#modal-forge .forge-floor-btn.active {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.26) 0%, rgba(245, 158, 11, 0.24) 100%) !important;
+  border: 1.8px solid rgba(253, 224, 71, 0.92) !important;
+  box-shadow:
+    0 0 14px rgba(245, 158, 11, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
+  transform: translateY(-1px);
+}
+
+#modal-forge button[data-cfloor] .sao-ico,
+#modal-forge button[data-floor] .sao-ico,
+#modal-forge .craft-floor-btn .sao-ico {
+  width: 24px !important;
+  height: 24px !important;
+  margin: 2px auto !important;
+}
+
+/* Forge Info Cards & Craft Recipe Cards (Sleek Glass Panels instead of flat purple boxes!) */
+#modal-forge .craft-mat-banner,
+#modal-forge .craft-card,
+#modal-forge .craft-recipe-card,
+#modal-forge .forge-card,
+#modal-forge .forge-item-card,
+#modal-forge .forge-enh-card {
+  background: linear-gradient(160deg, rgba(24, 36, 58, 0.84) 0%, rgba(12, 19, 34, 0.94) 100%) !important;
+  border: 1px solid rgba(186, 208, 234, 0.28) !important;
+  border-radius: 12px !important;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+#modal-forge .craft-mat-banner,
+#modal-forge .craft-mat-card {
+  border-left: 3.5px solid #fbbf24 !important;
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(254, 240, 138, 0.22) !important;
+}
+
+/* Big Framed Material Medallion inside Selected Material Banner */
+#modal-forge .craft-mat-icon,
+#modal-forge .craft-mat-ico {
+  border-radius: 12px !important;
+  background: radial-gradient(circle at 32% 28%, rgba(36, 52, 78, 0.95) 0%, rgba(10, 16, 28, 0.98) 100%) !important;
+  border: 1.6px solid rgba(253, 224, 71, 0.72) !important;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.28), inset 0 1px 3px rgba(255, 255, 255, 0.25) !important;
+}
+
+#modal-forge .craft-mat-icon .sao-ico,
+#modal-forge .craft-mat-ico .sao-ico {
+  width: 34px !important;
+  height: 34px !important;
+}
+
+/* 5) Sleek SAO Metallic Action Buttons across ALL Modals (Forge, Shop, Tower, Quest, Guild, Inventory) */
+body.sao-theme-v2149 .sao-btn,
+body.sao-theme-v2149 #modal-forge button[data-craft],
+body.sao-theme-v2149 #modal-forge .craft-btn,
+body.sao-theme-v2149 #modal-forge .forge-action-btn {
+  border-radius: 9px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.01em !important;
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34) !important;
+  transition: transform 0.11s ease, filter 0.14s ease, box-shadow 0.14s ease !important;
+}
+
+body.sao-theme-v2149 .sao-btn:active,
+body.sao-theme-v2149 #modal-forge button[data-craft]:active {
+  transform: scale(0.94) !important;
+}
+
+body.sao-theme-v2149 .sao-btn.orange,
+body.sao-theme-v2149 #modal-forge button[data-craft="random"] {
+  background: linear-gradient(180deg, #fbbf24 0%, #ea580c 100%) !important;
+  border: 1.4px solid rgba(254, 240, 138, 0.85) !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 3px rgba(124, 45, 18, 0.85) !important;
+  box-shadow: 0 3px 12px rgba(234, 88, 12, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+}
+
+body.sao-theme-v2149 .sao-btn.cyan,
+body.sao-theme-v2149 #modal-forge button[data-craft="weapon"],
+body.sao-theme-v2149 #modal-forge button[data-craft="armor"] {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%) !important;
+  border: 1.4px solid rgba(186, 230, 253, 0.85) !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 3px rgba(8, 47, 73, 0.85) !important;
+  box-shadow: 0 3px 12px rgba(2, 132, 199, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
+}
+
+/* 6) Inventory, Shop, Quest, Guild, Tower, Patch & Result Cards Unified SAO Glass Polish */
+body.sao-theme-v2149 .patch-card,
+body.sao-theme-v2149 #modal-tower .floor-card,
+body.sao-theme-v2149 #modal-quest .quest-card,
+body.sao-theme-v2149 #modal-shop .shop-card,
+body.sao-theme-v2149 #modal-guild .guild-card {
+  background: linear-gradient(160deg, rgba(24, 36, 58, 0.84) 0%, rgba(12, 19, 34, 0.94) 100%) !important;
+  border: 1px solid rgba(186, 208, 234, 0.28) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+body.sao-theme-v2149 .patch-ver {
+  color: #fbbf24 !important;
+}
+
+body.sao-theme-v2149 .result-loot-emoji .sao-ico {
+  width: 28px !important;
+  height: 28px !important;
+  margin: 0 !important;
+}
+
+/* Bottom Town Quest Ticker (SAO Frosted Pill) */
+body.sao-theme-v2149 #quest-hud-widget,
+body.sao-theme-v2149 .quest-hud-bar {
+  background: linear-gradient(160deg, rgba(18, 28, 44, 0.90) 0%, rgba(10, 16, 28, 0.94) 100%) !important;
+  border: 1px solid rgba(203, 218, 236, 0.44) !important;
+  border-left: 3px solid #fbbf24 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+
+/* Smooth Scrollbars inside all SAO Modals */
+body.sao-theme-v2149 .modal ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+body.sao-theme-v2149 .modal ::-webkit-scrollbar-thumb {
+  background: rgba(125, 211, 252, 0.38);
+  border-radius: 4px;
+}
+body.sao-theme-v2149 .modal ::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.4);
+}
