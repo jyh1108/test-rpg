@@ -5906,3 +5906,47 @@ body.sao-theme-v2149 .modal ::-webkit-scrollbar-thumb {
 body.sao-theme-v2149 .modal ::-webkit-scrollbar-track {
   background: rgba(15, 23, 42, 0.4);
 }
+
+
+/* =========================================================================
+ * V21.50 INVENTORY QOL: COMPACT GRADE SORT / STORAGE TIDY BUTTON & HEADER
+ * ========================================================================= */
+.inv-hdr-right-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.inv-sort-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  background: linear-gradient(180deg, rgba(30, 58, 95, 0.88) 0%, rgba(15, 23, 42, 0.94) 100%);
+  color: #e0f2fe;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.inv-sort-mini-btn:active {
+  transform: scale(0.92);
+  border-color: #fde047;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.45) 0%, rgba(120, 53, 15, 0.72) 100%);
+  color: #fef9c3;
+}
+
+body.sao-theme-v2149 .inv-confirm-card {
+  background: linear-gradient(168deg, rgba(24, 34, 54, 0.96) 0%, rgba(11, 17, 30, 0.98) 100%) !important;
+  border: 1.5px solid rgba(251, 113, 133, 0.75) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78), 0 0 22px rgba(225, 29, 72, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
