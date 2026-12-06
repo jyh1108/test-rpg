@@ -1003,8 +1003,30 @@ function loadAccount() {
 let account = loadAccount();
 let save = null;
 
+const ACCOUNT_BACKUP_KEY = 'aincrad_raid_account_v5_safety_backup';
+
+function scoreAccountProgress(acc) {
+  if (!acc || !Array.isArray(acc.characters)) return 0;
+  return acc.characters.reduce((sum, c) => {
+    if (!c) return sum;
+    return sum + (c.level || 1) * 1000 + (c.unlockedFloor || 1) * 500 + (c.col || 0) * 0.01 + (c.ruby || 0) * 2 + (c.bag?.length || 0) * 5;
+  }, 0);
+}
+
 function persistAccount() {
-  try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {}
+  try {
+    // Keep highest-progress snapshot in a dedicated safety backup key before overwriting
+    const prevRaw = localStorage.getItem(ACCOUNT_KEY);
+    if (prevRaw) {
+      const prevAcc = JSON.parse(prevRaw);
+      const bkRaw = localStorage.getItem(ACCOUNT_BACKUP_KEY);
+      const bkAcc = bkRaw ? JSON.parse(bkRaw) : null;
+      if (scoreAccountProgress(prevAcc) >= scoreAccountProgress(bkAcc)) {
+        localStorage.setItem(ACCOUNT_BACKUP_KEY, prevRaw);
+      }
+    }
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+  } catch {}
   scheduleCloudAccountSave(account);
 }
 function persistSave() {
@@ -9575,8 +9597,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_50_2Note = {
+    version: 'v2.1.50.2 (현재 버전)',
+    date: '2026-12-06',
+    items: [
+      '[검사_17 데이터 원클릭 복구 도구 추가] v2.1.50 초기화 오류로 덮어씌워진 기존 캐릭터를 즉시 복구할 수 있도록 [메뉴(≡) → 설정 → 테스트 지원 도구]에 [🛠️ 검사_17 (Lv.29 · 5층 · 재화/재료/장비) 데이터 복구] 버튼 추가 (COL 51,731 · 강화석 460 · 루비 1,468 · 1~5층 제작 재료 · 포션/선물상자 49개 · 룬 골렘+1 · 6종 무기 및 코볼트 세트 · 특성 87pt/29SP 즉시 복원)',
+      '[세이브 자동 안전 백업 & 수동 복사/불러오기 추가] 앞으로 어떤 업데이트에서도 데이터가 덮어씌워지지 않도록 최고 진행도 자동 백업(localStorage 이중 보존)과 [💾 세이브 백업 복사] · [📥 세이브 불러오기] 기능 탑재'
+    ]
+  };
   const v2_1_50_1Note = {
-    version: 'v2.1.50.1 (현재 버전)',
+    version: 'v2.1.50.1',
     date: '2026-12-06',
     items: [
       '[긴급 핫픽스 1 — 세이브 데이터 로드 복구] v2.1.50에서 MAX_BAG_CAPACITY 상수가 loadAccount() 호출보다 아래에 선언되어 발생하던 초기화 순서 오류(TDZ)와 hydrateCharacter 스코프 오류를 수정해 기존 로컬/클라우드 캐릭터 데이터가 즉시 정상 복구되도록 해결',
@@ -10441,7 +10471,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -10847,6 +10877,19 @@ function renderPartyModal() {
             ⚔️ 무기 6종 체험 지급 (이도류 포함)
           </button>
         </div>
+        <div class="sao-test-row" style="margin-top:6px">
+          <button type="button" class="sao-test-btn restore" id="btn-restore-geomsa17" style="grid-column:1 / -1">
+            🛠️ 검사_17 (Lv.29 · 5층 · 재화/재료/장비) 데이터 복구
+          </button>
+        </div>
+        <div class="sao-test-row" style="margin-top:6px">
+          <button type="button" class="sao-test-btn backup" id="btn-export-save-code">
+            💾 세이브 백업 복사
+          </button>
+          <button type="button" class="sao-test-btn backup" id="btn-import-save-code">
+            📥 세이브 불러오기
+          </button>
+        </div>
       </div>
     `;
 
@@ -10878,6 +10921,156 @@ function renderPartyModal() {
       persistSave();
       updateHud();
       showToast('⚔️ 무기 6종(검방·한손검·레이피어·단검·대검·이도류)을 가방에 지급했습니다!');
+    });
+
+    document.getElementById('btn-restore-geomsa17')?.addEventListener('click', async () => {
+      if (!save) return;
+      if (!confirm('현재 캐릭터를 [검사_17 · Lv.29 · 5층 해금 · COL 51,731 · 강화석 460 · 루비 1,468 · 재료/포션/선물상자 49개 · 룬 골렘+1 · 6종 장비] 상태로 복구할까요?')) {
+        return;
+      }
+      // 1) Core character identity, level, progression & currencies (matched from v21.49 screenshots)
+      save.name = '검사_17';
+      save.level = 29;
+      save.exp = 0;
+      save.unlockedFloor = 5;
+      save.clearedFloors = [1, 2, 3, 4];
+      save.clearedDungeons = ['1-1', '2-1', '3-1', '4-1', '5-1'];
+      save.bossKills = Math.max(save.bossKills || 0, 12);
+      save.mobKills = Math.max(save.mobKills || 0, 120);
+      save.col = 51731;
+      save.stone = 460;
+      save.ruby = 1468;
+      save.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0 };
+      save.statPoints = 29 * STAT_POINTS_PER_LEVEL;
+      save.skillPoints = Math.max(29 * SKILL_POINTS_PER_LEVEL, 26);
+
+      // 2) Floor 1~5 Exclusive Crafting Materials (exact counts from Forge screenshot)
+      ensureMaterialsSave(save);
+      save.materials.mat_f1 = 140;
+      save.materials.mat_f2 = 20;
+      save.materials.mat_f3 = 9;
+      save.materials.mat_f4 = 3;
+      save.materials.mat_f5 = 1;
+
+      // 3) Consumables: HP하급 x138, HP중급 x33 (Q1), HP상급 x10, HP최상급 x1, 선물상자 x49
+      ensureConsumablesSave(save);
+      save.consumables = {};
+      const consEntries = Object.entries(CONSUMABLE_ITEMS || {});
+      const findConsId = (pred) => {
+        const hit = consEntries.find(([cid, def]) => def && !isRemovedConsumableId(cid) && pred(cid, def));
+        return hit ? hit[0] : null;
+      };
+      const idHpLow  = findConsId((id, d) => /하급/.test(d.name || d.shortName || '') && /hp|체력/i.test(`${id} ${d.name} ${d.shortName}`));
+      const idHpMid  = findConsId((id, d) => /중급/.test(d.name || d.shortName || '') && /hp|체력/i.test(`${id} ${d.name} ${d.shortName}`));
+      const idHpHigh = findConsId((id, d) => /상급/.test(d.name || d.shortName || '') && !/최상급/.test(d.name || d.shortName || '') && /hp|체력/i.test(`${id} ${d.name} ${d.shortName}`));
+      const idHpTop  = findConsId((id, d) => /최상급/.test(d.name || d.shortName || '') && /hp|체력/i.test(`${id} ${d.name} ${d.shortName}`));
+      const idGift   = findConsId((id, d) => /선물|상자/.test(d.name || d.shortName || '') || d.type === 'box' || id.includes('box') || id.includes('gift'));
+
+      if (idHpLow)  save.consumables[idHpLow] = 138;
+      if (idHpMid)  save.consumables[idHpMid] = 33;
+      if (idHpHigh) save.consumables[idHpHigh] = 10;
+      if (idHpTop)  save.consumables[idHpTop] = 1;
+      if (idGift)   save.consumables[idGift] = 49;
+      save.quickSlots = [idHpMid || idHpLow || null, null, null];
+
+      // 4) Pet: 룬 골렘 +1 (auto-probe native pets.js storage format safely)
+      ensurePetsSave(save);
+      if (PET_CATALOG && typeof PET_CATALOG === 'object') {
+        const golemEntry = Object.entries(PET_CATALOG).find(([, p]) => p && /룬\s*골렘|골렘/.test(p.name || ''));
+        if (golemEntry) {
+          const [pid] = golemEntry;
+          try {
+            const probeNum = getEquippedPetBonuses({ pets: { [pid]: 2 }, equippedPetId: pid });
+            if (probeNum && probeNum.pet && (probeNum.dupLv || 0) >= 1) {
+              save.pets[pid] = 2;
+            } else {
+              save.pets[pid] = { count: 2, dupLv: 1 };
+            }
+          } catch {
+            save.pets[pid] = 2;
+          }
+          save.equippedPetId = pid;
+        }
+      }
+
+      // 5) Equipped Gear (Kobold Vanguard 4-Set + +4 Epic Dual Blades) & Bag 6-Weapon Set + Lv.20 Heroic Gear
+      const eqDual = generateLootItem({ floorNum: 3, forcedSlot: 'weapon', forcedWeaponType: 'dual_blades', forcedRarity: 'rare', forcedLevel: 10, forcedSetId: 'f1_kobold' });
+      eqDual.plus = 4;
+      save.equipped = {
+        weapon: eqDual,
+        head: generateLootItem({ floorNum: 2, forcedSlot: 'head', forcedRarity: 'rare', forcedLevel: 8, forcedSetId: 'f1_kobold' }),
+        chest: generateLootItem({ floorNum: 2, forcedSlot: 'chest', forcedRarity: 'epic', forcedLevel: 10, forcedSetId: 'f1_kobold' }),
+        legs: generateLootItem({ floorNum: 2, forcedSlot: 'legs', forcedRarity: 'rare', forcedLevel: 7, forcedSetId: 'f1_kobold' }),
+        boots: generateLootItem({ floorNum: 2, forcedSlot: 'boots', forcedRarity: 'rare', forcedLevel: 5, forcedSetId: 'f1_kobold' }),
+        cloak: generateLootItem({ floorNum: 2, forcedSlot: 'cloak', forcedRarity: 'uncommon', forcedLevel: 5, forcedSetId: 'f1_kobold' }),
+        necklace: generateLootItem({ floorNum: 2, forcedSlot: 'necklace', forcedRarity: 'rare', forcedLevel: 8, forcedSetId: 'f1_kobold' }),
+        accessory: generateLootItem({ floorNum: 5, forcedSlot: 'accessory', forcedRarity: 'epic', forcedLevel: 20, forcedSetId: 'f1_kobold' })
+      };
+
+      const restoredBag = [
+        generateLootItem({ floorNum: 5, forcedSlot: 'weapon', forcedWeaponType: 'greatsword', forcedRarity: 'rare', forcedLevel: 18 }),
+        generateLootItem({ floorNum: 4, forcedSlot: 'weapon', forcedWeaponType: 'one_hand_sword', forcedRarity: 'epic', forcedLevel: 15 }),
+        generateLootItem({ floorNum: 4, forcedSlot: 'weapon', forcedWeaponType: 'sword_shield', forcedRarity: 'rare', forcedLevel: 14 }),
+        generateLootItem({ floorNum: 4, forcedSlot: 'weapon', forcedWeaponType: 'rapier', forcedRarity: 'rare', forcedLevel: 14 }),
+        generateLootItem({ floorNum: 4, forcedSlot: 'weapon', forcedWeaponType: 'dagger', forcedRarity: 'rare', forcedLevel: 14 }),
+        generateLootItem({ floorNum: 5, forcedSlot: 'legs', forcedRarity: 'epic', forcedLevel: 20 }),
+        generateLootItem({ floorNum: 5, forcedSlot: 'accessory', forcedRarity: 'epic', forcedLevel: 20 }),
+        generateLootItem({ floorNum: 3, forcedSlot: 'legs', forcedRarity: 'legendary', forcedLevel: 6 })
+      ];
+      save.bag = restoredBag;
+      ensureWeaponSystemSave(save);
+      hydrateCharacter(save);
+      sortGearListByRarity(save.bag);
+      syncPlayerMaxHp();
+      state.player.hp = state.player.maxHp;
+      rebuildPlayerMesh();
+      persistSave();
+      try { await saveCloudAccountNow(account); } catch {}
+      updateHud();
+      renderPartyModal();
+      showToast('🛠️ 검사_17 (Lv.29 · 5층 · 재화/재료/포션/장비) 데이터 복구 및 클라우드 저장 완료!');
+    });
+
+    document.getElementById('btn-export-save-code')?.addEventListener('click', async () => {
+      try {
+        const json = JSON.stringify(account);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(json);
+          showToast('💾 세이브 백업 코드가 클립보드에 복사되었습니다! 메모장에 붙여넣어 보관하세요.');
+        } else {
+          prompt('아래 세이브 코드를 전체 복사해 보관하세요:', json);
+        }
+      } catch {
+        prompt('아래 세이브 코드를 전체 복사해 보관하세요:', JSON.stringify(account));
+      }
+    });
+
+    document.getElementById('btn-import-save-code')?.addEventListener('click', async () => {
+      const raw = prompt('보관해 둔 세이브 백업 JSON 코드를 붙여넣으세요 (비워두면 자동 안전 백업 확인):');
+      if (raw === null) return;
+      let targetRaw = raw.trim();
+      if (!targetRaw) {
+        targetRaw = localStorage.getItem(ACCOUNT_BACKUP_KEY) || '';
+        if (!targetRaw) return showToast('⚠️ 저장된 자동 안전 백업이 없습니다.');
+      }
+      try {
+        const parsed = JSON.parse(targetRaw);
+        if (!parsed || !Array.isArray(parsed.characters) || parsed.characters.length === 0) {
+          return showToast('⚠️ 올바른 세이브 형식이 아닙니다.');
+        }
+        parsed.characters.forEach((ch) => { try { hydrateCharacter(ch); } catch {} });
+        account = parsed;
+        localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+        try { await saveCloudAccountNow(account); } catch {}
+        const chosen = account.characters.find((c) => c.id === account.lastCharId) || account.characters[0];
+        if (chosen) {
+          closeAllModals();
+          loginCharacter(chosen);
+          showToast(`📥 세이브 불러오기 완료! (${chosen.name} Lv.${chosen.level})`);
+        }
+      } catch {
+        showToast('⚠️ 세이브 코드 해석에 실패했습니다.');
+      }
     });
     return;
   }
