@@ -975,6 +975,68 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       this.actionTimer = this.actionDuration;
     },
 
+    triggerGuard(duration = 2.0) {
+      if (this.dead || this.downed) return;
+      restoreProceduralBones();
+      cloned.position.set(0, 0, 0);
+      cloned.rotation.y = 0;
+      activeSkillId = '__guard__';
+      isProceduralSkill = true;
+      starSplashPhase = 0;
+      luminousStingPhase = 0;
+      if (activeOneShot) {
+        activeOneShot.stop();
+        activeOneShot = null;
+        activeOneShotKey = null;
+        activeOneShotSplittable = false;
+        activeOneShotIsUpper = false;
+      }
+      stopLowerLoco(0);
+      if (activeLoco) {
+        activeLoco.stop();
+        activeLoco = null;
+      }
+      const idleKey = getIdleClipName();
+      const idleAct = getAction(idleKey) || getAction('idle_a') || getAction(Object.keys(clipsByKey)[0]);
+      if (idleAct) {
+        idleAct.stopFading();
+        idleAct.enabled = true;
+        idleAct.reset();
+        idleAct.setLoop(THREE.LoopRepeat, Infinity);
+        idleAct.timeScale = 0.04;
+        idleAct.setEffectiveWeight(1).play();
+        activeLoco = idleAct;
+      }
+      // Weapon-only / Shield-only glow (sword_shield -> LEFT SHIELD ONLY, dual_blades -> BOTH, others -> RIGHT SWORD ONLY!)
+      if (weaponTypeId === 'sword_shield') {
+        igniteWeaponGlow('left', 0x7dd3fc, duration + 0.08);
+      } else if (weaponTypeId === 'dual_blades') {
+        igniteWeaponGlow('both', 0x7dd3fc, duration + 0.08, 0xe0f2fe);
+      } else {
+        igniteWeaponGlow('right', 0xbae6fd, duration + 0.08);
+      }
+      this.actionType = 'guard';
+      this.actionDuration = duration;
+      this.actionTimer = duration;
+    },
+
+    cancelGuard() {
+      if (activeSkillId !== '__guard__' && this.actionType !== 'guard') return;
+      restoreProceduralBones();
+      cloned.position.set(0, 0, 0);
+      cloned.rotation.y = 0;
+      activeSkillId = null;
+      isProceduralSkill = false;
+      this.actionType = null;
+      this.actionTimer = 0;
+      rightGlowTimer = 0;
+      leftGlowTimer = 0;
+      updateGlowRef(rightGlowRef, 0, rightGlowDur, rightGlowColor);
+      updateGlowRef(leftGlowRef, 0, leftGlowDur, leftGlowColor);
+      activeLoco = null;
+      playLoco(desiredLocoMode, desiredLocoSpeed);
+    },
+
     triggerWindup(duration = 0.85) {
       this.actionType = 'windup';
       this.actionDuration = duration;
@@ -1049,7 +1111,49 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
         cloned.position.y = 0;
         cloned.position.z = 0;
 
-        if (activeSkillId === 'vertical_arc') {
+        if (activeSkillId === '__guard__') {
+          // v21.47 Universal Hold-to-Guard Stance (up to 2.0s hold; weapon/shield glow ONLY, planted firmly in place!)
+          const el = sp * this.actionDuration;
+          const enter = Math.min(1, el / 0.11);
+          const exit = this.actionTimer < 0.12 ? (this.actionTimer / 0.12) : 1.0;
+          const env = Math.sin(enter * Math.PI * 0.5) * exit;
+          const breath = Math.sin(el * 5.2) * 0.015 * env;
+
+          if (weaponTypeId === 'sword_shield') {
+            // 검방패: 왼손 방패만 빛나며 가슴 정면으로 단단히 들어올려 방어!
+            cloned.position.set(0, -0.07 * env, -0.06 * env);
+            cloned.rotation.y = -0.34 * env;
+            applyProceduralBoneDelta(bones.spine_01, (0.16 + breath) * env, -0.30 * env, -0.04 * env);
+            applyProceduralBoneDelta(bones.spine_02, 0.12 * env, -0.28 * env, -0.04 * env);
+            applyProceduralBoneDelta(bones.head, -0.14 * env, 0.34 * env, 0);
+            applyProceduralBoneDelta(bones.upperarm_l, -0.82 * env, 0.84 * env, 0.44 * env);
+            applyProceduralBoneDelta(bones.lowerarm_l, -0.18 * env, 0.24 * env, 0.32 * env);
+            applyProceduralBoneDelta(bones.upperarm_r, 0.32 * env, -0.38 * env, -0.26 * env);
+            applyProceduralBoneDelta(bones.lowerarm_r, 0.12 * env, 0, 0.14 * env);
+          } else if (weaponTypeId === 'dual_blades') {
+            // 이도류: 양손 쌍검이 빛나며 몸 앞에서 X자로 교차 방어!
+            cloned.position.set(0, -0.08 * env, -0.05 * env);
+            cloned.rotation.y = 0;
+            applyProceduralBoneDelta(bones.spine_01, (0.18 + breath) * env, 0, 0);
+            applyProceduralBoneDelta(bones.spine_02, 0.12 * env, 0, 0);
+            applyProceduralBoneDelta(bones.head, -0.16 * env, 0, 0);
+            applyProceduralBoneDelta(bones.upperarm_r, -1.04 * env, 0.62 * env, 0.56 * env);
+            applyProceduralBoneDelta(bones.lowerarm_r, -0.24 * env, -0.16 * env, 0.44 * env);
+            applyProceduralBoneDelta(bones.upperarm_l, -1.02 * env, -0.62 * env, -0.56 * env);
+            applyProceduralBoneDelta(bones.lowerarm_l, -0.24 * env, 0.16 * env, -0.44 * env);
+          } else {
+            // 한손검 · 레이피어 · 단검 · 대검: 오른손 검만 빛나며 검을 얼굴·가슴 앞으로 비스듬히 세워 방어!
+            cloned.position.set(0, -0.07 * env, -0.06 * env);
+            cloned.rotation.y = 0.24 * env;
+            applyProceduralBoneDelta(bones.spine_01, (0.14 + breath) * env, 0.24 * env, 0.04 * env);
+            applyProceduralBoneDelta(bones.spine_02, 0.10 * env, 0.26 * env, 0.04 * env);
+            applyProceduralBoneDelta(bones.head, -0.12 * env, -0.28 * env, 0);
+            applyProceduralBoneDelta(bones.upperarm_r, -1.16 * env, 0.68 * env, 0.52 * env);
+            applyProceduralBoneDelta(bones.lowerarm_r, -0.34 * env, -0.18 * env, 0.54 * env);
+            applyProceduralBoneDelta(bones.hand_r, -0.42 * env, 0.28 * env, 0.24 * env);
+            applyProceduralBoneDelta(bones.upperarm_l, 0.28 * env, -0.36 * env, 0.34 * env);
+          }
+        } else if (activeSkillId === 'vertical_arc') {
           // v21.29 Vertical Arc: Clean 2-Stroke V-Slash ONLY (0.82s total, zero extra fidget/accumulation!)
           // 0.00..0.13s (sp 0.00..0.16): Raise glowing right sword to High-Right (Pose A)
           // 0.13..0.34s (sp 0.16..0.41): Stroke 1 (\) Downward Diagonal Slash -> Low-Center (Pose A -> Pose B)

@@ -88,6 +88,16 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         opt.remove();
       }
     });
+    // v21.47: Remove temporary stat buff filter tabs & 2nd/3rd quickslot cards in Inventory & Shop
+    root.querySelectorAll('[data-cf="buff"], [data-cfilter="buff"], [data-cons-filter="buff"], [data-qcard="1"], [data-qcard="2"], [data-qassign="1"], [data-qassign="2"]').forEach((el) => {
+      el.remove();
+    });
+    root.querySelectorAll('button').forEach((b) => {
+      const txt = (b.textContent || '').trim();
+      if (/^(✨\s*)?버프(\s*포션)?$/.test(txt) || /2번\s*슬롯|3번\s*슬롯|Q2|Q3/.test(txt)) {
+        b.remove();
+      }
+    });
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {
@@ -275,13 +285,42 @@ if (!MP_SYSTEM_ENABLED && typeof document !== 'undefined' && document.body) {
 function isMpConsumableId(id) {
   return typeof id === 'string' && id.startsWith('mp_');
 }
-function compactTwoQuickSlots(slots) {
-  if (!Array.isArray(slots)) return [null, null, null];
-  const cleaned = slots.map((id) => ((!MP_SYSTEM_ENABLED && isMpConsumableId(id)) ? null : (id || null)));
-  const s0 = cleaned[0] || null;
-  const s1 = cleaned[1] || cleaned[2] || null;
-  // Keep length 3 (with index 2 null) for save compatibility while displaying 2 active quickslots
-  return [s0, s1, null];
+function isTempBuffConsumableId(id) {
+  if (typeof id !== 'string') return false;
+  if (id.startsWith('buff_')) return true;
+  const def = CONSUMABLE_ITEMS?.[id];
+  if (!def) return false;
+  return def.type === 'buff' || def.category === 'buff' || Boolean(def.buffStat || def.statKey || (def.duration && def.stat));
+}
+function isRemovedConsumableId(id) {
+  return (!MP_SYSTEM_ENABLED && isMpConsumableId(id)) || isTempBuffConsumableId(id);
+}
+// v21.47: Permanently remove all temporary stat buff potions (and disabled MP potions) from runtime CONSUMABLE_ITEMS
+if (CONSUMABLE_ITEMS && typeof CONSUMABLE_ITEMS === 'object') {
+  Object.keys(CONSUMABLE_ITEMS).forEach((cid) => {
+    if (isRemovedConsumableId(cid)) {
+      delete CONSUMABLE_ITEMS[cid];
+    }
+  });
+}
+function purgeRemovedConsumablesFromSave(charObj) {
+  if (!charObj) return;
+  if (charObj.consumables && typeof charObj.consumables === 'object') {
+    Object.keys(charObj.consumables).forEach((cid) => {
+      if (isRemovedConsumableId(cid)) delete charObj.consumables[cid];
+    });
+  }
+}
+function compactTwoQuickSlots(slots, charObj = null) {
+  // v21.47: Single-slot HP potion quickslot ([slot0, null, null]) — buffs & 2nd/3rd slots removed!
+  const arr = Array.isArray(slots) ? slots : [null, null, null];
+  const valid = arr.filter((id) => id && !isRemovedConsumableId(id) && Boolean(CONSUMABLE_ITEMS?.[id]));
+  let s0 = valid[0] || null;
+  if (!s0 && charObj?.consumables) {
+    const ownedHp = Object.entries(charObj.consumables).find(([cid, qty]) => qty > 0 && !isRemovedConsumableId(cid) && CONSUMABLE_ITEMS?.[cid]);
+    if (ownedHp) s0 = ownedHp[0];
+  }
+  return [s0, null, null];
 }
 
 function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, customRates = null, forcedSetId = null, forcedLevel = null, forcedElement = null, isStarter = false }) {
@@ -403,9 +442,8 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
   ];
 
   const starterCons = createStarterConsumables('warrior');
-  if (!MP_SYSTEM_ENABLED && Array.isArray(starterCons.quickSlots)) {
-    starterCons.quickSlots = compactTwoQuickSlots(starterCons.quickSlots);
-  }
+  purgeRemovedConsumablesFromSave(starterCons);
+  starterCons.quickSlots = compactTwoQuickSlots(starterCons.quickSlots, starterCons);
 
   return {
     id: uid('char'),
@@ -506,9 +544,8 @@ function hydrateCharacter(c) {
   if (c.bossKills === undefined) c.bossKills = c.clearedFloors.length;
   if (c.mobKills === undefined) c.mobKills = 0;
   ensureConsumablesSave(c);
-  if (!MP_SYSTEM_ENABLED && Array.isArray(c.quickSlots)) {
-    c.quickSlots = compactTwoQuickSlots(c.quickSlots);
-  }
+  purgeRemovedConsumablesFromSave(c);
+  c.quickSlots = compactTwoQuickSlots(c.quickSlots, c);
   ensureMaterialsSave(c);
   ensureQuestsSave(c);
   ensureShopSave(c);
@@ -1209,6 +1246,7 @@ function updateTownProximityAndLabels(modalOpen) {
 initTownStationLabels();
 
 let attackHoldActive = false;
+let guardHoldActive = false;
 
 function resetMovementInput() {
   joy.active = false;
@@ -1216,16 +1254,24 @@ function resetMovementInput() {
   joy.dx = 0;
   joy.dz = 0;
   attackHoldActive = false;
+  guardHoldActive = false;
   const atkBtn = document.getElementById('btn-attack');
   if (atkBtn) atkBtn.classList.remove('holding');
+  const guardBtn = document.getElementById('btn-guard');
+  if (guardBtn) guardBtn.classList.remove('guarding');
   if (joyStick) joyStick.style.transform = 'translate(0px, 0px)';
   Object.keys(keys).forEach((k) => { keys[k] = false; });
   if (state?.player) {
     state.player.dashTimer = 0;
     state.player.faceLockTimer = 0;
-  state.player.swingTimer = 0;
-  state.player.skillLockTimer = 0;
-  state.pendingSkillEvents = [];
+    state.player.swingTimer = 0;
+    state.player.skillLockTimer = 0;
+    state.player.guardTimer = 0;
+    state.player.guardElapsed = 0;
+    state.player.parryWindowTimer = 0;
+    const gCtrlRst = state.player.mesh?.userData?.animCtrl;
+    if (gCtrlRst && typeof gCtrlRst.cancelGuard === 'function') gCtrlRst.cancelGuard();
+    state.pendingSkillEvents = [];
   }
 }
 
@@ -1306,7 +1352,7 @@ const state = {
     hp: 1000, maxHp: 1000,
     mp: 120, maxMp: 120,
     shield: 0, shieldTimer: 0, downed: false,
-    invulnTimer: 0, dodgeCd: 0, sk1Cd: 0, sk2Cd: 0, atkCd: 0, potionCd: 0,
+    invulnTimer: 0, dodgeCd: 0, guardCd: 0, guardTimer: 0, guardElapsed: 0, parryWindowTimer: 0, sk1Cd: 0, sk2Cd: 0, atkCd: 0, potionCd: 0,
     dashTimer: 0, dashDuration: 0.24, dashDist: 2.35, dashDirX: 0, dashDirZ: 0, dashSparkDone: false,
     faceLockTimer: 0,
     activeBuffs: {},
@@ -2043,17 +2089,17 @@ initPartyBoardUI({
         if (tg.type === 'share') {
           const aliveCount = 1 + Object.values(state.remotePeers).filter((p) => !p.downed).length;
           const splitDmg = Math.round((state.boss.data.atk * (tg.dmgMult || 2.4)) / Math.max(1, aliveCount));
-          damagePlayer(splitDmg, state.boss.element || 'none');
+          damagePlayer(splitDmg, state.boss.element || 'none', state.boss);
         } else if (tg.type === 'cone') {
           if (isPointInCone(state.player.x, state.player.z, tg.x, tg.z, tg.radius, tg.angle || 0)) {
-            damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none');
+            damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none', state.boss);
           }
         } else if (tg.type === 'line') {
           if (isPointInLine(state.player.x, state.player.z, tg.x, tg.z, tg.radius, tg.width || 3.2, tg.angle || 0)) {
-            damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.35)), state.boss.element || 'none');
+            damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.35)), state.boss.element || 'none', state.boss);
           }
         } else if (dist <= tg.radius) {
-          damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none');
+          damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none', state.boss);
         }
       }
     });
@@ -2587,6 +2633,8 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   document.getElementById('toast-banner')?.classList.add('hidden');
 
   syncCombatActionButtonIcons(stats);
+  ensureGuardButtonUI();
+  requestAnimationFrame(layoutGuardButton);
 }
 
 function enterTown() {
@@ -2651,6 +2699,10 @@ function startDuelCombat(cfg) {
   state.player.downed = false;
   state.player.invulnTimer = 0;
   state.player.dodgeCd = 0;
+  state.player.guardCd = 0;
+  state.player.guardTimer = 0;
+  state.player.guardElapsed = 0;
+  state.player.parryWindowTimer = 0;
   state.player.sk1Cd = 0;
   state.player.sk2Cd = 0;
   state.player.atkCd = 0;
@@ -2794,6 +2846,21 @@ function handleDuelIncomingHit(hit) {
   if (state.player.invulnTimer > 0) {
     spawnFloatingText('DODGED!', state.player.x, state.player.z, '#34d399');
     return;
+  }
+  if ((state.player.guardTimer || 0) > 0) {
+    if ((state.player.parryWindowTimer || 0) > 0) {
+      state.player.invulnTimer = 0.16;
+      cancelPlayerGuard(0.4);
+      state.hitstopTimer = 0.06;
+      state.shakeTimer = 0.12;
+      combatVfx.spawnHitSparks({ x: state.player.x, y: 1.12, z: state.player.z, color: 0xfde047, count: 14 });
+      spawnFloatingText('⚡ PARRY!', state.player.x, state.player.z, '#fde047');
+      applyParryStunToEnemy(state.duel.opp);
+      return;
+    }
+    hit = { ...hit, dmg: Math.max(1, Math.round(hit.dmg * 0.25)), crit: false };
+    combatVfx.spawnHitSparks({ x: state.player.x, y: 1.08, z: state.player.z, color: 0x7dd3fc, count: 8 });
+    spawnFloatingText('🛡️ GUARD!', state.player.x, state.player.z, '#7dd3fc');
   }
   const stats = getPlayerStats();
   const inc = calcIncomingElementMult(hit.elem || 'none', stats.weaponElement, stats.petElement);
@@ -3179,7 +3246,7 @@ function startDungeonCombat(dungeonId, opts = {}) {
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
   state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false;
-  state.player.dodgeCd = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.potionCd = 0;
+  state.player.dodgeCd = 0; state.player.guardCd = 0; state.player.guardTimer = 0; state.player.guardElapsed = 0; state.player.parryWindowTimer = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.potionCd = 0;
   rebuildPlayerMesh();
 
   floorMesh.material.color.setHex(floorData.floorColor);
@@ -3302,7 +3369,7 @@ function startFloorCombat(floorNum, opts = {}) {
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
   state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false;
-  state.player.dodgeCd = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.potionCd = 0;
+  state.player.dodgeCd = 0; state.player.guardCd = 0; state.player.guardTimer = 0; state.player.guardElapsed = 0; state.player.parryWindowTimer = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.potionCd = 0;
   rebuildPlayerMesh();
 
   floorMesh.material.color.setHex(floorData.floorColor);
@@ -3760,7 +3827,7 @@ function grantPersonalMobKillReward(mob) {
       }
     }
 
-    const cDrops = (rollConsumableDrop(dg.floor, 'midboss') || []).filter((c) => MP_SYSTEM_ENABLED || !isMpConsumableId(c?.itemId));
+    const cDrops = (rollConsumableDrop(dg.floor, 'midboss') || []).filter((c) => c?.itemId && !isRemovedConsumableId(c.itemId));
     cDrops.forEach((c) => { addConsumable(save, c.itemId, c.qty); state.dungeonConsumables.push(c); });
     state.dungeonExp += Math.round(dg.mobExp * 3.5);
     state.dungeonCol += Math.round(dg.mobCol * 3);
@@ -3776,7 +3843,7 @@ function grantPersonalMobKillReward(mob) {
       showToast(`✨ 잡몹 드랍: [${r.name} Lv.${drop.itemLevel}] ${drop.name}!`);
     }
     const cDrop = rollConsumableDrop(dg.floor, 'mob');
-    if (cDrop && (MP_SYSTEM_ENABLED || !isMpConsumableId(cDrop.itemId))) {
+    if (cDrop && cDrop.itemId && !isRemovedConsumableId(cDrop.itemId)) {
       addConsumable(save, cDrop.itemId, cDrop.qty);
       state.dungeonConsumables.push(cDrop);
     }
@@ -4606,6 +4673,7 @@ function performAttack(skillObj = null) {
     const lungeDist = 3.25;
     startSkillLunge(lungeDist, 0.20, 0.36);
     state.player.swingTimer = 0.44;
+    state.player.skillLockTimer = 0.46;
     state.shakeTimer = 0.13;
     combatVfx.spawnSaoSwordTrail({
       startX: px0 - aimX * 0.55 + rightX * 0.28, startZ: pz0 - aimZ * 0.55 + rightZ * 0.28,
@@ -5078,6 +5146,8 @@ function performAttack(skillObj = null) {
     return;
   } else if (sid === 'linear') {
     // 레이피어 1번: Blinding rose-pink razor thrust streak
+    state.player.swingTimer = 0.42;
+    state.player.skillLockTimer = 0.44;
     combatVfx.spawnSaoSwordTrail({
       startX: px0 + rightX * 0.18, startZ: pz0 + rightZ * 0.18,
       endX: px0 + aimX * 4.0, endZ: pz0 + aimZ * 4.0,
@@ -5191,6 +5261,8 @@ function performAttack(skillObj = null) {
     return;
   } else if (sid === 'flashing_penetrator') {
     // 레이피어 3번: High-speed sonic comet dash thrust + 8 sonic boom rings!
+    state.player.swingTimer = 0.48;
+    state.player.skillLockTimer = 0.50;
     startSkillLunge(3.1, 0.18, 0.36);
     combatVfx.spawnSaoSwordTrail({
       startX: px0 - aimX * 0.5, startZ: pz0 - aimZ * 0.5,
@@ -6509,8 +6581,81 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   }
 }
 
-function damagePlayer(rawDmg, attackerElem = 'none') {
+function applyParryStunToEnemy(attacker = null) {
+  let targetEnemy = attacker;
+  if (!targetEnemy) {
+    if (state.combatType === 'boss' && state.boss && state.boss.hp > 0) {
+      targetEnemy = state.boss;
+    } else if (state.combatType === 'dungeon' && Array.isArray(state.mobs) && state.mobs.length > 0) {
+      let bestD = Infinity;
+      state.mobs.forEach((m) => {
+        if (!m || m.hp <= 0) return;
+        const d = Math.hypot(m.x - state.player.x, m.z - state.player.z);
+        if (d < bestD) { bestD = d; targetEnemy = m; }
+      });
+    } else if (state.combatType === 'duel' && state.duel?.opp) {
+      targetEnemy = state.duel.opp;
+    }
+  }
+  if (!targetEnemy) return;
+  // Exact 0.3s Parry Stagger/Stun!
+  targetEnemy.parryStunTimer = Math.max(targetEnemy.parryStunTimer || 0, 0.30);
+  targetEnemy.chargeTimer = 0;
+  targetEnemy.swingTimer = 0;
+  if (Array.isArray(targetEnemy.pendingHits)) targetEnemy.pendingHits.length = 0;
+  if (Array.isArray(targetEnemy.pendingStabs)) targetEnemy.pendingStabs.length = 0;
+  const eCtrl = targetEnemy.mesh?.userData?.animCtrl;
+  if (eCtrl) eCtrl.triggerHit();
+  if (typeof targetEnemy.x === 'number' && typeof targetEnemy.z === 'number') {
+    combatVfx.spawnHitSparks({ x: targetEnemy.x, y: 1.15, z: targetEnemy.z, color: 0xfde047, count: 12 });
+    spawnFloatingText('⚡ 경직!', targetEnemy.x, targetEnemy.z, '#38bdf8');
+  }
+}
+
+function damagePlayer(rawDmg, attackerElem = 'none', attacker = null) {
   if (state.player.downed || state.player.invulnTimer > 0) return;
+
+  // v21.47 Universal Hold-to-Guard & Perfect Parry!
+  if ((state.player.guardTimer || 0) > 0) {
+    if ((state.player.parryWindowTimer || 0) > 0) {
+      // PERFECT PARRY: 0 damage + enemy 0.3s stagger + brief hitstop + short 0.4s guard CD!
+      state.player.invulnTimer = 0.16;
+      cancelPlayerGuard(0.4);
+      state.hitstopTimer = 0.06;
+      state.shakeTimer = 0.12;
+      combatVfx.spawnHitSparks({ x: state.player.x, y: 1.12, z: state.player.z, color: 0xfde047, count: 14 });
+      spawnFloatingText('⚡ PARRY!', state.player.x, state.player.z, '#fde047');
+      applyParryStunToEnemy(attacker);
+      return;
+    }
+    // Standard Guard Block: 75% damage reduction, metallic spark, no hit flinch!
+    const statsG = getPlayerStats();
+    const incG = calcIncomingElementMult(attackerElem, statsG.weaponElement, statsG.petElement);
+    let guardedDmg = Math.max(1, Math.round(((rawDmg * incG.mult) - statsG.def * 0.55) * 0.25));
+    state.shakeTimer = 0.07;
+    combatVfx.spawnHitSparks({ x: state.player.x, y: 1.08, z: state.player.z, color: 0x7dd3fc, count: 8 });
+    if (state.player.shield > 0) {
+      const absorbed = Math.min(state.player.shield, guardedDmg);
+      state.player.shield = Math.max(0, state.player.shield - absorbed);
+      if (state.player.shield <= 0) state.player.shieldTimer = 0;
+      guardedDmg -= absorbed;
+    }
+    if (guardedDmg > 0) {
+      state.player.hp = Math.max(0, state.player.hp - guardedDmg);
+      spawnFloatingText(`🛡️ GUARD -${guardedDmg}`, state.player.x, state.player.z, '#7dd3fc');
+    } else {
+      spawnFloatingText('🛡️ GUARD!', state.player.x, state.player.z, '#7dd3fc');
+    }
+    if (state.player.hp <= 0) {
+      state.player.downed = true;
+      cancelPlayerGuard(0);
+      setTimeout(() => {
+        if (state.mode === 'combat' && state.player.downed && !state.victoryPending) handleDefeat();
+      }, 750);
+    }
+    return;
+  }
+
   const stats = getPlayerStats();
   const inc = calcIncomingElementMult(attackerElem, stats.weaponElement, stats.petElement);
   let actual = Math.max(12, Math.round((rawDmg * inc.mult) - stats.def * 0.55));
@@ -6597,7 +6742,7 @@ function handleVictory() {
   }
   const matSummary = mergeMaterialSummary(matDrops);
 
-  const consDrops = (rollConsumableDrop(f.floor, 'boss') || []).filter((c) => MP_SYSTEM_ENABLED || !isMpConsumableId(c?.itemId));
+  const consDrops = (rollConsumableDrop(f.floor, 'boss') || []).filter((c) => c?.itemId && !isRemovedConsumableId(c.itemId));
   consDrops.forEach((c) => addConsumable(save, c.itemId, c.qty));
   const consSummary = mergeConsumableSummary(consDrops);
 
@@ -6654,7 +6799,7 @@ function updateMobs(dt) {
             if (m.hp > 0 && (m.staggeredTimer || 0) <= 0 && !state.player.downed) {
               const hitR = ph.radius || (m.isMidBoss ? 3.55 : 2.65);
               if (Math.hypot(state.player.x - m.x, state.player.z - m.z) <= hitR) {
-                damagePlayer(Math.max(1, Math.round(m.atk * (ph.mult || 1.0))), m.element || 'none');
+                damagePlayer(Math.max(1, Math.round(m.atk * (ph.mult || 1.0))), m.element || 'none', m);
               }
             }
           }
@@ -6705,6 +6850,19 @@ function updateMobs(dt) {
 
   state.mobs.forEach((m) => {
     const mCtrl = m.mesh?.userData?.animCtrl;
+    // v21.47 Perfect Parry 0.3s Stagger/Stun!
+    if ((m.parryStunTimer || 0) > 0) {
+      m.parryStunTimer = Math.max(0, m.parryStunTimer - dt);
+      if (Array.isArray(m.pendingHits)) m.pendingHits.length = 0;
+      m.chargeTimer = 0;
+      if (mCtrl) {
+        mCtrl.setLocomotion('idle', 0.3);
+        mCtrl.update(dt);
+      } else if (m.mesh) {
+        m.mesh.rotation.z = m.parryStunTimer > 0 ? Math.sin(performance.now() * 0.06) * 0.16 : 0;
+      }
+      return;
+    }
     // v21.37 Smooth Flying Knockback Physics (blasts mobs cleanly outside Sanctuary dome!)
     if ((m.kbTimer || 0) > 0) {
       m.kbTimer = Math.max(0, m.kbTimer - dt);
@@ -6784,7 +6942,7 @@ function updateMobs(dt) {
         const hitR = m.isMidBoss ? 2.25 : 1.65;
         if (!m.chargeHitPlayer && !state.player.downed && Math.hypot(state.player.x - m.x, state.player.z - m.z) <= hitR) {
           m.chargeHitPlayer = true;
-          damagePlayer(Math.max(1, Math.round(m.atk * (m.isMidBoss ? 1.15 : 1.05))), m.element || 'none');
+          damagePlayer(Math.max(1, Math.round(m.atk * (m.isMidBoss ? 1.15 : 1.05))), m.element || 'none', m);
         }
         if (!m.chargeHitAllies) m.chargeHitAllies = new Set();
         state.allies.forEach((a, aIdx) => {
@@ -6852,7 +7010,7 @@ function updateMobs(dt) {
         const hitR = ph.radius || (m.isMidBoss ? 3.55 : 2.65);
         const strikeAtk = Math.max(1, Math.round(m.atk * (ph.mult || 1.0)));
         if (!state.player.downed && Math.hypot(state.player.x - m.x, state.player.z - m.z) <= hitR) {
-          damagePlayer(strikeAtk, m.element || 'none');
+          damagePlayer(strikeAtk, m.element || 'none', m);
         }
         state.allies.forEach((a) => {
           if (!a.downed && Math.hypot(a.x - m.x, a.z - m.z) <= hitR) {
@@ -6974,6 +7132,20 @@ function updateBoss(dt) {
     } else {
       b.mesh.rotation.z = b.staggeredTimer > 0 ? Math.sin(performance.now() * 0.03) * 0.14 : 0;
     }
+    return;
+  }
+
+  if ((b.parryStunTimer || 0) > 0) {
+    b.parryStunTimer = Math.max(0, b.parryStunTimer - dt);
+    b.chargeTimer = 0;
+    if (Array.isArray(b.pendingStabs)) b.pendingStabs.length = 0;
+    if (bCtrl) {
+      bCtrl.setLocomotion('idle', 0.3);
+      bCtrl.update(dt);
+    } else if (b.mesh) {
+      b.mesh.rotation.z = b.parryStunTimer > 0 ? Math.sin(performance.now() * 0.06) * 0.14 : 0;
+    }
+    if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), false);
     return;
   }
 
@@ -7252,7 +7424,7 @@ function updateBoss(dt) {
         combatVfx.spawnHitSparks({ x: sx, y: 1.15, z: sz, color: st.isFinal ? 0xf43f5e : 0xe879f9, count: st.isFinal ? 12 : 7 });
         combatVfx.spawnSkillWave({ x: sx, z: sz, color: st.isFinal ? 0xf43f5e : 0xd946ef, maxRadius: st.isFinal ? 2.4 : 1.7, duration: 0.18 });
         if (isPointInCone(state.player.x, state.player.z, b.x, b.z, st.radius, st.ang)) {
-          damagePlayer(Math.round(b.data.atk * st.mult), b.element || 'none');
+          damagePlayer(Math.round(b.data.atk * st.mult), b.element || 'none', b);
         }
         state.allies.forEach((a) => {
           if (!a.downed && isPointInCone(a.x, a.z, b.x, b.z, st.radius, st.ang)) {
@@ -7291,7 +7463,7 @@ function updateBoss(dt) {
       state.shakeTimer = 0.28;
       combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: isAssassinThrust ? 0xef4444 : 0xf97316, maxRadius: isAssassinThrust ? 2.6 : 3.4, duration: 0.28 });
       if (isAssassinThrust) combatVfx.spawnHitSparks({ x: b.x, y: 1.2, z: b.z, color: 0xf43f5e, count: 14 });
-      damagePlayer(Math.round(b.data.atk * hitMult), b.element || 'none');
+      damagePlayer(Math.round(b.data.atk * hitMult), b.element || 'none', b);
     }
     if (!b.chargeHitAllies) b.chargeHitAllies = new Set();
     state.allies.forEach((a, aIdx) => {
@@ -7426,7 +7598,7 @@ function updateBoss(dt) {
           state.shakeTimer = 0.24;
           combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf59e0b, maxRadius: slamRadius, duration: 0.36 });
           if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= slamRadius) {
-            damagePlayer(Math.round(b.data.atk * 1.15), b.element || 'none');
+            damagePlayer(Math.round(b.data.atk * 1.15), b.element || 'none', b);
           }
           state.allies.forEach((a) => {
             if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= slamRadius) {
@@ -7454,7 +7626,7 @@ function updateBoss(dt) {
             if (state.boss?.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerAttack(1);
             combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf59e0b, maxRadius: 8.5, duration: 0.42 });
             if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= 8.5) {
-              damagePlayer(b.data.atk * 1.6, b.element || 'none');
+              damagePlayer(b.data.atk * 1.6, b.element || 'none', b);
             }
             state.allies.forEach((a) => { if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= 8.5) a.hp = Math.max(0, a.hp - b.data.atk * 1.1); });
           }
@@ -7477,7 +7649,7 @@ function updateBoss(dt) {
           let insideCount = 1;
           state.allies.forEach((a) => { if (!a.downed) insideCount++; });
           const splitDmg = Math.round((b.data.atk * 2.4) / insideCount);
-          damagePlayer(splitDmg, b.element || 'none');
+          damagePlayer(splitDmg, b.element || 'none', b);
           showToast(`🟠 쉐어 피해 분산 완료! (${insideCount}인 분담: ${splitDmg})`);
         }
       });
@@ -7501,7 +7673,7 @@ function updateBoss(dt) {
             state.boss.mesh.userData.animCtrl.triggerAttack(0);
           }
           if (isPointInCone(state.player.x, state.player.z, b.x, b.z, coneRadius, coneAng)) {
-            damagePlayer(b.data.atk, b.element || 'none');
+            damagePlayer(b.data.atk, b.element || 'none', b);
           }
           state.allies.forEach((a) => {
             if (!a.downed && isPointInCone(a.x, a.z, b.x, b.z, coneRadius, coneAng)) {
@@ -7689,11 +7861,17 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); triggerDodge(); }
     if (e.code === 'KeyQ') triggerSkill1();
     if (e.code === 'KeyE') triggerSkill2();
+    if (e.code === 'KeyF' && !e.repeat) { e.preventDefault(); startGuardHold(); }
     if (e.code === 'Digit1') triggerQuickSlot(0);
-    if (e.code === 'Digit2') triggerQuickSlot(1);
   }
 });
-window.addEventListener('keyup', (e) => (keys[e.code] = false));
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+  if (e.code === 'KeyF') releaseGuardHold();
+});
+window.addEventListener('blur', () => {
+  if (guardHoldActive) releaseGuardHold();
+});
 
 function handleJoyMove(clientX, clientY) {
   const rect = joyZone.getBoundingClientRect();
@@ -7840,9 +8018,141 @@ if (townInteractBtnEl) {
   });
 }
 
+function cancelPlayerGuard(cdAfter = 0) {
+  guardHoldActive = false;
+  const wasGuarding = (state.player.guardTimer || 0) > 0 || (state.player.parryWindowTimer || 0) > 0;
+  state.player.guardTimer = 0;
+  state.player.guardElapsed = 0;
+  state.player.parryWindowTimer = 0;
+  if (cdAfter > 0 && wasGuarding) {
+    state.player.guardCd = Math.max(state.player.guardCd || 0, cdAfter);
+  }
+  const pCtrl = state.player.mesh?.userData?.animCtrl;
+  if (pCtrl && typeof pCtrl.cancelGuard === 'function') pCtrl.cancelGuard();
+  document.getElementById('btn-guard')?.classList.remove('guarding');
+}
+
+function startGuardHold() {
+  if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0) return;
+  if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
+  if ((state.player.skillLockTimer || 0) > 0) return;
+  if ((state.player.guardCd || 0) > 0) return;
+  if ((state.player.guardTimer || 0) > 0) {
+    guardHoldActive = true;
+    return;
+  }
+  guardHoldActive = true;
+  state.player.swingTimer = 0;
+  state.player.guardTimer = 2.0;
+  state.player.guardElapsed = 0;
+  state.player.parryWindowTimer = 0.30;
+  const pCtrl = state.player.mesh?.userData?.animCtrl;
+  if (pCtrl && typeof pCtrl.triggerGuard === 'function') pCtrl.triggerGuard(2.0);
+  document.getElementById('btn-guard')?.classList.add('guarding');
+}
+
+function releaseGuardHold() {
+  guardHoldActive = false;
+  if ((state.player.guardTimer || 0) <= 0) return;
+  const el = state.player.guardElapsed || 0;
+  if (el >= 0.20) {
+    cancelPlayerGuard(1.0);
+  } else {
+    state.player.guardTimer = Math.min(state.player.guardTimer, Math.max(0.02, 0.20 - el));
+  }
+}
+
+function bindGuardHoldBtn(el) {
+  if (!el) return;
+  let lastTouchTs = 0;
+  let holdTouchId = null;
+
+  el.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    lastTouchTs = Date.now();
+    const t = e.changedTouches[0];
+    if (t) holdTouchId = t.identifier;
+    startGuardHold();
+  }, { passive: false });
+
+  const endTouch = (e) => {
+    if (holdTouchId === null) return;
+    const ended = Array.from(e.changedTouches).some((tt) => tt.identifier === holdTouchId);
+    if (ended) {
+      holdTouchId = null;
+      releaseGuardHold();
+    }
+  };
+  el.addEventListener('touchend', endTouch);
+  el.addEventListener('touchcancel', endTouch);
+
+  el.addEventListener('mousedown', (e) => {
+    if (Date.now() - lastTouchTs < 450) return;
+    e.preventDefault();
+    e.stopPropagation();
+    startGuardHold();
+  });
+  window.addEventListener('mouseup', () => {
+    if (guardHoldActive && holdTouchId === null) {
+      releaseGuardHold();
+    }
+  });
+}
+
+function layoutGuardButton() {
+  const gBtn = document.getElementById('btn-guard');
+  const sk2 = document.getElementById('btn-skill2');
+  const dg = document.getElementById('btn-dodge');
+  if (!gBtn || !sk2) return;
+  const r2 = sk2.getBoundingClientRect();
+  if (r2.width < 20) return;
+  const gSize = Math.max(44, Math.min(54, Math.round(r2.width * 0.84)));
+  gBtn.style.width = `${gSize}px`;
+  gBtn.style.height = `${gSize}px`;
+  let targetLeft = r2.left + (r2.width - gSize) * 0.45;
+  let targetTop = r2.top - gSize - 10;
+  if (dg) {
+    const rd = dg.getBoundingClientRect();
+    if (rd.width > 0 && targetLeft + gSize > rd.left - 8 && targetTop + gSize > rd.top - 4) {
+      targetLeft = rd.left - gSize - 10;
+    }
+  }
+  const qs0 = document.getElementById('qslot-0');
+  if (qs0) {
+    const rq = qs0.getBoundingClientRect();
+    if (rq.width > 0 && targetLeft + gSize > rq.left - 8 && targetTop < rq.bottom + 4 && targetTop + gSize > rq.top - 4) {
+      targetLeft = Math.min(targetLeft, rq.left - gSize - 10);
+    }
+  }
+  gBtn.style.left = `${Math.max(12, Math.round(targetLeft))}px`;
+  gBtn.style.top = `${Math.max(68, Math.round(targetTop))}px`;
+  gBtn.style.right = 'auto';
+  gBtn.style.bottom = 'auto';
+}
+
+function ensureGuardButtonUI() {
+  let gBtn = document.getElementById('btn-guard');
+  if (gBtn) return gBtn;
+  const combatCtrl = document.getElementById('combat-controls');
+  if (!combatCtrl) return null;
+  gBtn = document.createElement('button');
+  gBtn.type = 'button';
+  gBtn.id = 'btn-guard';
+  gBtn.className = 'act-btn guard has-skill-art';
+  gBtn.innerHTML = `<span id="guard-icon"><img class="act-skill-img" src="./assets/skills/guard.png" alt="가드" /></span><small id="guard-label">가드</small><div id="cd-guard" class="cd-overlay"></div>`;
+  combatCtrl.appendChild(gBtn);
+  bindGuardHoldBtn(gBtn);
+  return gBtn;
+}
+window.addEventListener('resize', () => {
+  if (state.mode === 'combat') requestAnimationFrame(layoutGuardButton);
+});
+
 function triggerAttack() {
   if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0) return;
   if ((state.player.skillLockTimer || 0) > 0) return;
+  if ((state.player.guardTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   if (state.player.atkCd > 0) return;
   state.player.atkCd = getPlayerStats().effectiveAtkCd;
@@ -7879,6 +8189,7 @@ function triggerDodge() {
   state.player.dashDirZ = dirZ;
   state.player.dashSparkDone = false;
   state.player.faceLockTimer = 0;
+  cancelPlayerGuard(0.6);
   state.player.swingTimer = 0;
   state.player.skillLockTimer = 0;
   state.pendingSkillEvents = [];
@@ -7889,8 +8200,10 @@ function triggerDodge() {
 }
 
 function triggerSkill1() {
-  if (state.player.sk1Cd > 0 || state.player.downed) return;
+  if (state.player.sk1Cd > 0 || state.player.downed || state.player.dashTimer > 0) return;
+  if ((state.player.skillLockTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
+  cancelPlayerGuard(0.6);
   const s = getPlayerStats();
   if (!s.sk1) return;
   if (MP_SYSTEM_ENABLED) {
@@ -7906,8 +8219,10 @@ function triggerSkill1() {
 }
 
 function triggerSkill2() {
-  if (state.player.sk2Cd > 0 || state.player.downed) return;
+  if (state.player.sk2Cd > 0 || state.player.downed || state.player.dashTimer > 0) return;
+  if ((state.player.skillLockTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
+  cancelPlayerGuard(0.6);
   const s = getPlayerStats();
   if (!s.sk2) return;
   if (MP_SYSTEM_ENABLED) {
@@ -7923,14 +8238,15 @@ function triggerSkill2() {
 }
 
 function triggerQuickSlot(idx) {
+  if (idx !== 0) return;
   if (!save || state.mode !== 'combat' || state.player.downed) return;
   if (state.combatType === 'duel') {
     showToast('🚫 결투장에서는 포션을 사용할 수 없습니다!');
     return;
   }
   if (state.player.potionCd > 0) return;
-  const itemId = save.quickSlots?.[idx];
-  if (!itemId || (!MP_SYSTEM_ENABLED && isMpConsumableId(itemId))) {
+  const itemId = save.quickSlots?.[0];
+  if (!itemId || isRemovedConsumableId(itemId)) {
     return showToast('비어있는 퀵슬롯입니다. 인벤토리 [소모품] 탭에서 포션을 장착하세요!');
   }
   useConsumableItem(save, state.player, itemId, {
@@ -8223,13 +8539,13 @@ function updateHud() {
       document.getElementById('btn-skill2')?.classList.remove('no-mp');
     }
 
-    if (save.quickSlots && save.quickSlots[2]) {
-      save.quickSlots = compactTwoQuickSlots(save.quickSlots);
+    if (save.quickSlots && (save.quickSlots[1] || save.quickSlots[2] || isRemovedConsumableId(save.quickSlots[0]))) {
+      save.quickSlots = compactTwoQuickSlots(save.quickSlots, save);
     }
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 1; i++) {
       const btn = document.getElementById(`qslot-${i}`);
       if (!btn) continue;
-      if (!MP_SYSTEM_ENABLED && save.quickSlots && isMpConsumableId(save.quickSlots[i])) {
+      if (save.quickSlots && isRemovedConsumableId(save.quickSlots[i])) {
         save.quickSlots[i] = null;
       }
       const itemId = save.quickSlots?.[i];
@@ -8380,12 +8696,19 @@ function updateHud() {
   document.getElementById('quick-drawer-alert')?.classList.toggle('hidden', !(hasQuestAlert || hasGuildAlert || hasShopAlert || hasPartyAlert));
 
   updateCdOverlay('cd-dodge', state.player.dodgeCd);
+  updateCdOverlay('cd-guard', (state.player.guardTimer || 0) > 0 ? 0 : (state.player.guardCd || 0));
   updateCdOverlay('cd-skill1', state.player.sk1Cd);
   updateCdOverlay('cd-skill2', state.player.sk2Cd);
+  const isSkLocked = (state.player.skillLockTimer || 0) > 0.02;
+  document.getElementById('btn-skill1')?.classList.toggle('skill-locked', isSkLocked);
+  document.getElementById('btn-skill2')?.classList.toggle('skill-locked', isSkLocked);
+  document.getElementById('btn-guard')?.classList.toggle('guarding', (state.player.guardTimer || 0) > 0);
+  document.getElementById('btn-guard')?.classList.toggle('skill-locked', isSkLocked);
 }
 
 function updateCdOverlay(id, val) {
   const el = document.getElementById(id);
+  if (!el) return;
   if (val > 0.05) { el.textContent = val.toFixed(1); el.classList.add('active'); }
   else el.classList.remove('active');
 }
@@ -8512,8 +8835,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_47Note = {
+    version: 'v2.1.47 (현재 버전)',
+    date: '2026-12-06',
+    items: [
+      '[일시적 능력치 버프 포션 삭제 & 포션칸 1칸 통합] 힘·활력·민첩 등 모든 일시적 버프 포션을 상점·드랍·인벤토리·퀵슬롯에서 완전히 제거하고, 전투 포션 퀵슬롯을 HP 회복 포션 전용 1칸으로 정리',
+      '[전 직업 공용 기본스킬 "가드(홀드 2초) & 패링" 추가] 스킬 버튼보다 살짝 작은 전용 가드 버튼(#btn-guard · PC 단축키 F 홀드)을 항시 자동 장착으로 추가 — 꾹 누르고 있는 동안 최대 2초간 이동 입력을 눌러도 움직이지 않고 제자리에서 검(검방패는 방패, 이도류는 쌍검)에서만 빛을 내뿜으며 방어 자세를 유지(피해 75% 경감, 손을 떼면 즉시 해제)하며, 피격 타이밍에 맞춰 누르면 "⚡ PARRY!"가 발동해 피해를 0으로 막고 공격한 적을 0.3초 경직시킴',
+      '[스킬 시전 중 다른 스킬 중첩 사용 차단] 스킬 동작이 진행 중(skillLockTimer)일 때 다른 스킬 버튼이나 가드가 끼어들지 못하도록 완전 차단'
+    ]
+  };
   const v2_1_46Note = {
-    version: 'v2.1.46 (현재 버전)',
+    version: 'v2.1.46',
     date: '2026-12-05',
     items: [
       '[지팡이·둔기/도끼·마법(마공)·의지(WIL) 전면 삭제 — 순수 6대 도검 액션 개편] 지팡이·둔기/도끼 무기군과 마공·의지(WIL)·마법 세트 드랍을 게임 전체에서 완전히 제거하고 6종 무기(검방·한손검·레이피어·단검·대검·이도류 3×2 그리드)와 5대 능력치(힘·활력·민첩·재주·수완) 체제로 정리 — 기존 세이브의 의지 투자 포인트는 자동 환불, 지팡이→한손검·둔기→대검으로 손실 없이 자동 이관(AI 시리카도 원작에 맞춰 단검 장착)',
@@ -9319,7 +9651,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -9886,6 +10218,17 @@ function animate(now) {
   if (state.hitstopTimer > 0) { state.hitstopTimer -= dt; renderer.render(scene, camera); return; }
 
   state.player.dodgeCd = Math.max(0, state.player.dodgeCd - dt);
+  state.player.guardCd = Math.max(0, (state.player.guardCd || 0) - dt);
+  if ((state.player.parryWindowTimer || 0) > 0) {
+    state.player.parryWindowTimer = Math.max(0, state.player.parryWindowTimer - dt);
+  }
+  if ((state.player.guardTimer || 0) > 0) {
+    state.player.guardElapsed = (state.player.guardElapsed || 0) + dt;
+    state.player.guardTimer = Math.max(0, state.player.guardTimer - dt);
+    if (state.player.guardTimer <= 0) {
+      cancelPlayerGuard(1.0);
+    }
+  }
   state.player.sk1Cd = Math.max(0, state.player.sk1Cd - dt);
   state.player.sk2Cd = Math.max(0, state.player.sk2Cd - dt);
   state.player.atkCd = Math.max(0, state.player.atkCd - dt);
@@ -10034,6 +10377,10 @@ function animate(now) {
       // Attacking: stop completely in place until swing finishes (dodge cancels immediately)
       cvx = 0;
       cvz = 0;
+    } else if ((state.player.guardTimer || 0) > 0 && !state.player.downed) {
+      // Hold-to-Guard active: character stays firmly planted even if movement input is pressed!
+      cvx = 0;
+      cvz = 0;
     } else if (len > 0.05 && !state.player.downed) {
       mx /= Math.max(1, len); mz /= Math.max(1, len);
       cvx = mx * stats.moveSpeed;
@@ -10044,7 +10391,7 @@ function animate(now) {
       state.player.rotY = Math.atan2(mx, mz);
     }
 
-    const isSwingingNow = state.player.swingTimer > 0;
+    const isSwingingNow = state.player.swingTimer > 0 || (state.player.guardTimer || 0) > 0;
     if (state.player.mesh) {
       const pCtrl = state.player.mesh.userData?.animCtrl;
       state.player.mesh.position.set(state.player.x, 0, state.player.z);
