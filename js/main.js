@@ -9517,21 +9517,21 @@ if (quickToggleBtn && quickDrawerEl) {
   quickToggleBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     const isOpen = quickDrawerEl.classList.toggle('open');
-    if (quickToggleArrow) quickToggleArrow.textContent = isOpen ? '›' : '‹';
+    if (quickToggleArrow) quickToggleArrow.textContent = isOpen ? '>' : '<';
   });
   // Close SAO Quick Menu smoothly when tapping outside
   document.addEventListener('pointerdown', (e) => {
     if (!quickDrawerEl.classList.contains('open')) return;
     if (quickDrawerEl.contains(e.target)) return;
     quickDrawerEl.classList.remove('open');
-    if (quickToggleArrow) quickToggleArrow.textContent = '‹';
+    if (quickToggleArrow) quickToggleArrow.textContent = '<';
   });
 }
 
 function openTownMenuAction(actionId) {
   if (quickDrawerEl) {
     quickDrawerEl.classList.remove('open');
-    if (quickToggleArrow) quickToggleArrow.textContent = '‹';
+    if (quickToggleArrow) quickToggleArrow.textContent = '<';
   }
   if (actionId === 'tower') {
     renderTowerModal();
@@ -9597,8 +9597,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_50_3Note = {
+    version: 'v2.1.50.3 (현재 버전)',
+    date: '2026-12-06',
+    items: [
+      '[UI 핫픽스 1 — 퀵메뉴 토글 화살표 크기 유지] 퀵메뉴 버튼을 한 번 누른 뒤 화살표가 작은 특수문자(‹ / ›)로 바뀌어 쪼그라들던 문제를 수정해 처음과 동일한 선명한 < / > 크기로 항상 유지되도록 개선',
+      '[UI 핫픽스 2 — 던전(층 공략) 닫기 버튼 찌그러짐 수정] 모달 헤더의 닫기 버튼(.close-modal)에 고정 정원 크기(32px × 32px)와 flex-shrink: 0을 적용해 아인크라드 1~100층 선택창 등 모든 모달에서 닫기 버튼이 타원형으로 찌그러지지 않도록 교정',
+      '[설정 탭 정리] 설정 탭의 [세이브 백업 복사] · [세이브 불러오기] 버튼을 제거해 화면을 깔끔하게 정리'
+    ]
+  };
   const v2_1_50_2Note = {
-    version: 'v2.1.50.2 (현재 버전)',
+    version: 'v2.1.50.2',
     date: '2026-12-06',
     items: [
       '[검사_17 데이터 원클릭 복구 도구 추가] v2.1.50 초기화 오류로 덮어씌워진 기존 캐릭터를 즉시 복구할 수 있도록 [메뉴(≡) → 설정 → 테스트 지원 도구]에 [🛠️ 검사_17 (Lv.29 · 5층 · 재화/재료/장비) 데이터 복구] 버튼 추가 (COL 51,731 · 강화석 460 · 루비 1,468 · 1~5층 제작 재료 · 포션/선물상자 49개 · 룬 골렘+1 · 6종 무기 및 코볼트 세트 · 특성 87pt/29SP 즉시 복원)',
@@ -10471,7 +10480,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -10882,14 +10891,6 @@ function renderPartyModal() {
             🛠️ 검사_17 (Lv.29 · 5층 · 재화/재료/장비) 데이터 복구
           </button>
         </div>
-        <div class="sao-test-row" style="margin-top:6px">
-          <button type="button" class="sao-test-btn backup" id="btn-export-save-code">
-            💾 세이브 백업 복사
-          </button>
-          <button type="button" class="sao-test-btn backup" id="btn-import-save-code">
-            📥 세이브 불러오기
-          </button>
-        </div>
       </div>
     `;
 
@@ -11031,47 +11032,6 @@ function renderPartyModal() {
       showToast('🛠️ 검사_17 (Lv.29 · 5층 · 재화/재료/포션/장비) 데이터 복구 및 클라우드 저장 완료!');
     });
 
-    document.getElementById('btn-export-save-code')?.addEventListener('click', async () => {
-      try {
-        const json = JSON.stringify(account);
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(json);
-          showToast('💾 세이브 백업 코드가 클립보드에 복사되었습니다! 메모장에 붙여넣어 보관하세요.');
-        } else {
-          prompt('아래 세이브 코드를 전체 복사해 보관하세요:', json);
-        }
-      } catch {
-        prompt('아래 세이브 코드를 전체 복사해 보관하세요:', JSON.stringify(account));
-      }
-    });
-
-    document.getElementById('btn-import-save-code')?.addEventListener('click', async () => {
-      const raw = prompt('보관해 둔 세이브 백업 JSON 코드를 붙여넣으세요 (비워두면 자동 안전 백업 확인):');
-      if (raw === null) return;
-      let targetRaw = raw.trim();
-      if (!targetRaw) {
-        targetRaw = localStorage.getItem(ACCOUNT_BACKUP_KEY) || '';
-        if (!targetRaw) return showToast('⚠️ 저장된 자동 안전 백업이 없습니다.');
-      }
-      try {
-        const parsed = JSON.parse(targetRaw);
-        if (!parsed || !Array.isArray(parsed.characters) || parsed.characters.length === 0) {
-          return showToast('⚠️ 올바른 세이브 형식이 아닙니다.');
-        }
-        parsed.characters.forEach((ch) => { try { hydrateCharacter(ch); } catch {} });
-        account = parsed;
-        localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
-        try { await saveCloudAccountNow(account); } catch {}
-        const chosen = account.characters.find((c) => c.id === account.lastCharId) || account.characters[0];
-        if (chosen) {
-          closeAllModals();
-          loginCharacter(chosen);
-          showToast(`📥 세이브 불러오기 완료! (${chosen.name} Lv.${chosen.level})`);
-        }
-      } catch {
-        showToast('⚠️ 세이브 코드 해석에 실패했습니다.');
-      }
-    });
     return;
   }
 
