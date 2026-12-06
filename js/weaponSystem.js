@@ -689,8 +689,20 @@ export function installWeaponSystem() {
 
   // 2.5) v21.46 Pure Physical Sword System: Remove '의지(wil)' from STAT_DEFS & purge magic/wil from GEAR_SETS
   if (Array.isArray(STAT_DEFS)) {
+    const HALVED_STAT_EFFECTS = {
+      str: '포인트당 공격력 +0.43% · 최대 HP +0.25',
+      vit: '포인트당 최대 HP +0.75',
+      agi: '포인트당 이동속도 +0.25% · 공격속도 +0.15%',
+      dex: '포인트당 공격속도 +0.3%',
+      res: '포인트당 스킬 쿨감 +0.5%'
+    };
     for (let si = STAT_DEFS.length - 1; si >= 0; si--) {
-      if (STAT_DEFS[si]?.key === 'wil') STAT_DEFS.splice(si, 1);
+      const sd = STAT_DEFS[si];
+      if (sd?.key === 'wil') {
+        STAT_DEFS.splice(si, 1);
+      } else if (sd?.key && HALVED_STAT_EFFECTS[sd.key]) {
+        sd.effect = HALVED_STAT_EFFECTS[sd.key];
+      }
     }
   }
   const REMOVED_MAGIC_SETS = new Set(['f1_tolbana', 'f3_venom', 'f4_seraph', 'f5_frost']);

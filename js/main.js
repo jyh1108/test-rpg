@@ -212,6 +212,8 @@ function rollRarity(floorNum) {
 }
 
 const ITEM_BALANCE_VER = 213;
+const ITEM_SUBSTAT_VER = 2156;
+const STAT_PTS_PER_LV = 2;
 const MP_SYSTEM_ENABLED = false;
 if (!MP_SYSTEM_ENABLED && typeof document !== 'undefined' && document.body) {
   document.body.classList.add('no-mp-mode');
@@ -303,7 +305,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     const numSubs = Math.max(1, rarity.subStats);
     for (let i = 0; i < numSubs; i++) {
       const k = pickStat(wt.mainStats);
-      stats[k] = (stats[k] || 0) + Math.max(1, Math.round((1.5 + itemLevel * 0.65) * rarity.mult));
+      stats[k] = (stats[k] || 0) + Math.max(1, Math.round((0.40 + itemLevel * 0.14) * rarity.mult));
     }
 
     const element = forcedElement || rollWeaponElement(wTypeId, floorNum, isStarter);
@@ -312,6 +314,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
       uid: uid('wp'), slot: 'weapon', weaponTypeId: wTypeId, element, rarityId, floor: floorNum, itemLevel, setId,
       isStarter: Boolean(isStarter),
       _balVer: ITEM_BALANCE_VER,
+      _subStatVer: ITEM_SUBSTAT_VER,
       iconTier: getWeaponIconTier({ slot: 'weapon', weaponTypeId: wTypeId, itemLevel, isStarter, tradeable: !isStarter }),
       name: tierWeaponName, patk, matk, hp: 0, def, stats, plus: 0, pity: 0,
       locked: false, tradeable: !isStarter
@@ -324,13 +327,14 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     const numSubs = Math.max(1, rarity.subStats);
     for (let i = 0; i < numSubs; i++) {
       const k = pickStat(setObj.statBias);
-      stats[k] = (stats[k] || 0) + Math.max(1, Math.round((1.4 + itemLevel * 0.6) * rarity.mult));
+      stats[k] = (stats[k] || 0) + Math.max(1, Math.round((0.35 + itemLevel * 0.12) * rarity.mult));
     }
 
     return {
       uid: uid('gr'), slot, rarityId, floor: floorNum, itemLevel, setId,
       isStarter: Boolean(isStarter),
       _balVer: ITEM_BALANCE_VER,
+      _subStatVer: ITEM_SUBSTAT_VER,
       name: `${setObj.name} ${SLOT_ITEM_SUFFIX[slot] || '장비'}`, patk: 0, matk: 0, hp, def, stats, plus: 0, pity: 0,
       locked: false, tradeable: !isStarter
     };
@@ -406,7 +410,7 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
     bossKills: 0,
     mobKills: 0,
     col: 600, stone: 8, aiSquad: true,
-    statPoints: STAT_POINTS_PER_LEVEL,
+    statPoints: STAT_PTS_PER_LV,
     skillPoints: SKILL_POINTS_PER_LEVEL,
     allocStats: { str: 0, vit: 0, agi: 0, dex: 0, res: 0 },
     skillLevels: {},
@@ -511,6 +515,16 @@ function ensureItemLevel(it) {
     }
     it._balVer = ITEM_BALANCE_VER;
   }
+  // v21.56: Drastically lower existing gear flat sub-stats (~25% of previous scale, min +1)
+  if ((it._subStatVer || 0) < ITEM_SUBSTAT_VER) {
+    if (it.stats && typeof it.stats === 'object') {
+      Object.keys(it.stats).forEach((k) => {
+        const v = Number(it.stats[k] || 0);
+        if (v > 0) it.stats[k] = Math.max(1, Math.round(v * 0.25));
+      });
+    }
+    it._subStatVer = ITEM_SUBSTAT_VER;
+  }
 }
 
 function hydrateCharacter(c) {
@@ -522,7 +536,7 @@ function hydrateCharacter(c) {
     c.level = Math.max(1, c.level || 1);
     c.exp = 0;
     c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0 };
-    c.statPoints = c.level * STAT_POINTS_PER_LEVEL;
+    c.statPoints = c.level * STAT_PTS_PER_LV;
   }
   if (c.skillPoints === undefined) c.skillPoints = Math.max(1, c.level || 1) * SKILL_POINTS_PER_LEVEL;
   if (!c.skillLevels) c.skillLevels = {};
@@ -552,6 +566,19 @@ function hydrateCharacter(c) {
   (c.storage || []).forEach(ensureItemLevel);
   enforceBagCapacityToStorage(c, { notify: false });
   (c.merchantDeals || []).forEach((d) => { if (d && d.item) ensureItemLevel(d.item); });
+  // v21.56: One-time stat point budget rebalance (3pt/lv -> 2pt/lv)
+  if (!c._statRebalV2156) {
+    const lvNow = Math.max(1, Number(c.level || 1));
+    const newBudget = lvNow * STAT_PTS_PER_LV;
+    const alloc = c.allocStats || {};
+    const curSpent = ['str', 'vit', 'agi', 'dex', 'res'].reduce((s, k) => s + Math.max(0, Number(alloc[k] || 0)), 0);
+    const curTotal = curSpent + Math.max(0, Number(c.statPoints || 0));
+    if (curTotal > newBudget) {
+      c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0 };
+      c.statPoints = newBudget;
+    }
+    c._statRebalV2156 = true;
+  }
 }
 
 function loadAccount() {
@@ -615,13 +642,13 @@ function grantExp(amount) {
   while (save.exp >= getExpRequired(save.level)) {
     save.exp -= getExpRequired(save.level);
     save.level += 1;
-    save.statPoints += STAT_POINTS_PER_LEVEL;
+    save.statPoints += STAT_PTS_PER_LV;
     save.skillPoints = (save.skillPoints || 0) + SKILL_POINTS_PER_LEVEL;
     gainedLevels += 1;
   }
   return {
     startLv, endLv: save.level, gainedLevels,
-    gainedPts: gainedLevels * STAT_POINTS_PER_LEVEL,
+    gainedPts: gainedLevels * STAT_PTS_PER_LV,
     gainedSp: gainedLevels * SKILL_POINTS_PER_LEVEL
   };
 }
@@ -710,23 +737,24 @@ function getPlayerStats() {
   setHpFlat += guildB.hpFlat || 0;
   setDefFlat += guildB.defFlat || 0;
 
-  const patk = Math.round(rawPatk * (1 + totalStats.str * 0.0085 + setPatkPct));
+  // v21.56: Halved per-point stat scaling across all 5 attributes (STR/VIT/AGI/DEX/RES)
+  const patk = Math.round(rawPatk * (1 + totalStats.str * 0.00425 + setPatkPct));
   const matk = 0;
-  const maxHp = Math.round(220 + gearHp + totalStats.str * 0.5 + totalStats.vit * 1.5 + setHpFlat * 0.55);
+  const maxHp = Math.round(220 + gearHp + totalStats.str * 0.25 + totalStats.vit * 0.75 + setHpFlat * 0.55);
   const maxMp = MP_SYSTEM_ENABLED
-    ? Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 2 + totalStats.res * 2 + (petB.mpFlat || 0))
+    ? Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 1 + totalStats.res * 1 + (petB.mpFlat || 0))
     : 0;
   const mpRegen = MP_SYSTEM_ENABLED
-    ? (5.5 + totalStats.res * 0.15 + totalStats.wil * 0.08)
+    ? (5.5 + totalStats.res * 0.075 + totalStats.wil * 0.04)
     : 0;
   const def = Math.round(gearDef + setDefFlat * 0.55);
 
-  const moveSpeedPct = Math.min(0.45, totalStats.agi * 0.005 + setMspdPct);
+  const moveSpeedPct = Math.min(0.45, totalStats.agi * 0.0025 + setMspdPct);
   const moveSpeed = 3.75 * (1 + moveSpeedPct);
   const wepEnhanceAspd = Math.max(0, Number(eqWep?.plus || 0)) * 0.025;
-  const atkSpeedPct = Math.min(0.85, totalStats.agi * 0.003 + totalStats.dex * 0.006 + wepEnhanceAspd + setAspdPct);
+  const atkSpeedPct = Math.min(0.85, totalStats.agi * 0.0015 + totalStats.dex * 0.003 + wepEnhanceAspd + setAspdPct);
   const effectiveAtkCd = Math.max(0.26, wt.atkCd / (1 + atkSpeedPct));
-  const cdr = Math.min(0.70, totalStats.res * 0.01 + setCdrPct);
+  const cdr = Math.min(0.70, totalStats.res * 0.005 + setCdrPct);
   const crit = Math.min(0.90, 0.08 + (wt.critBonus || 0) + Math.max(0, Number(eqWep?.plus || 0)) * 0.015 + setCritFlat);
   const [sk1, sk2] = getEquippedWeaponSkills();
 
@@ -9745,8 +9773,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_56Note = {
+    version: 'v2.1.56 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[장비 상세창 UI 정리 — 공격속도·치명타 내부 배치 & "세트:" 문구 제거] 무기 상세 팝업 바깥쪽에 크게 뜨던 공격 속도·치명타 확률을 내부 스탯 박스 안쪽(공격력 바로 아래)으로 깔끔하게 같은 글씨 크기로 넣고, 불필요한 "세트: ..." 안내 줄을 제거',
+      '[장비 부가 능력치(힘·활력·민첩·재주·수완) 대폭 하향] 신규 획득 장비와 기존 보유 장비 전체의 부가 스탯 수치를 기존 대비 약 25% 수준으로 대폭 낮춰 인플레이션을 억제 (예: Lv.15 희귀 장비 +14 → +3~4)',
+      '[레벨당 특성 포인트 2pt로 조정 & 능력치 상승폭 절반 하향] 레벨업 시 지급되는 특성 포인트를 3pt → 2pt로 조정(기존 캐릭터 총 포인트 자동 재보정)하고, 5대 특성(힘·활력·민첩·재주·수완)의 포인트당 능력치 상승 효율을 모두 절반으로 하향 및 설명 텍스트 동기화'
+    ]
+  };
   const v2_1_55Note = {
-    version: 'v2.1.55 (현재 버전)',
+    version: 'v2.1.55',
     date: '2026-12-07',
     items: [
       '[대장간 무기·방어구·장신구 아이콘 겹침 완전 수정] 강화 중앙 원형 슬롯 및 하단 보유 장비 타일에서 구형 이모지(🗡️·👕·👖·🪖·👢·💍)와 PNG 이미지가 양옆으로 겹쳐 깨지던 문제를 수정해, 오직 깔끔한 장비 PNG 이미지와 정돈된 모서리 배지(착용/+N/Lv.N)만 정중앙에 표시되도록 교정',
@@ -10681,7 +10718,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -11201,7 +11238,7 @@ function renderPartyModal() {
       save.stone = 460;
       save.ruby = 1468;
       save.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0 };
-      save.statPoints = 29 * STAT_POINTS_PER_LEVEL;
+      save.statPoints = 29 * STAT_PTS_PER_LV;
       save.skillPoints = Math.max(29 * SKILL_POINTS_PER_LEVEL, 26);
 
       // 2) Floor 1~5 Exclusive Crafting Materials (exact counts from Forge screenshot)
@@ -12499,33 +12536,58 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       }
     }
 
-    // Also display Weapon Attack Speed & Crit Chance inside Inventory Equipment Detail Popup!
+    // v21.56: Inventory Detail Popup (place Attack Speed & Crit INSIDE the inner stat box + remove "세트:" line) & sync 2pt/lv text!
     if (modalId === 'modal-inventory' && save) {
+      // 1) Sync hardcoded "특성 +3" -> "특성 +2" and "총 (lv*3)pt" -> "총 (lv*2)pt"
+      const curLvNum = Math.max(1, Number(save.level || 1));
+      const invTxtW = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let invTn;
+      while ((invTn = invTxtW.nextNode())) {
+        const v = invTn.nodeValue || '';
+        if (!v) continue;
+        let nv = v;
+        if (nv.includes('특성 +3')) nv = nv.replace(/특성\s*\+3/g, `특성 +${STAT_PTS_PER_LV}`);
+        if (/총\s*\d+pt/.test(nv)) nv = nv.replace(/총\s*\d+pt/g, `총 ${curLvNum * STAT_PTS_PER_LV}pt`);
+        if (nv !== v) invTn.nodeValue = nv;
+      }
+
+      // 2) Clean Equipment Detail Card: remove "세트:" line & insert compact Attack Speed / Crit INSIDE the inner stat box!
       const detCard = root.querySelector('.inv-detail-card');
-      if (detCard && !detCard.querySelector('.sao-inv-wep-extra')) {
-        const detItem = findSelectedItemByTitle(detCard, null);
-        if (detItem && detItem.slot === 'weapon') {
-          const atkLine = Array.from(detCard.querySelectorAll('div')).find((d) => d.children.length <= 3 && /^공격력\s*:/.test((d.textContent || '').trim()));
-          if (atkLine) {
-            const eff = getEffectiveItemValues(detItem);
-            const eqWep = save.equipped?.weapon;
-            const eqEff = eqWep ? getEffectiveItemValues(eqWep) : { atkSpeed: 0, critPct: 0 };
-            const isSameEq = Boolean(eqWep && eqWep.uid === detItem.uid);
-            const fmtDiff = (a, b, unit) => {
-              if (isSameEq) return '';
-              const d = Number((a - b).toFixed(2));
-              if (d > 0.005) return ` <span class="inv-diff-pos">(+${d}${unit})</span>`;
-              if (d < -0.005) return ` <span class="inv-diff-neg">(${d}${unit})</span>`;
-              return '';
-            };
-            const aspdLine = document.createElement('div');
-            aspdLine.className = 'sao-inv-wep-extra';
-            aspdLine.innerHTML = `공격 속도: <strong>${eff.atkSpeed.toFixed(2)}/s</strong>${eff.aspdBonusPct > 0 ? ` <small style="color:#7dd3fc">(+${(eff.aspdBonusPct * 100).toFixed(1)}%)</small>` : ''}${fmtDiff(eff.atkSpeed, eqEff.atkSpeed, '/s')}`;
-            const critLine = document.createElement('div');
-            critLine.className = 'sao-inv-wep-extra';
-            critLine.innerHTML = `치명타 확률: <strong>+${eff.critPct.toFixed(1)}%</strong>${fmtDiff(eff.critPct, eqEff.critPct, '%')}`;
-            atkLine.insertAdjacentElement('afterend', critLine);
-            atkLine.insertAdjacentElement('afterend', aspdLine);
+      if (detCard) {
+        detCard.querySelectorAll('div').forEach((d) => {
+          if (d.querySelector('div')) return;
+          if (/^세트\s*:/.test((d.textContent || '').trim())) {
+            d.remove();
+          }
+        });
+        if (!detCard.querySelector('.sao-inv-wep-extra')) {
+          const detItem = findSelectedItemByTitle(detCard, null);
+          if (detItem && detItem.slot === 'weapon') {
+            // Strictly match the INNER leaf div ("공격력: 260"), NEVER the outer stat box wrapper!
+            const atkLine = Array.from(detCard.querySelectorAll('div')).find(
+              (d) => !d.querySelector('div') && /^공격력\s*:/.test((d.textContent || '').trim())
+            );
+            if (atkLine) {
+              const eff = getEffectiveItemValues(detItem);
+              const eqWep = save.equipped?.weapon;
+              const eqEff = eqWep ? getEffectiveItemValues(eqWep) : { atkSpeed: 0, critPct: 0 };
+              const isSameEq = Boolean(eqWep && eqWep.uid === detItem.uid);
+              const fmtDiff = (a, b, unit) => {
+                if (isSameEq) return '';
+                const d = Number((a - b).toFixed(2));
+                if (d > 0.005) return ` <span class="inv-diff-pos">(+${d}${unit})</span>`;
+                if (d < -0.005) return ` <span class="inv-diff-neg">(${d}${unit})</span>`;
+                return '';
+              };
+              const aspdLine = document.createElement('div');
+              aspdLine.className = 'sao-inv-wep-extra';
+              aspdLine.innerHTML = `공격 속도: <strong>${eff.atkSpeed.toFixed(2)}/s</strong>${eff.aspdBonusPct > 0 ? ` <span style="color:#7dd3fc;font-weight:700">(+${(eff.aspdBonusPct * 100).toFixed(1)}%)</span>` : ''}${fmtDiff(eff.atkSpeed, eqEff.atkSpeed, '/s')}`;
+              const critLine = document.createElement('div');
+              critLine.className = 'sao-inv-wep-extra';
+              critLine.innerHTML = `치명타 확률: <strong>+${eff.critPct.toFixed(1)}%</strong>${fmtDiff(eff.critPct, eqEff.critPct, '%')}`;
+              atkLine.insertAdjacentElement('afterend', critLine);
+              atkLine.insertAdjacentElement('afterend', aspdLine);
+            }
           }
         }
       }
