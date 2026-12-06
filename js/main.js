@@ -1146,7 +1146,7 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
   const useFloor1Field = floorNum === 1;
   const useFloor2Field = floorNum === 2;
   floor1Arena.setVisible(useFloor1Field);
-  const f2Variant = isBoss ? 'boss' : (dungeonId === '2-2' ? '2-2' : '2-1');
+  const f2Variant = isBoss ? 'boss' : '2-2';
   floor2Arena.setVisible(useFloor2Field, f2Variant);
   arenaGroup.visible = !useFloor1Field && !useFloor2Field;
   if (useFloor1Field) {
@@ -3728,7 +3728,6 @@ function spawnDungeonWave(waveNum) {
 
   if (waveDef === 'midboss') {
     const mbMesh = buildMobMesh(dg.floor, true);
-    if (dg.id === '2-2') mbMesh.scale.multiplyScalar(1.08);
     mbMesh.position.set(0, 0, -5);
     scene.add(mbMesh);
     state.mobs.push({
@@ -4433,9 +4432,7 @@ function handleDungeonVictory() {
   const dngMatsSnapshot = [...state.dungeonMaterials];
   const dngConsSnapshot = [...state.dungeonConsumables];
   const bossUnlockHtml = firstClear
-    ? (dg.id === '2-1'
-        ? `<div style="margin-top:8px;color:#38bdf8;font-size:11.5px;font-weight:900">🔓 [2-2 던전 · 고블린 요새] 출격 개방!</div>`
-        : `<div style="margin-top:8px;color:#fb7185;font-size:11.5px;font-weight:900">🔓 [${dg.floor}층 보스 레이드] 출격 개방!</div>`)
+    ? `<div style="margin-top:8px;color:#fb7185;font-size:11.5px;font-weight:900">🔓 [${dg.floor}층 보스 레이드] 출격 개방!</div>`
     : '';
   const lvUpHtml = lvRes.gainedLevels > 0
     ? `<div class="result-lvup-banner">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · 스킬 +${lvRes.gainedSp} SP)</div>`
@@ -9748,8 +9745,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_55Note = {
+    version: 'v2.1.55 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[대장간 무기·방어구·장신구 아이콘 겹침 완전 수정] 강화 중앙 원형 슬롯 및 하단 보유 장비 타일에서 구형 이모지(🗡️·👕·👖·🪖·👢·💍)와 PNG 이미지가 양옆으로 겹쳐 깨지던 문제를 수정해, 오직 깔끔한 장비 PNG 이미지와 정돈된 모서리 배지(착용/+N/Lv.N)만 정중앙에 표시되도록 교정',
+      '[2층 2-2 던전 제거] 2층 공략을 깔끔하게 [2-1 던전 (붉은 협곡 고블린 요새)] → [2층 보스] 2단계 구조로 복원 (3D 고블린 협곡·망루·보스 해골 성소 필드는 그대로 유지)',
+      '[아인크라드 상향식 탑(맨 아래 1층 → 위로 공략) & 미개방 층 비밀·잠금 처리] 층 공략 창이 맨 아래 1층부터 위로 올라가며 스크롤하도록 역순 배치하고(입장 시 1층/현재 공략층으로 자동 스크롤), 아직 해금되지 않은 상위 층은 보스 이미지·몬스터 이름·지형명을 모두 ??? 비밀 잠금 카드로 가려 스포일러를 차단'
+    ]
+  };
   const v2_1_54_1Note = {
-    version: 'v2.1.54.1 (현재 버전)',
+    version: 'v2.1.54.1',
     date: '2026-12-07',
     items: [
       '[긴급 핫픽스 — 캐릭터 선택 빈 화면 오류 수정] v2.1.54에서 UI 감시 코드(sanitizePureBladeUiRoot)가 파일 상단에서 save·REMOVED_CONSUMABLE_NAMES·DUEL_AI_DIFFICULTIES 선언보다 먼저 실행되며 발생하던 초기화 순서 오류(ReferenceError)를 수정해, 감시 로직을 모든 변수 초기화 이후(파일 하단)로 이동하고 예외 보호(try/catch)를 적용 — 기존 캐릭터 데이터 손실 없이 즉시 정상 로딩됨'
@@ -10675,7 +10681,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -10750,85 +10756,103 @@ function renderTowerModal() {
 
   const clearedDg = Array.isArray(save.clearedDungeons) ? save.clearedDungeons : [];
   const memberLocked = pr.isMemberOnly;
+  const maxUnlockedFloor = Math.max(1, Number(save.unlockedFloor || 1));
 
-  list.innerHTML = FLOORS.map((f) => {
-    const floorReached = !f.lockedFuture && f.floor <= save.unlockedFloor;
+  // v21.55: Bottom-Up Aincrad Climb Order (Floor 1 at very bottom -> scroll UP to higher floors!)
+  // & Secret Redaction for all floors above save.unlockedFloor so monster/boss info stays hidden until unlocked!
+  const mysteryPortraitSvg = `<div class="floor-secret-portrait" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M16 21V16C16 11.6 19.6 8 24 8C28.4 8 32 11.6 32 16V21" stroke="#64748b" stroke-width="3" stroke-linecap="round"/><rect x="11" y="20" width="26" height="20" rx="5" fill="rgba(15,23,42,0.92)" stroke="#475569" stroke-width="2"/><text x="24" y="34.5" text-anchor="middle" fill="#94a3b8" font-size="14" font-weight="900">?</text></svg></div>`;
+
+  const ascendingFloors = [...FLOORS].reverse();
+  list.innerHTML = ascendingFloors.map((f, idx) => {
+    const floorReached = !f.lockedFuture && f.floor <= maxUnlockedFloor;
+    const isFrontier = !f.lockedFuture && f.floor === maxUnlockedFloor;
     const dgId = f.dungeonId;
     const dgObj = dgId ? DUNGEONS[dgId] : null;
     const dgCleared = dgId ? clearedDg.includes(dgId) : false;
-    const dg2Id = f.floor === 2 && DUNGEONS['2-2'] ? '2-2' : null;
-    const dg2Obj = dg2Id ? DUNGEONS[dg2Id] : null;
-    const dg2Cleared = dg2Id ? clearedDg.includes(dg2Id) : false;
-    const dg2Open = Boolean(dg2Id && floorReached && (dgCleared || save.unlockedFloor > 2));
-    const bossOpen = dg2Id
-      ? (floorReached && (dg2Cleared || save.unlockedFloor > 2))
-      : (floorReached && dgCleared);
+    const bossOpen = floorReached && dgCleared;
     const fMat = CRAFT_MATERIALS[`mat_f${f.floor}`];
+    const climbConnector = idx < ascendingFloors.length - 1
+      ? `<div class="floor-climb-connector" aria-hidden="true"><span>▲</span></div>`
+      : '';
 
+    // Future floors (6F~100F) -> Classified Mystery Card
     if (f.lockedFuture) {
       return `
-        <div class="floor-item-v6" style="opacity:0.65">
+        <div class="floor-item-v6 floor-secret-locked floor-future-locked">
           <div class="floor-v6-top">
-            <img src="${f.portrait}" alt="${f.name}" />
-            <div class="floor-meta"><h4>${f.name}</h4><p>${f.gimmick}</p></div>
+            ${mysteryPortraitSvg}
+            <div class="floor-meta">
+              <h4><span>🔒 6층 ~ 100층 · ??? (미개방 상층부)</span></h4>
+              <p>출현 몬스터 및 보스 정보 비공개 · 추후 업데이트 개방</p>
+            </div>
           </div>
-        </div>`;
+        </div>${climbConnector}`;
+    }
+
+    // Locked floors above current unlockedFloor -> Secret Redacted Card (zero monster/boss spoilers!)
+    if (!floorReached) {
+      return `
+        <div class="floor-item-v6 floor-secret-locked" data-tower-floor="${f.floor}">
+          <div class="floor-v6-top">
+            ${mysteryPortraitSvg}
+            <div class="floor-meta">
+              <h4><span>🔒 ${f.floor}층 · ??? (비밀 구역)</span></h4>
+              <p>보스: ??? · 출현 몬스터 비공개 (${f.floor - 1}층 보스 처치 시 해금)</p>
+            </div>
+          </div>
+          <div class="floor-v6-actions">
+            <button class="floor-stage-btn dungeon secret-locked" disabled>
+              <span>🔒 ${dgId} 던전</span>
+              <small>미개방 비밀 구역</small>
+            </button>
+            <button class="floor-stage-btn boss secret-locked" disabled>
+              <span>🔒 ${f.floor}층 보스</span>
+              <small>정보 비공개</small>
+            </button>
+          </div>
+        </div>${climbConnector}`;
     }
 
     const canEnterDg = floorReached && !memberLocked;
-    const canEnterDg2 = dg2Open && !memberLocked;
     const canEnterBoss = bossOpen && !memberLocked;
 
     const dgSubText = memberLocked
       ? '🔒 파티장만 입장 가능'
-      : floorReached
-        ? (pr.isHost ? `👥 파티 전원 출격 (${pr.memberCount}명)` : (dgObj ? `${dgObj.mobName} · 중간보스` : '입장'))
-        : '이전 층 보스 필요';
-
-    const dg2SubText = memberLocked
-      ? '🔒 파티장만 입장 가능'
-      : dg2Open
-        ? (pr.isHost ? `👥 파티 전원 출격 (${pr.memberCount}명)` : (dg2Obj ? `${dg2Obj.mobName} · 요새` : '고블린 요새'))
-        : `${dgId} 클리어 시 해금`;
+      : (pr.isHost ? `👥 파티 전원 출격 (${pr.memberCount}명)` : (dgObj ? `${dgObj.mobName} · 중간보스` : '입장'));
 
     const bossSubText = memberLocked
       ? '🔒 파티장만 입장 가능'
       : bossOpen
         ? (pr.isHost ? `👥 파티 전원 보스 출격 (${pr.memberCount}명)` : '보스 레이드 출격')
-        : `${dg2Id || dgId} 클리어 시 해금`;
+        : `${dgId} 클리어 시 해금`;
 
     const bossPKey = getFloorBossPortraitKey(f.floor);
     const bossHas3d = hasModelPortraitSpec(bossPKey);
     const bossSrc = bossHas3d ? resolvePortraitSrc(renderer, bossPKey, f.portrait) : f.portrait;
-
-    const dg2BtnHtml = dg2Id ? `
-          <button class="floor-stage-btn dungeon ${dg2Cleared ? 'cleared' : ''}" data-dungeon="${dg2Id}" ${canEnterDg2 ? '' : 'disabled'}>
-            <span>${!canEnterDg2 ? '🔒 ' : (dg2Cleared ? '✔ ' : '🗺️ ')}${dg2Id} 던전</span>
-            <small>${dg2SubText}</small>
-          </button>` : '';
+    const frontierBadge = isFrontier ? `<span class="floor-frontier-pill">현재 공략층</span>` : '';
 
     return `
-      <div class="floor-item-v6" ${memberLocked ? 'style="opacity:0.82"' : ''}>
+      <div class="floor-item-v6${isFrontier ? ' floor-current-frontier' : ''}" data-tower-floor="${f.floor}" ${memberLocked ? 'style="opacity:0.82"' : ''}>
         <div class="floor-v6-top">
           <img class="floor-boss-portrait${bossHas3d ? ' is-3d' : ''}" ${bossHas3d ? `data-portrait-key="${bossPKey}"` : ''} src="${bossSrc}" alt="${f.name}" />
           <div class="floor-meta">
             <h4 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
-              <span>${f.floor}층 · ${f.theme}</span>
+              <span>${f.floor}층 · ${f.theme}</span>${frontierBadge}
             </h4>
             <p>보스: ${f.name} (Lv.${f.minLv}~${f.maxLv} · ${fMat ? `${fMat.icon}${fMat.shortName}` : '재료'})</p>
           </div>
         </div>
-        <div class="floor-v6-actions${dg2Id ? ' has-three-stages' : ''}">
+        <div class="floor-v6-actions">
           <button class="floor-stage-btn dungeon ${dgCleared ? 'cleared' : ''}" data-dungeon="${dgId}" ${canEnterDg ? '' : 'disabled'}>
             <span>${memberLocked ? '🔒 ' : (dgCleared ? '✔ ' : '🗺️ ')}${dgId} 던전</span>
             <small>${dgSubText}</small>
-          </button>${dg2BtnHtml}
+          </button>
           <button class="floor-stage-btn boss" data-floor="${f.floor}" ${canEnterBoss ? '' : 'disabled'}>
             <span>${!canEnterBoss ? '🔒 ' : '💀 '}${f.floor}층 보스</span>
             <small>${bossSubText}</small>
           </button>
         </div>
-      </div>`;
+      </div>${climbConnector}`;
   }).join('');
 
   list.querySelectorAll('button[data-dungeon]').forEach((btn) => {
@@ -10836,6 +10860,27 @@ function renderTowerModal() {
   });
   list.querySelectorAll('button[data-floor]').forEach((btn) => {
     btn.addEventListener('click', () => startFloorCombat(Number(btn.dataset.floor)));
+  });
+
+  // Auto-scroll to the bottom (1F) / current frontier floor so player climbs UP from Floor 1!
+  const scrollTowerToBottom = () => {
+    const scrollers = [list, list?.parentElement, document.querySelector('#modal-tower .modal-body'), document.querySelector('#modal-tower > div')].filter(Boolean);
+    const frontierEl = list.querySelector('.floor-current-frontier');
+    if (maxUnlockedFloor <= 2) {
+      scrollers.forEach((sc) => {
+        if (sc.scrollHeight > sc.clientHeight + 4) sc.scrollTop = sc.scrollHeight;
+      });
+    } else if (frontierEl) {
+      frontierEl.scrollIntoView({ block: 'center', behavior: 'instant' });
+    } else {
+      scrollers.forEach((sc) => {
+        if (sc.scrollHeight > sc.clientHeight + 4) sc.scrollTop = sc.scrollHeight;
+      });
+    }
+  };
+  requestAnimationFrame(() => {
+    scrollTowerToBottom();
+    setTimeout(scrollTowerToBottom, 50);
   });
 }
 
@@ -10849,7 +10894,7 @@ if (btnTowerParty) {
 
 document.getElementById('btn-unlock-demo').addEventListener('click', () => {
   save.unlockedFloor = 5;
-  save.clearedDungeons = ['1-1', '2-1', '2-2', '3-1', '4-1', '5-1'];
+  save.clearedDungeons = ['1-1', '2-1', '3-1', '4-1', '5-1'];
   persistSave();
   renderTowerModal();
   showToast('🔓 1~5층 모든 던전(1-1~5-1)과 층 보스가 체험 해금되었습니다!');
@@ -11149,7 +11194,7 @@ function renderPartyModal() {
       save.exp = 0;
       save.unlockedFloor = 5;
       save.clearedFloors = [1, 2, 3, 4];
-      save.clearedDungeons = ['1-1', '2-1', '2-2', '3-1', '4-1', '5-1'];
+      save.clearedDungeons = ['1-1', '2-1', '3-1', '4-1', '5-1'];
       save.bossKills = Math.max(save.bossKills || 0, 12);
       save.mobKills = Math.max(save.mobKills || 0, 120);
       save.col = 51731;
@@ -12052,7 +12097,7 @@ function upgradeSaoIconsInRoot(root) {
     if (p.closest('.sao-ico, .sao-qd-svg, svg')) continue;
     // Never touch elements that already render custom PNG/WebP icon images or weapon/skill/gear icon containers!
     if (p.querySelector?.('img, canvas')) continue;
-    if (p.closest('.wsk-sk-ico, .wsk-wep-ico, .qslot-icon, .act-btn, .inv-slot-ico, .inv-eq-ico')) continue;
+    if (p.closest('.wsk-sk-ico, .wsk-wep-ico, .qslot-icon, .act-btn, .inv-slot-ico, .inv-eq-ico, .has-wep-img, .sao-clean-gear-tile, .sao-forge-hero-box, .fg-tile, .fg-tile-icon, [data-uid]')) continue;
     targets.push(node);
   }
   targets.forEach((txtNode) => {
@@ -12259,44 +12304,82 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         const selItem = findSelectedItemByTitle(root, isEquippedLoc);
         if (selItem) {
           const iconPath = getItemIconPath(selItem);
-          // 1) Fix Center Forge Enhance Pedestal Image (replace missing/fallback sword+shield SVG with real PNG!)
-          if (iconPath) {
-            // Find the center preview box containing Lv.X badge (NOT a grid tile inside the bottom list)
-            const candidates = Array.from(root.querySelectorAll('div, span')).filter((el) => {
-              if (el.closest('button') || el.hasAttribute('data-uid')) return false;
-              const t = (el.textContent || '').trim();
-              if (!t || t.length > 26) return false;
-              if (!/Lv\.\s*\d+/.test(t)) return false;
-              // Skip if this is the stat card header or bottom tile
-              if (/유형|공격력|방어력|확률|강화하기/.test(t)) return false;
-              return el.children.length <= 5;
-            });
-            // Prefer the deepest/innermost tile box that contains Lv.N (and optionally +N)
-            const tileBox = candidates.sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length)[0];
-            if (tileBox) {
-              tileBox.classList.add('sao-forge-hero-box');
-              let heroImg = tileBox.querySelector('img.sao-forge-hero-img');
-              if (!heroImg) {
-                heroImg = document.createElement('img');
-                heroImg.className = 'wep-icon-img sao-forge-hero-img';
-                heroImg.alt = selItem.name || '';
-                tileBox.appendChild(heroImg);
+          // Helper: Clean any weapon/gear/accessory tile so ONLY its PNG image + corner badges (+N, Lv.N, 착용/가방/창고) show — zero overlapping emojis!
+          const cleanGearTileToPngOnly = (tileEl, imgSrc, isHero = false) => {
+            if (!tileEl) return;
+            tileEl.classList.add('sao-clean-gear-tile');
+            if (isHero) tileEl.classList.add('sao-forge-hero-box');
+
+            // Ensure exactly one clean PNG <img> exists inside tileEl
+            let mainImg = tileEl.querySelector('img.sao-gear-clean-img, img.wep-icon-img');
+            if (!mainImg && imgSrc) {
+              mainImg = document.createElement('img');
+              mainImg.className = isHero ? 'wep-icon-img sao-forge-hero-img sao-gear-clean-img' : 'wep-icon-img sao-gear-clean-img';
+              mainImg.alt = '';
+              tileEl.appendChild(mainImg);
+            }
+            if (mainImg) {
+              mainImg.classList.add('sao-gear-clean-img');
+              if (isHero) mainImg.classList.add('sao-forge-hero-img');
+              if (imgSrc && mainImg.getAttribute('src') !== imgSrc) {
+                mainImg.setAttribute('src', imgSrc);
               }
-              if (heroImg.getAttribute('src') !== iconPath) {
-                heroImg.setAttribute('src', iconPath);
+              // Move mainImg directly under tileEl so it centers cleanly via absolute positioning!
+              if (mainImg.parentElement !== tileEl) {
+                tileEl.appendChild(mainImg);
               }
-              // Hide any fallback inline SVG / emoji icon inside the preview box while keeping +N and Lv.N badges visible!
-              Array.from(tileBox.children).forEach((ch) => {
-                if (ch === heroImg) return;
-                const ct = (ch.textContent || '').trim();
-                if (/^\+\d+$/.test(ct) || /^Lv\.?\s*\d+$/i.test(ct)) {
-                  ch.style.zIndex = '3';
-                  return;
-                }
-                if (ch.tagName === 'SVG' || ch.querySelector?.('svg') || ch.classList.contains('sao-ico') || ct.length <= 3) {
-                  ch.style.display = 'none';
-                }
+              // Remove any duplicate extra <img> inside the same tile
+              tileEl.querySelectorAll('img').forEach((im) => {
+                if (im !== mainImg) im.remove();
               });
+            }
+
+            // Strip any direct stray emoji/text nodes inside tileEl
+            Array.from(tileEl.childNodes).forEach((cn) => {
+              if (cn.nodeType === 3) {
+                const rawT = (cn.nodeValue || '').trim();
+                if (rawT && !/^(\+\d+|Lv\.?\s*\d+|착용|가방|창고)$/i.test(rawT)) {
+                  cn.nodeValue = '';
+                }
+              }
+            });
+
+            // Classify each child element: keep ONLY badges (+N, Lv.N, 착용/가방/창고, lock/check/elem) and hide ALL emoji/SVG icon wrappers!
+            Array.from(tileEl.children).forEach((ch) => {
+              if (ch === mainImg) return;
+              const ct = (ch.textContent || '').trim();
+              const cls = String(ch.className || '');
+              if (/^Lv\.?\s*\d+$/i.test(ct) || /badge-lv|fg-lv|tile-lv/i.test(cls)) {
+                ch.classList.add('sao-tile-badge-lv');
+                return;
+              }
+              if (/^\+\d+$/.test(ct) || /badge-plus|fg-plus|tile-plus/i.test(cls)) {
+                ch.classList.add('sao-tile-badge-plus');
+                return;
+              }
+              if (/^(착용|가방|창고)$/.test(ct) || /badge-loc|fg-loc|loc-badge/i.test(cls)) {
+                ch.classList.add('sao-tile-badge-loc');
+                return;
+              }
+              if (/badge-lock|badge-check|badge-elem|check/i.test(cls) || ct === '✓' || ct === '✔') {
+                ch.style.zIndex = '4';
+                return;
+              }
+              // Otherwise it is the old fallback emoji / SVG icon wrapper -> hide it completely!
+              ch.style.display = 'none';
+            });
+          };
+
+          // 1) Fix Center Forge Enhance Pedestal Box (select the box containing Lv.X, NOT the Lv.X span itself!)
+          if (iconPath) {
+            const lvLeafs = Array.from(root.querySelectorAll('span, div')).filter((el) => {
+              if (el.closest('button') || el.closest('[data-uid]')) return false;
+              const t = (el.textContent || '').trim();
+              return /^Lv\.?\s*\d+$/i.test(t) && el.children.length === 0;
+            });
+            const heroTileBox = lvLeafs.length > 0 ? lvLeafs[0].parentElement : null;
+            if (heroTileBox && heroTileBox !== root && !heroTileBox.closest('button')) {
+              cleanGearTileToPngOnly(heroTileBox, iconPath, true);
             }
           }
 
@@ -12346,12 +12429,72 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           }
         }
       }
-      // Keep bottom forge grid weapon/gear PNGs refreshed on every re-render!
+      // Clean EVERY bottom forge item tile so ONLY its weapon/armor/accessory PNG + corner badges display!
+      const cleanAllForgeGridTiles = () => {
+        if (!save) return;
+        const itemLookup = new Map();
+        Object.values(save.equipped || {}).forEach((it) => { if (it?.uid) itemLookup.set(it.uid, it); });
+        (save.bag || []).forEach((it) => { if (it?.uid) itemLookup.set(it.uid, it); });
+        (save.storage || []).forEach((it) => { if (it?.uid) itemLookup.set(it.uid, it); });
+
+        root.querySelectorAll('[data-uid], .has-wep-img, .fg-tile').forEach((tile) => {
+          if (tile.classList.contains('sao-forge-hero-box')) return;
+          const uid = tile.dataset?.uid;
+          const item = uid ? itemLookup.get(uid) : null;
+          const src = item ? getItemIconPath(item) : (tile.querySelector('img.wep-icon-img')?.getAttribute('src') || null);
+          if (!src) return;
+
+          tile.classList.add('sao-clean-gear-tile');
+          let mainImg = tile.querySelector('img.sao-gear-clean-img, img.wep-icon-img');
+          if (!mainImg) {
+            mainImg = document.createElement('img');
+            mainImg.className = 'wep-icon-img sao-gear-clean-img';
+            mainImg.alt = item?.name || '';
+            tile.appendChild(mainImg);
+          } else {
+            mainImg.classList.add('sao-gear-clean-img');
+            if (mainImg.parentElement !== tile) tile.appendChild(mainImg);
+          }
+          if (mainImg.getAttribute('src') !== src) mainImg.setAttribute('src', src);
+          tile.querySelectorAll('img').forEach((im) => { if (im !== mainImg) im.remove(); });
+
+          Array.from(tile.childNodes).forEach((cn) => {
+            if (cn.nodeType === 3) {
+              const rawT = (cn.nodeValue || '').trim();
+              if (rawT && !/^(\+\d+|Lv\.?\s*\d+|착용|가방|창고)$/i.test(rawT)) cn.nodeValue = '';
+            }
+          });
+          Array.from(tile.children).forEach((ch) => {
+            if (ch === mainImg) return;
+            const ct = (ch.textContent || '').trim();
+            const cls = String(ch.className || '');
+            if (/^Lv\.?\s*\d+$/i.test(ct) || /badge-lv|fg-lv|tile-lv/i.test(cls)) {
+              ch.classList.add('sao-tile-badge-lv');
+              return;
+            }
+            if (/^\+\d+$/.test(ct) || /badge-plus|fg-plus|tile-plus/i.test(cls)) {
+              ch.classList.add('sao-tile-badge-plus');
+              return;
+            }
+            if (/^(착용|가방|창고)$/.test(ct) || /badge-loc|fg-loc|loc-badge/i.test(cls)) {
+              ch.classList.add('sao-tile-badge-loc');
+              return;
+            }
+            if (/badge-lock|badge-check|badge-elem|check/i.test(cls) || ct === '✓' || ct === '✔') {
+              ch.style.zIndex = '4';
+              return;
+            }
+            ch.style.display = 'none';
+          });
+        });
+      };
+      cleanAllForgeGridTiles();
       if (!root._wepIconRafPending) {
         root._wepIconRafPending = true;
         requestAnimationFrame(() => {
           root._wepIconRafPending = false;
           refreshWeaponIcons();
+          cleanAllForgeGridTiles();
         });
       }
     }
