@@ -304,6 +304,14 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         el.remove();
       });
       if (modalId === 'modal-shop') {
+        // Hide removed temporary stat buff subtab ("능력치 버프 포션 (60초)") & stretch HP potion tab cleanly
+        root.querySelectorAll('button').forEach((b) => {
+          const bt = (b.textContent || '').trim();
+          if (/능력치\s*버프\s*포션|버프\s*포션/.test(bt)) {
+            b.style.display = 'none';
+            if (b.parentElement) b.parentElement.style.gridTemplateColumns = '1fr';
+          }
+        });
         root.querySelectorAll('[data-item-id], [data-buy], [data-cid], [data-cons], [data-id]').forEach((el) => {
           const cid = el.dataset.itemId || el.dataset.buy || el.dataset.cid || el.dataset.cons || el.dataset.id || '';
           if (isRemovedConsumableId(cid)) {
@@ -321,6 +329,22 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             }
           }
         });
+        // Ensure #shop-root inner scroll container fills the unified fixed-height shop modal cleanly on every tab
+        const sr = root.querySelector('#shop-root') || root.firstElementChild;
+        if (sr && sr.children.length >= 2) {
+          const children = Array.from(sr.children);
+          children.forEach((ch, idx) => {
+            if (ch.classList.contains('pet-res-overlay') || ch.classList.contains('inv-confirm-overlay')) return;
+            if (idx < children.length - 1) {
+              ch.style.flexShrink = '0';
+            } else {
+              ch.style.flex = '1 1 auto';
+              ch.style.minHeight = '0';
+              ch.style.overflowY = 'auto';
+              ch.style.overflowX = 'hidden';
+            }
+          });
+        }
       }
       root.querySelectorAll('button').forEach((b) => {
         if (b.classList.contains('wsk-btn') || b.hasAttribute('data-wsk-equip')) return;
@@ -3320,7 +3344,7 @@ function handleDuelIncomingHit(hit) {
     spawnFloatingText('DODGED!', state.player.x, state.player.z, '#34d399');
     return;
   }
-  if ((state.player.guardTimer || 0) > 0) {
+  if ((state.player.guardTimer || 0) > 0 && isAttackBlockedFromFront(state.duel?.opp)) {
     if ((state.player.parryWindowTimer || 0) > 0) {
       state.player.invulnTimer = 0.16;
       cancelPlayerGuard(0.4);
@@ -3492,6 +3516,16 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
       opp.skCd = Math.max(0, opp.skCd - dt);
       opp.dashCd = Math.max(0, opp.dashCd - dt);
       opp.swingTimer = Math.max(0, (opp.swingTimer || 0) - dt);
+      if ((opp.parryStunTimer || 0) > 0) {
+        opp.parryStunTimer = Math.max(0, opp.parryStunTimer - dt);
+        const oCtrlStun = opp.mesh?.userData?.animCtrl;
+        if (oCtrlStun) {
+          oCtrlStun.setLocomotion('idle', 0.3);
+          oCtrlStun.update(dt);
+        }
+        updateDuelHudDisplay();
+        return;
+      }
       opp.strafeTimer -= dt;
       if (opp.strafeTimer <= 0) {
         opp.strafeDir = -opp.strafeDir;
@@ -3532,6 +3566,9 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
             oCtrl.setLocomotion('idle', 1.0);
             if (useSk) oCtrl.triggerSkill(Math.random() < 0.5 ? 1 : 2);
             else oCtrl.triggerAttack(null, wepCd);
+          }
+          if (useSk) {
+            combatVfx.spawnSlashArc({ x: opp.x + Math.sin(opp.rotY) * 1.1, z: opp.z + Math.cos(opp.rotY) * 1.1, rotY: opp.rotY, color: 0xf43f5e, secondaryColor: 0xfbbf24, radius: 2.2, tilt: 0.24, duration: 0.32, doubleCross: true });
           }
 
           const rawAiDmg = Math.max(22, Math.round(opp.patk * (useSk ? 1.48 : 1.0) * 0.42));
@@ -4534,12 +4571,68 @@ function performAttack(skillObj = null) {
     if (MP_SYSTEM_ENABLED && !skillObj) state.player.mp = Math.min(state.player.maxMp, state.player.mp + 4);
   };
 
-  if (state.combatType === 'duel') {
-    performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow, aimX, aimZ);
-    return;
-  }
+  // === v21.51 DUEL MODE FULL SAO SKILL VFX & SEQUENCED MULTI-HIT SUPPORT ===
+  const applyDuelStrike = ({
+    ratio = 1.0,
+    shake = 0.10,
+    hitRange = range,
+    minDot = 0.12,
+    centerX = null,
+    centerZ = null,
+    circleRadius = 0,
+    critBonus = 0,
+    knockbackDist = 0
+  } = {}) => {
+    if (state.combatType !== 'duel' || !state.duel || state.duel.phase !== 'fight' || state.duel.settled) return false;
+    const opp = state.duel.opp;
+    if (!opp || opp.hp <= 0) return false;
+    const hitOk = circleRadius > 0
+      ? Math.hypot(opp.x - (centerX !== null ? centerX : state.player.x), opp.z - (centerZ !== null ? centerZ : state.player.z)) <= circleRadius + 0.55
+      : isTargetInAimCone(opp.x, opp.z, aimX, aimZ, Math.max(hitRange, 2.2), minDot, 0.52);
+    if (!hitOk) return false;
 
-  // === v21.26 DISTINCT PER-SKILL IMPACT VFX & MOTION FOR ALL 32 WEAPON SKILLS ===
+    const isCritHit = Math.random() < Math.min(0.96, stats.crit + critBonus);
+    const rawScaled = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
+    const minHit = ratio >= 0.8 ? 18 : 4;
+    const pvpDmg = Math.max(minHit, Math.round(rawScaled * (isCritHit ? 1.55 : 1.0) * 0.42));
+
+    if (state.duel.isAi) {
+      if (opp.invulnTimer > 0) {
+        spawnFloatingText('DODGED!', opp.x, opp.z, '#34d399');
+        return false;
+      }
+      const finalDmg = Math.max(minHit, Math.round(pvpDmg - (opp.def || 0) * 0.32 * Math.min(1, ratio)));
+      opp.hp = Math.max(0, opp.hp - finalDmg);
+      if (knockbackDist > 0) {
+        const kdx = opp.x - state.player.x, kdz = opp.z - state.player.z;
+        const kd = Math.hypot(kdx, kdz) || 1;
+        opp.x += (kdx / kd) * knockbackDist;
+        opp.z += (kdz / kd) * knockbackDist;
+        clampArenaPos(opp);
+        spawnFloatingText('💨 넉백!', opp.x, opp.z, '#7dd3fc');
+      }
+      if (opp.mesh?.userData?.animCtrl) opp.mesh.userData.animCtrl.triggerHit();
+      combatVfx.spawnHitSparks({ x: opp.x, y: 1.05, z: opp.z, color: isCritHit ? 0xfbbf24 : 0x38bdf8, count: isCritHit ? 10 : 6 });
+      spawnFloatingText(`${isCritHit ? '💥' : ''}${finalDmg}`, opp.x, opp.z, isCritHit ? '#fbbf24' : '#38bdf8');
+      if (shake > 0) state.shakeTimer = Math.max(state.shakeTimer || 0, shake);
+      if (opp.hp <= 0) {
+        finishDuelMatch('win', '💥 KO 승리! 상대방의 HP를 0으로 만들었습니다!');
+      }
+    } else {
+      queueMyDuelHitToOpponent({
+        dmg: pvpDmg,
+        crit: isCritHit,
+        elem: stats.weaponElement || 'none',
+        skillName: skillObj?.name || ''
+      });
+      syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+      combatVfx.spawnHitSparks({ x: opp.x, y: 1.05, z: opp.z, color: isCritHit ? 0xfbbf24 : 0x38bdf8, count: 6 });
+      spawnFloatingText(`${isCritHit ? '💥' : ''}${pvpDmg}`, opp.x, opp.z, isCritHit ? '#fbbf24' : '#38bdf8');
+    }
+    return true;
+  };
+
+  // === v21.26 DISTINCT PER-SKILL IMPACT VFX & MOTION FOR ALL WEAPON SKILLS ===
   const px0 = state.player.x;
   const pz0 = state.player.z;
   const rotY = state.player.rotY;
@@ -4606,6 +4699,8 @@ function performAttack(skillObj = null) {
         applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
         channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
       }
+    } else if (state.combatType === 'duel') {
+      applyDuelStrike({ ratio, shake, hitRange, minDot, centerX, centerZ, circleRadius, critBonus });
     }
   };
 
@@ -4710,6 +4805,8 @@ function performAttack(skillObj = null) {
           applyBossDamage(finalDmg, isCritHit, false, staggerGain, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
+      } else if (state.combatType === 'duel') {
+        applyDuelStrike({ ratio: 1.0, shake: 0.16, centerX: state.player.x, centerZ: state.player.z, circleRadius: tauntRad });
       }
     };
 
@@ -4813,6 +4910,8 @@ function performAttack(skillObj = null) {
           applyBossDamage(finalDmg, isCritHit, false, staggerGain, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
+      } else if (state.combatType === 'duel') {
+        applyDuelStrike({ ratio: 1.0, shake: 0.18, hitRange: hitRangeSl, minDot: minDotSl });
       }
     };
 
@@ -4966,6 +5065,8 @@ function performAttack(skillObj = null) {
             channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
           }
         }
+      } else if (state.combatType === 'duel') {
+        applyDuelStrike({ ratio: 1.0, shake: 0.22, centerX: sx, centerZ: sz, circleRadius: sancRad, knockbackDist: 2.2 });
       }
     };
 
@@ -5036,6 +5137,8 @@ function performAttack(skillObj = null) {
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
+      } else if (state.combatType === 'duel') {
+        applyDuelStrike({ ratio, shake: shakeAmt, hitRange: hitRangeVa, minDot: minDotVa });
       }
     };
 
@@ -5225,6 +5328,8 @@ function performAttack(skillObj = null) {
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
+      } else if (state.combatType === 'duel') {
+        applyDuelStrike({ ratio, shake: shakeAmt, hitRange: hitRangeHs, minDot: minDotHs });
       }
     };
 
@@ -5361,6 +5466,8 @@ function performAttack(skillObj = null) {
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
+      } else if (state.combatType === 'duel') {
+        applyDuelStrike({ ratio, shake: shakeAmt, hitRange: hitRangeSn, minDot: minDotSn });
       }
     };
 
@@ -5502,6 +5609,8 @@ function performAttack(skillObj = null) {
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
+      } else if (state.combatType === 'duel') {
+        applyDuelStrike({ ratio, shake: shakeAmt, hitRange: hitRangeNa, minDot: minDotNa, critBonus: isFinisher ? 0.15 : 0 });
       }
     };
 
@@ -5675,6 +5784,8 @@ function performAttack(skillObj = null) {
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
+      } else if (state.combatType === 'duel') {
+        applyDuelStrike({ ratio, shake: shakeAmt, hitRange: hitRangeQp, minDot: minDotQp, critBonus: isFinisher ? 0.12 : 0 });
       }
     };
 
@@ -5791,6 +5902,8 @@ function performAttack(skillObj = null) {
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
+      } else if (state.combatType === 'duel') {
+        applyDuelStrike({ ratio, shake: shakeAmt, hitRange: hitRangeLs, minDot: minDotLs, critBonus: isFinisher ? 0.15 : 0 });
       }
     };
 
@@ -5933,6 +6046,11 @@ function performAttack(skillObj = null) {
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
+      } else if (state.combatType === 'duel') {
+        applyDuelStrike({
+          ratio, shake: shakeAmt, hitRange: hitRangeSs, minDot: minDotSs,
+          centerX: cx, centerZ: cz, circleRadius: isFinisher ? 4.4 : 0, critBonus: isFinisher ? 0.15 : 0
+        });
       }
     };
 
@@ -6881,6 +6999,12 @@ function performAttack(skillObj = null) {
     startSkillLunge(2.5, 0.18, 0.38);
   }
 
+  if (state.combatType === 'duel') {
+    const minDotDuel = getMeleeAimMinDot(wt.id, Boolean(skillObj));
+    applyDuelStrike({ ratio: 1.0, shake: skillObj ? 0.12 : 0.06, hitRange: range, minDot: minDotDuel });
+    return;
+  }
+
   const isCrit = Math.random() < stats.crit;
   const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
   const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.7 : 1.0)));
@@ -7089,11 +7213,36 @@ function applyParryStunToEnemy(attacker = null) {
   }
 }
 
+function isAttackBlockedFromFront(attackerOrPos = null) {
+  // v21.51 Directional Front-Only Guard: blocks attacks from front 120° arc (dot >= 0.50); side & rear hits deal full normal damage!
+  const fx = Math.sin(state.player.rotY || 0);
+  const fz = Math.cos(state.player.rotY || 0);
+  let sx = null;
+  let sz = null;
+  if (attackerOrPos && typeof attackerOrPos.x === 'number' && typeof attackerOrPos.z === 'number') {
+    sx = attackerOrPos.x;
+    sz = attackerOrPos.z;
+  } else if (state.combatType === 'duel' && state.duel?.opp) {
+    sx = state.duel.opp.x;
+    sz = state.duel.opp.z;
+  } else if (state.combatType === 'boss' && state.boss) {
+    sx = state.boss.x;
+    sz = state.boss.z;
+  }
+  if (sx === null || sz === null) return true;
+  const dx = sx - state.player.x;
+  const dz = sz - state.player.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 0.18) return true;
+  const dot = (dx * fx + dz * fz) / dist;
+  return dot >= 0.50;
+}
+
 function damagePlayer(rawDmg, attackerElem = 'none', attacker = null) {
   if (state.player.downed || state.player.invulnTimer > 0) return;
 
-  // v21.47 Universal Hold-to-Guard & Perfect Parry!
-  if ((state.player.guardTimer || 0) > 0) {
+  // v21.47 + v21.51 Universal Hold-to-Guard & Perfect Parry (FRONT ONLY — side/back hits bypass guard for full damage!)
+  if ((state.player.guardTimer || 0) > 0 && isAttackBlockedFromFront(attacker)) {
     if ((state.player.parryWindowTimer || 0) > 0) {
       // PERFECT PARRY: 0 damage + enemy 0.3s stagger + brief hitstop + short 0.4s guard CD!
       state.player.invulnTimer = 0.16;
@@ -9597,8 +9746,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_51Note = {
+    version: 'v2.1.51 (현재 버전)',
+    date: '2026-12-06',
+    items: [
+      '[상점 창 크기 단일 고정 통합] 상점 내 5개 탭(소모품·성장·특가·펫 뽑기·편의/교환)을 전환할 때마다 창 폭과 높이가 줄어들거나 늘어나던 문제를 해결해 하나의 고정 크기(폭 94vw/최대 480px · 높이 82dvh/최대 660px)와 내부 스크롤 구조로 통일하고, 소모품 탭의 [능력치 버프 포션] 잔여 하위 탭도 정리',
+      '[결투장 전 스킬 SAO 임팩트 & 연타 동기화 복구] 결투장에서 조기 분기로 인해 모든 무기 스킬 이펙트가 생략되던 문제를 수정해 던전·보스전과 똑같이 30종 전 스킬의 3D 검광·초승달 회오리·연속 찌르기·충격파·순차 다단 히트가 결투장에서도 100% 출력되도록 개선',
+      '[가드·패링 정면 방향 판정 적용] 가드는 캐릭터가 바라보는 정면 부채꼴(전방 120°)에서 들어오는 공격만 방어·패링하도록 변경 — 측면이나 후방에서 피격 시에는 가드가 적용되지 않고 정상 데미지가 그대로 들어옴'
+    ]
+  };
   const v2_1_50_3Note = {
-    version: 'v2.1.50.3 (현재 버전)',
+    version: 'v2.1.50.3',
     date: '2026-12-06',
     items: [
       '[UI 핫픽스 1 — 퀵메뉴 토글 화살표 크기 유지] 퀵메뉴 버튼을 한 번 누른 뒤 화살표가 작은 특수문자(‹ / ›)로 바뀌어 쪼그라들던 문제를 수정해 처음과 동일한 선명한 < / > 크기로 항상 유지되도록 개선',
@@ -10480,7 +10638,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
