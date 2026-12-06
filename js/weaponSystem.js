@@ -1077,6 +1077,7 @@ export function ensureWeaponSystemSave(charObj) {
   }
   (charObj.bag || []).forEach(migrateWeaponItem);
   (charObj.storage || []).forEach(migrateWeaponItem);
+  (charObj.merchantDeals || []).forEach((d) => { if (d && d.item) migrateWeaponItem(d.item); });
   // Refund any previously invested 'wil' (의지) stat points back to free statPoints!
   if (charObj.allocStats && typeof charObj.allocStats === 'object') {
     const oldWil = Number(charObj.allocStats.wil || 0);

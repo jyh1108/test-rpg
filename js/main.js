@@ -303,6 +303,25 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       root.querySelectorAll('[data-cf="buff"], [data-cfilter="buff"], [data-cons-filter="buff"], [data-qcard="1"], [data-qcard="2"], [data-qassign="1"], [data-qassign="2"]').forEach((el) => {
         el.remove();
       });
+      if (modalId === 'modal-shop') {
+        root.querySelectorAll('[data-item-id], [data-buy], [data-cid], [data-cons], [data-id]').forEach((el) => {
+          const cid = el.dataset.itemId || el.dataset.buy || el.dataset.cid || el.dataset.cons || el.dataset.id || '';
+          if (isRemovedConsumableId(cid)) {
+            const card = el.closest('.shop-card, .shop-item, .shop-row, .shop-pot-card, .cons-shop-card') || el;
+            card.style.display = 'none';
+          }
+        });
+        root.querySelectorAll('.shop-card, .shop-item, .shop-row, .shop-pot-card, .cons-shop-card').forEach((card) => {
+          if (card.style.display === 'none') return;
+          const txt = card.textContent || '';
+          for (const rmName of REMOVED_CONSUMABLE_NAMES) {
+            if (rmName && txt.includes(rmName)) {
+              card.style.display = 'none';
+              break;
+            }
+          }
+        });
+      }
       root.querySelectorAll('button').forEach((b) => {
         if (b.classList.contains('wsk-btn') || b.hasAttribute('data-wsk-equip')) return;
         const txt = (b.textContent || '').trim();
@@ -647,11 +666,16 @@ function isTempBuffConsumableId(id) {
 function isRemovedConsumableId(id) {
   return (!MP_SYSTEM_ENABLED && isMpConsumableId(id)) || isTempBuffConsumableId(id);
 }
-// v21.47: Permanently remove all temporary stat buff potions (and disabled MP potions) from runtime CONSUMABLE_ITEMS
+// v21.50.1: Keep CONSUMABLE_ITEMS keys intact so shop.js / consumables.js NEVER crash with undefined lookup!
+// Track removed MP/buff potion IDs & names so they are filtered from drops, quickslots, inventory, and hidden cleanly in Shop UI.
+const REMOVED_CONSUMABLE_IDS = new Set();
+const REMOVED_CONSUMABLE_NAMES = new Set();
 if (CONSUMABLE_ITEMS && typeof CONSUMABLE_ITEMS === 'object') {
-  Object.keys(CONSUMABLE_ITEMS).forEach((cid) => {
+  Object.entries(CONSUMABLE_ITEMS).forEach(([cid, def]) => {
     if (isRemovedConsumableId(cid)) {
-      delete CONSUMABLE_ITEMS[cid];
+      REMOVED_CONSUMABLE_IDS.add(cid);
+      if (def?.name) REMOVED_CONSUMABLE_NAMES.add(def.name);
+      if (def?.shortName) REMOVED_CONSUMABLE_NAMES.add(def.shortName);
     }
   });
 }
@@ -846,81 +870,6 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
   };
 }
 
-let account = loadAccount();
-let save = null;
-
-function ensureItemLevel(it) {
-  if (!it) return;
-  if (!it.itemLevel) it.itemLevel = Math.max(1, ((it.floor || 1) - 1) * 5 + 1);
-  ensureWeaponElement(it);
-  ensureItemTradeAndLock(it, false);
-  if ((it._balVer || 0) < ITEM_BALANCE_VER) {
-    if (it.slot === 'weapon') {
-      it.patk = Math.max(8, Math.round((it.patk || 0) * 0.80));
-      it.matk = Math.max(4, Math.round((it.matk || 0) * 0.80));
-      it.def = Math.round((it.def || 0) * 0.50);
-    } else {
-      it.hp = Math.max(10, Math.round((it.hp || 0) * 0.52));
-      it.def = Math.max(1, Math.round((it.def || 0) * 0.50));
-    }
-    it._balVer = ITEM_BALANCE_VER;
-  }
-}
-
-function loadAccount() {
-  try {
-    const raw = localStorage.getItem(ACCOUNT_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.characters)) {
-function hydrateCharacter(c) {
-  if (!c) return;
-  if (!Array.isArray(c.storage)) c.storage = [];
-  if (c.equipped && c.equipped.head === undefined) c.equipped.head = null;
-  if (c.exp === undefined) {
-    c.level = Math.max(1, c.level || 1);
-    c.exp = 0;
-    c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0 };
-    c.statPoints = c.level * STAT_POINTS_PER_LEVEL;
-  }
-  if (c.skillPoints === undefined) c.skillPoints = Math.max(1, c.level || 1) * SKILL_POINTS_PER_LEVEL;
-  if (!c.skillLevels) c.skillLevels = {};
-  if (!Array.isArray(c.clearedFloors)) {
-    c.clearedFloors = [];
-    for (let fl = 1; fl < (c.unlockedFloor || 1); fl++) c.clearedFloors.push(fl);
-  }
-  if (!Array.isArray(c.clearedDungeons)) {
-    c.clearedDungeons = [];
-    c.clearedFloors.forEach((fl) => c.clearedDungeons.push(`${fl}-1`));
-  }
-  if (c.bossKills === undefined) c.bossKills = c.clearedFloors.length;
-  if (c.mobKills === undefined) c.mobKills = 0;
-  ensureConsumablesSave(c);
-  purgeRemovedConsumablesFromSave(c);
-  c.quickSlots = compactTwoQuickSlots(c.quickSlots, c);
-  ensureMaterialsSave(c);
-  ensureQuestsSave(c);
-  ensureShopSave(c);
-  ensurePetsSave(c);
-  ensurePresetsSave(c);
-  ensureGuildSave(c);
-  ensurePartySave(c);
-  ensureWeaponSystemSave(c);
-  Object.values(c.equipped || {}).forEach(ensureItemLevel);
-  (c.bag || []).forEach(ensureItemLevel);
-  (c.storage || []).forEach(ensureItemLevel);
-  enforceBagCapacityToStorage(c, { notify: false });
-  (c.merchantDeals || []).forEach((d) => { if (d && d.item) ensureItemLevel(d.item); });
-}
-
-        parsed.characters.forEach(hydrateCharacter);
-        return parsed;
-      }
-    }
-  } catch {}
-  return { characters: [], lastCharId: null };
-}
-
 const MAX_BAG_CAPACITY = 70;
 const SLOT_SORT_ORDER = ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
 
@@ -973,6 +922,86 @@ function sortGearListByRarity(list) {
     return ((b?.patk || 0) + (b?.hp || 0) + (b?.def || 0)) - ((a?.patk || 0) + (a?.hp || 0) + (a?.def || 0));
   });
 }
+
+function ensureItemLevel(it) {
+  if (!it) return;
+  if (!it.itemLevel) it.itemLevel = Math.max(1, ((it.floor || 1) - 1) * 5 + 1);
+  ensureWeaponElement(it);
+  ensureItemTradeAndLock(it, false);
+  if ((it._balVer || 0) < ITEM_BALANCE_VER) {
+    if (it.slot === 'weapon') {
+      it.patk = Math.max(8, Math.round((it.patk || 0) * 0.80));
+      it.matk = 0;
+      it.def = Math.round((it.def || 0) * 0.50);
+    } else {
+      it.hp = Math.max(10, Math.round((it.hp || 0) * 0.52));
+      it.def = Math.max(1, Math.round((it.def || 0) * 0.50));
+    }
+    it._balVer = ITEM_BALANCE_VER;
+  }
+}
+
+function hydrateCharacter(c) {
+  if (!c) return;
+  if (!Array.isArray(c.bag)) c.bag = [];
+  if (!Array.isArray(c.storage)) c.storage = [];
+  if (c.equipped && c.equipped.head === undefined) c.equipped.head = null;
+  if (c.exp === undefined) {
+    c.level = Math.max(1, c.level || 1);
+    c.exp = 0;
+    c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0 };
+    c.statPoints = c.level * STAT_POINTS_PER_LEVEL;
+  }
+  if (c.skillPoints === undefined) c.skillPoints = Math.max(1, c.level || 1) * SKILL_POINTS_PER_LEVEL;
+  if (!c.skillLevels) c.skillLevels = {};
+  if (!Array.isArray(c.clearedFloors)) {
+    c.clearedFloors = [];
+    for (let fl = 1; fl < (c.unlockedFloor || 1); fl++) c.clearedFloors.push(fl);
+  }
+  if (!Array.isArray(c.clearedDungeons)) {
+    c.clearedDungeons = [];
+    c.clearedFloors.forEach((fl) => c.clearedDungeons.push(`${fl}-1`));
+  }
+  if (c.bossKills === undefined) c.bossKills = c.clearedFloors.length;
+  if (c.mobKills === undefined) c.mobKills = 0;
+  try { ensureConsumablesSave(c); } catch (e) { console.error(e); }
+  try { purgeRemovedConsumablesFromSave(c); } catch (e) { console.error(e); }
+  try { c.quickSlots = compactTwoQuickSlots(c.quickSlots, c); } catch (e) { console.error(e); }
+  try { ensureMaterialsSave(c); } catch (e) { console.error(e); }
+  try { ensureQuestsSave(c); } catch (e) { console.error(e); }
+  try { ensureShopSave(c); } catch (e) { console.error(e); }
+  try { ensurePetsSave(c); } catch (e) { console.error(e); }
+  try { ensurePresetsSave(c); } catch (e) { console.error(e); }
+  try { ensureGuildSave(c); } catch (e) { console.error(e); }
+  try { ensurePartySave(c); } catch (e) { console.error(e); }
+  try { ensureWeaponSystemSave(c); } catch (e) { console.error(e); }
+  Object.values(c.equipped || {}).forEach(ensureItemLevel);
+  (c.bag || []).forEach(ensureItemLevel);
+  (c.storage || []).forEach(ensureItemLevel);
+  enforceBagCapacityToStorage(c, { notify: false });
+  (c.merchantDeals || []).forEach((d) => { if (d && d.item) ensureItemLevel(d.item); });
+}
+
+function loadAccount() {
+  try {
+    const raw = localStorage.getItem(ACCOUNT_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.characters)) {
+        parsed.characters.forEach((ch) => {
+          try { hydrateCharacter(ch); } catch (err) { console.error('hydrateCharacter err:', err); }
+        });
+        return parsed;
+      }
+    }
+  } catch (err) {
+    console.error('loadAccount err:', err);
+  }
+  return { characters: [], lastCharId: null };
+}
+
+let account = loadAccount();
+let save = null;
 
 function persistAccount() {
   try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {}
@@ -1820,7 +1849,7 @@ initInventoryUI({
   },
   openShopForPets: () => {
     closeAllModals();
-    openShopModal('pets');
+    safeOpenShopModal('pets');
   }
 });
 
@@ -9175,7 +9204,24 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
 });
 
 document.getElementById('town-quest-bar').addEventListener('click', () => openQuestModal());
-document.getElementById('btn-open-shop').addEventListener('click', () => openShopModal());
+function safeOpenShopModal(tab) {
+  try {
+    if (save) {
+      ensureShopSave(save);
+      ensureWeaponSystemSave(save);
+    }
+    openShopModal(tab);
+    requestAnimationFrame(refreshWeaponIcons);
+  } catch (err) {
+    console.error('openShopModal err:', err);
+    showToast('⚠️ 상점을 여는 중 오류가 발생해 자동 복구를 시도했습니다.');
+    if (save) {
+      save.merchantDeals = [];
+      try { syncDailyShop(save, generateLootItem, true); openShopModal(tab); } catch (e2) { console.error(e2); }
+    }
+  }
+}
+document.getElementById('btn-open-shop').addEventListener('click', () => safeOpenShopModal());
 
 // Failsafe: Ensure Pet 10-Pull Overlay always starts scrolled to top & supports ESC close
 const shopRootEl = document.getElementById('shop-root');
@@ -9480,7 +9526,7 @@ function openTownMenuAction(actionId) {
   } else if (actionId === 'forge') {
     openForgeModal(null); requestAnimationFrame(refreshWeaponIcons);
   } else if (actionId === 'shop') {
-    openShopModal(); requestAnimationFrame(refreshWeaponIcons);
+    safeOpenShopModal();
   } else if (actionId === 'guild') {
     openGuildModal();
   } else if (actionId === 'quest') {
@@ -9529,8 +9575,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_50_1Note = {
+    version: 'v2.1.50.1 (현재 버전)',
+    date: '2026-12-06',
+    items: [
+      '[긴급 핫픽스 1 — 세이브 데이터 로드 복구] v2.1.50에서 MAX_BAG_CAPACITY 상수가 loadAccount() 호출보다 아래에 선언되어 발생하던 초기화 순서 오류(TDZ)와 hydrateCharacter 스코프 오류를 수정해 기존 로컬/클라우드 캐릭터 데이터가 즉시 정상 복구되도록 해결',
+      '[긴급 핫픽스 2 — 상점 열리지 않음 오류 수정] CONSUMABLE_ITEMS에서 마나·버프 포션 키를 직접 delete하면서 shop.js 렌더링이 멈추던 문제와 상점 거래(merchantDeals) 내 구형 무기(지팡이·둔기) 미이관 문제를 수정해 상점이 정상 개방되고 마나·버프 상품만 UI에서 깔끔하게 숨겨지도록 개선'
+    ]
+  };
   const v2_1_50Note = {
-    version: 'v2.1.50 (현재 버전)',
+    version: 'v2.1.50',
     date: '2026-12-06',
     items: [
       '[선택 분해 확인 팝업 추가] 장비 분해 탭에서 다중 선택 후 [선택 분해 (N개)] 버튼을 누르면 "선택한 장비 N개를 정말 분해하시겠습니까?" 확인 팝업이 먼저 뜨도록 안전장치 추가',
@@ -10387,7 +10441,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
