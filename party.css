@@ -5963,3 +5963,20 @@ body.sao-theme-v2149 .inv-confirm-card {
 #modal-shop [data-cid^="mp_"] {
   display: none !important;
 }
+
+
+/* =========================================================================
+ * V21.50.2 SAVE RESTORE & BACKUP BUTTONS
+ * ========================================================================= */
+.sao-test-btn.restore {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.34) 0%, rgba(180, 83, 9, 0.45) 100%);
+  border-color: rgba(253, 224, 71, 0.85);
+  color: #fef9c3;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.28);
+}
+
+.sao-test-btn.backup {
+  background: rgba(51, 65, 85, 0.45);
+  border-color: rgba(148, 163, 184, 0.55);
+  color: #e2e8f0;
+}
