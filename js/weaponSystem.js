@@ -821,12 +821,35 @@ export function installWeaponSystem() {
         dg.name = '에메랄드 초원 (멧돼지 서식지)';
         dg.mobName = '성난 들멧돼지';
         dg.midBossName = '폭주한 거대 멧돼지';
-      } else if (dg.floor === 2) {
-        dg.name = '붉은 협곡 (고블린 약탈단)';
+      } else if (dg.floor === 2 && dg.id === '2-1') {
+        dg.name = '붉은 협곡 초입 (고블린 약탈단)';
         dg.mobName = '쌍검 고블린 약탈자';
         dg.midBossName = '고블린 정찰대장';
       }
     });
+    // v21.53: Register Floor 2 Stage 2-2 (Goblin Stronghold) cleanly from 2-1 baseline!
+    const dg21 = DUNGEONS['2-1'];
+    if (dg21 && !DUNGEONS['2-2']) {
+      DUNGEONS['2-2'] = {
+        ...dg21,
+        id: '2-2',
+        floor: 2,
+        name: '붉은 협곡 심부 (고블린 요새)',
+        mobName: '정예 쌍검 고블린',
+        midBossName: '고블린 암살 부대장',
+        waves: [4, 5, 'midboss'],
+        mobHp: Math.round((dg21.mobHp || 420) * 1.28),
+        mobAtk: Math.round((dg21.mobAtk || 46) * 1.18),
+        midBossHp: Math.round((dg21.midBossHp || 1500) * 1.32),
+        midBossAtk: Math.round((dg21.midBossAtk || 72) * 1.22),
+        mobExp: Math.round((dg21.mobExp || 45) * 1.30),
+        mobCol: Math.round((dg21.mobCol || 38) * 1.30),
+        clearExp: Math.round((dg21.clearExp || 260) * 1.35),
+        clearCol: Math.round((dg21.clearCol || 360) * 1.35),
+        clearStone: (dg21.clearStone || 6) + 2,
+        _bal213: true
+      };
+    }
   }
 }
 
