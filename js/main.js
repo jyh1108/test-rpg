@@ -8795,17 +8795,265 @@ document.getElementById('btn-open-guild').addEventListener('click', () => openGu
 const quickDrawerEl = document.getElementById('quick-drawer');
 const quickToggleBtn = document.getElementById('btn-quick-toggle');
 const quickToggleArrow = document.getElementById('quick-toggle-arrow');
+
+// === v21.48 SAO AINCRAD QUICK MENU UI & BESPOKE VECTOR MEDALLION ICONS ===
+const SAO_QUICK_MENU_SPEC = {
+  tower: {
+    label: '층 공략',
+    eng: 'AINCRAD',
+    theme: 'cyan',
+    svg: `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sao_tw_g" x1="24" y1="6" x2="24" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#f0f9ff"/><stop offset="55%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0284c7"/>
+        </linearGradient>
+        <linearGradient id="sao_tw_b" x1="10" y1="10" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#f59e0b"/>
+        </linearGradient>
+      </defs>
+      <path d="M12 36L35 13M36 36L13 13" stroke="url(#sao_tw_b)" stroke-width="2.2" stroke-linecap="round" opacity="0.88"/>
+      <path d="M24 7L35 20L31 24L33 27L24 41L15 27L17 24L13 20L24 7Z" fill="url(#sao_tw_g)" stroke="#e0f2fe" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M15 20.5H33M17.5 26.5H30.5M20 32.5H28" stroke="#082f49" stroke-width="1.4" stroke-linecap="round" opacity="0.72"/>
+      <path d="M24 7V40" stroke="#ffffff" stroke-width="1.1" opacity="0.7"/>
+      <circle cx="24" cy="7.5" r="2.2" fill="#fef08a"/>
+    </svg>`
+  },
+  partyboard: {
+    label: '파티모집',
+    eng: 'PARTY',
+    theme: 'sky',
+    svg: `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sao_pt_g" x1="24" y1="9" x2="24" y2="39" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#ffffff"/><stop offset="55%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#0284c7"/>
+        </linearGradient>
+      </defs>
+      <ellipse cx="24" cy="36" rx="15" ry="4" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3 2.5" opacity="0.85"/>
+      <circle cx="13.5" cy="19.5" r="4" fill="#93c5fd" stroke="#e0f2fe" stroke-width="1.1"/>
+      <path d="M7.5 32.5C7.5 28 10 25.5 13.5 25.5C15.5 25.5 17.2 26.3 18.2 27.6" stroke="#bae6fd" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="34.5" cy="19.5" r="4" fill="#93c5fd" stroke="#e0f2fe" stroke-width="1.1"/>
+      <path d="M40.5 32.5C40.5 28 38 25.5 34.5 25.5C32.5 25.5 30.8 26.3 29.8 27.6" stroke="#bae6fd" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="24" cy="16.5" r="5.2" fill="url(#sao_pt_g)" stroke="#ffffff" stroke-width="1.3"/>
+      <path d="M14.8 34.5C14.8 28.4 18.6 24.4 24 24.4C29.4 24.4 33.2 28.4 33.2 34.5Z" fill="url(#sao_pt_g)" stroke="#ffffff" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M24 27L26.2 29.6L24 32.2L21.8 29.6Z" fill="#fde047"/>
+    </svg>`
+  },
+  arena: {
+    label: '결투장',
+    eng: 'DUEL',
+    theme: 'crimson',
+    svg: `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sao_ar_bg" x1="24" y1="8" x2="24" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#fb7185" stop-opacity="0.45"/><stop offset="100%" stop-color="#9f1239" stop-opacity="0.72"/>
+        </linearGradient>
+        <linearGradient id="sao_ar_sw" x1="10" y1="10" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#ffffff"/><stop offset="55%" stop-color="#fda4af"/><stop offset="100%" stop-color="#e11d48"/>
+        </linearGradient>
+      </defs>
+      <path d="M24 7L39 24L24 41L9 24Z" fill="url(#sao_ar_bg)" stroke="#fb7185" stroke-width="1.4"/>
+      <path d="M12 36L34 11L37 11L37 14L15 36Z" fill="url(#sao_ar_sw)" stroke="#fff1f2" stroke-width="0.9"/>
+      <path d="M36 36L14 11L11 11L11 14L33 36Z" fill="url(#sao_ar_sw)" stroke="#fff1f2" stroke-width="0.9"/>
+      <path d="M10.5 31.5L16.5 37.5M37.5 31.5L31.5 37.5" stroke="#fde047" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M24 19L25.5 22.5L29 24L25.5 25.5L24 29L22.5 25.5L19 24L22.5 22.5Z" fill="#ffffff"/>
+    </svg>`
+  },
+  inventory: {
+    label: '인벤토리',
+    eng: 'ITEMS',
+    theme: 'silver',
+    svg: `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sao_in_g" x1="24" y1="12" x2="24" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#f8fafc"/><stop offset="55%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/>
+        </linearGradient>
+        <linearGradient id="sao_in_f" x1="24" y1="14" x2="24" y2="28" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#94a3b8"/>
+        </linearGradient>
+      </defs>
+      <path d="M18 14V11.5C18 9.6 19.6 8 21.5 8H26.5C28.4 8 30 9.6 30 11.5V14" stroke="#fde047" stroke-width="2.2" stroke-linecap="round"/>
+      <rect x="11" y="14" width="26" height="25" rx="5" fill="url(#sao_in_g)" stroke="#ffffff" stroke-width="1.3"/>
+      <path d="M11 20C11 16.5 13.5 14 17 14H31C34.5 14 37 16.5 37 20V23.5L24 27L11 23.5V20Z" fill="url(#sao_in_f)" stroke="#f8fafc" stroke-width="1.1"/>
+      <rect x="20.5" y="22.5" width="7" height="7" rx="1.6" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.2"/>
+      <circle cx="24" cy="26" r="1.4" fill="#78350f"/>
+      <path d="M15 33.5H33" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
+    </svg>`
+  },
+  skills: {
+    label: '스킬',
+    eng: 'SKILLS',
+    theme: 'amber',
+    svg: `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sao_sk_a" x1="8" y1="36" x2="40" y2="10" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#f59e0b"/><stop offset="55%" stop-color="#fde047"/><stop offset="100%" stop-color="#ffffff"/>
+        </linearGradient>
+      </defs>
+      <path d="M11 33C11 19 22 10 37 11C28 16 22 24 20 35C16.5 35.5 13.5 35 11 33Z" fill="url(#sao_sk_a)" opacity="0.92"/>
+      <path d="M14 37L37 11L39 13L18 39Z" fill="#ffffff" stroke="#fbbf24" stroke-width="1"/>
+      <path d="M12.5 32.5L19.5 39.5" stroke="#f59e0b" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M35 9L36.6 12.8L40.5 14.4L36.6 16L35 19.8L33.4 16L29.5 14.4L33.4 12.8Z" fill="#ffffff"/>
+      <circle cx="15" cy="17" r="1.8" fill="#fef08a"/>
+      <circle cx="33" cy="31" r="1.5" fill="#fde047"/>
+    </svg>`
+  },
+  forge: {
+    label: '대장간',
+    eng: 'FORGE',
+    theme: 'orange',
+    svg: `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sao_fg_a" x1="24" y1="24" x2="24" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#e2e8f0"/><stop offset="55%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#475569"/>
+        </linearGradient>
+        <linearGradient id="sao_fg_h" x1="14" y1="9" x2="34" y2="24" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#fed7aa"/><stop offset="100%" stop-color="#f97316"/>
+        </linearGradient>
+      </defs>
+      <path d="M10 27H37C37 31 33.5 33 30 33.5L32.5 38.5H15.5L18 33.5C13.5 33 10 30.5 10 27Z" fill="url(#sao_fg_a)" stroke="#f8fafc" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M19 10L29 14L26.5 20L16.5 16Z" fill="url(#sao_fg_h)" stroke="#fff7ed" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M22.5 18.5L14.5 29" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M33 12L34.2 15.2L37.4 16.4L34.2 17.6L33 20.8L31.8 17.6L28.6 16.4L31.8 15.2Z" fill="#fde047"/>
+      <circle cx="36" cy="23" r="1.8" fill="#fb923c"/>
+      <circle cx="28" cy="23.5" r="1.4" fill="#fef08a"/>
+    </svg>`
+  },
+  shop: {
+    label: '상점',
+    eng: 'SHOP',
+    theme: 'gold',
+    svg: `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sao_sh_g" x1="12" y1="10" x2="36" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#fef9c3"/><stop offset="45%" stop-color="#facc15"/><stop offset="100%" stop-color="#b45309"/>
+        </linearGradient>
+      </defs>
+      <path d="M6 21L13 18.5L12 24L6 24.5Z M42 21L35 18.5L36 24L42 24.5Z" fill="#fde047" opacity="0.88"/>
+      <circle cx="24" cy="24" r="13.5" fill="url(#sao_sh_g)" stroke="#fef9c3" stroke-width="1.6"/>
+      <circle cx="24" cy="24" r="10.2" stroke="#92400e" stroke-width="1.2" stroke-dasharray="2.5 2"/>
+      <path d="M28.5 18.8C27.2 17.4 25.4 16.8 23.4 17C19.6 17.3 17.2 20.4 17.2 24C17.2 27.6 19.6 30.7 23.4 31C25.4 31.2 27.2 30.6 28.5 29.2" stroke="#78350f" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M28.5 18.8C27.2 17.4 25.4 16.8 23.4 17C19.6 17.3 17.2 20.4 17.2 24C17.2 27.6 19.6 30.7 23.4 31C25.4 31.2 27.2 30.6 28.5 29.2" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M15.5 22.5H25.5M15.5 25.5H25.5" stroke="#fef9c3" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>`
+  },
+  guild: {
+    label: '길드',
+    eng: 'GUILD',
+    theme: 'indigo',
+    svg: `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sao_gd_g" x1="24" y1="8" x2="24" y2="41" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#c4b5fd"/><stop offset="48%" stop-color="#6366f1"/><stop offset="100%" stop-color="#312e81"/>
+        </linearGradient>
+      </defs>
+      <path d="M24 8L37 13V24.5C37 32.2 31.4 37.8 24 41C16.6 37.8 11 32.2 11 24.5V13L24 8Z" fill="url(#sao_gd_g)" stroke="#e0e7ff" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M24 12.2L33 15.8V24.2C33 29.7 29.1 33.8 24 36.4C18.9 33.8 15 29.7 15 24.2V15.8L24 12.2Z" stroke="#a5b4fc" stroke-width="1" opacity="0.75"/>
+      <path d="M17.5 25.5L19 18.5L22.2 21.8L24 17L25.8 21.8L29 18.5L30.5 25.5H17.5Z" fill="#fde047" stroke="#fef9c3" stroke-width="0.9" stroke-linejoin="round"/>
+      <rect x="18" y="27.2" width="12" height="2.4" rx="1.2" fill="#f59e0b"/>
+    </svg>`
+  },
+  quest: {
+    label: '퀘스트',
+    eng: 'QUEST',
+    theme: 'emerald',
+    svg: `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sao_qs_g" x1="14" y1="9" x2="34" y2="39" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#ffffff"/><stop offset="65%" stop-color="#d1fae5"/><stop offset="100%" stop-color="#6ee7b7"/>
+        </linearGradient>
+      </defs>
+      <rect x="12" y="9" width="24" height="30" rx="3.5" fill="url(#sao_qs_g)" stroke="#a7f3d0" stroke-width="1.4"/>
+      <rect x="10" y="8" width="28" height="4.2" rx="2.1" fill="#fbbf24" stroke="#fef9c3" stroke-width="0.9"/>
+      <path d="M17 18.5H31M17 23.5H28.5M17 28.5H24.5" stroke="#065f46" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="32.5" cy="32.5" r="6.5" fill="#10b981" stroke="#fef08a" stroke-width="1.5"/>
+      <path d="M29.6 32.5L31.7 34.6L35.8 30.4" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`
+  }
+};
+
+function upgradeQuickDrawerToSao() {
+  if (!quickDrawerEl || quickDrawerEl.dataset.saoUpgraded === '1') return;
+  quickDrawerEl.dataset.saoUpgraded = '1';
+  quickDrawerEl.classList.add('sao-qd');
+
+  const btns = Array.from(quickDrawerEl.querySelectorAll('[data-qaction]'));
+  if (btns.length > 0) {
+    const gridEl = btns[0].parentElement;
+    if (gridEl && gridEl !== quickDrawerEl) {
+      gridEl.classList.add('sao-qd-grid');
+      // Find direct child panel wrapper of #quick-drawer
+      let panelRoot = gridEl;
+      while (panelRoot.parentElement && panelRoot.parentElement !== quickDrawerEl) {
+        panelRoot = panelRoot.parentElement;
+      }
+      panelRoot.classList.add('sao-qd-panel');
+      if (!panelRoot.querySelector('.sao-qd-header')) {
+        const hdr = document.createElement('div');
+        hdr.className = 'sao-qd-header';
+        hdr.innerHTML = `<span class="sao-qd-diamond" aria-hidden="true"></span><span class="sao-qd-brand">AINCRAD</span><span class="sao-qd-sub">SYSTEM MENU</span><span class="sao-qd-hline" aria-hidden="true"></span>`;
+        panelRoot.insertBefore(hdr, panelRoot.firstChild);
+      }
+    }
+
+    // Desired balanced 3x3 tactical order
+    const order = ['tower', 'partyboard', 'arena', 'inventory', 'skills', 'forge', 'shop', 'guild', 'quest'];
+    const orderedBtns = [...btns].sort((a, b) => {
+      const ia = order.indexOf(a.dataset.qaction);
+      const ib = order.indexOf(b.dataset.qaction);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+
+    orderedBtns.forEach((btn, idx) => {
+      const act = btn.dataset.qaction;
+      const spec = SAO_QUICK_MENU_SPEC[act];
+      if (!spec) return;
+      // Preserve any live alert badge node (#qd-badge-*) so updateHud keeps toggling it cleanly!
+      const badgeEl = btn.querySelector('[id^="qd-badge-"]');
+      if (gridEl && gridEl !== quickDrawerEl) gridEl.appendChild(btn);
+      btn.classList.add('sao-qd-tile', `sao-theme-${spec.theme}`);
+      btn.style.setProperty('--qd-i', String(idx));
+      btn.innerHTML = `
+        <span class="sao-qd-medallion" aria-hidden="true">
+          <span class="sao-qd-ring"></span>
+          <span class="sao-qd-svg">${spec.svg}</span>
+        </span>
+        <span class="sao-qd-label">${spec.label}</span>
+        <span class="sao-qd-eng">${spec.eng}</span>
+      `;
+      if (badgeEl) {
+        badgeEl.classList.add('sao-qd-badge');
+        btn.appendChild(badgeEl);
+      }
+    });
+  }
+
+  if (quickToggleBtn) {
+    quickToggleBtn.classList.add('sao-qd-orb');
+    quickToggleBtn.setAttribute('aria-label', '빠른 메뉴 열기/닫기');
+  }
+}
+
+upgradeQuickDrawerToSao();
+
 if (quickToggleBtn && quickDrawerEl) {
-  quickToggleBtn.addEventListener('click', () => {
+  quickToggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
     const isOpen = quickDrawerEl.classList.toggle('open');
-    if (quickToggleArrow) quickToggleArrow.textContent = isOpen ? '>' : '<';
+    if (quickToggleArrow) quickToggleArrow.textContent = isOpen ? '›' : '‹';
+  });
+  // Close SAO Quick Menu smoothly when tapping outside
+  document.addEventListener('pointerdown', (e) => {
+    if (!quickDrawerEl.classList.contains('open')) return;
+    if (quickDrawerEl.contains(e.target)) return;
+    quickDrawerEl.classList.remove('open');
+    if (quickToggleArrow) quickToggleArrow.textContent = '‹';
   });
 }
 
 function openTownMenuAction(actionId) {
   if (quickDrawerEl) {
     quickDrawerEl.classList.remove('open');
-    if (quickToggleArrow) quickToggleArrow.textContent = '<';
+    if (quickToggleArrow) quickToggleArrow.textContent = '‹';
   }
   if (actionId === 'tower') {
     renderTowerModal();
@@ -8871,8 +9119,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_48Note = {
+    version: 'v2.1.48 (현재 버전)',
+    date: '2026-12-06',
+    items: [
+      '[SAO 아인크라드 스타일 빠른 메뉴 UI & 9종 전용 메달리온 아이콘 전면 리뉴얼] 기존 이모지 기반 4+4+1 빠른 메뉴를 SAO 특유의 프로스트 홀로그램 패널(AINCRAD SYSTEM MENU 헤더·실버 메탈 더블 프레임·우측 연결 포인터)과 균형 잡힌 3×3 그리드로 전면 개편',
+      '[9종 고화질 벡터 SAO 아이콘 & 플로팅 오브 토글] 층 공략(아인크라드 첨탑)·파티모집·결투장·인벤토리·스킬·대장간·상점(콜 코인)·길드 문장·퀘스트 스크롤 9종을 이중 원형 메달리온 벡터 아이콘으로 새로 제작하고, 우측 토글 버튼도 열림 시 SAO 앰버 골드로 빛나는 플로팅 오브 탭(바깥 터치 시 자동 닫힘 지원)으로 업그레이드'
+    ]
+  };
   const v2_1_47_1Note = {
-    version: 'v2.1.47.1 (현재 버전)',
+    version: 'v2.1.47.1',
     date: '2026-12-06',
     items: [
       '[핫픽스 1 — 마을 복귀 시 가드 버튼 잔존 & 글자 치우침 수정] 던전·보스전 종료 후 마을(town-move-only)로 복귀할 때 가드 버튼(#btn-guard)이 화면에 남던 문제와 "가드" 라벨이 좌측으로 밀리던 CSS 충돌을 수정',
@@ -9696,7 +9952,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
