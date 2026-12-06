@@ -6192,26 +6192,147 @@ body.sao-theme-v2149 .inv-confirm-card {
 /* =========================================================================
  * V21.54 FORGE ENHANCE HERO ICON PNG & WEAPON ASPD / CRIT ENHANCE ROWS
  * ========================================================================= */
+/* V21.55 Clean Centered PNG-Only Weapon / Armor / Accessory Tiles in Lisbeth's Forge */
+#modal-forge .sao-clean-gear-tile,
 #modal-forge .sao-forge-hero-box {
   position: relative !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  overflow: visible !important;
+  display: block !important;
+  overflow: hidden !important;
 }
 
-#modal-forge img.sao-forge-hero-img {
-  width: 78% !important;
-  height: 78% !important;
-  max-width: 62px !important;
-  max-height: 62px !important;
-  object-fit: contain !important;
-  position: relative !important;
-  z-index: 1 !important;
+#modal-forge .sao-clean-gear-tile > img.sao-gear-clean-img {
+  position: absolute !important;
+  inset: 0 !important;
   margin: auto !important;
+  width: 74% !important;
+  height: 74% !important;
+  max-width: 46px !important;
+  max-height: 46px !important;
+  object-fit: contain !important;
   display: block !important;
+  z-index: 1 !important;
   pointer-events: none !important;
-  filter: drop-shadow(0 3px 8px rgba(56, 189, 248, 0.45)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85)) !important;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85)) !important;
+}
+
+#modal-forge .sao-forge-hero-box > img.sao-forge-hero-img {
+  width: 76% !important;
+  height: 76% !important;
+  max-width: 58px !important;
+  max-height: 58px !important;
+  filter: drop-shadow(0 3px 8px rgba(56, 189, 248, 0.48)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.88)) !important;
+}
+
+#modal-forge .sao-clean-gear-tile > .sao-tile-badge-lv {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 2px !important;
+  top: auto !important;
+  text-align: center !important;
+  font-size: 10px !important;
+  font-weight: 900 !important;
+  line-height: 1.1 !important;
+  color: #f8fafc !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 0 0 4px rgba(0, 0, 0, 0.92) !important;
+  z-index: 4 !important;
+  pointer-events: none !important;
+}
+
+#modal-forge .sao-clean-gear-tile > .sao-tile-badge-plus {
+  position: absolute !important;
+  top: 2px !important;
+  right: 4px !important;
+  left: auto !important;
+  bottom: auto !important;
+  font-size: 10.5px !important;
+  font-weight: 900 !important;
+  z-index: 4 !important;
+  pointer-events: none !important;
+}
+
+#modal-forge .sao-clean-gear-tile > .sao-tile-badge-loc {
+  position: absolute !important;
+  top: 3px !important;
+  left: 3px !important;
+  right: auto !important;
+  bottom: auto !important;
+  z-index: 4 !important;
+  pointer-events: none !important;
+}
+
+/* =========================================================================
+ * V21.55 BOTTOM-UP AINCRAD TOWER & SECRET LOCKED FLOOR STYLING
+ * ========================================================================= */
+.floor-climb-connector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  margin: -3px 0;
+  color: rgba(125, 211, 252, 0.55);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+}
+
+.floor-item-v6.floor-current-frontier {
+  border-color: rgba(251, 191, 36, 0.82) !important;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.25), inset 0 1px 0 rgba(254, 240, 138, 0.28) !important;
+}
+
+.floor-frontier-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #1c1004;
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+}
+
+.floor-item-v6.floor-secret-locked {
+  background: linear-gradient(160deg, rgba(15, 22, 36, 0.88) 0%, rgba(7, 11, 20, 0.95) 100%) !important;
+  border: 1px dashed rgba(100, 116, 139, 0.45) !important;
+  opacity: 0.84;
+}
+
+.floor-item-v6.floor-secret-locked h4 {
+  color: #94a3b8 !important;
+}
+
+.floor-item-v6.floor-secret-locked p {
+  color: #64748b !important;
+}
+
+.floor-secret-portrait {
+  width: 58px;
+  height: 58px;
+  min-width: 58px;
+  border-radius: 9px;
+  background: radial-gradient(circle at 35% 30%, rgba(30, 41, 59, 0.92), rgba(7, 11, 20, 0.98));
+  border: 1.5px solid rgba(100, 116, 139, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.72);
+  flex-shrink: 0;
+}
+
+.floor-secret-portrait svg {
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+
+.floor-stage-btn.secret-locked {
+  background: rgba(15, 23, 42, 0.65) !important;
+  border-color: rgba(71, 85, 105, 0.42) !important;
+  color: #64748b !important;
+  opacity: 0.78 !important;
 }
 
 #modal-forge .sao-forge-wep-extra-row {
