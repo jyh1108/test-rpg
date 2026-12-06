@@ -67,6 +67,196 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
     }
   });
 }
+// === v21.49 GLOBAL SAO VECTOR ICON LIBRARY (Materials, Forge, Currencies & All System UI) ===
+const SAO_GLOBAL_SVG_ICONS = {
+  // 1) 5 Floor Crafting Materials (1F~5F Lisbeth's Forge & Drops)
+  '🦴': {
+    id: 'mat_f1',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 3L27 11V21L16 29L5 21V11L16 3Z" fill="rgba(248,250,252,0.12)" stroke="#e2e8f0" stroke-width="1.3"/><path d="M9.5 19.5C7.6 19.5 6.5 21 7.2 22.7C7.8 24.1 9.5 24.4 10.7 23.5C11.4 24.7 13.1 24.6 13.8 23.3C14.3 22.4 14.1 21.3 13.4 20.6L20.6 13.4C21.3 14.1 22.4 14.3 23.3 13.8C24.6 13.1 24.7 11.4 23.5 10.7C24.4 9.5 24.1 7.8 22.7 7.2C21 6.5 19.5 7.6 19.5 9.5C19.5 10.3 19.8 11 20.3 11.4L11.4 20.3C11 19.8 10.3 19.5 9.5 19.5Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/><path d="M13 19L19 13" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round"/><circle cx="22.5" cy="9.5" r="1.3" fill="#fde047"/></svg>`
+  },
+  '⚙️': {
+    id: 'mat_f2',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L18.2 7.2L21.6 6.4L22.2 9.8L25.6 10.4L24.8 13.8L27.5 16L24.8 18.2L25.6 21.6L22.2 22.2L21.6 25.6L18.2 24.8L16 27.5L13.8 24.8L10.4 25.6L9.8 22.2L6.4 21.6L7.2 18.2L4.5 16L7.2 13.8L6.4 10.4L9.8 9.8L10.4 6.4L13.8 7.2L16 4.5Z" fill="#cbd5e1" stroke="#38bdf8" stroke-width="1.2" stroke-linejoin="round"/><circle cx="16" cy="16" r="5.2" fill="#0f172a" stroke="#7dd3fc" stroke-width="1.4"/><circle cx="16" cy="16" r="2.2" fill="#38bdf8"/></svg>`
+  },
+  '🧪': {
+    id: 'mat_f3',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M13 5H19V9.5L25 22.2C25.8 24 24.5 26 22.5 26H9.5C7.5 26 6.2 24 7 22.2L13 9.5V5Z" fill="rgba(16,185,129,0.22)" stroke="#a7f3d0" stroke-width="1.5" stroke-linejoin="round"/><path d="M9.6 18.5H22.4L24 22.3C24.5 23.4 23.7 24.6 22.4 24.6H9.6C8.3 24.6 7.5 23.4 8 22.3L9.6 18.5Z" fill="#10b981"/><path d="M11.5 5H20.5" stroke="#fde047" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="21.5" r="1.4" fill="#ecfdf5"/><circle cx="18.5" cy="15.5" r="1.2" fill="#6ee7b7"/></svg>`
+  },
+  '🔥': {
+    id: 'mat_f4',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16.5 4C18.5 9 23.5 11.5 23.5 18.2C23.5 23 20.2 27.2 16 27.2C11.8 27.2 8.5 23.4 8.5 18.5C8.5 15 10.3 12.2 12.2 10.6C12.1 12.8 13.1 14 14.2 14.3C13.6 10.5 14.8 6.8 16.5 4Z" fill="#f97316" stroke="#fed7aa" stroke-width="1.3" stroke-linejoin="round"/><path d="M16.2 13.5C18 16 19.6 18 19.6 20.8C19.6 23.3 18 25.2 16 25.2C14 25.2 12.4 23.3 12.4 20.8C12.4 18.6 14 16.4 16.2 13.5Z" fill="#fef08a"/><path d="M16 18.8L17.4 21.8L16 23.8L14.6 21.8Z" fill="#ffffff"/></svg>`
+  },
+  '❄️': {
+    id: 'mat_f5',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4V28M5.6 10L26.4 22M26.4 10L5.6 22" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/><path d="M13.2 6.8L16 9.5L18.8 6.8M13.2 25.2L16 22.5L18.8 25.2M6.8 13.5L10.3 12.8L9.6 9.2M25.2 18.5L21.7 19.2L22.4 22.8M22.4 9.2L21.7 12.8L25.2 13.5M9.6 22.8L10.3 19.2L6.8 18.5" stroke="#e0f2fe" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 11.2L20.2 13.6V18.4L16 20.8L11.8 18.4V13.6L16 11.2Z" fill="#38bdf8" stroke="#ffffff" stroke-width="1.2"/></svg>`
+  },
+  // 2) Forge, Craft & Gear Icons
+  '🔨': {
+    id: 'hammer',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M12.5 6.5L22.5 10.5L20 16.5L10 12.5Z" fill="#f97316" stroke="#fff7ed" stroke-width="1.3" stroke-linejoin="round"/><path d="M15.8 14.8L8.2 26.2" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/><path d="M24 7L25 9.5L27.5 10.5L25 11.5L24 14L23 11.5L20.5 10.5L23 9.5Z" fill="#fef08a"/></svg>`
+  },
+  '⚒️': {
+    id: 'craft',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M7 18.5H25C25 21.5 22.6 23 20 23.4L21.8 27H10.2L12 23.4C9.2 23 7 21.2 7 18.5Z" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1.2" stroke-linejoin="round"/><path d="M13 6L21.5 9.5L19.5 14L11 10.5Z" fill="#f59e0b" stroke="#fef9c3" stroke-width="1.1" stroke-linejoin="round"/><path d="M15.6 12.4L10.2 19.5" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/><path d="M24.2 7.2L25.1 9.5L27.4 10.4L25.1 11.3L24.2 13.6L23.3 11.3L21 10.4L23.3 9.5Z" fill="#fde047"/></svg>`
+  },
+  '🎲': {
+    id: 'random_cube',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L26.5 10.5V21.5L16 27.5L5.5 21.5V10.5L16 4.5Z" fill="rgba(245,158,11,0.22)" stroke="#fde047" stroke-width="1.4" stroke-linejoin="round"/><path d="M16 4.5V16M16 16L26.5 10.5M16 16L5.5 10.5M16 16V27.5" stroke="#fbbf24" stroke-width="1.1" opacity="0.85"/><path d="M16 10.5L19.2 16L16 21.5L12.8 16Z" fill="#ffffff"/></svg>`
+  },
+  '⚔️': {
+    id: 'swords',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M7.5 24.5L22.5 7.5L25 7.5L25 10L10 24.5Z" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.1"/><path d="M24.5 24.5L9.5 7.5L7 7.5L7 10L22 24.5Z" fill="#e0e7ff" stroke="#818cf8" stroke-width="1.1"/><path d="M6.5 20.5L11.5 25.5M25.5 20.5L20.5 25.5" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/></svg>`
+  },
+  '🛡️': {
+    id: 'shield',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L25.5 8.5V16.8C25.5 22.4 21.4 26.2 16 28C10.6 26.2 6.5 22.4 6.5 16.8V8.5L16 4.5Z" fill="#1e3a5f" stroke="#7dd3fc" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 8.2V23.8M10.5 14.8H21.5" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/><path d="M16 11.5L18.5 14.8L16 18.1L13.5 14.8Z" fill="#e0f2fe"/></svg>`
+  },
+  // 3) Currencies & System Icons
+  '💰': {
+    id: 'col',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11" fill="#f59e0b" stroke="#fef08a" stroke-width="1.6"/><circle cx="16" cy="16" r="8" stroke="#92400e" stroke-width="1" stroke-dasharray="2 1.8"/><path d="M19.6 12.2C18.6 11.2 17.2 10.7 15.6 10.9C12.7 11.2 11 13.4 11 16C11 18.6 12.7 20.8 15.6 21.1C17.2 21.3 18.6 20.8 19.6 19.8" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><path d="M10 14.8H17.5M10 17.2H17.5" stroke="#fef9c3" stroke-width="1.2" stroke-linecap="round"/></svg>`
+  },
+  '💎': {
+    id: 'stone',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M10.5 6.5H21.5L27 13L16 26.5L5 13L10.5 6.5Z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 13H27M10.5 6.5L12.5 13L16 26.5L19.5 13L21.5 6.5" stroke="#bae6fd" stroke-width="1.1"/></svg>`
+  },
+  '♦️': {
+    id: 'ruby',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L26 16L16 27.5L6 16L16 4.5Z" fill="#e11d48" stroke="#fda4af" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 9L21.5 16L16 23L10.5 16Z" fill="#fb7185"/><path d="M16 11.5L18.5 16L16 18.5L13.5 16Z" fill="#ffffff" opacity="0.9"/></svg>`
+  },
+  '📜': {
+    id: 'scroll',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="7" y="5.5" width="18" height="21" rx="3" fill="#fef3c7" stroke="#fbbf24" stroke-width="1.5"/><path d="M11 11.5H21M11 16H20M11 20.5H17" stroke="#92400e" stroke-width="1.8" stroke-linecap="round"/><circle cx="22.5" cy="22.5" r="3.5" fill="#e11d48" stroke="#fef08a" stroke-width="1.1"/></svg>`
+  },
+  '🎁': {
+    id: 'gift',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="6" y="13" width="20" height="13.5" rx="2.5" fill="#dc2626" stroke="#fde047" stroke-width="1.4"/><rect x="4.8" y="9.5" width="22.4" height="4.5" rx="1.6" fill="#ef4444" stroke="#fef08a" stroke-width="1.3"/><path d="M16 9.5V26.5" stroke="#fde047" stroke-width="2.6"/><path d="M16 9.5C13.5 5.5 9.5 6 10.5 9.5M16 9.5C18.5 5.5 22.5 6 21.5 9.5" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round"/></svg>`
+  },
+  '⚡': {
+    id: 'bolt',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M18.5 4.5L7.5 17.5H15.5L13.5 27.5L24.5 14.5H16.5L18.5 4.5Z" fill="#fde047" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/></svg>`
+  },
+  '✨': {
+    id: 'sparkle',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4L18.6 13.4L28 16L18.6 18.6L16 28L13.4 18.6L4 16L13.4 13.4L16 4Z" fill="#fef08a" stroke="#ffffff" stroke-width="1"/><circle cx="24.5" cy="8" r="1.8" fill="#7dd3fc"/></svg>`
+  },
+  '🌟': {
+    id: 'star',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L19.4 11.6L27.2 12.6L21.5 18L22.9 25.8L16 22L9.1 25.8L10.5 18L4.8 12.6L12.6 11.6L16 4.5Z" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.3" stroke-linejoin="round"/></svg>`
+  },
+  '🏰': {
+    id: 'guild',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L25.5 8.5V16.8C25.5 22.2 21.5 26 16 28C10.5 26 6.5 22.2 6.5 16.8V8.5L16 4.5Z" fill="#4f46e5" stroke="#c7d2fe" stroke-width="1.4"/><path d="M11 19L12.2 13L14.8 15.5L16 11.5L17.2 15.5L19.8 13L21 19H11Z" fill="#fde047"/></svg>`
+  },
+  '👑': {
+    id: 'crown',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M5.5 22.5L7.5 10.5L13 15.5L16 8.5L19 15.5L24.5 10.5L26.5 22.5H5.5Z" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.4" stroke-linejoin="round"/><rect x="6" y="23.5" width="20" height="2.8" rx="1.4" fill="#f59e0b"/></svg>`
+  },
+  '🔒': {
+    id: 'lock',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M11 14V10.5C11 7.7 13.2 5.5 16 5.5C18.8 5.5 21 7.7 21 10.5V14" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round"/><rect x="7.5" y="13.5" width="17" height="13" rx="3" fill="#475569" stroke="#e2e8f0" stroke-width="1.3"/><circle cx="16" cy="19.5" r="2" fill="#fbbf24"/></svg>`
+  },
+  '🔍': {
+    id: 'inspect',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="14" cy="14" r="7.5" fill="rgba(56,189,248,0.18)" stroke="#7dd3fc" stroke-width="2"/><path d="M19.8 19.8L26.2 26.2" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/></svg>`
+  },
+  '📊': {
+    id: 'stats',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="6" y="16" width="4.5" height="10" rx="1.5" fill="#38bdf8"/><rect x="13.8" y="10.5" width="4.5" height="15.5" rx="1.5" fill="#fbbf24"/><rect x="21.5" y="6" width="4.5" height="20" rx="1.5" fill="#4ade80"/></svg>`
+  },
+  '🎒': {
+    id: 'bag',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M12 9.5V8C12 6.6 13.1 5.5 14.5 5.5H17.5C18.9 5.5 20 6.6 20 8V9.5" stroke="#fde047" stroke-width="1.8"/><rect x="7" y="9.5" width="18" height="17" rx="3.8" fill="#64748b" stroke="#e2e8f0" stroke-width="1.3"/><rect x="13.5" y="15.5" width="5" height="5" rx="1.2" fill="#fbbf24"/></svg>`
+  },
+  '💾': {
+    id: 'save',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M7 6.5H21.5L25.5 10.5V25.5H7V6.5Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" stroke-linejoin="round"/><rect x="11" y="6.5" width="9" height="6.5" rx="1" fill="#7dd3fc"/><rect x="10.5" y="17.5" width="11" height="8" rx="1" fill="#1e3a5f" stroke="#38bdf8" stroke-width="1"/></svg>`
+  },
+  '🍀': {
+    id: 'clover',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="12.5" cy="12" r="4.5" fill="#4ade80"/><circle cx="19.5" cy="12" r="4.5" fill="#22c55e"/><circle cx="12.5" cy="18.8" r="4.5" fill="#22c55e"/><circle cx="19.5" cy="18.8" r="4.5" fill="#16a34a"/><path d="M16 19.5L15 27.5" stroke="#86efac" stroke-width="2" stroke-linecap="round"/></svg>`
+  },
+  '📋': {
+    id: 'quest_list',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="7.5" y="6.5" width="17" height="20" rx="2.8" fill="#0f2922" stroke="#6ee7b7" stroke-width="1.4"/><rect x="12" y="4.5" width="8" height="3.5" rx="1.5" fill="#fbbf24"/><path d="M11 13.5H21M11 18H19M11 22.5H16.5" stroke="#a7f3d0" stroke-width="1.7" stroke-linecap="round"/></svg>`
+  },
+  '🏆': {
+    id: 'trophy',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M10 6.5H22V14.5C22 18 19.3 20.5 16 20.5C12.7 20.5 10 18 10 14.5V6.5Z" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.3"/><path d="M10 9H6.5C6.5 13 8 15 10 15.5M22 9H25.5C25.5 13 24 15 22 15.5" stroke="#fde047" stroke-width="1.6" stroke-linecap="round"/><path d="M16 20.5V24.5M11.5 26H20.5" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/></svg>`
+  }
+};
+
+// Also alias emoji variants without variation selector (FE0F)
+SAO_GLOBAL_SVG_ICONS['⚙'] = SAO_GLOBAL_SVG_ICONS['⚙️'];
+SAO_GLOBAL_SVG_ICONS['❄'] = SAO_GLOBAL_SVG_ICONS['❄️'];
+SAO_GLOBAL_SVG_ICONS['⚒'] = SAO_GLOBAL_SVG_ICONS['⚒️'];
+SAO_GLOBAL_SVG_ICONS['⚔'] = SAO_GLOBAL_SVG_ICONS['⚔️'];
+SAO_GLOBAL_SVG_ICONS['🛡'] = SAO_GLOBAL_SVG_ICONS['🛡️'];
+SAO_GLOBAL_SVG_ICONS['♦'] = SAO_GLOBAL_SVG_ICONS['♦️'];
+
+const _SAO_ICON_REGEX = new RegExp(
+  Object.keys(SAO_GLOBAL_SVG_ICONS)
+    .sort((a, b) => b.length - a.length)
+    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|'),
+  'g'
+);
+
+function upgradeSaoIconsInRoot(root) {
+  if (!root || root.nodeType !== 1) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const targets = [];
+  let node;
+  while ((node = walker.nextNode())) {
+    const val = node.nodeValue;
+    if (!val || !_SAO_ICON_REGEX.test(val)) {
+      _SAO_ICON_REGEX.lastIndex = 0;
+      continue;
+    }
+    _SAO_ICON_REGEX.lastIndex = 0;
+    const p = node.parentElement;
+    if (!p) continue;
+    const tag = p.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'OPTION' || tag === 'INPUT' || tag === 'TEXTAREA') continue;
+    if (p.closest('.sao-ico, .sao-qd-svg, svg')) continue;
+    targets.push(node);
+  }
+  targets.forEach((txtNode) => {
+    const parent = txtNode.parentElement;
+    if (!parent) return;
+    const raw = txtNode.nodeValue || '';
+    const trimmed = raw.trim();
+    const isStandaloneEmoji = Boolean(SAO_GLOBAL_SVG_ICONS[trimmed]) && parent.childNodes.length === 1;
+    const frag = document.createDocumentFragment();
+    let lastIdx = 0;
+    _SAO_ICON_REGEX.lastIndex = 0;
+    let m;
+    while ((m = _SAO_ICON_REGEX.exec(raw)) !== null) {
+      if (m.index > lastIdx) {
+        frag.appendChild(document.createTextNode(raw.slice(lastIdx, m.index)));
+      }
+      const key = m[0];
+      const spec = SAO_GLOBAL_SVG_ICONS[key];
+      if (spec) {
+        const span = document.createElement('span');
+        span.className = isStandaloneEmoji
+          ? `sao-ico sao-ico-solo sao-ico-${spec.id}`
+          : `sao-ico sao-ico-${spec.id}`;
+        span.setAttribute('aria-hidden', 'true');
+        span.innerHTML = spec.svg;
+        frag.appendChild(span);
+      } else {
+        frag.appendChild(document.createTextNode(key));
+      }
+      lastIdx = m.index + key.length;
+    }
+    if (lastIdx < raw.length) {
+      frag.appendChild(document.createTextNode(raw.slice(lastIdx)));
+    }
+    parent.replaceChild(frag, txtNode);
+  });
+}
+
 if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
   let _sanitizingPureBladeUi = false;
   const sanitizePureBladeUiRoot = (root) => {
@@ -102,13 +292,10 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           b.remove();
         }
       });
-      // Expand Q1 potion quickslot card container to 1 column so full potion name (HP중급 등) never truncates to "H..."!
       const qcard0 = root.querySelector('[data-qcard="0"]');
       if (qcard0) {
         const parentGrid = qcard0.parentElement;
-        if (parentGrid) {
-          parentGrid.style.gridTemplateColumns = '1fr';
-        }
+        if (parentGrid) parentGrid.style.gridTemplateColumns = '1fr';
         qcard0.style.width = '100%';
         qcard0.style.maxWidth = 'none';
       }
@@ -129,6 +316,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         .replace(/물공\s+(?=\d)/g, '공격력 ');
       if (next !== orig) node.nodeValue = next;
     }
+    // v21.49: Upgrade all raw emojis in this modal/HUD into crisp SAO vector SVG icons!
+    upgradeSaoIconsInRoot(root);
   };
   const _pureBladeObserver = new MutationObserver((mutations) => {
     if (_sanitizingPureBladeUi) return;
@@ -137,8 +326,14 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       const touched = new Set();
       for (const m of mutations) {
         const el = m.target?.nodeType === 1 ? m.target : m.target?.parentElement;
-        const modal = el?.closest?.('.modal');
-        if (modal) touched.add(modal);
+        if (!el) continue;
+        const modal = el.closest?.('.modal');
+        if (modal) {
+          touched.add(modal);
+        } else {
+          const hudRoot = el.closest?.('#top-bar, .top-bar, #quest-hud-widget, #town-dock, #active-buffs-row');
+          if (hudRoot) touched.add(hudRoot);
+        }
       }
       touched.forEach(sanitizePureBladeUiRoot);
     } finally {
@@ -147,6 +342,13 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   });
   const _attachPureBladeObserver = () => {
     if (document.body) {
+      document.body.classList.add('sao-theme-v2149');
+      _sanitizingPureBladeUi = true;
+      try {
+        document.querySelectorAll('#top-bar, .top-bar, #quest-hud-widget, #town-dock, .modal').forEach(sanitizePureBladeUiRoot);
+      } finally {
+        _sanitizingPureBladeUi = false;
+      }
       _pureBladeObserver.observe(document.body, { childList: true, subtree: true });
     }
   };
@@ -9119,8 +9321,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_49Note = {
+    version: 'v2.1.49 (현재 버전)',
+    date: '2026-12-06',
+    items: [
+      '[전 화면 SAO 아인크라드 홀로그램 UI 전면 리뉴얼] 리즈벳의 대장간(장비 제작·강화)을 비롯해 인벤토리·상점·길드·퀘스트·층 공략·파티·결투장·패치노트·결과창·상단 재화 HUD·하단 퀘스트 바까지 옛날 단색 보라/사각 UI를 프로스트 홀로그램 글라스 + 실버 메탈 헤어라인 프레임 + SAO 앰버 골드·시안 포인트 테마로 전면 통일',
+      '[28종 전용 SAO 벡터 아이콘 엔진 탑재] 대장간 1F~5F 전용 제작 재료 5종(코볼트 정수·고블린 톱니·맹독 바이알·화염 결정·빙결 빙정)과 제작/강화/랜덤 큐브/무기/방패/콜 코인/강화석/루비/스크롤/보상 상자 등 게임 전체의 투박한 기본 이모지를 고화질 SAO 벡터 SVG 아이콘으로 자동 업그레이드'
+    ]
+  };
   const v2_1_48Note = {
-    version: 'v2.1.48 (현재 버전)',
+    version: 'v2.1.48',
     date: '2026-12-06',
     items: [
       '[SAO 아인크라드 스타일 빠른 메뉴 UI & 9종 전용 메달리온 아이콘 전면 리뉴얼] 기존 이모지 기반 4+4+1 빠른 메뉴를 SAO 특유의 프로스트 홀로그램 패널(AINCRAD SYSTEM MENU 헤더·실버 메탈 더블 프레임·우측 연결 포인터)과 균형 잡힌 3×3 그리드로 전면 개편',
@@ -9952,7 +10162,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
