@@ -82,6 +82,10 @@ const SAO_GLOBAL_SVG_ICONS = {
     id: 'mat_f3',
     svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M13 5H19V9.5L25 22.2C25.8 24 24.5 26 22.5 26H9.5C7.5 26 6.2 24 7 22.2L13 9.5V5Z" fill="rgba(16,185,129,0.22)" stroke="#a7f3d0" stroke-width="1.5" stroke-linejoin="round"/><path d="M9.6 18.5H22.4L24 22.3C24.5 23.4 23.7 24.6 22.4 24.6H9.6C8.3 24.6 7.5 23.4 8 22.3L9.6 18.5Z" fill="#10b981"/><path d="M11.5 5H20.5" stroke="#fde047" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="21.5" r="1.4" fill="#ecfdf5"/><circle cx="18.5" cy="15.5" r="1.2" fill="#6ee7b7"/></svg>`
   },
+  '❤️‍🔥': {
+    id: 'hp_elixir',
+    svg: `<svg viewBox="0 0 36 36" fill="none"><defs><linearGradient id="sao_elx_b" x1="18" y1="10" x2="18" y2="33" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fda4af"/><stop offset="45%" stop-color="#e11d48"/><stop offset="100%" stop-color="#881337"/></linearGradient><linearGradient id="sao_elx_g" x1="18" y1="3" x2="18" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fef9c3"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs><path d="M14.5 4H21.5L20.5 7.5H15.5L14.5 4Z" fill="url(#sao_elx_g)" stroke="#fef08a" stroke-width="0.9"/><rect x="13.5" y="7.5" width="9" height="3.2" rx="1.4" fill="#fbbf24" stroke="#fef9c3" stroke-width="0.9"/><path d="M15 10.7H21L23 14.5L27.5 18.8C29 20.3 29 22.8 27.5 24.4L21.5 31C19.6 33 16.4 33 14.5 31L8.5 24.4C7 22.8 7 20.3 8.5 18.8L13 14.5L15 10.7Z" fill="url(#sao_elx_b)" stroke="#fecdd3" stroke-width="1.35" stroke-linejoin="round"/><path d="M11 21.5L18 15L25 21.5L18 29.2L11 21.5Z" fill="#fb7185" opacity="0.58"/><path d="M13 18.5L15.8 15.8M11.8 21.5L14 19.3" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.9"/><path d="M18 16.5L19.5 20.2L23 21.5L19.5 22.8L18 26.5L16.5 22.8L13 21.5L16.5 20.2Z" fill="#fef08a"/><path d="M10.5 15.5C9 14 7 14.2 6.5 16M25.5 15.5C27 14 29 14.2 29.5 16" stroke="#fde047" stroke-width="1.4" stroke-linecap="round"/></svg>`
+  },
   '🔥': {
     id: 'mat_f4',
     svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16.5 4C18.5 9 23.5 11.5 23.5 18.2C23.5 23 20.2 27.2 16 27.2C11.8 27.2 8.5 23.4 8.5 18.5C8.5 15 10.3 12.2 12.2 10.6C12.1 12.8 13.1 14 14.2 14.3C13.6 10.5 14.8 6.8 16.5 4Z" fill="#f97316" stroke="#fed7aa" stroke-width="1.3" stroke-linejoin="round"/><path d="M16.2 13.5C18 16 19.6 18 19.6 20.8C19.6 23.3 18 25.2 16 25.2C14 25.2 12.4 23.3 12.4 20.8C12.4 18.6 14 16.4 16.2 13.5Z" fill="#fef08a"/><path d="M16 18.8L17.4 21.8L16 23.8L14.6 21.8Z" fill="#ffffff"/></svg>`
@@ -193,6 +197,7 @@ SAO_GLOBAL_SVG_ICONS['⚒'] = SAO_GLOBAL_SVG_ICONS['⚒️'];
 SAO_GLOBAL_SVG_ICONS['⚔'] = SAO_GLOBAL_SVG_ICONS['⚔️'];
 SAO_GLOBAL_SVG_ICONS['🛡'] = SAO_GLOBAL_SVG_ICONS['🛡️'];
 SAO_GLOBAL_SVG_ICONS['♦'] = SAO_GLOBAL_SVG_ICONS['♦️'];
+SAO_GLOBAL_SVG_ICONS['❤‍🔥'] = SAO_GLOBAL_SVG_ICONS['❤️‍🔥'];
 
 const _SAO_ICON_REGEX = new RegExp(
   Object.keys(SAO_GLOBAL_SVG_ICONS)
@@ -204,6 +209,8 @@ const _SAO_ICON_REGEX = new RegExp(
 
 function upgradeSaoIconsInRoot(root) {
   if (!root || root.nodeType !== 1) return;
+  const rootModalId = root.id || root.closest?.('.modal')?.id || '';
+  const allowFlaskMatIcon = rootModalId === 'modal-forge' || rootModalId === 'modal-tower' || rootModalId === 'modal-result' || rootModalId === 'modal-quest';
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const targets = [];
   let node;
@@ -219,6 +226,9 @@ function upgradeSaoIconsInRoot(root) {
     const tag = p.tagName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'OPTION' || tag === 'INPUT' || tag === 'TEXTAREA') continue;
     if (p.closest('.sao-ico, .sao-qd-svg, svg')) continue;
+    // Never touch elements that already render custom PNG/WebP icon images or weapon/skill/gear icon containers!
+    if (p.querySelector?.('img, canvas')) continue;
+    if (p.closest('.wsk-sk-ico, .wsk-wep-ico, .qslot-icon, .act-btn, .inv-slot-ico, .inv-eq-ico')) continue;
     targets.push(node);
   }
   targets.forEach((txtNode) => {
@@ -226,30 +236,38 @@ function upgradeSaoIconsInRoot(root) {
     if (!parent) return;
     const raw = txtNode.nodeValue || '';
     const trimmed = raw.trim();
+    const inPotionSlot = Boolean(parent.closest('#modal-inventory, #modal-shop, #quickslot-bar, [data-qcard], [data-cid], [data-cons-id]'));
     const isStandaloneEmoji = Boolean(SAO_GLOBAL_SVG_ICONS[trimmed]) && parent.childNodes.length === 1;
     const frag = document.createDocumentFragment();
     let lastIdx = 0;
+    let replacedAny = false;
     _SAO_ICON_REGEX.lastIndex = 0;
     let m;
     while ((m = _SAO_ICON_REGEX.exec(raw)) !== null) {
+      const key = m[0];
+      // 1) Never split ZWJ compound emojis (prevents ❤️‍🔥 from splitting into ❤️ + 🔥)
+      const prevCh = m.index > 0 ? raw[m.index - 1] : '';
+      const nextCh = m.index + key.length < raw.length ? raw[m.index + key.length] : '';
+      if (prevCh === '\u200D' || nextCh === '\u200D') continue;
+      // 2) Preserve PNG potion placeholders ('🧪') inside Inventory / Shop / Quickslots!
+      if (key === '🧪' && (!allowFlaskMatIcon || inPotionSlot)) continue;
+
+      const spec = SAO_GLOBAL_SVG_ICONS[key];
+      if (!spec) continue;
       if (m.index > lastIdx) {
         frag.appendChild(document.createTextNode(raw.slice(lastIdx, m.index)));
       }
-      const key = m[0];
-      const spec = SAO_GLOBAL_SVG_ICONS[key];
-      if (spec) {
-        const span = document.createElement('span');
-        span.className = isStandaloneEmoji
-          ? `sao-ico sao-ico-solo sao-ico-${spec.id}`
-          : `sao-ico sao-ico-${spec.id}`;
-        span.setAttribute('aria-hidden', 'true');
-        span.innerHTML = spec.svg;
-        frag.appendChild(span);
-      } else {
-        frag.appendChild(document.createTextNode(key));
-      }
+      const span = document.createElement('span');
+      span.className = isStandaloneEmoji
+        ? `sao-ico sao-ico-solo sao-ico-${spec.id}`
+        : `sao-ico sao-ico-${spec.id}`;
+      span.setAttribute('aria-hidden', 'true');
+      span.innerHTML = spec.svg;
+      frag.appendChild(span);
       lastIdx = m.index + key.length;
+      replacedAny = true;
     }
+    if (!replacedAny) return;
     if (lastIdx < raw.length) {
       frag.appendChild(document.createTextNode(raw.slice(lastIdx)));
     }
@@ -9180,24 +9198,34 @@ function upgradeQuickDrawerToSao() {
 
   const btns = Array.from(quickDrawerEl.querySelectorAll('[data-qaction]'));
   if (btns.length > 0) {
-    const gridEl = btns[0].parentElement;
-    if (gridEl && gridEl !== quickDrawerEl) {
-      gridEl.classList.add('sao-qd-grid');
-      // Find direct child panel wrapper of #quick-drawer
-      let panelRoot = gridEl;
-      while (panelRoot.parentElement && panelRoot.parentElement !== quickDrawerEl) {
-        panelRoot = panelRoot.parentElement;
-      }
-      panelRoot.classList.add('sao-qd-panel');
-      if (!panelRoot.querySelector('.sao-qd-header')) {
-        const hdr = document.createElement('div');
-        hdr.className = 'sao-qd-header';
-        hdr.innerHTML = `<span class="sao-qd-diamond" aria-hidden="true"></span><span class="sao-qd-brand">AINCRAD</span><span class="sao-qd-sub">SYSTEM MENU</span><span class="sao-qd-hline" aria-hidden="true"></span>`;
-        panelRoot.insertBefore(hdr, panelRoot.firstChild);
-      }
+    // Find direct child panel container inside #quick-drawer
+    let panelRoot = btns[0].parentElement;
+    while (panelRoot && panelRoot.parentElement && panelRoot.parentElement !== quickDrawerEl) {
+      panelRoot = panelRoot.parentElement;
+    }
+    if (!panelRoot || panelRoot === quickDrawerEl) {
+      panelRoot = document.createElement('div');
+      quickDrawerEl.insertBefore(panelRoot, quickDrawerEl.firstChild);
+    }
+    panelRoot.classList.remove('sao-qd-grid');
+    panelRoot.classList.add('sao-qd-panel');
+
+    // Create dedicated Header + dedicated 3x3 Grid child INSIDE panelRoot so header NEVER steals a grid cell!
+    let hdr = panelRoot.querySelector(':scope > .sao-qd-header');
+    if (!hdr) {
+      hdr = document.createElement('div');
+      hdr.className = 'sao-qd-header';
+      hdr.innerHTML = `<span class="sao-qd-diamond" aria-hidden="true"></span><span class="sao-qd-brand">AINCRAD</span><span class="sao-qd-sub">MENU</span><span class="sao-qd-hline" aria-hidden="true"></span>`;
+      panelRoot.insertBefore(hdr, panelRoot.firstChild);
+    }
+    let gridEl = panelRoot.querySelector(':scope > .sao-qd-grid');
+    if (!gridEl) {
+      gridEl = document.createElement('div');
+      gridEl.className = 'sao-qd-grid';
+      panelRoot.appendChild(gridEl);
     }
 
-    // Desired balanced 3x3 tactical order
+    // Desired balanced 3x3 tactical order (exactly 3 rows × 3 columns!)
     const order = ['tower', 'partyboard', 'arena', 'inventory', 'skills', 'forge', 'shop', 'guild', 'quest'];
     const orderedBtns = [...btns].sort((a, b) => {
       const ia = order.indexOf(a.dataset.qaction);
@@ -9209,9 +9237,8 @@ function upgradeQuickDrawerToSao() {
       const act = btn.dataset.qaction;
       const spec = SAO_QUICK_MENU_SPEC[act];
       if (!spec) return;
-      // Preserve any live alert badge node (#qd-badge-*) so updateHud keeps toggling it cleanly!
       const badgeEl = btn.querySelector('[id^="qd-badge-"]');
-      if (gridEl && gridEl !== quickDrawerEl) gridEl.appendChild(btn);
+      gridEl.appendChild(btn);
       btn.classList.add('sao-qd-tile', `sao-theme-${spec.theme}`);
       btn.style.setProperty('--qd-i', String(idx));
       btn.innerHTML = `
@@ -9220,7 +9247,6 @@ function upgradeQuickDrawerToSao() {
           <span class="sao-qd-svg">${spec.svg}</span>
         </span>
         <span class="sao-qd-label">${spec.label}</span>
-        <span class="sao-qd-eng">${spec.eng}</span>
       `;
       if (badgeEl) {
         badgeEl.classList.add('sao-qd-badge');
@@ -9321,8 +9347,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_49_1Note = {
+    version: 'v2.1.49.1 (현재 버전)',
+    date: '2026-12-06',
+    items: [
+      '[핫픽스 1 — SAO 퀵메뉴 3×3 비율·배경 프레임 수정] 헤더가 첫 번째 칸을 밀어 4줄로 늘어지고 배경 패널이 투명해지던 DOM 중첩 오류를 수정해, 컴팩트한 3×3 정사각 비율(폭 208px)의 반투명 프로스트 글라스 패널 안에 헤더와 9개 메달리온 아이콘이 깔끔하게 정렬되도록 개선',
+      '[핫픽스 2 — 기존 포션 PNG 아이콘 원복 & 최상급 포션 깨짐 수정] 인벤토리·상점·퀵슬롯의 기존 HP 포션 PNG(하급·중급·상급)가 초록 플라스크로 바뀌지 않도록 보호하고, 복합 이모지(❤️‍🔥)가 쪼개져 하트+불꽃 2개로 나오던 HP최상급 포션에 전용 루비-골드 크리스탈 엘릭서 병 아이콘을 적용'
+    ]
+  };
   const v2_1_49Note = {
-    version: 'v2.1.49 (현재 버전)',
+    version: 'v2.1.49',
     date: '2026-12-06',
     items: [
       '[전 화면 SAO 아인크라드 홀로그램 UI 전면 리뉴얼] 리즈벳의 대장간(장비 제작·강화)을 비롯해 인벤토리·상점·길드·퀘스트·층 공략·파티·결투장·패치노트·결과창·상단 재화 HUD·하단 퀘스트 바까지 옛날 단색 보라/사각 UI를 프로스트 홀로그램 글라스 + 실버 메탈 헤어라인 프레임 + SAO 앰버 골드·시안 포인트 테마로 전면 통일',
@@ -10162,7 +10196,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
