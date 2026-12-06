@@ -6036,3 +6036,40 @@ body.sao-theme-v2149 .inv-confirm-card {
   overflow-y: auto !important;
   overflow-x: hidden !important;
 }
+
+
+/* =========================================================================
+ * V21.52 UNIFIED FIXED-SIZE SAO SYSTEM MENU (#modal-party — ALL 4 TABS!)
+ * ========================================================================= */
+#modal-party .sao-menu-shell {
+  width: min(95vw, 470px) !important;
+  max-width: min(95vw, 470px) !important;
+  height: min(76vh, 580px) !important;
+  height: min(76dvh, 580px) !important;
+  min-height: min(76dvh, 580px) !important;
+  max-height: min(76dvh, 580px) !important;
+  align-items: stretch !important;
+  box-sizing: border-box !important;
+}
+
+#modal-party .sao-menu-card {
+  height: 100% !important;
+  min-height: 100% !important;
+  max-height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+#modal-party .sao-menu-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+#modal-party .sao-logout-ring {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
