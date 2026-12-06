@@ -88,16 +88,35 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         opt.remove();
       }
     });
-    // v21.47: Remove temporary stat buff filter tabs & 2nd/3rd quickslot cards in Inventory & Shop
-    root.querySelectorAll('[data-cf="buff"], [data-cfilter="buff"], [data-cons-filter="buff"], [data-qcard="1"], [data-qcard="2"], [data-qassign="1"], [data-qassign="2"]').forEach((el) => {
-      el.remove();
-    });
-    root.querySelectorAll('button').forEach((b) => {
-      const txt = (b.textContent || '').trim();
-      if (/^(✨\s*)?버프(\s*포션)?$/.test(txt) || /2번\s*슬롯|3번\s*슬롯|Q2|Q3/.test(txt)) {
-        b.remove();
+    // v21.47.1: Remove temporary stat buff filter tabs & 2nd/3rd potion quickslot cards ONLY inside Inventory/Shop (NEVER touch #modal-skills!)
+    const modalId = root.id || root.closest?.('.modal')?.id || '';
+    const isSkillsModal = modalId === 'modal-skills' || Boolean(root.querySelector?.('.wsk-wep-bar, .wsk-skill-card'));
+    if (!isSkillsModal) {
+      root.querySelectorAll('[data-cf="buff"], [data-cfilter="buff"], [data-cons-filter="buff"], [data-qcard="1"], [data-qcard="2"], [data-qassign="1"], [data-qassign="2"]').forEach((el) => {
+        el.remove();
+      });
+      root.querySelectorAll('button').forEach((b) => {
+        if (b.classList.contains('wsk-btn') || b.hasAttribute('data-wsk-equip')) return;
+        const txt = (b.textContent || '').trim();
+        if (/^(✨\s*)?버프(\s*포션)?$/.test(txt) || /^Q[23]\b/.test(txt)) {
+          b.remove();
+        }
+      });
+      // Expand Q1 potion quickslot card container to 1 column so full potion name (HP중급 등) never truncates to "H..."!
+      const qcard0 = root.querySelector('[data-qcard="0"]');
+      if (qcard0) {
+        const parentGrid = qcard0.parentElement;
+        if (parentGrid) {
+          parentGrid.style.gridTemplateColumns = '1fr';
+        }
+        qcard0.style.width = '100%';
+        qcard0.style.maxWidth = 'none';
       }
-    });
+      const qassign0 = root.querySelector('[data-qassign="0"]');
+      if (qassign0 && qassign0.parentElement) {
+        qassign0.parentElement.style.gridTemplateColumns = '1fr';
+      }
+    }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {
@@ -1301,6 +1320,12 @@ function setTownEnvironment(isTown) {
       combatCtrl.classList.remove('hidden');
       combatCtrl.classList.add('town-move-only');
     }
+    cancelPlayerGuard(0);
+    const guardBtnTown = document.getElementById('btn-guard');
+    if (guardBtnTown) {
+      guardBtnTown.classList.add('hidden');
+      guardBtnTown.style.display = 'none';
+    }
     if (qDrawer) qDrawer.classList.remove('hidden');
     if (labelsLayer) labelsLayer.style.display = 'block';
   } else {
@@ -1314,6 +1339,11 @@ function setTownEnvironment(isTown) {
     activeTownStation = null;
     if (uiLayer) uiLayer.classList.remove('town-3d-active');
     if (combatCtrl) combatCtrl.classList.remove('town-move-only');
+    const guardBtnCombat = document.getElementById('btn-guard');
+    if (guardBtnCombat) {
+      guardBtnCombat.classList.remove('hidden');
+      guardBtnCombat.style.display = '';
+    }
     if (qDrawer) {
       qDrawer.classList.add('hidden');
       qDrawer.classList.remove('open');
@@ -8702,8 +8732,14 @@ function updateHud() {
   const isSkLocked = (state.player.skillLockTimer || 0) > 0.02;
   document.getElementById('btn-skill1')?.classList.toggle('skill-locked', isSkLocked);
   document.getElementById('btn-skill2')?.classList.toggle('skill-locked', isSkLocked);
-  document.getElementById('btn-guard')?.classList.toggle('guarding', (state.player.guardTimer || 0) > 0);
-  document.getElementById('btn-guard')?.classList.toggle('skill-locked', isSkLocked);
+  const guardBtnHud = document.getElementById('btn-guard');
+  if (guardBtnHud) {
+    const showGuard = state.mode === 'combat';
+    guardBtnHud.classList.toggle('hidden', !showGuard);
+    guardBtnHud.style.display = showGuard ? '' : 'none';
+    guardBtnHud.classList.toggle('guarding', showGuard && (state.player.guardTimer || 0) > 0);
+    guardBtnHud.classList.toggle('skill-locked', isSkLocked);
+  }
 }
 
 function updateCdOverlay(id, val) {
@@ -8835,8 +8871,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_47_1Note = {
+    version: 'v2.1.47.1 (현재 버전)',
+    date: '2026-12-06',
+    items: [
+      '[핫픽스 1 — 마을 복귀 시 가드 버튼 잔존 & 글자 치우침 수정] 던전·보스전 종료 후 마을(town-move-only)로 복귀할 때 가드 버튼(#btn-guard)이 화면에 남던 문제와 "가드" 라벨이 좌측으로 밀리던 CSS 충돌을 수정',
+      '[핫픽스 2 — 무기 스킬 2번 슬롯 장착 버튼 복구] 버프/퀵슬롯 정리 필터가 스킬 창(#modal-skills)의 "2번 슬롯 장착" 버튼까지 숨기던 문제를 수정해 모든 무기의 2번 스킬 장착이 정상 작동하도록 복구',
+      '[핫픽스 3 — 인벤토리 Q1 포션 퀵슬롯 이름 잘림 수정] 소모품 탭의 전투 퀵슬롯(Q1) 카드를 1칸 전체 너비로 넓혀 "H..."처럼 잘리던 포션 이름(HP중급 등)이 온전히 표시되도록 개선'
+    ]
+  };
   const v2_1_47Note = {
-    version: 'v2.1.47 (현재 버전)',
+    version: 'v2.1.47',
     date: '2026-12-06',
     items: [
       '[일시적 능력치 버프 포션 삭제 & 포션칸 1칸 통합] 힘·활력·민첩 등 모든 일시적 버프 포션을 상점·드랍·인벤토리·퀵슬롯에서 완전히 제거하고, 전투 포션 퀵슬롯을 HP 회복 포션 전용 1칸으로 정리',
@@ -9651,7 +9696,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
