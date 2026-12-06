@@ -677,9 +677,11 @@ export function installWeaponSystem() {
     SKILLS[sid] = { ...(SKILLS[sid] || {}), ...def };
   });
 
-  // 2) Purge removed weapon types (staff, axe_mace, grimoire, etc.) and merge active 6 blade types
-  ['staff', 'grimoire', 'axe_mace', 'battle_axe', 'two_hand_axe'].forEach((wid) => {
-    delete WEAPON_TYPES[wid];
+  // 2) Purge ALL legacy/removed weapon types so WEAPON_TYPES ONLY contains the 6 active blade weapons!
+  Object.keys(WEAPON_TYPES).forEach((wid) => {
+    if (!ACTIVE_WEAPON_ORDER.includes(wid)) {
+      delete WEAPON_TYPES[wid];
+    }
   });
   Object.entries(NEW_WEAPON_TYPES).forEach(([wid, def]) => {
     WEAPON_TYPES[wid] = { ...(WEAPON_TYPES[wid] || {}), ...def };

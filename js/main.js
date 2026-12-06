@@ -377,6 +377,26 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         .replace(/물공\s+(?=\d)/g, '공격력 ');
       if (next !== orig) node.nodeValue = next;
     }
+    // v21.52: If Duel Lobby AI card rendered legacy deleted weapon as "무기 · 전투력", map it to the exact active blade weapon!
+    if (modalId === 'modal-duel' || Boolean(root.querySelector?.('.duel-panel, .duel-root'))) {
+      const duelWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let dNode;
+      while ((dNode = duelWalker.nextNode())) {
+        const dv = dNode.nodeValue || '';
+        if (!/무기\s*·\s*전투력/.test(dv)) continue;
+        const card = dNode.parentElement?.closest?.('[class*="card"], [class*="fighter"], [class*="slot"], [class*="box"], div')?.parentElement || dNode.parentElement?.parentElement;
+        let oppName = '';
+        if (card) {
+          const titleEl = card.querySelector('strong, h4, h3, [class*="name"]');
+          if (titleEl) {
+            oppName = (titleEl.textContent || '').replace(/Lv\.\s*\d+.*/i, '').trim();
+          }
+        }
+        const mappedWepId = resolveActiveBladeWeaponId(null, oppName);
+        const mappedWepName = WEAPON_TYPES[mappedWepId]?.name || '한손검';
+        dNode.nodeValue = dv.replace(/무기(\s*·\s*전투력)/g, `${mappedWepName}$1`);
+      }
+    }
     // v21.50: Inventory UX polish — Rename "던전 장비" -> "장비" & inject compact "등급정리" / "창고정리" button!
     if (modalId === 'modal-inventory') {
       const invHdr = root.querySelector('.inv-right-header');
@@ -1354,7 +1374,25 @@ const duelArena = createDuelArena(scene);
 const combatVfx = createCombatVfxManager(scene);
 
 // Smart Hero Builder: Uses Kirito (male) / Yuuki (female) GLB for all weapon types
+function resolveActiveBladeWeaponId(rawId, seedName = '') {
+  if (rawId && ACTIVE_WEAPON_ORDER.includes(rawId) && WEAPON_TYPES[rawId]) {
+    return rawId;
+  }
+  const s = String(seedName || '').trim();
+  if (s) {
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return ACTIVE_WEAPON_ORDER[h % ACTIVE_WEAPON_ORDER.length];
+  }
+  if (rawId === 'staff' || rawId === 'grimoire') return 'one_hand_sword';
+  if (rawId === 'axe_mace' || rawId === 'battle_axe' || rawId === 'two_hand_axe') return 'greatsword';
+  if (rawId === 'twin_daggers' || rawId === 'throwing_knife') return 'dagger';
+  if (rawId === 'dual_swords' || rawId === 'dual_wield' || rawId === 'dual_blade') return 'dual_blades';
+  return 'one_hand_sword';
+}
+
 function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gender = 'male') {
+  weaponTypeId = resolveActiveBladeWeaponId(weaponTypeId);
   if (isGlbEnabled()) {
     const isFemale = gender === 'female';
     const heroKey = isFemale ? 'yuuki' : 'kirito';
@@ -3051,7 +3089,7 @@ function spawnAiSquad(stats) {
       hp: Math.round(stats.maxHp * (p.weaponTypeId === 'sword_shield' ? 1.25 : 0.9)),
       maxHp: Math.round(stats.maxHp * (p.weaponTypeId === 'sword_shield' ? 1.25 : 0.9)),
       shield: 0, shieldTimer: 0, atk: Math.round(refAtk * 0.45),
-      downed: false, atkTimer: Math.random(), supportTimer: 4.5, mesh
+      downed: false, atkTimer: Math.random(), skCd: 2.2 + Math.random() * 2.4, lastBotSkillId: null, pendingBotEvents: [], supportTimer: 4.5, mesh
     });
   });
 }
@@ -3209,7 +3247,7 @@ function startDuelCombat(cfg) {
   rebuildPlayerMesh();
 
   const oppInfo = cfg.opponent || {};
-  const oppWepId = oppInfo.weaponTypeId || 'sword_shield';
+  const oppWepId = resolveActiveBladeWeaponId(oppInfo.weaponTypeId, oppInfo.name);
   const oppGender = oppInfo.gender === 'female' ? 'female' : 'male';
   const oppMesh = buildHeroMesh(oppWepId, 0xf43f5e, true, oppGender);
   oppMesh.position.set(oppStartX, 0, 0);
@@ -3252,7 +3290,9 @@ function startDuelCombat(cfg) {
       invulnTimer: 0,
       lastActSeq: 0,
       atkCd: 0.85,
-      skCd: 3.2,
+      skCd: 2.4,
+      lastBotSkillId: null,
+      pendingBotEvents: [],
       swingTimer: 0,
       dashCd: 3.5,
       dashTimer: 0,
@@ -3457,6 +3497,208 @@ function performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow, aimX,
   }
 }
 
+// === v21.52 AI BOT & AI ALLY REAL SAO WEAPON SKILL ENGINE ===
+function tickBotSkillEvents(actor, dt) {
+  if (!actor || !Array.isArray(actor.pendingBotEvents) || actor.pendingBotEvents.length === 0) return;
+  for (let i = actor.pendingBotEvents.length - 1; i >= 0; i--) {
+    const ev = actor.pendingBotEvents[i];
+    ev.delay -= dt;
+    if (ev.delay <= 0) {
+      actor.pendingBotEvents.splice(i, 1);
+      try { if (ev.fn) ev.fn(); } catch (err) { console.error('[BotSkillErr]', err); }
+    }
+  }
+}
+
+function castBotWeaponSkill(actor, targetX, targetZ, { isDuelOpp = false, onHit = null } = {}) {
+  if (!actor || !actor.wep) return false;
+  const pool = (actor.wep.skillPool || []).filter((sid) => {
+    if (!SKILLS[sid]) return false;
+    if (isDuelOpp && (sid === 'howl' || sid === 'guardian_sanctuary')) return false;
+    return true;
+  });
+  if (pool.length === 0) return false;
+
+  const choices = pool.length > 1 ? pool.filter((sid) => sid !== actor.lastBotSkillId) : pool;
+  const sid = choices[Math.floor(Math.random() * choices.length)];
+  const skillObj = SKILLS[sid];
+  if (!skillObj) return false;
+  actor.lastBotSkillId = sid;
+
+  const dx = targetX - actor.x;
+  const dz = targetZ - actor.z;
+  const rotY = Math.atan2(dx, dz);
+  const aimX = Math.sin(rotY);
+  const aimZ = Math.cos(rotY);
+  const rightX = Math.cos(rotY);
+  const rightZ = -Math.sin(rotY);
+  actor.rotY = rotY;
+  if (actor.mesh) actor.mesh.rotation.y = rotY;
+
+  const ctrl = actor.mesh?.userData?.animCtrl;
+  const slotIdx = pool.indexOf(sid) % 2 === 0 ? 1 : 2;
+  if (ctrl) {
+    ctrl.setLocomotion('idle', 1.0);
+    ctrl.triggerSkill(slotIdx, sid);
+  }
+  const animDur = Math.max(0.55, Math.min(1.65, ctrl?.actionDuration || 0.72));
+  actor.swingTimer = animDur;
+  if (!Array.isArray(actor.pendingBotEvents)) actor.pendingBotEvents = [];
+  actor.pendingBotEvents.length = 0;
+
+  // Color palette: Duel AI uses vivid crimson/amber accents so player reads hostile skills instantly; Allies use hero signature colors
+  const wepId = actor.weaponTypeId || actor.wep.id;
+  const priCol = isDuelOpp
+    ? (wepId === 'rapier' ? 0xf472b6 : (wepId === 'dagger' ? 0xe11d48 : (wepId === 'greatsword' ? 0xf97316 : (wepId === 'dual_blades' ? 0xa855f7 : 0xf43f5e))))
+    : (wepId === 'sword_shield' ? 0xfbbf24 : (wepId === 'rapier' ? 0xf472b6 : (wepId === 'dagger' ? 0x22c55e : 0x38bdf8)));
+  const secCol = isDuelOpp ? 0xfbbf24 : 0x67e8f9;
+
+  spawnFloatingText(`⚡ ${skillObj.name}!`, actor.x, actor.z, isDuelOpp ? '#fb7185' : '#fde047');
+
+  const bx0 = actor.x;
+  const bz0 = actor.z;
+  const hitCb = (ratio, critFlag = false, extraRange = 0.8) => {
+    if (onHit) onHit(ratio, critFlag, extraRange);
+  };
+
+  // Categorized SAO Skill VFX + Motion-Synced Multi-Hit Timing
+  if (sid === 'shield_bash' || sid === 'aegis_counter' || sid === 'guardian_sanctuary' || sid === 'howl') {
+    const isBig = sid === 'aegis_counter' || sid === 'guardian_sanctuary';
+    actor.pendingBotEvents.push(
+      {
+        delay: 0.16,
+        fn: () => {
+          combatVfx.spawnShieldBurst({ x: actor.x, z: actor.z, rotY, color: priCol, coreColor: 0xffffff, radius: isBig ? 2.2 : 1.8, travelDist: 2.2, duration: 0.40 });
+          if (sid === 'guardian_sanctuary') {
+            combatVfx.spawnSacredDome({ x: actor.x, z: actor.z, radius: 3.4, color: 0xfbbf24, ringColor: 0x38bdf8, opacity: 0.40, duration: 0.85 });
+          }
+          hitCb(isBig ? 0.45 : 1.0, false, 1.1);
+        }
+      }
+    );
+    if (sid === 'aegis_counter') {
+      actor.pendingBotEvents.push({
+        delay: 0.46,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: bx0 + aimX * 0.4, startZ: bz0 + aimZ * 0.4, y: 1.12,
+            endX: bx0 + aimX * 4.6, endZ: bz0 + aimZ * 4.6,
+            glowColor: 0xfde047, coreColor: 0xffffff, width: 0.82, ringCount: 6, ringRadius: 0.96, duration: 0.72, drawDuration: 0.12, flashScale: 2.8
+          });
+          combatVfx.spawnSkillWave({ x: bx0 + aimX * 2.1, z: bz0 + aimZ * 2.1, color: priCol, maxRadius: 3.4, duration: 0.36 });
+          hitCb(0.55, true, 1.3);
+        }
+      });
+    }
+  } else if (sid === 'quadruple_pain' || sid === 'luminous_sting' || sid === 'rapid_bite' || sid === 'star_splash') {
+    const hits = sid === 'luminous_sting' ? 5 : (sid === 'star_splash' ? 5 : 4);
+    const startOff = sid === 'luminous_sting' ? 0.28 : 0.12;
+    const stepT = 0.13;
+    for (let k = 0; k < hits; k++) {
+      const isLast = k === hits - 1;
+      const side = (k % 2 === 0 ? -0.32 : 0.32) * (isLast ? 0 : 1);
+      actor.pendingBotEvents.push({
+        delay: startOff + k * stepT,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: bx0 + aimX * 0.3 + rightX * (side * 0.5), startZ: bz0 + aimZ * 0.3 + rightZ * (side * 0.5), startY: 1.05 + (k % 2) * 0.22,
+            endX: bx0 + aimX * (isLast ? 4.6 : 3.6) + rightX * side, endZ: bz0 + aimZ * (isLast ? 4.6 : 3.6) + rightZ * side, endY: 1.12,
+            glowColor: k % 2 === 0 ? priCol : secCol, coreColor: 0xffffff,
+            width: isLast ? 0.68 : 0.38, ringCount: isLast ? 5 : 3, ringRadius: isLast ? 0.85 : 0.56,
+            duration: isLast ? 0.62 : 0.38, drawDuration: 0.08, flashScale: isLast ? 2.6 : 1.7
+          });
+          if (isLast && sid === 'star_splash') {
+            combatVfx.spawnSkillWave({ x: bx0 + aimX * 2.2, z: bz0 + aimZ * 2.2, color: priCol, maxRadius: 3.8, duration: 0.42 });
+          }
+          hitCb(isLast ? 0.36 : (0.64 / Math.max(1, hits - 1)), isLast, 1.3);
+        }
+      });
+    }
+  } else if (sid === 'cyclone_blade' || sid === 'crimson_dance' || sid === 'double_circular') {
+    const spins = sid === 'double_circular' ? 2 : 3;
+    for (let k = 0; k < spins; k++) {
+      const isLast = k === spins - 1;
+      actor.pendingBotEvents.push({
+        delay: 0.16 + k * 0.24,
+        fn: () => {
+          combatVfx.spawnSlashArc({
+            x: actor.x + aimX * 0.65, z: actor.z + aimZ * 0.65, y: 1.02 + (k % 2) * 0.18,
+            rotY: rotY + k * 1.8, color: k % 2 === 0 ? priCol : secCol, secondaryColor: k % 2 === 0 ? secCol : priCol,
+            radius: sid === 'double_circular' ? 2.4 : (isLast ? 3.5 : 3.0),
+            tilt: k % 2 === 0 ? 0.24 : -0.24, spinArc: 4.0, duration: 0.36, doubleCross: true
+          });
+          combatVfx.spawnSkillWave({ x: actor.x + aimX * 0.65, z: actor.z + aimZ * 0.65, color: priCol, maxRadius: isLast ? 3.6 : 2.9, duration: 0.34 });
+          hitCb(1.0 / spins, isLast, 1.4);
+        }
+      });
+    }
+  } else if (sid === 'starburst_stream' || sid === 'the_eclipse' || sid === 'nova_ascension' || sid === 'horizontal_square' || sid === 'phantom_rush' || sid === 'phantom_assassinate') {
+    const strokes = (sid === 'starburst_stream' || sid === 'the_eclipse' || sid === 'nova_ascension') ? 5 : 3;
+    const cx = bx0 + aimX * 2.1, cz = bz0 + aimZ * 2.1;
+    for (let k = 0; k < strokes; k++) {
+      const isLast = k === strokes - 1;
+      actor.pendingBotEvents.push({
+        delay: 0.16 + k * 0.18,
+        fn: () => {
+          const s = isLast ? 2.4 : 1.85;
+          const flip = k % 2 === 0 ? 1 : -1;
+          combatVfx.spawnSaoSwordTrail({
+            startX: cx - rightX * s * flip, startZ: cz - rightZ * s * flip, startY: isLast ? 2.75 : (k % 2 === 0 ? 0.45 : 2.25),
+            endX: cx + rightX * s * flip, endZ: cz + rightZ * s * flip, endY: isLast ? 0.25 : (k % 2 === 0 ? 2.25 : 0.45),
+            glowColor: k % 2 === 0 ? priCol : secCol, coreColor: 0xffffff,
+            width: isLast ? 0.92 : 0.56, ringCount: isLast ? 5 : 3, ringRadius: isLast ? 1.0 : 0.68,
+            duration: isLast ? 0.85 : 0.48, drawDuration: 0.10, expandFromCenter: isLast, flashScale: isLast ? 3.0 : 2.0
+          });
+          if (isLast) {
+            combatVfx.spawnSlashArc({ x: cx, z: cz, rotY, color: priCol, secondaryColor: secCol, radius: 3.3, tilt: 0.18, duration: 0.38, doubleCross: true });
+            combatVfx.spawnSkillWave({ x: cx, z: cz, color: priCol, maxRadius: 4.1, duration: 0.42 });
+          }
+          hitCb(isLast ? 0.40 : (0.60 / Math.max(1, strokes - 1)), isLast, 1.5);
+        }
+      });
+    }
+  } else {
+    // Heavy / Crisp 1~2 Hit Sword Skills (vertical_arc, vorpal_strike, sunlight_slant, sonic_leap, linear, flashing_penetrator, avalanche_cleave, cascade, earth_shatter, crimson_execution, end_revolver, shadow_stitch, venom_fang)
+    const isTwoHit = ['vertical_arc', 'cascade', 'crimson_execution', 'end_revolver', 'venom_fang', 'vorpal_strike'].includes(sid);
+    const tx = bx0 + aimX * 2.35, tz = bz0 + aimZ * 2.35;
+    actor.pendingBotEvents.push({
+      delay: 0.20,
+      fn: () => {
+        if (sid === 'sonic_leap' || sid === 'linear' || sid === 'flashing_penetrator' || sid === 'shadow_stitch') {
+          combatVfx.spawnSaoSwordTrail({
+            startX: bx0 - aimX * 0.3, startZ: bz0 - aimZ * 0.3, y: 1.08,
+            endX: bx0 + aimX * 4.4, endZ: bz0 + aimZ * 4.4,
+            glowColor: priCol, coreColor: 0xffffff, width: 0.66, ringCount: 6, ringRadius: 0.88, duration: 0.52, drawDuration: 0.11, flashScale: 2.5
+          });
+        } else {
+          combatVfx.spawnSaoSwordTrail({
+            startX: tx - rightX * 1.4, startZ: tz - rightZ * 1.4, startY: 2.95,
+            endX: tx + rightX * 1.4, endZ: tz + rightZ * 1.4, endY: 0.24,
+            glowColor: priCol, coreColor: 0xffffff, width: 0.88, ringCount: 5, ringRadius: 0.98, duration: 0.68, drawDuration: 0.13, flashScale: 2.8
+          });
+        }
+        combatVfx.spawnSkillWave({ x: tx, z: tz, color: priCol, maxRadius: 3.4, duration: 0.38 });
+        hitCb(isTwoHit ? 0.42 : 1.0, !isTwoHit, 1.3);
+      }
+    });
+    if (isTwoHit) {
+      actor.pendingBotEvents.push({
+        delay: 0.50,
+        fn: () => {
+          combatVfx.spawnSaoSwordTrail({
+            startX: tx + rightX * 1.6, startZ: tz + rightZ * 1.6, startY: 3.2,
+            endX: tx - rightX * 1.6, endZ: tz - rightZ * 1.6, endY: 0.22,
+            glowColor: secCol, coreColor: 0xffffff, width: 0.96, ringCount: 6, ringRadius: 1.06, duration: 0.78, drawDuration: 0.13, flashScale: 3.1
+          });
+          combatVfx.spawnSkillWave({ x: tx, z: tz, color: secCol, maxRadius: 4.0, duration: 0.42 });
+          hitCb(0.58, true, 1.4);
+        }
+      });
+    }
+  }
+  return true;
+}
+
 function updateDuelCombatFrame(dt, cvx, cvz) {
   const d = state.duel;
   if (!d || d.settled) return;
@@ -3518,6 +3760,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
       opp.swingTimer = Math.max(0, (opp.swingTimer || 0) - dt);
       if ((opp.parryStunTimer || 0) > 0) {
         opp.parryStunTimer = Math.max(0, opp.parryStunTimer - dt);
+        if (Array.isArray(opp.pendingBotEvents)) opp.pendingBotEvents.length = 0;
         const oCtrlStun = opp.mesh?.userData?.animCtrl;
         if (oCtrlStun) {
           oCtrlStun.setLocomotion('idle', 0.3);
@@ -3526,6 +3769,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
         updateDuelHudDisplay();
         return;
       }
+      tickBotSkillEvents(opp, dt);
       opp.strafeTimer -= dt;
       if (opp.strafeTimer <= 0) {
         opp.strafeDir = -opp.strafeDir;
@@ -3551,36 +3795,37 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
         // Duel AI stops completely in place while swinging or casting a skill
         oMoving = false;
       } else {
-        const reach = (opp.wep?.range || 1.75) + 0.38;
-        if (dist <= reach && opp.atkCd <= 0) {
-          // Stop in place, face target, and swing cleanly
+        const reach = (opp.wep?.range || 1.75) + 0.42;
+        const canCastSkill = opp.skCd <= 0 && dist <= reach + 1.15 && Math.random() < 0.62;
+        if (canCastSkill && opp.atkCd <= 0) {
+          oMoving = false;
+          const wepCd = opp.wep?.atkCd || 0.75;
+          opp.atkCd = Math.max(0.90, wepCd * 1.35);
+          opp.skCd = 3.8 + Math.random() * 1.8;
+          const skillBaseDmg = Math.max(28, Math.round(opp.patk * 1.55 * 0.42));
+          castBotWeaponSkill(opp, state.player.x, state.player.z, {
+            isDuelOpp: true,
+            onHit: (ratio, isCritFlag, extraRange) => {
+              if (!state.duel || state.duel.phase !== 'fight' || state.duel.settled) return;
+              if (Math.hypot(state.player.x - opp.x, state.player.z - opp.z) <= reach + (extraRange || 1.2)) {
+                const hitDmg = Math.max(8, Math.round(skillBaseDmg * ratio));
+                handleDuelIncomingHit({ dmg: hitDmg, crit: Boolean(isCritFlag && Math.random() < 0.35), elem: 'none' });
+              }
+            }
+          });
+        } else if (dist <= reach && opp.atkCd <= 0) {
+          // Stop in place, face target, and perform normal sword swing
           oMoving = false;
           opp.rotY = Math.atan2(dx, dz);
-          const useSk = opp.skCd <= 0 && Math.random() < 0.42;
-          const wepCd = opp.wep?.atkCd || 0.8;
+          const wepCd = opp.wep?.atkCd || 0.75;
           opp.atkCd = Math.max(0.68, wepCd * 1.2);
-          opp.swingTimer = useSk ? 0.56 : Math.max(0.36, Math.min(0.68, wepCd * 0.72));
-          if (useSk) opp.skCd = 4.4 + Math.random() * 1.8;
-
+          opp.swingTimer = Math.max(0.36, Math.min(0.66, wepCd * 0.72));
           if (oCtrl) {
             oCtrl.setLocomotion('idle', 1.0);
-            if (useSk) oCtrl.triggerSkill(Math.random() < 0.5 ? 1 : 2);
-            else oCtrl.triggerAttack(null, wepCd);
+            oCtrl.triggerAttack(null, wepCd);
           }
-          if (useSk) {
-            combatVfx.spawnSlashArc({ x: opp.x + Math.sin(opp.rotY) * 1.1, z: opp.z + Math.cos(opp.rotY) * 1.1, rotY: opp.rotY, color: 0xf43f5e, secondaryColor: 0xfbbf24, radius: 2.2, tilt: 0.24, duration: 0.32, doubleCross: true });
-          }
-
-          const rawAiDmg = Math.max(22, Math.round(opp.patk * (useSk ? 1.48 : 1.0) * 0.42));
-          if (opp.wep?.isRanged) {
-            spawnProjectile(opp.x, opp.z, state.player.x, state.player.z, 0xf43f5e, () => {
-              if (Math.hypot(state.player.x - opp.x, state.player.z - opp.z) <= reach + 3.0) {
-                handleDuelIncomingHit({ dmg: rawAiDmg, crit: useSk && Math.random() < 0.25, elem: 'none' });
-              }
-            });
-          } else {
-            handleDuelIncomingHit({ dmg: rawAiDmg, crit: useSk && Math.random() < 0.25, elem: 'none' });
-          }
+          const rawAiDmg = Math.max(20, Math.round(opp.patk * 0.42));
+          handleDuelIncomingHit({ dmg: rawAiDmg, crit: false, elem: 'none' });
         } else {
           const desiredDist = opp.wep?.isRanged ? 4.3 : Math.max(1.15, (opp.wep?.range || 1.75) * 0.86);
           let mvX = 0, mvZ = 0;
@@ -7205,6 +7450,7 @@ function applyParryStunToEnemy(attacker = null) {
   targetEnemy.swingTimer = 0;
   if (Array.isArray(targetEnemy.pendingHits)) targetEnemy.pendingHits.length = 0;
   if (Array.isArray(targetEnemy.pendingStabs)) targetEnemy.pendingStabs.length = 0;
+  if (Array.isArray(targetEnemy.pendingBotEvents)) targetEnemy.pendingBotEvents.length = 0;
   const eCtrl = targetEnemy.mesh?.userData?.animCtrl;
   if (eCtrl) eCtrl.triggerHit();
   if (typeof targetEnemy.x === 'number' && typeof targetEnemy.z === 'number') {
@@ -8363,6 +8609,8 @@ function updateAllies(dt) {
     }
 
     a.swingTimer = Math.max(0, (a.swingTimer || 0) - dt);
+    a.skCd = Math.max(0, (a.skCd || 0) - dt);
+    tickBotSkillEvents(a, dt);
     if (a.mesh?.userData?.weaponPivot && !aCtrl) {
       a.mesh.userData.weaponPivot.rotation.x = a.swingTimer > 0 ? Math.sin(a.swingTimer * 24) * 1.15 : 0;
     }
@@ -8381,17 +8629,28 @@ function updateAllies(dt) {
       if (a.swingTimer > 0) {
         // Ally stops completely in place while swinging
         aMoving = false;
+      } else if (a.atkTimer <= 0 && (a.skCd || 0) <= 0 && dist <= a.wep.range + 1.25) {
+        aMoving = false;
+        a.atkTimer = Math.max(1.25, a.wep.atkCd * 1.6);
+        a.skCd = 5.4 + Math.random() * 2.4;
+        castBotWeaponSkill(a, targetMob.x, targetMob.z, {
+          isDuelOpp: false,
+          onHit: (ratio, isCritFlag, extraRange) => {
+            if (state.mode !== 'combat' || state.combatType !== 'dungeon' || a.downed) return;
+            const hitR = a.wep.range + (extraRange || 1.2);
+            const hitMobs = state.mobs.filter((m) => m && m.hp > 0 && Math.hypot(m.x - a.x, m.z - a.z) <= hitR + 1.2);
+            const skDmg = Math.max(1, Math.round(a.atk * 1.75 * ratio));
+            const skStag = Math.max(1, Math.round((a.weaponTypeId === 'sword_shield' ? 22 : 12) * ratio));
+            hitMobs.forEach((m) => damageMob(m, skDmg, Boolean(isCritFlag), skStag, 'phys'));
+          }
+        });
       } else if (a.atkTimer <= 0 && dist <= a.wep.range + 0.45) {
         aMoving = false;
         a.mesh.rotation.y = Math.atan2(dx, dz);
         a.atkTimer = Math.max(1.1, a.wep.atkCd * 1.45);
         a.swingTimer = Math.max(0.34, Math.min(0.62, a.wep.atkCd * 0.65));
         if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.triggerAttack(null, a.wep.atkCd); }
-        if (a.wep.isRanged) {
-          spawnProjectile(a.x, a.z, targetMob.x, targetMob.z, a.wep.projColor, () => damageMob(targetMob, a.atk, false, 6, a.wep.dmgType));
-        } else {
-          damageMob(targetMob, a.atk, false, a.weaponTypeId === 'sword_shield' ? 14 : 6, a.wep.dmgType);
-        }
+        damageMob(targetMob, a.atk, false, a.weaponTypeId === 'sword_shield' ? 14 : 6, a.wep.dmgType);
       } else {
         const stopGoal = Math.max(1.2, a.wep.range - 0.12);
         const resumeDist = a.wep.range + 0.72;
@@ -8433,6 +8692,20 @@ function updateAllies(dt) {
     let aMoving = false;
     if (a.swingTimer > 0 && !shareTg) {
       aMoving = false;
+    } else if (a.atkTimer <= 0 && (a.skCd || 0) <= 0 && dist <= desiredRange + 1.35 && !shareTg && !targetTotem) {
+      aMoving = false;
+      a.atkTimer = Math.max(1.25, a.wep.atkCd * 1.6);
+      a.skCd = 5.6 + Math.random() * 2.4;
+      castBotWeaponSkill(a, state.boss.x, state.boss.z, {
+        isDuelOpp: false,
+        onHit: (ratio, isCritFlag) => {
+          if (state.mode !== 'combat' || state.combatType !== 'boss' || !state.boss || state.boss.hp <= 0 || a.downed) return;
+          if ((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) return;
+          const skDmg = Math.max(1, Math.round(a.atk * 1.75 * ratio));
+          const skStag = Math.max(1, Math.round((a.weaponTypeId === 'sword_shield' ? 24 : 12) * ratio));
+          applyBossDamage(skDmg, Boolean(isCritFlag), false, skStag, 'phys');
+        }
+      });
     } else if (a.atkTimer <= 0 && dist <= desiredRange + 0.55 && !shareTg) {
       aMoving = false;
       a.mesh.rotation.y = Math.atan2(dx, dz);
@@ -8442,8 +8715,6 @@ function updateAllies(dt) {
       if (targetTotem) {
         targetTotem.hp -= a.atk;
         if (targetTotem.hp <= 0) { combatVfx.spawnPolygonShatter({ x: targetTotem.x, y: 0.9, z: targetTotem.z, radius: 0.45, height: 1.2, solidCount: 24, glowCount: 16, sizeMult: 0.85, flashScale: 2.4, waveRadius: 1.8 }); scene.remove(targetTotem.mesh); state.totems.shift(); if (state.totems.length === 0) setMechanicBanner(''); }
-      } else if (a.wep.isRanged) {
-        spawnProjectile(a.x, a.z, state.boss.x, state.boss.z, a.wep.projColor, () => applyBossDamage(a.atk, false, false, 6, a.wep.dmgType));
       } else {
         applyBossDamage(a.atk, false, false, a.weaponTypeId === 'sword_shield' ? 16 : 7, a.wep.dmgType);
       }
@@ -9746,8 +10017,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_52Note = {
+    version: 'v2.1.52 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[AI 봇 구형 무기("무기" 표기 · 맨손) 완전 차단] WEAPON_TYPES에서 비활성 구형 무기 키를 전부 정리하고, 결투장 로비·전투·3D 모델 생성 전 구간에 6종 도검 자동 정규화(resolveActiveBladeWeaponId)를 적용해 AI 봇이 더 이상 "무기"로 표기되거나 맨손으로 등장하지 않도록 수정',
+      '[결투장 AI & AI 동료 전용 SAO 소드 스킬 발동 구현] 결투장 AI 도전자와 던전·보스 AI 동료(클라인·아스나·시리카)가 자신이 든 무기의 실제 소드 스킬을 3D 전용 모션·무기 발광·SAO 검광 임팩트·스킬명 콜아웃과 함께 사용하도록 업그레이드 (결투 AI 스킬도 가드·패링으로 받아치기 가능)',
+      '[시스템 메뉴창(#modal-party) 4개 탭 크기 단일 고정 & 로그아웃 아이콘 수정] 프로필·랭킹·설정·로그아웃 탭을 전환할 때 창 크기가 늘어나거나 줄어들지 않도록 고정 높이(76dvh/최대 580px)와 내부 스크롤 구조로 통일하고, 안드로이드에서 깨져 보이던 로그아웃 전원 기호를 황금 파워 SVG 아이콘으로 교체'
+    ]
+  };
   const v2_1_51Note = {
-    version: 'v2.1.51 (현재 버전)',
+    version: 'v2.1.51',
     date: '2026-12-06',
     items: [
       '[상점 창 크기 단일 고정 통합] 상점 내 5개 탭(소모품·성장·특가·펫 뽑기·편의/교환)을 전환할 때마다 창 폭과 높이가 줄어들거나 늘어나던 문제를 해결해 하나의 고정 크기(폭 94vw/최대 480px · 높이 82dvh/최대 660px)와 내부 스크롤 구조로 통일하고, 소모품 탭의 [능력치 버프 포션] 잔여 하위 탭도 정리',
@@ -10638,7 +10918,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -11196,7 +11476,7 @@ function renderPartyModal() {
   // tab === 'system' (Logout / Character Select)
   bodyEl.innerHTML = `
     <div class="sao-logout-hero">
-      <div class="sao-logout-ring">⏻</div>
+      <div class="sao-logout-ring" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28" fill="none"><path d="M16 6V16" stroke="#fde047" stroke-width="2.8" stroke-linecap="round"/><path d="M10.5 9.5C7.9 11.4 6.5 14.4 6.8 17.8C7.2 22.4 11.2 26 16 26C20.8 26 24.8 22.4 25.2 17.8C25.5 14.4 24.1 11.4 21.5 9.5" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round"/></svg></div>
       <h4>AINCRAD SYSTEM LOGOUT</h4>
       <p>이동 전 현재 캐릭터 진행 상태와 장비가 자동으로 안전하게 저장됩니다.</p>
     </div>
