@@ -5159,3 +5159,399 @@ body.no-mp-mode #btn-skill2.no-mp {
 .act-btn.skill-locked {
   filter: brightness(0.68) saturate(0.75);
 }
+
+
+/* =========================================================================
+ * V21.48 SAO AINCRAD QUICK MENU UI & CIRCULAR MEDALLION VECTOR ICONS
+ * ========================================================================= */
+#quick-drawer.sao-qd {
+  align-items: flex-start !important;
+  gap: 8px !important;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.55));
+}
+
+/* SAO Floating Orb Toggle Button (Silver-Cyan closed -> SAO Amber Gold open!) */
+#quick-drawer.sao-qd #btn-quick-toggle.sao-qd-orb {
+  position: relative !important;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 32% 28%, rgba(240, 246, 255, 0.96) 0%, rgba(186, 204, 224, 0.90) 48%, rgba(71, 85, 105, 0.94) 100%) !important;
+  border: 2px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow:
+    0 0 0 2px rgba(56, 189, 248, 0.55),
+    0 4px 14px rgba(0, 0, 0, 0.55),
+    inset 0 2px 4px rgba(255, 255, 255, 0.8) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: transform 0.16s ease, box-shadow 0.22s ease, background 0.22s ease, border-color 0.22s ease !important;
+  overflow: visible !important;
+}
+
+#quick-drawer.sao-qd #btn-quick-toggle.sao-qd-orb::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #1e293b 0%, #0b1220 85%);
+  border: 1.5px solid rgba(125, 211, 252, 0.65);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.75);
+  transition: border-color 0.22s ease, background 0.22s ease;
+}
+
+#quick-drawer.sao-qd #btn-quick-toggle.sao-qd-orb:active {
+  transform: scale(0.92) !important;
+}
+
+/* Iconic SAO Active Amber Gold State when Menu is Open! */
+#quick-drawer.sao-qd.open #btn-quick-toggle.sao-qd-orb {
+  background: radial-gradient(circle at 32% 28%, #fef3c7 0%, #f59e0b 58%, #b45309 100%) !important;
+  border-color: #fef9c3 !important;
+  box-shadow:
+    0 0 0 2px rgba(251, 191, 36, 0.75),
+    0 0 18px rgba(245, 158, 11, 0.68),
+    0 4px 14px rgba(0, 0, 0, 0.55) !important;
+}
+
+#quick-drawer.sao-qd.open #btn-quick-toggle.sao-qd-orb::before {
+  background: radial-gradient(circle at 38% 30%, #451a03 0%, #1c0c04 88%);
+  border-color: rgba(253, 224, 71, 0.85);
+}
+
+#quick-drawer.sao-qd #quick-toggle-arrow {
+  position: relative;
+  z-index: 2;
+  font-size: 22px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  color: #e0f2fe !important;
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+  transform: translateY(-1px);
+  transition: color 0.2s ease, text-shadow 0.2s ease;
+}
+
+#quick-drawer.sao-qd.open #quick-toggle-arrow {
+  color: #fef08a !important;
+  text-shadow: 0 0 10px rgba(251, 191, 36, 0.95);
+}
+
+#quick-drawer.sao-qd #quick-drawer-alert {
+  top: -4px !important;
+  right: -4px !important;
+  left: auto !important;
+  width: 17px !important;
+  height: 17px !important;
+  font-size: 10px !important;
+  font-weight: 900 !important;
+  background: linear-gradient(135deg, #fb7185, #e11d48) !important;
+  border: 1.5px solid #fff1f2 !important;
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.85) !important;
+  z-index: 5 !important;
+}
+
+/* SAO Holographic Floating Panel */
+#quick-drawer.sao-qd .sao-qd-panel {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 10px 10px 11px !important;
+  width: min(266px, calc(100vw - 74px)) !important;
+  border-radius: 12px !important;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 2px,
+      transparent 2px,
+      transparent 7px
+    ),
+    linear-gradient(160deg, rgba(22, 32, 48, 0.90) 0%, rgba(11, 18, 30, 0.94) 100%) !important;
+  border: 1.5px solid rgba(226, 236, 248, 0.56) !important;
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.9),
+    0 12px 30px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.22) !important;
+  backdrop-filter: blur(14px) saturate(1.25) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.25) !important;
+  overflow: visible !important;
+}
+
+/* Iconic SAO Pointer Arrow connecting Panel -> Active Orb */
+#quick-drawer.sao-qd .sao-qd-panel::after {
+  content: '';
+  position: absolute;
+  top: 15px;
+  right: -7px;
+  width: 12px;
+  height: 12px;
+  background: linear-gradient(135deg, transparent 50%, rgba(22, 32, 48, 0.94) 50%);
+  border-right: 1.5px solid rgba(226, 236, 248, 0.56);
+  border-bottom: 1.5px solid rgba(226, 236, 248, 0.56);
+  transform: rotate(-45deg);
+  pointer-events: none;
+}
+
+/* SAO Panel Top Header Strip */
+.sao-qd-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 3px 6px;
+  border-bottom: 1px solid rgba(226, 236, 248, 0.16);
+}
+
+.sao-qd-diamond {
+  width: 7px;
+  height: 7px;
+  background: linear-gradient(135deg, #fef08a, #f59e0b);
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.9);
+  flex-shrink: 0;
+}
+
+.sao-qd-brand {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #f8fafc;
+  text-shadow: 0 0 6px rgba(125, 211, 252, 0.55);
+}
+
+.sao-qd-sub {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #fbbf24;
+  opacity: 0.92;
+}
+
+.sao-qd-hline {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.55), rgba(56, 189, 248, 0.15), transparent);
+}
+
+/* Balanced 3x3 Symmetric Grid (zero orphan row!) */
+#quick-drawer.sao-qd .sao-qd-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+  width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Individual SAO Medallion Menu Tile */
+#quick-drawer.sao-qd .qd-btn.sao-qd-tile {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  min-height: 72px !important;
+  padding: 7px 4px 6px !important;
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(15, 23, 42, 0.62) 100%) !important;
+  border: 1px solid rgba(203, 213, 225, 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+  cursor: pointer;
+  overflow: visible !important;
+  transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+#quick-drawer.sao-qd.open .qd-btn.sao-qd-tile {
+  animation: saoQdPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--qd-i, 0) * 20ms);
+}
+
+@keyframes saoQdPopIn {
+  from {
+    opacity: 0;
+    transform: translateX(8px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+#quick-drawer.sao-qd .qd-btn.sao-qd-tile:active {
+  transform: scale(0.93) !important;
+  border-color: rgba(251, 191, 36, 0.92) !important;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.34) 0%, rgba(120, 53, 15, 0.45) 100%) !important;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.48), inset 0 1px 0 rgba(254, 240, 138, 0.6) !important;
+}
+
+/* Circular Double-Ring SAO Medallion Container */
+.sao-qd-medallion {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 32% 26%, rgba(45, 62, 88, 0.92) 0%, rgba(10, 17, 30, 0.96) 82%);
+  border: 1.6px solid rgba(226, 236, 248, 0.72);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.55),
+    inset 0 1px 3px rgba(255, 255, 255, 0.28);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.sao-qd-ring {
+  position: absolute;
+  inset: -3.5px;
+  border-radius: 50%;
+  border: 1px dashed rgba(148, 163, 184, 0.42);
+  pointer-events: none;
+}
+
+.sao-qd-svg {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.65));
+}
+
+.sao-qd-svg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Thematic Medallion Glow Accents (Balanced & Refined — No Clunky Solid Blocks!) */
+.qd-btn.sao-theme-cyan .sao-qd-medallion {
+  border-color: rgba(125, 211, 252, 0.9);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.36), inset 0 1px 3px rgba(224, 242, 254, 0.35);
+}
+.qd-btn.sao-theme-cyan .sao-qd-ring { border-color: rgba(56, 189, 248, 0.55); }
+
+.qd-btn.sao-theme-sky .sao-qd-medallion {
+  border-color: rgba(147, 197, 253, 0.88);
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.35), inset 0 1px 3px rgba(219, 234, 254, 0.32);
+}
+.qd-btn.sao-theme-sky .sao-qd-ring { border-color: rgba(96, 165, 250, 0.52); }
+
+.qd-btn.sao-theme-crimson .sao-qd-medallion {
+  border-color: rgba(253, 164, 175, 0.9);
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.38), inset 0 1px 3px rgba(255, 228, 230, 0.32);
+}
+.qd-btn.sao-theme-crimson .sao-qd-ring { border-color: rgba(244, 63, 94, 0.55); }
+
+.qd-btn.sao-theme-silver .sao-qd-medallion {
+  border-color: rgba(226, 232, 240, 0.92);
+  box-shadow: 0 0 9px rgba(203, 213, 225, 0.30), inset 0 1px 3px rgba(255, 255, 255, 0.36);
+}
+
+.qd-btn.sao-theme-amber .sao-qd-medallion {
+  border-color: rgba(253, 224, 71, 0.92);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.40), inset 0 1px 3px rgba(254, 249, 195, 0.36);
+}
+.qd-btn.sao-theme-amber .sao-qd-ring { border-color: rgba(251, 191, 36, 0.58); }
+
+.qd-btn.sao-theme-orange .sao-qd-medallion {
+  border-color: rgba(253, 186, 116, 0.9);
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.38), inset 0 1px 3px rgba(255, 237, 213, 0.32);
+}
+.qd-btn.sao-theme-orange .sao-qd-ring { border-color: rgba(249, 115, 22, 0.55); }
+
+.qd-btn.sao-theme-gold .sao-qd-medallion {
+  border-color: rgba(254, 240, 138, 0.94);
+  box-shadow: 0 0 11px rgba(234, 179, 8, 0.42), inset 0 1px 3px rgba(254, 249, 195, 0.4);
+}
+.qd-btn.sao-theme-gold .sao-qd-ring { border-color: rgba(250, 204, 21, 0.6); }
+
+.qd-btn.sao-theme-indigo .sao-qd-medallion {
+  border-color: rgba(196, 181, 253, 0.9);
+  box-shadow: 0 0 10px rgba(99, 102, 241, 0.40), inset 0 1px 3px rgba(224, 231, 255, 0.32);
+}
+.qd-btn.sao-theme-indigo .sao-qd-ring { border-color: rgba(129, 140, 248, 0.58); }
+
+.qd-btn.sao-theme-emerald .sao-qd-medallion {
+  border-color: rgba(110, 231, 183, 0.9);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.38), inset 0 1px 3px rgba(209, 250, 229, 0.34);
+}
+.qd-btn.sao-theme-emerald .sao-qd-ring { border-color: rgba(52, 211, 153, 0.55); }
+
+#quick-drawer.sao-qd .qd-btn.sao-qd-tile:active .sao-qd-medallion {
+  border-color: #fef08a !important;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.9) !important;
+}
+
+/* Crisp SAO Typography */
+.sao-qd-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f1f5f9;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin-top: 2px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+}
+
+.sao-qd-eng {
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(148, 163, 184, 0.85);
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Sleek SAO Pulsing Alert Dot on Tiles */
+#quick-drawer.sao-qd .sao-qd-badge {
+  position: absolute !important;
+  top: 4px !important;
+  right: 4px !important;
+  width: 10px !important;
+  height: 10px !important;
+  min-width: 10px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 35%, #fef08a 0%, #f43f5e 68%, #be123c 100%) !important;
+  border: 1.5px solid #ffffff !important;
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.95) !important;
+  font-size: 0 !important;
+  animation: saoBadgePulse 1.6s ease-in-out infinite;
+}
+
+@keyframes saoBadgePulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 6px rgba(244, 63, 94, 0.9); }
+  50% { transform: scale(1.18); box-shadow: 0 0 12px rgba(251, 191, 36, 0.95); }
+}
+
+@media (max-width: 390px) {
+  #quick-drawer.sao-qd .sao-qd-panel {
+    width: min(244px, calc(100vw - 64px)) !important;
+    padding: 8px !important;
+  }
+  #quick-drawer.sao-qd .qd-btn.sao-qd-tile {
+    min-height: 66px !important;
+    padding: 6px 3px 5px !important;
+  }
+  .sao-qd-medallion {
+    width: 36px;
+    height: 36px;
+  }
+  .sao-qd-svg {
+    width: 25px;
+    height: 25px;
+  }
+  .sao-qd-label {
+    font-size: 10.5px;
+  }
+}
