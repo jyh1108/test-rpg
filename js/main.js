@@ -67,719 +67,6 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
     }
   });
 }
-// === v21.49 GLOBAL SAO VECTOR ICON LIBRARY (Materials, Forge, Currencies & All System UI) ===
-const SAO_GLOBAL_SVG_ICONS = {
-  // 1) 5 Floor Crafting Materials (1F~5F Lisbeth's Forge & Drops)
-  '🦴': {
-    id: 'mat_f1',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 3L27 11V21L16 29L5 21V11L16 3Z" fill="rgba(248,250,252,0.12)" stroke="#e2e8f0" stroke-width="1.3"/><path d="M9.5 19.5C7.6 19.5 6.5 21 7.2 22.7C7.8 24.1 9.5 24.4 10.7 23.5C11.4 24.7 13.1 24.6 13.8 23.3C14.3 22.4 14.1 21.3 13.4 20.6L20.6 13.4C21.3 14.1 22.4 14.3 23.3 13.8C24.6 13.1 24.7 11.4 23.5 10.7C24.4 9.5 24.1 7.8 22.7 7.2C21 6.5 19.5 7.6 19.5 9.5C19.5 10.3 19.8 11 20.3 11.4L11.4 20.3C11 19.8 10.3 19.5 9.5 19.5Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/><path d="M13 19L19 13" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round"/><circle cx="22.5" cy="9.5" r="1.3" fill="#fde047"/></svg>`
-  },
-  '⚙️': {
-    id: 'mat_f2',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L18.2 7.2L21.6 6.4L22.2 9.8L25.6 10.4L24.8 13.8L27.5 16L24.8 18.2L25.6 21.6L22.2 22.2L21.6 25.6L18.2 24.8L16 27.5L13.8 24.8L10.4 25.6L9.8 22.2L6.4 21.6L7.2 18.2L4.5 16L7.2 13.8L6.4 10.4L9.8 9.8L10.4 6.4L13.8 7.2L16 4.5Z" fill="#cbd5e1" stroke="#38bdf8" stroke-width="1.2" stroke-linejoin="round"/><circle cx="16" cy="16" r="5.2" fill="#0f172a" stroke="#7dd3fc" stroke-width="1.4"/><circle cx="16" cy="16" r="2.2" fill="#38bdf8"/></svg>`
-  },
-  '🧪': {
-    id: 'mat_f3',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M13 5H19V9.5L25 22.2C25.8 24 24.5 26 22.5 26H9.5C7.5 26 6.2 24 7 22.2L13 9.5V5Z" fill="rgba(16,185,129,0.22)" stroke="#a7f3d0" stroke-width="1.5" stroke-linejoin="round"/><path d="M9.6 18.5H22.4L24 22.3C24.5 23.4 23.7 24.6 22.4 24.6H9.6C8.3 24.6 7.5 23.4 8 22.3L9.6 18.5Z" fill="#10b981"/><path d="M11.5 5H20.5" stroke="#fde047" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="21.5" r="1.4" fill="#ecfdf5"/><circle cx="18.5" cy="15.5" r="1.2" fill="#6ee7b7"/></svg>`
-  },
-  '❤️‍🔥': {
-    id: 'hp_elixir',
-    svg: `<svg viewBox="0 0 36 36" fill="none"><defs><linearGradient id="sao_elx_b" x1="18" y1="10" x2="18" y2="33" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fda4af"/><stop offset="45%" stop-color="#e11d48"/><stop offset="100%" stop-color="#881337"/></linearGradient><linearGradient id="sao_elx_g" x1="18" y1="3" x2="18" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fef9c3"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs><path d="M14.5 4H21.5L20.5 7.5H15.5L14.5 4Z" fill="url(#sao_elx_g)" stroke="#fef08a" stroke-width="0.9"/><rect x="13.5" y="7.5" width="9" height="3.2" rx="1.4" fill="#fbbf24" stroke="#fef9c3" stroke-width="0.9"/><path d="M15 10.7H21L23 14.5L27.5 18.8C29 20.3 29 22.8 27.5 24.4L21.5 31C19.6 33 16.4 33 14.5 31L8.5 24.4C7 22.8 7 20.3 8.5 18.8L13 14.5L15 10.7Z" fill="url(#sao_elx_b)" stroke="#fecdd3" stroke-width="1.35" stroke-linejoin="round"/><path d="M11 21.5L18 15L25 21.5L18 29.2L11 21.5Z" fill="#fb7185" opacity="0.58"/><path d="M13 18.5L15.8 15.8M11.8 21.5L14 19.3" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.9"/><path d="M18 16.5L19.5 20.2L23 21.5L19.5 22.8L18 26.5L16.5 22.8L13 21.5L16.5 20.2Z" fill="#fef08a"/><path d="M10.5 15.5C9 14 7 14.2 6.5 16M25.5 15.5C27 14 29 14.2 29.5 16" stroke="#fde047" stroke-width="1.4" stroke-linecap="round"/></svg>`
-  },
-  '🔥': {
-    id: 'mat_f4',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16.5 4C18.5 9 23.5 11.5 23.5 18.2C23.5 23 20.2 27.2 16 27.2C11.8 27.2 8.5 23.4 8.5 18.5C8.5 15 10.3 12.2 12.2 10.6C12.1 12.8 13.1 14 14.2 14.3C13.6 10.5 14.8 6.8 16.5 4Z" fill="#f97316" stroke="#fed7aa" stroke-width="1.3" stroke-linejoin="round"/><path d="M16.2 13.5C18 16 19.6 18 19.6 20.8C19.6 23.3 18 25.2 16 25.2C14 25.2 12.4 23.3 12.4 20.8C12.4 18.6 14 16.4 16.2 13.5Z" fill="#fef08a"/><path d="M16 18.8L17.4 21.8L16 23.8L14.6 21.8Z" fill="#ffffff"/></svg>`
-  },
-  '❄️': {
-    id: 'mat_f5',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4V28M5.6 10L26.4 22M26.4 10L5.6 22" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/><path d="M13.2 6.8L16 9.5L18.8 6.8M13.2 25.2L16 22.5L18.8 25.2M6.8 13.5L10.3 12.8L9.6 9.2M25.2 18.5L21.7 19.2L22.4 22.8M22.4 9.2L21.7 12.8L25.2 13.5M9.6 22.8L10.3 19.2L6.8 18.5" stroke="#e0f2fe" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 11.2L20.2 13.6V18.4L16 20.8L11.8 18.4V13.6L16 11.2Z" fill="#38bdf8" stroke="#ffffff" stroke-width="1.2"/></svg>`
-  },
-  // 2) Forge, Craft & Gear Icons
-  '🔨': {
-    id: 'hammer',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M12.5 6.5L22.5 10.5L20 16.5L10 12.5Z" fill="#f97316" stroke="#fff7ed" stroke-width="1.3" stroke-linejoin="round"/><path d="M15.8 14.8L8.2 26.2" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/><path d="M24 7L25 9.5L27.5 10.5L25 11.5L24 14L23 11.5L20.5 10.5L23 9.5Z" fill="#fef08a"/></svg>`
-  },
-  '⚒️': {
-    id: 'craft',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M7 18.5H25C25 21.5 22.6 23 20 23.4L21.8 27H10.2L12 23.4C9.2 23 7 21.2 7 18.5Z" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1.2" stroke-linejoin="round"/><path d="M13 6L21.5 9.5L19.5 14L11 10.5Z" fill="#f59e0b" stroke="#fef9c3" stroke-width="1.1" stroke-linejoin="round"/><path d="M15.6 12.4L10.2 19.5" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/><path d="M24.2 7.2L25.1 9.5L27.4 10.4L25.1 11.3L24.2 13.6L23.3 11.3L21 10.4L23.3 9.5Z" fill="#fde047"/></svg>`
-  },
-  '🎲': {
-    id: 'random_cube',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L26.5 10.5V21.5L16 27.5L5.5 21.5V10.5L16 4.5Z" fill="rgba(245,158,11,0.22)" stroke="#fde047" stroke-width="1.4" stroke-linejoin="round"/><path d="M16 4.5V16M16 16L26.5 10.5M16 16L5.5 10.5M16 16V27.5" stroke="#fbbf24" stroke-width="1.1" opacity="0.85"/><path d="M16 10.5L19.2 16L16 21.5L12.8 16Z" fill="#ffffff"/></svg>`
-  },
-  '⚔️': {
-    id: 'swords',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M7.5 24.5L22.5 7.5L25 7.5L25 10L10 24.5Z" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.1"/><path d="M24.5 24.5L9.5 7.5L7 7.5L7 10L22 24.5Z" fill="#e0e7ff" stroke="#818cf8" stroke-width="1.1"/><path d="M6.5 20.5L11.5 25.5M25.5 20.5L20.5 25.5" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/></svg>`
-  },
-  '🛡️': {
-    id: 'shield',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L25.5 8.5V16.8C25.5 22.4 21.4 26.2 16 28C10.6 26.2 6.5 22.4 6.5 16.8V8.5L16 4.5Z" fill="#1e3a5f" stroke="#7dd3fc" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 8.2V23.8M10.5 14.8H21.5" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/><path d="M16 11.5L18.5 14.8L16 18.1L13.5 14.8Z" fill="#e0f2fe"/></svg>`
-  },
-  // 3) Currencies & System Icons
-  '💰': {
-    id: 'col',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11" fill="#f59e0b" stroke="#fef08a" stroke-width="1.6"/><circle cx="16" cy="16" r="8" stroke="#92400e" stroke-width="1" stroke-dasharray="2 1.8"/><path d="M19.6 12.2C18.6 11.2 17.2 10.7 15.6 10.9C12.7 11.2 11 13.4 11 16C11 18.6 12.7 20.8 15.6 21.1C17.2 21.3 18.6 20.8 19.6 19.8" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><path d="M10 14.8H17.5M10 17.2H17.5" stroke="#fef9c3" stroke-width="1.2" stroke-linecap="round"/></svg>`
-  },
-  '💎': {
-    id: 'stone',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M10.5 6.5H21.5L27 13L16 26.5L5 13L10.5 6.5Z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 13H27M10.5 6.5L12.5 13L16 26.5L19.5 13L21.5 6.5" stroke="#bae6fd" stroke-width="1.1"/></svg>`
-  },
-  '♦️': {
-    id: 'ruby',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L26 16L16 27.5L6 16L16 4.5Z" fill="#e11d48" stroke="#fda4af" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 9L21.5 16L16 23L10.5 16Z" fill="#fb7185"/><path d="M16 11.5L18.5 16L16 18.5L13.5 16Z" fill="#ffffff" opacity="0.9"/></svg>`
-  },
-  '📜': {
-    id: 'scroll',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="7" y="5.5" width="18" height="21" rx="3" fill="#fef3c7" stroke="#fbbf24" stroke-width="1.5"/><path d="M11 11.5H21M11 16H20M11 20.5H17" stroke="#92400e" stroke-width="1.8" stroke-linecap="round"/><circle cx="22.5" cy="22.5" r="3.5" fill="#e11d48" stroke="#fef08a" stroke-width="1.1"/></svg>`
-  },
-  '🎁': {
-    id: 'gift',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="6" y="13" width="20" height="13.5" rx="2.5" fill="#dc2626" stroke="#fde047" stroke-width="1.4"/><rect x="4.8" y="9.5" width="22.4" height="4.5" rx="1.6" fill="#ef4444" stroke="#fef08a" stroke-width="1.3"/><path d="M16 9.5V26.5" stroke="#fde047" stroke-width="2.6"/><path d="M16 9.5C13.5 5.5 9.5 6 10.5 9.5M16 9.5C18.5 5.5 22.5 6 21.5 9.5" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round"/></svg>`
-  },
-  '⚡': {
-    id: 'bolt',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M18.5 4.5L7.5 17.5H15.5L13.5 27.5L24.5 14.5H16.5L18.5 4.5Z" fill="#fde047" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/></svg>`
-  },
-  '✨': {
-    id: 'sparkle',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4L18.6 13.4L28 16L18.6 18.6L16 28L13.4 18.6L4 16L13.4 13.4L16 4Z" fill="#fef08a" stroke="#ffffff" stroke-width="1"/><circle cx="24.5" cy="8" r="1.8" fill="#7dd3fc"/></svg>`
-  },
-  '🌟': {
-    id: 'star',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L19.4 11.6L27.2 12.6L21.5 18L22.9 25.8L16 22L9.1 25.8L10.5 18L4.8 12.6L12.6 11.6L16 4.5Z" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.3" stroke-linejoin="round"/></svg>`
-  },
-  '🏰': {
-    id: 'guild',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L25.5 8.5V16.8C25.5 22.2 21.5 26 16 28C10.5 26 6.5 22.2 6.5 16.8V8.5L16 4.5Z" fill="#4f46e5" stroke="#c7d2fe" stroke-width="1.4"/><path d="M11 19L12.2 13L14.8 15.5L16 11.5L17.2 15.5L19.8 13L21 19H11Z" fill="#fde047"/></svg>`
-  },
-  '👑': {
-    id: 'crown',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M5.5 22.5L7.5 10.5L13 15.5L16 8.5L19 15.5L24.5 10.5L26.5 22.5H5.5Z" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.4" stroke-linejoin="round"/><rect x="6" y="23.5" width="20" height="2.8" rx="1.4" fill="#f59e0b"/></svg>`
-  },
-  '🔒': {
-    id: 'lock',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M11 14V10.5C11 7.7 13.2 5.5 16 5.5C18.8 5.5 21 7.7 21 10.5V14" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round"/><rect x="7.5" y="13.5" width="17" height="13" rx="3" fill="#475569" stroke="#e2e8f0" stroke-width="1.3"/><circle cx="16" cy="19.5" r="2" fill="#fbbf24"/></svg>`
-  },
-  '🔍': {
-    id: 'inspect',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="14" cy="14" r="7.5" fill="rgba(56,189,248,0.18)" stroke="#7dd3fc" stroke-width="2"/><path d="M19.8 19.8L26.2 26.2" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/></svg>`
-  },
-  '📊': {
-    id: 'stats',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="6" y="16" width="4.5" height="10" rx="1.5" fill="#38bdf8"/><rect x="13.8" y="10.5" width="4.5" height="15.5" rx="1.5" fill="#fbbf24"/><rect x="21.5" y="6" width="4.5" height="20" rx="1.5" fill="#4ade80"/></svg>`
-  },
-  '🎒': {
-    id: 'bag',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M12 9.5V8C12 6.6 13.1 5.5 14.5 5.5H17.5C18.9 5.5 20 6.6 20 8V9.5" stroke="#fde047" stroke-width="1.8"/><rect x="7" y="9.5" width="18" height="17" rx="3.8" fill="#64748b" stroke="#e2e8f0" stroke-width="1.3"/><rect x="13.5" y="15.5" width="5" height="5" rx="1.2" fill="#fbbf24"/></svg>`
-  },
-  '💾': {
-    id: 'save',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M7 6.5H21.5L25.5 10.5V25.5H7V6.5Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" stroke-linejoin="round"/><rect x="11" y="6.5" width="9" height="6.5" rx="1" fill="#7dd3fc"/><rect x="10.5" y="17.5" width="11" height="8" rx="1" fill="#1e3a5f" stroke="#38bdf8" stroke-width="1"/></svg>`
-  },
-  '🍀': {
-    id: 'clover',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="12.5" cy="12" r="4.5" fill="#4ade80"/><circle cx="19.5" cy="12" r="4.5" fill="#22c55e"/><circle cx="12.5" cy="18.8" r="4.5" fill="#22c55e"/><circle cx="19.5" cy="18.8" r="4.5" fill="#16a34a"/><path d="M16 19.5L15 27.5" stroke="#86efac" stroke-width="2" stroke-linecap="round"/></svg>`
-  },
-  '📋': {
-    id: 'quest_list',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="7.5" y="6.5" width="17" height="20" rx="2.8" fill="#0f2922" stroke="#6ee7b7" stroke-width="1.4"/><rect x="12" y="4.5" width="8" height="3.5" rx="1.5" fill="#fbbf24"/><path d="M11 13.5H21M11 18H19M11 22.5H16.5" stroke="#a7f3d0" stroke-width="1.7" stroke-linecap="round"/></svg>`
-  },
-  '🏆': {
-    id: 'trophy',
-    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M10 6.5H22V14.5C22 18 19.3 20.5 16 20.5C12.7 20.5 10 18 10 14.5V6.5Z" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.3"/><path d="M10 9H6.5C6.5 13 8 15 10 15.5M22 9H25.5C25.5 13 24 15 22 15.5" stroke="#fde047" stroke-width="1.6" stroke-linecap="round"/><path d="M16 20.5V24.5M11.5 26H20.5" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/></svg>`
-  }
-};
-
-// Also alias emoji variants without variation selector (FE0F)
-SAO_GLOBAL_SVG_ICONS['⚙'] = SAO_GLOBAL_SVG_ICONS['⚙️'];
-SAO_GLOBAL_SVG_ICONS['❄'] = SAO_GLOBAL_SVG_ICONS['❄️'];
-SAO_GLOBAL_SVG_ICONS['⚒'] = SAO_GLOBAL_SVG_ICONS['⚒️'];
-SAO_GLOBAL_SVG_ICONS['⚔'] = SAO_GLOBAL_SVG_ICONS['⚔️'];
-SAO_GLOBAL_SVG_ICONS['🛡'] = SAO_GLOBAL_SVG_ICONS['🛡️'];
-SAO_GLOBAL_SVG_ICONS['♦'] = SAO_GLOBAL_SVG_ICONS['♦️'];
-SAO_GLOBAL_SVG_ICONS['❤‍🔥'] = SAO_GLOBAL_SVG_ICONS['❤️‍🔥'];
-
-const _SAO_ICON_REGEX = new RegExp(
-  Object.keys(SAO_GLOBAL_SVG_ICONS)
-    .sort((a, b) => b.length - a.length)
-    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('|'),
-  'g'
-);
-
-function upgradeSaoIconsInRoot(root) {
-  if (!root || root.nodeType !== 1) return;
-  const rootModalId = root.id || root.closest?.('.modal')?.id || '';
-  const allowFlaskMatIcon = rootModalId === 'modal-forge' || rootModalId === 'modal-tower' || rootModalId === 'modal-result' || rootModalId === 'modal-quest';
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const targets = [];
-  let node;
-  while ((node = walker.nextNode())) {
-    const val = node.nodeValue;
-    if (!val || !_SAO_ICON_REGEX.test(val)) {
-      _SAO_ICON_REGEX.lastIndex = 0;
-      continue;
-    }
-    _SAO_ICON_REGEX.lastIndex = 0;
-    const p = node.parentElement;
-    if (!p) continue;
-    const tag = p.tagName;
-    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'OPTION' || tag === 'INPUT' || tag === 'TEXTAREA') continue;
-    if (p.closest('.sao-ico, .sao-qd-svg, svg')) continue;
-    // Never touch elements that already render custom PNG/WebP icon images or weapon/skill/gear icon containers!
-    if (p.querySelector?.('img, canvas')) continue;
-    if (p.closest('.wsk-sk-ico, .wsk-wep-ico, .qslot-icon, .act-btn, .inv-slot-ico, .inv-eq-ico')) continue;
-    targets.push(node);
-  }
-  targets.forEach((txtNode) => {
-    const parent = txtNode.parentElement;
-    if (!parent) return;
-    const raw = txtNode.nodeValue || '';
-    const trimmed = raw.trim();
-    const inPotionSlot = Boolean(parent.closest('#modal-inventory, #modal-shop, #quickslot-bar, [data-qcard], [data-cid], [data-cons-id]'));
-    const isStandaloneEmoji = Boolean(SAO_GLOBAL_SVG_ICONS[trimmed]) && parent.childNodes.length === 1;
-    const frag = document.createDocumentFragment();
-    let lastIdx = 0;
-    let replacedAny = false;
-    _SAO_ICON_REGEX.lastIndex = 0;
-    let m;
-    while ((m = _SAO_ICON_REGEX.exec(raw)) !== null) {
-      const key = m[0];
-      // 1) Never split ZWJ compound emojis (prevents ❤️‍🔥 from splitting into ❤️ + 🔥)
-      const prevCh = m.index > 0 ? raw[m.index - 1] : '';
-      const nextCh = m.index + key.length < raw.length ? raw[m.index + key.length] : '';
-      if (prevCh === '\u200D' || nextCh === '\u200D') continue;
-      // 2) Preserve PNG potion placeholders ('🧪') inside Inventory / Shop / Quickslots!
-      if (key === '🧪' && (!allowFlaskMatIcon || inPotionSlot)) continue;
-
-      const spec = SAO_GLOBAL_SVG_ICONS[key];
-      if (!spec) continue;
-      if (m.index > lastIdx) {
-        frag.appendChild(document.createTextNode(raw.slice(lastIdx, m.index)));
-      }
-      const span = document.createElement('span');
-      span.className = isStandaloneEmoji
-        ? `sao-ico sao-ico-solo sao-ico-${spec.id}`
-        : `sao-ico sao-ico-${spec.id}`;
-      span.setAttribute('aria-hidden', 'true');
-      span.innerHTML = spec.svg;
-      frag.appendChild(span);
-      lastIdx = m.index + key.length;
-      replacedAny = true;
-    }
-    if (!replacedAny) return;
-    if (lastIdx < raw.length) {
-      frag.appendChild(document.createTextNode(raw.slice(lastIdx)));
-    }
-    parent.replaceChild(frag, txtNode);
-  });
-}
-
-if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
-  let _sanitizingPureBladeUi = false;
-  const sanitizePureBladeUiRoot = (root) => {
-    if (!root || root.nodeType !== 1) return;
-    const modalId = root.id || root.closest?.('.modal')?.id || '';
-    const isPatchModal = modalId === 'modal-patch';
-
-    root.querySelectorAll('.derived-row').forEach((row) => {
-      if (row.querySelector('strong.mag') || /마법\s*공격|마공/.test(row.textContent || '')) {
-        row.remove();
-      }
-    });
-    if (!isPatchModal) {
-      // Remove ANY stat row showing "마법 공격력" / "마법공격력" / "마공" across Forge, Inventory, Shop, Duel!
-      root.querySelectorAll('div, tr, li').forEach((el) => {
-        if (el.children.length > 3) return;
-        const txt = (el.textContent || '').trim();
-        if (!txt || txt.length > 48) return;
-        if (/마법\s*공격력?|마공\s*:/.test(txt) && !/물리|공격력\s*\d+\s*\/\s*마공/.test(txt)) {
-          el.remove();
-        }
-      });
-    }
-    root.querySelectorAll('option').forEach((opt) => {
-      const v = String(opt.value || '');
-      const t = String(opt.textContent || '');
-      if (v === 'staff' || v === 'axe_mace' || v === 'grimoire' || /지팡이|둔기|전투도끼/.test(t)) {
-        opt.remove();
-      }
-    });
-    // v21.47.1: Remove temporary stat buff filter tabs & 2nd/3rd potion quickslot cards ONLY inside Inventory/Shop (NEVER touch #modal-skills!)
-    const isSkillsModal = modalId === 'modal-skills' || Boolean(root.querySelector?.('.wsk-wep-bar, .wsk-skill-card'));
-    if (!isSkillsModal) {
-      root.querySelectorAll('[data-cf="buff"], [data-cfilter="buff"], [data-cons-filter="buff"], [data-qcard="1"], [data-qcard="2"], [data-qassign="1"], [data-qassign="2"]').forEach((el) => {
-        el.remove();
-      });
-      if (modalId === 'modal-shop') {
-        // Hide removed temporary stat buff subtab ("능력치 버프 포션 (60초)") & stretch HP potion tab cleanly
-        root.querySelectorAll('button').forEach((b) => {
-          const bt = (b.textContent || '').trim();
-          if (/능력치\s*버프\s*포션|버프\s*포션/.test(bt)) {
-            b.style.display = 'none';
-            if (b.parentElement) b.parentElement.style.gridTemplateColumns = '1fr';
-          }
-        });
-        root.querySelectorAll('[data-item-id], [data-buy], [data-cid], [data-cons], [data-id]').forEach((el) => {
-          const cid = el.dataset.itemId || el.dataset.buy || el.dataset.cid || el.dataset.cons || el.dataset.id || '';
-          if (isRemovedConsumableId(cid)) {
-            const card = el.closest('.shop-card, .shop-item, .shop-row, .shop-pot-card, .cons-shop-card') || el;
-            card.style.display = 'none';
-          }
-        });
-        root.querySelectorAll('.shop-card, .shop-item, .shop-row, .shop-pot-card, .cons-shop-card').forEach((card) => {
-          if (card.style.display === 'none') return;
-          const txt = card.textContent || '';
-          for (const rmName of REMOVED_CONSUMABLE_NAMES) {
-            if (rmName && txt.includes(rmName)) {
-              card.style.display = 'none';
-              break;
-            }
-          }
-        });
-        // Ensure #shop-root inner scroll container fills the unified fixed-height shop modal cleanly on every tab
-        const sr = root.querySelector('#shop-root') || root.firstElementChild;
-        if (sr && sr.children.length >= 2) {
-          const children = Array.from(sr.children);
-          children.forEach((ch, idx) => {
-            if (ch.classList.contains('pet-res-overlay') || ch.classList.contains('inv-confirm-overlay')) return;
-            if (idx < children.length - 1) {
-              ch.style.flexShrink = '0';
-            } else {
-              ch.style.flex = '1 1 auto';
-              ch.style.minHeight = '0';
-              ch.style.overflowY = 'auto';
-              ch.style.overflowX = 'hidden';
-            }
-          });
-        }
-      }
-      root.querySelectorAll('button').forEach((b) => {
-        if (b.classList.contains('wsk-btn') || b.hasAttribute('data-wsk-equip')) return;
-        const txt = (b.textContent || '').trim();
-        if (/^(✨\s*)?버프(\s*포션)?$/.test(txt) || /^Q[23]\b/.test(txt)) {
-          b.remove();
-        }
-      });
-      const qcard0 = root.querySelector('[data-qcard="0"]');
-      if (qcard0) {
-        const parentGrid = qcard0.parentElement;
-        if (parentGrid) parentGrid.style.gridTemplateColumns = '1fr';
-        qcard0.style.width = '100%';
-        qcard0.style.maxWidth = 'none';
-      }
-      const qassign0 = root.querySelector('[data-qassign="0"]');
-      if (qassign0 && qassign0.parentElement) {
-        qassign0.parentElement.style.gridTemplateColumns = '1fr';
-      }
-    }
-    if (!isPatchModal) {
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        const orig = node.nodeValue;
-        if (!orig || !/(마공|물공|물리\s*공격)/.test(orig)) continue;
-        const next = orig
-          .replace(/\s*\/\s*마공\s*\d+/g, '')
-          .replace(/물리\s*공격\s*\(물공\)/g, '공격력')
-          .replace(/물리\s*공격력/g, '공격력')
-          .replace(/물리\s*공격/g, '공격력')
-          .replace(/물공/g, '공격력');
-        if (next !== orig) node.nodeValue = next;
-      }
-    }
-
-    // === v21.54 FORGE ENHANCE IMAGE FIX + WEAPON ATTACK SPEED & CRIT ENHANCE DISPLAY ===
-    const findSelectedItemByTitle = (container, isEquippedHint = null) => {
-      if (!save) return null;
-      const eqList = Object.values(save.equipped || {}).filter(Boolean);
-      const bagList = Array.isArray(save.bag) ? save.bag.filter(Boolean) : [];
-      const stoList = Array.isArray(save.storage) ? save.storage.filter(Boolean) : [];
-      const allItems = isEquippedHint === true
-        ? [...eqList, ...bagList, ...stoList]
-        : (isEquippedHint === false ? [...bagList, ...stoList, ...eqList] : [...eqList, ...bagList, ...stoList]);
-
-      // 1) Try direct active/selected uid in DOM first
-      const selEl = container.querySelector('.selected[data-uid], .active[data-uid], [data-forge-uid], [data-selected-uid]');
-      const domUid = selEl?.dataset?.uid || selEl?.dataset?.forgeUid || selEl?.dataset?.selectedUid;
-      if (domUid) {
-        const hit = allItems.find((x) => x.uid === domUid);
-        if (hit) return hit;
-      }
-      // 2) Match title text like "[희귀] +4 정예 쌍검" or "[전설] 미스릴 대검"
-      const txtAll = container.textContent || '';
-      const titleMatch = txtAll.match(/\[(?:초라한|일반|고급|희귀|영웅|전설|유일한)\]\s*(?:\+(\d+)\s*)?([^\n\r]+)/);
-      const lvMatch = txtAll.match(/Lv\.?\s*(\d+)/i);
-      const wantPlus = titleMatch && titleMatch[1] ? Number(titleMatch[1]) : 0;
-      const wantLv = lvMatch ? Number(lvMatch[1]) : null;
-      if (titleMatch) {
-        const rawRest = titleMatch[2].trim();
-        const byExact = allItems.find((it) => {
-          if (!it?.name || !rawRest.startsWith(it.name)) return false;
-          if ((it.plus || 0) !== wantPlus) return false;
-          if (wantLv !== null && (it.itemLevel || 1) !== wantLv) return false;
-          return true;
-        });
-        if (byExact) return byExact;
-        const byName = allItems.find((it) => it?.name && rawRest.startsWith(it.name));
-        if (byName) return byName;
-      }
-      return null;
-    };
-
-    if (modalId === 'modal-forge' && save) {
-      const fullTxt = root.textContent || '';
-      const isEnhanceView = /강화\s*성공\s*확률|강화하기/.test(fullTxt);
-      if (isEnhanceView) {
-        const isEquippedLoc = /위치\s*:\s*착용/.test(fullTxt);
-        const selItem = findSelectedItemByTitle(root, isEquippedLoc);
-        if (selItem) {
-          const iconPath = getItemIconPath(selItem);
-          // 1) Fix Center Forge Enhance Pedestal Image (replace missing/fallback sword+shield SVG with real PNG!)
-          if (iconPath) {
-            // Find the center preview box containing Lv.X badge (NOT a grid tile inside the bottom list)
-            const candidates = Array.from(root.querySelectorAll('div, span')).filter((el) => {
-              if (el.closest('button') || el.hasAttribute('data-uid')) return false;
-              const t = (el.textContent || '').trim();
-              if (!t || t.length > 26) return false;
-              if (!/Lv\.\s*\d+/.test(t)) return false;
-              // Skip if this is the stat card header or bottom tile
-              if (/유형|공격력|방어력|확률|강화하기/.test(t)) return false;
-              return el.children.length <= 5;
-            });
-            // Prefer the deepest/innermost tile box that contains Lv.N (and optionally +N)
-            const tileBox = candidates.sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length)[0];
-            if (tileBox) {
-              tileBox.classList.add('sao-forge-hero-box');
-              let heroImg = tileBox.querySelector('img.sao-forge-hero-img');
-              if (!heroImg) {
-                heroImg = document.createElement('img');
-                heroImg.className = 'wep-icon-img sao-forge-hero-img';
-                heroImg.alt = selItem.name || '';
-                tileBox.appendChild(heroImg);
-              }
-              if (heroImg.getAttribute('src') !== iconPath) {
-                heroImg.setAttribute('src', iconPath);
-              }
-              // Hide any fallback inline SVG / emoji icon inside the preview box while keeping +N and Lv.N badges visible!
-              Array.from(tileBox.children).forEach((ch) => {
-                if (ch === heroImg) return;
-                const ct = (ch.textContent || '').trim();
-                if (/^\+\d+$/.test(ct) || /^Lv\.?\s*\d+$/i.test(ct)) {
-                  ch.style.zIndex = '3';
-                  return;
-                }
-                if (ch.tagName === 'SVG' || ch.querySelector?.('svg') || ch.classList.contains('sao-ico') || ct.length <= 3) {
-                  ch.style.display = 'none';
-                }
-              });
-            }
-          }
-
-          // 2) Inject Weapon Attack Speed & Crit Chance rows (with +1 enhancement preview delta!)
-          const existingWepRows = root.querySelectorAll('.sao-forge-wep-extra-row');
-          if (selItem.slot === 'weapon') {
-            const curEff = getEffectiveItemValues(selItem);
-            const curPlus = Math.max(0, Number(selItem.plus || 0));
-            const nextEff = getEffectiveItemValues({ ...selItem, plus: curPlus + 1 });
-            const apsDelta = Math.max(0, Number((nextEff.atkSpeed - curEff.atkSpeed).toFixed(2)));
-            const critDelta = Math.max(0, Number((nextEff.critPct - curEff.critPct).toFixed(1)));
-            const sig = `${selItem.uid}_${curPlus}_${curEff.atkSpeed}_${curEff.critPct}`;
-
-            // Find the "공격력" stat row inside the Forge stat card
-            const atkRow = Array.from(root.querySelectorAll('div')).find((el) => {
-              if (el.children.length < 2 || el.children.length > 3) return false;
-              const t = (el.textContent || '').trim();
-              return /^[^\n]{0,8}공격력\s*\d+/.test(t) && t.length < 44;
-            });
-            if (atkRow && atkRow.parentElement) {
-              const prevSig = atkRow.parentElement.dataset.saoWepSig;
-              if (prevSig !== sig || existingWepRows.length === 0) {
-                existingWepRows.forEach((r) => r.remove());
-                atkRow.parentElement.dataset.saoWepSig = sig;
-                const rowClass = atkRow.className || 'sao-forge-stat-row';
-
-                const aspdRow = document.createElement('div');
-                aspdRow.className = `${rowClass} sao-forge-wep-extra-row`;
-                aspdRow.innerHTML = `
-                  <span>⚡ 공격 속도</span>
-                  <strong>${curEff.atkSpeed.toFixed(2)}/s${curPlus < 15 && apsDelta > 0 ? ` <span class="sao-enh-up">(+${apsDelta.toFixed(2)})</span>` : ''}</strong>
-                `;
-
-                const critRow = document.createElement('div');
-                critRow.className = `${rowClass} sao-forge-wep-extra-row`;
-                critRow.innerHTML = `
-                  <span>🎯 치명타 확률</span>
-                  <strong>+${curEff.critPct.toFixed(1)}%${curPlus < 15 && critDelta > 0 ? ` <span class="sao-enh-up">(+${critDelta.toFixed(1)}%)</span>` : ''}</strong>
-                `;
-
-                atkRow.insertAdjacentElement('afterend', critRow);
-                atkRow.insertAdjacentElement('afterend', aspdRow);
-              }
-            }
-          } else {
-            existingWepRows.forEach((r) => r.remove());
-          }
-        }
-      }
-      // Keep bottom forge grid weapon/gear PNGs refreshed on every re-render!
-      if (!root._wepIconRafPending) {
-        root._wepIconRafPending = true;
-        requestAnimationFrame(() => {
-          root._wepIconRafPending = false;
-          refreshWeaponIcons();
-        });
-      }
-    }
-
-    // Also display Weapon Attack Speed & Crit Chance inside Inventory Equipment Detail Popup!
-    if (modalId === 'modal-inventory' && save) {
-      const detCard = root.querySelector('.inv-detail-card');
-      if (detCard && !detCard.querySelector('.sao-inv-wep-extra')) {
-        const detItem = findSelectedItemByTitle(detCard, null);
-        if (detItem && detItem.slot === 'weapon') {
-          const atkLine = Array.from(detCard.querySelectorAll('div')).find((d) => d.children.length <= 3 && /^공격력\s*:/.test((d.textContent || '').trim()));
-          if (atkLine) {
-            const eff = getEffectiveItemValues(detItem);
-            const eqWep = save.equipped?.weapon;
-            const eqEff = eqWep ? getEffectiveItemValues(eqWep) : { atkSpeed: 0, critPct: 0 };
-            const isSameEq = Boolean(eqWep && eqWep.uid === detItem.uid);
-            const fmtDiff = (a, b, unit) => {
-              if (isSameEq) return '';
-              const d = Number((a - b).toFixed(2));
-              if (d > 0.005) return ` <span class="inv-diff-pos">(+${d}${unit})</span>`;
-              if (d < -0.005) return ` <span class="inv-diff-neg">(${d}${unit})</span>`;
-              return '';
-            };
-            const aspdLine = document.createElement('div');
-            aspdLine.className = 'sao-inv-wep-extra';
-            aspdLine.innerHTML = `공격 속도: <strong>${eff.atkSpeed.toFixed(2)}/s</strong>${eff.aspdBonusPct > 0 ? ` <small style="color:#7dd3fc">(+${(eff.aspdBonusPct * 100).toFixed(1)}%)</small>` : ''}${fmtDiff(eff.atkSpeed, eqEff.atkSpeed, '/s')}`;
-            const critLine = document.createElement('div');
-            critLine.className = 'sao-inv-wep-extra';
-            critLine.innerHTML = `치명타 확률: <strong>+${eff.critPct.toFixed(1)}%</strong>${fmtDiff(eff.critPct, eqEff.critPct, '%')}`;
-            atkLine.insertAdjacentElement('afterend', critLine);
-            atkLine.insertAdjacentElement('afterend', aspdLine);
-          }
-        }
-      }
-    }
-    // v21.52 + v21.53: Duel Lobby legacy weapon name sync + AI Difficulty Selector (하 / 중 / 상)!
-    if (modalId === 'modal-duel' || Boolean(root.querySelector?.('.duel-panel, .duel-root'))) {
-      const duelRoot = root.querySelector('.duel-root') || root;
-      const isAiDuelView = /AI\s*1:1\s*실전\s*결투|AI\s*도전자/.test(duelRoot.textContent || '');
-      const existingBar = duelRoot.querySelector('.sao-ai-diff-bar');
-      if (isAiDuelView) {
-        if (!existingBar) {
-          const curDiff = getDuelAiDifficultyId();
-          const bar = document.createElement('div');
-          bar.className = 'sao-ai-diff-bar';
-          bar.innerHTML = `
-            <div class="sao-ai-diff-head">
-              <span class="sao-ai-diff-title">🤖 AI 전투 난이도</span>
-              <span class="sao-ai-diff-desc" id="sao-ai-diff-desc">${DUEL_AI_DIFFICULTIES[curDiff].desc}</span>
-            </div>
-            <div class="sao-ai-diff-pills">
-              ${['easy', 'normal', 'hard'].map((dk) => {
-                const cfg = DUEL_AI_DIFFICULTIES[dk];
-                return `<button type="button" class="sao-ai-diff-btn diff-${dk}${curDiff === dk ? ' active' : ''}" data-aidiff="${dk}"><strong>${cfg.label}</strong><small>${cfg.badge}</small></button>`;
-              }).join('')}
-            </div>
-          `;
-          const recordBar = duelRoot.querySelector('.duel-record-bar');
-          const tabRow = recordBar?.nextElementSibling;
-          if (tabRow && tabRow.parentElement) {
-            tabRow.insertAdjacentElement('afterend', bar);
-          } else {
-            duelRoot.insertBefore(bar, duelRoot.firstChild);
-          }
-          bar.querySelectorAll('[data-aidiff]').forEach((b) => {
-            b.addEventListener('click', () => {
-              const dk = b.dataset.aidiff;
-              if (!DUEL_AI_DIFFICULTIES[dk]) return;
-              if (save) {
-                save.duelAiDifficulty = dk;
-                persistSave();
-              }
-              bar.querySelectorAll('[data-aidiff]').forEach((x) => x.classList.toggle('active', x.dataset.aidiff === dk));
-              const descEl = bar.querySelector('#sao-ai-diff-desc');
-              if (descEl) descEl.textContent = DUEL_AI_DIFFICULTIES[dk].desc;
-              showToast(`🤖 AI 결투 난이도 [${DUEL_AI_DIFFICULTIES[dk].label} · ${DUEL_AI_DIFFICULTIES[dk].badge}] 설정!`);
-            });
-          });
-        }
-      } else if (existingBar) {
-        existingBar.remove();
-      }
-      const duelWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      let dNode;
-      while ((dNode = duelWalker.nextNode())) {
-        const dv = dNode.nodeValue || '';
-        if (!/무기\s*·\s*전투력/.test(dv)) continue;
-        const card = dNode.parentElement?.closest?.('[class*="card"], [class*="fighter"], [class*="slot"], [class*="box"], div')?.parentElement || dNode.parentElement?.parentElement;
-        let oppName = '';
-        if (card) {
-          const titleEl = card.querySelector('strong, h4, h3, [class*="name"]');
-          if (titleEl) {
-            oppName = (titleEl.textContent || '').replace(/Lv\.\s*\d+.*/i, '').trim();
-          }
-        }
-        const mappedWepId = resolveActiveBladeWeaponId(null, oppName);
-        const mappedWepName = WEAPON_TYPES[mappedWepId]?.name || '한손검';
-        dNode.nodeValue = dv.replace(/무기(\s*·\s*전투력)/g, `${mappedWepName}$1`);
-      }
-    }
-    // v21.50: Inventory UX polish — Rename "던전 장비" -> "장비" & inject compact "등급정리" / "창고정리" button!
-    if (modalId === 'modal-inventory') {
-      const invHdr = root.querySelector('.inv-right-header');
-      if (invHdr) {
-        // 1) Rename "던전 장비 (무기 · 방어구 · 목걸이 · 반지)" -> "장비"
-        const hdrWalker = document.createTreeWalker(invHdr, NodeFilter.SHOW_TEXT);
-        let hNode;
-        while ((hNode = hdrWalker.nextNode())) {
-          const v = hNode.nodeValue || '';
-          if (v.includes('던전 장비')) {
-            hNode.nodeValue = v.replace(/던전\s*장비\s*\([\s\S]*?\)/g, '장비').replace(/던전\s*장비/g, '장비');
-          }
-        }
-        // 2) Inject compact small Sort button on Bag / Dismantle / Storage headers!
-        const hdrTxt = (invHdr.textContent || '').trim();
-        let sortMode = null;
-        if (/창고/.test(hdrTxt)) sortMode = 'storage';
-        else if (/분해/.test(hdrTxt)) sortMode = 'dismantle';
-        else if (/장비/.test(hdrTxt) && !/능력치|소모품|펫/.test(hdrTxt)) sortMode = 'bag';
-
-        if (sortMode && !invHdr.querySelector('.inv-sort-mini-btn')) {
-          const rightSpans = Array.from(invHdr.children);
-          const countEl = rightSpans.length >= 2 ? rightSpans[rightSpans.length - 1] : null;
-          const sortBtn = document.createElement('button');
-          sortBtn.type = 'button';
-          sortBtn.className = 'inv-sort-mini-btn';
-          sortBtn.dataset.sortMode = sortMode;
-          sortBtn.textContent = sortMode === 'storage' ? '창고정리' : '등급정리';
-          sortBtn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            if (!save) return;
-            const scroller = document.querySelector('#modal-inventory .inv-right-body') || document.querySelector('#modal-inventory .inv-body');
-            const prevTop = scroller ? scroller.scrollTop : 0;
-            if (sortMode === 'storage') {
-              sortGearListByRarity(save.storage);
-              persistSave();
-              openInventoryModal('storage');
-              showToast('✨ 창고를 등급순으로 정리했습니다!');
-            } else {
-              enforceBagCapacityToStorage(save, { notify: false });
-              sortGearListByRarity(save.bag);
-              persistSave();
-              openInventoryModal(sortMode);
-              showToast('✨ 장비를 등급순으로 정리했습니다!');
-            }
-            requestAnimationFrame(() => {
-              refreshWeaponIcons();
-              const scAfter = document.querySelector('#modal-inventory .inv-right-body') || document.querySelector('#modal-inventory .inv-body');
-              if (scAfter) scAfter.scrollTop = prevTop;
-            });
-          });
-          if (countEl) {
-            const ctrlWrap = document.createElement('span');
-            ctrlWrap.className = 'inv-hdr-right-wrap';
-            invHdr.insertBefore(ctrlWrap, countEl);
-            ctrlWrap.appendChild(sortBtn);
-            ctrlWrap.appendChild(countEl);
-          } else {
-            invHdr.appendChild(sortBtn);
-          }
-        }
-      }
-    }
-    // v21.49: Upgrade all raw emojis in this modal/HUD into crisp SAO vector SVG icons!
-    upgradeSaoIconsInRoot(root);
-  };
-
-  // v21.50: Capture-phase Confirmation Popup when pressing "선택 분해 (N개)" in Dismantle tab!
-  document.addEventListener('click', (e) => {
-    const btn = e.target?.closest?.('#modal-inventory button');
-    if (!btn || btn.disabled) return;
-    if (btn.dataset.saoConfirmed === '1') return;
-    const txt = (btn.textContent || '').trim();
-    const m = txt.match(/선택\s*분해\s*\((\d+)\s*개?\)/);
-    if (!m) return;
-    const cnt = Number(m[1] || 0);
-    if (cnt <= 0) return;
-
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-
-    document.getElementById('sao-sel-dismantle-confirm')?.remove();
-    const overlay = document.createElement('div');
-    overlay.id = 'sao-sel-dismantle-confirm';
-    overlay.className = 'inv-confirm-overlay';
-    overlay.innerHTML = `
-      <div class="inv-confirm-card">
-        <div class="inv-confirm-title">⚠️ 선택 장비 분해 확인</div>
-        <div class="inv-confirm-body">
-          <p>선택한 장비 <strong>${cnt}개</strong>를 정말 분해하시겠습니까?</p>
-          <p class="inv-confirm-sub">분해된 장비는 복구할 수 없으며 강화석과 콜로 환원됩니다.</p>
-        </div>
-        <div class="inv-confirm-actions">
-          <button type="button" class="inv-confirm-btn cancel" id="sao-sel-dis-cancel">취소</button>
-          <button type="button" class="inv-confirm-btn ok" id="sao-sel-dis-ok">분해하기</button>
-        </div>
-      </div>
-    `;
-    const invModal = document.getElementById('modal-inventory') || document.body;
-    invModal.appendChild(overlay);
-    overlay.addEventListener('click', (ev) => {
-      if (ev.target === overlay) overlay.remove();
-    });
-    overlay.querySelector('#sao-sel-dis-cancel')?.addEventListener('click', () => overlay.remove());
-    overlay.querySelector('#sao-sel-dis-ok')?.addEventListener('click', () => {
-      overlay.remove();
-      btn.dataset.saoConfirmed = '1';
-      try {
-        btn.click();
-      } finally {
-        delete btn.dataset.saoConfirmed;
-      }
-    });
-  }, true);
-  const _pureBladeObserver = new MutationObserver((mutations) => {
-    if (_sanitizingPureBladeUi) return;
-    _sanitizingPureBladeUi = true;
-    try {
-      const touched = new Set();
-      for (const m of mutations) {
-        const el = m.target?.nodeType === 1 ? m.target : m.target?.parentElement;
-        if (!el) continue;
-        const modal = el.closest?.('.modal');
-        if (modal) {
-          touched.add(modal);
-        } else {
-          const hudRoot = el.closest?.('#top-bar, .top-bar, #quest-hud-widget, #town-dock, #active-buffs-row');
-          if (hudRoot) touched.add(hudRoot);
-        }
-      }
-      touched.forEach(sanitizePureBladeUiRoot);
-    } finally {
-      _sanitizingPureBladeUi = false;
-    }
-  });
-  const _attachPureBladeObserver = () => {
-    if (document.body) {
-      document.body.classList.add('sao-theme-v2149');
-      _sanitizingPureBladeUi = true;
-      try {
-        document.querySelectorAll('#top-bar, .top-bar, #quest-hud-widget, #town-dock, .modal').forEach(sanitizePureBladeUiRoot);
-      } finally {
-        _sanitizingPureBladeUi = false;
-      }
-      _pureBladeObserver.observe(document.body, { childList: true, subtree: true });
-    }
-  };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _attachPureBladeObserver);
-  else _attachPureBladeObserver();
-}
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
 import {
   preloadGlbAssets,
@@ -10461,8 +9748,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_54_1Note = {
+    version: 'v2.1.54.1 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[긴급 핫픽스 — 캐릭터 선택 빈 화면 오류 수정] v2.1.54에서 UI 감시 코드(sanitizePureBladeUiRoot)가 파일 상단에서 save·REMOVED_CONSUMABLE_NAMES·DUEL_AI_DIFFICULTIES 선언보다 먼저 실행되며 발생하던 초기화 순서 오류(ReferenceError)를 수정해, 감시 로직을 모든 변수 초기화 이후(파일 하단)로 이동하고 예외 보호(try/catch)를 적용 — 기존 캐릭터 데이터 손실 없이 즉시 정상 로딩됨'
+    ]
+  };
   const v2_1_54Note = {
-    version: 'v2.1.54 (현재 버전)',
+    version: 'v2.1.54',
     date: '2026-12-07',
     items: [
       '[대장장이 강화 중앙 무기·장비 이미지 복구] 리즈벳의 대장간 강화 화면 중앙 모루 원형 슬롯에 기본 대체 아이콘만 뜨던 문제를 수정해 선택한 무기·장비의 실제 고화질 PNG(쌍검·대검·레이피어·단검·한손검·검방·방어구)가 선명하게 표시되도록 수정',
@@ -11381,7 +10675,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -12596,6 +11890,724 @@ applyGraphicsPreset(perfConfig.presetId, false);
     });
   }
 })();
+
+// === v21.49 GLOBAL SAO VECTOR ICON LIBRARY (Materials, Forge, Currencies & All System UI) ===
+const SAO_GLOBAL_SVG_ICONS = {
+  // 1) 5 Floor Crafting Materials (1F~5F Lisbeth's Forge & Drops)
+  '🦴': {
+    id: 'mat_f1',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 3L27 11V21L16 29L5 21V11L16 3Z" fill="rgba(248,250,252,0.12)" stroke="#e2e8f0" stroke-width="1.3"/><path d="M9.5 19.5C7.6 19.5 6.5 21 7.2 22.7C7.8 24.1 9.5 24.4 10.7 23.5C11.4 24.7 13.1 24.6 13.8 23.3C14.3 22.4 14.1 21.3 13.4 20.6L20.6 13.4C21.3 14.1 22.4 14.3 23.3 13.8C24.6 13.1 24.7 11.4 23.5 10.7C24.4 9.5 24.1 7.8 22.7 7.2C21 6.5 19.5 7.6 19.5 9.5C19.5 10.3 19.8 11 20.3 11.4L11.4 20.3C11 19.8 10.3 19.5 9.5 19.5Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/><path d="M13 19L19 13" stroke="#38bdf8" stroke-width="1.4" stroke-linecap="round"/><circle cx="22.5" cy="9.5" r="1.3" fill="#fde047"/></svg>`
+  },
+  '⚙️': {
+    id: 'mat_f2',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L18.2 7.2L21.6 6.4L22.2 9.8L25.6 10.4L24.8 13.8L27.5 16L24.8 18.2L25.6 21.6L22.2 22.2L21.6 25.6L18.2 24.8L16 27.5L13.8 24.8L10.4 25.6L9.8 22.2L6.4 21.6L7.2 18.2L4.5 16L7.2 13.8L6.4 10.4L9.8 9.8L10.4 6.4L13.8 7.2L16 4.5Z" fill="#cbd5e1" stroke="#38bdf8" stroke-width="1.2" stroke-linejoin="round"/><circle cx="16" cy="16" r="5.2" fill="#0f172a" stroke="#7dd3fc" stroke-width="1.4"/><circle cx="16" cy="16" r="2.2" fill="#38bdf8"/></svg>`
+  },
+  '🧪': {
+    id: 'mat_f3',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M13 5H19V9.5L25 22.2C25.8 24 24.5 26 22.5 26H9.5C7.5 26 6.2 24 7 22.2L13 9.5V5Z" fill="rgba(16,185,129,0.22)" stroke="#a7f3d0" stroke-width="1.5" stroke-linejoin="round"/><path d="M9.6 18.5H22.4L24 22.3C24.5 23.4 23.7 24.6 22.4 24.6H9.6C8.3 24.6 7.5 23.4 8 22.3L9.6 18.5Z" fill="#10b981"/><path d="M11.5 5H20.5" stroke="#fde047" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="21.5" r="1.4" fill="#ecfdf5"/><circle cx="18.5" cy="15.5" r="1.2" fill="#6ee7b7"/></svg>`
+  },
+  '❤️‍🔥': {
+    id: 'hp_elixir',
+    svg: `<svg viewBox="0 0 36 36" fill="none"><defs><linearGradient id="sao_elx_b" x1="18" y1="10" x2="18" y2="33" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fda4af"/><stop offset="45%" stop-color="#e11d48"/><stop offset="100%" stop-color="#881337"/></linearGradient><linearGradient id="sao_elx_g" x1="18" y1="3" x2="18" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fef9c3"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs><path d="M14.5 4H21.5L20.5 7.5H15.5L14.5 4Z" fill="url(#sao_elx_g)" stroke="#fef08a" stroke-width="0.9"/><rect x="13.5" y="7.5" width="9" height="3.2" rx="1.4" fill="#fbbf24" stroke="#fef9c3" stroke-width="0.9"/><path d="M15 10.7H21L23 14.5L27.5 18.8C29 20.3 29 22.8 27.5 24.4L21.5 31C19.6 33 16.4 33 14.5 31L8.5 24.4C7 22.8 7 20.3 8.5 18.8L13 14.5L15 10.7Z" fill="url(#sao_elx_b)" stroke="#fecdd3" stroke-width="1.35" stroke-linejoin="round"/><path d="M11 21.5L18 15L25 21.5L18 29.2L11 21.5Z" fill="#fb7185" opacity="0.58"/><path d="M13 18.5L15.8 15.8M11.8 21.5L14 19.3" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.9"/><path d="M18 16.5L19.5 20.2L23 21.5L19.5 22.8L18 26.5L16.5 22.8L13 21.5L16.5 20.2Z" fill="#fef08a"/><path d="M10.5 15.5C9 14 7 14.2 6.5 16M25.5 15.5C27 14 29 14.2 29.5 16" stroke="#fde047" stroke-width="1.4" stroke-linecap="round"/></svg>`
+  },
+  '🔥': {
+    id: 'mat_f4',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16.5 4C18.5 9 23.5 11.5 23.5 18.2C23.5 23 20.2 27.2 16 27.2C11.8 27.2 8.5 23.4 8.5 18.5C8.5 15 10.3 12.2 12.2 10.6C12.1 12.8 13.1 14 14.2 14.3C13.6 10.5 14.8 6.8 16.5 4Z" fill="#f97316" stroke="#fed7aa" stroke-width="1.3" stroke-linejoin="round"/><path d="M16.2 13.5C18 16 19.6 18 19.6 20.8C19.6 23.3 18 25.2 16 25.2C14 25.2 12.4 23.3 12.4 20.8C12.4 18.6 14 16.4 16.2 13.5Z" fill="#fef08a"/><path d="M16 18.8L17.4 21.8L16 23.8L14.6 21.8Z" fill="#ffffff"/></svg>`
+  },
+  '❄️': {
+    id: 'mat_f5',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4V28M5.6 10L26.4 22M26.4 10L5.6 22" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/><path d="M13.2 6.8L16 9.5L18.8 6.8M13.2 25.2L16 22.5L18.8 25.2M6.8 13.5L10.3 12.8L9.6 9.2M25.2 18.5L21.7 19.2L22.4 22.8M22.4 9.2L21.7 12.8L25.2 13.5M9.6 22.8L10.3 19.2L6.8 18.5" stroke="#e0f2fe" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 11.2L20.2 13.6V18.4L16 20.8L11.8 18.4V13.6L16 11.2Z" fill="#38bdf8" stroke="#ffffff" stroke-width="1.2"/></svg>`
+  },
+  // 2) Forge, Craft & Gear Icons
+  '🔨': {
+    id: 'hammer',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M12.5 6.5L22.5 10.5L20 16.5L10 12.5Z" fill="#f97316" stroke="#fff7ed" stroke-width="1.3" stroke-linejoin="round"/><path d="M15.8 14.8L8.2 26.2" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/><path d="M24 7L25 9.5L27.5 10.5L25 11.5L24 14L23 11.5L20.5 10.5L23 9.5Z" fill="#fef08a"/></svg>`
+  },
+  '⚒️': {
+    id: 'craft',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M7 18.5H25C25 21.5 22.6 23 20 23.4L21.8 27H10.2L12 23.4C9.2 23 7 21.2 7 18.5Z" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1.2" stroke-linejoin="round"/><path d="M13 6L21.5 9.5L19.5 14L11 10.5Z" fill="#f59e0b" stroke="#fef9c3" stroke-width="1.1" stroke-linejoin="round"/><path d="M15.6 12.4L10.2 19.5" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/><path d="M24.2 7.2L25.1 9.5L27.4 10.4L25.1 11.3L24.2 13.6L23.3 11.3L21 10.4L23.3 9.5Z" fill="#fde047"/></svg>`
+  },
+  '🎲': {
+    id: 'random_cube',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L26.5 10.5V21.5L16 27.5L5.5 21.5V10.5L16 4.5Z" fill="rgba(245,158,11,0.22)" stroke="#fde047" stroke-width="1.4" stroke-linejoin="round"/><path d="M16 4.5V16M16 16L26.5 10.5M16 16L5.5 10.5M16 16V27.5" stroke="#fbbf24" stroke-width="1.1" opacity="0.85"/><path d="M16 10.5L19.2 16L16 21.5L12.8 16Z" fill="#ffffff"/></svg>`
+  },
+  '⚔️': {
+    id: 'swords',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M7.5 24.5L22.5 7.5L25 7.5L25 10L10 24.5Z" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.1"/><path d="M24.5 24.5L9.5 7.5L7 7.5L7 10L22 24.5Z" fill="#e0e7ff" stroke="#818cf8" stroke-width="1.1"/><path d="M6.5 20.5L11.5 25.5M25.5 20.5L20.5 25.5" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/></svg>`
+  },
+  '🛡️': {
+    id: 'shield',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L25.5 8.5V16.8C25.5 22.4 21.4 26.2 16 28C10.6 26.2 6.5 22.4 6.5 16.8V8.5L16 4.5Z" fill="#1e3a5f" stroke="#7dd3fc" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 8.2V23.8M10.5 14.8H21.5" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/><path d="M16 11.5L18.5 14.8L16 18.1L13.5 14.8Z" fill="#e0f2fe"/></svg>`
+  },
+  // 3) Currencies & System Icons
+  '💰': {
+    id: 'col',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11" fill="#f59e0b" stroke="#fef08a" stroke-width="1.6"/><circle cx="16" cy="16" r="8" stroke="#92400e" stroke-width="1" stroke-dasharray="2 1.8"/><path d="M19.6 12.2C18.6 11.2 17.2 10.7 15.6 10.9C12.7 11.2 11 13.4 11 16C11 18.6 12.7 20.8 15.6 21.1C17.2 21.3 18.6 20.8 19.6 19.8" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><path d="M10 14.8H17.5M10 17.2H17.5" stroke="#fef9c3" stroke-width="1.2" stroke-linecap="round"/></svg>`
+  },
+  '💎': {
+    id: 'stone',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M10.5 6.5H21.5L27 13L16 26.5L5 13L10.5 6.5Z" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 13H27M10.5 6.5L12.5 13L16 26.5L19.5 13L21.5 6.5" stroke="#bae6fd" stroke-width="1.1"/></svg>`
+  },
+  '♦️': {
+    id: 'ruby',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L26 16L16 27.5L6 16L16 4.5Z" fill="#e11d48" stroke="#fda4af" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 9L21.5 16L16 23L10.5 16Z" fill="#fb7185"/><path d="M16 11.5L18.5 16L16 18.5L13.5 16Z" fill="#ffffff" opacity="0.9"/></svg>`
+  },
+  '📜': {
+    id: 'scroll',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="7" y="5.5" width="18" height="21" rx="3" fill="#fef3c7" stroke="#fbbf24" stroke-width="1.5"/><path d="M11 11.5H21M11 16H20M11 20.5H17" stroke="#92400e" stroke-width="1.8" stroke-linecap="round"/><circle cx="22.5" cy="22.5" r="3.5" fill="#e11d48" stroke="#fef08a" stroke-width="1.1"/></svg>`
+  },
+  '🎁': {
+    id: 'gift',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="6" y="13" width="20" height="13.5" rx="2.5" fill="#dc2626" stroke="#fde047" stroke-width="1.4"/><rect x="4.8" y="9.5" width="22.4" height="4.5" rx="1.6" fill="#ef4444" stroke="#fef08a" stroke-width="1.3"/><path d="M16 9.5V26.5" stroke="#fde047" stroke-width="2.6"/><path d="M16 9.5C13.5 5.5 9.5 6 10.5 9.5M16 9.5C18.5 5.5 22.5 6 21.5 9.5" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round"/></svg>`
+  },
+  '⚡': {
+    id: 'bolt',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M18.5 4.5L7.5 17.5H15.5L13.5 27.5L24.5 14.5H16.5L18.5 4.5Z" fill="#fde047" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/></svg>`
+  },
+  '✨': {
+    id: 'sparkle',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4L18.6 13.4L28 16L18.6 18.6L16 28L13.4 18.6L4 16L13.4 13.4L16 4Z" fill="#fef08a" stroke="#ffffff" stroke-width="1"/><circle cx="24.5" cy="8" r="1.8" fill="#7dd3fc"/></svg>`
+  },
+  '🌟': {
+    id: 'star',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L19.4 11.6L27.2 12.6L21.5 18L22.9 25.8L16 22L9.1 25.8L10.5 18L4.8 12.6L12.6 11.6L16 4.5Z" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.3" stroke-linejoin="round"/></svg>`
+  },
+  '🏰': {
+    id: 'guild',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L25.5 8.5V16.8C25.5 22.2 21.5 26 16 28C10.5 26 6.5 22.2 6.5 16.8V8.5L16 4.5Z" fill="#4f46e5" stroke="#c7d2fe" stroke-width="1.4"/><path d="M11 19L12.2 13L14.8 15.5L16 11.5L17.2 15.5L19.8 13L21 19H11Z" fill="#fde047"/></svg>`
+  },
+  '👑': {
+    id: 'crown',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M5.5 22.5L7.5 10.5L13 15.5L16 8.5L19 15.5L24.5 10.5L26.5 22.5H5.5Z" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.4" stroke-linejoin="round"/><rect x="6" y="23.5" width="20" height="2.8" rx="1.4" fill="#f59e0b"/></svg>`
+  },
+  '🔒': {
+    id: 'lock',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M11 14V10.5C11 7.7 13.2 5.5 16 5.5C18.8 5.5 21 7.7 21 10.5V14" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round"/><rect x="7.5" y="13.5" width="17" height="13" rx="3" fill="#475569" stroke="#e2e8f0" stroke-width="1.3"/><circle cx="16" cy="19.5" r="2" fill="#fbbf24"/></svg>`
+  },
+  '🔍': {
+    id: 'inspect',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="14" cy="14" r="7.5" fill="rgba(56,189,248,0.18)" stroke="#7dd3fc" stroke-width="2"/><path d="M19.8 19.8L26.2 26.2" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/></svg>`
+  },
+  '📊': {
+    id: 'stats',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="6" y="16" width="4.5" height="10" rx="1.5" fill="#38bdf8"/><rect x="13.8" y="10.5" width="4.5" height="15.5" rx="1.5" fill="#fbbf24"/><rect x="21.5" y="6" width="4.5" height="20" rx="1.5" fill="#4ade80"/></svg>`
+  },
+  '🎒': {
+    id: 'bag',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M12 9.5V8C12 6.6 13.1 5.5 14.5 5.5H17.5C18.9 5.5 20 6.6 20 8V9.5" stroke="#fde047" stroke-width="1.8"/><rect x="7" y="9.5" width="18" height="17" rx="3.8" fill="#64748b" stroke="#e2e8f0" stroke-width="1.3"/><rect x="13.5" y="15.5" width="5" height="5" rx="1.2" fill="#fbbf24"/></svg>`
+  },
+  '💾': {
+    id: 'save',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M7 6.5H21.5L25.5 10.5V25.5H7V6.5Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" stroke-linejoin="round"/><rect x="11" y="6.5" width="9" height="6.5" rx="1" fill="#7dd3fc"/><rect x="10.5" y="17.5" width="11" height="8" rx="1" fill="#1e3a5f" stroke="#38bdf8" stroke-width="1"/></svg>`
+  },
+  '🍀': {
+    id: 'clover',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="12.5" cy="12" r="4.5" fill="#4ade80"/><circle cx="19.5" cy="12" r="4.5" fill="#22c55e"/><circle cx="12.5" cy="18.8" r="4.5" fill="#22c55e"/><circle cx="19.5" cy="18.8" r="4.5" fill="#16a34a"/><path d="M16 19.5L15 27.5" stroke="#86efac" stroke-width="2" stroke-linecap="round"/></svg>`
+  },
+  '📋': {
+    id: 'quest_list',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><rect x="7.5" y="6.5" width="17" height="20" rx="2.8" fill="#0f2922" stroke="#6ee7b7" stroke-width="1.4"/><rect x="12" y="4.5" width="8" height="3.5" rx="1.5" fill="#fbbf24"/><path d="M11 13.5H21M11 18H19M11 22.5H16.5" stroke="#a7f3d0" stroke-width="1.7" stroke-linecap="round"/></svg>`
+  },
+  '🏆': {
+    id: 'trophy',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M10 6.5H22V14.5C22 18 19.3 20.5 16 20.5C12.7 20.5 10 18 10 14.5V6.5Z" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.3"/><path d="M10 9H6.5C6.5 13 8 15 10 15.5M22 9H25.5C25.5 13 24 15 22 15.5" stroke="#fde047" stroke-width="1.6" stroke-linecap="round"/><path d="M16 20.5V24.5M11.5 26H20.5" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/></svg>`
+  }
+};
+
+// Also alias emoji variants without variation selector (FE0F)
+SAO_GLOBAL_SVG_ICONS['⚙'] = SAO_GLOBAL_SVG_ICONS['⚙️'];
+SAO_GLOBAL_SVG_ICONS['❄'] = SAO_GLOBAL_SVG_ICONS['❄️'];
+SAO_GLOBAL_SVG_ICONS['⚒'] = SAO_GLOBAL_SVG_ICONS['⚒️'];
+SAO_GLOBAL_SVG_ICONS['⚔'] = SAO_GLOBAL_SVG_ICONS['⚔️'];
+SAO_GLOBAL_SVG_ICONS['🛡'] = SAO_GLOBAL_SVG_ICONS['🛡️'];
+SAO_GLOBAL_SVG_ICONS['♦'] = SAO_GLOBAL_SVG_ICONS['♦️'];
+SAO_GLOBAL_SVG_ICONS['❤‍🔥'] = SAO_GLOBAL_SVG_ICONS['❤️‍🔥'];
+
+const _SAO_ICON_REGEX = new RegExp(
+  Object.keys(SAO_GLOBAL_SVG_ICONS)
+    .sort((a, b) => b.length - a.length)
+    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|'),
+  'g'
+);
+
+function upgradeSaoIconsInRoot(root) {
+  if (!root || root.nodeType !== 1) return;
+  const rootModalId = root.id || root.closest?.('.modal')?.id || '';
+  const allowFlaskMatIcon = rootModalId === 'modal-forge' || rootModalId === 'modal-tower' || rootModalId === 'modal-result' || rootModalId === 'modal-quest';
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const targets = [];
+  let node;
+  while ((node = walker.nextNode())) {
+    const val = node.nodeValue;
+    if (!val || !_SAO_ICON_REGEX.test(val)) {
+      _SAO_ICON_REGEX.lastIndex = 0;
+      continue;
+    }
+    _SAO_ICON_REGEX.lastIndex = 0;
+    const p = node.parentElement;
+    if (!p) continue;
+    const tag = p.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'OPTION' || tag === 'INPUT' || tag === 'TEXTAREA') continue;
+    if (p.closest('.sao-ico, .sao-qd-svg, svg')) continue;
+    // Never touch elements that already render custom PNG/WebP icon images or weapon/skill/gear icon containers!
+    if (p.querySelector?.('img, canvas')) continue;
+    if (p.closest('.wsk-sk-ico, .wsk-wep-ico, .qslot-icon, .act-btn, .inv-slot-ico, .inv-eq-ico')) continue;
+    targets.push(node);
+  }
+  targets.forEach((txtNode) => {
+    const parent = txtNode.parentElement;
+    if (!parent) return;
+    const raw = txtNode.nodeValue || '';
+    const trimmed = raw.trim();
+    const inPotionSlot = Boolean(parent.closest('#modal-inventory, #modal-shop, #quickslot-bar, [data-qcard], [data-cid], [data-cons-id]'));
+    const isStandaloneEmoji = Boolean(SAO_GLOBAL_SVG_ICONS[trimmed]) && parent.childNodes.length === 1;
+    const frag = document.createDocumentFragment();
+    let lastIdx = 0;
+    let replacedAny = false;
+    _SAO_ICON_REGEX.lastIndex = 0;
+    let m;
+    while ((m = _SAO_ICON_REGEX.exec(raw)) !== null) {
+      const key = m[0];
+      // 1) Never split ZWJ compound emojis (prevents ❤️‍🔥 from splitting into ❤️ + 🔥)
+      const prevCh = m.index > 0 ? raw[m.index - 1] : '';
+      const nextCh = m.index + key.length < raw.length ? raw[m.index + key.length] : '';
+      if (prevCh === '\u200D' || nextCh === '\u200D') continue;
+      // 2) Preserve PNG potion placeholders ('🧪') inside Inventory / Shop / Quickslots!
+      if (key === '🧪' && (!allowFlaskMatIcon || inPotionSlot)) continue;
+
+      const spec = SAO_GLOBAL_SVG_ICONS[key];
+      if (!spec) continue;
+      if (m.index > lastIdx) {
+        frag.appendChild(document.createTextNode(raw.slice(lastIdx, m.index)));
+      }
+      const span = document.createElement('span');
+      span.className = isStandaloneEmoji
+        ? `sao-ico sao-ico-solo sao-ico-${spec.id}`
+        : `sao-ico sao-ico-${spec.id}`;
+      span.setAttribute('aria-hidden', 'true');
+      span.innerHTML = spec.svg;
+      frag.appendChild(span);
+      lastIdx = m.index + key.length;
+      replacedAny = true;
+    }
+    if (!replacedAny) return;
+    if (lastIdx < raw.length) {
+      frag.appendChild(document.createTextNode(raw.slice(lastIdx)));
+    }
+    parent.replaceChild(frag, txtNode);
+  });
+}
+
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  let _sanitizingPureBladeUi = false;
+  const sanitizePureBladeUiRoot = (root) => {
+    if (!root || root.nodeType !== 1) return;
+    const modalId = root.id || root.closest?.('.modal')?.id || '';
+    const isPatchModal = modalId === 'modal-patch';
+
+    root.querySelectorAll('.derived-row').forEach((row) => {
+      if (row.querySelector('strong.mag') || /마법\s*공격|마공/.test(row.textContent || '')) {
+        row.remove();
+      }
+    });
+    if (!isPatchModal) {
+      // Remove ANY stat row showing "마법 공격력" / "마법공격력" / "마공" across Forge, Inventory, Shop, Duel!
+      root.querySelectorAll('div, tr, li').forEach((el) => {
+        if (el.children.length > 3) return;
+        const txt = (el.textContent || '').trim();
+        if (!txt || txt.length > 48) return;
+        if (/마법\s*공격력?|마공\s*:/.test(txt) && !/물리|공격력\s*\d+\s*\/\s*마공/.test(txt)) {
+          el.remove();
+        }
+      });
+    }
+    root.querySelectorAll('option').forEach((opt) => {
+      const v = String(opt.value || '');
+      const t = String(opt.textContent || '');
+      if (v === 'staff' || v === 'axe_mace' || v === 'grimoire' || /지팡이|둔기|전투도끼/.test(t)) {
+        opt.remove();
+      }
+    });
+    // v21.47.1: Remove temporary stat buff filter tabs & 2nd/3rd potion quickslot cards ONLY inside Inventory/Shop (NEVER touch #modal-skills!)
+    const isSkillsModal = modalId === 'modal-skills' || Boolean(root.querySelector?.('.wsk-wep-bar, .wsk-skill-card'));
+    if (!isSkillsModal) {
+      root.querySelectorAll('[data-cf="buff"], [data-cfilter="buff"], [data-cons-filter="buff"], [data-qcard="1"], [data-qcard="2"], [data-qassign="1"], [data-qassign="2"]').forEach((el) => {
+        el.remove();
+      });
+      if (modalId === 'modal-shop') {
+        // Hide removed temporary stat buff subtab ("능력치 버프 포션 (60초)") & stretch HP potion tab cleanly
+        root.querySelectorAll('button').forEach((b) => {
+          const bt = (b.textContent || '').trim();
+          if (/능력치\s*버프\s*포션|버프\s*포션/.test(bt)) {
+            b.style.display = 'none';
+            if (b.parentElement) b.parentElement.style.gridTemplateColumns = '1fr';
+          }
+        });
+        root.querySelectorAll('[data-item-id], [data-buy], [data-cid], [data-cons], [data-id]').forEach((el) => {
+          const cid = el.dataset.itemId || el.dataset.buy || el.dataset.cid || el.dataset.cons || el.dataset.id || '';
+          if (isRemovedConsumableId(cid)) {
+            const card = el.closest('.shop-card, .shop-item, .shop-row, .shop-pot-card, .cons-shop-card') || el;
+            card.style.display = 'none';
+          }
+        });
+        root.querySelectorAll('.shop-card, .shop-item, .shop-row, .shop-pot-card, .cons-shop-card').forEach((card) => {
+          if (card.style.display === 'none') return;
+          const txt = card.textContent || '';
+          for (const rmName of REMOVED_CONSUMABLE_NAMES) {
+            if (rmName && txt.includes(rmName)) {
+              card.style.display = 'none';
+              break;
+            }
+          }
+        });
+        // Ensure #shop-root inner scroll container fills the unified fixed-height shop modal cleanly on every tab
+        const sr = root.querySelector('#shop-root') || root.firstElementChild;
+        if (sr && sr.children.length >= 2) {
+          const children = Array.from(sr.children);
+          children.forEach((ch, idx) => {
+            if (ch.classList.contains('pet-res-overlay') || ch.classList.contains('inv-confirm-overlay')) return;
+            if (idx < children.length - 1) {
+              ch.style.flexShrink = '0';
+            } else {
+              ch.style.flex = '1 1 auto';
+              ch.style.minHeight = '0';
+              ch.style.overflowY = 'auto';
+              ch.style.overflowX = 'hidden';
+            }
+          });
+        }
+      }
+      root.querySelectorAll('button').forEach((b) => {
+        if (b.classList.contains('wsk-btn') || b.hasAttribute('data-wsk-equip')) return;
+        const txt = (b.textContent || '').trim();
+        if (/^(✨\s*)?버프(\s*포션)?$/.test(txt) || /^Q[23]\b/.test(txt)) {
+          b.remove();
+        }
+      });
+      const qcard0 = root.querySelector('[data-qcard="0"]');
+      if (qcard0) {
+        const parentGrid = qcard0.parentElement;
+        if (parentGrid) parentGrid.style.gridTemplateColumns = '1fr';
+        qcard0.style.width = '100%';
+        qcard0.style.maxWidth = 'none';
+      }
+      const qassign0 = root.querySelector('[data-qassign="0"]');
+      if (qassign0 && qassign0.parentElement) {
+        qassign0.parentElement.style.gridTemplateColumns = '1fr';
+      }
+    }
+    if (!isPatchModal) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const orig = node.nodeValue;
+        if (!orig || !/(마공|물공|물리\s*공격)/.test(orig)) continue;
+        const next = orig
+          .replace(/\s*\/\s*마공\s*\d+/g, '')
+          .replace(/물리\s*공격\s*\(물공\)/g, '공격력')
+          .replace(/물리\s*공격력/g, '공격력')
+          .replace(/물리\s*공격/g, '공격력')
+          .replace(/물공/g, '공격력');
+        if (next !== orig) node.nodeValue = next;
+      }
+    }
+
+    // === v21.54 FORGE ENHANCE IMAGE FIX + WEAPON ATTACK SPEED & CRIT ENHANCE DISPLAY ===
+    const findSelectedItemByTitle = (container, isEquippedHint = null) => {
+      if (!save) return null;
+      const eqList = Object.values(save.equipped || {}).filter(Boolean);
+      const bagList = Array.isArray(save.bag) ? save.bag.filter(Boolean) : [];
+      const stoList = Array.isArray(save.storage) ? save.storage.filter(Boolean) : [];
+      const allItems = isEquippedHint === true
+        ? [...eqList, ...bagList, ...stoList]
+        : (isEquippedHint === false ? [...bagList, ...stoList, ...eqList] : [...eqList, ...bagList, ...stoList]);
+
+      // 1) Try direct active/selected uid in DOM first
+      const selEl = container.querySelector('.selected[data-uid], .active[data-uid], [data-forge-uid], [data-selected-uid]');
+      const domUid = selEl?.dataset?.uid || selEl?.dataset?.forgeUid || selEl?.dataset?.selectedUid;
+      if (domUid) {
+        const hit = allItems.find((x) => x.uid === domUid);
+        if (hit) return hit;
+      }
+      // 2) Match title text like "[희귀] +4 정예 쌍검" or "[전설] 미스릴 대검"
+      const txtAll = container.textContent || '';
+      const titleMatch = txtAll.match(/\[(?:초라한|일반|고급|희귀|영웅|전설|유일한)\]\s*(?:\+(\d+)\s*)?([^\n\r]+)/);
+      const lvMatch = txtAll.match(/Lv\.?\s*(\d+)/i);
+      const wantPlus = titleMatch && titleMatch[1] ? Number(titleMatch[1]) : 0;
+      const wantLv = lvMatch ? Number(lvMatch[1]) : null;
+      if (titleMatch) {
+        const rawRest = titleMatch[2].trim();
+        const byExact = allItems.find((it) => {
+          if (!it?.name || !rawRest.startsWith(it.name)) return false;
+          if ((it.plus || 0) !== wantPlus) return false;
+          if (wantLv !== null && (it.itemLevel || 1) !== wantLv) return false;
+          return true;
+        });
+        if (byExact) return byExact;
+        const byName = allItems.find((it) => it?.name && rawRest.startsWith(it.name));
+        if (byName) return byName;
+      }
+      return null;
+    };
+
+    if (modalId === 'modal-forge' && save) {
+      const fullTxt = root.textContent || '';
+      const isEnhanceView = /강화\s*성공\s*확률|강화하기/.test(fullTxt);
+      if (isEnhanceView) {
+        const isEquippedLoc = /위치\s*:\s*착용/.test(fullTxt);
+        const selItem = findSelectedItemByTitle(root, isEquippedLoc);
+        if (selItem) {
+          const iconPath = getItemIconPath(selItem);
+          // 1) Fix Center Forge Enhance Pedestal Image (replace missing/fallback sword+shield SVG with real PNG!)
+          if (iconPath) {
+            // Find the center preview box containing Lv.X badge (NOT a grid tile inside the bottom list)
+            const candidates = Array.from(root.querySelectorAll('div, span')).filter((el) => {
+              if (el.closest('button') || el.hasAttribute('data-uid')) return false;
+              const t = (el.textContent || '').trim();
+              if (!t || t.length > 26) return false;
+              if (!/Lv\.\s*\d+/.test(t)) return false;
+              // Skip if this is the stat card header or bottom tile
+              if (/유형|공격력|방어력|확률|강화하기/.test(t)) return false;
+              return el.children.length <= 5;
+            });
+            // Prefer the deepest/innermost tile box that contains Lv.N (and optionally +N)
+            const tileBox = candidates.sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length)[0];
+            if (tileBox) {
+              tileBox.classList.add('sao-forge-hero-box');
+              let heroImg = tileBox.querySelector('img.sao-forge-hero-img');
+              if (!heroImg) {
+                heroImg = document.createElement('img');
+                heroImg.className = 'wep-icon-img sao-forge-hero-img';
+                heroImg.alt = selItem.name || '';
+                tileBox.appendChild(heroImg);
+              }
+              if (heroImg.getAttribute('src') !== iconPath) {
+                heroImg.setAttribute('src', iconPath);
+              }
+              // Hide any fallback inline SVG / emoji icon inside the preview box while keeping +N and Lv.N badges visible!
+              Array.from(tileBox.children).forEach((ch) => {
+                if (ch === heroImg) return;
+                const ct = (ch.textContent || '').trim();
+                if (/^\+\d+$/.test(ct) || /^Lv\.?\s*\d+$/i.test(ct)) {
+                  ch.style.zIndex = '3';
+                  return;
+                }
+                if (ch.tagName === 'SVG' || ch.querySelector?.('svg') || ch.classList.contains('sao-ico') || ct.length <= 3) {
+                  ch.style.display = 'none';
+                }
+              });
+            }
+          }
+
+          // 2) Inject Weapon Attack Speed & Crit Chance rows (with +1 enhancement preview delta!)
+          const existingWepRows = root.querySelectorAll('.sao-forge-wep-extra-row');
+          if (selItem.slot === 'weapon') {
+            const curEff = getEffectiveItemValues(selItem);
+            const curPlus = Math.max(0, Number(selItem.plus || 0));
+            const nextEff = getEffectiveItemValues({ ...selItem, plus: curPlus + 1 });
+            const apsDelta = Math.max(0, Number((nextEff.atkSpeed - curEff.atkSpeed).toFixed(2)));
+            const critDelta = Math.max(0, Number((nextEff.critPct - curEff.critPct).toFixed(1)));
+            const sig = `${selItem.uid}_${curPlus}_${curEff.atkSpeed}_${curEff.critPct}`;
+
+            // Find the "공격력" stat row inside the Forge stat card
+            const atkRow = Array.from(root.querySelectorAll('div')).find((el) => {
+              if (el.children.length < 2 || el.children.length > 3) return false;
+              const t = (el.textContent || '').trim();
+              return /^[^\n]{0,8}공격력\s*\d+/.test(t) && t.length < 44;
+            });
+            if (atkRow && atkRow.parentElement) {
+              const prevSig = atkRow.parentElement.dataset.saoWepSig;
+              if (prevSig !== sig || existingWepRows.length === 0) {
+                existingWepRows.forEach((r) => r.remove());
+                atkRow.parentElement.dataset.saoWepSig = sig;
+                const rowClass = atkRow.className || 'sao-forge-stat-row';
+
+                const aspdRow = document.createElement('div');
+                aspdRow.className = `${rowClass} sao-forge-wep-extra-row`;
+                aspdRow.innerHTML = `
+                  <span>⚡ 공격 속도</span>
+                  <strong>${curEff.atkSpeed.toFixed(2)}/s${curPlus < 15 && apsDelta > 0 ? ` <span class="sao-enh-up">(+${apsDelta.toFixed(2)})</span>` : ''}</strong>
+                `;
+
+                const critRow = document.createElement('div');
+                critRow.className = `${rowClass} sao-forge-wep-extra-row`;
+                critRow.innerHTML = `
+                  <span>🎯 치명타 확률</span>
+                  <strong>+${curEff.critPct.toFixed(1)}%${curPlus < 15 && critDelta > 0 ? ` <span class="sao-enh-up">(+${critDelta.toFixed(1)}%)</span>` : ''}</strong>
+                `;
+
+                atkRow.insertAdjacentElement('afterend', critRow);
+                atkRow.insertAdjacentElement('afterend', aspdRow);
+              }
+            }
+          } else {
+            existingWepRows.forEach((r) => r.remove());
+          }
+        }
+      }
+      // Keep bottom forge grid weapon/gear PNGs refreshed on every re-render!
+      if (!root._wepIconRafPending) {
+        root._wepIconRafPending = true;
+        requestAnimationFrame(() => {
+          root._wepIconRafPending = false;
+          refreshWeaponIcons();
+        });
+      }
+    }
+
+    // Also display Weapon Attack Speed & Crit Chance inside Inventory Equipment Detail Popup!
+    if (modalId === 'modal-inventory' && save) {
+      const detCard = root.querySelector('.inv-detail-card');
+      if (detCard && !detCard.querySelector('.sao-inv-wep-extra')) {
+        const detItem = findSelectedItemByTitle(detCard, null);
+        if (detItem && detItem.slot === 'weapon') {
+          const atkLine = Array.from(detCard.querySelectorAll('div')).find((d) => d.children.length <= 3 && /^공격력\s*:/.test((d.textContent || '').trim()));
+          if (atkLine) {
+            const eff = getEffectiveItemValues(detItem);
+            const eqWep = save.equipped?.weapon;
+            const eqEff = eqWep ? getEffectiveItemValues(eqWep) : { atkSpeed: 0, critPct: 0 };
+            const isSameEq = Boolean(eqWep && eqWep.uid === detItem.uid);
+            const fmtDiff = (a, b, unit) => {
+              if (isSameEq) return '';
+              const d = Number((a - b).toFixed(2));
+              if (d > 0.005) return ` <span class="inv-diff-pos">(+${d}${unit})</span>`;
+              if (d < -0.005) return ` <span class="inv-diff-neg">(${d}${unit})</span>`;
+              return '';
+            };
+            const aspdLine = document.createElement('div');
+            aspdLine.className = 'sao-inv-wep-extra';
+            aspdLine.innerHTML = `공격 속도: <strong>${eff.atkSpeed.toFixed(2)}/s</strong>${eff.aspdBonusPct > 0 ? ` <small style="color:#7dd3fc">(+${(eff.aspdBonusPct * 100).toFixed(1)}%)</small>` : ''}${fmtDiff(eff.atkSpeed, eqEff.atkSpeed, '/s')}`;
+            const critLine = document.createElement('div');
+            critLine.className = 'sao-inv-wep-extra';
+            critLine.innerHTML = `치명타 확률: <strong>+${eff.critPct.toFixed(1)}%</strong>${fmtDiff(eff.critPct, eqEff.critPct, '%')}`;
+            atkLine.insertAdjacentElement('afterend', critLine);
+            atkLine.insertAdjacentElement('afterend', aspdLine);
+          }
+        }
+      }
+    }
+    // v21.52 + v21.53: Duel Lobby legacy weapon name sync + AI Difficulty Selector (하 / 중 / 상)!
+    if (modalId === 'modal-duel' || Boolean(root.querySelector?.('.duel-panel, .duel-root'))) {
+      const duelRoot = root.querySelector('.duel-root') || root;
+      const isAiDuelView = /AI\s*1:1\s*실전\s*결투|AI\s*도전자/.test(duelRoot.textContent || '');
+      const existingBar = duelRoot.querySelector('.sao-ai-diff-bar');
+      if (isAiDuelView) {
+        if (!existingBar) {
+          const curDiff = getDuelAiDifficultyId();
+          const bar = document.createElement('div');
+          bar.className = 'sao-ai-diff-bar';
+          bar.innerHTML = `
+            <div class="sao-ai-diff-head">
+              <span class="sao-ai-diff-title">🤖 AI 전투 난이도</span>
+              <span class="sao-ai-diff-desc" id="sao-ai-diff-desc">${DUEL_AI_DIFFICULTIES[curDiff].desc}</span>
+            </div>
+            <div class="sao-ai-diff-pills">
+              ${['easy', 'normal', 'hard'].map((dk) => {
+                const cfg = DUEL_AI_DIFFICULTIES[dk];
+                return `<button type="button" class="sao-ai-diff-btn diff-${dk}${curDiff === dk ? ' active' : ''}" data-aidiff="${dk}"><strong>${cfg.label}</strong><small>${cfg.badge}</small></button>`;
+              }).join('')}
+            </div>
+          `;
+          const recordBar = duelRoot.querySelector('.duel-record-bar');
+          const tabRow = recordBar?.nextElementSibling;
+          if (tabRow && tabRow.parentElement) {
+            tabRow.insertAdjacentElement('afterend', bar);
+          } else {
+            duelRoot.insertBefore(bar, duelRoot.firstChild);
+          }
+          bar.querySelectorAll('[data-aidiff]').forEach((b) => {
+            b.addEventListener('click', () => {
+              const dk = b.dataset.aidiff;
+              if (!DUEL_AI_DIFFICULTIES[dk]) return;
+              if (save) {
+                save.duelAiDifficulty = dk;
+                persistSave();
+              }
+              bar.querySelectorAll('[data-aidiff]').forEach((x) => x.classList.toggle('active', x.dataset.aidiff === dk));
+              const descEl = bar.querySelector('#sao-ai-diff-desc');
+              if (descEl) descEl.textContent = DUEL_AI_DIFFICULTIES[dk].desc;
+              showToast(`🤖 AI 결투 난이도 [${DUEL_AI_DIFFICULTIES[dk].label} · ${DUEL_AI_DIFFICULTIES[dk].badge}] 설정!`);
+            });
+          });
+        }
+      } else if (existingBar) {
+        existingBar.remove();
+      }
+      const duelWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let dNode;
+      while ((dNode = duelWalker.nextNode())) {
+        const dv = dNode.nodeValue || '';
+        if (!/무기\s*·\s*전투력/.test(dv)) continue;
+        const card = dNode.parentElement?.closest?.('[class*="card"], [class*="fighter"], [class*="slot"], [class*="box"], div')?.parentElement || dNode.parentElement?.parentElement;
+        let oppName = '';
+        if (card) {
+          const titleEl = card.querySelector('strong, h4, h3, [class*="name"]');
+          if (titleEl) {
+            oppName = (titleEl.textContent || '').replace(/Lv\.\s*\d+.*/i, '').trim();
+          }
+        }
+        const mappedWepId = resolveActiveBladeWeaponId(null, oppName);
+        const mappedWepName = WEAPON_TYPES[mappedWepId]?.name || '한손검';
+        dNode.nodeValue = dv.replace(/무기(\s*·\s*전투력)/g, `${mappedWepName}$1`);
+      }
+    }
+    // v21.50: Inventory UX polish — Rename "던전 장비" -> "장비" & inject compact "등급정리" / "창고정리" button!
+    if (modalId === 'modal-inventory') {
+      const invHdr = root.querySelector('.inv-right-header');
+      if (invHdr) {
+        // 1) Rename "던전 장비 (무기 · 방어구 · 목걸이 · 반지)" -> "장비"
+        const hdrWalker = document.createTreeWalker(invHdr, NodeFilter.SHOW_TEXT);
+        let hNode;
+        while ((hNode = hdrWalker.nextNode())) {
+          const v = hNode.nodeValue || '';
+          if (v.includes('던전 장비')) {
+            hNode.nodeValue = v.replace(/던전\s*장비\s*\([\s\S]*?\)/g, '장비').replace(/던전\s*장비/g, '장비');
+          }
+        }
+        // 2) Inject compact small Sort button on Bag / Dismantle / Storage headers!
+        const hdrTxt = (invHdr.textContent || '').trim();
+        let sortMode = null;
+        if (/창고/.test(hdrTxt)) sortMode = 'storage';
+        else if (/분해/.test(hdrTxt)) sortMode = 'dismantle';
+        else if (/장비/.test(hdrTxt) && !/능력치|소모품|펫/.test(hdrTxt)) sortMode = 'bag';
+
+        if (sortMode && !invHdr.querySelector('.inv-sort-mini-btn')) {
+          const rightSpans = Array.from(invHdr.children);
+          const countEl = rightSpans.length >= 2 ? rightSpans[rightSpans.length - 1] : null;
+          const sortBtn = document.createElement('button');
+          sortBtn.type = 'button';
+          sortBtn.className = 'inv-sort-mini-btn';
+          sortBtn.dataset.sortMode = sortMode;
+          sortBtn.textContent = sortMode === 'storage' ? '창고정리' : '등급정리';
+          sortBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (!save) return;
+            const scroller = document.querySelector('#modal-inventory .inv-right-body') || document.querySelector('#modal-inventory .inv-body');
+            const prevTop = scroller ? scroller.scrollTop : 0;
+            if (sortMode === 'storage') {
+              sortGearListByRarity(save.storage);
+              persistSave();
+              openInventoryModal('storage');
+              showToast('✨ 창고를 등급순으로 정리했습니다!');
+            } else {
+              enforceBagCapacityToStorage(save, { notify: false });
+              sortGearListByRarity(save.bag);
+              persistSave();
+              openInventoryModal(sortMode);
+              showToast('✨ 장비를 등급순으로 정리했습니다!');
+            }
+            requestAnimationFrame(() => {
+              refreshWeaponIcons();
+              const scAfter = document.querySelector('#modal-inventory .inv-right-body') || document.querySelector('#modal-inventory .inv-body');
+              if (scAfter) scAfter.scrollTop = prevTop;
+            });
+          });
+          if (countEl) {
+            const ctrlWrap = document.createElement('span');
+            ctrlWrap.className = 'inv-hdr-right-wrap';
+            invHdr.insertBefore(ctrlWrap, countEl);
+            ctrlWrap.appendChild(sortBtn);
+            ctrlWrap.appendChild(countEl);
+          } else {
+            invHdr.appendChild(sortBtn);
+          }
+        }
+      }
+    }
+    // v21.49: Upgrade all raw emojis in this modal/HUD into crisp SAO vector SVG icons!
+    upgradeSaoIconsInRoot(root);
+  };
+
+  // v21.50: Capture-phase Confirmation Popup when pressing "선택 분해 (N개)" in Dismantle tab!
+  document.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('#modal-inventory button');
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.saoConfirmed === '1') return;
+    const txt = (btn.textContent || '').trim();
+    const m = txt.match(/선택\s*분해\s*\((\d+)\s*개?\)/);
+    if (!m) return;
+    const cnt = Number(m[1] || 0);
+    if (cnt <= 0) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+
+    document.getElementById('sao-sel-dismantle-confirm')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'sao-sel-dismantle-confirm';
+    overlay.className = 'inv-confirm-overlay';
+    overlay.innerHTML = `
+      <div class="inv-confirm-card">
+        <div class="inv-confirm-title">⚠️ 선택 장비 분해 확인</div>
+        <div class="inv-confirm-body">
+          <p>선택한 장비 <strong>${cnt}개</strong>를 정말 분해하시겠습니까?</p>
+          <p class="inv-confirm-sub">분해된 장비는 복구할 수 없으며 강화석과 콜로 환원됩니다.</p>
+        </div>
+        <div class="inv-confirm-actions">
+          <button type="button" class="inv-confirm-btn cancel" id="sao-sel-dis-cancel">취소</button>
+          <button type="button" class="inv-confirm-btn ok" id="sao-sel-dis-ok">분해하기</button>
+        </div>
+      </div>
+    `;
+    const invModal = document.getElementById('modal-inventory') || document.body;
+    invModal.appendChild(overlay);
+    overlay.addEventListener('click', (ev) => {
+      if (ev.target === overlay) overlay.remove();
+    });
+    overlay.querySelector('#sao-sel-dis-cancel')?.addEventListener('click', () => overlay.remove());
+    overlay.querySelector('#sao-sel-dis-ok')?.addEventListener('click', () => {
+      overlay.remove();
+      btn.dataset.saoConfirmed = '1';
+      try {
+        btn.click();
+      } finally {
+        delete btn.dataset.saoConfirmed;
+      }
+    });
+  }, true);
+  const _pureBladeObserver = new MutationObserver((mutations) => {
+    if (_sanitizingPureBladeUi) return;
+    _sanitizingPureBladeUi = true;
+    try {
+      const touched = new Set();
+      for (const m of mutations) {
+        const el = m.target?.nodeType === 1 ? m.target : m.target?.parentElement;
+        if (!el) continue;
+        const modal = el.closest?.('.modal');
+        if (modal) {
+          touched.add(modal);
+        } else {
+          const hudRoot = el.closest?.('#top-bar, .top-bar, #quest-hud-widget, #town-dock, #active-buffs-row');
+          if (hudRoot) touched.add(hudRoot);
+        }
+      }
+      touched.forEach((elRoot) => {
+        try { sanitizePureBladeUiRoot(elRoot); } catch (err) { console.error('[SAO UI Sanitize]', err); }
+      });
+    } finally {
+      _sanitizingPureBladeUi = false;
+    }
+  });
+  const _attachPureBladeObserver = () => {
+    if (document.body) {
+      document.body.classList.add('sao-theme-v2149');
+      _sanitizingPureBladeUi = true;
+      try {
+        document.querySelectorAll('#top-bar, .top-bar, #quest-hud-widget, #town-dock, .modal').forEach((elRoot) => {
+          try { sanitizePureBladeUiRoot(elRoot); } catch (err) { console.error('[SAO UI Init]', err); }
+        });
+      } finally {
+        _sanitizingPureBladeUi = false;
+      }
+      _pureBladeObserver.observe(document.body, { childList: true, subtree: true });
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _attachPureBladeObserver);
+  else _attachPureBladeObserver();
+}
 
 openCharacterScreen(false);
 requestAnimationFrame(animate);
