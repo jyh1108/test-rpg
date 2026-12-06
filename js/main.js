@@ -279,16 +279,25 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   let _sanitizingPureBladeUi = false;
   const sanitizePureBladeUiRoot = (root) => {
     if (!root || root.nodeType !== 1) return;
+    const modalId = root.id || root.closest?.('.modal')?.id || '';
+    const isPatchModal = modalId === 'modal-patch';
+
     root.querySelectorAll('.derived-row').forEach((row) => {
-      if (row.querySelector('strong.mag') || /마법공격|마공/.test(row.textContent || '')) {
+      if (row.querySelector('strong.mag') || /마법\s*공격|마공/.test(row.textContent || '')) {
         row.remove();
       }
     });
-    root.querySelectorAll('.inv-detail-card div, .forge-card div, .shop-card div').forEach((el) => {
-      if (el.children.length <= 2 && /^\s*(마법공격력|마공)\s*:/.test(el.textContent || '')) {
-        el.remove();
-      }
-    });
+    if (!isPatchModal) {
+      // Remove ANY stat row showing "마법 공격력" / "마법공격력" / "마공" across Forge, Inventory, Shop, Duel!
+      root.querySelectorAll('div, tr, li').forEach((el) => {
+        if (el.children.length > 3) return;
+        const txt = (el.textContent || '').trim();
+        if (!txt || txt.length > 48) return;
+        if (/마법\s*공격력?|마공\s*:/.test(txt) && !/물리|공격력\s*\d+\s*\/\s*마공/.test(txt)) {
+          el.remove();
+        }
+      });
+    }
     root.querySelectorAll('option').forEach((opt) => {
       const v = String(opt.value || '');
       const t = String(opt.textContent || '');
@@ -297,7 +306,6 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       }
     });
     // v21.47.1: Remove temporary stat buff filter tabs & 2nd/3rd potion quickslot cards ONLY inside Inventory/Shop (NEVER touch #modal-skills!)
-    const modalId = root.id || root.closest?.('.modal')?.id || '';
     const isSkillsModal = modalId === 'modal-skills' || Boolean(root.querySelector?.('.wsk-wep-bar, .wsk-skill-card'));
     if (!isSkillsModal) {
       root.querySelectorAll('[data-cf="buff"], [data-cfilter="buff"], [data-cons-filter="buff"], [data-qcard="1"], [data-qcard="2"], [data-qassign="1"], [data-qassign="2"]').forEach((el) => {
@@ -365,17 +373,195 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         qassign0.parentElement.style.gridTemplateColumns = '1fr';
       }
     }
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-      const orig = node.nodeValue;
-      if (!orig || !/(마공|물공|물리공격)/.test(orig)) continue;
-      const next = orig
-        .replace(/\s*\/\s*마공\s*\d+/g, '')
-        .replace(/물리공격\(물공\)/g, '공격력')
-        .replace(/물리공격력:/g, '공격력:')
-        .replace(/물공\s+(?=\d)/g, '공격력 ');
-      if (next !== orig) node.nodeValue = next;
+    if (!isPatchModal) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const orig = node.nodeValue;
+        if (!orig || !/(마공|물공|물리\s*공격)/.test(orig)) continue;
+        const next = orig
+          .replace(/\s*\/\s*마공\s*\d+/g, '')
+          .replace(/물리\s*공격\s*\(물공\)/g, '공격력')
+          .replace(/물리\s*공격력/g, '공격력')
+          .replace(/물리\s*공격/g, '공격력')
+          .replace(/물공/g, '공격력');
+        if (next !== orig) node.nodeValue = next;
+      }
+    }
+
+    // === v21.54 FORGE ENHANCE IMAGE FIX + WEAPON ATTACK SPEED & CRIT ENHANCE DISPLAY ===
+    const findSelectedItemByTitle = (container, isEquippedHint = null) => {
+      if (!save) return null;
+      const eqList = Object.values(save.equipped || {}).filter(Boolean);
+      const bagList = Array.isArray(save.bag) ? save.bag.filter(Boolean) : [];
+      const stoList = Array.isArray(save.storage) ? save.storage.filter(Boolean) : [];
+      const allItems = isEquippedHint === true
+        ? [...eqList, ...bagList, ...stoList]
+        : (isEquippedHint === false ? [...bagList, ...stoList, ...eqList] : [...eqList, ...bagList, ...stoList]);
+
+      // 1) Try direct active/selected uid in DOM first
+      const selEl = container.querySelector('.selected[data-uid], .active[data-uid], [data-forge-uid], [data-selected-uid]');
+      const domUid = selEl?.dataset?.uid || selEl?.dataset?.forgeUid || selEl?.dataset?.selectedUid;
+      if (domUid) {
+        const hit = allItems.find((x) => x.uid === domUid);
+        if (hit) return hit;
+      }
+      // 2) Match title text like "[희귀] +4 정예 쌍검" or "[전설] 미스릴 대검"
+      const txtAll = container.textContent || '';
+      const titleMatch = txtAll.match(/\[(?:초라한|일반|고급|희귀|영웅|전설|유일한)\]\s*(?:\+(\d+)\s*)?([^\n\r]+)/);
+      const lvMatch = txtAll.match(/Lv\.?\s*(\d+)/i);
+      const wantPlus = titleMatch && titleMatch[1] ? Number(titleMatch[1]) : 0;
+      const wantLv = lvMatch ? Number(lvMatch[1]) : null;
+      if (titleMatch) {
+        const rawRest = titleMatch[2].trim();
+        const byExact = allItems.find((it) => {
+          if (!it?.name || !rawRest.startsWith(it.name)) return false;
+          if ((it.plus || 0) !== wantPlus) return false;
+          if (wantLv !== null && (it.itemLevel || 1) !== wantLv) return false;
+          return true;
+        });
+        if (byExact) return byExact;
+        const byName = allItems.find((it) => it?.name && rawRest.startsWith(it.name));
+        if (byName) return byName;
+      }
+      return null;
+    };
+
+    if (modalId === 'modal-forge' && save) {
+      const fullTxt = root.textContent || '';
+      const isEnhanceView = /강화\s*성공\s*확률|강화하기/.test(fullTxt);
+      if (isEnhanceView) {
+        const isEquippedLoc = /위치\s*:\s*착용/.test(fullTxt);
+        const selItem = findSelectedItemByTitle(root, isEquippedLoc);
+        if (selItem) {
+          const iconPath = getItemIconPath(selItem);
+          // 1) Fix Center Forge Enhance Pedestal Image (replace missing/fallback sword+shield SVG with real PNG!)
+          if (iconPath) {
+            // Find the center preview box containing Lv.X badge (NOT a grid tile inside the bottom list)
+            const candidates = Array.from(root.querySelectorAll('div, span')).filter((el) => {
+              if (el.closest('button') || el.hasAttribute('data-uid')) return false;
+              const t = (el.textContent || '').trim();
+              if (!t || t.length > 26) return false;
+              if (!/Lv\.\s*\d+/.test(t)) return false;
+              // Skip if this is the stat card header or bottom tile
+              if (/유형|공격력|방어력|확률|강화하기/.test(t)) return false;
+              return el.children.length <= 5;
+            });
+            // Prefer the deepest/innermost tile box that contains Lv.N (and optionally +N)
+            const tileBox = candidates.sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length)[0];
+            if (tileBox) {
+              tileBox.classList.add('sao-forge-hero-box');
+              let heroImg = tileBox.querySelector('img.sao-forge-hero-img');
+              if (!heroImg) {
+                heroImg = document.createElement('img');
+                heroImg.className = 'wep-icon-img sao-forge-hero-img';
+                heroImg.alt = selItem.name || '';
+                tileBox.appendChild(heroImg);
+              }
+              if (heroImg.getAttribute('src') !== iconPath) {
+                heroImg.setAttribute('src', iconPath);
+              }
+              // Hide any fallback inline SVG / emoji icon inside the preview box while keeping +N and Lv.N badges visible!
+              Array.from(tileBox.children).forEach((ch) => {
+                if (ch === heroImg) return;
+                const ct = (ch.textContent || '').trim();
+                if (/^\+\d+$/.test(ct) || /^Lv\.?\s*\d+$/i.test(ct)) {
+                  ch.style.zIndex = '3';
+                  return;
+                }
+                if (ch.tagName === 'SVG' || ch.querySelector?.('svg') || ch.classList.contains('sao-ico') || ct.length <= 3) {
+                  ch.style.display = 'none';
+                }
+              });
+            }
+          }
+
+          // 2) Inject Weapon Attack Speed & Crit Chance rows (with +1 enhancement preview delta!)
+          const existingWepRows = root.querySelectorAll('.sao-forge-wep-extra-row');
+          if (selItem.slot === 'weapon') {
+            const curEff = getEffectiveItemValues(selItem);
+            const curPlus = Math.max(0, Number(selItem.plus || 0));
+            const nextEff = getEffectiveItemValues({ ...selItem, plus: curPlus + 1 });
+            const apsDelta = Math.max(0, Number((nextEff.atkSpeed - curEff.atkSpeed).toFixed(2)));
+            const critDelta = Math.max(0, Number((nextEff.critPct - curEff.critPct).toFixed(1)));
+            const sig = `${selItem.uid}_${curPlus}_${curEff.atkSpeed}_${curEff.critPct}`;
+
+            // Find the "공격력" stat row inside the Forge stat card
+            const atkRow = Array.from(root.querySelectorAll('div')).find((el) => {
+              if (el.children.length < 2 || el.children.length > 3) return false;
+              const t = (el.textContent || '').trim();
+              return /^[^\n]{0,8}공격력\s*\d+/.test(t) && t.length < 44;
+            });
+            if (atkRow && atkRow.parentElement) {
+              const prevSig = atkRow.parentElement.dataset.saoWepSig;
+              if (prevSig !== sig || existingWepRows.length === 0) {
+                existingWepRows.forEach((r) => r.remove());
+                atkRow.parentElement.dataset.saoWepSig = sig;
+                const rowClass = atkRow.className || 'sao-forge-stat-row';
+
+                const aspdRow = document.createElement('div');
+                aspdRow.className = `${rowClass} sao-forge-wep-extra-row`;
+                aspdRow.innerHTML = `
+                  <span>⚡ 공격 속도</span>
+                  <strong>${curEff.atkSpeed.toFixed(2)}/s${curPlus < 15 && apsDelta > 0 ? ` <span class="sao-enh-up">(+${apsDelta.toFixed(2)})</span>` : ''}</strong>
+                `;
+
+                const critRow = document.createElement('div');
+                critRow.className = `${rowClass} sao-forge-wep-extra-row`;
+                critRow.innerHTML = `
+                  <span>🎯 치명타 확률</span>
+                  <strong>+${curEff.critPct.toFixed(1)}%${curPlus < 15 && critDelta > 0 ? ` <span class="sao-enh-up">(+${critDelta.toFixed(1)}%)</span>` : ''}</strong>
+                `;
+
+                atkRow.insertAdjacentElement('afterend', critRow);
+                atkRow.insertAdjacentElement('afterend', aspdRow);
+              }
+            }
+          } else {
+            existingWepRows.forEach((r) => r.remove());
+          }
+        }
+      }
+      // Keep bottom forge grid weapon/gear PNGs refreshed on every re-render!
+      if (!root._wepIconRafPending) {
+        root._wepIconRafPending = true;
+        requestAnimationFrame(() => {
+          root._wepIconRafPending = false;
+          refreshWeaponIcons();
+        });
+      }
+    }
+
+    // Also display Weapon Attack Speed & Crit Chance inside Inventory Equipment Detail Popup!
+    if (modalId === 'modal-inventory' && save) {
+      const detCard = root.querySelector('.inv-detail-card');
+      if (detCard && !detCard.querySelector('.sao-inv-wep-extra')) {
+        const detItem = findSelectedItemByTitle(detCard, null);
+        if (detItem && detItem.slot === 'weapon') {
+          const atkLine = Array.from(detCard.querySelectorAll('div')).find((d) => d.children.length <= 3 && /^공격력\s*:/.test((d.textContent || '').trim()));
+          if (atkLine) {
+            const eff = getEffectiveItemValues(detItem);
+            const eqWep = save.equipped?.weapon;
+            const eqEff = eqWep ? getEffectiveItemValues(eqWep) : { atkSpeed: 0, critPct: 0 };
+            const isSameEq = Boolean(eqWep && eqWep.uid === detItem.uid);
+            const fmtDiff = (a, b, unit) => {
+              if (isSameEq) return '';
+              const d = Number((a - b).toFixed(2));
+              if (d > 0.005) return ` <span class="inv-diff-pos">(+${d}${unit})</span>`;
+              if (d < -0.005) return ` <span class="inv-diff-neg">(${d}${unit})</span>`;
+              return '';
+            };
+            const aspdLine = document.createElement('div');
+            aspdLine.className = 'sao-inv-wep-extra';
+            aspdLine.innerHTML = `공격 속도: <strong>${eff.atkSpeed.toFixed(2)}/s</strong>${eff.aspdBonusPct > 0 ? ` <small style="color:#7dd3fc">(+${(eff.aspdBonusPct * 100).toFixed(1)}%)</small>` : ''}${fmtDiff(eff.atkSpeed, eqEff.atkSpeed, '/s')}`;
+            const critLine = document.createElement('div');
+            critLine.className = 'sao-inv-wep-extra';
+            critLine.innerHTML = `치명타 확률: <strong>+${eff.critPct.toFixed(1)}%</strong>${fmtDiff(eff.critPct, eqEff.critPct, '%')}`;
+            atkLine.insertAdjacentElement('afterend', critLine);
+            atkLine.insertAdjacentElement('afterend', aspdLine);
+          }
+        }
+      }
     }
     // v21.52 + v21.53: Duel Lobby legacy weapon name sync + AI Difficulty Selector (하 / 중 / 상)!
     if (modalId === 'modal-duel' || Boolean(root.querySelector?.('.duel-panel, .duel-root'))) {
@@ -865,23 +1051,32 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
 }
 
 function getEffectiveItemValues(item) {
-  if (!item) return { patk: 0, matk: 0, hp: 0, def: 0 };
+  if (!item) return { patk: 0, matk: 0, hp: 0, def: 0, atkSpeed: 0, aspdBonusPct: 0, critPct: 0 };
   if (item.slot === 'weapon') {
     const wt = WEAPON_TYPES[item.weaponTypeId] || WEAPON_TYPES.sword_shield;
-    const enhanceMult = 1 + (item.plus || 0) * 0.10;
-    const flatAdd = (item.plus || 0) * 4;
+    const plus = Math.max(0, Number(item.plus || 0));
+    const enhanceMult = 1 + plus * 0.10;
+    const flatAdd = plus * 4;
+    const baseAps = 1 / Math.max(0.25, wt.atkCd || 0.8);
+    const aspdBonusPct = plus * 0.025; // +2.5% attack speed per enhancement level
+    const atkSpeed = Number((baseAps * (1 + aspdBonusPct)).toFixed(2));
+    const critPct = Number((((wt.critBonus || 0) + plus * 0.015) * 100).toFixed(1)); // +1.5% crit chance per enhancement level
     return {
       patk: Math.round((item.patk || 0) * enhanceMult + flatAdd),
       matk: 0,
       hp: 0,
-      def: Math.round((item.def || 0) * enhanceMult)
+      def: Math.round((item.def || 0) * enhanceMult),
+      atkSpeed,
+      aspdBonusPct,
+      critPct
     };
   }
   const enhanceMult = 1 + (item.plus || 0) * 0.09;
   return {
     patk: 0, matk: 0,
     hp: Math.round((item.hp || 0) * enhanceMult + (item.plus || 0) * 8),
-    def: Math.round((item.def || 0) * enhanceMult + (item.plus || 0) * 1)
+    def: Math.round((item.def || 0) * enhanceMult + (item.plus || 0) * 1),
+    atkSpeed: 0, aspdBonusPct: 0, critPct: 0
   };
 }
 
@@ -1241,10 +1436,11 @@ function getPlayerStats() {
 
   const moveSpeedPct = Math.min(0.45, totalStats.agi * 0.005 + setMspdPct);
   const moveSpeed = 3.75 * (1 + moveSpeedPct);
-  const atkSpeedPct = Math.min(0.65, totalStats.agi * 0.003 + totalStats.dex * 0.006 + setAspdPct);
-  const effectiveAtkCd = Math.max(0.32, wt.atkCd / (1 + atkSpeedPct));
+  const wepEnhanceAspd = Math.max(0, Number(eqWep?.plus || 0)) * 0.025;
+  const atkSpeedPct = Math.min(0.85, totalStats.agi * 0.003 + totalStats.dex * 0.006 + wepEnhanceAspd + setAspdPct);
+  const effectiveAtkCd = Math.max(0.26, wt.atkCd / (1 + atkSpeedPct));
   const cdr = Math.min(0.70, totalStats.res * 0.01 + setCdrPct);
-  const crit = Math.min(0.85, 0.08 + (wt.critBonus || 0) + (eqWep?.plus || 0) * 0.01 + setCritFlat);
+  const crit = Math.min(0.90, 0.08 + (wt.critBonus || 0) + Math.max(0, Number(eqWep?.plus || 0)) * 0.015 + setCritFlat);
   const [sk1, sk2] = getEquippedWeaponSkills();
 
   const weaponElement = eqWep?.element || 'none';
@@ -1878,6 +2074,7 @@ function setTownEnvironment(isTown) {
   townWorld.setVisible(isTown);
   floor1Arena.setVisible(false);
   floor2Arena.setVisible(false);
+  duelArena.setVisible(false);
   arenaGroup.visible = !isTown;
   const uiLayer = document.getElementById('ui-layer');
   const combatCtrl = document.getElementById('combat-controls');
@@ -3095,6 +3292,9 @@ function clearCombatEntities() {
   state.dungeonWaveDelay = 0;
   state.victoryPending = null;
   state.victoryDelay = 0;
+  duelArena.setVisible(false);
+  floor1Arena.setVisible(false);
+  floor2Arena.setVisible(false);
   combatVfx.clear();
   const lowHpVigClear = document.getElementById('low-hp-vignette');
   if (lowHpVigClear) {
@@ -10261,8 +10461,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_54Note = {
+    version: 'v2.1.54 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[대장장이 강화 중앙 무기·장비 이미지 복구] 리즈벳의 대장간 강화 화면 중앙 모루 원형 슬롯에 기본 대체 아이콘만 뜨던 문제를 수정해 선택한 무기·장비의 실제 고화질 PNG(쌍검·대검·레이피어·단검·한손검·검방·방어구)가 선명하게 표시되도록 수정',
+      '[마법 공격력 완전 삭제 & 공격력 단일 통일] 대장간·인벤토리·상점·결투장 전 구간에서 띄어쓰기 포함 "마법 공격력" 행을 완전히 제거하고 "물리 공격력 · 물공" 명칭을 모두 "공격력"으로 통일',
+      '[무기별 공격 속도 & 치명타 확률 표시 및 강화 연동] 모든 무기의 고유 공격 속도(초당 타수)와 치명타 확률이 대장간 강화창 및 장비 상세창에 표시되며, 무기 강화(+1)마다 공격력뿐 아니라 공격 속도 +2.5% · 치명타 확률 +1.5%가 함께 상승하고 실제 전투 능력치에도 즉시 반영되도록 업그레이드',
+      '[결투장 종료 후 마을 잔존 필드 수정] 결투장을 마치고 거점 마을로 돌아왔을 때 천공 결투장 3D 바닥과 기둥이 마을에 겹쳐 남아 있던 문제를 수정해 마을 복귀 시 모든 전투 필드가 깔끔하게 정리되도록 해결'
+    ]
+  };
   const v2_1_53Note = {
-    version: 'v2.1.53 (현재 버전)',
+    version: 'v2.1.53',
     date: '2026-12-07',
     items: [
       '[결투장 AI 난이도 하 · 중 · 상 시스템 도입] 결투장 AI 탭에서 [하(초급) · 중(숙련) · 상(최강)] 난이도를 선택할 수 있으며, 난이도에 따라 AI의 반응형 회피·정면 가드(무기/방패 발광)·패링 반격(0.3초 경직)·스킬 활용 빈도·이동 속도·측후방 가드 파훼(상 난이도 전용)가 완전히 달라지도록 구현',
@@ -11171,7 +11381,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
