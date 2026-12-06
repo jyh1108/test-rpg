@@ -6187,3 +6187,46 @@ body.sao-theme-v2149 .inv-confirm-card {
   font-size: 9px !important;
   line-height: 1.2 !important;
 }
+
+
+/* =========================================================================
+ * V21.54 FORGE ENHANCE HERO ICON PNG & WEAPON ASPD / CRIT ENHANCE ROWS
+ * ========================================================================= */
+#modal-forge .sao-forge-hero-box {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: visible !important;
+}
+
+#modal-forge img.sao-forge-hero-img {
+  width: 78% !important;
+  height: 78% !important;
+  max-width: 62px !important;
+  max-height: 62px !important;
+  object-fit: contain !important;
+  position: relative !important;
+  z-index: 1 !important;
+  margin: auto !important;
+  display: block !important;
+  pointer-events: none !important;
+  filter: drop-shadow(0 3px 8px rgba(56, 189, 248, 0.45)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85)) !important;
+}
+
+#modal-forge .sao-forge-wep-extra-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#modal-forge .sao-forge-wep-extra-row strong {
+  color: #f8fafc;
+  font-weight: 900;
+}
+
+#modal-forge .sao-enh-up {
+  color: #4ade80 !important;
+  font-weight: 900;
+}
