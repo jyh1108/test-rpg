@@ -6000,3 +6000,39 @@ body.sao-theme-v2149 .inv-confirm-card {
   border-color: rgba(148, 163, 184, 0.55);
   color: #e2e8f0;
 }
+
+
+/* =========================================================================
+ * V21.51 UNIFIED FIXED-SIZE SHOP MODAL (ZERO RESIZING ACROSS ALL 5 TABS)
+ * ========================================================================= */
+#modal-shop > div:not(.pet-res-overlay):not(.inv-confirm-overlay):not(.inv-detail-overlay) {
+  width: min(94vw, 480px) !important;
+  max-width: min(94vw, 480px) !important;
+  height: min(82vh, 660px) !important;
+  height: min(82dvh, 660px) !important;
+  min-height: min(82dvh, 660px) !important;
+  max-height: min(82dvh, 660px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  margin: 0 auto !important;
+}
+
+#shop-root {
+  width: 100% !important;
+  height: 100% !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+#shop-root > :last-child:not(.pet-res-overlay):not(.inv-confirm-overlay) {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
