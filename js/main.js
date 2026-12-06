@@ -334,9 +334,122 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         .replace(/물공\s+(?=\d)/g, '공격력 ');
       if (next !== orig) node.nodeValue = next;
     }
+    // v21.50: Inventory UX polish — Rename "던전 장비" -> "장비" & inject compact "등급정리" / "창고정리" button!
+    if (modalId === 'modal-inventory') {
+      const invHdr = root.querySelector('.inv-right-header');
+      if (invHdr) {
+        // 1) Rename "던전 장비 (무기 · 방어구 · 목걸이 · 반지)" -> "장비"
+        const hdrWalker = document.createTreeWalker(invHdr, NodeFilter.SHOW_TEXT);
+        let hNode;
+        while ((hNode = hdrWalker.nextNode())) {
+          const v = hNode.nodeValue || '';
+          if (v.includes('던전 장비')) {
+            hNode.nodeValue = v.replace(/던전\s*장비\s*\([\s\S]*?\)/g, '장비').replace(/던전\s*장비/g, '장비');
+          }
+        }
+        // 2) Inject compact small Sort button on Bag / Dismantle / Storage headers!
+        const hdrTxt = (invHdr.textContent || '').trim();
+        let sortMode = null;
+        if (/창고/.test(hdrTxt)) sortMode = 'storage';
+        else if (/분해/.test(hdrTxt)) sortMode = 'dismantle';
+        else if (/장비/.test(hdrTxt) && !/능력치|소모품|펫/.test(hdrTxt)) sortMode = 'bag';
+
+        if (sortMode && !invHdr.querySelector('.inv-sort-mini-btn')) {
+          const rightSpans = Array.from(invHdr.children);
+          const countEl = rightSpans.length >= 2 ? rightSpans[rightSpans.length - 1] : null;
+          const sortBtn = document.createElement('button');
+          sortBtn.type = 'button';
+          sortBtn.className = 'inv-sort-mini-btn';
+          sortBtn.dataset.sortMode = sortMode;
+          sortBtn.textContent = sortMode === 'storage' ? '창고정리' : '등급정리';
+          sortBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (!save) return;
+            const scroller = document.querySelector('#modal-inventory .inv-right-body') || document.querySelector('#modal-inventory .inv-body');
+            const prevTop = scroller ? scroller.scrollTop : 0;
+            if (sortMode === 'storage') {
+              sortGearListByRarity(save.storage);
+              persistSave();
+              openInventoryModal('storage');
+              showToast('✨ 창고를 등급순으로 정리했습니다!');
+            } else {
+              enforceBagCapacityToStorage(save, { notify: false });
+              sortGearListByRarity(save.bag);
+              persistSave();
+              openInventoryModal(sortMode);
+              showToast('✨ 장비를 등급순으로 정리했습니다!');
+            }
+            requestAnimationFrame(() => {
+              refreshWeaponIcons();
+              const scAfter = document.querySelector('#modal-inventory .inv-right-body') || document.querySelector('#modal-inventory .inv-body');
+              if (scAfter) scAfter.scrollTop = prevTop;
+            });
+          });
+          if (countEl) {
+            const ctrlWrap = document.createElement('span');
+            ctrlWrap.className = 'inv-hdr-right-wrap';
+            invHdr.insertBefore(ctrlWrap, countEl);
+            ctrlWrap.appendChild(sortBtn);
+            ctrlWrap.appendChild(countEl);
+          } else {
+            invHdr.appendChild(sortBtn);
+          }
+        }
+      }
+    }
     // v21.49: Upgrade all raw emojis in this modal/HUD into crisp SAO vector SVG icons!
     upgradeSaoIconsInRoot(root);
   };
+
+  // v21.50: Capture-phase Confirmation Popup when pressing "선택 분해 (N개)" in Dismantle tab!
+  document.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('#modal-inventory button');
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.saoConfirmed === '1') return;
+    const txt = (btn.textContent || '').trim();
+    const m = txt.match(/선택\s*분해\s*\((\d+)\s*개?\)/);
+    if (!m) return;
+    const cnt = Number(m[1] || 0);
+    if (cnt <= 0) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+
+    document.getElementById('sao-sel-dismantle-confirm')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'sao-sel-dismantle-confirm';
+    overlay.className = 'inv-confirm-overlay';
+    overlay.innerHTML = `
+      <div class="inv-confirm-card">
+        <div class="inv-confirm-title">⚠️ 선택 장비 분해 확인</div>
+        <div class="inv-confirm-body">
+          <p>선택한 장비 <strong>${cnt}개</strong>를 정말 분해하시겠습니까?</p>
+          <p class="inv-confirm-sub">분해된 장비는 복구할 수 없으며 강화석과 콜로 환원됩니다.</p>
+        </div>
+        <div class="inv-confirm-actions">
+          <button type="button" class="inv-confirm-btn cancel" id="sao-sel-dis-cancel">취소</button>
+          <button type="button" class="inv-confirm-btn ok" id="sao-sel-dis-ok">분해하기</button>
+        </div>
+      </div>
+    `;
+    const invModal = document.getElementById('modal-inventory') || document.body;
+    invModal.appendChild(overlay);
+    overlay.addEventListener('click', (ev) => {
+      if (ev.target === overlay) overlay.remove();
+    });
+    overlay.querySelector('#sao-sel-dis-cancel')?.addEventListener('click', () => overlay.remove());
+    overlay.querySelector('#sao-sel-dis-ok')?.addEventListener('click', () => {
+      overlay.remove();
+      btn.dataset.saoConfirmed = '1';
+      try {
+        btn.click();
+      } finally {
+        delete btn.dataset.saoConfirmed;
+      }
+    });
+  }, true);
   const _pureBladeObserver = new MutationObserver((mutations) => {
     if (_sanitizingPureBladeUi) return;
     _sanitizingPureBladeUi = true;
@@ -796,6 +909,7 @@ function hydrateCharacter(c) {
   Object.values(c.equipped || {}).forEach(ensureItemLevel);
   (c.bag || []).forEach(ensureItemLevel);
   (c.storage || []).forEach(ensureItemLevel);
+  enforceBagCapacityToStorage(c, { notify: false });
   (c.merchantDeals || []).forEach((d) => { if (d && d.item) ensureItemLevel(d.item); });
 }
 
@@ -807,11 +921,69 @@ function hydrateCharacter(c) {
   return { characters: [], lastCharId: null };
 }
 
+const MAX_BAG_CAPACITY = 70;
+const SLOT_SORT_ORDER = ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
+
+function enforceBagCapacityToStorage(charObj, { notify = false } = {}) {
+  if (!charObj || !Array.isArray(charObj.bag)) return 0;
+  if (!Array.isArray(charObj.storage)) charObj.storage = [];
+  if (charObj.bag.length <= MAX_BAG_CAPACITY) return 0;
+  const overflow = charObj.bag.splice(MAX_BAG_CAPACITY);
+  charObj.storage.unshift(...overflow);
+  if ((charObj.storageCapacity || 60) < charObj.storage.length) {
+    charObj.storageCapacity = Math.max(charObj.storageCapacity || 60, charObj.storage.length);
+  }
+  if (notify && overflow.length > 0 && typeof showToast === 'function') {
+    showToast(`📦 가방 최대(${MAX_BAG_CAPACITY}칸) 초과! 장비 ${overflow.length}개가 창고로 자동 보관되었습니다.`);
+  }
+  return overflow.length;
+}
+
+function addGearToBagOrStorage(charObj, item) {
+  if (!charObj || !item) return 'bag';
+  if (!Array.isArray(charObj.bag)) charObj.bag = [];
+  if (!Array.isArray(charObj.storage)) charObj.storage = [];
+  if (charObj.bag.length >= MAX_BAG_CAPACITY) {
+    charObj.storage.unshift(item);
+    if ((charObj.storageCapacity || 60) < charObj.storage.length) {
+      charObj.storageCapacity = Math.max(charObj.storageCapacity || 60, charObj.storage.length);
+    }
+    return 'storage';
+  }
+  charObj.bag.unshift(item);
+  return 'bag';
+}
+
+function sortGearListByRarity(list) {
+  if (!Array.isArray(list) || list.length <= 1) return;
+  list.sort((a, b) => {
+    const multA = RARITIES[a?.rarityId]?.mult || 0;
+    const multB = RARITIES[b?.rarityId]?.mult || 0;
+    if (multB !== multA) return multB - multA;
+    const idxA = RARITY_ORDER.indexOf(a?.rarityId);
+    const idxB = RARITY_ORDER.indexOf(b?.rarityId);
+    if (idxB !== idxA) return idxB - idxA;
+    const lvDiff = (b?.itemLevel || 1) - (a?.itemLevel || 1);
+    if (lvDiff !== 0) return lvDiff;
+    const plusDiff = (b?.plus || 0) - (a?.plus || 0);
+    if (plusDiff !== 0) return plusDiff;
+    const slotA = SLOT_SORT_ORDER.indexOf(a?.slot);
+    const slotB = SLOT_SORT_ORDER.indexOf(b?.slot);
+    if (slotA !== slotB) return (slotA === -1 ? 99 : slotA) - (slotB === -1 ? 99 : slotB);
+    return ((b?.patk || 0) + (b?.hp || 0) + (b?.def || 0)) - ((a?.patk || 0) + (a?.hp || 0) + (a?.def || 0));
+  });
+}
+
 function persistAccount() {
   try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {}
   scheduleCloudAccountSave(account);
 }
-function persistSave() { persistAccount(); }
+function persistSave() {
+  if (save && Array.isArray(save.bag) && save.bag.length > MAX_BAG_CAPACITY) {
+    enforceBagCapacityToStorage(save, { notify: true });
+  }
+  persistAccount();
+}
 
 function grantExp(amount) {
   save.exp = (save.exp || 0) + amount;
@@ -4060,8 +4232,10 @@ function grantPersonalMobKillReward(mob) {
     if (Math.random() < Math.min(0.95, MIDBOSS_DROP_CHANCE * luckMult)) {
       const d1 = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MIDBOSS_DROP_RATES });
       state.dungeonLoot.push(d1);
-      save.bag.unshift(d1);
-      showToast(`🎁 중간보스 드랍: [${RARITIES[d1.rarityId].name} Lv.${d1.itemLevel}] ${d1.name}!`);
+      const dest1 = addGearToBagOrStorage(save, d1);
+      showToast(dest1 === 'storage'
+        ? `📦 가방 가득 참(70/70) → 창고 보관: [${RARITIES[d1.rarityId].name} Lv.${d1.itemLevel}] ${d1.name}`
+        : `🎁 중간보스 드랍: [${RARITIES[d1.rarityId].name} Lv.${d1.itemLevel}] ${d1.name}!`);
     } else {
       showToast('💨 중간보스 처치! (장비 미드랍)');
     }
@@ -4087,10 +4261,12 @@ function grantPersonalMobKillReward(mob) {
     if (Math.random() < Math.min(0.5, MOB_DROP_CHANCE * luckMult)) {
       const drop = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MOB_DROP_RATES });
       state.dungeonLoot.push(drop);
-      save.bag.unshift(drop);
+      const destMob = addGearToBagOrStorage(save, drop);
       const r = RARITIES[drop.rarityId];
-      spawnFloatingText(`+${r.name} 드랍!`, mob.x, mob.z, '#38bdf8');
-      showToast(`✨ 잡몹 드랍: [${r.name} Lv.${drop.itemLevel}] ${drop.name}!`);
+      spawnFloatingText(destMob === 'storage' ? `+${r.name} (창고)` : `+${r.name} 드랍!`, mob.x, mob.z, '#38bdf8');
+      showToast(destMob === 'storage'
+        ? `📦 가방 가득 참(70/70) → 창고 보관: [${r.name} Lv.${drop.itemLevel}] ${drop.name}`
+        : `✨ 잡몹 드랍: [${r.name} Lv.${drop.itemLevel}] ${drop.name}!`);
     }
     const cDrop = rollConsumableDrop(dg.floor, 'mob');
     if (cDrop && cDrop.itemId && !isRemovedConsumableId(cDrop.itemId)) {
@@ -6981,7 +7157,13 @@ function handleVictory() {
     generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: gearSlots[Math.floor(Math.random() * gearSlots.length)] })
   ];
   if (Math.random() < (luckBoostActive ? 0.375 : 0.25)) drops.push(generateLootItem({ floorNum: f.floor, jobId: save.jobId }));
-  drops.forEach((item) => save.bag.unshift(item));
+  let bossOverflowCnt = 0;
+  drops.forEach((item) => {
+    if (addGearToBagOrStorage(save, item) === 'storage') bossOverflowCnt++;
+  });
+  if (bossOverflowCnt > 0) {
+    showToast(`📦 가방 최대(${MAX_BAG_CAPACITY}칸) 초과! 보스 보상 장비 ${bossOverflowCnt}개가 창고로 자동 보관되었습니다.`);
+  }
 
   // Floor Boss Exclusive Crafting Material Drop (Guaranteed 2~3)
   const matDrops = [];
@@ -9347,8 +9529,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_50Note = {
+    version: 'v2.1.50 (현재 버전)',
+    date: '2026-12-06',
+    items: [
+      '[선택 분해 확인 팝업 추가] 장비 분해 탭에서 다중 선택 후 [선택 분해 (N개)] 버튼을 누르면 "선택한 장비 N개를 정말 분해하시겠습니까?" 확인 팝업이 먼저 뜨도록 안전장치 추가',
+      '[등급별 정리 / 창고정리 소형 버튼 추가] 인벤토리 장비·분해·창고 상단 바에 작고 깔끔한 [등급정리] · [창고정리] 버튼을 추가해 터치 한 번으로 유일한→전설→영웅→희귀→고급→일반→초라한(동일 등급 시 레벨·강화 높은 순)으로 즉시 정렬',
+      '[인벤토리 "장비" 명칭 단순화 & 70칸 초과 자동 창고 보관] "던전 장비 (무기 · 방어구 · 목걸이 · 반지)" 헤더를 깔끔하게 "장비"로 축약하고, 가방 최대치(70칸)를 초과해 획득한 장비(드랍·제작·상자·기존 초과분 포함)가 자동으로 창고에 보관되도록 구현'
+    ]
+  };
   const v2_1_49_1Note = {
-    version: 'v2.1.49.1 (현재 버전)',
+    version: 'v2.1.49.1',
     date: '2026-12-06',
     items: [
       '[핫픽스 1 — SAO 퀵메뉴 3×3 비율·배경 프레임 수정] 헤더가 첫 번째 칸을 밀어 4줄로 늘어지고 배경 패널이 투명해지던 DOM 중첩 오류를 수정해, 컴팩트한 3×3 정사각 비율(폭 208px)의 반투명 프로스트 글라스 패널 안에 헤더와 9개 메달리온 아이콘이 깔끔하게 정렬되도록 개선',
@@ -10196,7 +10387,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -10220,7 +10411,7 @@ function renderPatchModal() {
         • <strong>던전 잡몹:</strong> 장비 <strong>7%</strong> / 미드랍 <strong>93%</strong> (최대 <span class="text-epic">영웅</span>)<br/>
         • <strong>중간보스:</strong> 장비 <strong>45%</strong> (최대 <span class="text-legendary">전설</span>) · 전용 재료 <strong>65%</strong> (1~2개)<br/>
         • <strong>층 보스:</strong> 장비 3개+25% 추가 (최대 <span class="text-unique">유일한</span>) · 전용 재료 <strong>100%</strong> (2~3개)<br/>
-        • <strong>소모품:</strong> 처치 시 등급별 HP/버프 포션 및 선물상자 별도 드랍
+        • <strong>소모품:</strong> 처치 시 등급별 HP 포션 및 선물상자 별도 드랍
       </p>
       <table class="rate-table">
         <thead><tr><th>드랍 시 등급</th><th>잡몹</th><th>중간보스</th><th>1~2F보스</th><th>5F보스</th></tr></thead>
@@ -10628,7 +10819,7 @@ function renderPartyModal() {
       const fl = Math.max(1, Math.min(5, save.unlockedFloor || 1));
       ACTIVE_WEAPON_ORDER.forEach((wid) => {
         const it = generateLootItem({ floorNum: fl, forcedSlot: 'weapon', forcedWeaponType: wid, forcedRarity: 'rare' });
-        save.bag.unshift(it);
+        addGearToBagOrStorage(save, it);
       });
       persistSave();
       updateHud();
