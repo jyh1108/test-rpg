@@ -6073,3 +6073,117 @@ body.sao-theme-v2149 .inv-confirm-card {
   align-items: center !important;
   justify-content: center !important;
 }
+
+
+/* =========================================================================
+ * V21.53 DUEL AI DIFFICULTY SELECTOR (하 / 중 / 상) & FLOOR 2 3-STAGE GRID
+ * ========================================================================= */
+.sao-ai-diff-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, rgba(24, 36, 58, 0.88) 0%, rgba(12, 19, 34, 0.95) 100%);
+  border: 1px solid rgba(186, 208, 234, 0.34);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.sao-ai-diff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sao-ai-diff-title {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.sao-ai-diff-desc {
+  font-size: 9.8px;
+  font-weight: 700;
+  color: #93c5fd;
+  letter-spacing: -0.02em;
+}
+
+.sao-ai-diff-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.sao-ai-diff-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 4px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(148, 163, 184, 0.30);
+  background: rgba(15, 23, 42, 0.76);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.sao-ai-diff-btn strong {
+  font-size: 12.5px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.sao-ai-diff-btn small {
+  font-size: 9px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.sao-ai-diff-btn:active {
+  transform: scale(0.95);
+}
+
+.sao-ai-diff-btn.diff-easy.active {
+  background: linear-gradient(180deg, rgba(34, 197, 94, 0.32), rgba(21, 128, 61, 0.48));
+  border-color: rgba(74, 222, 128, 0.92);
+  color: #dcfce7;
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.34);
+}
+
+.sao-ai-diff-btn.diff-normal.active {
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.34), rgba(3, 105, 161, 0.50));
+  border-color: rgba(56, 189, 248, 0.95);
+  color: #e0f2fe;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.38);
+}
+
+.sao-ai-diff-btn.diff-hard.active {
+  background: linear-gradient(180deg, rgba(244, 63, 94, 0.36), rgba(159, 18, 57, 0.55));
+  border-color: rgba(251, 113, 133, 0.95);
+  color: #ffe4e6;
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.45);
+}
+
+/* Floor 2 3-Stage Row (2-1 Dungeon | 2-2 Dungeon | 2F Boss) */
+.floor-v6-actions.has-three-stages {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+
+.floor-v6-actions.has-three-stages .floor-stage-btn {
+  padding: 8px 4px !important;
+}
+
+.floor-v6-actions.has-three-stages .floor-stage-btn span {
+  font-size: 11.5px !important;
+}
+
+.floor-v6-actions.has-three-stages .floor-stage-btn small {
+  font-size: 9px !important;
+  line-height: 1.2 !important;
+}
