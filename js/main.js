@@ -86,6 +86,7 @@ import {
 } from './portraitBaker.js';
 import { createFloor1Arena } from './floor1.js';
 import { createFloor2Arena } from './floor2.js';
+import { createFloor3Arena } from './floor3.js';
 import { createDuelArena } from './duelArena.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
@@ -928,6 +929,7 @@ arenaGroup.add(gridHelper);
 const townWorld = createTownWorld(scene);
 const floor1Arena = createFloor1Arena(scene);
 const floor2Arena = createFloor2Arena(scene);
+const floor3Arena = createFloor3Arena(scene);
 const duelArena = createDuelArena(scene);
 const combatVfx = createCombatVfxManager(scene);
 
@@ -1130,6 +1132,12 @@ function buildMobMesh(floorNum, isMidBoss = false) {
       isMidBoss
     });
     if (glb) return glb;
+  } else if (floorNum === 3) {
+    const glb = createAnimatedGlbModel('magma_goblin', {
+      scale: isMidBoss ? 1.56 : 1.12,
+      isMidBoss
+    });
+    if (glb) return glb;
   }
   const mesh = createMobMesh(floorNum, isMidBoss);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
@@ -1150,6 +1158,12 @@ function buildBossMesh(floorNum) {
       isBoss: true
     });
     if (glb) return glb;
+  } else if (floorNum === 3) {
+    const glb = createAnimatedGlbModel('goblin_mage', {
+      scale: 1.72,
+      isBoss: true
+    });
+    if (glb) return glb;
   }
   const mesh = createBossMesh(floorNum);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
@@ -1159,6 +1173,7 @@ function buildBossMesh(floorNum) {
 function setDuelArenaVisual() {
   floor1Arena.setVisible(false);
   floor2Arena.setVisible(false);
+  floor3Arena.setVisible(false);
   duelArena.setVisible(false);
   arenaGroup.visible = false;
   duelArena.setVisible(true);
@@ -1173,10 +1188,12 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
   duelArena.setVisible(false);
   const useFloor1Field = floorNum === 1;
   const useFloor2Field = floorNum === 2;
+  const useFloor3Field = floorNum === 3;
   floor1Arena.setVisible(useFloor1Field);
   const f2Variant = isBoss ? 'boss' : '2-2';
   floor2Arena.setVisible(useFloor2Field, f2Variant);
-  arenaGroup.visible = !useFloor1Field && !useFloor2Field;
+  floor3Arena.setVisible(useFloor3Field, isBoss ? 'boss' : 'dungeon');
+  arenaGroup.visible = !useFloor1Field && !useFloor2Field && !useFloor3Field;
   if (useFloor1Field) {
     scene.background.setHex(isBoss ? 0x628ec2 : 0x7cb9eb);
     scene.fog.color.setHex(isBoss ? 0x89aecf : 0xb3daf5);
@@ -1190,18 +1207,28 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
       scene.fog.density = 0.0115;
       dirLight.color.setHex(0xffb48a);
       dirLight.intensity = 1.48;
-    } else if (dungeonId === '2-2') {
-      scene.background.setHex(0x522119);
-      scene.fog.color.setHex(0x6b2c1f);
-      scene.fog.density = 0.0102;
-      dirLight.color.setHex(0xffc99e);
-      dirLight.intensity = 1.50;
     } else {
       scene.background.setHex(0x7c3624);
       scene.fog.color.setHex(0x9a4a30);
       scene.fog.density = 0.0092;
       dirLight.color.setHex(0xffdfb8);
       dirLight.intensity = 1.55;
+    }
+  } else if (useFloor3Field) {
+    if (isBoss) {
+      // Floor 3 Boss: Mystical Arcane Goblin Archmage Sanctum (midnight indigo & violet light)
+      scene.background.setHex(0x130b26);
+      scene.fog.color.setHex(0x1c1038);
+      scene.fog.density = 0.0098;
+      dirLight.color.setHex(0xdcc8ff);
+      dirLight.intensity = 1.52;
+    } else {
+      // 3-1 Dungeon: Volcanic Magma Terrain (fiery obsidian soot & molten glow)
+      scene.background.setHex(0x290c08);
+      scene.fog.color.setHex(0x43140b);
+      scene.fog.density = 0.0108;
+      dirLight.color.setHex(0xffaa70);
+      dirLight.intensity = 1.56;
     }
   } else {
     scene.background.setHex(0x090f1d);
@@ -1389,6 +1416,7 @@ function setTownEnvironment(isTown) {
   townWorld.setVisible(isTown);
   floor1Arena.setVisible(false);
   floor2Arena.setVisible(false);
+  floor3Arena.setVisible(false);
   duelArena.setVisible(false);
   arenaGroup.visible = !isTown;
   const uiLayer = document.getElementById('ui-layer');
@@ -2610,6 +2638,7 @@ function clearCombatEntities() {
   duelArena.setVisible(false);
   floor1Arena.setVisible(false);
   floor2Arena.setVisible(false);
+  floor3Arena.setVisible(false);
   combatVfx.clear();
   const lowHpVigClear = document.getElementById('low-hp-vignette');
   if (lowHpVigClear) {
@@ -2740,12 +2769,109 @@ function spawnAiSquad(stats) {
   });
 }
 
+// === v21.58 FLOOR 3 3D PORTRAIT BAKER (magma_goblin & goblin_mage) ===
+const custom3dPortraitCache = {};
+const CUSTOM_3D_PORTRAIT_SPECS = {
+  floor3_boss: { glbKey: 'goblin_mage', bgHex: 0x1a0e33, rimCol: 0xc084fc, camY: 1.32, camZ: 1.65, lookY: 1.12, rotY: 0.24 },
+  floor3_mob: { glbKey: 'magma_goblin', bgHex: 0x2b1008, rimCol: 0xf97316, camY: 1.16, camZ: 1.55, lookY: 0.96, rotY: 0.28 },
+  floor3_midboss: { glbKey: 'magma_goblin', bgHex: 0x381208, rimCol: 0xfbbf24, camY: 1.16, camZ: 1.48, lookY: 0.98, rotY: -0.25, isMidBoss: true }
+};
+
+function bakeCustom3dPortrait(pKey) {
+  const spec = CUSTOM_3D_PORTRAIT_SPECS[pKey];
+  if (!spec || !renderer) return null;
+  if (custom3dPortraitCache[pKey]) return custom3dPortraitCache[pKey];
+  const model = createAnimatedGlbModel(spec.glbKey, { scale: 1.0, isMidBoss: Boolean(spec.isMidBoss) });
+  if (!model) return null;
+  try {
+    const pScene = new THREE.Scene();
+    pScene.background = new THREE.Color(spec.bgHex);
+    pScene.add(new THREE.HemisphereLight(0xfff5eb, 0x1e1b2e, 1.35));
+    const kLight = new THREE.DirectionalLight(0xffffff, 1.6);
+    kLight.position.set(1.8, 2.8, 2.5);
+    pScene.add(kLight);
+    const rLight = new THREE.DirectionalLight(spec.rimCol, 1.4);
+    rLight.position.set(-2.0, 1.6, -1.8);
+    pScene.add(rLight);
+    model.rotation.y = spec.rotY;
+    pScene.add(model);
+    if (model.userData?.animCtrl) model.userData.animCtrl.update(0.05);
+
+    const pCam = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
+    pCam.position.set(0, spec.camY, spec.camZ);
+    pCam.lookAt(0, spec.lookY, 0);
+
+    const size = 144;
+    const rt = new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const prevTarget = renderer.getRenderTarget();
+    const prevShadow = renderer.shadowMap.enabled;
+    renderer.shadowMap.enabled = false;
+    renderer.setRenderTarget(rt);
+    renderer.render(pScene, pCam);
+    const pixels = new Uint8Array(size * size * 4);
+    renderer.readRenderTargetPixels(rt, 0, 0, size, size, pixels);
+    renderer.setRenderTarget(prevTarget);
+    renderer.shadowMap.enabled = prevShadow;
+    rt.dispose();
+
+    const cv = document.createElement('canvas');
+    cv.width = size;
+    cv.height = size;
+    const ctx = cv.getContext('2d');
+    const imgData = ctx.createImageData(size, size);
+    // Flip Y from WebGL bottom-up pixels to Canvas top-down
+    for (let y = 0; y < size; y++) {
+      const srcRow = (size - 1 - y) * size * 4;
+      const dstRow = y * size * 4;
+      imgData.data.set(pixels.subarray(srcRow, srcRow + size * 4), dstRow);
+    }
+    ctx.putImageData(imgData, 0, 0);
+    const dataUrl = cv.toDataURL('image/png');
+    custom3dPortraitCache[pKey] = dataUrl;
+    return dataUrl;
+  } catch (err) {
+    console.warn('[Floor3 Portrait Bake]', err);
+    return null;
+  }
+}
+
+function getEffectiveBossPortraitKey(floorNum) {
+  if (floorNum === 3) return 'floor3_boss';
+  return getFloorBossPortraitKey(floorNum);
+}
+
+function getEffectiveMobPortraitKey(floorNum, isMidBoss) {
+  if (floorNum === 3) return isMidBoss ? 'floor3_midboss' : 'floor3_mob';
+  return getDungeonMobPortraitKey(floorNum, isMidBoss);
+}
+
+function hasAny3dPortraitSpec(pKey) {
+  return Boolean(pKey && (CUSTOM_3D_PORTRAIT_SPECS[pKey] || hasModelPortraitSpec(pKey)));
+}
+
+function resolveAnyPortraitSrc(pKey, fallbackUrl) {
+  if (pKey && CUSTOM_3D_PORTRAIT_SPECS[pKey]) {
+    return bakeCustom3dPortrait(pKey) || fallbackUrl;
+  }
+  return resolvePortraitSrc(renderer, pKey, fallbackUrl);
+}
+
+function refreshCustom3dPortraitElements() {
+  Object.keys(CUSTOM_3D_PORTRAIT_SPECS).forEach((pKey) => {
+    const src = bakeCustom3dPortrait(pKey);
+    if (!src) return;
+    document.querySelectorAll(`img[data-portrait-key="${pKey}"]`).forEach((img) => {
+      if (img.src !== src) img.src = src;
+    });
+  });
+}
+
 function setPortraitImg(el, portraitKey, fallbackUrl) {
   if (!el) return false;
-  const has3d = Boolean(portraitKey && hasModelPortraitSpec(portraitKey));
+  const has3d = hasAny3dPortraitSpec(portraitKey);
   if (has3d) {
     el.dataset.portraitKey = portraitKey;
-    const resolved = resolvePortraitSrc(renderer, portraitKey, fallbackUrl);
+    const resolved = resolveAnyPortraitSrc(portraitKey, fallbackUrl);
     if (resolved && el.src !== resolved) el.src = resolved;
   } else {
     delete el.dataset.portraitKey;
@@ -2807,7 +2933,7 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   document.getElementById('boss-hud').classList.remove('hidden');
   setPortraitImg(
     document.getElementById('boss-hud-icon'),
-    portraitKey || getFloorBossPortraitKey(floorData.floor),
+    portraitKey || getEffectiveBossPortraitKey(floorData.floor),
     floorData.portrait
   );
   document.getElementById('boss-mechanic-banner').classList.add('hidden');
@@ -3794,7 +3920,7 @@ function startDungeonCombat(dungeonId, opts = {}) {
   gridHelper.material.color.setHex(floorData.gridColor);
   spawnAiSquad(stats);
 
-  setupCommonCombatHud(stats, floorData, getDungeonMobPortraitKey(dg.floor, false));
+  setupCommonCombatHud(stats, floorData, getEffectiveMobPortraitKey(dg.floor, false));
   setCombatArenaVisual(dg.floor, false, dg.id);
   document.getElementById('hud-floor-tag').textContent = `DUNGEON // ${dg.id}`;
   if (!isOnlineClient(save)) {
@@ -3931,14 +4057,14 @@ function startFloorCombat(floorNum, opts = {}) {
   if (floorData.mechanicType === 'totems') spawnPoisonTotems();
 
   const cutin = document.getElementById('boss-cutin');
-  setPortraitImg(document.getElementById('cutin-img'), getFloorBossPortraitKey(floorNum), floorData.portrait);
+  setPortraitImg(document.getElementById('cutin-img'), getEffectiveBossPortraitKey(floorNum), floorData.portrait);
   document.getElementById('cutin-floor').textContent = `FLOOR 0${floorNum} // ${floorData.theme}`;
   document.getElementById('cutin-name').textContent = floorData.name;
   document.getElementById('cutin-gimmick').textContent = floorData.gimmick;
   cutin.classList.remove('hidden');
   setTimeout(() => cutin.classList.add('hidden'), 2400);
 
-  setupCommonCombatHud(stats, floorData, getFloorBossPortraitKey(floorNum));
+  setupCommonCombatHud(stats, floorData, getEffectiveBossPortraitKey(floorNum));
   setCombatArenaVisual(floorNum, true);
   document.getElementById('boss-hud-floor').textContent = `${floorNum}F BOSS`;
   document.getElementById('boss-hud-name').textContent = floorData.name;
@@ -9323,7 +9449,7 @@ function updateHud() {
         bossHudEl.classList.remove('dungeon-wave-mode');
         bossHudEl.classList.remove('has-wave-portrait');
       }
-      const mbKey = getDungeonMobPortraitKey(dg.floor, true);
+      const mbKey = getEffectiveMobPortraitKey(dg.floor, true);
       setPortraitImg(bossIconEl, mbKey, floorDefForIcon.portrait);
       const pct = Math.max(0, (midBoss.hp / midBoss.maxHp) * 100);
       document.getElementById('boss-hud-floor').textContent = `${dg.floor}F MID`;
@@ -9338,7 +9464,7 @@ function updateHud() {
       document.getElementById('boss-stagger-fill').style.width = `${midBoss.stagger}%`;
       document.getElementById('boss-stagger-text').textContent = `STAGGER ${Math.round(midBoss.stagger)}%`;
     } else {
-      const mobKey = getDungeonMobPortraitKey(dg.floor, false);
+      const mobKey = getEffectiveMobPortraitKey(dg.floor, false);
       const hasMob3d = setPortraitImg(bossIconEl, mobKey, floorDefForIcon.portrait);
       if (bossHudEl) {
         bossHudEl.classList.add('dungeon-wave-mode');
@@ -9366,7 +9492,7 @@ function updateHud() {
     }
     setPortraitImg(
       document.getElementById('boss-hud-icon'),
-      getFloorBossPortraitKey(state.boss.data.floor),
+      getEffectiveBossPortraitKey(state.boss.data.floor),
       state.boss.data.portrait
     );
     // v21.20: Single Total Boss HP Bar (100% -> 0% once = Boss defeated, no ×4 badge or pips)
@@ -9832,8 +9958,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_58Note = {
+    version: 'v2.1.58 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[3층 신규 3D 몬스터 & 보스 전면 교체] 3-1 던전 몬스터·중간보스를 [마그마 고블린(magma_goblin.glb)]으로, 3층 보스를 [고블린 대마법사(goblin_mage.glb)]로 교체하고 전용 공격·시전 모션 및 3D 초상화 자동 베이킹을 연동',
+      '[3-1 전용 3D 마그마 화산 필드 신설 (js/floor3.js)] 검은 현무암 균열 사이로 흐르는 용암 맥·주변 용암 호수·흑요석 화산 첨탑·분출하는 마그마 간헐천·떠오르는 화산 불씨 파티클로 구성된 3-1 마그마 지형을 제작',
+      '[3층 보스 전용 고블린 대마법사 비전 성소 필드 신설 (js/floor3.js)] 3-1 화산 지형과 완전히 차별화된 고블린 마법사 전용 [비전 성소] — 발광하는 육망성 비전 마법진 바닥·회전하는 홀로그램 룬 링·보라/에메랄드 부유 마력 수정이 떠 있는 6개의 고대 오벨리스크 기둥·북쪽 대마법사 제단과 거대 회전 비전 포털·마력 입자 연출 구현 (전용 보스 패턴은 다음 패치 추가 예정)'
+    ]
+  };
   const v2_1_57Note = {
-    version: 'v2.1.57 (현재 버전)',
+    version: 'v2.1.57',
     date: '2026-12-07',
     items: [
       '[던전·보스 선택 버튼 슬림 1줄 정리] 층 공략 창의 버튼 안에서 길게 줄바꿈되던 중간보스·출격 안내 문구를 제거해 깔끔하고 얇은 1줄 버튼으로 통일',
@@ -10787,7 +10922,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -10922,9 +11057,9 @@ function renderTowerModal() {
     const canEnterDg = floorReached && !memberLocked;
     const canEnterBoss = bossOpen && !memberLocked;
 
-    const bossPKey = getFloorBossPortraitKey(f.floor);
-    const bossHas3d = hasModelPortraitSpec(bossPKey);
-    const bossSrc = bossHas3d ? resolvePortraitSrc(renderer, bossPKey, f.portrait) : f.portrait;
+    const bossPKey = getEffectiveBossPortraitKey(f.floor);
+    const bossHas3d = hasAny3dPortraitSpec(bossPKey);
+    const bossSrc = bossHas3d ? resolveAnyPortraitSrc(bossPKey, f.portrait) : f.portrait;
     const frontierBadge = isFrontier ? `<span class="floor-frontier-pill">현재 공략층</span>` : '';
 
     return `
@@ -11511,6 +11646,9 @@ preloadGlbAssets({
       const baked = bakePortraitsForGlbKey(renderer, loadedKey);
       if (baked.length > 0) refreshAllPortraitElements(renderer);
     }
+    if (loadedKey === 'magma_goblin' || loadedKey === 'goblin_mage') {
+      refreshCustom3dPortraitElements();
+    }
     if (loadedKey && loadedKey !== 'kirito' && loadedKey !== 'yuuki' && loadedKey !== 'warrior_sword_shield') {
       return;
     }
@@ -11880,6 +12018,7 @@ function animate(now) {
     }
     floor1Arena.update(now * 0.001);
     floor2Arena.update(now * 0.001);
+    floor3Arena.update(now * 0.001);
     duelArena.update(now * 0.001);
     if (Array.isArray(state.pendingSkillEvents) && state.pendingSkillEvents.length > 0) {
       for (let ei = state.pendingSkillEvents.length - 1; ei >= 0; ei--) {

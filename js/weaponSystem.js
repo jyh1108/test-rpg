@@ -806,6 +806,13 @@ export function installWeaponSystem() {
         }
         f.gimmick = '고속 돌진 찌르기 · 고속 3연 찌르기! HP 2줄 이하 시 2초 은신 기습 & 공격속도 증가';
       }
+      // v21.58: Floor 3 -> Magma Volcanic Terrain & Goblin Archmage Boss (dedicated patterns coming next!)
+      if (f.floor === 3) {
+        f.theme = '용암 화산지대 (마그마 고블린)';
+        f.name = '고블린 대마법사';
+        f.mechanicType = 'goblin_mage';
+        f.gimmick = '비전 성소를 지배하는 고블린 마법사! (전용 마법 패턴 추후 업데이트 예정)';
+      }
     });
   }
 
@@ -837,6 +844,10 @@ export function installWeaponSystem() {
         dg.name = '붉은 협곡 (고블린 약탈단)';
         dg.mobName = '쌍검 고블린 약탈자';
         dg.midBossName = '고블린 정찰대장';
+      } else if (dg.floor === 3) {
+        dg.name = '용암 화산지대 (마그마 고블린)';
+        dg.mobName = '마그마 고블린';
+        dg.midBossName = '마그마 고블린 대장';
       }
     });
     delete DUNGEONS['2-2'];

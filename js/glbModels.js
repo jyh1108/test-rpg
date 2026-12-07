@@ -12,6 +12,8 @@ export const GLB_PATHS = {
   pig_base: './assets/models/pig_base.glb',
   forest_pig: './assets/models/forest_pig.glb',
   goblin_assassin: './assets/models/goblin_assassin.glb',
+  magma_goblin: './assets/models/magma_goblin.glb',
+  goblin_mage: './assets/models/goblin_mage.glb',
   villager_klein: './assets/models/villager_klein.glb',
   villager_knight: './assets/models/villager_knight.glb',
   villager_rogue: './assets/models/villager_rogue.glb'
@@ -2610,12 +2612,22 @@ export function createAnimatedGlbModel(key, opts = {}) {
               ? 0.42
               : (instMat.metalness ?? 0.05);
           }
-          if (isMidBoss) {
+          const hasNativeEmissive =
+            instMat.emissive &&
+            (instMat.emissive.r > 0.02 || instMat.emissive.g > 0.02 || instMat.emissive.b > 0.02);
+          if (hasNativeEmissive) {
+            instMat.userData._baseEmissive = instMat.emissive.clone();
+            instMat.userData._baseEmissiveInt = instMat.emissiveIntensity ?? 1.0;
+          } else if (isMidBoss) {
             instMat.emissive = new THREE.Color(0x3a0f08);
             instMat.emissiveIntensity = 0.25;
+            instMat.userData._baseEmissive = instMat.emissive.clone();
+            instMat.userData._baseEmissiveInt = 0.25;
           } else {
             instMat.emissive = new THREE.Color(0x000000);
             instMat.emissiveIntensity = 0;
+            instMat.userData._baseEmissive = new THREE.Color(0x000000);
+            instMat.userData._baseEmissiveInt = 0;
           }
           matMap.set(origMat, instMat);
           uniqueMats.push(instMat);
@@ -2634,6 +2646,8 @@ export function createAnimatedGlbModel(key, opts = {}) {
   const blobR =
     key === 'forest_pig' ? 2.15
     : key === 'goblin_assassin' ? 0.72 * scale
+    : key === 'goblin_mage' ? 0.76 * scale
+    : key === 'magma_goblin' ? 0.68 * scale
     : key === 'pig_base' ? 0.88 * scale
     : (key === 'goblin_dual' ? 0.62 : 0.68) * scale;
   const blobShadow = new THREE.Mesh(getSharedBlobGeo(), getSharedBlobMat());
@@ -2646,9 +2660,9 @@ export function createAnimatedGlbModel(key, opts = {}) {
 
   // Subtle ground ring for Floor Boss / Mid-Boss / Ally readability
   if (isBoss) {
-    const rIn = key === 'goblin_assassin' ? 1.25 : 1.85;
-    const rOut = key === 'goblin_assassin' ? 1.54 : 2.22;
-    const rCol = key === 'goblin_assassin' ? 0xc026d3 : 0xef4444;
+    const rIn = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.28 : 1.85;
+    const rOut = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.58 : 2.22;
+    const rCol = key === 'goblin_mage' ? 0xa855f7 : (key === 'goblin_assassin' ? 0xc026d3 : 0xef4444);
     const bossRing = new THREE.Mesh(
       new THREE.RingGeometry(rIn, rOut, 36),
       new THREE.MeshBasicMaterial({ color: rCol, transparent: true, opacity: 0.76, side: THREE.DoubleSide })
@@ -2777,6 +2791,22 @@ export function createAnimatedGlbModel(key, opts = {}) {
         this.actionTimer = this.actionDuration;
         return { variant: v, duration: this.actionDuration };
       }
+      if (key === 'magma_goblin') {
+        const nextIdx = typeof comboStep === 'number' ? (comboStep % 3) : ((this.comboIndex + 1) % 3);
+        this.comboIndex = nextIdx;
+        this.actionType = 'attack';
+        this.actionDuration = nextIdx === 2 ? 0.46 : 0.34;
+        this.actionTimer = this.actionDuration;
+        return { variant: nextIdx, duration: this.actionDuration };
+      }
+      if (key === 'goblin_mage') {
+        const v = typeof comboStep === 'number' ? comboStep : ((this.comboIndex + 1) % 2);
+        this.comboIndex = v;
+        this.actionType = 'attack';
+        this.actionDuration = 0.56;
+        this.actionTimer = this.actionDuration;
+        return { variant: v, duration: this.actionDuration };
+      }
 
       if (typeof comboStep === 'number') this.comboIndex = comboStep % 3;
       else this.comboIndex = (this.comboIndex + 1) % 3;
@@ -2854,12 +2884,16 @@ export function createAnimatedGlbModel(key, opts = {}) {
       } else if (wasGoblinEmissiveDirty) {
         wasGoblinEmissiveDirty = false;
         for (let i = 0; i < uniqueMats.length; i++) {
-          if (isMidBoss) {
-            uniqueMats[i].emissive.setHex(0x3a0f08);
-            uniqueMats[i].emissiveIntensity = 0.25;
+          const m = uniqueMats[i];
+          if (m.userData?._baseEmissive) {
+            m.emissive.copy(m.userData._baseEmissive);
+            m.emissiveIntensity = m.userData._baseEmissiveInt ?? 0;
+          } else if (isMidBoss) {
+            m.emissive.setHex(0x3a0f08);
+            m.emissiveIntensity = 0.25;
           } else {
-            uniqueMats[i].emissive.setHex(0x000000);
-            uniqueMats[i].emissiveIntensity = 0;
+            m.emissive.setHex(0x000000);
+            m.emissiveIntensity = 0;
           }
         }
       }
@@ -2925,6 +2959,10 @@ export function createAnimatedGlbModel(key, opts = {}) {
           this._applyForestPigCombatPose(p);
         } else if (key === 'goblin_assassin') {
           this._applyGoblinAssassinCombatPose(p);
+        } else if (key === 'magma_goblin') {
+          this._applyMagmaGoblinCombatPose(p);
+        } else if (key === 'goblin_mage') {
+          this._applyGoblinMageCombatPose(p);
         }
 
         if (this.actionTimer <= 0) {
@@ -3192,6 +3230,83 @@ export function createAnimatedGlbModel(key, opts = {}) {
         applyParentDeltaEuler(bones.RightArm, -0.05 * fExt * decay, armRy, armRz);
         applyParentDeltaEuler(bones.RightForeArm, (bRet * 0.22 - fExt * 0.14) * decay, (bRet * 0.92 - fExt * 0.34) * decay, 0);
         applyParentDeltaEuler(bones.LeftArm, 0.18 * decay, (bRet * 0.45 - fExt * 0.55) * decay, 0.62 * decay);
+      }
+    },
+
+    _applyMagmaGoblinCombatPose(p) {
+      if (this.actionType === 'windup') {
+        const w = Math.min(1, p * 1.4);
+        cloned.position.y = -0.08 * w;
+        applyParentDeltaEuler(bones.Spine1, -0.18 * w, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.45 * w, -0.35 * w, -1.25 * w);
+        applyParentDeltaEuler(bones.LeftArm, -0.45 * w, 0.35 * w, 1.25 * w);
+        return;
+      }
+      if (this.actionType !== 'attack') return;
+      const env = Math.sin(p * Math.PI);
+      const swing = p < 0.26 ? -(p / 0.26) : -1 + Math.min(1, (p - 0.26) / 0.44) * 2.25;
+      const decay = p > 0.74 ? 1 - (p - 0.74) / 0.26 : 1;
+      const s = swing * decay;
+      cloned.position.z = baseOffsetZ + env * 0.28;
+      if (this.comboIndex === 0) {
+        // Right fierce molten claw swipe
+        applyParentDeltaEuler(bones.Spine1, 0.20 * env, s * 0.42, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.16 * env, s * 0.50, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.18 * decay, s * 1.15, -0.88 * decay);
+        applyParentDeltaEuler(bones.RightForeArm, -0.25 * decay, 0.45 * decay, 0);
+        applyParentDeltaEuler(bones.LeftArm, 0.22 * env, -0.45 * env, 0.45 * env);
+      } else if (this.comboIndex === 1) {
+        // Left volcanic hook swipe
+        applyParentDeltaEuler(bones.Spine1, 0.20 * env, -s * 0.42, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.16 * env, -s * 0.50, 0);
+        applyParentDeltaEuler(bones.LeftArm, -0.18 * decay, -s * 1.15, 0.88 * decay);
+        applyParentDeltaEuler(bones.LeftForeArm, -0.25 * decay, -0.45 * decay, 0);
+        applyParentDeltaEuler(bones.RightArm, 0.22 * env, 0.45 * env, -0.45 * env);
+      } else {
+        // Heavy double-fist volcanic ground slam!
+        const slam = p < 0.35 ? -(p / 0.35) : -1 + Math.min(1, (p - 0.35) / 0.35) * 2.2;
+        cloned.position.y = Math.max(0, Math.sin(Math.min(1, p * 1.4) * Math.PI) * 0.28);
+        applyParentDeltaEuler(bones.Spine1, (0.34 * slam + 0.12) * decay, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, (-0.35 + slam * 0.85) * decay, 0.45 * decay, (-1.15 + slam * 0.35) * decay);
+        applyParentDeltaEuler(bones.LeftArm, (-0.35 + slam * 0.85) * decay, -0.45 * decay, (1.15 - slam * 0.35) * decay);
+      }
+    },
+
+    _applyGoblinMageCombatPose(p) {
+      if (this.actionType === 'windup') {
+        // Arcane channeling stance: lift both druid staff & crystal wand skyward with gentle hover!
+        const w = Math.min(1, p * 1.5);
+        const pulse = Math.sin(performance.now() * 0.018) * 0.08;
+        cloned.position.y = (0.14 + pulse * 0.4) * w;
+        applyParentDeltaEuler(bones.Spine1, -0.16 * w, 0, 0);
+        applyParentDeltaEuler(bones.Spine2, -0.14 * w, 0, 0);
+        applyParentDeltaEuler(bones.Head, -0.12 * w, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.35 * w, 0.55 * w, (-1.35 - pulse) * w);
+        applyParentDeltaEuler(bones.RightForeArm, -0.22 * w, 0.28 * w, 0);
+        applyParentDeltaEuler(bones.LeftArm, -0.28 * w, -0.55 * w, (1.28 + pulse) * w);
+        applyParentDeltaEuler(bones.LeftForeArm, -0.22 * w, -0.28 * w, 0);
+        return;
+      }
+      if (this.actionType !== 'attack') return;
+      // Crisp Arcane Staff / Wand Release Cast!
+      const env = Math.sin(p * Math.PI);
+      const thrust = p < 0.25 ? -(p / 0.25) : -1 + Math.min(1, (p - 0.25) / 0.42) * 2.15;
+      const decay = p > 0.72 ? 1 - (p - 0.72) / 0.28 : 1;
+      const t = thrust * decay;
+      cloned.position.y = env * 0.10;
+      cloned.position.z = baseOffsetZ + Math.max(0, t) * 0.22;
+      applyParentDeltaEuler(bones.Spine1, 0.18 * decay, t * 0.28, 0);
+      applyParentDeltaEuler(bones.Spine2, 0.16 * decay, t * 0.34, 0);
+      if (this.comboIndex === 0) {
+        // Right-hand Druid Staff forward cast
+        applyParentDeltaEuler(bones.RightArm, -0.12 * decay, (0.35 + t * 0.95) * decay, -1.05 * decay);
+        applyParentDeltaEuler(bones.RightForeArm, -0.15 * decay, -0.20 * decay, 0);
+        applyParentDeltaEuler(bones.LeftArm, 0.12 * decay, -0.45 * decay, 0.55 * decay);
+      } else {
+        // Left-hand Crystal Wand arcane sweep
+        applyParentDeltaEuler(bones.LeftArm, -0.12 * decay, (-0.35 - t * 0.95) * decay, 1.05 * decay);
+        applyParentDeltaEuler(bones.LeftForeArm, -0.15 * decay, 0.20 * decay, 0);
+        applyParentDeltaEuler(bones.RightArm, 0.12 * decay, 0.45 * decay, -0.55 * decay);
       }
     }
   };
