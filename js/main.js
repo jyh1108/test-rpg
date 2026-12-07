@@ -4330,6 +4330,61 @@ function createF10ClockBladesMesh(bladeCount = 2, bladeLen = 16.5, spinDir = 1) 
   return grp;
 }
 
+function spawnFloor10CrossOverlayWave(bx, bz, isDiagonal = false, castDur = 1.30) {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+  const laneW = 2.95;
+  const laneLen = 34.0;
+  const angles = isDiagonal
+    ? [Math.PI / 4, Math.PI * 3 / 4]
+    : [0, Math.PI / 2];
+  const waveCol = isDiagonal ? 0xf43f5e : 0xc084fc;
+
+  angles.forEach((ang, aIdx) => {
+    const fx = Math.sin(ang), fz = Math.cos(ang);
+    const sx = bx - fx * (laneLen * 0.5);
+    const sz = bz - fz * (laneLen * 0.5);
+    if (isOnlineHost(save)) {
+      broadcastOnlineTelegraph({
+        type: 'line', x: sx, z: sz, radius: laneLen, width: laneW, angle: ang,
+        duration: castDur, color: 0xef4444, dmgMult: 1.28, unblockable: true
+      });
+    }
+    createTelegraph({
+      type: 'line', x: sx, z: sz, radius: laneLen, width: laneW, angle: ang,
+      duration: castDur, color: 0xef4444,
+      onResolve: () => {
+        if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+        const cb = state.boss;
+        if (aIdx === 0) state.shakeTimer = Math.max(state.shakeTimer || 0, 0.24);
+        for (let stepD = 2.5; stepD <= laneLen - 2.0; stepD += 5.4) {
+          const ex = sx + fx * stepD;
+          const ez = sz + fz * stepD;
+          combatVfx.spawnSkillWave({ x: ex, z: ez, color: waveCol, maxRadius: 2.15, duration: 0.32 });
+          combatVfx.spawnHitSparks({ x: ex, y: 1.0, z: ez, color: 0xe879f9, count: 6 });
+        }
+        const hitOnBlade = (px, pz) => {
+          const rx = px - sx, rz = pz - sz;
+          const along = rx * fx + rz * fz;
+          const perp = Math.abs(rx * fz - rz * fx);
+          return along >= -0.5 && along <= laneLen + 0.5 && perp <= laneW * 0.52;
+        };
+        if (!state.player.downed && hitOnBlade(state.player.x, state.player.z)) {
+          damagePlayer(Math.round(cb.data.atk * 1.28), cb.element || 'none', cb, { unblockable: true });
+        }
+        state.allies.forEach((a) => {
+          if (!a.downed && hitOnBlade(a.x, a.z)) {
+            const rawAlly = Math.round(cb.data.atk * 0.76);
+            const dmgA = Math.max(10, rawAlly - a.shield);
+            a.shield = Math.max(0, a.shield - rawAlly);
+            a.hp = Math.max(0, a.hp - dmgA);
+            if (a.hp <= 0) a.downed = true;
+          }
+        });
+      }
+    });
+  });
+}
+
 function triggerFloor10ClockworkBlades() {
   if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
   if (state.f10ClockBlades.length > 0) return;
@@ -4338,8 +4393,8 @@ function triggerFloor10ClockworkBlades() {
   const isP2 = Boolean(b.phase2);
   const bladeCount = isP2 ? 3 : 2;
   const bladeLen = 16.5;
-  const warnDur = 1.35;
-  const spinDur = isP2 ? 5.2 : 4.6;
+  const warnDur = 1.15;
+  const spinDur = isP2 ? 6.8 : 4.6;
   const spinDir = Math.random() < 0.5 ? 1 : -1;
   // Offset initial blade angle away from player so player never gets insta-hit at start!
   const pAng = Math.atan2(state.player.x - b.x, state.player.z - b.z);
@@ -4348,7 +4403,7 @@ function triggerFloor10ClockworkBlades() {
   const pt = { x: b.x, z: b.z };
   clampArenaPos(pt);
   b.castingSpecial = true;
-  b.swingTimer = warnDur + spinDur + 0.8;
+  b.swingTimer = warnDur + spinDur + (isP2 ? 1.5 : 0.7);
   if (bCtrl) bCtrl.triggerWindup(warnDur);
 
   const mesh = createF10ClockBladesMesh(bladeCount, bladeLen, spinDir);
@@ -4358,17 +4413,20 @@ function triggerFloor10ClockworkBlades() {
 
   state.f10ClockBlades.push({
     x: pt.x, z: pt.z,
+    isP2,
     bladeCount,
     bladeLen,
     baseAngle: startAngle,
     spinDir,
-    angSpeed: isP2 ? 0.78 : 0.72,
+    angSpeed: isP2 ? 1.18 : 1.05,
     warnTimer: warnDur,
+    dirCueTimer: 1.0,
     activeTimer: spinDur,
     elapsed: 0,
     pauseTimer: 0,
     willReverse: isP2,
     reversed: false,
+    crossStage: 0,
     playerHitCd: 0,
     allyHitCds: {},
     sparkAccum: 0,
@@ -4377,10 +4435,10 @@ function triggerFloor10ClockworkBlades() {
 
   combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0xa855f7, maxRadius: 7.5, duration: 0.48 });
   const dirLabel = spinDir > 0 ? '시계(↻)' : '반시계(↺)';
-  spawnFloatingText(isP2 ? `⏳ 사신의 회전 대검 3자루! (${dirLabel}→역회전)` : `⏳ 사신의 회전 대검! (${dirLabel})`, pt.x, pt.z, '#f0abfc');
+  spawnFloatingText(isP2 ? `⏳ 사신의 회전 대검 3자루! (${dirLabel} · +/× 연계)` : `⏳ 사신의 회전 대검! (${dirLabel})`, pt.x, pt.z, '#f0abfc');
   showToast(isP2
-    ? `⏳ [사신의 회전 대검 — 3자루] 유령 대검이 ${dirLabel} 방향으로 회전하다 중간에 [역회전]합니다! 보스 주위를 따라 돌거나 대시로 통과하세요!`
-    : `⏳ [사신의 회전 대검] 거대한 유령 대검 2자루가 ${dirLabel} 방향으로 회전합니다! 검날을 따라 함께 돌며 회피하세요!`);
+    ? `⏳ [사신의 회전 대검 — 2페이즈] ${dirLabel} 고속 회전 중 [+ / ×] 검기 연계 & 중간 [역회전]! 검날과 바닥 검기를 동시에 회피하세요!`
+    : `⏳ [사신의 회전 대검] 1초 방향 예고(${dirLabel}) 후 거대한 유령 대검 2자루가 고속 회전합니다!`);
 }
 
 function createF10SoulCrystalMesh() {
@@ -4634,10 +4692,10 @@ function triggerFloor10SoulCrystals(crystalCount = 2, hasTimer = false) {
 
   if (hasTimer) {
     spawnFloatingText(`🔮 불멸 영혼석 ${crystalCount}개 각성! (14초)`, b.x, b.z, '#e879f9');
-    showToast(`🔮 HP 3줄 감소 [불멸 각성]! 14초 내 영혼석 ${crystalCount}개 전부 파괴 시 보스 8% 대폭발+3초 경직, 실패 시 개당 12% 회복!`);
+    showToast(`🔮 HP 3줄 감소 [불멸 각성]! 14초 내 영혼석 ${crystalCount}개 전부 파괴 시 회복 저지+3초 대경직, 실패 시 개당 12% 회복!`);
   } else {
     spawnFloatingText(`🔮 망령 영혼석 ${crystalCount}개 소환! (피해 -55%)`, b.x, b.z, '#c084fc');
-    showToast(`🔮 HP 1줄 감소! [망령 영혼석 ${crystalCount}개]가 보스의 피해를 55% 감소시킵니다! 파괴 시 보스에게 4% 영혼 파쇄 피해+경직!`);
+    showToast(`🔮 HP 1줄 감소! [망령 영혼석 ${crystalCount}개]가 보스의 피해를 55% 감소시킵니다! 영혼석을 파괴해 결계를 해제하세요!`);
   }
 }
 
@@ -10344,26 +10402,17 @@ function onTotemDestroyedAt(idx) {
         state.boss.f10CrystalActive = false;
         state.boss.f10CrystalTimer = 0;
         state.boss.f10CrystalHasTimer = false;
-        const burstPct = wasF10Awaken ? 0.08 : 0.04;
         const stagDur = wasF10Awaken ? 3.0 : 1.5;
-        const shatterDmg = Math.max(900, Math.round(state.boss.maxHp * burstPct));
         state.boss.staggeredTimer = Math.max(state.boss.staggeredTimer || 0, stagDur);
-        state.boss._bypassF10CrystalDR = true;
-        applyBossDamage(shatterDmg, true, false, 0, 'mag');
-        state.boss._bypassF10CrystalDR = false;
         combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0xfde047, maxRadius: 6.5, duration: 0.48 });
-        spawnFloatingText(wasF10Awaken ? `💥 불멸핵 붕괴! -${shatterDmg.toLocaleString()} (3초 경직)` : `🔮 영혼 결계 해제! -${shatterDmg.toLocaleString()}`, state.boss.x, state.boss.z, '#fde047');
+        spawnFloatingText(wasF10Awaken ? '💥 불멸핵 붕괴! (3초 경직)' : '🔮 영혼 결계 해제! (1.5초 경직)', state.boss.x, state.boss.z, '#fde047');
         showToast(wasF10Awaken
-          ? `💥 모든 불멸 영혼석을 파괴했습니다! 보스 불멸핵이 붕괴되어 ${shatterDmg.toLocaleString()} 피해 + 3초 대경직!`
-          : `🔮 모든 망령 영혼석 파괴 완료! 피해 감소 결계가 해제되고 보스가 1.5초간 경직됩니다!`);
+          ? '💥 모든 불멸 영혼석을 파괴해 회복을 저지했습니다! 보스가 3초간 대경직에 빠집니다!'
+          : '🔮 모든 망령 영혼석 파괴 완료! 피해 감소 결계가 해제되고 보스가 1.5초간 경직됩니다!');
       } else {
-        const shatterDmg = Math.max(600, Math.round(state.boss.maxHp * 0.04));
         state.boss.staggeredTimer = Math.max(state.boss.staggeredTimer || 0, 1.5);
-        state.boss._bypassF10CrystalDR = true;
-        applyBossDamage(shatterDmg, true, false, 0, 'mag');
-        state.boss._bypassF10CrystalDR = false;
-        spawnFloatingText(`🔮 영혼 파쇄! -${shatterDmg.toLocaleString()} (남은 ${remCrystals}개)`, state.boss.x, state.boss.z, '#e879f9');
-        showToast(`🔮 망령 영혼석 파괴! 보스에게 ${shatterDmg.toLocaleString()} 영혼 파쇄 피해 + 1.5초 경직 (남은 영혼석: ${remCrystals}개)`);
+        spawnFloatingText(`🔮 영혼석 파괴! (남은 ${remCrystals}개)`, state.boss.x, state.boss.z, '#e879f9');
+        showToast(`🔮 망령 영혼석 파괴! 보스가 1.5초간 경직됩니다 (남은 영혼석: ${remCrystals}개)`);
       }
     }
   } else if (wasF9) {
@@ -11819,11 +11868,27 @@ function updateBoss(dt) {
         cb.allyHitCds[k] = Math.max(0, cb.allyHitCds[k] - dt);
       });
 
+      // Show rotation direction chevrons ONLY for ~1.0s beforehand, then hide cleanly!
+      if (ud && ud.arrowGrp) {
+        if ((cb.dirCueTimer || 0) > 0) {
+          cb.dirCueTimer = Math.max(0, cb.dirCueTimer - dt);
+          ud.arrowGrp.visible = true;
+          ud.arrowGrp.rotation.y += cb.spinDir * dt * 1.35;
+          if (ud.arrowMat) {
+            ud.arrowMat.opacity = Math.min(1, cb.dirCueTimer / 0.25) * 0.88;
+          }
+          if (cb.dirCueTimer <= 0) {
+            ud.arrowGrp.visible = false;
+          }
+        } else {
+          ud.arrowGrp.visible = false;
+        }
+      }
+
       if (cb.warnTimer > 0) {
         cb.warnTimer -= dt;
         const pulse = 0.25 + Math.abs(Math.sin(performance.now() * 0.014)) * 0.35;
         if (ud) {
-          ud.arrowGrp.rotation.y += cb.spinDir * dt * 0.85;
           ud.stripMats.forEach((m) => { m.opacity = pulse; });
           ud.bladeMats.forEach((m) => { m.opacity = 0.24 + pulse * 0.35; });
         }
@@ -11832,6 +11897,7 @@ function updateBoss(dt) {
           state.shakeTimer = Math.max(state.shakeTimer || 0, 0.28);
           combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0xe879f9, maxRadius: 8.5, duration: 0.44 });
           if (ud) {
+            ud.arrowGrp.visible = false;
             ud.stripMats.forEach((m) => { m.color.setHex(0xef4444); m.opacity = 0.42; });
             ud.bladeMats.forEach((m) => { m.color.setHex(0xf43f5e); m.opacity = 0.92; });
             ud.auraMats.forEach((m) => { m.color.setHex(0xa855f7); m.opacity = 0.46; });
@@ -11840,24 +11906,28 @@ function updateBoss(dt) {
         continue;
       }
 
-      // Phase 2 halfway dramatic pause + direction reversal!
-      if (cb.willReverse && !cb.reversed && cb.elapsed >= 2.30) {
+      // Phase 2 halfway dramatic 1.0s direction-cue pause + reversal!
+      if (cb.willReverse && !cb.reversed && cb.elapsed >= 3.20) {
         cb.reversed = true;
-        cb.pauseTimer = 0.62;
+        cb.pauseTimer = 1.00;
+        cb.dirCueTimer = 1.00;
         cb.spinDir *= -1;
         state.shakeTimer = Math.max(state.shakeTimer || 0, 0.24);
         combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0xfde047, maxRadius: 7.5, duration: 0.42 });
         spawnFloatingText('⚡ 사신의 대검 역회전!', cb.x, cb.z, '#fde047');
-        showToast('⚡ [역회전!] 사신의 회전 대검이 반대 방향으로 급선회합니다!');
+        showToast('⚡ [역회전!] 사신의 회전 대검이 1초 후 반대 방향으로 급선회합니다!');
         if (ud) {
           ud.bladeMats.forEach((m) => { m.color.setHex(0xfde047); });
           ud.arrowGrp.scale.x *= -1;
+          ud.arrowGrp.visible = true;
+          if (ud.arrowMat) ud.arrowMat.opacity = 0.88;
         }
       }
 
       if (cb.pauseTimer > 0) {
         cb.pauseTimer -= dt;
         if (cb.pauseTimer <= 0 && ud) {
+          ud.arrowGrp.visible = false;
           ud.bladeMats.forEach((m) => { m.color.setHex(0xf43f5e); });
           if (bCtrl) bCtrl.triggerAttack(2);
         }
@@ -11869,7 +11939,27 @@ function updateBoss(dt) {
       cb.baseAngle += cb.spinDir * cb.angSpeed * dt;
       if (ud) {
         ud.rotorGrp.rotation.y = cb.baseAngle;
-        ud.arrowGrp.rotation.y += cb.spinDir * dt * 1.45;
+      }
+
+      // Phase 2: Weave + (Cross) and × (Diagonal X) Reaper Cross waves DURING the extended spin!
+      if (cb.isP2) {
+        if (cb.crossStage === 0 && cb.elapsed >= 0.55) {
+          cb.crossStage = 1;
+          spawnFloor10CrossOverlayWave(cb.x, cb.z, false, 1.30);
+          spawnFloatingText('➕ 십자 검기 전개!', cb.x, cb.z, '#c084fc');
+        } else if (cb.crossStage === 1 && cb.elapsed >= 2.00) {
+          cb.crossStage = 2;
+          spawnFloor10CrossOverlayWave(cb.x, cb.z, true, 1.30);
+          spawnFloatingText('✖️ X자 검기 전개!', cb.x, cb.z, '#f43f5e');
+        } else if (cb.crossStage === 2 && cb.reversed && cb.elapsed >= 3.85) {
+          cb.crossStage = 3;
+          spawnFloor10CrossOverlayWave(cb.x, cb.z, false, 1.30);
+          spawnFloatingText('➕ 역회전 십자 검기!', cb.x, cb.z, '#c084fc');
+        } else if (cb.crossStage === 3 && cb.reversed && cb.elapsed >= 5.25) {
+          cb.crossStage = 4;
+          spawnFloor10CrossOverlayWave(cb.x, cb.z, true, 1.30);
+          spawnFloatingText('✖️ 역회전 X자 검기!', cb.x, cb.z, '#f43f5e');
+        }
       }
       b.rotY = cb.baseAngle;
       if (b.mesh) b.mesh.rotation.y = cb.baseAngle;
@@ -15770,8 +15860,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_72_2Note = {
+    version: 'v2.1.72.2 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[10층 보스 "사신의 회전 대검" 속도·연출·2페이즈 연계 강화] 유령 대검 회전 속도를 대폭 상향(1페 1.05 / 2페 1.18 rad/s)하고, 회전 방향 화살표는 시전 전 및 역회전 직전 1초 동안만 표시된 뒤 깔끔하게 사라지도록 개선',
+      '[10층 보스 2페이즈 회전 휩쓸기 + / × 동시 연계] 2페이즈 회전 휩쓸기 지속시간을 5.2초 → 6.8초로 확장하고, 대검이 회전하는 동안 [+ 십자 검기]와 [× X자 검기]가 교대로 함께 전개되도록 개편',
+      '[10층 영혼석 파괴 규칙 조정] 망령/불멸 영혼석 파괴 시 보스에게 들어가던 고정 피해(4%/8%)를 제거하고, 피해 감소 결계 해제·회복 저지·보스 경직(1.5초/3초) 기믹에 집중하도록 밸런스 조정'
+    ]
+  };
   const v2_1_72_1Note = {
-    version: 'v2.1.72.1 (현재 버전)',
+    version: 'v2.1.72.1',
     date: '2026-12-07',
     items: [
       '[10층 보스 스켈레톤 군단 소환 +5마리 대폭 강화] HP 2줄 감소(2페이즈) 및 HP 3줄 감소(불멸 각성) 시 소집되는 [고대 스켈레톤 전사] 수를 기존 2마리 → 7마리로 확장하고 360도 원형 포위 진형 배치 및 군단 전투 밸런스(체력/공격 타이밍 분산) 최적화',
@@ -16888,7 +16987,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
