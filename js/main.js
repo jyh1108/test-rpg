@@ -136,6 +136,7 @@ import {
   syncMyGuildSnapshot
 } from './guild.js';
 import { createTownWorld } from './town.js';
+import { createSaoTownDecor } from './townDecor.js';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -1113,7 +1114,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090f1d);
 scene.fog = new THREE.FogExp2(0x090f1d, 0.022);
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 420);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.45, 360);
 camera.position.set(0, 4.5, 6.5);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -1205,6 +1206,9 @@ function applyGraphicsPreset(presetId, notify = false) {
   if (typeof townWorld !== 'undefined' && townWorld.setDetailMode) {
     townWorld.setDetailMode(p.townLights);
   }
+  if (typeof saoTownDecor !== 'undefined' && saoTownDecor.setDetailMode) {
+    saoTownDecor.setDetailMode(p.townLights);
+  }
 
   // Update preset UI buttons if present
   document.querySelectorAll('[data-gfx]').forEach((btn) => {
@@ -1259,7 +1263,10 @@ const gridHelper = new THREE.GridHelper(32, 16, 0x38bdf8, 0x1e293b);
 gridHelper.position.y = 0.02;
 arenaGroup.add(gridHelper);
 
+const _beforeTownChildren = new Set(scene.children);
 const townWorld = createTownWorld(scene);
+const _townRootObjs = scene.children.filter((c) => !_beforeTownChildren.has(c));
+const saoTownDecor = createSaoTownDecor(scene, townWorld, _townRootObjs);
 const floor1Arena = createFloor1Arena(scene);
 const floor2Arena = createFloor2Arena(scene);
 const floor3Arena = createFloor3Arena(scene);
@@ -1977,6 +1984,7 @@ function isAnyModalOpen() {
 
 function setTownEnvironment(isTown) {
   townWorld.setVisible(isTown);
+  if (typeof saoTownDecor !== 'undefined') saoTownDecor.setVisible(isTown);
   floor1Arena.setVisible(false);
   floor2Arena.setVisible(false);
   floor3Arena.setVisible(false);
@@ -15861,8 +15869,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_73Note = {
+    version: 'v2.1.73 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[메뉴 오픈 시 중앙 분수대 바닥 링 깜빡임 완전 수정] 카메라 깊이 정밀도(near 0.45)를 4.5배 강화하고, 시작의 마을 중앙 분수대·광장 원형 링들의 Z-fighting을 polygonOffset 및 레이어 분리로 완전히 차단했으며, 모바일 메뉴창(#quick-drawer) 오픈 시 WebGL 깜빡임을 유발하던 backdrop-filter 합성 충돌 제거',
+      '[시작의 마을 SAO 스타일 대대적 리뉴얼 (js/townDecor.js)] 중앙 텔레포트 분수대(수면 파문·대리석 황금 아치·회전 홀로그램 룬 링·부유 크리스탈), 결투장(마블 콜로세움 기둥·화염 화로·대형 교차 대검 문장·결투 링), 장비 보관함(왕립 무기고 파빌리온·검 진열대·기사 갑옷 거치대·보물상자), 대장장이(모루·달궈진 검·화로), 길드·파티게시판·상점·스킬·퀘스트·광장 벚꽃 화단 및 가로등까지 SAO 아인크라드 분위기로 업그레이드',
+      '[메인 퀘스트 6층~10층 확장 (#11 ~ #20, js/quests.js)] 기존 1~5층(10개)에서 1~10층(총 20개)까지 메인 퀘스트를 확장하고 6~10층 클리어 보상에 Col·강화석·루비를 추가했으며, 기존 1~5층 완료 세이브 자동 연동 및 완료 보상 일괄 수령 버튼 지원'
+    ]
+  };
   const v2_1_72_3Note = {
-    version: 'v2.1.72.3 (현재 버전)',
+    version: 'v2.1.72.3',
     date: '2026-12-07',
     items: [
       '[길드창 탭 전환 크기 고정] 길드 모달에서 홈·출석 / 길드원 / 미션 / 길드상점 / 레이드 탭을 전환할 때 창 높이와 너비가 들쭉날쭉 변하지 않도록 단일 고정 크기(76dvh / 최대 610px)와 내부 스크롤 구조로 고정',
@@ -16996,7 +17013,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -17893,6 +17910,7 @@ function animate(now) {
     }
 
     townWorld.update(dt, now * 0.001, state.player);
+    if (typeof saoTownDecor !== 'undefined') saoTownDecor.update(dt, now * 0.001);
 
     const horizDist = Math.cos(townCam.pitch) * townCam.distance;
     const camY = Math.max(2.3, 1.6 + Math.sin(townCam.pitch) * townCam.distance);
@@ -19522,6 +19540,17 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     const st = document.createElement('style');
     st.id = 'sao-guild-fixed-size-css';
     st.textContent = `
+      /* v21.73: Prevent mobile WebGL canvas ring flicker when AINCRAD MENU quick-drawer opens */
+      #quick-drawer, #quick-drawer .sao-qd-panel {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        transform: translateZ(0);
+        will-change: transform, opacity;
+        isolation: isolate;
+      }
+      #quick-drawer .sao-qd-panel {
+        background: linear-gradient(165deg, rgba(13, 21, 38, 0.94), rgba(8, 14, 28, 0.96)) !important;
+      }
       .sao-guild-fixed-modal {
         align-items: center !important;
         justify-content: center !important;

@@ -1,317 +1,498 @@
-// === V9 SEQUENTIAL MAIN QUEST SYSTEM ===
+/**
+ * SAO Aincrad — Main Quest System (1F ~ 10F, #1 ~ #20) (v21.73)
+ * - Compatible with existing 1~5F saves (automatically preserves claimed #1~#10 and unlocks #11~#20)
+ * - Supports sequential claim + one-click Claim All Completed button
+ * - Syncs #modal-quest, #town-quest-bar, and #quest-dock-badge cleanly
+ */
+
 export const MAIN_QUESTS = [
-  {
-    id: 'mq_1_1',
-    step: 1,
-    floor: 1,
-    type: 'dungeon',
-    target: '1-1',
-    title: '1-1 던전 클리어!',
-    desc: '1-1 톨바나 초원 외곽 던전의 잡몹과 중간보스를 처치하세요.',
-    rewardCol: 120,
-    rewardStone: 2
-  },
-  {
-    id: 'mq_1_boss',
-    step: 2,
-    floor: 1,
-    type: 'boss',
-    target: 1,
-    title: '1층 보스 처치!',
-    desc: '1층 보스 [일팡 더 코볼트 로드]를 토벌하고 2층으로 가는 길을 여세요.',
-    rewardCol: 220,
-    rewardStone: 3
-  },
-  {
-    id: 'mq_2_1',
-    step: 3,
-    floor: 2,
-    type: 'dungeon',
-    target: '2-1',
-    title: '2-1 던전 클리어!',
-    desc: '2-1 울부스 광산 갱도 던전을 클리어하고 2층 보스를 해금하세요.',
-    rewardCol: 280,
-    rewardStone: 3
-  },
-  {
-    id: 'mq_2_boss',
-    step: 4,
-    floor: 2,
-    type: 'boss',
-    target: 2,
-    title: '2층 보스 처치!',
-    desc: '2층 보스 [아스테리우스 더 타우로스 킹]을 토벌하세요.',
-    rewardCol: 420,
-    rewardStone: 4
-  },
-  {
-    id: 'mq_3_1',
-    step: 5,
-    floor: 3,
-    type: 'dungeon',
-    target: '3-1',
-    title: '3-1 던전 클리어!',
-    desc: '3-1 다크 엘프 독안개 숲길 던전을 정복하세요.',
-    rewardCol: 480,
-    rewardStone: 4
-  },
-  {
-    id: 'mq_3_boss',
-    step: 6,
-    floor: 3,
-    type: 'boss',
-    target: 3,
-    title: '3층 보스 처치!',
-    desc: '3층 보스 [네리우스 이블 트렌트 히드라]를 토벌하세요.',
-    rewardCol: 680,
-    rewardStone: 5
-  },
-  {
-    id: 'mq_4_1',
-    step: 7,
-    floor: 4,
-    type: 'dungeon',
-    target: '4-1',
-    title: '4-1 던전 클리어!',
-    desc: '4-1 로벨리아 화염 회랑 던전을 클리어하세요.',
-    rewardCol: 760,
-    rewardStone: 5
-  },
-  {
-    id: 'mq_4_boss',
-    step: 8,
-    floor: 4,
-    type: 'boss',
-    target: 4,
-    title: '4층 보스 처치!',
-    desc: '4층 보스 [위스코그 홍련의 세라프]를 토벌하세요.',
-    rewardCol: 1050,
-    rewardStone: 6
-  },
-  {
-    id: 'mq_5_1',
-    step: 9,
-    floor: 5,
-    type: 'dungeon',
-    target: '5-1',
-    title: '5-1 던전 클리어!',
-    desc: '5-1 카를루인 빙결 통로 던전을 돌파하세요.',
-    rewardCol: 1200,
-    rewardStone: 7
-  },
-  {
-    id: 'mq_5_boss',
-    step: 10,
-    floor: 5,
-    type: 'boss',
-    target: 5,
-    title: '5층 보스 처치!',
-    desc: '5층 최종 보스 [푸스쿨루스 빙결 군주]를 토벌하세요.',
-    rewardCol: 1800,
-    rewardStone: 10
-  }
+  // === 1F ~ 5F ===
+  { id: 'mq_01', num: 1,  floor: 1,  kind: 'dungeon', target: '1-1',  title: '1-1 던전 클리어!',   desc: '1층 에메랄드 초원 (1-1 던전)을 클리어하세요.',        rewardCol: 220,   rewardStone: 2,  rewardRuby: 0 },
+  { id: 'mq_02', num: 2,  floor: 1,  kind: 'boss',    target: 1,      title: '1층 보스 처치!',     desc: '1층 보스 [코볼트 로드]를 토벌하세요.',                 rewardCol: 300,   rewardStone: 3,  rewardRuby: 0 },
+  { id: 'mq_03', num: 3,  floor: 2,  kind: 'dungeon', target: '2-1',  title: '2-1 던전 클리어!',   desc: '2층 황혼의 협곡 (2-1 던전)을 클리어하세요.',           rewardCol: 340,   rewardStone: 3,  rewardRuby: 0 },
+  { id: 'mq_04', num: 4,  floor: 2,  kind: 'boss',    target: 2,      title: '2층 보스 처치!',     desc: '2층 보스 [그림자 암살자]를 토벌하세요.',               rewardCol: 420,   rewardStone: 4,  rewardRuby: 0 },
+  { id: 'mq_05', num: 5,  floor: 3,  kind: 'dungeon', target: '3-1',  title: '3-1 던전 클리어!',   desc: '3층 독안개 숲 (3-1 던전)을 클리어하세요.',             rewardCol: 480,   rewardStone: 4,  rewardRuby: 0 },
+  { id: 'mq_06', num: 6,  floor: 3,  kind: 'boss',    target: 3,      title: '3층 보스 처치!',     desc: '3층 보스 [독안개 대마법사]를 토벌하세요.',             rewardCol: 680,   rewardStone: 5,  rewardRuby: 0 },
+  { id: 'mq_07', num: 7,  floor: 4,  kind: 'dungeon', target: '4-1',  title: '4-1 던전 클리어!',   desc: '4층 오크 요새 (4-1 던전)을 클리어하세요.',             rewardCol: 760,   rewardStone: 5,  rewardRuby: 0 },
+  { id: 'mq_08', num: 8,  floor: 4,  kind: 'boss',    target: 4,      title: '4층 보스 처치!',     desc: '4층 보스 [광전사 오크 군주]를 토벌하세요.',            rewardCol: 1050,  rewardStone: 6,  rewardRuby: 0 },
+  { id: 'mq_09', num: 9,  floor: 5,  kind: 'dungeon', target: '5-1',  title: '5-1 던전 클리어!',   desc: '5층 잿빛 묘지 (5-1 던전)을 클리어하세요.',             rewardCol: 1200,  rewardStone: 7,  rewardRuby: 0 },
+  { id: 'mq_10', num: 10, floor: 5,  kind: 'boss',    target: 5,      title: '5층 보스 처치!',     desc: '5층 보스 [잿빛 심연 트롤]을 토벌하세요.',              rewardCol: 1800,  rewardStone: 10, rewardRuby: 0 },
+
+  // === 6F ~ 10F (NEW!) ===
+  { id: 'mq_11', num: 11, floor: 6,  kind: 'dungeon', target: '6-1',  title: '6-1 던전 클리어!',   desc: '6층 고대 세계수 숲 (6-1 던전)을 클리어하세요.',        rewardCol: 2200,  rewardStone: 12, rewardRuby: 5 },
+  { id: 'mq_12', num: 12, floor: 6,  kind: 'boss',    target: 6,      title: '6층 보스 처치!',     desc: '6층 보스 [고대 세계수 수호자]를 토벌하세요.',          rewardCol: 3200,  rewardStone: 15, rewardRuby: 10 },
+  { id: 'mq_13', num: 13, floor: 7,  kind: 'dungeon', target: '7-1',  title: '7-1 던전 클리어!',   desc: '7층 용암 화로 균열 (7-1 던전)을 클리어하세요.',        rewardCol: 3800,  rewardStone: 16, rewardRuby: 8 },
+  { id: 'mq_14', num: 14, floor: 7,  kind: 'boss',    target: 7,      title: '7층 보스 처치!',     desc: '7층 보스 [백골 심연의 거신]을 토벌하세요.',            rewardCol: 5200,  rewardStone: 20, rewardRuby: 12 },
+  { id: 'mq_15', num: 15, floor: 8,  kind: 'dungeon', target: '8-1',  title: '8-1 던전 클리어!',   desc: '8층 고대 늪지대 (8-1 던전)을 클리어하세요.',           rewardCol: 6200,  rewardStone: 22, rewardRuby: 10 },
+  { id: 'mq_16', num: 16, floor: 8,  kind: 'boss',    target: 8,      title: '8층 보스 처치!',     desc: '8층 보스 [만개한 꽃 나무골렘]을 토벌하세요.',          rewardCol: 8500,  rewardStone: 26, rewardRuby: 15 },
+  { id: 'mq_17', num: 17, floor: 9,  kind: 'dungeon', target: '9-1',  title: '9-1 던전 클리어!',   desc: '9층 침몰한 유령선 부두 (9-1 던전)을 클리어하세요.',    rewardCol: 10000, rewardStone: 28, rewardRuby: 12 },
+  { id: 'mq_18', num: 18, floor: 9,  kind: 'boss',    target: 9,      title: '9층 보스 처치!',     desc: '9층 보스 [저주받은 유령 선장]을 토벌하세요.',          rewardCol: 13500, rewardStone: 34, rewardRuby: 20 },
+  { id: 'mq_19', num: 19, floor: 10, kind: 'dungeon', target: '10-1', title: '10-1 던전 클리어!',  desc: '10층 망자의 고대 지하 납골당 (10-1 던전)을 클리어하세요.', rewardCol: 16000, rewardStone: 38, rewardRuby: 15 },
+  { id: 'mq_20', num: 20, floor: 10, kind: 'boss',    target: 10,     title: '10층 보스 처치!',    desc: '10층 보스 [불멸의 스켈레톤 군주]를 토벌하세요.',      rewardCol: 25000, rewardStone: 50, rewardRuby: 35 }
 ];
 
-let ctx = null;
+let _ctx = null;
 
-export function ensureQuestsSave(charObj) {
-  if (!charObj) return;
-  if (!Array.isArray(charObj.claimedQuests)) {
-    charObj.claimedQuests = [];
-  }
+function ensureQuestStyles() {
+  if (typeof document === 'undefined' || document.getElementById('sao-quest-v2173-css')) return;
+  const st = document.createElement('style');
+  st.id = 'sao-quest-v2173-css';
+  st.textContent = `
+    .sao-q-card {
+      background: linear-gradient(155deg, rgba(24, 32, 56, 0.94), rgba(15, 22, 40, 0.96));
+      border: 1.5px solid rgba(129, 140, 248, 0.42);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    .sao-q-card.claimable {
+      border-color: rgba(250, 204, 21, 0.85);
+      background: linear-gradient(155deg, rgba(66, 48, 18, 0.55), rgba(18, 26, 46, 0.95));
+    }
+    .sao-q-card.all-clear {
+      border-color: rgba(250, 204, 21, 0.78);
+      background: linear-gradient(155deg, rgba(66, 46, 14, 0.58), rgba(20, 24, 42, 0.96));
+      text-align: center;
+      padding: 20px 16px;
+    }
+    .sao-q-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .sao-q-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(99, 102, 241, 0.28);
+      color: #c7d2fe;
+      border: 1px solid rgba(129, 140, 248, 0.45);
+    }
+    .sao-q-pill.ready {
+      background: rgba(234, 179, 8, 0.25);
+      color: #fde047;
+      border-color: rgba(250, 204, 21, 0.65);
+    }
+    .sao-q-title {
+      font-size: 17px;
+      font-weight: 900;
+      color: #f8fafc;
+      margin: 0 0 6px 0;
+    }
+    .sao-q-desc {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin: 0 0 12px 0;
+      line-height: 1.45;
+    }
+    .sao-q-rewards {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fde68a;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      padding: 8px 11px;
+      margin-bottom: 12px;
+    }
+    .sao-q-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .sao-q-btn {
+      flex: 1 1 auto;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .sao-q-btn:active { transform: scale(0.97); }
+    .sao-q-btn.claim {
+      background: linear-gradient(135deg, #f59e0b, #eab308);
+      color: #1e1b4b;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+    }
+    .sao-q-btn.claim-all {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ecfdf5;
+    }
+    .sao-q-btn.go {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      color: #f8fafc;
+    }
+    .sao-q-sec-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #a5b4fc;
+      margin: 12px 2px 8px;
+    }
+    .sao-q-sec-sub {
+      font-size: 11px;
+      color: #64748b;
+      font-weight: 600;
+    }
+    .sao-q-hist-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sao-q-hist-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(100, 116, 139, 0.28);
+      border-radius: 11px;
+      padding: 10px 12px;
+    }
+    .sao-q-hist-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #e2e8f0;
+      margin-bottom: 3px;
+    }
+    .sao-q-hist-rew {
+      font-size: 11.5px;
+      color: #fbbf24;
+      font-weight: 600;
+    }
+    .sao-q-done-pill {
+      flex-shrink: 0;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+  `;
+  (document.head || document.documentElement).appendChild(st);
 }
 
-export function isQuestCompleted(q, save) {
-  if (!q || !save) return false;
-  if (q.type === 'dungeon') {
-    const dList = Array.isArray(save.clearedDungeons) ? save.clearedDungeons : [];
-    return dList.includes(q.target) || (save.unlockedFloor || 1) > q.floor;
+export function ensureQuestsSave(c) {
+  if (!c || typeof c !== 'object') return;
+  if (!Array.isArray(c.claimedQuests)) c.claimedQuests = [];
+
+  const validIds = new Set(MAIN_QUESTS.map((q) => q.id));
+  const hasNewIds = c.claimedQuests.some((id) => validIds.has(id));
+  const legacyEntries = c.claimedQuests.filter((id) => typeof id === 'string' && !validIds.has(id));
+
+  // Seamless one-time migration from legacy 1~5F quest IDs -> mq_01..mq_10
+  if (!c._questV2173Migrated && legacyEntries.length > 0 && !hasNewIds) {
+    const migratedCount = Math.min(10, legacyEntries.length);
+    const nextClaimed = [];
+    for (let i = 0; i < migratedCount; i++) {
+      nextClaimed.push(MAIN_QUESTS[i].id);
+    }
+    c.claimedQuests = nextClaimed;
+  } else if (legacyEntries.length > 0) {
+    // Keep only canonical mq_XX IDs so counts stay accurate
+    c.claimedQuests = Array.from(new Set(c.claimedQuests.filter((id) => validIds.has(id))));
   }
-  if (q.type === 'boss') {
-    const fList = Array.isArray(save.clearedFloors) ? save.clearedFloors : [];
-    return fList.includes(q.target) || (save.unlockedFloor || 1) > q.floor;
+  c._questV2173Migrated = true;
+}
+
+function isQuestCompleted(save, q) {
+  if (!save || !q) return false;
+  const clearedDgs = Array.isArray(save.clearedDungeons) ? save.clearedDungeons : [];
+  const clearedFl = Array.isArray(save.clearedFloors) ? save.clearedFloors : [];
+  const unlockedFl = Math.max(1, Number(save.unlockedFloor || 1));
+
+  if (q.kind === 'dungeon') {
+    return clearedDgs.includes(q.target) || clearedFl.includes(q.floor) || unlockedFl > q.floor;
+  }
+  if (q.kind === 'boss') {
+    return clearedFl.includes(q.target) || unlockedFl > q.target;
   }
   return false;
 }
 
-export function getCurrentMainQuest(save) {
-  if (!save) return null;
+function getQuestProgressState(save) {
   ensureQuestsSave(save);
-  return MAIN_QUESTS.find((q) => !save.claimedQuests.includes(q.id)) || null;
-}
+  const claimedSet = new Set(save.claimedQuests || []);
+  const claimedList = MAIN_QUESTS.filter((q) => claimedSet.has(q.id));
+  const currentQuest = MAIN_QUESTS.find((q) => !claimedSet.has(q.id)) || null;
+  const currentDone = currentQuest ? isQuestCompleted(save, currentQuest) : false;
 
-export function hasClaimableQuest(save) {
-  const cur = getCurrentMainQuest(save);
-  return Boolean(cur && isQuestCompleted(cur, save));
-}
-
-export function updateQuestHudWidgets(save, isTownMode) {
-  const badgeEl = document.getElementById('quest-dock-badge');
-  const barEl = document.getElementById('town-quest-bar');
-  if (!save) return;
-
-  const cur = getCurrentMainQuest(save);
-  const claimable = Boolean(cur && isQuestCompleted(cur, save));
-
-  if (badgeEl) {
-    badgeEl.classList.toggle('hidden', !claimable);
+  // Count how many sequential unclaimed quests are already cleared (for Claim All convenience)
+  const claimableQueue = [];
+  for (let i = 0; i < MAIN_QUESTS.length; i++) {
+    const q = MAIN_QUESTS[i];
+    if (claimedSet.has(q.id)) continue;
+    if (isQuestCompleted(save, q)) claimableQueue.push(q);
+    else break;
   }
 
-  if (barEl) {
-    if (!isTownMode) {
-      barEl.classList.add('hidden');
-      return;
-    }
-    barEl.classList.remove('hidden');
-    barEl.classList.toggle('claimable', claimable);
-
-    if (!cur) {
-      barEl.innerHTML = `
-        <div class="tqb-left">
-          <span class="tqb-tag">✔ 완료</span>
-          <span class="tqb-title">1~5층 모든 메인 퀘스트를 완료했습니다!</span>
-        </div>
-        <span class="tqb-action">목록 ›</span>`;
-    } else if (claimable) {
-      barEl.innerHTML = `
-        <div class="tqb-left">
-          <span class="tqb-tag">🎁 보상 가능</span>
-          <span class="tqb-title">[#${cur.step}] ${cur.title}</span>
-        </div>
-        <span class="tqb-action">수령하기 ›</span>`;
-    } else {
-      barEl.innerHTML = `
-        <div class="tqb-left">
-          <span class="tqb-tag">퀘스트 #${cur.step}</span>
-          <span class="tqb-title">${cur.title}</span>
-        </div>
-        <span class="tqb-action">💰${cur.rewardCol} 💎${cur.rewardStone}</span>`;
-    }
-  }
+  return {
+    claimedSet,
+    claimedList,
+    currentQuest,
+    currentDone,
+    claimableQueue,
+    total: MAIN_QUESTS.length,
+    doneCount: claimedList.length
+  };
 }
 
-export function initQuestsUI(callbacks) {
-  ctx = callbacks;
+function formatRewardText(q) {
+  const parts = [];
+  if (q.rewardCol > 0) parts.push(`🪙 ${q.rewardCol.toLocaleString()} Col`);
+  if (q.rewardStone > 0) parts.push(`💎 강화석 ${q.rewardStone}개`);
+  if (q.rewardRuby > 0) parts.push(`💠 루비 ${q.rewardRuby}`);
+  return parts.join(' · ');
 }
 
-export function openQuestModal() {
-  if (!ctx) return;
-  const save = ctx.getSave();
+function claimQuests(listToClaim) {
+  if (!_ctx) return;
+  const save = _ctx.getSave?.();
+  if (!save || !Array.isArray(listToClaim) || listToClaim.length === 0) return;
   ensureQuestsSave(save);
-  renderQuestModal();
-  document.getElementById('modal-quest').classList.remove('hidden');
-}
 
-function claimCurrentQuest(save, questId) {
-  const cur = getCurrentMainQuest(save);
-  if (!cur || cur.id !== questId) return;
-  if (!isQuestCompleted(cur, save)) {
-    return ctx.showToast('아직 퀘스트 목표를 달성하지 않았습니다.');
-  }
+  let totCol = 0, totStone = 0, totRuby = 0, count = 0;
+  listToClaim.forEach((q) => {
+    if (!q || save.claimedQuests.includes(q.id)) return;
+    if (!isQuestCompleted(save, q)) return;
+    save.claimedQuests.push(q.id);
+    save.col = (save.col || 0) + (q.rewardCol || 0);
+    save.stone = (save.stone || 0) + (q.rewardStone || 0);
+    if (q.rewardRuby > 0) save.ruby = (save.ruby || 0) + q.rewardRuby;
+    totCol += q.rewardCol || 0;
+    totStone += q.rewardStone || 0;
+    totRuby += q.rewardRuby || 0;
+    count++;
+  });
 
-  save.claimedQuests.push(cur.id);
-  save.col += cur.rewardCol;
-  save.stone += cur.rewardStone;
-  ctx.persistSave();
-  ctx.updateHud();
+  if (count <= 0) return;
+  _ctx.persistSave?.();
+  _ctx.updateHud?.();
   renderQuestModal();
 
-  const next = getCurrentMainQuest(save);
-  const nextMsg = next ? ` → 다음 퀘스트: [${next.title}]` : ' (모든 메인 퀘스트 완료!)';
-  ctx.showToast(`🎉 퀘스트 완료! 💰+${cur.rewardCol} Col · 💎+${cur.rewardStone} 강화석${nextMsg}`);
+  const rewParts = [];
+  if (totCol > 0) rewParts.push(`${totCol.toLocaleString()} Col`);
+  if (totStone > 0) rewParts.push(`강화석 +${totStone}`);
+  if (totRuby > 0) rewParts.push(`루비 +${totRuby}`);
+  _ctx.showToast?.(
+    count > 1
+      ? `🎁 메인 퀘스트 ${count}개 보상 일괄 수령! (${rewParts.join(' · ')})`
+      : `🎁 [${listToClaim[0].title}] 완료 보상 획득! (${rewParts.join(' · ')})`
+  );
 }
 
 function renderQuestModal() {
-  const root = document.getElementById('quest-root');
-  if (!root || !ctx) return;
-  const save = ctx.getSave();
-  ensureQuestsSave(save);
+  if (!_ctx || typeof document === 'undefined') return;
+  const save = _ctx.getSave?.();
+  if (!save) return;
+  ensureQuestStyles();
 
-  const claimedCount = save.claimedQuests.filter((id) => MAIN_QUESTS.some((q) => q.id === id)).length;
-  const totalCount = MAIN_QUESTS.length;
-  const progPct = Math.round((claimedCount / totalCount) * 100);
-  const cur = getCurrentMainQuest(save);
-  const curClaimable = Boolean(cur && isQuestCompleted(cur, save));
+  const modal = document.getElementById('modal-quest');
+  if (!modal) return;
+  const st = getQuestProgressState(save);
 
-  let featuredHtml = '';
-  if (!cur) {
-    featuredHtml = `
-      <div class="q-active-card claimable" style="text-align:center">
-        <div class="q-active-title" style="color:#fde047">🏆 1~5층 메인 퀘스트 올 클리어!</div>
-        <div class="q-active-desc">모든 1~5층 공략 퀘스트를 완료했습니다. 추후 6~10층 및 서브 퀘스트가 추가될 예정입니다.</div>
-      </div>`;
+  // Update progress badge in header if present
+  const progEl = modal.querySelector('#quest-progress-badge, .quest-progress-badge, [data-quest-progress]');
+  if (progEl) {
+    progEl.textContent = `진행 ${st.doneCount} / ${st.total}`;
   } else {
-    featuredHtml = `
-      <div class="q-active-card ${curClaimable ? 'claimable' : ''}">
-        <div class="q-active-top">
-          <span class="q-step-badge">MAIN QUEST #${cur.step}</span>
-          <span class="q-status-txt">${curClaimable ? '✔ 목표 달성! 보상 수령 가능' : '⚔️ 진행 중 (0 / 1)'}</span>
-        </div>
-        <div class="q-active-title">${cur.title}</div>
-        <div class="q-active-desc">${cur.desc}</div>
-        <div class="q-reward-row">
-          <span class="q-reward-label">완료 보상</span>
-          <span class="q-reward-chip">💰 ${cur.rewardCol.toLocaleString()} Col</span>
-          <span class="q-reward-chip">💎 강화석 ${cur.rewardStone}개</span>
-        </div>
-        ${
-          curClaimable
-            ? `<button class="q-active-btn claim" id="q-btn-claim" data-qid="${cur.id}">🎁 보상 수령하기</button>`
-            : `<button class="q-active-btn go" id="q-btn-go">⚔️ 층 공략하러 가기</button>`
+    // Sync any existing "진행 N / M" text inside modal header
+    const hdr = modal.querySelector('.modal-header, header');
+    if (hdr) {
+      const walker = document.createTreeWalker(hdr, NodeFilter.SHOW_TEXT);
+      let tn;
+      while ((tn = walker.nextNode())) {
+        if (/진행\s*\d+\s*\/\s*\d+/.test(tn.nodeValue || '')) {
+          tn.nodeValue = tn.nodeValue.replace(/진행\s*\d+\s*\/\s*\d+/, `진행 ${st.doneCount} / ${st.total}`);
         }
-      </div>`;
+      }
+    }
   }
 
-  const completedQuests = MAIN_QUESTS.filter((q) => save.claimedQuests.includes(q.id)).reverse();
-  const listHtml = completedQuests.length === 0
-    ? '<div class="q-chain-item locked"><div class="q-chain-left"><p style="text-align:center">현재 진행 중인 퀘스트를 완료하면 다음 퀘스트가 차례대로 열립니다.</p></div></div>'
-    : completedQuests.map((q) => `
-      <div class="q-chain-item done">
-        <div class="q-chain-left">
-          <h4><span>#${q.step}</span> <span>${q.title}</span></h4>
-          <div class="q-chain-reward">획득 보상: 💰 ${q.rewardCol.toLocaleString()} Col · 💎 강화석 ${q.rewardStone}개</div>
+  // Locate body container safely
+  let body = modal.querySelector('#quest-modal-body, #quest-list, .quest-body, .modal-body');
+  if (!body) {
+    const card = modal.querySelector('.modal-card, .modal-content') || modal.firstElementChild;
+    if (card) {
+      body = card.querySelector('.sao-quest-auto-body');
+      if (!body) {
+        body = document.createElement('div');
+        body.className = 'sao-quest-auto-body';
+        body.style.overflowY = 'auto';
+        body.style.maxHeight = '66dvh';
+        card.appendChild(body);
+      }
+    }
+  }
+  if (!body) return;
+
+  let topCardHtml = '';
+  if (!st.currentQuest) {
+    topCardHtml = `
+      <div class="sao-q-card all-clear">
+        <div style="font-size:17px;font-weight:900;color:#fde047;margin-bottom:8px;">🏆 1~10층 메인 퀘스트 올 클리어!</div>
+        <div style="font-size:13px;color:#e2e8f0;line-height:1.5;">
+          모든 1~10층 아인크라드 공략 메인 퀘스트(${st.total}/${st.total})를 완료했습니다.<br/>
+          추후 11층 이상 상층부 및 서브 퀘스트가 추가될 예정입니다.
         </div>
-        <span class="q-chain-state done">✔ 완료</span>
-      </div>`).join('');
-
-  root.innerHTML = `
-    <div class="q-modal-head">
-      <div class="q-head-title">
-        <span>📋 퀘스트</span>
-        <span class="q-prog-pill">진행 ${claimedCount} / ${totalCount}</span>
       </div>
-      <button class="inv-close-red" id="q-close-btn">✕</button>
-    </div>
+    `;
+  } else {
+    const q = st.currentQuest;
+    const isReady = st.currentDone;
+    const multiCount = st.claimableQueue.length;
+    topCardHtml = `
+      <div class="sao-q-card${isReady ? ' claimable' : ''}">
+        <div class="sao-q-top-row">
+          <span class="sao-q-pill${isReady ? ' ready' : ''}">${isReady ? '🎁 클리어 완료 · 보상 수령 가능' : `⚔️ 진행중 · ${q.floor}층 메인`}</span>
+          <span style="font-size:12px;font-weight:800;color:#94a3b8;">#${q.num} / ${st.total}</span>
+        </div>
+        <div class="sao-q-title">#${q.num} ${q.title}</div>
+        <div class="sao-q-desc">${q.desc}</div>
+        <div class="sao-q-rewards">
+          <span>보상:</span>
+          <span>${formatRewardText(q)}</span>
+        </div>
+        <div class="sao-q-actions">
+          ${isReady
+            ? `<button type="button" class="sao-q-btn claim" data-q-claim="one">🎁 보상 받기</button>` +
+              (multiCount >= 2 ? `<button type="button" class="sao-q-btn claim-all" data-q-claim="all">✨ 완료 ${multiCount}개 일괄 수령</button>` : '')
+            : `<button type="button" class="sao-q-btn go" data-q-go="tower">🗺️ 층 공략 바로가기</button>`
+          }
+        </div>
+      </div>
+    `;
+  }
 
-    <div class="q-overall-track">
-      <div class="q-overall-fill" style="width:${progPct}%"></div>
-    </div>
+  // Upcoming next quest preview (if not at #20)
+  let nextPreviewHtml = '';
+  if (st.currentQuest) {
+    const nextQ = MAIN_QUESTS.find((x) => x.num === st.currentQuest.num + 1);
+    if (nextQ) {
+      nextPreviewHtml = `
+        <div style="font-size:12px;color:#94a3b8;background:rgba(15,23,42,0.55);border:1px dashed rgba(148,163,184,0.28);border-radius:10px;padding:9px 12px;margin-bottom:12px;">
+          🔒 다음 퀘스트 예고: <strong style="color:#cbd5e1">#${nextQ.num} ${nextQ.title}</strong> (${formatRewardText(nextQ)})
+        </div>
+      `;
+    }
+  }
 
-    ${featuredHtml}
-
-    <div class="q-list-head">
-      <span>완료한 퀘스트 기록</span>
-      <small style="color:#94a3b8">클리어 시 다음 퀘스트 개방</small>
+  // Completed history list (newest first)
+  const histRowsHtml = [...st.claimedList].reverse().map((q) => `
+    <div class="sao-q-hist-row">
+      <div>
+        <div class="sao-q-hist-title">#${q.num} ${q.title}</div>
+        <div class="sao-q-hist-rew">획득 보상: ${formatRewardText(q)}</div>
+      </div>
+      <span class="sao-q-done-pill">✓ 완료</span>
     </div>
-    <div class="q-chain-list">${listHtml}</div>
+  `).join('');
+
+  body.innerHTML = `
+    ${topCardHtml}
+    ${nextPreviewHtml}
+    <div class="sao-q-sec-hdr">
+      <span>완료한 퀘스트 기록 (${st.doneCount}/${st.total})</span>
+      <span class="sao-q-sec-sub">클리어 시 다음 퀘스트 개방</span>
+    </div>
+    <div class="sao-q-hist-list">
+      ${histRowsHtml || '<div style="text-align:center;color:#64748b;font-size:12.5px;padding:18px 0;">아직 완료한 메인 퀘스트가 없습니다.</div>'}
+    </div>
   `;
 
-  // Bind events
-  const closeBtn = document.getElementById('q-close-btn');
-  if (closeBtn) closeBtn.addEventListener('click', () => ctx.closeAllModals());
+  body.querySelector('[data-q-claim="one"]')?.addEventListener('click', () => {
+    if (st.currentQuest) claimQuests([st.currentQuest]);
+  });
+  body.querySelector('[data-q-claim="all"]')?.addEventListener('click', () => {
+    claimQuests(st.claimableQueue);
+  });
+  body.querySelector('[data-q-go="tower"]')?.addEventListener('click', () => {
+    _ctx.closeAllModals?.();
+    _ctx.openTowerModal?.();
+  });
+}
 
-  const claimBtn = document.getElementById('q-btn-claim');
-  if (claimBtn) claimBtn.addEventListener('click', () => claimCurrentQuest(save, claimBtn.dataset.qid));
+export function initQuestsUI(ctx) {
+  _ctx = ctx || {};
+  ensureQuestStyles();
+}
 
-  const goBtn = document.getElementById('q-btn-go');
-  if (goBtn) {
-    goBtn.addEventListener('click', () => {
-      ctx.closeAllModals();
-      if (ctx.openTowerModal) ctx.openTowerModal();
-    });
+export function openQuestModal() {
+  if (!_ctx || typeof document === 'undefined') return;
+  _ctx.closeAllModals?.();
+  renderQuestModal();
+  const modal = document.getElementById('modal-quest');
+  if (modal) modal.classList.remove('hidden');
+}
+
+export function updateQuestHudWidgets(save, isTown = true) {
+  if (typeof document === 'undefined') return;
+  const bar = document.getElementById('town-quest-bar');
+  const badge = document.getElementById('quest-dock-badge');
+
+  if (!save) {
+    if (bar) bar.classList.add('hidden');
+    if (badge) badge.classList.add('hidden');
+    return;
   }
 
-  root.querySelectorAll('[data-miniclaim]').forEach((btn) => {
-    btn.addEventListener('click', () => claimCurrentQuest(save, btn.dataset.miniclaim));
-  });
+  const st = getQuestProgressState(save);
+  const hasClaimable = st.claimableQueue.length > 0;
+
+  if (badge) {
+    badge.classList.toggle('hidden', !hasClaimable);
+  }
+
+  if (bar) {
+    bar.classList.toggle('hidden', !isTown);
+    if (isTown) {
+      const statusEl = bar.querySelector('#tqb-status, .tqb-status, .quest-bar-badge');
+      const titleEl = bar.querySelector('#tqb-title, .tqb-title, .quest-bar-title');
+      const actionEl = bar.querySelector('#tqb-action, .tqb-action, .quest-bar-cta');
+
+      let stTxt = '✓ 완료';
+      let tTxt = '1~10층 모든 메인 퀘스트 완료!';
+      let aTxt = '목록 ›';
+      if (st.currentQuest) {
+        if (st.currentDone) {
+          stTxt = '🎁 보상';
+          tTxt = `#${st.currentQuest.num} ${st.currentQuest.title}`;
+          aTxt = '수령 ›';
+        } else {
+          stTxt = `📜 #${st.currentQuest.num}`;
+          tTxt = st.currentQuest.title;
+          aTxt = '목록 ›';
+        }
+      }
+
+      if (statusEl && titleEl) {
+        statusEl.textContent = stTxt;
+        titleEl.textContent = tTxt;
+        if (actionEl) actionEl.textContent = aTxt;
+      } else {
+        bar.innerHTML = `
+          <span style="display:inline-flex;align-items:center;gap:4px;font-weight:900;color:${hasClaimable ? '#fde047' : (!st.currentQuest ? '#a5b4fc' : '#7dd3fc')};white-space:nowrap;">${stTxt}</span>
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:#f8fafc;margin:0 8px;">${tTxt}</span>
+          <span style="font-weight:800;color:${hasClaimable ? '#fde047' : '#cbd5e1'};white-space:nowrap;">${aTxt}</span>
+        `;
+      }
+    }
+  }
 }
