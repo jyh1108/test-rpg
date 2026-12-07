@@ -746,6 +746,19 @@ export function installWeaponSystem() {
         ]
       };
     }
+    if (!GEAR_SETS.f9_ghostpirate) {
+      GEAR_SETS.f9_ghostpirate = {
+        id: 'f9_ghostpirate',
+        name: '저주받은 유령 선장',
+        tag: '9층 유령 해적선 · 포격/흡인',
+        statBias: ['str', 'agi', 'dex'],
+        bonuses: [
+          { req: 2, stats: { str: 20, vit: 20, agi: 20, dex: 20, res: 20 }, desc: '모든 능력치 +20' },
+          { req: 4, patkPct: 0.36, hpFlat: 680, defFlat: 88, desc: '공격력 +36%, 최대 HP +680, 방어력 +88' },
+          { req: 6, cdrPct: 0.22, aspdPct: 0.26, critFlat: 0.26, desc: '쿨감 +22%, 공속 +26%, 치명타 +26%' }
+        ]
+      };
+    }
     Object.values(GEAR_SETS).forEach((gs) => {
       if (!gs) return;
       if (Array.isArray(gs.statBias)) {
@@ -962,6 +975,37 @@ export function installWeaponSystem() {
       }
     }
 
+    // v21.71: Open Floor 9 (Sunken Ghost Ship Pier & Cursed Ghost Pirate Captain Boss) & push lockedFuture to Floor 10~100!
+    if (!FLOORS.some((f) => f && f.floor === 9 && !f.lockedFuture)) {
+      const f8 = FLOORS.find((f) => f && f.floor === 8 && !f.lockedFuture) || FLOORS[FLOORS.length - 1] || {};
+      const f9Def = {
+        ...f8,
+        floor: 9,
+        lockedFuture: false,
+        dungeonId: '9-1',
+        theme: '침몰한 유령선 부두 (심해 문어 교단)',
+        name: '저주받은 유령 선장',
+        mechanicType: 'undead_pirate_boss',
+        minLv: 34,
+        maxLv: 40,
+        maxHp: Math.round((f8.maxHp || 104328) * 1.38),
+        atk: Math.round((f8.atk || 534) * 1.20),
+        rewardExp: Math.round((f8.rewardExp || 1323) * 1.35),
+        rewardCol: Math.round((f8.rewardCol || 10085) * 1.32),
+        rewardStone: Math.round((f8.rewardStone || 40) * 1.28),
+        dropSets: ['f9_ghostpirate'],
+        gimmick: '현측 일제 포격(횡단 포격 레인 사이 안전 통로 회피)·심연의 소용돌이(3.2초 강제 흡인 후 중앙 폭발)·1줄 저주 화약통 3개(10초 내 파괴 시 보스 근처 4% 폭발+경직, 방치 시 대폭발)·2줄 심해 문어 선원 2마리 소집·3줄 유령 닻 3연속 추적 낙하!',
+        _bal213: true
+      };
+      const lockedIdx9 = FLOORS.findIndex((f) => f && f.lockedFuture);
+      if (lockedIdx9 >= 0) {
+        FLOORS[lockedIdx9].floor = 10;
+        FLOORS.splice(lockedIdx9, 0, f9Def);
+      } else {
+        FLOORS.push(f9Def);
+      }
+    }
+
     // v21.68: Sync Floor 1~5 Gear Set display names & tags in-place to match each floor's current boss theme (preserves existing saved setIds!)
     const BOSS_THEMED_FLOOR_SET_META = {
       1: { name: '폭군 멧돼지', tag: '1층 에메랄드 초원 · 야수/돌진' },
@@ -1087,6 +1131,25 @@ export function installWeaponSystem() {
         _bal213: true
       };
     }
+    if (!DUNGEONS['9-1']) {
+      const dg8 = DUNGEONS['8-1'] || { mobHp: 4279, midBossHp: 12442, mobAtk: 259, midBossAtk: 404, mobExp: 236, mobCol: 764, waves: [4, 5, 'midboss'] };
+      DUNGEONS['9-1'] = {
+        ...dg8,
+        id: '9-1',
+        floor: 9,
+        name: '침몰한 유령선 부두 (심해 문어 교단)',
+        mobName: '심해 문어 선원',
+        midBossName: '심해 문어 항해사',
+        mobHp: Math.round((dg8.mobHp || 4279) * 1.36),
+        midBossHp: Math.round((dg8.midBossHp || 12442) * 1.38),
+        mobAtk: Math.round((dg8.mobAtk || 259) * 1.20),
+        midBossAtk: Math.round((dg8.midBossAtk || 404) * 1.22),
+        mobExp: Math.round((dg8.mobExp || 236) * 1.34),
+        mobCol: Math.round((dg8.mobCol || 764) * 1.32),
+        waves: [4, 5, 'midboss'],
+        _bal213: true
+      };
+    }
     delete DUNGEONS['2-2'];
   }
 }
@@ -1100,7 +1163,8 @@ export const FLOOR_DROP_LEVEL_RANGES = {
   5: { minLv: 14, maxLv: 20 },
   6: { minLv: 19, maxLv: 25 },
   7: { minLv: 24, maxLv: 30 },
-  8: { minLv: 29, maxLv: 35 }
+  8: { minLv: 29, maxLv: 35 },
+  9: { minLv: 34, maxLv: 40 }
 };
 
 const WEAPON_DISPLAY_BASE_NAMES = {
