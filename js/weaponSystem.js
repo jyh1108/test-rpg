@@ -820,6 +820,13 @@ export function installWeaponSystem() {
         f.mechanicType = 'orc_berserker';
         f.gimmick = '대지 분쇄 강타·균열 충격파(가드 불가)! HP 1줄 감소 시 [오크 아처 대장], 3줄 감소 시 [오크 한손검 대장]을 소환합니다.';
       }
+      // v21.63: Floor 5 -> Ashen Mist Graveyard & Ashen Troll Boss
+      if (f.floor === 5) {
+        f.theme = '잿빛 안개 묘지 (구울 군락)';
+        f.name = '잿빛 거인 트롤';
+        f.mechanicType = 'ashen_troll';
+        f.gimmick = '대지 붕괴 2연타·광폭 대지 포효(가드 불가) & 잿빛 바위 난투! HP 2줄 감소 시 재생 포효 + 구울 2마리 소환, 3줄 감소 시 구울 대장 소환!';
+      }
     });
   }
 
@@ -859,6 +866,10 @@ export function installWeaponSystem() {
         dg.name = '오크 황무지 (오크 전사 · 아처)';
         dg.mobName = '오크 한손검 전사 · 아처';
         dg.midBossName = '오크 한손검 대장 & 오크 아처 대장';
+      } else if (dg.floor === 5) {
+        dg.name = '잿빛 안개 묘지 (구울 군락)';
+        dg.mobName = '굶주린 구울';
+        dg.midBossName = '폭식하는 구울 대장';
       }
     });
     delete DUNGEONS['2-2'];

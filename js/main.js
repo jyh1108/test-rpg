@@ -88,6 +88,7 @@ import { createFloor1Arena } from './floor1.js';
 import { createFloor2Arena } from './floor2.js';
 import { createFloor3Arena } from './floor3.js';
 import { createFloor4Arena } from './floor4.js';
+import { createFloor5Arena } from './floor5.js';
 import { createDuelArena } from './duelArena.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
@@ -932,6 +933,7 @@ const floor1Arena = createFloor1Arena(scene);
 const floor2Arena = createFloor2Arena(scene);
 const floor3Arena = createFloor3Arena(scene);
 const floor4Arena = createFloor4Arena(scene);
+const floor5Arena = createFloor5Arena(scene);
 const duelArena = createDuelArena(scene);
 const combatVfx = createCombatVfxManager(scene);
 
@@ -1150,6 +1152,12 @@ function buildMobMesh(floorNum, isMidBoss = false, mobKind = null) {
       isMidBoss
     });
     if (glb) return glb;
+  } else if (floorNum === 5) {
+    const glb = createAnimatedGlbModel('ghoul', {
+      scale: isMidBoss ? 1.56 : 1.15,
+      isMidBoss
+    });
+    if (glb) return glb;
   }
   const mesh = createMobMesh(floorNum, isMidBoss);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
@@ -1182,6 +1190,12 @@ function buildBossMesh(floorNum) {
       isBoss: true
     });
     if (glb) return glb;
+  } else if (floorNum === 5) {
+    const glb = createAnimatedGlbModel('ashen_troll', {
+      scale: 1.32,
+      isBoss: true
+    });
+    if (glb) return glb;
   }
   const mesh = createBossMesh(floorNum);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
@@ -1193,6 +1207,7 @@ function setDuelArenaVisual() {
   floor2Arena.setVisible(false);
   floor3Arena.setVisible(false);
   floor4Arena.setVisible(false);
+  floor5Arena.setVisible(false);
   duelArena.setVisible(false);
   arenaGroup.visible = false;
   duelArena.setVisible(true);
@@ -1211,12 +1226,14 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
   const useFloor2Field = floorNum === 2;
   const useFloor3Field = floorNum === 3;
   const useFloor4Field = floorNum === 4;
+  const useFloor5Field = floorNum === 5;
   floor1Arena.setVisible(useFloor1Field);
   const f2Variant = isBoss ? 'boss' : '2-2';
   floor2Arena.setVisible(useFloor2Field, f2Variant);
   floor3Arena.setVisible(useFloor3Field, isBoss ? 'boss' : 'dungeon');
   floor4Arena.setVisible(useFloor4Field, isBoss ? 'boss' : 'dungeon');
-  arenaGroup.visible = !useFloor1Field && !useFloor2Field && !useFloor3Field && !useFloor4Field;
+  floor5Arena.setVisible(useFloor5Field, isBoss ? 'boss' : 'dungeon');
+  arenaGroup.visible = !useFloor1Field && !useFloor2Field && !useFloor3Field && !useFloor4Field && !useFloor5Field;
   if (useFloor1Field) {
     scene.background.setHex(isBoss ? 0x628ec2 : 0x7cb9eb);
     scene.fog.color.setHex(isBoss ? 0x89aecf : 0xb3daf5);
@@ -1268,6 +1285,22 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
       scene.fog.density = 0.0086;
       dirLight.color.setHex(0xffe6c2);
       dirLight.intensity = 1.60;
+    }
+  } else if (useFloor5Field) {
+    if (isBoss) {
+      // Floor 5 Boss: Ashen Troll's Sealed Ruin Altar (crisp misty teal-indigo moonlight)
+      scene.background.setHex(0x1b2430);
+      scene.fog.color.setHex(0x263442);
+      scene.fog.density = 0.0092;
+      dirLight.color.setHex(0xd6f4f0);
+      dirLight.intensity = 1.62;
+    } else {
+      // 5-1 Dungeon: Ashen Mist Graveyard (moonlit slate mist, high readability)
+      scene.background.setHex(0x27323d);
+      scene.fog.color.setHex(0x364452);
+      scene.fog.density = 0.0088;
+      dirLight.color.setHex(0xe2f3ff);
+      dirLight.intensity = 1.62;
     }
   } else {
     scene.background.setHex(0x090f1d);
@@ -1457,6 +1490,7 @@ function setTownEnvironment(isTown) {
   floor2Arena.setVisible(false);
   floor3Arena.setVisible(false);
   floor4Arena.setVisible(false);
+  floor5Arena.setVisible(false);
   duelArena.setVisible(false);
   combatVfx.setBrightArenaMode(false);
   arenaGroup.visible = !isTown;
@@ -2728,6 +2762,7 @@ function clearCombatEntities() {
   floor2Arena.setVisible(false);
   floor3Arena.setVisible(false);
   floor4Arena.setVisible(false);
+  floor5Arena.setVisible(false);
   combatVfx.setBrightArenaMode(false);
   combatVfx.clear();
   const lowHpVigClear = document.getElementById('low-hp-vignette');
@@ -2867,7 +2902,10 @@ const CUSTOM_3D_PORTRAIT_SPECS = {
   floor3_midboss: { glbKey: 'magma_goblin', bgHex: 0x381208, rimCol: 0xfbbf24, camY: 1.16, camZ: 1.48, lookY: 0.98, rotY: -0.25, isMidBoss: true },
   floor4_boss: { glbKey: 'orc_berserker', bgHex: 0x2c1712, rimCol: 0xf97316, camY: 1.66, camZ: 2.05, lookY: 1.52, rotY: 0.22 },
   floor4_mob: { glbKey: 'orc_warrior', bgHex: 0x2e2116, rimCol: 0xd97706, camY: 1.62, camZ: 2.02, lookY: 1.50, rotY: 0.26 },
-  floor4_midboss: { glbKey: 'orc_archer', bgHex: 0x24261c, rimCol: 0xfbbf24, camY: 1.62, camZ: 2.02, lookY: 1.50, rotY: -0.24, isMidBoss: true }
+  floor4_midboss: { glbKey: 'orc_archer', bgHex: 0x24261c, rimCol: 0xfbbf24, camY: 1.62, camZ: 2.02, lookY: 1.50, rotY: -0.24, isMidBoss: true },
+  floor5_boss: { glbKey: 'ashen_troll', bgHex: 0x16222c, rimCol: 0x2dd4bf, camY: 2.15, camZ: 2.65, lookY: 2.02, rotY: 0.22 },
+  floor5_mob: { glbKey: 'ghoul', bgHex: 0x1e252e, rimCol: 0x5eead4, camY: 1.02, camZ: 1.72, lookY: 0.78, rotY: 0.34 },
+  floor5_midboss: { glbKey: 'ghoul', bgHex: 0x2a1a24, rimCol: 0xf43f5e, camY: 1.04, camZ: 1.68, lookY: 0.80, rotY: -0.32, isMidBoss: true }
 };
 
 function bakeCustom3dPortrait(pKey) {
@@ -2931,12 +2969,14 @@ function bakeCustom3dPortrait(pKey) {
 function getEffectiveBossPortraitKey(floorNum) {
   if (floorNum === 3) return 'floor3_boss';
   if (floorNum === 4) return 'floor4_boss';
+  if (floorNum === 5) return 'floor5_boss';
   return getFloorBossPortraitKey(floorNum);
 }
 
 function getEffectiveMobPortraitKey(floorNum, isMidBoss) {
   if (floorNum === 3) return isMidBoss ? 'floor3_midboss' : 'floor3_mob';
   if (floorNum === 4) return isMidBoss ? 'floor4_midboss' : 'floor4_mob';
+  if (floorNum === 5) return isMidBoss ? 'floor5_midboss' : 'floor5_mob';
   return getDungeonMobPortraitKey(floorNum, isMidBoss);
 }
 
@@ -4133,7 +4173,7 @@ function spawnDungeonWave(waveNum) {
     mbMesh.position.set(0, 0, -5);
     scene.add(mbMesh);
     state.mobs.push({
-      id: `w${waveNum}_mb`, name: dg.midBossName, isMidBoss: true, element: getDungeonMobElement(dg.floor, true),
+      id: `w${waveNum}_mb`, name: dg.midBossName, isMidBoss: true, mobKind: dg.floor === 5 ? 'ghoul' : null, element: getDungeonMobElement(dg.floor, true),
       x: 0, z: -5, rotY: 0,
       hp: dg.midBossHp, maxHp: dg.midBossHp,
       atk: dg.midBossAtk, speed: 3.25, range: 2.8,
@@ -4146,7 +4186,7 @@ function spawnDungeonWave(waveNum) {
       mMesh.position.set(mx, 0, -4.5);
       scene.add(mMesh);
       state.mobs.push({
-        id: `w${waveNum}_e${eIdx}`, name: dg.mobName, isMidBoss: false, element: getDungeonMobElement(dg.floor, false),
+        id: `w${waveNum}_e${eIdx}`, name: dg.mobName, isMidBoss: false, mobKind: dg.floor === 5 ? 'ghoul' : null, element: getDungeonMobElement(dg.floor, false),
         x: mx, z: -4.5, rotY: 0,
         hp: dg.mobHp, maxHp: dg.mobHp,
         atk: dg.mobAtk, speed: 3.55, range: 2.15,
@@ -4216,7 +4256,7 @@ function spawnDungeonWave(waveNum) {
       mMesh.position.set(mx, 0, mz);
       scene.add(mMesh);
       state.mobs.push({
-        id: `w${waveNum}_m${i}`, name: dg.mobName, isMidBoss: false, element: getDungeonMobElement(dg.floor, false),
+        id: `w${waveNum}_m${i}`, name: dg.mobName, isMidBoss: false, mobKind: dg.floor === 5 ? 'ghoul' : null, element: getDungeonMobElement(dg.floor, false),
         x: mx, z: mz, rotY: 0,
         hp: dg.mobHp, maxHp: dg.mobHp,
         atk: dg.mobAtk, speed: 3.45 + Math.random() * 0.45, range: 2.15,
@@ -4291,6 +4331,7 @@ function startFloorCombat(floorNum, opts = {}) {
     hp: floorData.maxHp, maxHp: floorData.maxHp,
     stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: 1.8,
     lockedAimAng: null, summonedArcherCaptain: false, summonedWarriorCaptain: false,
+    summonedTrollGhouls: false, summonedGhoulCaptain: false, regenTimer: 0, regenTickAccum: 0,
     mesh: bossMesh
   };
 
@@ -4576,6 +4617,8 @@ const _arrowShaftGeo = new THREE.CylinderGeometry(0.045, 0.045, 1.05, 6);
 _arrowShaftGeo.rotateX(Math.PI / 2);
 const _arrowHeadGeo = new THREE.ConeGeometry(0.11, 0.28, 5);
 _arrowHeadGeo.rotateX(Math.PI / 2);
+const _boulderGeo = new THREE.DodecahedronGeometry(0.46, 0);
+const _boulderHaloGeo = new THREE.IcosahedronGeometry(0.62, 0);
 function spawnBossProjectile(sx, sz, dirX, dirZ, opts = {}) {
   const {
     color = 0xc084fc,
@@ -4597,6 +4640,12 @@ function spawnBossProjectile(sx, sz, dirX, dirZ, opts = {}) {
     tip.position.z = 0.56;
     grp.add(shaft, tip);
     grp.rotation.y = Math.atan2(dirX, dirZ);
+  } else if (shape === 'boulder') {
+    coreMat = new THREE.MeshStandardMaterial({ color: color || 0x525c68, roughness: 0.92, metalness: 0.10 });
+    haloMat = new THREE.MeshBasicMaterial({ color: haloColor || 0x2dd4bf, transparent: true, opacity: 0.34, wireframe: true });
+    const rock = new THREE.Mesh(_boulderGeo, coreMat);
+    const aura = new THREE.Mesh(_boulderHaloGeo, haloMat);
+    grp.add(rock, aura);
   } else {
     coreMat = new THREE.MeshBasicMaterial({ color });
     haloMat = new THREE.MeshBasicMaterial({ color: haloColor, transparent: true, opacity: 0.42 });
@@ -7664,6 +7713,50 @@ function performAttack(skillObj = null) {
   }
 }
 
+function spawnFloor5BossGhoul(isCaptain = false) {
+  if (!state.boss || state.combatType !== 'boss') return;
+  const dg5 = DUNGEONS['5-1'] || { mobHp: 1200, mobAtk: 140, midBossHp: 3200, midBossAtk: 210 };
+  const b = state.boss;
+  const count = isCaptain ? 1 : 2;
+  for (let i = 0; i < count; i++) {
+    const offAng = isCaptain ? 0.65 : (i === 0 ? -1.05 : 1.05);
+    const spawnAng = Math.atan2(state.player.x - b.x, state.player.z - b.z) + offAng;
+    const pt = {
+      x: b.x + Math.sin(spawnAng) * (isCaptain ? 3.8 : 4.2),
+      z: b.z + Math.cos(spawnAng) * (isCaptain ? 3.8 : 4.2)
+    };
+    clampArenaPos(pt);
+    const gMesh = buildMobMesh(5, isCaptain, 'ghoul');
+    gMesh.position.set(pt.x, 0, pt.z);
+    scene.add(gMesh);
+    const gHp = isCaptain ? dg5.midBossHp : dg5.mobHp;
+    const gAtk = isCaptain ? dg5.midBossAtk : dg5.mobAtk;
+    state.mobs.push({
+      id: `f5_boss_ghoul_${isCaptain ? 'cap' : i}_${Date.now()}`,
+      name: isCaptain ? '폭식하는 구울 대장' : '굶주린 구울',
+      isMidBoss: isCaptain,
+      isBossSummon: true,
+      mobKind: 'ghoul',
+      element: getDungeonMobElement(5, isCaptain),
+      x: pt.x, z: pt.z, rotY: 0,
+      hp: gHp, maxHp: gHp,
+      atk: gAtk,
+      speed: isCaptain ? 3.85 : 4.10,
+      range: isCaptain ? 2.85 : 2.25,
+      atkTimer: 0.95 + i * 0.35,
+      stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
+      mesh: gMesh
+    });
+    combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: isCaptain ? 0xf43f5e : 0x2dd4bf, maxRadius: isCaptain ? 3.4 : 2.5, duration: 0.42 });
+    combatVfx.spawnHitSparks({ x: pt.x, y: 1.1, z: pt.z, color: 0x5eead4, count: 14 });
+  }
+  state.shakeTimer = Math.max(state.shakeTimer || 0, 0.22);
+  showToast(isCaptain
+    ? '💀 보스 HP 3줄 감소! [폭식하는 구울 대장] 소환!'
+    : '🧟 보스 2페이즈 각성! 재생 포효 & [굶주린 구울 2마리] 소환!');
+  if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+}
+
 function spawnFloor4BossCaptain(kind) {
   if (!state.boss || state.combatType !== 'boss') return;
   const dg4 = DUNGEONS['4-1'] || { midBossHp: 2600, midBossAtk: 175 };
@@ -7740,7 +7833,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     const bossMaxStagger = 280 + extraPeers * 70; // v21.18: 2.8x stagger resistance (+party scaling)
     state.boss.stagger = Math.min(100, state.boss.stagger + (staggerGain / bossMaxStagger) * 100);
     if (state.boss.stagger >= 100) {
-      state.boss.stagger = 0; state.boss.staggeredTimer = 4.0; state.boss.castingSpecial = false;
+      state.boss.stagger = 0; state.boss.staggeredTimer = 4.0; state.boss.castingSpecial = false; state.boss.regenTimer = 0;
       setMechanicBanner('⚡ 무력화(BREAK) 성공! 4초간 피해량 145%!');
       showToast('💥 보스 무력화(STAGGER BREAK)!');
     }
@@ -7783,7 +7876,21 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       state.boss.phase2 = true;
       state.shakeTimer = 0.34;
       showToast('💥 HP 50% 이하! 철퇴 오크 군주 2페이즈 각성 — 연쇄 여진 개방!');
+    } else if (state.boss.data.floor === 5) {
+      state.boss.phase2 = true;
+      state.boss.regenTimer = 5.0;
+      state.boss.regenTickAccum = 0;
+      state.shakeTimer = 0.36;
+      combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0x34d399, maxRadius: 5.5, duration: 0.52 });
+      if (!state.boss.summonedTrollGhouls) {
+        state.boss.summonedTrollGhouls = true;
+        spawnFloor5BossGhoul(false);
+      }
     }
+  }
+  if (state.boss.data.floor === 5 && state.boss.hp > 0 && !state.boss.summonedGhoulCaptain && state.boss.hp <= state.boss.maxHp * 0.25) {
+    state.boss.summonedGhoulCaptain = true;
+    spawnFloor5BossGhoul(true);
   }
   if (state.boss.hp <= 0 && !state.victoryPending) {
     removeBossWorldHud(state.boss);
@@ -8196,6 +8303,7 @@ function updateMobs(dt) {
     if (!Array.isArray(m.pendingHits)) m.pendingHits = [];
     const isPigMob = mCtrl?.key === 'pig_base';
     const isOrcArcher = m.mobKind === 'orc_archer' || mCtrl?.key === 'orc_archer';
+    const isGhoulMob = m.mobKind === 'ghoul' || mCtrl?.key === 'ghoul';
     m.swingTimer = Math.max(0, (m.swingTimer || 0) - dt);
     const mobSwingingNow = m.swingTimer > 0 || (m.chargeTimer || 0) > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
 
@@ -8204,8 +8312,34 @@ function updateMobs(dt) {
     let mobMoving = false;
     let pigRushingNow = false;
 
-    // v21.9: Wild Boar (pig_base) single fast rush-charge dash physics
-    if (isPigMob && (m.chargeTimer || 0) > 0) {
+    // v21.63: Floor 5 Ghoul agile pounce-leap lunge physics
+    if (isGhoulMob && (m.chargeTimer || 0) > 0) {
+      m.chargeTimer = Math.max(0, m.chargeTimer - dt);
+      const elapsed = (m.chargeDuration || 0.58) - m.chargeTimer;
+      if (elapsed >= 0.14 && elapsed <= 0.46) {
+        const leapSpd = m.isMidBoss ? 10.6 : 9.4;
+        m.x += (m.chargeDirX || 0) * leapSpd * dt;
+        m.z += (m.chargeDirZ || 1) * leapSpd * dt;
+        clampArenaPos(m);
+        const hitR = m.isMidBoss ? 2.45 : 1.75;
+        if (!m.chargeHitPlayer && !state.player.downed && Math.hypot(state.player.x - m.x, state.player.z - m.z) <= hitR) {
+          m.chargeHitPlayer = true;
+          combatVfx.spawnHitSparks({ x: state.player.x, y: 1.05, z: state.player.z, color: 0x2dd4bf, count: 8 });
+          damagePlayer(Math.max(1, Math.round(m.atk * (m.isMidBoss ? 1.22 : 1.08))), m.element || 'none', m);
+        }
+        if (!m.chargeHitAllies) m.chargeHitAllies = new Set();
+        state.allies.forEach((a, aIdx) => {
+          if (!a.downed && !m.chargeHitAllies.has(aIdx) && Math.hypot(a.x - m.x, a.z - m.z) <= hitR) {
+            m.chargeHitAllies.add(aIdx);
+            const rawAlly = Math.round(m.atk * (m.isMidBoss ? 0.76 : 0.68));
+            const dmg = Math.max(5, rawAlly - a.shield);
+            a.shield = Math.max(0, a.shield - rawAlly);
+            a.hp = Math.max(0, a.hp - dmg);
+            if (a.hp <= 0) a.downed = true;
+          }
+        });
+      }
+    } else if (isPigMob && (m.chargeTimer || 0) > 0) {
       m.chargeTimer = Math.max(0, m.chargeTimer - dt);
       const elapsed = (m.chargeDuration || 0.62) - m.chargeTimer;
       // 0.00~0.24s: brief crouch telegraph, 0.24~0.56s: fast forward rush!
@@ -8335,7 +8469,7 @@ function updateMobs(dt) {
 
     m.atkTimer -= dt;
     const isMidSwing = m.swingTimer > 0 || (m.chargeTimer || 0) > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
-    const triggerDist = isPigMob ? (m.isMidBoss ? 5.2 : 4.5) : (m.range + 0.95);
+    const triggerDist = isPigMob ? (m.isMidBoss ? 5.2 : 4.5) : (isGhoulMob ? (m.isMidBoss ? 5.4 : 4.6) : (m.range + 0.95));
     if (m.atkTimer <= 0 && !isMidSwing && dist <= triggerDist) {
       mobMoving = false;
       m.rotY = Math.atan2(dx, dz);
@@ -8356,6 +8490,33 @@ function updateMobs(dt) {
         m.chargeHitAllies = new Set();
         m.atkSeq = (m.atkSeq || 0) + 1;
         m.atkVar = 0;
+      } else if (isGhoulMob) {
+        const doPounce = dist > 2.85 || ((m.pounceCount || 0) % 2 === 1);
+        m.pounceCount = (m.pounceCount || 0) + 1;
+        if (doPounce) {
+          m.atkTimer = m.isMidBoss ? 1.95 : (2.15 + Math.random() * 0.45);
+          const atkInfo = mCtrl ? mCtrl.triggerAttack(1) : null;
+          const cDur = atkInfo?.duration || 0.58;
+          m.swingTimer = cDur;
+          m.chargeDuration = cDur;
+          m.chargeTimer = cDur;
+          const nDist = Math.max(0.001, dist);
+          m.chargeDirX = dx / nDist;
+          m.chargeDirZ = dz / nDist;
+          m.chargeHitPlayer = false;
+          m.chargeHitAllies = new Set();
+          m.atkSeq = (m.atkSeq || 0) + 1;
+          m.atkVar = 1;
+        } else {
+          m.atkTimer = m.isMidBoss ? 1.45 : (1.30 + Math.random() * 0.35);
+          const atkInfo = mCtrl ? mCtrl.triggerAttack(0) : null;
+          m.swingTimer = atkInfo ? Math.max(0.42, atkInfo.duration) : 0.42;
+          m.atkSeq = (m.atkSeq || 0) + 1;
+          m.atkVar = 0;
+          const hitR = m.isMidBoss ? 3.35 : 2.55;
+          m.pendingHits.push({ delay: 0.16, mult: 0.62, radius: hitR });
+          m.pendingHits.push({ delay: 0.31, mult: 0.62, radius: hitR });
+        }
       } else if (isOrcArcher) {
         // Floor 4 Orc Archer: Bow-draw -> single arrow (or 3-arrow fan volley for Orc Archer Captain!)
         const isVolley = m.isMidBoss && ((m.shotCount || 0) % 2 === 1);
@@ -8601,6 +8762,255 @@ function updateBoss(dt) {
   const isFloor2Assassin = b.data.floor === 2;
   const isFloor3Mage = b.data.floor === 3;
   const isFloor4Orc = b.data.floor === 4;
+  const isFloor5Troll = b.data.floor === 5;
+
+  // v21.63 Floor 5 Ashen Troll Regeneration Aura (5s slow heal after 50% roar, interrupted by Stagger Break!)
+  if (isFloor5Troll && (b.regenTimer || 0) > 0 && b.hp > 0 && b.staggeredTimer <= 0) {
+    b.regenTimer = Math.max(0, b.regenTimer - dt);
+    b.regenTickAccum = (b.regenTickAccum || 0) + dt;
+    if (b.regenTickAccum >= 1.0) {
+      b.regenTickAccum -= 1.0;
+      const healAmt = Math.max(15, Math.round(b.maxHp * 0.012));
+      b.hp = Math.min(b.maxHp, b.hp + healAmt);
+      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0x34d399, maxRadius: 2.9, duration: 0.34 });
+      spawnFloatingText(`💚 재생 +${healAmt}`, b.x, b.z, '#4ade80');
+    }
+  }
+
+  // === v21.63 FLOOR 5 BOSS: ASHEN TROLL (Double Ground Slam, Ash Boulder Barrage, Roar Quake, Guardable Arm Swipe) ===
+  const triggerAshenTrollMove = (moveKind) => {
+    const tdx = target.ref.x - b.x;
+    const tdz = target.ref.z - b.z;
+    const aimAng = Math.atan2(tdx, tdz);
+    const spdMult = b.phase2 ? 0.85 : 1.0;
+    b.rotY = aimAng;
+    b.mesh.rotation.y = aimAng;
+    b.lockedAimAng = aimAng;
+
+    if (moveKind === 'skill_double_slam') {
+      const innerR = 4.8;
+      const outerR = 7.4;
+      const cast1 = Number((1.12 * spdMult).toFixed(2));
+      const cast2 = Number((0.78 * spdMult).toFixed(2));
+      b.swingTimer = cast1 + cast2 + 0.74;
+      if (bCtrl) bCtrl.triggerWindup(cast1);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'circle', x: b.x, z: b.z, radius: innerR,
+          duration: cast1, color: 0xef4444, dmgMult: 1.25, unblockable: true
+        });
+      }
+      createTelegraph({
+        type: 'circle', x: b.x, z: b.z, radius: innerR,
+        duration: cast1, color: 0xef4444,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          const cb = state.boss;
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(1);
+          state.shakeTimer = 0.28;
+          combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x14b8a6, maxRadius: innerR, duration: 0.38 });
+          combatVfx.spawnHitSparks({ x: cb.x, y: 0.9, z: cb.z, color: 0x5eead4, count: 16 });
+          if (!state.player.downed && Math.hypot(state.player.x - cb.x, state.player.z - cb.z) <= innerR) {
+            damagePlayer(Math.round(cb.data.atk * 1.25), cb.element || 'none', cb, { unblockable: true });
+          }
+          state.allies.forEach((a) => {
+            if (!a.downed && Math.hypot(a.x - cb.x, a.z - cb.z) <= innerR) {
+              const rawAlly = Math.round(cb.data.atk * 0.82);
+              const dmgA = Math.max(10, rawAlly - a.shield);
+              a.shield = Math.max(0, a.shield - rawAlly);
+              a.hp = Math.max(0, a.hp - dmgA);
+              if (a.hp <= 0) a.downed = true;
+            }
+          });
+          if (isOnlineHost(save)) {
+            broadcastOnlineTelegraph({
+              type: 'circle', x: cb.x, z: cb.z, radius: outerR,
+              duration: cast2, color: 0xdc2626, dmgMult: 1.32, unblockable: true
+            });
+          }
+          createTelegraph({
+            type: 'circle', x: cb.x, z: cb.z, radius: outerR,
+            duration: cast2, color: 0xdc2626,
+            onResolve: () => {
+              if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+              const cb2 = state.boss;
+              if (cb2.mesh?.userData?.animCtrl) cb2.mesh.userData.animCtrl.triggerAttack(1);
+              state.shakeTimer = 0.32;
+              combatVfx.spawnSkillWave({ x: cb2.x, z: cb2.z, color: 0xef4444, maxRadius: outerR, duration: 0.44 });
+              combatVfx.spawnHitSparks({ x: cb2.x, y: 1.0, z: cb2.z, color: 0xf97316, count: 18 });
+              if (!state.player.downed && Math.hypot(state.player.x - cb2.x, state.player.z - cb2.z) <= outerR) {
+                damagePlayer(Math.round(cb2.data.atk * 1.32), cb2.element || 'none', cb2, { unblockable: true });
+              }
+              state.allies.forEach((a) => {
+                if (!a.downed && Math.hypot(a.x - cb2.x, a.z - cb2.z) <= outerR) {
+                  const rawAlly = Math.round(cb2.data.atk * 0.85);
+                  const dmgA = Math.max(10, rawAlly - a.shield);
+                  a.shield = Math.max(0, a.shield - rawAlly);
+                  a.hp = Math.max(0, a.hp - dmgA);
+                  if (a.hp <= 0) a.downed = true;
+                }
+              });
+            }
+          });
+        }
+      });
+    } else if (moveKind === 'skill_boulder_barrage') {
+      const castDur = Number((0.76 * spdMult).toFixed(2));
+      b.swingTimer = castDur + 0.68;
+      if (bCtrl) bCtrl.triggerWindup(castDur);
+      createTelegraph({
+        type: 'cone', x: b.x, z: b.z, radius: 6.2, angle: aimAng,
+        duration: castDur, color: 0x14b8a6,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          const cb = state.boss;
+          cb.rotY = aimAng;
+          cb.mesh.rotation.y = aimAng;
+          cb.lockedAimAng = aimAng;
+          cb.swingTimer = Math.max(cb.swingTimer || 0, 0.68);
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(2);
+          state.shakeTimer = 0.22;
+          const spreads = cb.phase2 ? [-0.44, -0.22, 0, 0.22, 0.44] : [-0.28, 0, 0.28];
+          spreads.forEach((off) => {
+            const ang = aimAng + off;
+            const fx = Math.sin(ang), fz = Math.cos(ang);
+            spawnBossProjectile(cb.x + fx * 1.35, cb.z + fz * 1.35, fx, fz, {
+              shape: 'boulder',
+              color: 0x64748b,
+              haloColor: 0x2dd4bf,
+              speed: cb.phase2 ? 12.6 : 11.2,
+              maxDist: 19.5,
+              hitRadius: 1.08,
+              dmg: Math.round(cb.data.atk * 1.08),
+              sourceBoss: cb
+            });
+          });
+          combatVfx.spawnHitSparks({ x: cb.x + Math.sin(aimAng) * 1.4, y: 1.6, z: cb.z + Math.cos(aimAng) * 1.4, color: 0x5eead4, count: 14 });
+        }
+      });
+    } else if (moveKind === 'skill_roar_quake') {
+      const lineLen = 13.0;
+      const lineW = 3.4;
+      const blastR = 2.95;
+      const castDur = Number((1.16 * spdMult).toFixed(2));
+      b.swingTimer = castDur + 0.74;
+      if (bCtrl) bCtrl.triggerWindup(castDur);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'line', x: b.x, z: b.z, radius: lineLen, width: lineW, angle: aimAng,
+          duration: castDur, color: 0xef4444, dmgMult: 1.38, unblockable: true
+        });
+      }
+      createTelegraph({
+        type: 'line', x: b.x, z: b.z, radius: lineLen, width: lineW, angle: aimAng,
+        duration: castDur, color: 0xef4444,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          const cb = state.boss;
+          cb.rotY = aimAng;
+          cb.mesh.rotation.y = aimAng;
+          cb.lockedAimAng = aimAng;
+          cb.swingTimer = Math.max(cb.swingTimer || 0, 0.74);
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(2);
+          state.shakeTimer = 0.30;
+          const fx = Math.sin(aimAng), fz = Math.cos(aimAng);
+          [2.5, 5.6, 8.8, 12.0].forEach((stepD, idx) => {
+            const sx = cb.x + fx * stepD;
+            const sz = cb.z + fz * stepD;
+            combatVfx.spawnSkillWave({ x: sx, z: sz, color: idx % 2 === 0 ? 0x14b8a6 : 0xef4444, maxRadius: 2.35, duration: 0.38 });
+            combatVfx.spawnHitSparks({ x: sx, y: 0.9, z: sz, color: 0x5eead4, count: 10 });
+          });
+          const hitOnLine = (px, pz) => {
+            const rx = px - cb.x, rz = pz - cb.z;
+            const along = rx * fx + rz * fz;
+            const perp = Math.abs(rx * fz - rz * fx);
+            return along >= -0.4 && along <= lineLen + 0.5 && perp <= lineW * 0.54;
+          };
+          if (!state.player.downed && hitOnLine(state.player.x, state.player.z)) {
+            damagePlayer(Math.round(cb.data.atk * 1.38), cb.element || 'none', cb, { unblockable: true });
+          }
+          state.allies.forEach((a) => {
+            if (!a.downed && hitOnLine(a.x, a.z)) {
+              const rawAlly = Math.round(cb.data.atk * 0.88);
+              const dmgA = Math.max(10, rawAlly - a.shield);
+              a.shield = Math.max(0, a.shield - rawAlly);
+              a.hp = Math.max(0, a.hp - dmgA);
+              if (a.hp <= 0) a.downed = true;
+            }
+          });
+        }
+      });
+      const zCount = b.phase2 ? 3 : 2;
+      const baseA = Math.random() * Math.PI * 2;
+      for (let zi = 0; zi < zCount; zi++) {
+        const a = baseA + zi * ((Math.PI * 2) / zCount);
+        const pt = {
+          x: target.ref.x + Math.cos(a) * (zi === 0 ? 1.8 : 4.6),
+          z: target.ref.z + Math.sin(a) * (zi === 0 ? 1.8 : 4.6)
+        };
+        clampArenaPos(pt);
+        if (isOnlineHost(save)) {
+          broadcastOnlineTelegraph({
+            type: 'circle', x: pt.x, z: pt.z, radius: blastR,
+            duration: castDur + 0.16, color: 0xdc2626, dmgMult: 1.22, unblockable: true
+          });
+        }
+        createTelegraph({
+          type: 'circle', x: pt.x, z: pt.z, radius: blastR,
+          duration: castDur + 0.16, color: 0xdc2626,
+          onResolve: () => {
+            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+            combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0xef4444, maxRadius: blastR, duration: 0.36 });
+            combatVfx.spawnHitSparks({ x: pt.x, y: 0.9, z: pt.z, color: 0x2dd4bf, count: 12 });
+            if (!state.player.downed && Math.hypot(state.player.x - pt.x, state.player.z - pt.z) <= blastR) {
+              damagePlayer(Math.round(b.data.atk * 1.22), b.element || 'none', b, { unblockable: true });
+            }
+          }
+        });
+      }
+    } else {
+      const swipeR = 5.0;
+      const windup = Number((0.76 * spdMult).toFixed(2));
+      b.swingTimer = windup + 0.66;
+      b.lockedAimAng = aimAng;
+      if (bCtrl) bCtrl.triggerWindup(windup);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'cone', x: b.x, z: b.z, radius: swipeR, angle: aimAng,
+          duration: windup, color: 0xf59e0b, dmgMult: 1.0
+        });
+      }
+      createTelegraph({
+        type: 'cone', x: b.x, z: b.z, radius: swipeR, angle: aimAng,
+        duration: windup, color: 0xf59e0b,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          const cb = state.boss;
+          cb.rotY = aimAng;
+          cb.mesh.rotation.y = aimAng;
+          cb.lockedAimAng = aimAng;
+          cb.swingTimer = Math.max(cb.swingTimer || 0, 0.66);
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(0);
+          combatVfx.spawnSlashArc({
+            x: cb.x, z: cb.z, rotY: aimAng, color: 0x2dd4bf,
+            radius: 3.6, spinArc: 1.50, tilt: 0.16, duration: 0.30
+          });
+          if (!state.player.downed && isPointInCone(state.player.x, state.player.z, cb.x, cb.z, swipeR, aimAng)) {
+            damagePlayer(Math.round(cb.data.atk * 1.0), cb.element || 'none', cb);
+          }
+          state.allies.forEach((a) => {
+            if (!a.downed && isPointInCone(a.x, a.z, cb.x, cb.z, swipeR, aimAng)) {
+              const rawAlly = Math.round(cb.data.atk * 0.72);
+              const dmgA = Math.max(8, rawAlly - a.shield);
+              a.shield = Math.max(0, a.shield - rawAlly);
+              a.hp = Math.max(0, a.hp - dmgA);
+              if (a.hp <= 0) a.downed = true;
+            }
+          });
+        }
+      });
+    }
+  };
 
   // === v21.60 FLOOR 4 BOSS: IRON MACE ORC WARLORD (3 Unblockable AoE Skills + Guardable Melee Mace Cleave) ===
   const triggerOrcWarlordMove = (moveKind) => {
@@ -9211,7 +9621,7 @@ function updateBoss(dt) {
     b.lockedAimAng = null;
     b.rotY = lerpAngle(b.rotY || 0, Math.atan2(dx, dz), Math.min(1, dt * 10));
     b.mesh.rotation.y = b.rotY;
-    const stopDist = isFloor2Assassin ? 2.95 : (isFloor3Mage ? 5.2 : (isFloor4Orc ? 3.55 : 3.2));
+    const stopDist = isFloor2Assassin ? 2.95 : (isFloor3Mage ? 5.2 : (isFloor4Orc ? 3.55 : (isFloor5Troll ? 3.95 : 3.2)));
     const stopGoal = stopDist - 0.15;
     const resumeDist = stopDist + 1.05;
 
@@ -9249,9 +9659,30 @@ function updateBoss(dt) {
         ? (b.phase2 ? 2.05 : 2.55)
         : isFloor4Orc
           ? (b.phase2 ? 2.15 : 2.75)
-          : (b.phase2 ? 2.65 : 3.4);
+          : isFloor5Troll
+            ? (b.phase2 ? 2.10 : 2.70)
+            : (b.phase2 ? 2.65 : 3.4);
 
-    if (isFloor4Orc) {
+    if (isFloor5Troll) {
+      // === FLOOR 5 BOSS: ASHEN TROLL ===
+      b.trollSkillCd = Math.max(0, (b.trollSkillCd || 0) - 1);
+      if (b.trollSkillCd <= 0 && Math.random() < 0.60) {
+        let nextSkill;
+        if (dist > 6.2 || (b.lastTrollSkill === 'skill_double_slam' && Math.random() < 0.62)) {
+          nextSkill = Math.random() < 0.55 ? 'skill_boulder_barrage' : 'skill_roar_quake';
+        } else if (b.lastTrollSkill === 'skill_roar_quake') {
+          nextSkill = 'skill_double_slam';
+        } else {
+          const r = Math.random();
+          nextSkill = r < 0.42 ? 'skill_double_slam' : (r < 0.72 ? 'skill_boulder_barrage' : 'skill_roar_quake');
+        }
+        b.lastTrollSkill = nextSkill;
+        b.trollSkillCd = 1;
+        triggerAshenTrollMove(nextSkill);
+      } else {
+        triggerAshenTrollMove('basic_swipe');
+      }
+    } else if (isFloor4Orc) {
       // === FLOOR 4 BOSS: IRON MACE ORC WARLORD ===
       b.orcSkillCd = Math.max(0, (b.orcSkillCd || 0) - 1);
       if (b.orcSkillCd <= 0 && Math.random() < 0.56) {
@@ -10924,8 +11355,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_63Note = {
+    version: 'v2.1.63 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[5층 신규 3D 몬스터 & 보스 탑재] 5-1 던전 [굶주린 구울 / 폭식하는 구울 대장](ghoul.glb)과 5층 보스 [잿빛 거인 트롤](ashen_troll.glb) 3D 모델·전용 3D 초상화·전투 모션 전면 적용',
+      '[5층 전용 3D 필드 2종 신설 (js/floor5.js)] 5-1 던전 [잿빛 안개 묘지](달빛 묘비·철책·고목·영혼 등불·도깨비불)와 5층 보스 [잿빛 트롤의 봉인 제단](고대 룬 석주·파괴된 아치·청록 화로·재 날림) 구축',
+      '[5층 구울 & 잿빛 거인 트롤 고유 패턴 구현] 구울의 도약 덮치기·2연 할퀴기와, 잿빛 거인 트롤의 ① 대지 붕괴 2연타(가드 불가) ② 잿빛 바위 난투(3~5발 부채꼴 투척) ③ 광폭 대지 포효(직선 균열 + 낙석 장판, 가드 불가) ④ 거완 가로 후려치기(가드/패링 가능) ⑤ HP 50% 이하 재생 포효 & 구울 2마리 소환 / HP 25% 이하 구울 대장 소환 기믹 추가'
+    ]
+  };
   const v2_1_62Note = {
-    version: 'v2.1.62 (현재 버전)',
+    version: 'v2.1.62',
     date: '2026-12-07',
     items: [
       '[보스 장판 모션 방향 고정 & 휘두르기 정렬 수정] 보스가 부채꼴·직선 장판을 깔고 휘두르는 동안 시선(rotY)을 장판 정중앙에 완전히 고정하여 플레이어가 이동해도 다른 방향을 휘두르지 않도록 수정하고, 철퇴 오크 군주의 가로 휘두르기 포즈 및 슬래시 이펙트 각도를 노란 장판 범위와 정확히 일치시킴',
@@ -11926,7 +12366,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -12644,7 +13084,7 @@ preloadGlbAssets({
       const baked = bakePortraitsForGlbKey(renderer, loadedKey);
       if (baked.length > 0) refreshAllPortraitElements(renderer);
     }
-    if (loadedKey === 'magma_goblin' || loadedKey === 'goblin_mage' || loadedKey === 'orc_warrior' || loadedKey === 'orc_archer' || loadedKey === 'orc_berserker') {
+    if (loadedKey === 'magma_goblin' || loadedKey === 'goblin_mage' || loadedKey === 'orc_warrior' || loadedKey === 'orc_archer' || loadedKey === 'orc_berserker' || loadedKey === 'ghoul' || loadedKey === 'ashen_troll') {
       refreshCustom3dPortraitElements();
     }
     if (loadedKey && loadedKey !== 'kirito' && loadedKey !== 'yuuki' && loadedKey !== 'warrior_sword_shield') {
@@ -12925,7 +13365,8 @@ function animate(now) {
         p.z += p.dz * step;
         p.traveled += step;
         p.mesh.position.set(p.x, p.shape === 'arrow' ? 1.28 : (1.25 + Math.sin(p.traveled * 1.8) * 0.08), p.z);
-        if (p.shape !== 'arrow') p.mesh.rotation.y += dt * 5.0;
+        if (p.shape === 'boulder') { p.mesh.rotation.y += dt * 8.0; p.mesh.rotation.x += dt * 6.0; }
+        else if (p.shape !== 'arrow') p.mesh.rotation.y += dt * 5.0;
 
         let consumed = false;
         if (!state.player.downed && Math.hypot(state.player.x - p.x, state.player.z - p.z) <= p.hitRadius) {
@@ -13068,6 +13509,7 @@ function animate(now) {
     floor2Arena.update(now * 0.001);
     floor3Arena.update(now * 0.001);
     floor4Arena.update(now * 0.001);
+    floor5Arena.update(now * 0.001);
     duelArena.update(now * 0.001);
     if (Array.isArray(state.pendingSkillEvents) && state.pendingSkillEvents.length > 0) {
       for (let ei = state.pendingSkillEvents.length - 1; ei >= 0; ei--) {

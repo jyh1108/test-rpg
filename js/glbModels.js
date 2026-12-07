@@ -17,6 +17,8 @@ export const GLB_PATHS = {
   orc_warrior: './assets/models/orc_warrior.glb',
   orc_archer: './assets/models/orc_archer.glb',
   orc_berserker: './assets/models/orc_berserker.glb',
+  ghoul: './assets/models/ghoul.glb',
+  ashen_troll: './assets/models/ashen_troll.glb',
   villager_klein: './assets/models/villager_klein.glb',
   villager_knight: './assets/models/villager_knight.glb',
   villager_rogue: './assets/models/villager_rogue.glb'
@@ -2652,6 +2654,8 @@ export function createAnimatedGlbModel(key, opts = {}) {
     : key === 'goblin_assassin' ? 0.72 * scale
     : key === 'goblin_mage' ? 0.76 * scale
     : key === 'magma_goblin' ? 0.68 * scale
+    : key === 'ashen_troll' ? 1.48 * scale
+    : key === 'ghoul' ? 0.86 * scale
     : key === 'orc_berserker' ? 1.05 * scale
     : (key === 'orc_warrior' || key === 'orc_archer') ? 0.92 * scale
     : key === 'pig_base' ? 0.88 * scale
@@ -2666,9 +2670,9 @@ export function createAnimatedGlbModel(key, opts = {}) {
 
   // Subtle ground ring for Floor Boss / Mid-Boss / Ally readability
   if (isBoss) {
-    const rIn = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.28 : (key === 'orc_berserker' ? 1.55 : 1.85);
-    const rOut = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.58 : (key === 'orc_berserker' ? 1.88 : 2.22);
-    const rCol = key === 'goblin_mage' ? 0xa855f7 : (key === 'goblin_assassin' ? 0xc026d3 : (key === 'orc_berserker' ? 0xdc2626 : 0xef4444));
+    const rIn = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.28 : (key === 'orc_berserker' ? 1.55 : (key === 'ashen_troll' ? 1.72 : 1.85));
+    const rOut = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.58 : (key === 'orc_berserker' ? 1.88 : (key === 'ashen_troll' ? 2.08 : 2.22));
+    const rCol = key === 'goblin_mage' ? 0xa855f7 : (key === 'goblin_assassin' ? 0xc026d3 : (key === 'orc_berserker' ? 0xdc2626 : (key === 'ashen_troll' ? 0x14b8a6 : 0xef4444)));
     const bossRing = new THREE.Mesh(
       new THREE.RingGeometry(rIn, rOut, 36),
       new THREE.MeshBasicMaterial({ color: rCol, transparent: true, opacity: 0.76, side: THREE.DoubleSide })
@@ -2837,6 +2841,22 @@ export function createAnimatedGlbModel(key, opts = {}) {
         this.actionTimer = this.actionDuration;
         return { variant: v, duration: this.actionDuration };
       }
+      if (key === 'ghoul') {
+        const v = typeof comboStep === 'number' ? (comboStep % 2) : ((this.comboIndex + 1) % 2);
+        this.comboIndex = v;
+        this.actionType = 'attack';
+        this.actionDuration = v === 1 ? 0.58 : 0.42;
+        this.actionTimer = this.actionDuration;
+        return { variant: v, duration: this.actionDuration };
+      }
+      if (key === 'ashen_troll') {
+        const v = typeof comboStep === 'number' ? (comboStep % 3) : ((this.comboIndex + 1) % 3);
+        this.comboIndex = v;
+        this.actionType = 'attack';
+        this.actionDuration = v === 0 ? 0.60 : (v === 1 ? 0.74 : 0.66);
+        this.actionTimer = this.actionDuration;
+        return { variant: v, duration: this.actionDuration };
+      }
 
       if (typeof comboStep === 'number') this.comboIndex = comboStep % 3;
       else this.comboIndex = (this.comboIndex + 1) % 3;
@@ -2999,6 +3019,10 @@ export function createAnimatedGlbModel(key, opts = {}) {
           this._applyOrcArcherCombatPose(p);
         } else if (key === 'orc_berserker') {
           this._applyOrcBerserkerCombatPose(p);
+        } else if (key === 'ghoul') {
+          this._applyGhoulCombatPose(p);
+        } else if (key === 'ashen_troll') {
+          this._applyAshenTrollCombatPose(p);
         }
 
         if (this.actionTimer <= 0) {
@@ -3436,6 +3460,89 @@ export function createAnimatedGlbModel(key, opts = {}) {
         applyParentDeltaEuler(bones.RightArm, (-0.32 + s * 1.05) * decay, 0.38 * decay, (-1.45 + s * 0.65) * decay);
         applyParentDeltaEuler(bones.RightForeArm, -0.20 * decay, 0.25 * decay, 0);
         applyParentDeltaEuler(bones.LeftArm, (-0.15 + s * 0.55) * decay, -0.45 * decay, (0.85 - s * 0.35) * decay);
+      }
+    },
+
+    _applyGhoulCombatPose(p) {
+      if (this.actionType === 'windup') {
+        const w = Math.min(1, p * 1.4);
+        cloned.position.y = -0.14 * w;
+        cloned.position.z = baseOffsetZ - 0.16 * w;
+        applyParentDeltaEuler(bones.Spine, 0.24 * w, 0, 0);
+        applyParentDeltaEuler(bones.Neck, -0.30 * w, 0, 0);
+        applyParentDeltaEuler(bones.Jaw, 0.55 * w, 0, 0);
+        return;
+      }
+      if (this.actionType !== 'attack') return;
+      const env = Math.sin(p * Math.PI);
+      const decay = p > 0.76 ? 1 - (p - 0.76) / 0.24 : 1;
+      if (this.comboIndex === 0) {
+        const sw = p < 0.28 ? -(p / 0.28) : -1 + Math.min(1, (p - 0.28) / 0.42) * 2.2;
+        const s = sw * decay;
+        cloned.position.y = env * 0.18;
+        cloned.position.z = baseOffsetZ + env * 0.34;
+        applyParentDeltaEuler(bones.Chest, -0.22 * env, s * 0.30, 0);
+        applyParentDeltaEuler(bones.Neck, 0.24 * env, 0, 0);
+        applyParentDeltaEuler(bones.Jaw, 0.68 * env, 0, 0);
+        applyParentDeltaEuler(bones.RightFrontUpLeg, (-0.95 + Math.max(0, s) * 0.95) * decay, 0, -0.25 * decay);
+        applyParentDeltaEuler(bones.LeftFrontUpLeg, -0.35 * env, 0, 0.18 * env);
+      } else {
+        const arc = Math.sin(p * Math.PI);
+        const snap = p > 0.42 && p < 0.72 ? Math.sin(((p - 0.42) / 0.30) * Math.PI) : 0;
+        cloned.position.y = arc * 0.46;
+        cloned.position.z = baseOffsetZ + arc * 0.42;
+        cloned.rotation.x = (p < 0.45 ? -0.26 * (p / 0.45) : 0.24 * Math.sin(((p - 0.45) / 0.55) * Math.PI));
+        applyParentDeltaEuler(bones.Spine, -0.20 * arc, 0, 0);
+        applyParentDeltaEuler(bones.Head, 0.25 * snap, 0, 0);
+        applyParentDeltaEuler(bones.Jaw, (0.85 * arc - 0.55 * snap), 0, 0);
+        applyParentDeltaEuler(bones.LeftFrontUpLeg, -0.88 * arc, 0, 0.22 * arc);
+        applyParentDeltaEuler(bones.RightFrontUpLeg, -0.88 * arc, 0, -0.22 * arc);
+      }
+    },
+
+    _applyAshenTrollCombatPose(p) {
+      if (this.actionType === 'windup') {
+        const w = Math.min(1, p * 1.35);
+        cloned.position.y = 0.06 * w;
+        applyParentDeltaEuler(bones.Spine1, -0.22 * w, 0, 0);
+        applyParentDeltaEuler(bones.Spine2, -0.18 * w, 0, 0);
+        applyParentDeltaEuler(bones.Head, -0.24 * w, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.45 * w, 0.25 * w, -1.35 * w);
+        applyParentDeltaEuler(bones.LeftArm, -0.45 * w, -0.25 * w, 1.35 * w);
+        applyParentDeltaEuler(bones.RightForeArm, -0.25 * w, 0.35 * w, 0);
+        applyParentDeltaEuler(bones.LeftForeArm, -0.25 * w, -0.35 * w, 0);
+        return;
+      }
+      if (this.actionType !== 'attack') return;
+      const env = Math.sin(p * Math.PI);
+      const decay = p > 0.76 ? 1 - (p - 0.76) / 0.24 : 1;
+      if (this.comboIndex === 0) {
+        const sw = p < 0.22 ? -(p / 0.22) * 0.85 : -0.85 + Math.min(1, (p - 0.22) / 0.46) * 1.85;
+        const s = sw * decay;
+        cloned.position.z = baseOffsetZ + env * 0.30;
+        applyParentDeltaEuler(bones.Spine1, 0.16 * env, s * 0.28, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.14 * env, s * 0.32, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.22 * decay, (0.20 + s * 0.90) * decay, -0.88 * decay);
+        applyParentDeltaEuler(bones.RightForeArm, -0.20 * decay, 0.30 * decay, 0);
+        applyParentDeltaEuler(bones.LeftArm, 0.18 * env, -0.38 * env, 0.45 * env);
+      } else if (this.comboIndex === 1) {
+        const sl = p < 0.28 ? -(p / 0.28) : -1 + Math.min(1, (p - 0.28) / 0.38) * 2.30;
+        const s = sl * decay;
+        cloned.position.y = Math.max(0, Math.sin(Math.min(1, p * 1.35) * Math.PI) * 0.28);
+        cloned.position.z = baseOffsetZ + Math.max(0, s) * 0.34;
+        applyParentDeltaEuler(bones.Spine1, (0.36 * s + 0.14) * decay, 0, 0);
+        applyParentDeltaEuler(bones.Spine2, (0.28 * s + 0.10) * decay, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, (-0.35 + s * 1.05) * decay, 0.32 * decay, (-1.30 + s * 0.72) * decay);
+        applyParentDeltaEuler(bones.LeftArm, (-0.35 + s * 1.05) * decay, -0.32 * decay, (1.30 - s * 0.72) * decay);
+      } else {
+        const th = p < 0.34 ? -(p / 0.34) : -1 + Math.min(1, (p - 0.34) / 0.36) * 2.25;
+        const s = th * decay;
+        cloned.position.z = baseOffsetZ + Math.max(0, s) * 0.26;
+        applyParentDeltaEuler(bones.Spine1, 0.18 * s * decay, s * 0.34, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.15 * s * decay, s * 0.38, 0);
+        applyParentDeltaEuler(bones.Head, -0.22 * env, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, (-0.42 + s * 1.15) * decay, s * 0.55, -1.10 * decay);
+        applyParentDeltaEuler(bones.LeftArm, -0.25 * env, -0.45 * env, 0.65 * env);
       }
     }
   };
