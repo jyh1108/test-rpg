@@ -5254,7 +5254,26 @@ function removeBossShieldDome(bossObj) {
   bossObj.shieldMesh = null;
 }
 
+function isBossCutinBlocking() {
+  if ((state?.bossCutinTimer || 0) > 0) return true;
+  const el = document.getElementById('boss-cutin');
+  return Boolean(el && !el.classList.contains('hidden'));
+}
+
+function clearBossCutinState() {
+  if (state?._bossCutinTimeoutId) {
+    clearTimeout(state._bossCutinTimeoutId);
+    state._bossCutinTimeoutId = null;
+  }
+  if (state) state.bossCutinTimer = 0;
+  document.getElementById('boss-cutin')?.classList.add('hidden');
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.classList.remove('sao-cutin-active');
+  }
+}
+
 function clearCombatEntities() {
+  clearBossCutinState();
   state.allies.forEach((a) => scene.remove(a.mesh)); state.allies = [];
   clearAllRemotePeers();
   if (state.boss) { removeBossShieldDome(state.boss); if (state.boss.mesh) scene.remove(state.boss.mesh); state.boss = null; }
@@ -5703,6 +5722,7 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   syncCombatActionButtonIcons(stats);
   ensureGuardButtonUI();
   requestAnimationFrame(layoutGuardButton);
+  setTimeout(layoutGuardButton, 120);
 }
 
 function enterTown() {
@@ -6997,8 +7017,12 @@ function startFloorCombat(floorNum, opts = {}) {
     cutinGimmickEl.classList.add('sao-cutin-boss-stamp');
     cutinGimmickEl.textContent = 'BOSS';
   }
+  clearBossCutinState();
+  resetMovementInput();
+  state.bossCutinTimer = 2.4;
+  if (document.body) document.body.classList.add('sao-cutin-active');
   cutin.classList.remove('hidden');
-  setTimeout(() => cutin.classList.add('hidden'), 2400);
+  state._bossCutinTimeoutId = setTimeout(() => clearBossCutinState(), 2400);
 
   setupCommonCombatHud(stats, floorData, getEffectiveBossPortraitKey(floorNum));
   setCombatArenaVisual(floorNum, true);
@@ -15032,6 +15056,7 @@ window.addEventListener('keydown', (e) => {
       else if (e.code === 'KeyU') { e.preventDefault(); openTownMenuAction('arena'); }
     }
   } else if (state.mode === 'combat') {
+    if (isBossCutinBlocking()) { e.preventDefault(); return; }
     if (e.code === 'Space') { e.preventDefault(); triggerAttack(); }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); triggerDodge(); }
     if (e.code === 'KeyQ') triggerSkill1();
@@ -15126,6 +15151,7 @@ gameCanvas.addEventListener('mousedown', (e) => {
     townCam.lastX = e.clientX;
     townCam.lastY = e.clientY;
   } else if (state.mode === 'combat') {
+    if (isBossCutinBlocking()) return;
     if (e.button === 0) {
       _pcCanvasAtkHeld = true;
       attackHoldActive = true;
@@ -15247,6 +15273,7 @@ function cancelPlayerGuard(cdAfter = 0) {
 }
 
 function startGuardHold() {
+  if (isBossCutinBlocking()) return;
   if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   if ((state.player.skillLockTimer || 0) > 0) return;
@@ -15315,28 +15342,114 @@ function bindGuardHoldBtn(el) {
   });
 }
 
+function layoutLandscapeTopHudRow() {
+  const bossHud = document.getElementById('boss-hud');
+  if (!bossHud) return;
+  const vp = getViewportModeInfo();
+  if (!vp.isMobileLandscape) {
+    bossHud.style.left = '';
+    bossHud.style.top = '';
+    bossHud.style.width = '';
+    bossHud.style.maxWidth = '';
+    bossHud.style.transform = '';
+    return;
+  }
+  const topBar = document.querySelector('.top-bar') || document.getElementById('top-bar');
+  if (!topBar) return;
+  const kids = Array.from(topBar.children || []).filter((ch) => {
+    if (!ch || ch.classList?.contains('hidden')) return false;
+    const r = ch.getBoundingClientRect();
+    return r.width > 12 && r.height > 8;
+  });
+  if (kids.length >= 2) {
+    const rLeft = kids[0].getBoundingClientRect();
+    const rRight = kids[kids.length - 1].getBoundingClientRect();
+    const gapLeft = Math.round(rLeft.right) + 8;
+    const gapRight = Math.round(rRight.left) - 8;
+    const availW = gapRight - gapLeft;
+    if (availW >= 150) {
+      const boxW = Math.min(340, availW);
+      const centerX = Math.round((gapLeft + gapRight) * 0.5);
+      bossHud.style.top = `${Math.max(4, Math.round(rLeft.top))}px`;
+      bossHud.style.left = `${centerX}px`;
+      bossHud.style.width = `${boxW}px`;
+      bossHud.style.maxWidth = `${boxW}px`;
+      bossHud.style.transform = 'translateX(-50%)';
+      return;
+    }
+  }
+  bossHud.style.top = '4px';
+  bossHud.style.left = '50%';
+  bossHud.style.width = `${Math.min(320, Math.round(vp.w * 0.36))}px`;
+  bossHud.style.maxWidth = `${Math.min(320, Math.round(vp.w * 0.36))}px`;
+  bossHud.style.transform = 'translateX(-50%)';
+}
+
 function layoutGuardButton() {
-  const gBtn = document.getElementById('btn-guard');
+  const vp = getViewportModeInfo();
+  layoutLandscapeTopHudRow();
+
+  const sk1 = document.getElementById('btn-skill1');
   const sk2 = document.getElementById('btn-skill2');
   const dg = document.getElementById('btn-dodge');
+  const gBtn = document.getElementById('btn-guard');
+  const qsBar = document.getElementById('quickslot-bar');
+
+  // 1) Dynamically align Potion Quickslot strictly to the LEFT of Skill 1 in Landscape & PC (ZERO overlap!)
+  if (qsBar) {
+    if ((vp.isMobileLandscape || vp.isPc) && sk1) {
+      const r1 = sk1.getBoundingClientRect();
+      if (r1.width >= 20) {
+        const qBtn = qsBar.querySelector('.qslot-btn');
+        const rq = qBtn ? qBtn.getBoundingClientRect() : qsBar.getBoundingClientRect();
+        const qW = rq.width >= 20 ? rq.width : (vp.isMobileLandscape ? 46 : 54);
+        const qH = rq.height >= 20 ? rq.height : (vp.isMobileLandscape ? 46 : 54);
+        const gap = vp.isMobileLandscape ? 12 : 16;
+        let qLeft = r1.left - qW - gap;
+        let qTop = r1.top + (r1.height - qH) * 0.5;
+        let qOffX = 0, qOffY = 0;
+        const qOp = qsBar.offsetParent;
+        if (qOp && qOp !== document.body && qOp !== document.documentElement) {
+          const rOp = qOp.getBoundingClientRect();
+          qOffX = rOp.left;
+          qOffY = rOp.top;
+        }
+        qsBar.style.left = `${Math.max(12, Math.round(qLeft)) - Math.round(qOffX)}px`;
+        qsBar.style.top = `${Math.max(46, Math.min(window.innerHeight - qH - 8, Math.round(qTop))) - Math.round(qOffY)}px`;
+        qsBar.style.right = 'auto';
+        qsBar.style.bottom = 'auto';
+      }
+    } else {
+      qsBar.style.left = '';
+      qsBar.style.top = '';
+      qsBar.style.right = '';
+      qsBar.style.bottom = '';
+    }
+  }
+
   if (!gBtn || !sk2) return;
   const r2 = sk2.getBoundingClientRect();
   if (r2.width < 20) return;
-  const vp = getViewportModeInfo();
   const minG = vp.isMobileLandscape ? 42 : 44;
-  const maxG = vp.isMobileLandscape ? 48 : (vp.isPc ? 58 : 54);
+  const maxG = vp.isMobileLandscape ? 46 : (vp.isPc ? 58 : 54);
   const gSize = Math.max(minG, Math.min(maxG, Math.round(r2.width * 0.86)));
   gBtn.style.width = `${gSize}px`;
   gBtn.style.height = `${gSize}px`;
 
   let targetLeft = r2.left + (r2.width - gSize) * 0.45;
   let targetTop = r2.top - gSize - 10;
-  const minTopBound = vp.isMobileLandscape ? 50 : 68;
+  const minTopBound = vp.isMobileLandscape ? 48 : 68;
 
-  // In Mobile Landscape (short screen height), tuck Guard neatly to the LEFT of Skill 2 (above Quickslot) for clean thumb reach!
+  // In Mobile Landscape (short screen height), tuck Guard neatly to the LEFT of Skill 2 (above Potion slot, zero overlap!)
   if (vp.isMobileLandscape || targetTop < minTopBound) {
-    targetLeft = r2.left - gSize - 10;
+    targetLeft = r2.left - gSize - 12;
     targetTop = r2.top + (r2.height - gSize) * 0.5;
+    if (qsBar) {
+      const rqBar = qsBar.getBoundingClientRect();
+      if (rqBar.width > 0 && targetTop + gSize > rqBar.top - 8 && targetLeft < rqBar.right + 4 && targetLeft + gSize > rqBar.left - 4) {
+        targetTop = Math.max(minTopBound, rqBar.top - gSize - 10);
+      }
+    }
   } else {
     if (dg) {
       const rd = dg.getBoundingClientRect();
@@ -15353,7 +15466,6 @@ function layoutGuardButton() {
     }
   }
 
-  // Account for offsetParent if #btn-guard is not positioned directly relative to viewport
   let offX = 0, offY = 0;
   const op = gBtn.offsetParent;
   if (op && op !== document.body && op !== document.documentElement) {
@@ -15397,6 +15509,7 @@ window.addEventListener('resize', () => {
 });
 
 function triggerAttack() {
+  if (isBossCutinBlocking()) return;
   if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if ((state.player.skillLockTimer || 0) > 0) return;
   if ((state.player.guardTimer || 0) > 0) return;
@@ -15416,6 +15529,7 @@ function getCurrentMoveInputVec() {
 }
 
 function triggerDodge() {
+  if (isBossCutinBlocking()) return;
   if (state.mode !== 'combat' || state.player.dodgeCd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const stats = getPlayerStats();
@@ -15453,6 +15567,7 @@ function triggerDodge() {
 }
 
 function triggerSkill1() {
+  if (isBossCutinBlocking()) return;
   if (state.player.sk1Cd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if ((state.player.skillLockTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
@@ -15472,6 +15587,7 @@ function triggerSkill1() {
 }
 
 function triggerSkill2() {
+  if (isBossCutinBlocking()) return;
   if (state.player.sk2Cd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if ((state.player.skillLockTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
@@ -15492,6 +15608,7 @@ function triggerSkill2() {
 
 function triggerQuickSlot(idx) {
   if (idx !== 0) return;
+  if (isBossCutinBlocking()) return;
   if (!save || state.mode !== 'combat' || state.player.downed) return;
   if (state.combatType === 'duel') {
     showToast('🚫 결투장에서는 포션을 사용할 수 없습니다!');
@@ -16410,8 +16527,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_78_1Note = {
+    version: 'v2.1.78.1 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[대장간 장비 강화·분해 아이콘 크기 컴팩트 통일] 장비 분해 타일과 가로모드/PC 장비 강화 타일을 세로 강화 화면처럼 한눈에 들어오는 컴팩트 크기(약 58×60px · 아이콘 30px)로 통일해 가로모드에서도 여러 장비가 시원하게 한 줄에 표시되도록 개선',
+      '[보스 등장 컷인 겹침 제거 & 연출 중 행동 잠금] 보스 컷인(#boss-cutin) 표시 중 보스 체력바가 위에 겹쳐 보이던 문제를 수정하고, 컷인이 떠 있는 2.4초 동안 이동·공격·스킬·가드·회피·포션 입력을 안전하게 잠금 처리',
+      '[모바일 가로모드 상단 1줄 HUD 통합 & 포션 버튼 겹침 완전 해결] 가로모드에서 내 체력바와 우측 재화 바를 슬림하게 줄여 그 사이 상단 1줄 중앙에 몬스터/보스 체력바를 배치함으로써 전투 시야를 대폭 확보하고, 포션 퀵슬롯을 스킬1 버튼 실제 좌표 기준으로 자동 정렬해 어떤 화면에서도 스킬 버튼과 겹치지 않도록 수정'
+    ]
+  };
   const v2_1_78Note = {
-    version: 'v2.1.78 (현재 버전)',
+    version: 'v2.1.78',
     date: '2026-12-08',
     items: [
       '[대장간 장비 분해 아이템 등급 테두리 & 5열 그리드 전면 리뉴얼] 장비 분해 목록에서 등급이 구분되지 않던 문제를 해결해 장비 강화 목록과 동일한 5열 정사각형 그리드 + 선명한 등급별 테두리·글로우(초라한/일반/고급/희귀/영웅/전설/유일한) + 좌상단 가방/창고 배지 + 우상단 +강화 수치 + 하단 Lv 표기로 통일 (선택 시에도 등급 테두리 유지)',
@@ -17639,7 +17765,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -18565,15 +18691,21 @@ function animate(now) {
     if (state.player.faceLockTimer > 0) state.player.faceLockTimer = Math.max(0, state.player.faceLockTimer - dt);
     if ((state.player.skillLockTimer || 0) > 0) state.player.skillLockTimer = Math.max(0, state.player.skillLockTimer - dt);
 
-    // Continuous attack while holding Attack button (mobile multi-touch) or Space key (PC) — paused during active skills!
-    if ((attackHoldActive || keys['Space']) && !state.player.downed && state.player.dashTimer <= 0 && (state.player.skillLockTimer || 0) <= 0 && state.player.atkCd <= 0) {
+    if ((state.bossCutinTimer || 0) > 0) {
+      state.bossCutinTimer = Math.max(0, state.bossCutinTimer - dt);
+      if (state.bossCutinTimer <= 0) clearBossCutinState();
+    }
+    const cutinFrozen = isBossCutinBlocking();
+
+    // Continuous attack while holding Attack button (mobile multi-touch) or Space key (PC) — paused during active skills & boss cut-in!
+    if (!cutinFrozen && (attackHoldActive || keys['Space']) && !state.player.downed && state.player.dashTimer <= 0 && (state.player.skillLockTimer || 0) <= 0 && state.player.atkCd <= 0) {
       triggerAttack();
     }
 
     const atkBtnEl = document.getElementById('btn-attack');
     if (atkBtnEl) atkBtnEl.classList.toggle('on-cd', state.player.atkCd > 0.04);
 
-    const duelFrozen = state.combatType === 'duel' && state.duel?.phase !== 'fight';
+    const duelFrozen = (state.combatType === 'duel' && state.duel?.phase !== 'fight') || cutinFrozen;
     let mx = duelFrozen ? 0 : joy.dx;
     let mz = duelFrozen ? 0 : joy.dz;
     if (!duelFrozen) {
@@ -19624,7 +19756,10 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           const src = item ? getItemIconPath(item) : (tile.querySelector('img.wep-icon-img')?.getAttribute('src') || null);
           if (!src) return;
 
-          tile.classList.add('sao-clean-gear-tile');
+          tile.classList.add('sao-clean-gear-tile', 'sao-forge-enh-tile');
+          if (tile.parentElement && !tile.parentElement.classList.contains('sao-forge-enh-grid')) {
+            tile.parentElement.classList.add('sao-forge-enh-grid');
+          }
           let mainImg = tile.querySelector('img.sao-gear-clean-img, img.wep-icon-img');
           if (!mainImg) {
             mainImg = document.createElement('img');
@@ -20585,7 +20720,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       .sao-fd-grid {
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: 6px;
+        gap: 5px;
         max-height: 44dvh;
         overflow-y: auto;
         overflow-x: hidden;
@@ -20595,22 +20730,24 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         border: 1px solid rgba(148, 163, 184, 0.16);
         -webkit-overflow-scrolling: touch;
       }
-      body.sao-vp-pc .sao-fd-grid {
-        grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
-        gap: 7px;
+      body.sao-vp-wide .sao-fd-grid {
+        grid-template-columns: repeat(auto-fill, minmax(54px, 58px)) !important;
+        justify-content: start !important;
+        gap: 5px !important;
       }
       .sao-fd-tile {
         position: relative;
-        aspect-ratio: 1 / 1.08;
-        min-height: 68px;
-        border-radius: 10px;
+        height: 58px;
+        min-height: 58px;
+        max-height: 60px;
+        border-radius: 9px;
         border: 2px solid #94a3b8;
         background: linear-gradient(165deg, rgba(16, 22, 38, 0.96), rgba(24, 33, 56, 0.90));
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: 14px 3px 16px;
+        padding: 10px 2px 12px;
         cursor: pointer;
         overflow: hidden;
         user-select: none;
@@ -20626,8 +20763,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         content: '';
         position: absolute;
         inset: 0;
-        border-radius: 8px;
-        box-shadow: inset 0 0 0 2px #fde047, inset 0 0 14px rgba(250, 204, 21, 0.35);
+        border-radius: 7px;
+        box-shadow: inset 0 0 0 2px #fde047, inset 0 0 12px rgba(250, 204, 21, 0.35);
         pointer-events: none;
       }
       .sao-fd-tile.locked {
@@ -20635,24 +20772,54 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         cursor: not-allowed;
       }
       .sao-fd-tile img {
-        width: 40px;
-        height: 40px;
-        max-width: 82%;
-        max-height: 42px;
+        width: 30px;
+        height: 30px;
+        max-width: 78%;
+        max-height: 30px;
         object-fit: contain;
         pointer-events: none;
         filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
       }
       .sao-fd-loc {
         position: absolute;
-        top: 3px;
-        left: 3px;
-        padding: 1px 4px;
+        top: 2px;
+        left: 2px;
+        padding: 1px 3.5px;
         border-radius: 4px;
-        font-size: 8.5px;
+        font-size: 8px;
         font-weight: 900;
-        line-height: 1.25;
+        line-height: 1.2;
         z-index: 3;
+      }
+      /* Keep Forge Enhance tiles equally compact (~58px squares) in Landscape & PC too! */
+      body.sao-vp-wide #modal-forge .sao-forge-enh-grid {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fill, minmax(56px, 60px)) !important;
+        justify-content: start !important;
+        gap: 6px !important;
+      }
+      body.sao-vp-wide #modal-forge .sao-forge-enh-tile {
+        width: 100% !important;
+        height: 60px !important;
+        min-height: 60px !important;
+        max-height: 62px !important;
+        aspect-ratio: auto !important;
+        padding: 10px 2px 12px !important;
+        box-sizing: border-box !important;
+      }
+      body.sao-vp-wide #modal-forge .sao-forge-enh-tile img.sao-gear-clean-img {
+        width: 30px !important;
+        height: 30px !important;
+        max-width: 30px !important;
+        max-height: 30px !important;
+      }
+      body.sao-vp-wide #modal-forge .sao-forge-enh-tile .sao-tile-badge-lv {
+        font-size: 9.5px !important;
+        bottom: 2px !important;
+      }
+      body.sao-vp-wide #modal-forge .sao-forge-enh-tile .sao-tile-badge-loc {
+        font-size: 8px !important;
+        padding: 1px 3.5px !important;
       }
       .sao-fd-loc.bag {
         background: rgba(14, 165, 233, 0.90);
@@ -22515,6 +22682,20 @@ function ensureResponsivePcLandscapeUI() {
       /* =====================================================================
          1) SHARED LANDSCAPE & PC STYLES (body.sao-vp-wide — portrait untouched!)
          ===================================================================== */
+      /* Boss Cut-in Layer & Input Lock (NEVER let #boss-hud float over #boss-cutin!) */
+      #boss-cutin {
+        z-index: 320 !important;
+      }
+      body.sao-cutin-active #boss-hud {
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+      }
+      body.sao-cutin-active #combat-controls {
+        pointer-events: none !important;
+      }
+
+      body.sao-vp-wide .top-bar,
       body.sao-vp-wide #top-bar {
         padding-left: max(14px, env(safe-area-inset-left)) !important;
         padding-right: max(14px, env(safe-area-inset-right)) !important;
@@ -22734,28 +22915,52 @@ function ensureResponsivePcLandscapeUI() {
 
       /* =====================================================================
          2) MOBILE LANDSCAPE SPECIFIC (Short height: 340px ~ 560px)
+            Single-Row Top Bar: [Player HP (left, slimmer)] [Boss/Monster HP (center, same row!)] [Currencies/Menu (right)]
          ===================================================================== */
+      body.sao-vp-mobile-landscape .top-bar,
       body.sao-vp-mobile-landscape #top-bar {
         padding-top: 4px !important;
-        padding-bottom: 4px !important;
-        min-height: 38px !important;
+        padding-bottom: 2px !important;
+        min-height: 34px !important;
+        align-items: flex-start !important;
+      }
+      body.sao-vp-mobile-landscape .top-bar > :first-child,
+      body.sao-vp-mobile-landscape #top-bar > :first-child {
+        transform: scale(0.76) !important;
+        transform-origin: top left !important;
+        max-width: 34vw !important;
+      }
+      body.sao-vp-mobile-landscape .top-bar > :last-child,
+      body.sao-vp-mobile-landscape #top-bar > :last-child {
+        transform: scale(0.80) !important;
+        transform-origin: top right !important;
       }
       body.sao-vp-mobile-landscape #boss-hud {
-        top: 42px !important;
-        width: min(46vw, 380px) !important;
-        padding: 4px 9px !important;
+        top: 4px !important;
+        width: clamp(190px, 37vw, 330px) !important;
+        max-width: 340px !important;
+        padding: 3px 8px !important;
       }
       body.sao-vp-mobile-landscape #boss-hud-icon {
-        width: 26px !important;
-        height: 26px !important;
+        width: 20px !important;
+        height: 20px !important;
       }
       body.sao-vp-mobile-landscape #boss-hud-name,
       body.sao-vp-mobile-landscape #boss-hud-floor {
-        font-size: 11px !important;
+        font-size: 10px !important;
+        line-height: 1.15 !important;
+      }
+      body.sao-vp-mobile-landscape #boss-stagger-text {
+        font-size: 9px !important;
       }
       body.sao-vp-mobile-landscape #party-mini-list {
+        top: 44px !important;
+        max-width: 158px !important;
+      }
+      body.sao-vp-mobile-landscape #boss-mechanic-banner {
         top: 46px !important;
-        max-width: 168px !important;
+        font-size: 11px !important;
+        padding: 4px 10px !important;
       }
 
       /* Left-Hand Compact Joystick */
@@ -22796,15 +23001,15 @@ function ensureResponsivePcLandscapeUI() {
         bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px) !important;
       }
       body.sao-vp-mobile-landscape #quickslot-bar {
-        right: calc(max(16px, env(safe-area-inset-right)) + 132px) !important;
-        bottom: max(14px, env(safe-area-inset-bottom)) !important;
-        left: auto !important;
-        top: auto !important;
+        position: fixed !important;
+        padding: 0 !important;
+        margin: 0 !important;
         transform: none !important;
       }
       body.sao-vp-mobile-landscape #quickslot-bar .qslot-btn {
-        width: 48px !important;
-        height: 48px !important;
+        width: 46px !important;
+        height: 46px !important;
+        margin: 0 !important;
       }
 
       /* Quick Menu in Mobile Landscape: 5-column horizontal compact grid (2 neat rows, zero scroll!) */
@@ -22903,10 +23108,9 @@ function ensureResponsivePcLandscapeUI() {
         bottom: 116px !important;
       }
       body.sao-vp-pc #quickslot-bar {
-        right: 194px !important;
-        bottom: 26px !important;
-        left: auto !important;
-        top: auto !important;
+        position: fixed !important;
+        padding: 0 !important;
+        margin: 0 !important;
       }
       body.sao-vp-pc #quick-drawer {
         right: 22px !important;
