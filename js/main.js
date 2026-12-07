@@ -2888,10 +2888,95 @@ function syncPlayerMaxHp() {
   }
 }
 
+// === v21.66 FLOOR 6 PLAYER ROOT-SNARE CAGE VFX & BOSS EMERALD SHIELD DOME ===
+let playerRootVfxMesh = null;
+function ensurePlayerRootVfxMesh() {
+  if (playerRootVfxMesh) return playerRootVfxMesh;
+  const grp = new THREE.Group();
+  const vineMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0x86efac, transparent: true, opacity: 0.42, side: THREE.DoubleSide });
+  const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.065, 6, 18), vineMat);
+  r1.rotation.x = Math.PI / 2;
+  r1.position.y = 0.24;
+  const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 6, 18), glowMat);
+  r2.rotation.x = Math.PI / 2 + 0.28;
+  r2.position.y = 0.52;
+  grp.add(r1, r2);
+  const spikeGeo = new THREE.ConeGeometry(0.11, 0.92, 5);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const sp = new THREE.Mesh(spikeGeo, i % 2 === 0 ? vineMat : glowMat);
+    sp.position.set(Math.cos(a) * 0.56, 0.42, Math.sin(a) * 0.56);
+    sp.rotation.z = Math.cos(a) * 0.34;
+    sp.rotation.x = -Math.sin(a) * 0.34;
+    grp.add(sp);
+  }
+  grp.visible = false;
+  scene.add(grp);
+  playerRootVfxMesh = grp;
+  return grp;
+}
+
+function applyPlayerRootSnare(duration = 2.0, label = '🌿 뿌리 속박!') {
+  if (state.player.downed || state.player.invulnTimer > 0) return;
+  const dur = Math.max(0.6, Number(duration) || 2.0);
+  state.player.rootTimer = Math.max(state.player.rootTimer || 0, dur);
+  ensurePlayerRootVfxMesh();
+  combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x22c55e, maxRadius: 1.55, duration: 0.30 });
+  combatVfx.spawnHitSparks({ x: state.player.x, y: 0.55, z: state.player.z, color: 0x86efac, count: 10 });
+  spawnFloatingText(`${label} (${dur.toFixed(1)}s)`, state.player.x, state.player.z, '#4ade80');
+}
+
+function clearPlayerRootSnare() {
+  if (state.player) state.player.rootTimer = 0;
+  if (playerRootVfxMesh) playerRootVfxMesh.visible = false;
+}
+
+function attachBossShieldDome(bossObj, radius = 2.65) {
+  if (!bossObj) return;
+  removeBossShieldDome(bossObj);
+  const grp = new THREE.Group();
+  const domeMat = new THREE.MeshBasicMaterial({
+    color: 0x22c55e,
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const wireMat = new THREE.MeshBasicMaterial({
+    color: 0x86efac,
+    transparent: true,
+    opacity: 0.46,
+    wireframe: true,
+    depthWrite: false
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(radius, 18, 12), domeMat);
+  dome.position.y = radius * 0.72;
+  const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(radius * 1.03, 1), wireMat);
+  wire.position.y = radius * 0.72;
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(radius * 0.90, radius * 1.08, 32),
+    new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.08;
+  grp.add(dome, wire, ring);
+  grp.position.set(bossObj.x, 0, bossObj.z);
+  scene.add(grp);
+  bossObj.shieldMesh = grp;
+}
+
+function removeBossShieldDome(bossObj) {
+  if (!bossObj || !bossObj.shieldMesh) return;
+  scene.remove(bossObj.shieldMesh);
+  bossObj.shieldMesh = null;
+}
+
 function clearCombatEntities() {
   state.allies.forEach((a) => scene.remove(a.mesh)); state.allies = [];
   clearAllRemotePeers();
-  if (state.boss) { if (state.boss.mesh) scene.remove(state.boss.mesh); state.boss = null; }
+  if (state.boss) { removeBossShieldDome(state.boss); if (state.boss.mesh) scene.remove(state.boss.mesh); state.boss = null; }
+  clearPlayerRootSnare();
   clearAllMobHpBars();
   state.mobs.forEach((m) => scene.remove(m.mesh)); state.mobs = [];
   state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
@@ -4496,7 +4581,7 @@ function startFloorCombat(floorNum, opts = {}) {
     stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: 1.8,
     lockedAimAng: null, summonedArcherCaptain: false, summonedWarriorCaptain: false,
     summonedTrollGhouls: false, summonedGhoulCaptain: false, regenTimer: 0, regenTickAccum: 0,
-    summonedTreeGolems: false, summonedGolemCaptain: false, barkArmorTimer: 0,
+    f6Bless50Done: false, f6Bless25Done: false, shield: 0, maxShield: 0, shieldTimer: 0, healTimer: 0, healTickAccum: 0, shieldMesh: null, f6BlessCooldown: 0,
     mesh: bossMesh
   };
 
@@ -7892,7 +7977,7 @@ function performAttack(skillObj = null) {
   }
 }
 
-function triggerFloor6SummonRoar(isCaptain = false) {
+function triggerFloor6SanctuaryBlessing(isFinal = false) {
   if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
   const b = state.boss;
   const bCtrl = b.mesh?.userData?.animCtrl;
@@ -7907,16 +7992,16 @@ function triggerFloor6SummonRoar(isCaptain = false) {
   b.swingTimer = castDur + 0.65;
   if (bCtrl) bCtrl.triggerWindup(castDur);
 
-  combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xfbbf24, maxRadius: 4.8, duration: 0.48 });
-  spawnFloatingText(isCaptain ? '🛡️ 거대 이끼 골렘 소환! (패링 차단!)' : '🛡️ 숲의 수호 소환! (패링 차단!)', b.x, b.z, '#fde047');
-  showToast(isCaptain
-    ? '🛡️ 뿌리 거신이 [거대 이끼 나무 골렘]을 소환합니다! 황금 장판 타이밍에 패링하면 차단!'
-    : '🛡️ 뿌리 거신이 2페이즈 나무 골렘 소환 & 수피 갑옷을 준비합니다! 황금 장판 타이밍에 패링하면 차단!');
+  combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xfbbf24, maxRadius: 5.0, duration: 0.48 });
+  spawnFloatingText('🛡️ 세계수의 수호막 & 치유! (패링 차단!)', b.x, b.z, '#fde047');
+  showToast(isFinal
+    ? '🛡️ 고대 뿌리 거신이 강력한 [세계수의 수호막 & 생명 치유]를 시전합니다! 황금 장판 패링으로 차단하세요!'
+    : '🛡️ 고대 뿌리 거신이 [세계수의 수호막 & 생명 치유]를 준비합니다! 황금 장판 타이밍에 패링하면 차단!');
 
   if (isOnlineHost(save)) {
     broadcastOnlineTelegraph({
       type: 'circle', x: b.x, z: b.z, radius: roarR,
-      duration: castDur, color: 0xfbbf24, dmgMult: 0.45
+      duration: castDur, color: 0xfbbf24, dmgMult: 0.42
     });
   }
 
@@ -7928,89 +8013,53 @@ function triggerFloor6SummonRoar(isCaptain = false) {
       const cb = state.boss;
       cb.castingSpecial = false;
       if (cb.staggeredTimer > 0 || (cb.parryStunTimer || 0) > 0) {
-        cb.barkArmorTimer = 0;
-        spawnFloatingText('⚡ 소환 차단!', cb.x, cb.z, '#fde047');
-        showToast('⚡ 경직으로 뿌리 거신의 숲의 수호 소환을 저지했습니다!');
+        spawnFloatingText('⚡ 치유 수호막 차단!', cb.x, cb.z, '#fde047');
+        showToast('⚡ 경직으로 고대 뿌리 거신의 수호막과 치유를 저지했습니다!');
         return;
       }
 
       if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(2);
-      state.shakeTimer = 0.28;
-      combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x4ade80, maxRadius: 8.0, duration: 0.44 });
+      state.shakeTimer = 0.26;
+      combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x4ade80, maxRadius: 8.2, duration: 0.44 });
 
-      let parriedSummon = false;
+      let parriedBless = false;
       if (!state.player.downed && Math.hypot(state.player.x - cb.x, state.player.z - cb.z) <= roarR) {
-        const res = damagePlayer(Math.max(12, Math.round(cb.data.atk * 0.45)), cb.element || 'none', cb, {
+        const res = damagePlayer(Math.max(12, Math.round(cb.data.atk * 0.42)), cb.element || 'none', cb, {
           unblockable: false,
-          onParry: () => { parriedSummon = true; }
+          onParry: () => { parriedBless = true; }
         });
-        if (res === 'parry') parriedSummon = true;
+        if (res === 'parry') parriedBless = true;
       }
 
-      if (parriedSummon) {
-        cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.20);
-        cb.barkArmorTimer = 0;
-        cb.stagger = Math.min(99, (cb.stagger || 0) + 18);
-        combatVfx.spawnHitSparks({ x: cb.x, y: 2.0, z: cb.z, color: 0xfde047, count: 22 });
-        spawnFloatingText('⚡ 소환 패링 차단!', cb.x, cb.z, '#fde047');
-        showToast(isCaptain
-          ? '⚡ 퍼펙트 패링 성공! [거대 이끼 나무 골렘] 소환을 차단했습니다!'
-          : '⚡ 퍼펙트 패링 성공! 나무 골렘 소환과 수피 갑옷을 차단했습니다!');
+      if (parriedBless) {
+        cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.25);
+        cb.shield = 0;
+        cb.maxShield = 0;
+        cb.shieldTimer = 0;
+        cb.healTimer = 0;
+        removeBossShieldDome(cb);
+        cb.stagger = Math.min(99, (cb.stagger || 0) + 20);
+        combatVfx.spawnHitSparks({ x: cb.x, y: 2.1, z: cb.z, color: 0xfde047, count: 22 });
+        spawnFloatingText('⚡ 수호막 패링 차단!', cb.x, cb.z, '#fde047');
+        showToast('⚡ 퍼펙트 패링 성공! [세계수의 수호막 & 치유]를 완전히 차단했습니다!');
         return;
       }
 
-      if (!isCaptain) {
-        cb.barkArmorTimer = 6.0;
-        combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x22c55e, maxRadius: 5.5, duration: 0.52 });
-        spawnFloatingText('🌿 수피 갑옷 (6초 피해감소)', cb.x, cb.z, '#86efac');
-      }
-      spawnFloor6BossGolem(isCaptain);
+      // Grant destructible World Tree Shield (12% / 15% Max HP) + 10s Healing Aura (stops immediately when shield breaks!)
+      const shieldPct = isFinal ? 0.15 : 0.12;
+      const shAmt = Math.max(800, Math.round(cb.maxHp * shieldPct));
+      cb.shield = shAmt;
+      cb.maxShield = shAmt;
+      cb.shieldTimer = 10.0;
+      cb.healTimer = 10.0;
+      cb.healTickAccum = 0;
+      attachBossShieldDome(cb, 2.75);
+      combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x22c55e, maxRadius: 6.0, duration: 0.52 });
+      spawnFloatingText(`🛡️ 세계수 수호막 +${shAmt.toLocaleString()}`, cb.x, cb.z, '#4ade80');
+      showToast(`🛡️ 고대 뿌리 거신이 수호막(${shAmt.toLocaleString()})을 펼치고 치유를 시작합니다! 보호막을 파괴해 치유를 끊으세요!`);
+      if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
     }
   });
-}
-
-function spawnFloor6BossGolem(isCaptain = false) {
-  if (!state.boss || state.combatType !== 'boss') return;
-  const dg6 = DUNGEONS['6-1'] || { mobHp: 2200, mobAtk: 175, midBossHp: 6200, midBossAtk: 265 };
-  const b = state.boss;
-  const count = isCaptain ? 1 : 2;
-  for (let i = 0; i < count; i++) {
-    const offAng = isCaptain ? 0.65 : (i === 0 ? -1.05 : 1.05);
-    const spawnAng = Math.atan2(state.player.x - b.x, state.player.z - b.z) + offAng;
-    const pt = {
-      x: b.x + Math.sin(spawnAng) * (isCaptain ? 4.2 : 4.6),
-      z: b.z + Math.cos(spawnAng) * (isCaptain ? 4.2 : 4.6)
-    };
-    clampArenaPos(pt);
-    const gMesh = buildMobMesh(6, isCaptain, 'tree_golem');
-    gMesh.position.set(pt.x, 0, pt.z);
-    scene.add(gMesh);
-    const gHp = isCaptain ? dg6.midBossHp : dg6.mobHp;
-    const gAtk = isCaptain ? dg6.midBossAtk : dg6.mobAtk;
-    state.mobs.push({
-      id: `f6_boss_golem_${isCaptain ? 'cap' : i}_${Date.now()}`,
-      name: isCaptain ? '거대 이끼 나무 골렘' : '고대 나무 골렘',
-      isMidBoss: isCaptain,
-      isBossSummon: true,
-      mobKind: 'tree_golem',
-      element: getSafeDungeonMobElement(6, isCaptain),
-      x: pt.x, z: pt.z, rotY: 0,
-      hp: gHp, maxHp: gHp,
-      atk: gAtk,
-      speed: isCaptain ? 3.25 : 3.45,
-      range: isCaptain ? 3.15 : 2.60,
-      atkTimer: 1.05 + i * 0.35,
-      stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
-      mesh: gMesh
-    });
-    combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: isCaptain ? 0xfacc15 : 0x4ade80, maxRadius: isCaptain ? 3.6 : 2.8, duration: 0.44 });
-    combatVfx.spawnHitSparks({ x: pt.x, y: 1.4, z: pt.z, color: 0x86efac, count: 16 });
-  }
-  state.shakeTimer = Math.max(state.shakeTimer || 0, 0.24);
-  showToast(isCaptain
-    ? '🌳 보스 HP 3줄 감소! [거대 이끼 나무 골렘] 소환!'
-    : '🌿 보스 2페이즈 각성! 수피 갑옷 & [고대 나무 골렘 2마리] 소환!');
-  if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
 }
 
 function triggerFloor5SummonRoar(isCaptain = false) {
@@ -8206,15 +8255,39 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     }
   }
 
-  const finalBossDmg = (state.boss.barkArmorTimer || 0) > 0 ? Math.max(1, Math.round(dmg * 0.65)) : dmg;
-  state.boss.hp = Math.max(0, state.boss.hp - finalBossDmg);
+  let hpDmgToApply = dmg;
+  if ((state.boss.shield || 0) > 0) {
+    const shAbsorbed = Math.min(state.boss.shield, hpDmgToApply);
+    state.boss.shield = Math.max(0, state.boss.shield - shAbsorbed);
+    hpDmgToApply -= shAbsorbed;
+    if (!fromRemote) {
+      combatVfx.spawnHitSparks({ x: state.boss.x, y: 1.85, z: state.boss.z, color: 0x4ade80, count: 7 });
+      spawnFloatingText(`🛡️ 보호막 -${shAbsorbed}`, state.boss.x + (Math.random() - 0.5) * 0.8, state.boss.z, '#4ade80');
+    }
+    if (state.boss.shield <= 0) {
+      state.boss.shield = 0;
+      state.boss.maxShield = 0;
+      state.boss.shieldTimer = 0;
+      state.boss.healTimer = 0;
+      removeBossShieldDome(state.boss);
+      state.boss.staggeredTimer = Math.max(state.boss.staggeredTimer || 0, 2.0);
+      state.shakeTimer = Math.max(state.shakeTimer || 0, 0.28);
+      combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0x86efac, maxRadius: 5.2, duration: 0.44 });
+      combatVfx.spawnHitSparks({ x: state.boss.x, y: 2.0, z: state.boss.z, color: 0xfde047, count: 20 });
+      spawnFloatingText('💥 수호막 파괴! (치유 중단)', state.boss.x, state.boss.z, '#fde047');
+      showToast('💥 세계수의 수호막을 파괴했습니다! 치유가 중단되고 보스가 2초간 경직됩니다!');
+    }
+  }
+  if (hpDmgToApply > 0) {
+    state.boss.hp = Math.max(0, state.boss.hp - hpDmgToApply);
+  }
   if (state.boss.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerHit();
   if (state.boss.staggeredTimer <= 0 && staggerGain > 0) {
     const extraPeers = Object.values(state.remotePeers).filter((p) => p && !p.downed && p.mode === 'combat').length;
     const bossMaxStagger = 280 + extraPeers * 70; // v21.18: 2.8x stagger resistance (+party scaling)
     state.boss.stagger = Math.min(100, state.boss.stagger + (staggerGain / bossMaxStagger) * 100);
     if (state.boss.stagger >= 100) {
-      state.boss.stagger = 0; state.boss.staggeredTimer = 4.0; state.boss.castingSpecial = false; state.boss.regenTimer = 0; state.boss.barkArmorTimer = 0;
+      state.boss.stagger = 0; state.boss.staggeredTimer = 4.0; state.boss.castingSpecial = false; state.boss.regenTimer = 0; state.boss.shield = 0; state.boss.maxShield = 0; state.boss.shieldTimer = 0; state.boss.healTimer = 0; removeBossShieldDome(state.boss);
       setMechanicBanner('⚡ 무력화(BREAK) 성공! 4초간 피해량 145%!');
       showToast('💥 보스 무력화(STAGGER BREAK)!');
     }
@@ -8267,9 +8340,10 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     } else if (state.boss.data.floor === 6) {
       state.boss.phase2 = true;
       state.shakeTimer = 0.38;
-      if (!state.boss.summonedTreeGolems) {
-        state.boss.summonedTreeGolems = true;
-        triggerFloor6SummonRoar(false);
+      if (!state.boss.f6Bless50Done) {
+        state.boss.f6Bless50Done = true;
+        state.boss.f6BlessCooldown = 18.0;
+        triggerFloor6SanctuaryBlessing(false);
       }
     }
   }
@@ -8277,11 +8351,13 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     state.boss.summonedGhoulCaptain = true;
     triggerFloor5SummonRoar(true);
   }
-  if (state.boss.data.floor === 6 && state.boss.hp > 0 && !state.boss.summonedGolemCaptain && state.boss.hp <= state.boss.maxHp * 0.25) {
-    state.boss.summonedGolemCaptain = true;
-    triggerFloor6SummonRoar(true);
+  if (state.boss.data.floor === 6 && state.boss.hp > 0 && !state.boss.f6Bless25Done && state.boss.hp <= state.boss.maxHp * 0.25) {
+    state.boss.f6Bless25Done = true;
+    state.boss.f6BlessCooldown = 18.0;
+    triggerFloor6SanctuaryBlessing(true);
   }
   if (state.boss.hp <= 0 && !state.victoryPending) {
+    removeBossShieldDome(state.boss);
     removeBossWorldHud(state.boss);
     clearAllTelegraphs();
     state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
@@ -8848,6 +8924,9 @@ function updateMobs(dt) {
           combatVfx.spawnSkillWave({ x: m.x, z: m.z, color: 0x4ade80, maxRadius: hitR, duration: 0.34 });
           combatVfx.spawnHitSparks({ x: m.x, y: 0.7, z: m.z, color: 0x86efac, count: 10 });
           state.shakeTimer = Math.max(state.shakeTimer || 0, 0.12);
+          if (m.isMidBoss && !state.player.downed && Math.hypot(state.player.x - m.x, state.player.z - m.z) <= hitR) {
+            applyPlayerRootSnare(1.2, '🌿 이끼 뿌리 속박!');
+          }
         }
         if (!state.player.downed && Math.hypot(state.player.x - m.x, state.player.z - m.z) <= hitR) {
           damagePlayer(strikeAtk, m.element || 'none', m);
@@ -9188,11 +9267,38 @@ function updateBoss(dt) {
   const isFloor5Troll = b.data.floor === 5;
   const isFloor6Colossus = b.data.floor === 6;
 
-  if (isFloor6Colossus && (b.barkArmorTimer || 0) > 0) {
-    b.barkArmorTimer = Math.max(0, b.barkArmorTimer - dt);
+  // v21.66 Floor 6 World Tree Shield Dome + Healing Aura Tick (stops immediately when shield breaks or expires!)
+  if (isFloor6Colossus && b.hp > 0) {
+    if ((b.f6BlessCooldown || 0) > 0) b.f6BlessCooldown = Math.max(0, b.f6BlessCooldown - dt);
+    if ((b.shieldTimer || 0) > 0 && (b.shield || 0) > 0) {
+      b.shieldTimer = Math.max(0, b.shieldTimer - dt);
+      if (b.shieldMesh) {
+        b.shieldMesh.position.set(b.x, 0, b.z);
+        b.shieldMesh.rotation.y += dt * 0.9;
+      }
+      if ((b.healTimer || 0) > 0 && b.staggeredTimer <= 0) {
+        b.healTimer = Math.max(0, b.healTimer - dt);
+        b.healTickAccum = (b.healTickAccum || 0) + dt;
+        if (b.healTickAccum >= 1.0) {
+          b.healTickAccum -= 1.0;
+          const healAmt = Math.max(25, Math.round(b.maxHp * 0.015));
+          b.hp = Math.min(b.maxHp, b.hp + healAmt);
+          combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0x34d399, maxRadius: 3.3, duration: 0.36 });
+          spawnFloatingText(`💚 세계수 치유 +${healAmt}`, b.x, b.z, '#4ade80');
+        }
+      }
+      if (b.shieldTimer <= 0) {
+        b.shield = 0;
+        b.maxShield = 0;
+        b.healTimer = 0;
+        removeBossShieldDome(b);
+      }
+    } else if (b.shieldMesh) {
+      removeBossShieldDome(b);
+    }
   }
 
-  // === v21.65 FLOOR 6 BOSS: ANCIENT ROOT COLOSSUS (Root Eruption, Thorn Seed Volley, World Tree Root Lance, Guardable Timber Sweep) ===
+  // === v21.66 FLOOR 6 BOSS: ANCIENT ROOT COLOSSUS (AoE Root Snare, World Tree Root Lance+Snare, Thorn Seed Volley, Shield+Heal, Guardable Sweep) ===
   const triggerRootColossusMove = (moveKind) => {
     const tdx = target.ref.x - b.x;
     const tdz = target.ref.z - b.z;
@@ -9203,15 +9309,15 @@ function updateBoss(dt) {
     b.lockedAimAng = aimAng;
 
     if (moveKind === 'skill_root_eruption') {
-      // Skill 1: 대지 뿌리 분출 (4 staggered root eruption circles in P1, 6 in P2 — UNBLOCKABLE!)
+      // Skill 1: 대지 뿌리 속박 (4 thorny green root-snare circles in P1, 6 in P2 — UNBLOCKABLE + 2.2s ROOT SNARE!)
       const castBase = Number((1.05 * spdMult).toFixed(2));
-      const rootR = b.phase2 ? 2.85 : 3.05;
+      const rootR = b.phase2 ? 2.95 : 3.15;
       b.swingTimer = castBase + 0.85;
       if (bCtrl) bCtrl.triggerWindup(castBase);
       const baseA = Math.random() * Math.PI * 2;
       const specs = b.phase2
         ? [
-            { r: 0.4, ang: 0, delay: 0.0 },
+            { r: 0.35, ang: 0, delay: 0.0 },
             { r: 4.5, ang: baseA, delay: 0.14 },
             { r: 4.5, ang: baseA + 2.09, delay: 0.14 },
             { r: 4.5, ang: baseA + 4.18, delay: 0.14 },
@@ -9219,7 +9325,7 @@ function updateBoss(dt) {
             { r: 7.8, ang: baseA + 4.19, delay: 0.30 }
           ]
         : [
-            { r: 0.5, ang: 0, delay: 0.0 },
+            { r: 0.4, ang: 0, delay: 0.0 },
             { r: 4.4, ang: baseA, delay: 0.16 },
             { r: 4.4, ang: baseA + 2.09, delay: 0.16 },
             { r: 4.4, ang: baseA + 4.18, delay: 0.16 }
@@ -9234,12 +9340,12 @@ function updateBoss(dt) {
         if (isOnlineHost(save)) {
           broadcastOnlineTelegraph({
             type: 'circle', x: pt.x, z: pt.z, radius: rootR,
-            duration: dur, color: 0xef4444, dmgMult: 1.28, unblockable: true
+            duration: dur, color: 0x22c55e, dmgMult: 1.24, unblockable: true
           });
         }
         createTelegraph({
           type: 'circle', x: pt.x, z: pt.z, radius: rootR,
-          duration: dur, color: 0xef4444,
+          duration: dur, color: 0x22c55e,
           onResolve: () => {
             if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
             const cb = state.boss;
@@ -9247,10 +9353,11 @@ function updateBoss(dt) {
               if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(1);
               state.shakeTimer = 0.30;
             }
-            combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0x22c55e, maxRadius: rootR, duration: 0.40 });
-            combatVfx.spawnHitSparks({ x: pt.x, y: 1.1, z: pt.z, color: 0x86efac, count: 14 });
+            combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0x22c55e, maxRadius: rootR, duration: 0.42 });
+            combatVfx.spawnHitSparks({ x: pt.x, y: 1.1, z: pt.z, color: 0x86efac, count: 16 });
             if (!state.player.downed && Math.hypot(state.player.x - pt.x, state.player.z - pt.z) <= rootR) {
-              damagePlayer(Math.round(cb.data.atk * 1.28), cb.element || 'none', cb, { unblockable: true });
+              damagePlayer(Math.round(cb.data.atk * 1.24), cb.element || 'none', cb, { unblockable: true });
+              applyPlayerRootSnare(2.2, '🌿 대지 뿌리 속박!');
             }
             state.allies.forEach((a) => {
               if (!a.downed && Math.hypot(a.x - pt.x, a.z - pt.z) <= rootR) {
@@ -9345,6 +9452,7 @@ function updateBoss(dt) {
             };
             if (!state.player.downed && hitOnLine(state.player.x, state.player.z)) {
               damagePlayer(Math.round(cb.data.atk * 1.36), cb.element || 'none', cb, { unblockable: true });
+              applyPlayerRootSnare(1.5, '🌿 뿌리 창 속박!');
             }
             state.allies.forEach((a) => {
               if (!a.downed && hitOnLine(a.x, a.z)) {
@@ -10329,9 +10437,13 @@ function updateBoss(dt) {
               : (b.phase2 ? 2.65 : 3.4);
 
     if (isFloor6Colossus) {
-      // === FLOOR 6 BOSS: ANCIENT ROOT COLOSSUS ===
+      // === FLOOR 6 BOSS: ANCIENT ROOT COLOSSUS (No Summons — Root Snare + Shield/Heal!) ===
+      if (b.phase2 && (b.shield || 0) <= 0 && (b.f6BlessCooldown || 0) <= 0 && b.hp < b.maxHp * 0.72 && Math.random() < 0.32) {
+        b.f6BlessCooldown = 20.0;
+        triggerFloor6SanctuaryBlessing(b.hp <= b.maxHp * 0.30);
+      } else {
       b.colossusSkillCd = Math.max(0, (b.colossusSkillCd || 0) - 1);
-      if (b.colossusSkillCd <= 0 && Math.random() < 0.62) {
+      if (b.colossusSkillCd <= 0 && Math.random() < 0.65) {
         let nextSkill;
         if (dist > 6.4 || (b.lastColossusSkill === 'skill_root_eruption' && Math.random() < 0.60)) {
           nextSkill = Math.random() < 0.55 ? 'skill_thorn_volley' : 'skill_root_lance';
@@ -10346,6 +10458,7 @@ function updateBoss(dt) {
         triggerRootColossusMove(nextSkill);
       } else {
         triggerRootColossusMove('basic_swipe');
+      }
       }
     } else if (isFloor5Troll) {
       // === FLOOR 5 BOSS: ASHEN TROLL ===
@@ -11113,6 +11226,11 @@ function triggerDodge() {
   state.player.dashDirX = dirX;
   state.player.dashDirZ = dirZ;
   state.player.dashSparkDone = false;
+  if ((state.player.rootTimer || 0) > 0) {
+    clearPlayerRootSnare();
+    combatVfx.spawnHitSparks({ x: state.player.x, y: 0.7, z: state.player.z, color: 0x86efac, count: 12 });
+    spawnFloatingText('💨 속박 탈출!', state.player.x, state.player.z, '#86efac');
+  }
   state.player.faceLockTimer = 0;
   cancelPlayerGuard(0.6);
   state.player.swingTimer = 0;
@@ -11585,14 +11703,19 @@ function updateHud() {
     if (bossUnderEl) {
       bossUnderEl.style.width = '0%';
     }
+    const bossHasShield = (state.boss.shield || 0) > 0;
     if (bossFillEl) {
-      bossFillEl.style.background = bPct <= 25
-        ? 'linear-gradient(90deg, #991b1b, #e11d48 52%, #fb7185)'
-        : 'linear-gradient(90deg, #9d174d, #db2777 48%, #f43f5e 85%, #fb7185)';
+      bossFillEl.style.background = bossHasShield
+        ? 'linear-gradient(90deg, #059669, #22c55e 55%, #86efac)'
+        : (bPct <= 25
+          ? 'linear-gradient(90deg, #991b1b, #e11d48 52%, #fb7185)'
+          : 'linear-gradient(90deg, #9d174d, #db2777 48%, #f43f5e 85%, #fb7185)');
       bossFillEl.style.width = `${bPct}%`;
     }
     document.getElementById('boss-hud-floor').textContent = `${state.boss.data.floor}F BOSS`;
-    document.getElementById('boss-hud-name').textContent = state.boss.data.name;
+    document.getElementById('boss-hud-name').textContent = bossHasShield
+      ? `${state.boss.data.name} 🛡️${state.boss.shield.toLocaleString()}`
+      : state.boss.data.name;
     if (bossBarsBadge) {
       bossBarsBadge.classList.add('hidden');
     }
@@ -12039,8 +12162,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_66Note = {
+    version: 'v2.1.66 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[6층 보스 소환 제거 → 세계수의 수호막 & 치유 기믹 개편] 고대 뿌리 거신의 잡몹 소환을 삭제하고, HP 50%/25% 및 2페이즈 주기마다 [세계수의 수호막(최대 HP 12~15% 에메랄드 3D 보호막) + 매초 1.5% 생명 치유]를 시전하도록 변경 (황금 장판 퍼펙트 패링으로 발동 차단 가능, 발동 후에는 보호막 파괴 시 치유 즉시 중단 + 보스 2초 경직)',
+      '[6층 전용 신규 상태이상: 나무뿌리 범위 속박(Root Snare)] 고대 뿌리 거신의 [대지 뿌리 속박](초록 원형 4~6곳 · 2.2초 속박), [세계수의 뿌리 창](직선/3갈래 · 1.5초 속박), 6-1 중간보스 [거대 이끼 나무 골렘] 내려찍기(1.2초 속박) 피격 시 발밑 3D 덩굴 우리와 함께 이동이 속박됨 (제자리 가드·패링·공격 가능 & 회피 버튼으로 즉시 속박 탈출 가능)'
+    ]
+  };
   const v2_1_65Note = {
-    version: 'v2.1.65 (현재 버전)',
+    version: 'v2.1.65',
     date: '2026-12-07',
     items: [
       '[6층 전격 개방 — 고대 세계수의 숲 & 나무 골렘 군단] 아인크라드 6층(Lv.19~25, 2티어 흑요석 장비 드랍 개시)을 개방하고, 6-1 던전 [고대 나무 골렘 / 거대 이끼 나무 골렘](tree_golem.glb)과 6층 보스 [고대 뿌리 거신](boss_tree_golem.glb) 3D 모델·전용 3D 초상화·전투 모션 전면 탑재',
@@ -13068,7 +13199,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -14038,6 +14169,13 @@ function animate(now) {
       // Hold-to-Guard active: character stays firmly planted even if movement input is pressed!
       cvx = 0;
       cvz = 0;
+    } else if ((state.player.rootTimer || 0) > 0 && !state.player.downed) {
+      // v21.66 Root Snare active: movement locked in place, can still rotate / guard / parry / attack or Dodge out!
+      cvx = 0;
+      cvz = 0;
+      if (len > 0.08) {
+        state.player.rotY = Math.atan2(mx / Math.max(1, len), mz / Math.max(1, len));
+      }
     } else if (len > 0.05 && !state.player.downed) {
       engageCombatOnPlayerAction();
       mx /= Math.max(1, len); mz /= Math.max(1, len);
@@ -14052,7 +14190,18 @@ function animate(now) {
       state.enemyWakeTimer = Math.max(0, state.enemyWakeTimer - dt);
     }
 
-    const isSwingingNow = state.player.swingTimer > 0 || (state.player.guardTimer || 0) > 0;
+    if ((state.player.rootTimer || 0) > 0) {
+      state.player.rootTimer = Math.max(0, state.player.rootTimer - dt);
+      const rv = ensurePlayerRootVfxMesh();
+      rv.visible = state.player.rootTimer > 0 && !state.player.downed;
+      rv.position.set(state.player.x, 0, state.player.z);
+      rv.rotation.y += dt * 2.2;
+      const pulse = 0.94 + Math.sin(now * 0.012) * 0.08;
+      rv.scale.set(pulse, 1.0, pulse);
+    } else if (playerRootVfxMesh && playerRootVfxMesh.visible) {
+      playerRootVfxMesh.visible = false;
+    }
+    const isSwingingNow = state.player.swingTimer > 0 || (state.player.guardTimer || 0) > 0 || (state.player.rootTimer || 0) > 0;
     if (state.player.mesh) {
       const pCtrl = state.player.mesh.userData?.animCtrl;
       state.player.mesh.position.set(state.player.x, 0, state.player.z);

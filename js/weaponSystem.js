@@ -860,7 +860,7 @@ export function installWeaponSystem() {
         rewardCol: Math.round((f5.rewardCol || 4200) * 1.35),
         rewardStone: Math.round((f5.rewardStone || 18) * 1.30),
         dropSets: ['f6_worldtree'],
-        gimmick: '대지 뿌리 분출·세계수의 뿌리 창(가드 불가) & 가시 씨앗 난사! HP 50%/25% 숲의 수호 소환은 황금 장판 패링으로 차단 가능!',
+        gimmick: '대지 뿌리 속박·세계수의 뿌리 창(범위 속박·가드 불가) & 가시 씨앗 난사! HP 50%/25% [세계수의 수호막 & 치유]는 황금 장판 패링 차단 또는 수호막 파괴로 저지!',
         _bal213: true
       };
       const lockedIdx = FLOORS.findIndex((f) => f && f.lockedFuture);
