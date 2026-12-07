@@ -3049,7 +3049,7 @@ initPartyBoardUI({
     const label = room.contentType === 'boss'
       ? `${room.floor || 1}층 보스`
       : `${room.dungeonId || `${room.floor || 1}-1`} 던전`;
-    showToast(`⚔️ [${room.title}] ${label} 파티 동시 출격!`);
+    showToast(`⚔️ [${room.title}] ${label} 파티 던전 입장!`);
     if (room.contentType === 'boss') {
       startFloorCombat(Number(room.floor) || 1, { fromPartyLaunch: true });
     } else {
@@ -15765,7 +15765,7 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
     const target = btn.dataset.modal;
     if (target === 'modal-inventory') { openInventoryModal('bag'); requestAnimationFrame(refreshWeaponIcons); return; }
     if (target === 'modal-skills') { openSkillsModal(); return; }
-    if (target === 'modal-forge') { openForgeModal(null); requestAnimationFrame(refreshWeaponIcons); return; }
+    if (target === 'modal-forge') { try { document.getElementById('modal-forge')?.querySelector('#sao-forge-dismantle-pane')?.remove(); } catch {} openForgeModal(null); requestAnimationFrame(refreshWeaponIcons); return; }
     if (target === 'modal-quest') { openQuestModal(); return; }
     if (target === 'modal-tower') renderTowerModal();
     if (target === 'modal-patch') renderPatchModal();
@@ -16094,7 +16094,7 @@ function openTownMenuAction(actionId) {
   } else if (actionId === 'skills') {
     openSkillsModal();
   } else if (actionId === 'forge') {
-    openForgeModal(null); requestAnimationFrame(refreshWeaponIcons);
+    try { document.getElementById('modal-forge')?.querySelector('#sao-forge-dismantle-pane')?.remove(); } catch {} openForgeModal(null); requestAnimationFrame(refreshWeaponIcons);
   } else if (actionId === 'shop') {
     safeOpenShopModal();
   } else if (actionId === 'guild') {
@@ -16146,8 +16146,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_75Note = {
+    version: 'v2.1.75 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[파티 모집 생성·대기실 대대적 개선] ① 공략 층 선택을 현재 개방된 1~10층 전체로 확장하고 괄호 속 보스/몬스터 이름 표기 제거 ② 최소 전투력 선택지를 최대 150,000+까지 대폭 확장 ③ 모바일 파티 대기실의 [파티 가입 방식] 세로 쪼개짐·헤더 잘림·화면 크기 넘침 UI 버그 완전 수정 ④ 하단 시작 버튼을 [파티 출격!] → [던전 입장]으로 통일',
+      '[장비 분해 기능 대장간 이전 & 창고 통합 분해] 인벤토리의 [분해] 탭을 제거하고 리즈벳의 대장간에 [🔥 장비 분해] 탭을 신설 — 가방뿐 아니라 창고 장비까지 [전체 / 가방 / 창고] 탭으로 한눈에 조회·등급별 빠른 선택·잠금 보호·안전 확인 팝업과 함께 분해 가능'
+    ]
+  };
   const v2_1_74_1Note = {
-    version: 'v2.1.74.1 (현재 버전)',
+    version: 'v2.1.74.1',
     date: '2026-12-07',
     items: [
       '[시작의 마을 배경 원복 & 분수대 깜빡임 수정 유지] 이전 패치에서 추가된 마을 장식(townDecor)을 모두 제거해 깔끔한 원래 시작의 마을 모습으로 완전히 복구하면서, 메뉴 오픈 시 중앙 분수대 원 깜빡임 방지(Z-fighting 보정)만 유지',
@@ -17306,7 +17314,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -19453,6 +19461,21 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         dNode.nodeValue = dv.replace(/무기(\s*·\s*전투력)/g, `${mappedWepName}$1`);
       }
     }
+    // v21.75: Move Dismantle out of Inventory -> hide Inventory '분해' tab (now lives in Forge with Bag + Storage support!)
+    if (modalId === 'modal-inventory') {
+      root.querySelectorAll('button').forEach((b) => {
+        const bt = (b.textContent || '').replace(/\s+/g, '').trim();
+        const tabKey = String(b.dataset?.tab || b.dataset?.invTab || '').toLowerCase();
+        if (tabKey === 'dismantle' || /^(?:🔥|🔨)?분해$/.test(bt)) {
+          b.style.display = 'none';
+        }
+      });
+      const invHdrChk = root.querySelector('.inv-right-header');
+      if (invHdrChk && /^\s*(?:🔥|🔨)?\s*분해\b/.test((invHdrChk.textContent || '').trim())) {
+        requestAnimationFrame(() => openInventoryModal('bag'));
+      }
+    }
+
     // v21.50: Inventory UX polish — Rename "던전 장비" -> "장비" & inject compact "등급정리" / "창고정리" button!
     if (modalId === 'modal-inventory') {
       const invHdr = root.querySelector('.inv-right-header');
@@ -19761,7 +19784,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       const btn = target.closest('button');
       const bTxt = (btn?.textContent || '').trim();
       const isModalClose = Boolean(btn && (btn.classList.contains('modal-close') || btn.id?.includes('close') || (/^[×✕X]$/.test(bTxt) && !btn.closest('.inv-detail-card'))));
-      const isTopTab = Boolean(btn && /^(장비\s*강화|장비\s*제작)$/.test(bTxt));
+      const isTopTab = Boolean(btn && /^(장비\s*강화|장비\s*제작|🔥?\s*장비\s*분해)$/.test(bTxt));
       if (isModalClose || isTopTab) {
         _modalScrollSnap['modal-forge'].entries = [];
         _modalScrollSnap['modal-forge'].winY = 0;
@@ -19913,28 +19936,63 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         -webkit-overflow-scrolling: touch !important;
       }
 
-      /* v21.74: Fix Party Board Creation Form horizontal overflow & header title clipping on mobile */
+      /* v21.75: Clean Party Board & Waiting Room Layout (fixes header clipping, vertical join label, viewport sizing & picker scroll) */
       .sao-ptb-modal {
         align-items: center !important;
         justify-content: center !important;
+        padding: 12px 8px !important;
+        box-sizing: border-box !important;
       }
       .sao-ptb-card {
         width: min(94vw, 460px) !important;
         max-width: min(94vw, 460px) !important;
+        max-height: min(84vh, 680px) !important;
+        max-height: min(84dvh, 680px) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
         box-sizing: border-box !important;
-        overflow-x: hidden !important;
       }
       .sao-ptb-card *,
       .sao-ptb-card *::before,
       .sao-ptb-card *::after {
         box-sizing: border-box !important;
       }
-      .sao-ptb-card > *,
-      .sao-ptb-card form,
-      .sao-ptb-card section,
-      .sao-ptb-card div {
-        max-width: 100% !important;
+      .sao-ptb-hdr {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 6px !important;
+        flex-wrap: nowrap !important;
+        flex: 0 0 auto !important;
+        width: 100% !important;
+      }
+      .sao-ptb-hdr-title {
+        flex: 1 1 auto !important;
         min-width: 0 !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+        font-size: clamp(14px, 3.8vw, 16.5px) !important;
+      }
+      .sao-ptb-hdr-right {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        flex-shrink: 0 !important;
+      }
+      .sao-ptb-cp-pill {
+        flex-shrink: 0 !important;
+        white-space: nowrap !important;
+        font-size: 11.5px !important;
+        padding: 3px 8px !important;
+      }
+      .sao-ptb-scroll-body {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
       }
       .sao-ptb-card select,
       .sao-ptb-card input,
@@ -19946,25 +20004,17 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         text-overflow: ellipsis !important;
         white-space: nowrap !important;
       }
-      .sao-ptb-hdr-title {
-        flex: 1 1 auto !important;
-        min-width: 0 !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        white-space: nowrap !important;
-        font-size: clamp(13.5px, 3.8vw, 16.5px) !important;
-      }
-      .sao-ptb-grid2 {
+      .sao-ptb-form-row2 {
         display: grid !important;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
         gap: 8px !important;
         width: 100% !important;
         max-width: 100% !important;
       }
-      .sao-ptb-grid2.sao-ptb-floor-row {
-        grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.85fr) !important;
+      .sao-ptb-form-row2.sao-ptb-floor-row {
+        grid-template-columns: minmax(0, 1.28fr) minmax(0, 0.88fr) !important;
       }
-      .sao-ptb-grid2 > * {
+      .sao-ptb-form-row2 > * {
         min-width: 0 !important;
         max-width: 100% !important;
       }
@@ -19975,10 +20025,228 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         margin-right: 0 !important;
         overflow-x: hidden !important;
       }
-      @media (max-width: 350px) {
-        .sao-ptb-grid2.sao-ptb-floor-row {
-          grid-template-columns: minmax(0, 1fr) !important;
-        }
+      .sao-ptb-joinbar {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+        width: 100% !important;
+      }
+      .sao-ptb-joinbar-lbl {
+        display: block !important;
+        width: 100% !important;
+        white-space: nowrap !important;
+        writing-mode: horizontal-tb !important;
+        font-size: 12.5px !important;
+        font-weight: 800 !important;
+        color: #cbd5e1 !important;
+      }
+      .sao-ptb-joinbar-btns {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8px !important;
+        width: 100% !important;
+      }
+      .sao-ptb-joinbar-btns > button {
+        width: 100% !important;
+        min-width: 0 !important;
+        white-space: nowrap !important;
+      }
+      /* Ensure custom dark-purple SAO select popup scrolls smoothly with 10+ floor / CP options */
+      .sao-select-list, .custom-select-list, .sao-picker-list, [class*="select-options"], [class*="picker-options"] {
+        max-height: 54dvh !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+      }
+
+      /* v21.75: Forge Dismantle Tab (Bag + Storage full support) */
+      #sao-forge-dismantle-pane {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: 100%;
+        padding: 4px 2px 8px;
+        box-sizing: border-box;
+      }
+      .sao-fd-subtabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .sao-fd-subtab {
+        padding: 8px 6px;
+        border-radius: 10px;
+        border: 1px solid rgba(148, 163, 184, 0.30);
+        background: rgba(15, 23, 42, 0.72);
+        color: #cbd5e1;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+        text-align: center;
+      }
+      .sao-fd-subtab.active {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.32), rgba(79, 70, 229, 0.36));
+        border-color: rgba(56, 189, 248, 0.80);
+        color: #f8fafc;
+      }
+      .sao-fd-quickrow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        align-items: center;
+      }
+      .sao-fd-qbtn {
+        padding: 5px 8px;
+        border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.32);
+        background: rgba(30, 41, 59, 0.78);
+        color: #e2e8f0;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .sao-fd-qbtn.clear {
+        border-color: rgba(244, 63, 94, 0.45);
+        color: #fda4af;
+      }
+      .sao-fd-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+        gap: 7px;
+        max-height: 41dvh;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding: 4px 2px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .sao-fd-tile {
+        position: relative;
+        height: 86px;
+        border-radius: 10px;
+        border: 1.5px solid rgba(100, 116, 139, 0.45);
+        background: linear-gradient(160deg, rgba(15, 23, 42, 0.90), rgba(30, 41, 59, 0.85));
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 4px;
+        cursor: pointer;
+        overflow: hidden;
+        user-select: none;
+      }
+      .sao-fd-tile.selected {
+        box-shadow: 0 0 0 2px #facc15, inset 0 0 14px rgba(250, 204, 21, 0.25);
+        background: linear-gradient(160deg, rgba(66, 48, 16, 0.72), rgba(20, 28, 48, 0.92));
+      }
+      .sao-fd-tile.locked {
+        opacity: 0.48;
+        cursor: not-allowed;
+      }
+      .sao-fd-tile img {
+        width: 40px;
+        height: 40px;
+        object-fit: contain;
+        pointer-events: none;
+      }
+      .sao-fd-tile-name {
+        width: 100%;
+        font-size: 9.5px;
+        font-weight: 800;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 3px;
+        color: #e2e8f0;
+      }
+      .sao-fd-loc {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        padding: 1px 4px;
+        border-radius: 4px;
+        font-size: 9px;
+        font-weight: 900;
+        line-height: 1.2;
+      }
+      .sao-fd-loc.bag {
+        background: rgba(14, 165, 233, 0.85);
+        color: #fff;
+      }
+      .sao-fd-loc.storage {
+        background: rgba(245, 158, 11, 0.88);
+        color: #1e1b4b;
+      }
+      .sao-fd-plus {
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        padding: 1px 4px;
+        border-radius: 4px;
+        font-size: 9px;
+        font-weight: 900;
+        background: rgba(15, 23, 42, 0.85);
+        color: #fde047;
+      }
+      .sao-fd-lv {
+        position: absolute;
+        bottom: 18px;
+        left: 3px;
+        font-size: 9px;
+        font-weight: 800;
+        color: #cbd5e1;
+        text-shadow: 0 1px 2px #000;
+      }
+      .sao-fd-chk {
+        position: absolute;
+        bottom: 18px;
+        right: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #facc15;
+        color: #1e1b4b;
+        font-size: 11px;
+        font-weight: 900;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .sao-fd-footer {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        background: rgba(15, 23, 42, 0.82);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        border-radius: 12px;
+        padding: 10px 12px;
+      }
+      .sao-fd-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        font-weight: 800;
+        color: #e2e8f0;
+      }
+      .sao-fd-exec {
+        width: 100%;
+        padding: 11px;
+        border: none;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #f97316, #dc2626);
+        color: #fff;
+        font-size: 13.5px;
+        font-weight: 900;
+        cursor: pointer;
+      }
+      .sao-fd-exec:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
@@ -20081,7 +20349,44 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     setTimeout(() => stabilizeGuildModalLayout(null), 80);
   });
 
-  // === v21.74 PARTY BOARD MODAL LAYOUT NORMALIZER (Fix form overflow + clipped header title) ===
+  // === v21.75 PARTY BOARD & WAITING ROOM OVERHAUL ===
+  // 1) Dynamic 1~10F floor options WITHOUT boss/mob parenthetical names
+  // 2) Expanded Min CP options (up to 150,000+)
+  // 3) Clean responsive sizing (header, waiting room join-mode bar, scroll body)
+  // 4) Bottom launch button text: "출격" -> "던전 입장"
+  const PARTY_MIN_CP_OPTIONS = [
+    { value: '0', label: '제한 없음' },
+    { value: '1000', label: '전투력 1,000+' },
+    { value: '3000', label: '전투력 3,000+' },
+    { value: '5000', label: '전투력 5,000+' },
+    { value: '10000', label: '전투력 10,000+' },
+    { value: '20000', label: '전투력 20,000+' },
+    { value: '35000', label: '전투력 35,000+' },
+    { value: '50000', label: '전투력 50,000+' },
+    { value: '75000', label: '전투력 75,000+' },
+    { value: '100000', label: '전투력 100,000+' },
+    { value: '150000', label: '전투력 150,000+' }
+  ];
+
+  function stripBossParenText(str) {
+    if (!str) return '';
+    // Keep member counts like (1/4), (2/4), (0명) intact while removing boss/monster names in parentheses
+    return String(str)
+      .replace(/\s*\((?!\d+\s*\/\s*\d+\)|\d+\s*명\)|추천\)|길드와\s*동일\))[^)]*\)/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  function getOpenPartyFloorList() {
+    return (Array.isArray(FLOORS) ? FLOORS : [])
+      .filter((f) => f && !f.lockedFuture && Number(f.floor) >= 1)
+      .sort((a, b) => Number(a.floor) - Number(b.floor))
+      .map((f) => ({
+        floor: Number(f.floor),
+        label: `${f.floor}층 · ${stripBossParenText(f.theme || `${f.floor}층`)}`
+      }));
+  }
+
   function isPartyBoardModalElement(el) {
     if (!el || el.nodeType !== 1) return false;
     const id = (el.id || '').toLowerCase();
@@ -20091,7 +20396,117 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     if (id.includes('partyboard') || id.includes('party-board') || id.includes('party_board')) return true;
     if (el.querySelector?.('[id*="partyboard"], [class*="pt-board"], [class*="pt-form"], [class*="pt-tab"], .pt-btn')) return true;
     const txt = (el.textContent || '');
-    return txt.includes('파티 모집 목록') && (txt.includes('파티 모집 올리기') || txt.includes('아인크라드 파티 모집'));
+    return (txt.includes('파티 모집 목록') && (txt.includes('파티 모집 올리기') || txt.includes('아인크라드 파티 모집')))
+      || (txt.includes('파티 대기실') && (txt.includes('파티 채팅') || txt.includes('파티원 모집 대기중')));
+  }
+
+  function syncPartyFormTitleNoBoss(card, floorSelect, contentSelect) {
+    if (!card) return;
+    const fl = Number(floorSelect?.value || 1) || 1;
+    const cVal = String(contentSelect?.value || '').toLowerCase();
+    const isBoss = cVal.includes('boss') || (contentSelect?.selectedOptions?.[0]?.textContent || '').includes('보스');
+    const cleanTitle = isBoss
+      ? `${fl}층 보스 같이 잡으실 분!`
+      : `${fl}-1 던전 같이 가실 분!`;
+
+    const titleInput = Array.from(card.querySelectorAll('input[type="text"], input:not([type])')).find((inp) => {
+      const ph = inp.placeholder || '';
+      return /파티|보스|던전|잡으실|가실/.test(ph) || !/채팅/.test(ph);
+    });
+    if (titleInput && !/채팅/.test(titleInput.placeholder || '')) {
+      if (titleInput.placeholder && /\([^)]+\)/.test(titleInput.placeholder)) {
+        titleInput.placeholder = stripBossParenText(titleInput.placeholder);
+      } else {
+        titleInput.placeholder = cleanTitle;
+      }
+      if (titleInput.value && /\([^)]+\)/.test(titleInput.value) && /같이\s*(?:잡으실|가실)/.test(titleInput.value)) {
+        titleInput.value = cleanTitle;
+      }
+    }
+  }
+
+  function upgradePartySelectElements(card) {
+    if (!card) return;
+    const selects = Array.from(card.querySelectorAll('select'));
+    let floorSel = null;
+    let contentSel = null;
+
+    selects.forEach((sel) => {
+      const opts = Array.from(sel.options || []);
+      const optTexts = opts.map((o) => o.textContent || '').join(' ');
+
+      // A) Floor Select ("1층 · 에메랄드 초원 ...") -> update dynamically to 1~10F WITHOUT boss/mob names!
+      if (/1층\s*·/.test(optTexts) || (sel.id || '').toLowerCase().includes('floor')) {
+        floorSel = sel;
+        const openFloors = getOpenPartyFloorList();
+        const sig = openFloors.map((x) => `${x.floor}:${x.label}`).join('|');
+        if (sel.dataset.saoFlSig !== sig) {
+          const prevVal = String(sel.value || '1');
+          sel.innerHTML = openFloors.map((x) => `<option value="${x.floor}">${x.label}</option>`).join('');
+          const hasPrev = openFloors.some((x) => String(x.floor) === prevVal);
+          sel.value = hasPrev ? prevVal : String(openFloors[0]?.floor || 1);
+          sel.dataset.saoFlSig = sig;
+        }
+      }
+      // B) Min CP Select ("제한 없음" + "전투력 500+") -> expand up to 150,000+!
+      else if (/제한\s*없음/.test(optTexts) && /전투력\s*[\d,]+\+/.test(optTexts)) {
+        const sig = PARTY_MIN_CP_OPTIONS.map((o) => o.value).join(',');
+        if (sel.dataset.saoCpSig !== sig) {
+          const prevVal = String(sel.value || '0');
+          sel.innerHTML = PARTY_MIN_CP_OPTIONS.map((o) => `<option value="${o.value}">${o.label}</option>`).join('');
+          const hasPrev = PARTY_MIN_CP_OPTIONS.some((o) => o.value === prevVal);
+          sel.value = hasPrev ? prevVal : '0';
+          sel.dataset.saoCpSig = sig;
+        }
+      }
+      // C) Content Select ("1-1 던전" / "1층 보스")
+      else if (/\d+-1\s*던전|\d+층\s*보스/.test(optTexts) || (sel.id || '').toLowerCase().includes('content') || (sel.id || '').toLowerCase().includes('type')) {
+        contentSel = sel;
+      }
+    });
+
+    // Also update any custom picker button display text mirroring the <select>
+    const syncContentOptionsForFloor = () => {
+      if (!floorSel) return;
+      const fl = Number(floorSel.value || 1) || 1;
+      if (contentSel) {
+        Array.from(contentSel.options || []).forEach((opt) => {
+          const ov = String(opt.value || '').toLowerCase();
+          const ot = opt.textContent || '';
+          if (ov === 'boss' || ot.includes('보스')) {
+            opt.textContent = `💀 ${fl}층 보스`;
+          } else if (ov === 'dungeon' || ot.includes('던전')) {
+            opt.textContent = `🗺️ ${fl}-1 던전`;
+          }
+        });
+      }
+      syncPartyFormTitleNoBoss(card, floorSel, contentSel);
+    };
+
+    if (floorSel) {
+      syncContentOptionsForFloor();
+      if (floorSel.dataset.saoFlChangeBound !== '1') {
+        floorSel.dataset.saoFlChangeBound = '1';
+        floorSel.addEventListener('change', () => {
+          setTimeout(syncContentOptionsForFloor, 0);
+        });
+      }
+    }
+    if (contentSel && contentSel.dataset.saoCtChangeBound !== '1') {
+      contentSel.dataset.saoCtChangeBound = '1';
+      contentSel.addEventListener('change', () => {
+        setTimeout(() => syncPartyFormTitleNoBoss(card, floorSel, contentSel), 0);
+      });
+    }
+
+    // Strip any boss/mob parentheticals from custom dropdown display triggers inside party creation
+    card.querySelectorAll('button, span, div').forEach((el) => {
+      if (el.children.length > 0) return;
+      const t = (el.textContent || '').trim();
+      if (/^\d+층\s*·.*\([^)]+\)/.test(t)) {
+        el.textContent = stripBossParenText(t);
+      }
+    });
   }
 
   function stabilizePartyBoardModalLayout(elRoot) {
@@ -20105,47 +20520,432 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     ptModal.classList.add('sao-ptb-modal');
     card.classList.add('sao-ptb-card');
 
-    // 1) Prevent header title ("아인크라드 파티 모집 게시판") from clipping mid-character on mobile
-    const hdr = card.querySelector('.modal-header, header') || getFlowChildren(card)[0];
+    // 1) Clean modal header (NEVER convert header to 2-col grid!)
+    const topKids = getFlowChildren(card);
+    const hdr = card.querySelector(':scope > .modal-header, :scope > header') || topKids.find((ch) => Boolean(ch.querySelector?.('.close-modal')));
     if (hdr) {
+      hdr.classList.remove('sao-ptb-form-row2', 'sao-ptb-grid2');
+      hdr.classList.add('sao-ptb-hdr');
       const titleEl = hdr.querySelector('h2, h3, .modal-title, strong');
       if (titleEl) {
         titleEl.classList.add('sao-ptb-hdr-title');
         const tw = document.createTreeWalker(titleEl, NodeFilter.SHOW_TEXT);
         let tn;
         while ((tn = tw.nextNode())) {
-          if ((tn.nodeValue || '').includes('아인크라드 파티 모집 게시판')) {
-            tn.nodeValue = tn.nodeValue.replace('아인크라드 파티 모집 게시판', '파티 모집 게시판');
+          const v = tn.nodeValue || '';
+          if (v.includes('아인크라드 파티 모집 게시판')) {
+            tn.nodeValue = v.replace('아인크라드 파티 모집 게시판', '파티 모집');
+          } else if (v.includes('아인크라드 파티 모집')) {
+            tn.nodeValue = v.replace('아인크라드 파티 모집', '파티 모집');
           }
         }
       }
+      // Make "내 전투력 N" pill compact so it never collides with title or X button
+      hdr.querySelectorAll('span, div').forEach((sp) => {
+        if (sp === titleEl || sp.contains(titleEl)) return;
+        const st = (sp.textContent || '').trim();
+        if (/^내\s*전투력\s*[\d,]+$/.test(st) && sp.children.length <= 2) {
+          sp.classList.add('sao-ptb-cp-pill');
+        }
+      });
     }
 
-    // 2) Clamp any inner form container & 2-column grid rows strictly within card bounds
+    // 2) Ensure main content area below header scrolls cleanly within viewport
+    const bodyKids = topKids.filter((ch) => ch !== hdr);
+    if (bodyKids.length === 1) {
+      bodyKids[0].classList.add('sao-ptb-scroll-body');
+    } else if (bodyKids.length > 1) {
+      // If card has direct multiple sections, make the card itself scroll smoothly below header or directly
+      card.style.overflowY = 'auto';
+    }
+
+    // 3) Upgrade floor (1~10F, no boss names) & Min CP (up to 150,000+) selects!
+    upgradePartySelectElements(card);
+
+    // 4) Fix 2-column form field rows ONLY (never headers or single-line join bars!)
     card.querySelectorAll('div, form, section').forEach((box) => {
+      if (box === hdr || (hdr && hdr.contains(box)) || box.querySelector(':scope > .close-modal')) return;
       const kids = Array.from(box.children || []);
-      const hasSelect = Boolean(box.querySelector(':scope > div > select, :scope > label > select, :scope > select'));
-      if (kids.length === 2 && (hasSelect || box.querySelector(':scope > button'))) {
-        let disp = '';
-        try { disp = window.getComputedStyle(box).display; } catch {}
-        if (disp === 'grid' || disp === 'flex') {
-          box.classList.add('sao-ptb-grid2');
-          const bTxt = box.textContent || '';
-          if (bTxt.includes('공략 층 선택') && bTxt.includes('콘텐츠 선택')) {
-            box.classList.add('sao-ptb-floor-row');
+      const bTxt = (box.textContent || '').trim();
+
+      // Fix Waiting Room "파티 가입 방식" row (prevent vertical 1-char-per-line wrapping!)
+      if (bTxt.includes('파티 가입 방식') && bTxt.includes('자동가입') && bTxt.includes('승인가입') && !box.querySelector('select')) {
+        const innerBtns = Array.from(box.querySelectorAll('button')).filter((b) => /자동가입|승인가입/.test(b.textContent || ''));
+        if (innerBtns.length === 2 && kids.length <= 3) {
+          box.classList.remove('sao-ptb-form-row2', 'sao-ptb-grid2');
+          box.classList.add('sao-ptb-joinbar');
+          const lbl = kids.find((k) => (k.textContent || '').includes('파티 가입 방식') && !k.querySelector('button'));
+          if (lbl) lbl.classList.add('sao-ptb-joinbar-lbl');
+          const btnParent = innerBtns[0].parentElement;
+          if (btnParent && btnParent !== box) {
+            btnParent.classList.add('sao-ptb-joinbar-btns');
+          } else if (btnParent === box && !box.querySelector('.sao-ptb-joinbar-btns')) {
+            const wrap = document.createElement('div');
+            wrap.className = 'sao-ptb-joinbar-btns';
+            box.appendChild(wrap);
+            innerBtns.forEach((b) => wrap.appendChild(b));
           }
+          return;
         }
       }
+
+      // Apply 2-column grid ONLY to genuine 2-field form rows containing <select>s or the 2 big join-mode cards in Create tab
+      const directSelectHolders = kids.filter((k) => Boolean(k.querySelector('select')));
+      if (kids.length === 2 && directSelectHolders.length === 2) {
+        box.classList.add('sao-ptb-form-row2');
+        if (bTxt.includes('공략 층 선택') && bTxt.includes('콘텐츠 선택')) {
+          box.classList.add('sao-ptb-floor-row');
+        }
+      } else if (kids.length === 2 && kids.every((k) => k.tagName === 'BUTTON') && bTxt.includes('자동가입') && bTxt.includes('승인가입')) {
+        box.classList.add('sao-ptb-form-row2');
+      }
+
       if (box.querySelector('select') && box.querySelector('input')) {
         box.classList.add('sao-ptb-form-box');
       }
     });
+
+    // 5) Waiting Room & Party Board text polish:
+    //    - Strip parenthetical boss/mob names from goal lines ("목표: 2-1 던전 · 붉은 협곡")
+    //    - Rename bottom launch button from "파티 출격!" / "출격!" -> "던전 입장"
+    const textWalker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+    let tNode;
+    while ((tNode = textWalker.nextNode())) {
+      const orig = tNode.nodeValue || '';
+      if (!orig.trim()) continue;
+      let next = orig;
+      const inBtn = Boolean(tNode.parentElement?.closest?.('button'));
+      if (inBtn && /파티\s*출격!?|출격!/.test(next)) {
+        next = stripBossParenText(next)
+          .replace(/던전\s*·[^(\n]*?파티\s*출격!?/g, '던전 입장')
+          .replace(/보스\s*·[^(\n]*?파티\s*출격!?/g, '보스 던전 입장')
+          .replace(/파티\s*출격!?/g, '던전 입장')
+          .replace(/출격!/g, '던전 입장');
+      } else if (/목표\s*:|파티\s*모집을\s*시작했습니다/.test(next) && /\([^)]+\)/.test(next)) {
+        next = stripBossParenText(next);
+      }
+      if (next !== orig) tNode.nodeValue = next;
+    }
   }
 
   window.addEventListener('sao-partyboard-open', () => {
     requestAnimationFrame(() => stabilizePartyBoardModalLayout(null));
     setTimeout(() => stabilizePartyBoardModalLayout(null), 90);
   });
+
+  // === v21.75 FORGE DISMANTLE TAB (Moved from Inventory -> Forge, Supports BOTH Bag & Storage!) ===
+  const _forgeDismantleState = {
+    active: false,
+    locFilter: 'all', // 'all' | 'bag' | 'storage'
+    selectedUids: new Set()
+  };
+
+  function calcGearDismantleYield(it) {
+    if (!it) return { col: 0, stone: 0 };
+    const rId = it.rarityId || 'common';
+    const stoneBaseMap = { shabby: 1, common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 8, unique: 14 };
+    const colMultMap = { shabby: 0.7, common: 1.0, uncommon: 1.5, rare: 2.3, epic: 3.6, legendary: 5.5, unique: 9.0 };
+    const lv = Math.max(1, Number(it.itemLevel || 1));
+    const plus = Math.max(0, Number(it.plus || 0));
+    const stone = (stoneBaseMap[rId] || 1) + Math.floor(lv / 12) + Math.floor(plus * 0.65);
+    const col = Math.round((24 + lv * 12) * (colMultMap[rId] || 1.0)) + plus * 65;
+    return { col, stone };
+  }
+
+  function getForgeDismantlePool() {
+    if (!save) return [];
+    const bagItems = (Array.isArray(save.bag) ? save.bag : []).filter(Boolean).map((item) => ({ item, loc: 'bag' }));
+    const stoItems = (Array.isArray(save.storage) ? save.storage : []).filter(Boolean).map((item) => ({ item, loc: 'storage' }));
+    if (_forgeDismantleState.locFilter === 'bag') return bagItems;
+    if (_forgeDismantleState.locFilter === 'storage') return stoItems;
+    return [...bagItems, ...stoItems];
+  }
+
+  function closeForgeDismantlePane(forgeModal) {
+    _forgeDismantleState.active = false;
+    _forgeDismantleState.selectedUids.clear();
+    if (!forgeModal) return;
+    forgeModal.querySelector('#sao-forge-dismantle-pane')?.remove();
+    forgeModal.querySelectorAll('[data-sao-fd-hidden="1"]').forEach((el) => {
+      el.style.display = el.dataset.saoFdOrigDisp || '';
+      delete el.dataset.saoFdHidden;
+      delete el.dataset.saoFdOrigDisp;
+    });
+    const disBtn = forgeModal.querySelector('#btn-sao-forge-dismantle-tab');
+    if (disBtn) disBtn.classList.remove('active');
+  }
+
+  function renderForgeDismantlePane(forgeModal) {
+    if (!forgeModal || !save) return;
+    ensureGuildFixedSizeStyle();
+    const tabBar = forgeModal.querySelector('#btn-sao-forge-dismantle-tab')?.parentElement;
+    if (!tabBar) return;
+
+    // Highlight Dismantle tab & un-highlight Enhance/Craft tabs
+    Array.from(tabBar.querySelectorAll('button')).forEach((b) => {
+      b.classList.toggle('active', b.id === 'btn-sao-forge-dismantle-tab');
+    });
+
+    // Hide original Forge body siblings below tabBar (preserve header & tabBar!)
+    const parentBox = tabBar.parentElement;
+    if (parentBox) {
+      let afterTabBar = false;
+      Array.from(parentBox.children).forEach((ch) => {
+        if (ch === tabBar) { afterTabBar = true; return; }
+        if (!afterTabBar) return;
+        if (ch.id === 'sao-forge-dismantle-pane') return;
+        if (ch.dataset.saoFdHidden !== '1') {
+          ch.dataset.saoFdOrigDisp = ch.style.display || '';
+          ch.dataset.saoFdHidden = '1';
+        }
+        ch.style.display = 'none';
+      });
+    }
+
+    let pane = forgeModal.querySelector('#sao-forge-dismantle-pane');
+    if (!pane) {
+      pane = document.createElement('div');
+      pane.id = 'sao-forge-dismantle-pane';
+      tabBar.insertAdjacentElement('afterend', pane);
+    }
+
+    const bagCount = Array.isArray(save.bag) ? save.bag.length : 0;
+    const stoCount = Array.isArray(save.storage) ? save.storage.length : 0;
+    const allPool = [
+      ...(Array.isArray(save.bag) ? save.bag : []).filter(Boolean).map((item) => ({ item, loc: 'bag' })),
+      ...(Array.isArray(save.storage) ? save.storage : []).filter(Boolean).map((item) => ({ item, loc: 'storage' }))
+    ];
+    const validUnlockedSet = new Set(allPool.filter((e) => !e.item.locked).map((e) => e.item.uid));
+    Array.from(_forgeDismantleState.selectedUids).forEach((uid) => {
+      if (!validUnlockedSet.has(uid)) _forgeDismantleState.selectedUids.delete(uid);
+    });
+
+    const visiblePool = getForgeDismantlePool();
+
+    let selBagCnt = 0, selStoCnt = 0, sumCol = 0, sumStone = 0;
+    allPool.forEach(({ item, loc }) => {
+      if (!_forgeDismantleState.selectedUids.has(item.uid)) return;
+      if (loc === 'bag') selBagCnt++;
+      else selStoCnt++;
+      const y = calcGearDismantleYield(item);
+      sumCol += y.col;
+      sumStone += y.stone;
+    });
+    const selTotal = selBagCnt + selStoCnt;
+
+    const tilesHtml = visiblePool.length === 0
+      ? `<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:12.5px;padding:28px 8px;">분해할 수 있는 장비가 없습니다.</div>`
+      : visiblePool.map(({ item, loc }) => {
+          const rar = RARITIES[item.rarityId] || RARITIES.common;
+          const isLocked = Boolean(item.locked);
+          const isSel = !isLocked && _forgeDismantleState.selectedUids.has(item.uid);
+          const imgPath = getItemIconPath(item);
+          const iconHtml = imgPath
+            ? `<img src="${imgPath}" alt="" />`
+            : `<span style="font-size:24px;">⚔️</span>`;
+          return `
+            <div class="sao-fd-tile${isSel ? ' selected' : ''}${isLocked ? ' locked' : ''}" data-fd-uid="${item.uid}" style="border-color:${isSel ? '#facc15' : (rar.color || '#64748b')};">
+              <span class="sao-fd-loc ${loc}">${loc === 'bag' ? '가방' : '창고'}</span>
+              ${(item.plus || 0) > 0 ? `<span class="sao-fd-plus">+${item.plus}</span>` : ''}
+              ${iconHtml}
+              <span class="sao-fd-lv">Lv.${item.itemLevel || 1}</span>
+              ${isLocked ? `<span class="sao-fd-chk" style="background:#475569;color:#f8fafc;">🔒</span>` : (isSel ? `<span class="sao-fd-chk">✓</span>` : '')}
+              <div class="sao-fd-tile-name" style="color:${rar.color || '#e2e8f0'}">${item.name || '장비'}</div>
+            </div>
+          `;
+        }).join('');
+
+    pane.innerHTML = `
+      <div class="sao-fd-subtabs">
+        <button type="button" class="sao-fd-subtab${_forgeDismantleState.locFilter === 'all' ? ' active' : ''}" data-fd-loc="all">전체 (${bagCount + stoCount})</button>
+        <button type="button" class="sao-fd-subtab${_forgeDismantleState.locFilter === 'bag' ? ' active' : ''}" data-fd-loc="bag">🎒 가방 (${bagCount})</button>
+        <button type="button" class="sao-fd-subtab${_forgeDismantleState.locFilter === 'storage' ? ' active' : ''}" data-fd-loc="storage">📦 창고 (${stoCount})</button>
+      </div>
+      <div class="sao-fd-quickrow">
+        <button type="button" class="sao-fd-qbtn" data-fd-qsel="common">일반 이하</button>
+        <button type="button" class="sao-fd-qbtn" data-fd-qsel="uncommon">고급 이하</button>
+        <button type="button" class="sao-fd-qbtn" data-fd-qsel="rare">희귀 이하</button>
+        <button type="button" class="sao-fd-qbtn" data-fd-qsel="epic">영웅 이하</button>
+        <button type="button" class="sao-fd-qbtn" data-fd-sort="1">✨ 등급정리</button>
+        <button type="button" class="sao-fd-qbtn clear" data-fd-clear="1">해제</button>
+      </div>
+      <div class="sao-fd-grid">${tilesHtml}</div>
+      <div class="sao-fd-footer">
+        <div class="sao-fd-summary">
+          <span>선택: <strong style="color:#fde047">${selTotal}개</strong> <small style="color:#94a3b8">(가방 ${selBagCnt} · 창고 ${selStoCnt})</small></span>
+          <span style="color:#fde68a">🪙 +${sumCol.toLocaleString()} · 💎 +${sumStone}</span>
+        </div>
+        <button type="button" class="sao-fd-exec" id="btn-sao-fd-run" ${selTotal <= 0 ? 'disabled' : ''}>
+          🔥 선택 장비 분해 (${selTotal}개)
+        </button>
+      </div>
+    `;
+
+    // Bind sub-tabs
+    pane.querySelectorAll('[data-fd-loc]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        _forgeDismantleState.locFilter = btn.dataset.fdLoc || 'all';
+        renderForgeDismantlePane(forgeModal);
+      });
+    });
+
+    // Bind quick rarity selectors (operates on currently visible location filter — respects locked items!)
+    const maxOrderMap = { common: 1, uncommon: 2, rare: 3, epic: 4 };
+    pane.querySelectorAll('[data-fd-qsel]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const maxIdx = maxOrderMap[btn.dataset.fdQsel] ?? 1;
+        const targetPool = getForgeDismantlePool();
+        let added = 0;
+        targetPool.forEach(({ item }) => {
+          if (item.locked) return;
+          const rIdx = RARITY_ORDER.indexOf(item.rarityId);
+          if (rIdx >= 0 && rIdx <= maxIdx) {
+            _forgeDismantleState.selectedUids.add(item.uid);
+            added++;
+          }
+        });
+        if (added === 0) showToast('ℹ️ 현재 목록에 선택한 등급 이하의 분해 가능한 장비가 없습니다.');
+        renderForgeDismantlePane(forgeModal);
+      });
+    });
+
+    // Bind sort & clear
+    pane.querySelector('[data-fd-sort="1"]')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      sortGearListByRarity(save.bag);
+      sortGearListByRarity(save.storage);
+      persistSave();
+      renderForgeDismantlePane(forgeModal);
+      showToast('✨ 가방과 창고를 등급순으로 정리했습니다!');
+    });
+    pane.querySelector('[data-fd-clear="1"]')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      _forgeDismantleState.selectedUids.clear();
+      renderForgeDismantlePane(forgeModal);
+    });
+
+    // Bind tile selection toggle
+    pane.querySelectorAll('.sao-fd-tile').forEach((tile) => {
+      tile.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const uid = tile.dataset.fdUid;
+        if (!uid) return;
+        const entry = visiblePool.find((x) => x.item.uid === uid);
+        if (!entry) return;
+        if (entry.item.locked) {
+          showToast('🔒 잠금된 장비는 분해할 수 없습니다.');
+          return;
+        }
+        if (_forgeDismantleState.selectedUids.has(uid)) _forgeDismantleState.selectedUids.delete(uid);
+        else _forgeDismantleState.selectedUids.add(uid);
+        const scGrid = pane.querySelector('.sao-fd-grid');
+        const prevScroll = scGrid ? scGrid.scrollTop : 0;
+        renderForgeDismantlePane(forgeModal);
+        const nextGrid = forgeModal.querySelector('#sao-forge-dismantle-pane .sao-fd-grid');
+        if (nextGrid) nextGrid.scrollTop = prevScroll;
+      });
+    });
+
+    // Bind Execute Dismantle with confirmation modal
+    pane.querySelector('#btn-sao-fd-run')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (selTotal <= 0) return;
+      document.getElementById('sao-forge-dis-confirm')?.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'sao-forge-dis-confirm';
+      overlay.className = 'inv-confirm-overlay';
+      overlay.innerHTML = `
+        <div class="inv-confirm-card">
+          <div class="inv-confirm-title">⚠️ 대장간 장비 분해 확인</div>
+          <div class="inv-confirm-body">
+            <p>선택한 장비 <strong>${selTotal}개</strong> (가방 ${selBagCnt} · 창고 ${selStoCnt})를 정말 분해하시겠습니까?</p>
+            <p class="inv-confirm-sub">예상 획득: 🪙 ${sumCol.toLocaleString()} Col · 💎 강화석 +${sumStone}개 (분해 시 복구 불가)</p>
+          </div>
+          <div class="inv-confirm-actions">
+            <button type="button" class="inv-confirm-btn cancel" id="sao-fd-cf-cancel">취소</button>
+            <button type="button" class="inv-confirm-btn ok" id="sao-fd-cf-ok">분해하기</button>
+          </div>
+        </div>
+      `;
+      forgeModal.appendChild(overlay);
+      overlay.addEventListener('click', (e2) => { if (e2.target === overlay) overlay.remove(); });
+      overlay.querySelector('#sao-fd-cf-cancel')?.addEventListener('click', () => overlay.remove());
+      overlay.querySelector('#sao-fd-cf-ok')?.addEventListener('click', () => {
+        overlay.remove();
+        const delSet = new Set(_forgeDismantleState.selectedUids);
+        let gainCol = 0, gainStone = 0, removedCount = 0;
+
+        const filterArr = (arr) => {
+          if (!Array.isArray(arr)) return [];
+          return arr.filter((it) => {
+            if (it && !it.locked && delSet.has(it.uid)) {
+              const y = calcGearDismantleYield(it);
+              gainCol += y.col;
+              gainStone += y.stone;
+              removedCount++;
+              return false;
+            }
+            return true;
+          });
+        };
+
+        save.bag = filterArr(save.bag);
+        save.storage = filterArr(save.storage);
+        save.col = (save.col || 0) + gainCol;
+        save.stone = (save.stone || 0) + gainStone;
+        _forgeDismantleState.selectedUids.clear();
+
+        persistSave();
+        updateHud();
+        renderForgeDismantlePane(forgeModal);
+        showToast(`🔥 장비 ${removedCount}개 분해 완료! (🪙 +${gainCol.toLocaleString()} Col · 💎 강화석 +${gainStone})`);
+      });
+    });
+  }
+
+  function ensureForgeDismantleTab(forgeModal) {
+    if (!forgeModal || !save) return;
+    ensureGuildFixedSizeStyle();
+    const btns = Array.from(forgeModal.querySelectorAll('button'));
+    const enhBtn = btns.find((b) => /^장비\s*강화$/.test((b.textContent || '').replace(/[^\uAC00-\uD7A3\s]/g, '').trim()));
+    const craftBtn = btns.find((b) => /^장비\s*제작$/.test((b.textContent || '').replace(/[^\uAC00-\uD7A3\s]/g, '').trim()));
+    const tabBar = enhBtn?.parentElement && enhBtn.parentElement === craftBtn?.parentElement ? enhBtn.parentElement : null;
+    if (!tabBar) return;
+
+    let disBtn = tabBar.querySelector('#btn-sao-forge-dismantle-tab');
+    if (!disBtn) {
+      disBtn = document.createElement('button');
+      disBtn.type = 'button';
+      disBtn.id = 'btn-sao-forge-dismantle-tab';
+      disBtn.className = (craftBtn.className || enhBtn.className || '').replace(/\bactive\b/g, '').trim();
+      disBtn.textContent = '🔥 장비 분해';
+      tabBar.appendChild(disBtn);
+
+      disBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        _forgeDismantleState.active = true;
+        renderForgeDismantlePane(forgeModal);
+      });
+    }
+
+    // Bind Enhance/Craft tabs to cleanly exit Dismantle pane
+    [enhBtn, craftBtn].forEach((tb) => {
+      if (tb && tb.dataset.saoFdExitBound !== '1') {
+        tb.dataset.saoFdExitBound = '1';
+        tb.addEventListener('click', () => {
+          closeForgeDismantlePane(forgeModal);
+        }, true);
+      }
+    });
+
+    // If dismantle tab is currently active and DOM refreshed, keep it rendered
+    if (_forgeDismantleState.active && !forgeModal.querySelector('#sao-forge-dismantle-pane')) {
+      renderForgeDismantlePane(forgeModal);
+    }
+  }
 
   const _pureBladeObserver = new MutationObserver((mutations) => {
     if (_sanitizingPureBladeUi) return;
@@ -20167,6 +20967,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         try { sanitizePureBladeUiRoot(elRoot); } catch (err) { console.error('[SAO UI Sanitize]', err); }
         try { if (isGuildModalElement(elRoot)) stabilizeGuildModalLayout(elRoot); } catch (err) { console.error('[SAO Guild Size]', err); }
         try { if (isPartyBoardModalElement(elRoot)) stabilizePartyBoardModalLayout(elRoot); } catch (err) { console.error('[SAO PartyBoard Size]', err); }
+        try { if (elRoot?.id === 'modal-forge') ensureForgeDismantleTab(elRoot); } catch (err) { console.error('[SAO Forge Dismantle]', err); }
         const mid = elRoot?.id;
         if ((mid === 'modal-forge' || mid === 'modal-inventory') && _modalScrollSnap[mid] && performance.now() < _modalScrollSnap[mid].lockUntil) {
           restoreModalScrollEntries(mid, _modalScrollSnap[mid]);
@@ -20186,6 +20987,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           try { sanitizePureBladeUiRoot(elRoot); } catch (err) { console.error('[SAO UI Init]', err); }
           try { if (isGuildModalElement(elRoot)) stabilizeGuildModalLayout(elRoot); } catch (err) { console.error('[SAO Guild Init]', err); }
           try { if (isPartyBoardModalElement(elRoot)) stabilizePartyBoardModalLayout(elRoot); } catch (err) { console.error('[SAO PartyBoard Init]', err); }
+          try { if (elRoot?.id === 'modal-forge') ensureForgeDismantleTab(elRoot); } catch (err) { console.error('[SAO Forge Dismantle Init]', err); }
         });
       } finally {
         _sanitizingPureBladeUi = false;
