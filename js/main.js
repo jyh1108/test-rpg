@@ -1216,19 +1216,19 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
     }
   } else if (useFloor3Field) {
     if (isBoss) {
-      // Floor 3 Boss: Mystical Arcane Goblin Archmage Sanctum (midnight indigo & violet light)
-      scene.background.setHex(0x130b26);
-      scene.fog.color.setHex(0x1c1038);
-      scene.fog.density = 0.0098;
-      dirLight.color.setHex(0xdcc8ff);
-      dirLight.intensity = 1.52;
+      // Floor 3 Boss: Modest Twilight Mossy Rune-Stone Courtyard (clear moonlit visibility)
+      scene.background.setHex(0x232233);
+      scene.fog.color.setHex(0x2f2d42);
+      scene.fog.density = 0.0092;
+      dirLight.color.setHex(0xe8e4f8);
+      dirLight.intensity = 1.54;
     } else {
-      // 3-1 Dungeon: Volcanic Magma Terrain (fiery obsidian soot & molten glow)
-      scene.background.setHex(0x290c08);
-      scene.fog.color.setHex(0x43140b);
-      scene.fog.density = 0.0108;
-      dirLight.color.setHex(0xffaa70);
-      dirLight.intensity = 1.56;
+      // 3-1 Dungeon: Steady Volcanic Magma Terrain (warm ember sky, clear basalt visibility)
+      scene.background.setHex(0x36140d);
+      scene.fog.color.setHex(0x4d1d12);
+      scene.fog.density = 0.0096;
+      dirLight.color.setHex(0xffc294);
+      dirLight.intensity = 1.58;
     }
   } else {
     scene.background.setHex(0x090f1d);
@@ -2618,7 +2618,7 @@ function clearCombatEntities() {
   state.mobs.forEach((m) => scene.remove(m.mesh)); state.mobs = [];
   state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
   clearAllTelegraphs();
-  state.projectiles.forEach((p) => { scene.remove(p.mesh); if (p.mat) p.mat.dispose(); }); state.projectiles = [];
+  state.projectiles.forEach((p) => { scene.remove(p.mesh); if (p.mat) p.mat.dispose(); if (p.haloMat) p.haloMat.dispose(); }); state.projectiles = [];
   state.pendingSkillEvents = [];
   if (state.duel?.opp?.mesh) {
     scene.remove(state.duel.opp.mesh);
@@ -4326,6 +4326,46 @@ function spawnDirectionalProjectile(sx, sz, dirX, dirZ, maxDist, color, hitRadiu
     mesh,
     mat,
     onHitTarget
+  });
+}
+
+// === v21.59 BOSS DODGEABLE / GUARDABLE RANGED MAGIC ORB ===
+const _bossOrbCoreGeo = new THREE.SphereGeometry(0.32, 10, 8);
+const _bossOrbHaloGeo = new THREE.SphereGeometry(0.50, 10, 8);
+function spawnBossProjectile(sx, sz, dirX, dirZ, opts = {}) {
+  const {
+    color = 0xc084fc,
+    haloColor = 0x4ade80,
+    speed = 11.8,
+    maxDist = 20,
+    hitRadius = 0.95,
+    dmg = 80,
+    sourceBoss = null
+  } = opts;
+  const grp = new THREE.Group();
+  const coreMat = new THREE.MeshBasicMaterial({ color });
+  const haloMat = new THREE.MeshBasicMaterial({ color: haloColor, transparent: true, opacity: 0.42 });
+  const core = new THREE.Mesh(_bossOrbCoreGeo, coreMat);
+  const halo = new THREE.Mesh(_bossOrbHaloGeo, haloMat);
+  grp.add(core, halo);
+  grp.position.set(sx, 1.25, sz);
+  scene.add(grp);
+  state.projectiles.push({
+    enemyProjectile: true,
+    x: sx,
+    z: sz,
+    dx: dirX,
+    dz: dirZ,
+    traveled: 0,
+    maxDist: Math.max(4, maxDist),
+    hitRadius,
+    speed,
+    dmg,
+    color,
+    sourceBoss,
+    mesh: grp,
+    mat: coreMat,
+    haloMat
   });
 }
 
@@ -8092,6 +8132,190 @@ function updateBoss(dt) {
   }
 
   const isFloor2Assassin = b.data.floor === 2;
+  const isFloor3Mage = b.data.floor === 3;
+
+  // === FLOOR 3 BOSS: GOBLIN ARCHMAGE (2 Ranged AoE Magic Skills + Random Periodic Ranged Orb & Melee Staff Swing) ===
+  const triggerGoblinMageMove = (moveKind) => {
+    const tdx = target.ref.x - b.x;
+    const tdz = target.ref.z - b.z;
+    const aimAng = Math.atan2(tdx, tdz);
+    const spdMult = b.phase2 ? 0.85 : 1.0;
+    b.rotY = aimAng;
+    b.mesh.rotation.y = aimAng;
+
+    if (moveKind === 'skill_meteor') {
+      // Ranged Magic Skill 1: 비전 화염구 낙하 (3~4 simultaneous circular AoE blasts around target!)
+      const blastCount = b.phase2 ? 4 : 3;
+      const blastR = 2.85;
+      const castDur = Number((1.18 * spdMult).toFixed(2));
+      b.swingTimer = castDur + 0.50;
+      if (bCtrl) bCtrl.triggerWindup(castDur);
+      const bannerTxt = '🔮 고블린 대마법사가 [비전 운석 폭격]을 시전합니다! 원형 마법진을 피하세요!';
+      setMechanicBanner(bannerTxt);
+
+      const zones = [{ x: target.ref.x, z: target.ref.z }];
+      const baseA = Math.random() * Math.PI * 2;
+      for (let zi = 1; zi < blastCount; zi++) {
+        const a = baseA + (zi / (blastCount - 1)) * Math.PI * 1.45 + (Math.random() - 0.5) * 0.4;
+        const rad = 3.8 + Math.random() * 2.4;
+        const pt = { x: target.ref.x + Math.cos(a) * rad, z: target.ref.z + Math.sin(a) * rad };
+        clampArenaPos(pt);
+        zones.push(pt);
+      }
+
+      zones.forEach((zPt, zIdx) => {
+        if (isOnlineHost(save)) {
+          broadcastOnlineTelegraph({
+            type: 'circle', x: zPt.x, z: zPt.z, radius: blastR,
+            duration: castDur, color: 0xa855f7, dmgMult: 1.18,
+            banner: zIdx === 0 ? bannerTxt : undefined
+          });
+        }
+        createTelegraph({
+          type: 'circle', x: zPt.x, z: zPt.z, radius: blastR,
+          duration: castDur, color: 0xa855f7,
+          onResolve: () => {
+            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) {
+              if (zIdx === 0) setMechanicBanner('');
+              return;
+            }
+            if (zIdx === 0) {
+              setMechanicBanner('');
+              if (state.boss.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerAttack(0);
+              state.shakeTimer = 0.22;
+            }
+            combatVfx.spawnSkillWave({ x: zPt.x, z: zPt.z, color: 0xc084fc, maxRadius: blastR, duration: 0.36 });
+            combatVfx.spawnHitSparks({ x: zPt.x, y: 1.1, z: zPt.z, color: 0xe879f9, count: 14 });
+            if (!state.player.downed && Math.hypot(state.player.x - zPt.x, state.player.z - zPt.z) <= blastR) {
+              damagePlayer(Math.round(b.data.atk * 1.18), 'none', b);
+            }
+            state.allies.forEach((a) => {
+              if (!a.downed && Math.hypot(a.x - zPt.x, a.z - zPt.z) <= blastR) {
+                const rawAlly = Math.round(b.data.atk * 0.78);
+                const dmgA = Math.max(10, rawAlly - a.shield);
+                a.shield = Math.max(0, a.shield - rawAlly);
+                a.hp = Math.max(0, a.hp - dmgA);
+                if (a.hp <= 0) a.downed = true;
+              }
+            });
+          }
+        });
+      });
+    } else if (moveKind === 'skill_beam') {
+      // Ranged Magic Skill 2: 저주 마력 광선 (Long-range penetrating line beam AoE!)
+      const beamLen = 11.8;
+      const beamW = 2.9;
+      const castDur = Number((1.05 * spdMult).toFixed(2));
+      b.swingTimer = castDur + 0.52;
+      if (bCtrl) bCtrl.triggerWindup(castDur);
+      const bannerTxt = '💚 고블린 대마법사가 [저주 마력 광선]을 조준합니다! 직선 경로를 벗어나세요!';
+      setMechanicBanner(bannerTxt);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'line', x: b.x, z: b.z, radius: beamLen, width: beamW, angle: aimAng,
+          duration: castDur, color: 0x34d399, dmgMult: 1.35, banner: bannerTxt
+        });
+      }
+      createTelegraph({
+        type: 'line', x: b.x, z: b.z, radius: beamLen, width: beamW, angle: aimAng,
+        duration: castDur, color: 0x34d399,
+        onResolve: () => {
+          setMechanicBanner('');
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          const cb = state.boss;
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(1);
+          state.shakeTimer = 0.24;
+          const fx = Math.sin(aimAng), fz = Math.cos(aimAng);
+          // Multi-burst emerald & violet beam wave along the entire line!
+          [2.4, 5.4, 8.4, 11.0].forEach((stepD, idx) => {
+            const bx = cb.x + fx * stepD;
+            const bz = cb.z + fz * stepD;
+            combatVfx.spawnSkillWave({ x: bx, z: bz, color: idx % 2 === 0 ? 0x34d399 : 0xc084fc, maxRadius: 2.15, duration: 0.34 });
+            combatVfx.spawnHitSparks({ x: bx, y: 1.25, z: bz, color: 0x6ee7b7, count: 9 });
+          });
+          const hitOnLine = (px, pz) => {
+            const rx = px - cb.x, rz = pz - cb.z;
+            const along = rx * fx + rz * fz;
+            const perp = Math.abs(rx * fz - rz * fx);
+            return along >= -0.4 && along <= beamLen + 0.5 && perp <= beamW * 0.54;
+          };
+          if (!state.player.downed && hitOnLine(state.player.x, state.player.z)) {
+            damagePlayer(Math.round(cb.data.atk * 1.35), 'none', cb);
+          }
+          state.allies.forEach((a) => {
+            if (!a.downed && hitOnLine(a.x, a.z)) {
+              const rawAlly = Math.round(cb.data.atk * 0.88);
+              const dmgA = Math.max(10, rawAlly - a.shield);
+              a.shield = Math.max(0, a.shield - rawAlly);
+              a.hp = Math.max(0, a.hp - dmgA);
+              if (a.hp <= 0) a.downed = true;
+            }
+          });
+        }
+      });
+    } else if (moveKind === 'basic_orb') {
+      // Periodic Ranged Basic Attack: Fires 1 glowing magic orb toward target!
+      b.swingTimer = 0.62;
+      if (bCtrl) bCtrl.triggerAttack(1);
+      const fx = Math.sin(aimAng), fz = Math.cos(aimAng);
+      const sx = b.x + fx * 1.15;
+      const sz = b.z + fz * 1.15;
+      combatVfx.spawnHitSparks({ x: sx, y: 1.3, z: sz, color: 0xc084fc, count: 8 });
+      spawnBossProjectile(sx, sz, fx, fz, {
+        color: 0xd8b4fe,
+        haloColor: 0x34d399,
+        speed: b.phase2 ? 13.0 : 11.4,
+        maxDist: 21,
+        hitRadius: 0.96,
+        dmg: Math.round(b.data.atk * 0.78),
+        sourceBoss: b
+      });
+    } else {
+      // Periodic Melee Basic Attack: Quick Close-Range Staff Swipe!
+      const swipeR = 3.9;
+      const windup = 0.58;
+      b.swingTimer = windup + 0.42;
+      if (bCtrl) bCtrl.triggerWindup(windup);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'cone', x: b.x, z: b.z, radius: swipeR, angle: aimAng,
+          duration: windup, color: 0xf472b6, dmgMult: 0.86
+        });
+      }
+      createTelegraph({
+        type: 'cone', x: b.x, z: b.z, radius: swipeR, angle: aimAng,
+        duration: windup, color: 0xf472b6,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          const cb = state.boss;
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(0);
+          combatVfx.spawnSlashArc({
+            x: cb.x, z: cb.z, rotY: aimAng, color: 0xc084fc,
+            radius: 2.35, arcSpan: Math.PI * 0.85, duration: 0.24
+          });
+          const checkCone = (px, pz) => {
+            const pd = Math.hypot(px - cb.x, pz - cb.z);
+            if (pd > swipeR) return false;
+            const pa = Math.atan2(px - cb.x, pz - cb.z);
+            const diff = Math.abs(Math.atan2(Math.sin(pa - aimAng), Math.cos(pa - aimAng)));
+            return diff < 0.72 || pd < 1.35;
+          };
+          if (!state.player.downed && checkCone(state.player.x, state.player.z)) {
+            damagePlayer(Math.round(cb.data.atk * 0.86), 'none', cb);
+          }
+          state.allies.forEach((a) => {
+            if (!a.downed && checkCone(a.x, a.z)) {
+              const rawAlly = Math.round(cb.data.atk * 0.65);
+              const dmgA = Math.max(8, rawAlly - a.shield);
+              a.shield = Math.max(0, a.shield - rawAlly);
+              a.hp = Math.max(0, a.hp - dmgA);
+              if (a.hp <= 0) a.downed = true;
+            }
+          });
+        }
+      });
+    }
+  };
 
   // Helper: Launch Floor 2 Goblin Assassin Skill 1 (Lunging Long-Arm Stab Dash) or Skill 2 (3-Hit Rapid Stab)
   const triggerGoblinAssassinSkill = (skillIdx, fromAmbush = false) => {
@@ -8307,7 +8531,7 @@ function updateBoss(dt) {
   if (!bossAttackingNow) {
     b.rotY = lerpAngle(b.rotY || 0, Math.atan2(dx, dz), Math.min(1, dt * 10));
     b.mesh.rotation.y = b.rotY;
-    const stopDist = isFloor2Assassin ? 2.95 : 3.2;
+    const stopDist = isFloor2Assassin ? 2.95 : (isFloor3Mage ? 5.2 : 3.2);
     const stopGoal = stopDist - 0.15;
     const resumeDist = stopDist + 1.05;
 
@@ -8318,7 +8542,7 @@ function updateBoss(dt) {
     }
 
     if (b.isChasing && dist > stopGoal) {
-      const spd = isFloor2Assassin ? (b.phase2 ? 4.4 : 3.5) : (b.phase2 ? 3.5 : 2.6);
+      const spd = isFloor2Assassin ? (b.phase2 ? 4.4 : 3.5) : (isFloor3Mage ? (b.phase2 ? 3.3 : 2.7) : (b.phase2 ? 3.5 : 2.6));
       const step = Math.min(spd * dt, dist - stopGoal);
       b.x += (dx / dist) * step;
       b.z += (dz / dist) * step;
@@ -8337,9 +8561,32 @@ function updateBoss(dt) {
     const isFloor1Boar = b.data.floor === 1;
     b.actionTimer = isFloor2Assassin
       ? (b.phase2 ? 2.15 : 2.85)
-      : (b.phase2 ? 2.65 : 3.4);
+      : isFloor3Mage
+        ? (b.phase2 ? 2.05 : 2.55)
+        : (b.phase2 ? 2.65 : 3.4);
 
-    if (isFloor2Assassin) {
+    if (isFloor3Mage) {
+      // === FLOOR 3 BOSS: GOBLIN ARCHMAGE ===
+      // Periodically weaves 2 Ranged AoE Magic Skills + random Ranged Single Orb & Melee Staff Swipe!
+      b.mageSkillCd = Math.max(0, (b.mageSkillCd || 0) - 1);
+      const canCastSkill = b.mageSkillCd <= 0 && Math.random() < 0.48;
+      if (canCastSkill) {
+        // Alternate / random between the 2 Ranged AoE Magic Skills
+        const nextSkill = b.lastMageSkill === 'skill_meteor'
+          ? (Math.random() < 0.72 ? 'skill_beam' : 'skill_meteor')
+          : (Math.random() < 0.5 ? 'skill_meteor' : 'skill_beam');
+        b.lastMageSkill = nextSkill;
+        b.mageSkillCd = 1; // Guarantee at least 1 basic attack (orb or staff swipe) in between skills!
+        triggerGoblinMageMove(nextSkill);
+      } else {
+        // Basic attack: randomly pick between Ranged Magic Orb OR Close-Range Staff Swipe!
+        if (dist <= 4.35) {
+          triggerGoblinMageMove(Math.random() < 0.52 ? 'basic_staff' : 'basic_orb');
+        } else {
+          triggerGoblinMageMove(Math.random() < 0.74 ? 'basic_orb' : 'basic_staff');
+        }
+      }
+    } else if (isFloor2Assassin) {
       // === FLOOR 2 BOSS: GOBLIN ASSASSIN (Skills 1, 2 + Phase 2 Skill 3 Stealth Ambush) ===
       if (b.phase2 && (b.forceNextStealth || Math.random() < 0.38)) {
         b.forceNextStealth = false;
@@ -9958,8 +10205,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_59Note = {
+    version: 'v2.1.59 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[입장 확인창 "무기 랜덤 변경" 버튼 제거] AI 동료 카드 하단의 불필요한 [무기 랜덤 변경] 버튼을 제거하고 깔끔한 1줄 [👤 동료 교체] 버튼만 유지',
+      '[3-1 마그마 필드 화면 깜빡임(Z-Fighting) 완전 수정] 바닥 원판(y=0)과 섬 측면 원기둥 상단 면이 겹치며 주황색 줄무늬가 번쩍이던 Z-Fighting 버그를 원기둥 상단 개방(openEnded) 및 높이 분리로 완전 해결하고, 용암 간헐천도 차분하게 안정화',
+      '[3층 보스 필드 리디자인 — 차분한 고대 이끼 석조 유적 공터] 화려한 수정·대형 포털 연출은 후반부 층용으로 아껴두고, 3층 고블린 대마법사에 어울리는 적당히 수수하면서도 분위기 있는 이끼 낀 석조 유적·은은한 돌 마법진·에메랄드 화로·석조 아치 제단으로 개편',
+      '[3층 보스 고블린 대마법사 전용 전투 패턴 4종 구현] ① 원거리 범위기 [비전 운석 폭격(3~4개 원형 장판)] · ② 원거리 직선기 [저주 마력 광선] 2종의 마법 스킬과, 틈틈이 주기적으로 랜덤 시전하는 ③ [원거리 마력 구체 평타(회피·가드 가능)] · ④ [근거리 지팡이 휘두르기]를 추가'
+    ]
+  };
   const v2_1_58Note = {
-    version: 'v2.1.58 (현재 버전)',
+    version: 'v2.1.58',
     date: '2026-12-07',
     items: [
       '[3층 신규 3D 몬스터 & 보스 전면 교체] 3-1 던전 몬스터·중간보스를 [마그마 고블린(magma_goblin.glb)]으로, 3층 보스를 [고블린 대마법사(goblin_mage.glb)]로 교체하고 전용 공격·시전 모션 및 3D 초상화 자동 베이킹을 연동',
@@ -10922,7 +11179,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -11152,25 +11409,19 @@ function renderSoloAiSquadPreview(modal) {
       </div>`;
   }).join('');
 
-  // Inject compact Weapon Randomize & Name Reroll row right below the 3 AI cards
+  // Inject single compact "👤 동료 교체" button right below the 3 AI cards (무기 랜덤 변경 버튼 제거)
   let toolRow = modal.querySelector('.sao-ai-roster-tools');
   if (!toolRow) {
     toolRow = document.createElement('div');
     toolRow.className = 'sao-ai-roster-tools';
     toolRow.innerHTML = `
-      <button type="button" class="sao-ai-tool-btn" id="btn-ai-reroll-weps">🎲 무기 랜덤 변경</button>
-      <button type="button" class="sao-ai-tool-btn subtle" id="btn-ai-reroll-names">👤 동료 교체</button>
+      <button type="button" class="sao-ai-tool-btn" id="btn-ai-reroll-names">👤 동료 교체</button>
     `;
     preview.insertAdjacentElement('afterend', toolRow);
-    toolRow.querySelector('#btn-ai-reroll-weps')?.addEventListener('click', () => {
-      randomizeAiSquadWeapons(save, false);
-      renderSoloAiSquadPreview(modal);
-      showToast('🎲 AI 동료 3인의 무기를 랜덤으로 변경했습니다!');
-    });
     toolRow.querySelector('#btn-ai-reroll-names')?.addEventListener('click', () => {
       randomizeAiSquadWeapons(save, true);
       renderSoloAiSquadPreview(modal);
-      showToast('👤 새로운 AI 동료와 무기로 편성했습니다!');
+      showToast('👤 새로운 AI 동료로 교체했습니다!');
     });
   }
 
@@ -11916,7 +12167,42 @@ function animate(now) {
 
     for (let i = state.projectiles.length - 1; i >= 0; i--) {
       const p = state.projectiles[i];
-      if (p.directional) {
+      if (p.enemyProjectile) {
+        const step = p.speed * dt;
+        p.x += p.dx * step;
+        p.z += p.dz * step;
+        p.traveled += step;
+        p.mesh.position.set(p.x, 1.25 + Math.sin(p.traveled * 1.8) * 0.08, p.z);
+        p.mesh.rotation.y += dt * 5.0;
+
+        let consumed = false;
+        if (!state.player.downed && Math.hypot(state.player.x - p.x, state.player.z - p.z) <= p.hitRadius) {
+          consumed = true;
+          combatVfx.spawnHitSparks({ x: p.x, y: 1.2, z: p.z, color: p.color || 0xc084fc, count: 10 });
+          damagePlayer(p.dmg, 'none', p.sourceBoss || state.boss);
+        } else {
+          for (let ai = 0; ai < state.allies.length; ai++) {
+            const a = state.allies[ai];
+            if (!a.downed && Math.hypot(a.x - p.x, a.z - p.z) <= p.hitRadius + 0.15) {
+              consumed = true;
+              combatVfx.spawnHitSparks({ x: p.x, y: 1.2, z: p.z, color: p.color || 0xc084fc, count: 8 });
+              const rawAlly = Math.round(p.dmg * 0.72);
+              const dmgA = Math.max(8, rawAlly - a.shield);
+              a.shield = Math.max(0, a.shield - rawAlly);
+              a.hp = Math.max(0, a.hp - dmgA);
+              if (a.hp <= 0) a.downed = true;
+              break;
+            }
+          }
+        }
+        const outOfBounds = p.traveled >= p.maxDist || Math.hypot(p.x, p.z) > 17.6;
+        if (consumed || outOfBounds) {
+          scene.remove(p.mesh);
+          if (p.mat) p.mat.dispose();
+          if (p.haloMat) p.haloMat.dispose();
+          state.projectiles.splice(i, 1);
+        }
+      } else if (p.directional) {
         const step = p.speed * dt;
         p.x += p.dx * step;
         p.z += p.dz * step;

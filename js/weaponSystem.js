@@ -811,7 +811,7 @@ export function installWeaponSystem() {
         f.theme = '용암 화산지대 (마그마 고블린)';
         f.name = '고블린 대마법사';
         f.mechanicType = 'goblin_mage';
-        f.gimmick = '비전 성소를 지배하는 고블린 마법사! (전용 마법 패턴 추후 업데이트 예정)';
+        f.gimmick = '원거리 비전 폭격·직선 마력 광선! 틈틈이 마력 구체 발사와 지팡이 근거리 휘두르기를 섞어 공격합니다.';
       }
     });
   }
