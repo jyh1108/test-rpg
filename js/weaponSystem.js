@@ -818,7 +818,7 @@ export function installWeaponSystem() {
         f.theme = '오크 황무지 (오크 전사단)';
         f.name = '철퇴 오크 군주';
         f.mechanicType = 'orc_berserker';
-        f.gimmick = '대지 분쇄 강타(원형)·균열 충격파(직선) 가드 불가! 철퇴 가로 휘두르기와 HP 50% 이하 연쇄 여진에 주의하세요.';
+        f.gimmick = '대지 분쇄 강타·균열 충격파(가드 불가)! HP 1줄 감소 시 [오크 아처 대장], 3줄 감소 시 [오크 한손검 대장]을 소환합니다.';
       }
     });
   }

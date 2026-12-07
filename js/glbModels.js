@@ -3416,15 +3416,15 @@ export function createAnimatedGlbModel(key, opts = {}) {
       const env = Math.sin(p * Math.PI);
       const decay = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1;
       if (this.comboIndex === 0) {
-        // Wide Heavy Horizontal Spiked Mace Cleave!
-        const sw = p < 0.26 ? -(p / 0.26) : -1 + Math.min(1, (p - 0.26) / 0.44) * 2.35;
+        // Wide Heavy Horizontal Spiked Mace Cleave — strictly sweeps across front 90° telegraph cone!
+        const sw = p < 0.22 ? -(p / 0.22) * 0.85 : -0.85 + Math.min(1, (p - 0.22) / 0.46) * 1.85;
         const s = sw * decay;
-        cloned.position.z = baseOffsetZ + env * 0.30;
-        applyParentDeltaEuler(bones.Spine1, 0.18 * env, s * 0.56, 0);
-        applyParentDeltaEuler(bones.Spine2, 0.16 * env, s * 0.62, 0);
-        applyParentDeltaEuler(bones.RightArm, -0.14 * decay, s * 1.25, -1.05 * decay);
-        applyParentDeltaEuler(bones.RightForeArm, -0.22 * decay, 0.35 * decay, 0);
-        applyParentDeltaEuler(bones.LeftArm, 0.18 * env, -0.52 * env, 0.55 * env);
+        cloned.position.z = baseOffsetZ + env * 0.28;
+        applyParentDeltaEuler(bones.Spine1, 0.16 * env, s * 0.28, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.14 * env, s * 0.32, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.20 * decay, (0.18 + s * 0.88) * decay, -0.92 * decay);
+        applyParentDeltaEuler(bones.RightForeArm, -0.18 * decay, 0.28 * decay, 0);
+        applyParentDeltaEuler(bones.LeftArm, 0.16 * env, -0.38 * env, 0.48 * env);
       } else {
         // Colossal Overhead Earth-Shattering Mace Slam / Seismic Smash!
         const sl = p < 0.30 ? -(p / 0.30) : -1 + Math.min(1, (p - 0.30) / 0.36) * 2.35;
