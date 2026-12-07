@@ -953,7 +953,7 @@ function resolveActiveBladeWeaponId(rawId, seedName = '') {
   return 'one_hand_sword';
 }
 
-function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gender = 'male') {
+function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gender = 'male', ringColor = null) {
   weaponTypeId = resolveActiveBladeWeaponId(weaponTypeId);
   if (isGlbEnabled()) {
     const isFemale = gender === 'female';
@@ -962,7 +962,8 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gende
       scale: isFemale ? 0.90 : 0.92,
       weaponTypeId,
       isAlly,
-      glowColor
+      glowColor,
+      ringColor
     });
     if (hero) return hero;
     if (isFemale) {
@@ -970,7 +971,8 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gende
         scale: 0.92,
         weaponTypeId,
         isAlly,
-        glowColor
+        glowColor,
+        ringColor
       });
       if (fallbackMale) return fallbackMale;
     }
@@ -978,7 +980,8 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gende
       const glb = createAnimatedGlbModel('warrior_sword_shield', {
         scale: 1.05,
         isAlly,
-        glowColor
+        glowColor,
+        ringColor
       });
       if (glb) return glb;
     }
@@ -1193,6 +1196,7 @@ function setDuelArenaVisual() {
   duelArena.setVisible(false);
   arenaGroup.visible = false;
   duelArena.setVisible(true);
+  combatVfx.setBrightArenaMode(true);
   scene.background.setHex(0x7cc4fa);
   scene.fog.color.setHex(0xcbe8ff);
   scene.fog.density = 0.0052;
@@ -1202,6 +1206,7 @@ function setDuelArenaVisual() {
 
 function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
   duelArena.setVisible(false);
+  combatVfx.setBrightArenaMode(false);
   const useFloor1Field = floorNum === 1;
   const useFloor2Field = floorNum === 2;
   const useFloor3Field = floorNum === 3;
@@ -1453,6 +1458,7 @@ function setTownEnvironment(isTown) {
   floor3Arena.setVisible(false);
   floor4Arena.setVisible(false);
   duelArena.setVisible(false);
+  combatVfx.setBrightArenaMode(false);
   arenaGroup.visible = !isTown;
   const uiLayer = document.getElementById('ui-layer');
   const combatCtrl = document.getElementById('combat-controls');
@@ -2678,6 +2684,7 @@ function clearCombatEntities() {
   floor2Arena.setVisible(false);
   floor3Arena.setVisible(false);
   floor4Arena.setVisible(false);
+  combatVfx.setBrightArenaMode(false);
   combatVfx.clear();
   const lowHpVigClear = document.getElementById('low-hp-vignette');
   if (lowHpVigClear) {
@@ -3170,7 +3177,8 @@ function startDuelCombat(cfg) {
   const oppInfo = cfg.opponent || {};
   const oppWepId = resolveActiveBladeWeaponId(oppInfo.weaponTypeId, oppInfo.name);
   const oppGender = oppInfo.gender === 'female' ? 'female' : 'male';
-  const oppMesh = buildHeroMesh(oppWepId, 0xf43f5e, true, oppGender);
+  // Keep authentic weapon colors (e.g. Dual Blades dark+cyan) while keeping red enemy ground ring!
+  const oppMesh = buildHeroMesh(oppWepId, 0x38bdf8, true, oppGender, 0xf43f5e);
   oppMesh.position.set(oppStartX, 0, 0);
   oppMesh.rotation.y = oppStartRot;
   scene.add(oppMesh);
@@ -3476,34 +3484,43 @@ function castBotWeaponSkill(actor, targetX, targetZ, { isDuelOpp = false, onHit 
     ctrl.setLocomotion('idle', 1.0);
     ctrl.triggerSkill(slotIdx, sid);
   }
-  const animDur = Math.max(0.55, Math.min(1.65, ctrl?.actionDuration || 0.72));
+  // v21.61: Respect full skill animation duration (up to 2.45s for Starburst Stream / The Eclipse!) so VFX & swings never cut off early
+  const animDur = Math.max(0.58, Math.min(2.45, ctrl?.actionDuration || 0.72));
   actor.swingTimer = animDur;
   if (!Array.isArray(actor.pendingBotEvents)) actor.pendingBotEvents = [];
   actor.pendingBotEvents.length = 0;
 
-  // Color palette: Duel AI uses vivid crimson/amber accents so player reads hostile skills instantly; Allies use hero signature colors
+  // High-contrast vivid palette: crisp on bright Duel Arena floor as well as dark raid arenas
   const wepId = actor.weaponTypeId || actor.wep.id;
   const priCol = isDuelOpp
-    ? (wepId === 'rapier' ? 0xf472b6 : (wepId === 'dagger' ? 0xe11d48 : (wepId === 'greatsword' ? 0xf97316 : (wepId === 'dual_blades' ? 0xa855f7 : 0xf43f5e))))
-    : (wepId === 'sword_shield' ? 0xfbbf24 : (wepId === 'rapier' ? 0xf472b6 : (wepId === 'dagger' ? 0x22c55e : 0x38bdf8)));
-  const secCol = isDuelOpp ? 0xfbbf24 : 0x67e8f9;
+    ? (wepId === 'rapier' ? 0xdb2777
+      : wepId === 'dagger' ? 0xe11d48
+      : wepId === 'greatsword' ? 0xea580c
+      : wepId === 'dual_blades' ? (sid === 'the_eclipse' ? 0xd97706 : 0x0284c7)
+      : 0xe11d48)
+    : (wepId === 'sword_shield' ? 0xfbbf24
+      : wepId === 'rapier' ? 0xf472b6
+      : wepId === 'dagger' ? 0x22c55e
+      : wepId === 'dual_blades' ? (sid === 'the_eclipse' ? 0xf59e0b : 0x38bdf8)
+      : 0x38bdf8);
+  const secCol = isDuelOpp
+    ? (wepId === 'dual_blades' ? (sid === 'the_eclipse' ? 0x7c3aed : 0x7c3aed) : 0xd97706)
+    : (wepId === 'dual_blades' ? (sid === 'the_eclipse' ? 0xa855f7 : 0x67e8f9) : 0x67e8f9);
 
   spawnFloatingText(`⚡ ${skillObj.name}!`, actor.x, actor.z, isDuelOpp ? '#fb7185' : '#fde047');
 
-  const bx0 = actor.x;
-  const bz0 = actor.z;
   const hitCb = (ratio, critFlag = false, extraRange = 0.8) => {
     if (onHit) onHit(ratio, critFlag, extraRange);
   };
 
-  // Categorized SAO Skill VFX + Motion-Synced Multi-Hit Timing
+  // Categorized SAO Skill VFX + Full-Duration Motion-Synced Multi-Hit Timing
   if (sid === 'shield_bash' || sid === 'aegis_counter' || sid === 'guardian_sanctuary' || sid === 'howl') {
     const isBig = sid === 'aegis_counter' || sid === 'guardian_sanctuary';
     actor.pendingBotEvents.push(
       {
         delay: 0.16,
         fn: () => {
-          combatVfx.spawnShieldBurst({ x: actor.x, z: actor.z, rotY, color: priCol, coreColor: 0xffffff, radius: isBig ? 2.2 : 1.8, travelDist: 2.2, duration: 0.40 });
+          combatVfx.spawnShieldBurst({ x: actor.x, z: actor.z, rotY, color: priCol, coreColor: 0xffffff, radius: isBig ? 2.2 : 1.8, travelDist: 2.2, duration: 0.42 });
           if (sid === 'guardian_sanctuary') {
             combatVfx.spawnSacredDome({ x: actor.x, z: actor.z, radius: 3.4, color: 0xfbbf24, ringColor: 0x38bdf8, opacity: 0.40, duration: 0.85 });
           }
@@ -3513,103 +3530,140 @@ function castBotWeaponSkill(actor, targetX, targetZ, { isDuelOpp = false, onHit 
     );
     if (sid === 'aegis_counter') {
       actor.pendingBotEvents.push({
-        delay: 0.46,
+        delay: Math.max(0.48, animDur * 0.56),
         fn: () => {
+          const ax = actor.x, az = actor.z;
           combatVfx.spawnSaoSwordTrail({
-            startX: bx0 + aimX * 0.4, startZ: bz0 + aimZ * 0.4, y: 1.12,
-            endX: bx0 + aimX * 4.6, endZ: bz0 + aimZ * 4.6,
-            glowColor: 0xfde047, coreColor: 0xffffff, width: 0.82, ringCount: 6, ringRadius: 0.96, duration: 0.72, drawDuration: 0.12, flashScale: 2.8
+            startX: ax + aimX * 0.4, startZ: az + aimZ * 0.4, y: 1.12,
+            endX: ax + aimX * 4.6, endZ: az + aimZ * 4.6,
+            glowColor: 0xf59e0b, coreColor: 0xffffff, width: 0.82, ringCount: 6, ringRadius: 0.96, duration: 0.72, drawDuration: 0.12, flashScale: 2.8
           });
-          combatVfx.spawnSkillWave({ x: bx0 + aimX * 2.1, z: bz0 + aimZ * 2.1, color: priCol, maxRadius: 3.4, duration: 0.36 });
+          combatVfx.spawnSkillWave({ x: ax + aimX * 2.1, z: az + aimZ * 2.1, color: priCol, maxRadius: 3.4, duration: 0.38 });
           hitCb(0.55, true, 1.3);
         }
       });
     }
   } else if (sid === 'quadruple_pain' || sid === 'luminous_sting' || sid === 'rapid_bite' || sid === 'star_splash') {
-    const hits = sid === 'luminous_sting' ? 5 : (sid === 'star_splash' ? 5 : 4);
-    const startOff = sid === 'luminous_sting' ? 0.28 : 0.12;
-    const stepT = 0.13;
+    const hits = sid === 'luminous_sting' ? 7 : (sid === 'star_splash' ? 8 : (sid === 'rapid_bite' ? 5 : 4));
+    const startOff = sid === 'luminous_sting' ? 0.26 : 0.12;
+    const endOff = Math.max(startOff + 0.36, animDur - 0.18);
+    const stepT = (endOff - startOff) / Math.max(1, hits - 1);
     for (let k = 0; k < hits; k++) {
       const isLast = k === hits - 1;
-      const side = (k % 2 === 0 ? -0.32 : 0.32) * (isLast ? 0 : 1);
+      const side = (k % 2 === 0 ? -0.34 : 0.34) * (isLast ? 0 : 1);
       actor.pendingBotEvents.push({
         delay: startOff + k * stepT,
         fn: () => {
+          const ax = actor.x, az = actor.z;
           combatVfx.spawnSaoSwordTrail({
-            startX: bx0 + aimX * 0.3 + rightX * (side * 0.5), startZ: bz0 + aimZ * 0.3 + rightZ * (side * 0.5), startY: 1.05 + (k % 2) * 0.22,
-            endX: bx0 + aimX * (isLast ? 4.6 : 3.6) + rightX * side, endZ: bz0 + aimZ * (isLast ? 4.6 : 3.6) + rightZ * side, endY: 1.12,
+            startX: ax + aimX * 0.3 + rightX * (side * 0.5), startZ: az + aimZ * 0.3 + rightZ * (side * 0.5), startY: 1.05 + (k % 2) * 0.22,
+            endX: ax + aimX * (isLast ? 4.7 : 3.7) + rightX * side, endZ: az + aimZ * (isLast ? 4.7 : 3.7) + rightZ * side, endY: 1.12,
             glowColor: k % 2 === 0 ? priCol : secCol, coreColor: 0xffffff,
-            width: isLast ? 0.68 : 0.38, ringCount: isLast ? 5 : 3, ringRadius: isLast ? 0.85 : 0.56,
-            duration: isLast ? 0.62 : 0.38, drawDuration: 0.08, flashScale: isLast ? 2.6 : 1.7
+            width: isLast ? 0.72 : 0.42, ringCount: isLast ? 5 : 3, ringRadius: isLast ? 0.88 : 0.58,
+            duration: isLast ? 0.64 : 0.40, drawDuration: 0.08, flashScale: isLast ? 2.6 : 1.7
           });
-          if (isLast && sid === 'star_splash') {
-            combatVfx.spawnSkillWave({ x: bx0 + aimX * 2.2, z: bz0 + aimZ * 2.2, color: priCol, maxRadius: 3.8, duration: 0.42 });
+          if (isLast && (sid === 'star_splash' || sid === 'luminous_sting')) {
+            combatVfx.spawnSkillWave({ x: ax + aimX * 2.2, z: az + aimZ * 2.2, color: priCol, maxRadius: 3.8, duration: 0.42 });
           }
-          hitCb(isLast ? 0.36 : (0.64 / Math.max(1, hits - 1)), isLast, 1.3);
+          hitCb(isLast ? 0.34 : (0.66 / Math.max(1, hits - 1)), isLast, 1.35);
         }
       });
     }
   } else if (sid === 'cyclone_blade' || sid === 'crimson_dance' || sid === 'double_circular') {
-    const spins = sid === 'double_circular' ? 2 : 3;
+    const spins = sid === 'double_circular' ? 2 : 4;
+    const startOff = 0.14;
+    const endOff = Math.max(startOff + 0.30, animDur - 0.18);
+    const stepT = (endOff - startOff) / Math.max(1, spins - 1);
     for (let k = 0; k < spins; k++) {
       const isLast = k === spins - 1;
       actor.pendingBotEvents.push({
-        delay: 0.16 + k * 0.24,
+        delay: startOff + k * stepT,
         fn: () => {
+          const ax = actor.x, az = actor.z;
           combatVfx.spawnSlashArc({
-            x: actor.x + aimX * 0.65, z: actor.z + aimZ * 0.65, y: 1.02 + (k % 2) * 0.18,
+            x: ax + aimX * 0.65, z: az + aimZ * 0.65, y: 1.02 + (k % 2) * 0.18,
             rotY: rotY + k * 1.8, color: k % 2 === 0 ? priCol : secCol, secondaryColor: k % 2 === 0 ? secCol : priCol,
-            radius: sid === 'double_circular' ? 2.4 : (isLast ? 3.5 : 3.0),
-            tilt: k % 2 === 0 ? 0.24 : -0.24, spinArc: 4.0, duration: 0.36, doubleCross: true
+            radius: sid === 'double_circular' ? 2.6 : (isLast ? 3.5 : 3.0),
+            tilt: k % 2 === 0 ? 0.24 : -0.24, spinArc: 4.0, duration: 0.38, doubleCross: true
           });
-          combatVfx.spawnSkillWave({ x: actor.x + aimX * 0.65, z: actor.z + aimZ * 0.65, color: priCol, maxRadius: isLast ? 3.6 : 2.9, duration: 0.34 });
+          combatVfx.spawnSkillWave({ x: ax + aimX * 0.65, z: az + aimZ * 0.65, color: priCol, maxRadius: isLast ? 3.6 : 2.9, duration: 0.34 });
           hitCb(1.0 / spins, isLast, 1.4);
         }
       });
     }
   } else if (sid === 'starburst_stream' || sid === 'the_eclipse' || sid === 'nova_ascension' || sid === 'horizontal_square' || sid === 'phantom_rush' || sid === 'phantom_assassinate') {
-    const strokes = (sid === 'starburst_stream' || sid === 'the_eclipse' || sid === 'nova_ascension') ? 5 : 3;
-    const cx = bx0 + aimX * 2.1, cz = bz0 + aimZ * 2.1;
+    // Full-duration continuous combo strokes across the entire animation (no dead gap in the middle/end!)
+    const strokes = sid === 'the_eclipse' ? 11
+      : sid === 'starburst_stream' ? 10
+      : sid === 'nova_ascension' ? 8
+      : 5;
+    const startOff = 0.14;
+    const endOff = Math.max(startOff + 0.45, animDur - 0.22);
+    const stepT = (endOff - startOff) / Math.max(1, strokes - 1);
     for (let k = 0; k < strokes; k++) {
       const isLast = k === strokes - 1;
       actor.pendingBotEvents.push({
-        delay: 0.16 + k * 0.18,
+        delay: startOff + k * stepT,
         fn: () => {
-          const s = isLast ? 2.4 : 1.85;
+          const cx = actor.x + aimX * 2.05, cz = actor.z + aimZ * 2.05;
+          const s = isLast ? 2.5 : (1.75 + (k % 3) * 0.18);
           const flip = k % 2 === 0 ? 1 : -1;
+          const isHoriz = !isLast && (k % 3 === 2);
+          const sy = isLast ? 2.85 : (isHoriz ? 1.18 : (k % 2 === 0 ? 0.42 : 2.35));
+          const ey = isLast ? 0.25 : (isHoriz ? 1.18 : (k % 2 === 0 ? 2.35 : 0.42));
+          const colA = k % 2 === 0 ? priCol : secCol;
+          const colB = k % 2 === 0 ? secCol : priCol;
           combatVfx.spawnSaoSwordTrail({
-            startX: cx - rightX * s * flip, startZ: cz - rightZ * s * flip, startY: isLast ? 2.75 : (k % 2 === 0 ? 0.45 : 2.25),
-            endX: cx + rightX * s * flip, endZ: cz + rightZ * s * flip, endY: isLast ? 0.25 : (k % 2 === 0 ? 2.25 : 0.45),
-            glowColor: k % 2 === 0 ? priCol : secCol, coreColor: 0xffffff,
-            width: isLast ? 0.92 : 0.56, ringCount: isLast ? 5 : 3, ringRadius: isLast ? 1.0 : 0.68,
-            duration: isLast ? 0.85 : 0.48, drawDuration: 0.10, expandFromCenter: isLast, flashScale: isLast ? 3.0 : 2.0
+            startX: cx - rightX * s * flip, startZ: cz - rightZ * s * flip, startY: sy,
+            endX: cx + rightX * s * flip, endZ: cz + rightZ * s * flip, endY: ey,
+            glowColor: colA, coreColor: 0xffffff,
+            width: isLast ? 0.96 : 0.60, ringCount: isLast ? 6 : 3, ringRadius: isLast ? 1.05 : 0.72,
+            duration: isLast ? 0.85 : 0.46, drawDuration: 0.09, expandFromCenter: isLast, flashScale: isLast ? 3.1 : 2.0
           });
-          if (isLast) {
-            combatVfx.spawnSlashArc({ x: cx, z: cz, rotY, color: priCol, secondaryColor: secCol, radius: 3.3, tilt: 0.18, duration: 0.38, doubleCross: true });
-            combatVfx.spawnSkillWave({ x: cx, z: cz, color: priCol, maxRadius: 4.1, duration: 0.42 });
+          // Every 3rd strike and finisher also fires a crisp 3D slash arc for unmistakable mid-combo impact!
+          if (isLast || k % 3 === 1) {
+            combatVfx.spawnSlashArc({
+              x: cx, z: cz, rotY: rotY + (isLast ? 0 : flip * 0.35),
+              color: colA, secondaryColor: colB,
+              radius: isLast ? 3.4 : 2.55,
+              tilt: isLast ? 0.18 : flip * 0.28,
+              duration: isLast ? 0.42 : 0.28,
+              doubleCross: isLast || wepId === 'dual_blades'
+            });
           }
-          hitCb(isLast ? 0.40 : (0.60 / Math.max(1, strokes - 1)), isLast, 1.5);
+          if (isLast) {
+            combatVfx.spawnSaoSwordTrail({
+              startX: cx + rightX * s, startZ: cz + rightZ * s, startY: 2.85,
+              endX: cx - rightX * s, endZ: cz - rightZ * s, endY: 0.25,
+              glowColor: colB, coreColor: 0xffffff,
+              width: 0.92, ringCount: 5, ringRadius: 1.0,
+              duration: 0.82, drawDuration: 0.09, expandFromCenter: true, flashScale: 2.8
+            });
+            combatVfx.spawnSkillWave({ x: cx, z: cz, color: priCol, maxRadius: 4.2, duration: 0.44 });
+          }
+          hitCb(isLast ? 0.30 : (0.70 / Math.max(1, strokes - 1)), isLast, 1.5);
         }
       });
     }
   } else {
     // Heavy / Crisp 1~2 Hit Sword Skills (vertical_arc, vorpal_strike, sunlight_slant, sonic_leap, linear, flashing_penetrator, avalanche_cleave, cascade, earth_shatter, crimson_execution, end_revolver, shadow_stitch, venom_fang)
     const isTwoHit = ['vertical_arc', 'cascade', 'crimson_execution', 'end_revolver', 'venom_fang', 'vorpal_strike'].includes(sid);
-    const tx = bx0 + aimX * 2.35, tz = bz0 + aimZ * 2.35;
     actor.pendingBotEvents.push({
       delay: 0.20,
       fn: () => {
+        const ax = actor.x, az = actor.z;
+        const tx = ax + aimX * 2.35, tz = az + aimZ * 2.35;
         if (sid === 'sonic_leap' || sid === 'linear' || sid === 'flashing_penetrator' || sid === 'shadow_stitch') {
           combatVfx.spawnSaoSwordTrail({
-            startX: bx0 - aimX * 0.3, startZ: bz0 - aimZ * 0.3, y: 1.08,
-            endX: bx0 + aimX * 4.4, endZ: bz0 + aimZ * 4.4,
-            glowColor: priCol, coreColor: 0xffffff, width: 0.66, ringCount: 6, ringRadius: 0.88, duration: 0.52, drawDuration: 0.11, flashScale: 2.5
+            startX: ax - aimX * 0.3, startZ: az - aimZ * 0.3, y: 1.08,
+            endX: ax + aimX * 4.4, endZ: az + aimZ * 4.4,
+            glowColor: priCol, coreColor: 0xffffff, width: 0.68, ringCount: 6, ringRadius: 0.88, duration: 0.54, drawDuration: 0.11, flashScale: 2.5
           });
         } else {
           combatVfx.spawnSaoSwordTrail({
             startX: tx - rightX * 1.4, startZ: tz - rightZ * 1.4, startY: 2.95,
             endX: tx + rightX * 1.4, endZ: tz + rightZ * 1.4, endY: 0.24,
-            glowColor: priCol, coreColor: 0xffffff, width: 0.88, ringCount: 5, ringRadius: 0.98, duration: 0.68, drawDuration: 0.13, flashScale: 2.8
+            glowColor: priCol, coreColor: 0xffffff, width: 0.90, ringCount: 5, ringRadius: 0.98, duration: 0.68, drawDuration: 0.13, flashScale: 2.8
           });
         }
         combatVfx.spawnSkillWave({ x: tx, z: tz, color: priCol, maxRadius: 3.4, duration: 0.38 });
@@ -3618,8 +3672,9 @@ function castBotWeaponSkill(actor, targetX, targetZ, { isDuelOpp = false, onHit 
     });
     if (isTwoHit) {
       actor.pendingBotEvents.push({
-        delay: 0.50,
+        delay: Math.max(0.50, animDur * 0.58),
         fn: () => {
+          const tx = actor.x + aimX * 2.35, tz = actor.z + aimZ * 2.35;
           combatVfx.spawnSaoSwordTrail({
             startX: tx + rightX * 1.6, startZ: tz + rightZ * 1.6, startY: 3.2,
             endX: tx - rightX * 1.6, endZ: tz - rightZ * 1.6, endY: 0.22,
@@ -3760,7 +3815,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
           opp.atkCd = Math.max(0.72, wepCd * aiDiff.atkCdMult * 1.15);
           opp.skCd = aiDiff.skCdMin + Math.random() * aiDiff.skCdRand;
           const skillBaseDmg = Math.max(24, Math.round(opp.patk * 1.55 * 0.42 * aiDiff.dmgMult));
-          castBotWeaponSkill(opp, state.player.x, state.player.z, {
+          const castOk = castBotWeaponSkill(opp, state.player.x, state.player.z, {
             isDuelOpp: true,
             onHit: (ratio, isCritFlag, extraRange) => {
               if (!state.duel || state.duel.phase !== 'fight' || state.duel.settled) return;
@@ -3770,6 +3825,9 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
               }
             }
           });
+          if (castOk && opp.swingTimer > 0) {
+            opp.atkCd = Math.max(opp.atkCd, opp.swingTimer + 0.22);
+          }
         } else if (dist <= reach && opp.atkCd <= 0) {
           oMoving = false;
           opp.rotY = Math.atan2(dx, dz);
@@ -10615,8 +10673,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_61Note = {
+    version: 'v2.1.61 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[결투장 상대 무기 색상 정상화] 바닥 적군 표시 링(ringColor)과 무기 발광색(glowColor)을 분리하여, 결투장 상대도 발밑은 붉은 링으로 명확히 구분되면서 무기 자체는 고유 색상(이도류 흑검·청검 등) 그대로 표시되도록 수정',
+      '[결투장 AI 스킬 이펙트 중간 누락 완전 수정] 스타버스트 스트림(2.16초)·디 이클립스(2.28초)·노바 어센션(1.88초) 등 긴 연타 스킬이 1.65초 제한 및 5타 예약 때문에 후반부 이펙트가 비던 문제를 수정하여, 전체 애니메이션 구간(최대 10~11연타 + X자 피니시 + 실시간 위치 추적)에 걸쳐 끊김 없이 검기 이펙트가 출력되도록 개선',
+      '[밝은 결투장 바닥 스킬 이펙트 시인성 보강] 결투장 입장 시 combatVfx.setBrightArenaMode(true)를 적용해 밝은 흰색 바닥에서 검기·슬래시·충격파가 가산 합성(Additive)으로 증발하지 않고 선명한 고대비 색상으로 표시되도록 보정'
+    ]
+  };
   const v2_1_60Note = {
-    version: 'v2.1.60 (현재 버전)',
+    version: 'v2.1.60',
     date: '2026-12-07',
     items: [
       '[원거리·바닥 광역 장판기 가드 불가 적용] 원형 폭격·충격파·직선 마력 광선·직선 지진파·쉐어 장판 등 광역 장판기는 정면 가드·패링을 관통하며(가드 중 피격 시 💥 가드 불가 표시 + 가드 해제), 이동·회피로 파훼하도록 전투 택틱을 강화 (근거리 휘두르기 및 단일 마력 구체·화살은 기존처럼 가드·패링 가능)',
@@ -11599,7 +11666,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

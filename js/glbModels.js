@@ -2537,7 +2537,8 @@ export function createAnimatedGlbModel(key, opts = {}) {
     isMidBoss = false,
     isBoss = false,
     isAlly = false,
-    glowColor = 0x38bdf8
+    glowColor = 0x38bdf8,
+    ringColor = null
   } = opts;
 
   // forest_pig.glb faces +X natively -> rotate -90 deg around Y to face +Z forward
@@ -2686,7 +2687,7 @@ export function createAnimatedGlbModel(key, opts = {}) {
   } else if (isAlly) {
     const allyRing = new THREE.Mesh(
       new THREE.RingGeometry(0.55, 0.7, 24),
-      new THREE.MeshBasicMaterial({ color: glowColor || 0x22c55e, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: ringColor || glowColor || 0x22c55e, transparent: true, opacity: 0.74, side: THREE.DoubleSide })
     );
     allyRing.rotation.x = -Math.PI / 2;
     allyRing.position.y = 0.04;
@@ -4689,6 +4690,48 @@ export function createCombatVfxManager(scene) {
     }
   }
 
+  let brightArenaMode = false;
+  function setBrightArenaMode(enabled) {
+    const next = Boolean(enabled);
+    if (next === brightArenaMode) return;
+    brightArenaMode = next;
+    const targetBlend = next ? THREE.NormalBlending : THREE.AdditiveBlending;
+    beamPool.forEach((b) => {
+      b.outerMat.blending = targetBlend;
+      b.outerMat.needsUpdate = true;
+      b.coreMat.blending = targetBlend;
+      b.coreMat.needsUpdate = true;
+    });
+    spiralRingPool.forEach((r) => {
+      r.mat.blending = targetBlend;
+      r.mat.needsUpdate = true;
+    });
+    slashPool.forEach((s) => {
+      s.coreMat.blending = targetBlend;
+      s.coreMat.needsUpdate = true;
+      s.streakMat.blending = targetBlend;
+      s.streakMat.needsUpdate = true;
+    });
+    wavePool.forEach((w) => {
+      w.rimMat.blending = targetBlend;
+      w.rimMat.needsUpdate = true;
+    });
+    domePool.forEach((d) => {
+      d.mat.blending = targetBlend;
+      d.mat.needsUpdate = true;
+    });
+    shieldWallPool.forEach((sw) => {
+      sw.outerMat.blending = targetBlend;
+      sw.outerMat.needsUpdate = true;
+      sw.innerMat.blending = targetBlend;
+      sw.innerMat.needsUpdate = true;
+    });
+    flashPool.forEach((f) => {
+      f.mat.blending = targetBlend;
+      f.mat.needsUpdate = true;
+    });
+  }
+
   return {
     spawnSlashArc,
     spawnSkillWave,
@@ -4697,6 +4740,7 @@ export function createCombatVfxManager(scene) {
     spawnSacredDome,
     spawnShieldBurst,
     spawnPolygonShatter,
+    setBrightArenaMode,
     addDyingMesh,
     clear,
     update
