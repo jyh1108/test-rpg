@@ -2122,8 +2122,7 @@ function setTownEnvironment(isTown) {
     if (qDrawer) {
       qDrawer.classList.add('hidden');
       qDrawer.classList.remove('open');
-      const arrow = document.getElementById('quick-toggle-arrow');
-      if (arrow) arrow.textContent = '<';
+      if (typeof setQuickToggleArrowState === 'function') setQuickToggleArrowState(false);
     }
     if (labelsLayer) labelsLayer.style.display = 'none';
     if (interactBtn) interactBtn.classList.add('hidden');
@@ -14987,8 +14986,7 @@ window.addEventListener('keydown', (e) => {
     const qd = document.getElementById('quick-drawer');
     if (qd && qd.classList.contains('open')) {
       qd.classList.remove('open');
-      const qa = document.getElementById('quick-toggle-arrow');
-      if (qa) qa.textContent = '<';
+      if (typeof setQuickToggleArrowState === 'function') setQuickToggleArrowState(false);
       return;
     }
     if (isAnyModalOpen()) {
@@ -15369,8 +15367,9 @@ function ensureGuardButtonUI() {
   gBtn.innerHTML = `<span id="guard-icon"></span><small id="guard-label">가드</small><div id="cd-guard" class="cd-overlay"></div>`;
   combatCtrl.appendChild(gBtn);
   setActionBtnImg('guard-icon', './assets/skills/guard.png', '🛡️', false);
-  if (!gBtn.querySelector('.sao-pc-keycap')) {
-    const cap = document.createElement('span');
+  if (!gBtn.querySelector('kbd.sao-pc-keycap')) {
+    gBtn.querySelectorAll('span.sao-pc-keycap').forEach((x) => x.remove());
+    const cap = document.createElement('kbd');
     cap.className = 'sao-pc-keycap';
     cap.textContent = 'F';
     gBtn.appendChild(cap);
@@ -16052,6 +16051,16 @@ document.getElementById('btn-open-guild').addEventListener('click', () => { open
 const quickDrawerEl = document.getElementById('quick-drawer');
 const quickToggleBtn = document.getElementById('btn-quick-toggle');
 const quickToggleArrow = document.getElementById('quick-toggle-arrow');
+function setQuickToggleArrowState(isOpen) {
+  const arrowEl = document.getElementById('quick-toggle-arrow');
+  if (!arrowEl) return;
+  const dir = isOpen ? 'open' : 'closed';
+  if (arrowEl.dataset.saoArrowDir === dir && arrowEl.querySelector('svg')) return;
+  arrowEl.dataset.saoArrowDir = dir;
+  arrowEl.innerHTML = isOpen
+    ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true" style="display:block;pointer-events:none;"><path d="M9 5.5L15.5 12L9 18.5" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true" style="display:block;pointer-events:none;"><path d="M15 5.5L8.5 12L15 18.5" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
 
 // === v21.48 SAO AINCRAD QUICK MENU UI & BESPOKE VECTOR MEDALLION ICONS ===
 const SAO_QUICK_MENU_SPEC = {
@@ -16296,6 +16305,7 @@ function upgradeQuickDrawerToSao() {
     quickToggleBtn.classList.add('sao-qd-orb');
     quickToggleBtn.setAttribute('aria-label', '빠른 메뉴 열기/닫기');
   }
+  setQuickToggleArrowState(Boolean(quickDrawerEl?.classList.contains('open')));
 }
 
 upgradeQuickDrawerToSao();
@@ -16304,21 +16314,21 @@ if (quickToggleBtn && quickDrawerEl) {
   quickToggleBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     const isOpen = quickDrawerEl.classList.toggle('open');
-    if (quickToggleArrow) quickToggleArrow.textContent = isOpen ? '>' : '<';
+    setQuickToggleArrowState(isOpen);
   });
   // Close SAO Quick Menu smoothly when tapping outside
   document.addEventListener('pointerdown', (e) => {
     if (!quickDrawerEl.classList.contains('open')) return;
     if (quickDrawerEl.contains(e.target)) return;
     quickDrawerEl.classList.remove('open');
-    if (quickToggleArrow) quickToggleArrow.textContent = '<';
+    setQuickToggleArrowState(false);
   });
 }
 
 function openTownMenuAction(actionId) {
   if (quickDrawerEl) {
     quickDrawerEl.classList.remove('open');
-    if (quickToggleArrow) quickToggleArrow.textContent = '<';
+    setQuickToggleArrowState(false);
   }
   if (actionId === 'tower') {
     renderTowerModal();
@@ -16385,8 +16395,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_77_2Note = {
+    version: 'v2.1.77.2 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[가로모드 던전 입장 확인창(#modal-ai-confirm) 스크롤 및 컴팩트 배치 수정] 가로모드에서 [AI 동료와 함께 입장 / 혼자 입장 / 취소] 버튼이 잘려 입장할 수 없던 문제를 내부 터치 스크롤 허용 + 가로모드 컴팩트 레이아웃으로 해결',
+      '[PC판 몬스터 총 체력바 상단 중앙 고정 & 스킬 아이콘 키캡 수정] #boss-hud가 우측으로 치우치던 원인을 fixed 상단 중앙 정렬로 바로잡고, 스킬 버튼 아이콘을 가리고 잘리던 거대한 span 키캡을 깔끔한 소형 kbd 상단 배지(SPC/Q/E/SHF/F/1)로 교체',
+      '[PC판 빠른 메뉴(< / >) 화살표 정중앙 정렬] 폰트 기준선 편차로 치우치던 텍스트 화살표를 정중앙 벡터 SVG 화살표로 교체해 PC·모바일 모두 완벽한 중앙 정렬 구현',
+      '[고레벨 미착용 장비 인벤토리 이미지 깨짐 수정] 캐릭터보다 레벨이 높은 장비(빨간 Lv 표시)의 아이콘 PNG가 좌측 상단 잠금 배지에 들어가고 중앙에 깨진 아이콘이 뜨던 문제를 자동 교정해 정상 장비 이미지와 🔒 잠금 배지가 정확히 표시되도록 수정'
+    ]
+  };
   const v2_1_77_1Note = {
-    version: 'v2.1.77.1 (현재 버전)',
+    version: 'v2.1.77.1',
     date: '2026-12-08',
     items: [
       '[파티 모집 올리기 프리징(멈춤) 완전 수정] 파티 생성 탭 진입 시 옵저버가 옵션 텍스트를 반복 덮어쓰며 무한 루프에 빠지던 치명적 버그를 수정하고, MutationObserver에 자체 변경 비우기(takeRecords)와 과호출 차단 안전장치를 추가',
@@ -17588,7 +17608,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -19766,6 +19786,106 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       }
     }
 
+
+    // v21.77.2: Repair Inventory tiles (especially over-level items where itemLevel > player.level!)
+    // Prevents refreshWeaponIcons() from stuffing gear PNG into tiny top-left lock badge while leaving cyan emoji in center
+    if (modalId === 'modal-inventory' && save) {
+      const repairInvGearTiles = () => {
+        const eqList = Object.values(save.equipped || {}).filter(Boolean);
+        const bagList = Array.isArray(save.bag) ? save.bag.filter(Boolean) : [];
+        const stoList = Array.isArray(save.storage) ? save.storage.filter(Boolean) : [];
+        const byUid = new Map();
+        [...eqList, ...bagList, ...stoList].forEach((it) => { if (it?.uid) byUid.set(String(it.uid), it); });
+        const playerLv = Math.max(1, Number(save.level || 1));
+
+        root.querySelectorAll('[data-uid]').forEach((tile) => {
+          if (tile.closest('.inv-detail-card')) return;
+          const uid = String(tile.dataset.uid || '');
+          const item = byUid.get(uid);
+          if (!item) return;
+          const iconPath = getItemIconPath(item);
+          if (!iconPath) return;
+
+          const isOverLv = (Number(item.itemLevel || 1)) > playerLv;
+          const isLockedItem = Boolean(item.locked);
+          const children = Array.from(tile.children || []);
+          const isBadgeEl = (el) => {
+            if (!el) return false;
+            const cls = String(el.className || '');
+            const txt = (el.textContent || '').trim();
+            if (/lock|req|lv|plus|tag|badge|elem|chk|check|loc/i.test(cls)) return true;
+            if (/^(Lv\.?\s*\d+|\+\d+|🔒|🔐|✓|✔|착용|가방|창고)$/i.test(txt)) return true;
+            const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+            if (r && r.width > 0 && r.width < 26 && r.height > 0 && r.height < 26) return true;
+            return false;
+          };
+
+          // 1) Pull any erroneously placed gear <img> OUT of tiny corner lock/level badges and restore 🔒
+          children.forEach((ch) => {
+            if (!isBadgeEl(ch)) return;
+            const wrongImg = ch.querySelector('img.wep-icon-img, img[src*="/assets/gear/"], img[src*="/assets/weapons/"]');
+            if (wrongImg) {
+              wrongImg.remove();
+              const cls = String(ch.className || '');
+              if (/lock|req/i.test(cls) || isOverLv || isLockedItem) {
+                ch.textContent = '🔒';
+                ch.classList.add('sao-inv-lock-badge');
+              }
+            }
+          });
+
+          // 2) Find the real center icon holder (explicit class first, otherwise non-badge span/div)
+          let iconHolder = tile.querySelector('.inv-slot-ico, .inv-eq-ico, .inv-item-ico, .inv-ico, .item-icon, .slot-ico');
+          if (!iconHolder) {
+            iconHolder = children.find((ch) => ch.tagName !== 'IMG' && !isBadgeEl(ch));
+          }
+
+          if (iconHolder) {
+            const curImg = iconHolder.querySelector('img');
+            const curSrc = curImg?.getAttribute('src') || '';
+            const hasStrayEmoji = Array.from(iconHolder.childNodes).some(
+              (cn) => cn.nodeType === 3 && (cn.nodeValue || '').trim().length > 0
+            );
+            if (!curImg || curSrc !== iconPath || hasStrayEmoji) {
+              iconHolder.innerHTML = `<img class="wep-icon-img sao-inv-fixed-img" src="${iconPath}" alt="" draggable="false" />`;
+            } else {
+              curImg.classList.add('sao-inv-fixed-img');
+            }
+          } else {
+            // Tile has no separate icon wrapper -> ensure a clean centered <img> exists & clear raw emoji text nodes
+            Array.from(tile.childNodes).forEach((cn) => {
+              if (cn.nodeType === 3 && (cn.nodeValue || '').trim() && !/^(Lv\.?\s*\d+|\+\d+)$/i.test(cn.nodeValue.trim())) {
+                cn.nodeValue = '';
+              }
+            });
+            let directImg = Array.from(tile.children).find((ch) => ch.tagName === 'IMG');
+            if (!directImg) {
+              directImg = document.createElement('img');
+              directImg.className = 'wep-icon-img sao-inv-fixed-img';
+              directImg.alt = '';
+              directImg.draggable = false;
+              directImg.src = iconPath;
+              tile.insertBefore(directImg, tile.firstChild);
+            } else if (directImg.getAttribute('src') !== iconPath) {
+              directImg.setAttribute('src', iconPath);
+            }
+          }
+        });
+      };
+
+      repairInvGearTiles();
+      if (!root._invTileFixPending) {
+        root._invTileFixPending = true;
+        requestAnimationFrame(() => {
+          repairInvGearTiles();
+          setTimeout(() => {
+            root._invTileFixPending = false;
+            repairInvGearTiles();
+          }, 60);
+        });
+      }
+    }
+
     // v21.50: Inventory UX polish — Rename "던전 장비" -> "장비" & inject compact "등급정리" / "창고정리" button!
     if (modalId === 'modal-inventory') {
       const invHdr = root.querySelector('.inv-right-header');
@@ -21836,13 +21956,52 @@ function ensureResponsivePcLandscapeUI() {
         transform: none !important;
       }
 
-      /* Boss HUD centered & compact horizontally so arena center stays wide open */
+      /* Crisp centering for Quick Menu Toggle Arrow (< / >) across PC & Mobile */
+      #btn-quick-toggle {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 0 !important;
+        line-height: 1 !important;
+      }
+      #quick-toggle-arrow {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 100% !important;
+        height: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        line-height: 1 !important;
+      }
+      /* Clean Inventory fixed gear icon & corner lock badge */
+      .sao-inv-fixed-img {
+        width: 100% !important;
+        height: 100% !important;
+        max-width: 46px !important;
+        max-height: 46px !important;
+        object-fit: contain !important;
+        display: block !important;
+        margin: 0 auto !important;
+        pointer-events: none !important;
+      }
+      .sao-inv-lock-badge {
+        font-size: 11px !important;
+        line-height: 1 !important;
+        z-index: 4 !important;
+      }
+
+      /* Boss HUD: MUST be position:fixed + margin:0 so left:50% + translateX(-50%) sits dead-center at TOP! */
       body.sao-vp-wide #boss-hud {
+        position: fixed !important;
+        top: 58px !important;
         left: 50% !important;
         right: auto !important;
+        margin: 0 !important;
         transform: translateX(-50%) !important;
-        width: min(50vw, 460px) !important;
-        max-width: 460px !important;
+        width: min(48vw, 480px) !important;
+        max-width: 480px !important;
+        z-index: 45 !important;
       }
 
       /* Mechanics & Toast banners cleanly centered */
@@ -21913,14 +22072,68 @@ function ensureResponsivePcLandscapeUI() {
 
       /* Modals: Fit every screen ratio smoothly with guaranteed internal scroll */
       body.sao-vp-wide .modal {
-        padding: 10px max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)) !important;
+        padding: 8px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)) !important;
         box-sizing: border-box !important;
       }
       body.sao-vp-wide .modal > .modal-card,
       body.sao-vp-wide .modal > .modal-content,
       body.sao-vp-wide .modal > div:not(.inv-confirm-overlay) {
-        max-height: 88dvh !important;
+        max-height: 90dvh !important;
         box-sizing: border-box !important;
+      }
+      /* Solo / AI Entry Confirm & Result Modals MUST scroll smoothly in short landscape heights! */
+      body.sao-vp-wide #modal-ai-confirm,
+      body.sao-vp-wide #modal-result,
+      body.sao-vp-wide #modal-exit-confirm {
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        touch-action: pan-y !important;
+      }
+      body.sao-vp-wide #modal-ai-confirm > div,
+      body.sao-vp-wide #modal-ai-confirm .modal-card,
+      body.sao-vp-wide #modal-result > div,
+      body.sao-vp-wide #modal-result .modal-card {
+        max-height: 92dvh !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
+        touch-action: pan-y !important;
+      }
+      /* Compact Mobile Landscape layout for #modal-ai-confirm so ALL entry buttons fit cleanly */
+      body.sao-vp-mobile-landscape #modal-ai-confirm > div,
+      body.sao-vp-mobile-landscape #modal-ai-confirm .modal-card {
+        width: min(86vw, 480px) !important;
+        max-width: 480px !important;
+        padding: 10px 14px 12px !important;
+      }
+      body.sao-vp-mobile-landscape #modal-ai-confirm #sao-ai-stage-title {
+        font-size: 15px !important;
+        margin: 2px 0 !important;
+      }
+      body.sao-vp-mobile-landscape #modal-ai-confirm #sao-ai-stage-sub {
+        font-size: 11.5px !important;
+        margin-bottom: 6px !important;
+      }
+      body.sao-vp-mobile-landscape #modal-ai-confirm .sao-ai-squad-preview {
+        gap: 6px !important;
+        margin: 6px 0 !important;
+      }
+      body.sao-vp-mobile-landscape #modal-ai-confirm .sao-ai-chip {
+        padding: 6px 4px !important;
+      }
+      body.sao-vp-mobile-landscape #modal-ai-confirm .sao-ai-wep-wrap {
+        width: 28px !important;
+        height: 28px !important;
+      }
+      body.sao-vp-mobile-landscape #modal-ai-confirm .sao-ai-tool-btn {
+        padding: 6px 10px !important;
+        font-size: 12px !important;
+        margin: 4px 0 6px !important;
+      }
+      body.sao-vp-mobile-landscape #modal-ai-confirm button {
+        padding-top: 8px !important;
+        padding-bottom: 8px !important;
+        min-height: 36px !important;
       }
 
       /* =====================================================================
@@ -22153,27 +22366,39 @@ function ensureResponsivePcLandscapeUI() {
         max-height: 84dvh !important;
       }
 
-      /* PC Keycap Badges on Action Buttons (ONLY shown in PC Desktop mode!) */
-      .sao-pc-keycap {
-        display: none;
-        position: absolute;
-        top: -6px;
-        left: -4px;
-        padding: 1px 5px;
-        border-radius: 5px;
-        background: rgba(9, 15, 30, 0.92);
-        border: 1px solid rgba(125, 211, 252, 0.72);
-        color: #e0f2fe;
-        font-size: 9.5px;
-        font-weight: 900;
-        line-height: 1.25;
-        letter-spacing: 0.02em;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
-        pointer-events: none;
-        z-index: 6;
+      /* PC Keycap Badges on Action Buttons (Uses <kbd>, never hijacked by .act-btn span, never clipped by circular overflow!) */
+      kbd.sao-pc-keycap {
+        display: none !important;
       }
-      body.sao-vp-pc.sao-input-pc .sao-pc-keycap {
-        display: inline-block;
+      body.sao-vp-pc.sao-input-pc .act-btn > kbd.sao-pc-keycap,
+      body.sao-vp-pc.sao-input-pc .qslot-btn > kbd.sao-pc-keycap {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        position: absolute !important;
+        top: 2px !important;
+        left: 50% !important;
+        right: auto !important;
+        bottom: auto !important;
+        transform: translateX(-50%) !important;
+        width: auto !important;
+        height: auto !important;
+        min-width: 16px !important;
+        padding: 1px 4px !important;
+        margin: 0 !important;
+        border-radius: 4px !important;
+        background: rgba(8, 14, 28, 0.88) !important;
+        border: 1px solid rgba(125, 211, 252, 0.70) !important;
+        color: #fde047 !important;
+        font-family: inherit !important;
+        font-size: 8.5px !important;
+        font-weight: 900 !important;
+        line-height: 1.15 !important;
+        letter-spacing: 0.02em !important;
+        white-space: nowrap !important;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65) !important;
+        pointer-events: none !important;
+        z-index: 7 !important;
       }
 
       /* Sleek Bottom-Left PC Controls Hint Bar (ONLY shown in PC Desktop mode!) */
@@ -22214,19 +22439,21 @@ function ensureResponsivePcLandscapeUI() {
     (document.head || document.documentElement).appendChild(st);
   }
 
-  // Inject PC Keycap Badges onto Combat Action Buttons & Quickslot
+  // Inject crisp <kbd> PC Keycap Badges onto Combat Action Buttons & Quickslot
   const keyMap = [
-    ['btn-attack', 'Space'],
+    ['btn-attack', 'SPC'],
     ['btn-skill1', 'Q'],
     ['btn-skill2', 'E'],
-    ['btn-dodge', 'Shift'],
+    ['btn-dodge', 'SHF'],
     ['btn-guard', 'F'],
     ['qslot-0', '1']
   ];
   keyMap.forEach(([id, label]) => {
     const el = document.getElementById(id);
-    if (!el || el.querySelector('.sao-pc-keycap')) return;
-    const cap = document.createElement('span');
+    if (!el) return;
+    el.querySelectorAll('span.sao-pc-keycap').forEach((oldSp) => oldSp.remove());
+    if (el.querySelector('kbd.sao-pc-keycap')) return;
+    const cap = document.createElement('kbd');
     cap.className = 'sao-pc-keycap';
     cap.textContent = label;
     el.appendChild(cap);
