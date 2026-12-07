@@ -707,6 +707,18 @@ export function installWeaponSystem() {
   }
   const REMOVED_MAGIC_SETS = new Set(['f1_tolbana', 'f3_venom', 'f4_seraph', 'f5_frost']);
   if (GEAR_SETS && typeof GEAR_SETS === 'object') {
+    if (!GEAR_SETS.f6_worldtree) {
+      GEAR_SETS.f6_worldtree = {
+        id: 'f6_worldtree',
+        name: '세계수 수호자',
+        tag: '6층 고대 숲 · 생명/강타',
+        statBias: ['str', 'vit', 'res'],
+        bonuses: [
+          { count: 2, hpPct: 14, defPct: 12, desc: '최대 HP +14%, 방어력 +12%' },
+          { count: 4, patkPct: 18, critPct: 6, stats: { str: 6, vit: 6 }, desc: '공격력 +18%, 치명타 +6%, 힘 +6, 체력 +6' }
+        ]
+      };
+    }
     Object.values(GEAR_SETS).forEach((gs) => {
       if (!gs) return;
       if (Array.isArray(gs.statBias)) {
@@ -828,6 +840,37 @@ export function installWeaponSystem() {
         f.gimmick = '대지 붕괴 2연타·광폭 대지 포효(2페이즈 낙석 7곳, 가드 불가) & 바위 난투! HP 50%/25% 구울 소환 포효는 황금 장판 타이밍에 패링으로 차단 가능!';
       }
     });
+
+    // v21.65: Open Floor 6 (Ancient World Tree Forest & Root Colossus Boss) & push lockedFuture to Floor 7~100!
+    if (!FLOORS.some((f) => f && f.floor === 6 && !f.lockedFuture)) {
+      const f5 = FLOORS.find((f) => f && f.floor === 5) || {};
+      const f6Def = {
+        ...f5,
+        floor: 6,
+        lockedFuture: false,
+        dungeonId: '6-1',
+        theme: '고대 세계수의 숲 (나무 골렘)',
+        name: '고대 뿌리 거신',
+        mechanicType: 'root_colossus',
+        minLv: 19,
+        maxLv: 25,
+        maxHp: Math.round((f5.maxHp || 38000) * 1.42),
+        atk: Math.round((f5.atk || 295) * 1.24),
+        rewardExp: Math.round((f5.rewardExp || 520) * 1.38),
+        rewardCol: Math.round((f5.rewardCol || 4200) * 1.35),
+        rewardStone: Math.round((f5.rewardStone || 18) * 1.30),
+        dropSets: ['f6_worldtree'],
+        gimmick: '대지 뿌리 분출·세계수의 뿌리 창(가드 불가) & 가시 씨앗 난사! HP 50%/25% 숲의 수호 소환은 황금 장판 패링으로 차단 가능!',
+        _bal213: true
+      };
+      const lockedIdx = FLOORS.findIndex((f) => f && f.lockedFuture);
+      if (lockedIdx >= 0) {
+        FLOORS[lockedIdx].floor = 7;
+        FLOORS.splice(lockedIdx, 0, f6Def);
+      } else {
+        FLOORS.push(f6Def);
+      }
+    }
   }
 
   // 5) Patch Armor/Accessory base HP (-48%) & DEF (-50%)
@@ -872,6 +915,25 @@ export function installWeaponSystem() {
         dg.midBossName = '폭식하는 구울 대장';
       }
     });
+    if (!DUNGEONS['6-1']) {
+      const dg5 = DUNGEONS['5-1'] || { mobHp: 1650, midBossHp: 4600, mobAtk: 145, midBossAtk: 215, mobExp: 95, mobCol: 320, waves: [4, 5, 'midboss'] };
+      DUNGEONS['6-1'] = {
+        ...dg5,
+        id: '6-1',
+        floor: 6,
+        name: '고대 세계수의 숲 (나무 골렘 서식지)',
+        mobName: '고대 나무 골렘',
+        midBossName: '거대 이끼 나무 골렘',
+        mobHp: Math.round((dg5.mobHp || 1650) * 1.38),
+        midBossHp: Math.round((dg5.midBossHp || 4600) * 1.40),
+        mobAtk: Math.round((dg5.mobAtk || 145) * 1.22),
+        midBossAtk: Math.round((dg5.midBossAtk || 215) * 1.24),
+        mobExp: Math.round((dg5.mobExp || 95) * 1.36),
+        mobCol: Math.round((dg5.mobCol || 320) * 1.35),
+        waves: [4, 5, 'midboss'],
+        _bal213: true
+      };
+    }
     delete DUNGEONS['2-2'];
   }
 }
@@ -882,7 +944,8 @@ export const FLOOR_DROP_LEVEL_RANGES = {
   2: { minLv: 2, maxLv: 6 },
   3: { minLv: 5, maxLv: 10 },
   4: { minLv: 9, maxLv: 15 },
-  5: { minLv: 14, maxLv: 20 }
+  5: { minLv: 14, maxLv: 20 },
+  6: { minLv: 19, maxLv: 25 }
 };
 
 const WEAPON_DISPLAY_BASE_NAMES = {

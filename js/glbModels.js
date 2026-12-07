@@ -19,6 +19,8 @@ export const GLB_PATHS = {
   orc_berserker: './assets/models/orc_berserker.glb',
   ghoul: './assets/models/ghoul.glb',
   ashen_troll: './assets/models/ashen_troll.glb',
+  tree_golem: './assets/models/tree_golem.glb',
+  boss_tree_golem: './assets/models/boss_tree_golem.glb',
   villager_klein: './assets/models/villager_klein.glb',
   villager_knight: './assets/models/villager_knight.glb',
   villager_rogue: './assets/models/villager_rogue.glb'
@@ -2654,6 +2656,8 @@ export function createAnimatedGlbModel(key, opts = {}) {
     : key === 'goblin_assassin' ? 0.72 * scale
     : key === 'goblin_mage' ? 0.76 * scale
     : key === 'magma_goblin' ? 0.68 * scale
+    : key === 'boss_tree_golem' ? 1.82 * scale
+    : key === 'tree_golem' ? 1.02 * scale
     : key === 'ashen_troll' ? 1.48 * scale
     : key === 'ghoul' ? 0.86 * scale
     : key === 'orc_berserker' ? 1.05 * scale
@@ -2670,9 +2674,9 @@ export function createAnimatedGlbModel(key, opts = {}) {
 
   // Subtle ground ring for Floor Boss / Mid-Boss / Ally readability
   if (isBoss) {
-    const rIn = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.28 : (key === 'orc_berserker' ? 1.55 : (key === 'ashen_troll' ? 1.72 : 1.85));
-    const rOut = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.58 : (key === 'orc_berserker' ? 1.88 : (key === 'ashen_troll' ? 2.08 : 2.22));
-    const rCol = key === 'goblin_mage' ? 0xa855f7 : (key === 'goblin_assassin' ? 0xc026d3 : (key === 'orc_berserker' ? 0xdc2626 : (key === 'ashen_troll' ? 0x14b8a6 : 0xef4444)));
+    const rIn = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.28 : (key === 'orc_berserker' ? 1.55 : (key === 'ashen_troll' ? 1.72 : (key === 'boss_tree_golem' ? 1.92 : 1.85)));
+    const rOut = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.58 : (key === 'orc_berserker' ? 1.88 : (key === 'ashen_troll' ? 2.08 : (key === 'boss_tree_golem' ? 2.32 : 2.22)));
+    const rCol = key === 'goblin_mage' ? 0xa855f7 : (key === 'goblin_assassin' ? 0xc026d3 : (key === 'orc_berserker' ? 0xdc2626 : (key === 'ashen_troll' ? 0x14b8a6 : (key === 'boss_tree_golem' ? 0x22c55e : 0xef4444))));
     const bossRing = new THREE.Mesh(
       new THREE.RingGeometry(rIn, rOut, 36),
       new THREE.MeshBasicMaterial({ color: rCol, transparent: true, opacity: 0.76, side: THREE.DoubleSide })
@@ -2857,6 +2861,22 @@ export function createAnimatedGlbModel(key, opts = {}) {
         this.actionTimer = this.actionDuration;
         return { variant: v, duration: this.actionDuration };
       }
+      if (key === 'tree_golem') {
+        const v = typeof comboStep === 'number' ? (comboStep % 2) : ((this.comboIndex + 1) % 2);
+        this.comboIndex = v;
+        this.actionType = 'attack';
+        this.actionDuration = v === 1 ? 0.62 : 0.48;
+        this.actionTimer = this.actionDuration;
+        return { variant: v, duration: this.actionDuration };
+      }
+      if (key === 'boss_tree_golem') {
+        const v = typeof comboStep === 'number' ? (comboStep % 3) : ((this.comboIndex + 1) % 3);
+        this.comboIndex = v;
+        this.actionType = 'attack';
+        this.actionDuration = v === 0 ? 0.64 : (v === 1 ? 0.78 : 0.68);
+        this.actionTimer = this.actionDuration;
+        return { variant: v, duration: this.actionDuration };
+      }
 
       if (typeof comboStep === 'number') this.comboIndex = comboStep % 3;
       else this.comboIndex = (this.comboIndex + 1) % 3;
@@ -3023,6 +3043,10 @@ export function createAnimatedGlbModel(key, opts = {}) {
           this._applyGhoulCombatPose(p);
         } else if (key === 'ashen_troll') {
           this._applyAshenTrollCombatPose(p);
+        } else if (key === 'tree_golem') {
+          this._applyTreeGolemCombatPose(p);
+        } else if (key === 'boss_tree_golem') {
+          this._applyRootColossusCombatPose(p);
         }
 
         if (this.actionTimer <= 0) {
@@ -3543,6 +3567,86 @@ export function createAnimatedGlbModel(key, opts = {}) {
         applyParentDeltaEuler(bones.Head, -0.22 * env, 0, 0);
         applyParentDeltaEuler(bones.RightArm, (-0.42 + s * 1.15) * decay, s * 0.55, -1.10 * decay);
         applyParentDeltaEuler(bones.LeftArm, -0.25 * env, -0.45 * env, 0.65 * env);
+      }
+    },
+
+    _applyTreeGolemCombatPose(p) {
+      if (this.actionType === 'windup') {
+        const w = Math.min(1, p * 1.4);
+        cloned.position.y = 0.04 * w;
+        applyParentDeltaEuler(bones.Spine1, -0.16 * w, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.35 * w, 0.25 * w, -1.15 * w);
+        applyParentDeltaEuler(bones.LeftArm, -0.35 * w, -0.25 * w, 1.15 * w);
+        return;
+      }
+      if (this.actionType !== 'attack') return;
+      const env = Math.sin(p * Math.PI);
+      const decay = p > 0.76 ? 1 - (p - 0.76) / 0.24 : 1;
+      if (this.comboIndex === 0) {
+        // Heavy Timber Haymaker Sweep
+        const sw = p < 0.26 ? -(p / 0.26) * 0.90 : -0.90 + Math.min(1, (p - 0.26) / 0.44) * 1.95;
+        const s = sw * decay;
+        cloned.position.z = baseOffsetZ + env * 0.26;
+        applyParentDeltaEuler(bones.Spine1, 0.14 * env, s * 0.30, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.12 * env, s * 0.34, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.20 * decay, (0.18 + s * 0.88) * decay, -0.82 * decay);
+        applyParentDeltaEuler(bones.LeftArm, 0.16 * env, -0.32 * env, 0.40 * env);
+      } else {
+        // Two-Handed Overhead Branch Slam
+        const sl = p < 0.30 ? -(p / 0.30) : -1 + Math.min(1, (p - 0.30) / 0.38) * 2.25;
+        const s = sl * decay;
+        cloned.position.y = Math.max(0, Math.sin(Math.min(1, p * 1.35) * Math.PI) * 0.22);
+        cloned.position.z = baseOffsetZ + Math.max(0, s) * 0.28;
+        applyParentDeltaEuler(bones.Spine1, (0.30 * s + 0.12) * decay, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, (-0.30 + s * 1.00) * decay, 0.26 * decay, (-1.22 + s * 0.68) * decay);
+        applyParentDeltaEuler(bones.LeftArm, (-0.30 + s * 1.00) * decay, -0.26 * decay, (1.22 - s * 0.68) * decay);
+      }
+    },
+
+    _applyRootColossusCombatPose(p) {
+      if (this.actionType === 'windup') {
+        const w = Math.min(1, p * 1.35);
+        cloned.position.y = 0.08 * w;
+        applyParentDeltaEuler(bones.Spine1, -0.20 * w, 0, 0);
+        applyParentDeltaEuler(bones.Spine2, -0.18 * w, 0, 0);
+        applyParentDeltaEuler(bones.Head, -0.20 * w, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.40 * w, 0.22 * w, -1.30 * w);
+        applyParentDeltaEuler(bones.LeftArm, -0.40 * w, -0.22 * w, 1.30 * w);
+        applyParentDeltaEuler(bones.RightForeArm, -0.22 * w, 0.32 * w, 0);
+        applyParentDeltaEuler(bones.LeftForeArm, -0.22 * w, -0.32 * w, 0);
+        return;
+      }
+      if (this.actionType !== 'attack') return;
+      const env = Math.sin(p * Math.PI);
+      const decay = p > 0.76 ? 1 - (p - 0.76) / 0.24 : 1;
+      if (this.comboIndex === 0) {
+        // Colossal Timber Horizontal Sweep (Front 90° Cone)
+        const sw = p < 0.24 ? -(p / 0.24) * 0.85 : -0.85 + Math.min(1, (p - 0.24) / 0.44) * 1.85;
+        const s = sw * decay;
+        cloned.position.z = baseOffsetZ + env * 0.34;
+        applyParentDeltaEuler(bones.Spine1, 0.14 * env, s * 0.26, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.14 * env, s * 0.32, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.18 * decay, (0.20 + s * 0.86) * decay, -0.82 * decay);
+        applyParentDeltaEuler(bones.LeftArm, 0.18 * env, -0.36 * env, 0.45 * env);
+      } else if (this.comboIndex === 1) {
+        // Earth-Piercing Two-Handed Root Slam
+        const sl = p < 0.28 ? -(p / 0.28) : -1 + Math.min(1, (p - 0.28) / 0.38) * 2.35;
+        const s = sl * decay;
+        cloned.position.y = Math.max(0, Math.sin(Math.min(1, p * 1.3) * Math.PI) * 0.26);
+        cloned.position.z = baseOffsetZ + Math.max(0, s) * 0.36;
+        applyParentDeltaEuler(bones.Spine1, (0.34 * s + 0.14) * decay, 0, 0);
+        applyParentDeltaEuler(bones.Spine2, (0.26 * s + 0.10) * decay, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, (-0.34 + s * 1.05) * decay, 0.30 * decay, (-1.28 + s * 0.70) * decay);
+        applyParentDeltaEuler(bones.LeftArm, (-0.34 + s * 1.05) * decay, -0.30 * decay, (1.28 - s * 0.70) * decay);
+      } else {
+        // Ancient Canopy Roar / Thorn Seed Volley Cast
+        const th = p < 0.32 ? -(p / 0.32) : -1 + Math.min(1, (p - 0.32) / 0.36) * 2.20;
+        const s = th * decay;
+        cloned.position.z = baseOffsetZ + Math.max(0, s) * 0.24;
+        applyParentDeltaEuler(bones.Spine1, -0.12 * env + 0.16 * s * decay, s * 0.24, 0);
+        applyParentDeltaEuler(bones.Head, -0.26 * env, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, (-0.38 + s * 0.95) * decay, s * 0.42, -1.05 * decay);
+        applyParentDeltaEuler(bones.LeftArm, (-0.38 + s * 0.95) * decay, -s * 0.42, 1.05 * decay);
       }
     }
   };
