@@ -2224,7 +2224,9 @@ function buildHostWorldSnapshot() {
         stT: Number((b.staggeredTimer || 0).toFixed(2)),
         p2: Boolean(b.phase2),
         cs: Boolean(b.castingSpecial),
-        stlh: Boolean((b.stealthTimer || 0) > 0)
+        stlh: Boolean((b.stealthTimer || 0) > 0),
+        sh: Math.round(b.shield || 0),
+        msh: Math.round(b.maxShield || 0)
       },
       mobs: state.mobs.map((m) => ({
         id: m.id, name: m.name, x: Number(m.x.toFixed(2)), z: Number(m.z.toFixed(2)),
@@ -2346,6 +2348,18 @@ function applyClientWorldSnapshot(ws) {
     b.castingSpecial = Boolean(rb.cs);
     b.isStealthed = Boolean(rb.stlh);
     if (b.mesh) b.mesh.visible = !b.isStealthed;
+    const prevSh = b.shield || 0;
+    b.shield = Math.max(0, rb.sh || 0);
+    b.maxShield = Math.max(0, rb.msh || 0);
+    if (b.shield > 0) {
+      if (!b.shieldMesh) attachBossShieldDome(b, 2.75);
+      if (b.shieldMesh) {
+        b.shieldMesh.position.set(b.x, 0, b.z);
+        b.shieldMesh.rotation.y += 0.04;
+      }
+    } else if (prevSh > 0 || b.shieldMesh) {
+      removeBossShieldDome(b);
+    }
 
     if (Array.isArray(ws.mobs)) {
       const seenBossMobIds = new Set();
@@ -2468,12 +2482,21 @@ initPartyBoardUI({
 
     if ((remote.aSeq || 0) > (peer.lastActSeq || 0)) {
       peer.lastActSeq = remote.aSeq;
+      const nowTs = Date.now();
+      if (remote.aT === 'guard') {
+        peer.lastGuardPressTs = nowTs;
+        peer.parryWindowUntil = nowTs + 680;
+      } else if (remote.aT === 'parry') {
+        peer.lastParrySuccessTs = nowTs;
+        peer.parryWindowUntil = nowTs + 680;
+      }
       const rCtrl = peer.mesh?.userData?.animCtrl;
       if (rCtrl) {
         if (remote.aT === 'attack') rCtrl.triggerAttack(remote.aV || 0);
         else if (remote.aT === 'skill1') rCtrl.triggerSkill(1);
         else if (remote.aT === 'skill2') rCtrl.triggerSkill(2);
         else if (remote.aT === 'dodge') rCtrl.triggerDodge();
+        else if (remote.aT === 'guard' && typeof rCtrl.triggerGuard === 'function') rCtrl.triggerGuard(1.0);
       }
     }
   },
@@ -2482,6 +2505,13 @@ initPartyBoardUI({
   },
   onRemoteHitEvent: (hit) => {
     if (!hit || state.mode !== 'combat' || !isOnlineHost(save)) return;
+    if (hit.target === 'parry_check' && hit.checkId) {
+      const rec = activeParryCheckMap[hit.checkId];
+      if (rec && hit.charId) rec.parriedIds.add(String(hit.charId));
+      const pKey = `online_${hit.charId}`;
+      if (state.remotePeers[pKey]) state.remotePeers[pKey].lastParrySuccessTs = Date.now();
+      return;
+    }
     if (hit.target === 'mob' && (state.combatType === 'dungeon' || state.combatType === 'boss')) {
       const m = state.mobs.find((x) => x.id === hit.mobId);
       if (m && m.hp > 0) {
@@ -2497,6 +2527,7 @@ initPartyBoardUI({
   onRemoteTelegraph: (tg) => {
     if (!tg || state.mode !== 'combat' || !isOnlineClient(save)) return;
     if (tg.banner) setMechanicBanner(tg.banner);
+    if (tg.toast) showToast(tg.toast);
     createTelegraph({
       type: tg.type,
       x: tg.x,
@@ -2510,7 +2541,8 @@ initPartyBoardUI({
         if (tg.banner) setMechanicBanner('');
         if (!state.boss || state.player.downed) return;
         const dist = Math.hypot(state.player.x - tg.x, state.player.z - tg.z);
-        const isUnblockable = Boolean(tg.unblockable || tg.type === 'circle' || tg.type === 'share');
+        const isParryCheckCircle = Boolean(tg.parryCheck || tg.unblockable === false);
+        const isUnblockable = isParryCheckCircle ? false : Boolean(tg.unblockable || tg.type === 'circle' || tg.type === 'share');
         if (tg.type === 'share') {
           const aliveCount = 1 + Object.values(state.remotePeers).filter((p) => !p.downed).length;
           const splitDmg = Math.round((state.boss.data.atk * (tg.dmgMult || 2.4)) / Math.max(1, aliveCount));
@@ -2524,7 +2556,19 @@ initPartyBoardUI({
             damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.35)), state.boss.element || 'none', state.boss, { unblockable: Boolean(tg.unblockable) });
           }
         } else if (dist <= tg.radius) {
-          damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none', state.boss, { unblockable: isUnblockable });
+          const hitOpts = { unblockable: isUnblockable };
+          if (tg.parryCheck && tg.parryCheckId) {
+            hitOpts.onParry = () => {
+              sendOnlineHitEvent({ target: 'parry_check', checkId: tg.parryCheckId, charId: save.id, name: save.name });
+              broadcastOnlineAction('parry', 0);
+            };
+          }
+          const res = damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none', state.boss, hitOpts);
+          if (res === 'parry' && tg.parryCheck && tg.parryCheckId && !hitOpts._sent) {
+            hitOpts._sent = true;
+            sendOnlineHitEvent({ target: 'parry_check', checkId: tg.parryCheckId, charId: save.id, name: save.name });
+            broadcastOnlineAction('parry', 0);
+          }
         }
       }
     });
@@ -7977,13 +8021,72 @@ function performAttack(skillObj = null) {
   }
 }
 
+// === v21.67 ALL-IN-ZONE PARRY CHECK (영역 안 전원 패링 시 패턴 차단!) ===
+const activeParryCheckMap = {};
+function evaluateAllInZoneParry(checkId, bossObj, zoneX, zoneZ, zoneRadius, dmgMult, onAllParried, onFailed) {
+  const hostInZone = !state.player.downed && Math.hypot(state.player.x - zoneX, state.player.z - zoneZ) <= zoneRadius;
+  let hostParried = false;
+  if (hostInZone) {
+    const res = damagePlayer(Math.max(12, Math.round(bossObj.data.atk * dmgMult)), bossObj.element || 'none', bossObj, {
+      unblockable: false,
+      onParry: () => { hostParried = true; }
+    });
+    if (res === 'parry') hostParried = true;
+  }
+
+  // Snapshot alive online party members currently inside the golden circle zone
+  const inZonePeers = Object.values(state.remotePeers || {}).filter(
+    (p) => p && !p.downed && p.mode === 'combat' && Math.hypot((p.x ?? 999) - zoneX, (p.z ?? 999) - zoneZ) <= zoneRadius + 0.45
+  );
+
+  const finalize = () => {
+    const rec = activeParryCheckMap[checkId];
+    delete activeParryCheckMap[checkId];
+    if (!state.boss || state.boss !== bossObj || state.boss.hp <= 0) return;
+
+    const nowTs = Date.now();
+    let totalInZone = hostInZone ? 1 : 0;
+    let parriedCount = (hostInZone && hostParried) ? 1 : 0;
+    const missedNames = [];
+    if (hostInZone && !hostParried) missedNames.push(save?.name || '나');
+
+    inZonePeers.forEach((peer) => {
+      totalInZone++;
+      const cid = String(peer.charId || '');
+      const confirmedByEvent = Boolean(rec && cid && rec.parriedIds.has(cid));
+      const confirmedByRecentParry = (nowTs - (peer.lastParrySuccessTs || 0)) <= 950;
+      const confirmedByGuardWindow = nowTs <= (peer.parryWindowUntil || 0) + 280;
+      if (confirmedByEvent || confirmedByRecentParry || confirmedByGuardWindow) {
+        parriedCount++;
+      } else {
+        missedNames.push(peer.name || '파티원');
+      }
+    });
+
+    if (totalInZone > 0 && parriedCount === totalInZone) {
+      onAllParried({ totalInZone, parriedCount });
+    } else {
+      onFailed({ totalInZone, parriedCount, missedNames });
+    }
+  };
+
+  if (inZonePeers.length > 0) {
+    // Allow 220ms network grace window for remote clients' parry_check packets to reach the Host
+    setTimeout(finalize, 220);
+  } else {
+    finalize();
+  }
+}
+
 function triggerFloor6SanctuaryBlessing(isFinal = false) {
   if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
   const b = state.boss;
   const bCtrl = b.mesh?.userData?.animCtrl;
   const aimAng = Math.atan2(state.player.x - b.x, state.player.z - b.z);
   const castDur = 1.25;
-  const roarR = 16.5;
+  const roarR = 12.5;
+  const checkId = `pc6_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  activeParryCheckMap[checkId] = { parriedIds: new Set() };
 
   b.rotY = aimAng;
   if (b.mesh) b.mesh.rotation.y = aimAng;
@@ -7992,16 +8095,20 @@ function triggerFloor6SanctuaryBlessing(isFinal = false) {
   b.swingTimer = castDur + 0.65;
   if (bCtrl) bCtrl.triggerWindup(castDur);
 
+  const castToast = isFinal
+    ? '🛡️ [세계수의 수호막 & 치유] 시전! 황금 영역 안 전원 패링에 성공해야 차단됩니다!'
+    : '🛡️ [세계수의 수호막 & 치유] 준비! 황금 영역 안 사람들이 전부 패링해야 차단됩니다!';
+
   combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xfbbf24, maxRadius: 5.0, duration: 0.48 });
-  spawnFloatingText('🛡️ 세계수의 수호막 & 치유! (패링 차단!)', b.x, b.z, '#fde047');
-  showToast(isFinal
-    ? '🛡️ 고대 뿌리 거신이 강력한 [세계수의 수호막 & 생명 치유]를 시전합니다! 황금 장판 패링으로 차단하세요!'
-    : '🛡️ 고대 뿌리 거신이 [세계수의 수호막 & 생명 치유]를 준비합니다! 황금 장판 타이밍에 패링하면 차단!');
+  spawnFloatingText('🛡️ 영역 안 전원 패링!', b.x, b.z, '#fde047');
+  showToast(castToast);
 
   if (isOnlineHost(save)) {
     broadcastOnlineTelegraph({
       type: 'circle', x: b.x, z: b.z, radius: roarR,
-      duration: castDur, color: 0xfbbf24, dmgMult: 0.42
+      duration: castDur, color: 0xfbbf24, dmgMult: 0.42,
+      unblockable: false, parryCheck: true, parryCheckId: checkId,
+      toast: castToast
     });
   }
 
@@ -8009,10 +8116,11 @@ function triggerFloor6SanctuaryBlessing(isFinal = false) {
     type: 'circle', x: b.x, z: b.z, radius: roarR,
     duration: castDur, color: 0xfbbf24,
     onResolve: () => {
-      if (!state.boss || state.boss.hp <= 0) return;
+      if (!state.boss || state.boss.hp <= 0) { delete activeParryCheckMap[checkId]; return; }
       const cb = state.boss;
       cb.castingSpecial = false;
       if (cb.staggeredTimer > 0 || (cb.parryStunTimer || 0) > 0) {
+        delete activeParryCheckMap[checkId];
         spawnFloatingText('⚡ 치유 수호막 차단!', cb.x, cb.z, '#fde047');
         showToast('⚡ 경직으로 고대 뿌리 거신의 수호막과 치유를 저지했습니다!');
         return;
@@ -8022,42 +8130,41 @@ function triggerFloor6SanctuaryBlessing(isFinal = false) {
       state.shakeTimer = 0.26;
       combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x4ade80, maxRadius: 8.2, duration: 0.44 });
 
-      let parriedBless = false;
-      if (!state.player.downed && Math.hypot(state.player.x - cb.x, state.player.z - cb.z) <= roarR) {
-        const res = damagePlayer(Math.max(12, Math.round(cb.data.atk * 0.42)), cb.element || 'none', cb, {
-          unblockable: false,
-          onParry: () => { parriedBless = true; }
-        });
-        if (res === 'parry') parriedBless = true;
-      }
-
-      if (parriedBless) {
-        cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.25);
-        cb.shield = 0;
-        cb.maxShield = 0;
-        cb.shieldTimer = 0;
-        cb.healTimer = 0;
-        removeBossShieldDome(cb);
-        cb.stagger = Math.min(99, (cb.stagger || 0) + 20);
-        combatVfx.spawnHitSparks({ x: cb.x, y: 2.1, z: cb.z, color: 0xfde047, count: 22 });
-        spawnFloatingText('⚡ 수호막 패링 차단!', cb.x, cb.z, '#fde047');
-        showToast('⚡ 퍼펙트 패링 성공! [세계수의 수호막 & 치유]를 완전히 차단했습니다!');
-        return;
-      }
-
-      // Grant destructible World Tree Shield (12% / 15% Max HP) + 10s Healing Aura (stops immediately when shield breaks!)
-      const shieldPct = isFinal ? 0.15 : 0.12;
-      const shAmt = Math.max(800, Math.round(cb.maxHp * shieldPct));
-      cb.shield = shAmt;
-      cb.maxShield = shAmt;
-      cb.shieldTimer = 10.0;
-      cb.healTimer = 10.0;
-      cb.healTickAccum = 0;
-      attachBossShieldDome(cb, 2.75);
-      combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x22c55e, maxRadius: 6.0, duration: 0.52 });
-      spawnFloatingText(`🛡️ 세계수 수호막 +${shAmt.toLocaleString()}`, cb.x, cb.z, '#4ade80');
-      showToast(`🛡️ 고대 뿌리 거신이 수호막(${shAmt.toLocaleString()})을 펼치고 치유를 시작합니다! 보호막을 파괴해 치유를 끊으세요!`);
-      if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+      evaluateAllInZoneParry(
+        checkId, cb, cb.x, cb.z, roarR, 0.42,
+        ({ totalInZone, parriedCount }) => {
+          cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.25);
+          cb.shield = 0;
+          cb.maxShield = 0;
+          cb.shieldTimer = 0;
+          cb.healTimer = 0;
+          removeBossShieldDome(cb);
+          cb.stagger = Math.min(99, (cb.stagger || 0) + 20);
+          combatVfx.spawnHitSparks({ x: cb.x, y: 2.1, z: cb.z, color: 0xfde047, count: 22 });
+          spawnFloatingText(`⚡ 전원 패링 차단! (${parriedCount}/${totalInZone})`, cb.x, cb.z, '#fde047');
+          showToast(totalInZone > 1
+            ? `⚡ 영역 안 전원 패링 성공(${parriedCount}/${totalInZone}명)! [세계수의 수호막 & 치유]를 완전히 차단했습니다!`
+            : '⚡ 퍼펙트 패링 성공! [세계수의 수호막 & 치유]를 완전히 차단했습니다!');
+          if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+        },
+        ({ totalInZone, parriedCount }) => {
+          const shieldPct = isFinal ? 0.15 : 0.12;
+          const shAmt = Math.max(800, Math.round(cb.maxHp * shieldPct));
+          cb.shield = shAmt;
+          cb.maxShield = shAmt;
+          cb.shieldTimer = 10.0;
+          cb.healTimer = 10.0;
+          cb.healTickAccum = 0;
+          attachBossShieldDome(cb, 2.75);
+          combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x22c55e, maxRadius: 6.0, duration: 0.52 });
+          spawnFloatingText(`🛡️ 세계수 수호막 +${shAmt.toLocaleString()}`, cb.x, cb.z, '#4ade80');
+          const failNote = totalInZone === 0
+            ? '영역 안에 패링한 인원이 없어'
+            : `전원 패링 실패(${parriedCount}/${totalInZone}명 성공)로`;
+          showToast(`🛡️ ${failNote} 고대 뿌리 거신이 수호막(${shAmt.toLocaleString()}) & 치유를 발동합니다!`);
+          if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+        }
+      );
     }
   });
 }
@@ -8068,7 +8175,9 @@ function triggerFloor5SummonRoar(isCaptain = false) {
   const bCtrl = b.mesh?.userData?.animCtrl;
   const aimAng = Math.atan2(state.player.x - b.x, state.player.z - b.z);
   const castDur = 1.25;
-  const roarR = 16.5;
+  const roarR = 12.5;
+  const checkId = `pc5_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  activeParryCheckMap[checkId] = { parriedIds: new Set() };
 
   b.rotY = aimAng;
   if (b.mesh) b.mesh.rotation.y = aimAng;
@@ -8077,16 +8186,20 @@ function triggerFloor5SummonRoar(isCaptain = false) {
   b.swingTimer = castDur + 0.65;
   if (bCtrl) bCtrl.triggerWindup(castDur);
 
+  const castToast = isCaptain
+    ? '🛡️ 트롤이 [구울 대장] 소환을 외칩니다! 황금 영역 안 전원 패링에 성공해야 차단됩니다!'
+    : '🛡️ 트롤이 2페이즈 구울 소환 포효를 준비합니다! 황금 영역 안 사람들이 전부 패링해야 차단됩니다!';
+
   combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xfbbf24, maxRadius: 4.5, duration: 0.48 });
-  spawnFloatingText(isCaptain ? '🛡️ 구울 대장 소환 포효! (패링 차단!)' : '🛡️ 구울 소환 포효! (패링 차단!)', b.x, b.z, '#fde047');
-  showToast(isCaptain
-    ? '🛡️ 트롤이 [폭식하는 구울 대장] 소환을 외칩니다! 황금 장판 타이밍에 패링하면 소환 차단!'
-    : '🛡️ 트롤이 2페이즈 구울 소환 포효를 준비합니다! 황금 장판 타이밍에 패링하면 소환 차단!');
+  spawnFloatingText('🛡️ 영역 안 전원 패링!', b.x, b.z, '#fde047');
+  showToast(castToast);
 
   if (isOnlineHost(save)) {
     broadcastOnlineTelegraph({
       type: 'circle', x: b.x, z: b.z, radius: roarR,
-      duration: castDur, color: 0xfbbf24, dmgMult: 0.45
+      duration: castDur, color: 0xfbbf24, dmgMult: 0.45,
+      unblockable: false, parryCheck: true, parryCheckId: checkId,
+      toast: castToast
     });
   }
 
@@ -8094,11 +8207,11 @@ function triggerFloor5SummonRoar(isCaptain = false) {
     type: 'circle', x: b.x, z: b.z, radius: roarR,
     duration: castDur, color: 0xfbbf24,
     onResolve: () => {
-      if (!state.boss || state.boss.hp <= 0) return;
+      if (!state.boss || state.boss.hp <= 0) { delete activeParryCheckMap[checkId]; return; }
       const cb = state.boss;
       cb.castingSpecial = false;
-      // Interrupted by Stagger Break or prior Parry Stun -> Cancel Summon!
       if (cb.staggeredTimer > 0 || (cb.parryStunTimer || 0) > 0) {
+        delete activeParryCheckMap[checkId];
         cb.regenTimer = 0;
         spawnFloatingText('⚡ 소환 차단!', cb.x, cb.z, '#fde047');
         showToast('⚡ 경직으로 트롤의 구울 소환을 저지했습니다!');
@@ -8109,35 +8222,33 @@ function triggerFloor5SummonRoar(isCaptain = false) {
       state.shakeTimer = 0.26;
       combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0xfbbf24, maxRadius: 7.5, duration: 0.42 });
 
-      let parriedSummon = false;
-      if (!state.player.downed && Math.hypot(state.player.x - cb.x, state.player.z - cb.z) <= roarR) {
-        const res = damagePlayer(Math.max(12, Math.round(cb.data.atk * 0.45)), cb.element || 'none', cb, {
-          unblockable: false,
-          onParry: () => { parriedSummon = true; }
-        });
-        if (res === 'parry') parriedSummon = true;
-      }
-
-      if (parriedSummon) {
-        // Perfect Parry completely cancels the Ghoul Summon (+ bonus stagger & 1.2s stun!)
-        cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.20);
-        cb.regenTimer = 0;
-        cb.stagger = Math.min(99, (cb.stagger || 0) + 18);
-        combatVfx.spawnHitSparks({ x: cb.x, y: 1.8, z: cb.z, color: 0xfde047, count: 20 });
-        spawnFloatingText('⚡ 소환 패링 차단!', cb.x, cb.z, '#fde047');
-        showToast(isCaptain
-          ? '⚡ 퍼펙트 패링 성공! [폭식하는 구울 대장] 소환을 차단했습니다!'
-          : '⚡ 퍼펙트 패링 성공! 구울 2마리 소환과 재생 포효를 차단했습니다!');
-        return;
-      }
-
-      // Not parried -> Summon proceeds (+ 5s Regen Aura on 50% Phase 2 roar)
-      if (!isCaptain) {
-        cb.regenTimer = 5.0;
-        cb.regenTickAccum = 0;
-        combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x34d399, maxRadius: 5.5, duration: 0.52 });
-      }
-      spawnFloor5BossGhoul(isCaptain);
+      evaluateAllInZoneParry(
+        checkId, cb, cb.x, cb.z, roarR, 0.45,
+        ({ totalInZone, parriedCount }) => {
+          cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.20);
+          cb.regenTimer = 0;
+          cb.stagger = Math.min(99, (cb.stagger || 0) + 18);
+          combatVfx.spawnHitSparks({ x: cb.x, y: 1.8, z: cb.z, color: 0xfde047, count: 20 });
+          spawnFloatingText(`⚡ 전원 패링 차단! (${parriedCount}/${totalInZone})`, cb.x, cb.z, '#fde047');
+          showToast(totalInZone > 1
+            ? `⚡ 영역 안 전원 패링 성공(${parriedCount}/${totalInZone}명)! 구울 소환을 완전히 차단했습니다!`
+            : (isCaptain
+              ? '⚡ 퍼펙트 패링 성공! [폭식하는 구울 대장] 소환을 차단했습니다!'
+              : '⚡ 퍼펙트 패링 성공! 구울 2마리 소환과 재생 포효를 차단했습니다!'));
+          if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+        },
+        ({ totalInZone, parriedCount }) => {
+          if (!isCaptain) {
+            cb.regenTimer = 5.0;
+            cb.regenTickAccum = 0;
+            combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x34d399, maxRadius: 5.5, duration: 0.52 });
+          }
+          if (totalInZone > 1) {
+            showToast(`⚠️ 전원 패링 실패 (${parriedCount}/${totalInZone}명 성공) — 구울 소환 발동!`);
+          }
+          spawnFloor5BossGhoul(isCaptain);
+        }
+      );
     }
   });
 }
@@ -11087,6 +11198,7 @@ function startGuardHold() {
   const pCtrl = state.player.mesh?.userData?.animCtrl;
   if (pCtrl && typeof pCtrl.triggerGuard === 'function') pCtrl.triggerGuard(2.0);
   document.getElementById('btn-guard')?.classList.add('guarding');
+  if (state.combatType !== 'duel') broadcastOnlineAction('guard', 0);
 }
 
 function releaseGuardHold() {
@@ -12162,8 +12274,23 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_67_1Note = {
+    version: 'v2.1.67.1 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[긴급 핫픽스 — 탑 공략 창 화면 깨짐 수정 & 체험해금 버튼 완전 제거] v2.1.65에서 탑 창 문구를 교체하던 코드가 상위 모달 영역까지 덮어써 [1~6층 체험해금]만 뜨고 닫기·층 목록이 사라지던 오류를 완전 수정하고, 체험해금 버튼(#btn-unlock-demo)을 완전히 제거'
+    ]
+  };
+  const v2_1_67Note = {
+    version: 'v2.1.67',
+    date: '2026-12-07',
+    items: [
+      '[패링 차단 기믹 개편 — 황금 영역 안 전원 패링 필수] 6층 보스 [세계수의 수호막 & 치유]와 5층 보스 [구울 소환 포효]의 황금 장판(반경 12.5m) 차단 조건을 기존 1명 패링에서 [황금 영역 안에 있는 생존 파티원 전원 패링 성공]으로 변경 (1명이라도 실패하거나 영역 안에 패링 인원이 없으면 패턴 정상 발동)',
+      '[멀티 파티 패링 판정 & 6층 보스 보호막 동기화 강화] 파티원 가드·패링 실시간 신호 동기화 및 클라이언트 황금 장판 패링 판정 지원, 6층 보스 3D 에메랄드 수호막·체력바 보호막 수치 실시간 동기화 적용'
+    ]
+  };
   const v2_1_66Note = {
-    version: 'v2.1.66 (현재 버전)',
+    version: 'v2.1.66',
     date: '2026-12-07',
     items: [
       '[6층 보스 소환 제거 → 세계수의 수호막 & 치유 기믹 개편] 고대 뿌리 거신의 잡몹 소환을 삭제하고, HP 50%/25% 및 2페이즈 주기마다 [세계수의 수호막(최대 HP 12~15% 에메랄드 3D 보호막) + 매초 1.5% 생명 치유]를 시전하도록 변경 (황금 장판 퍼펙트 패링으로 발동 차단 가능, 발동 후에는 보호막 파괴 시 치유 즉시 중단 + 보스 2초 경직)',
@@ -13199,7 +13326,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -13279,20 +13406,21 @@ function renderTowerModal() {
   const memberLocked = pr.isMemberOnly;
   const maxUnlockedFloor = Math.max(1, Number(save.unlockedFloor || 1));
 
-  // v21.64 Update Tower Modal header subtitle to reflect Boss First-Clear Gift Box & Dungeon Floor Gear Gift Box (1~2 gear)
-  const towerModalEl = list?.closest('.modal-card, .modal-content, .modal, [id*="modal"]') || document.getElementById('modal-tower');
+  // v21.67.1 Hotfix: Safely remove #btn-unlock-demo & update ONLY text nodes (never overwrite parent container DOM!)
+  document.getElementById('btn-unlock-demo')?.remove();
+  const towerModalEl = document.getElementById('modal-tower') || list?.closest('.modal-card, .modal-content, .modal');
   if (towerModalEl) {
-    towerModalEl.querySelectorAll('p, div, span').forEach((el) => {
-      if (el.children.length === 0 && /던전을 클리어하면 해당 층 보스가 해금됩니다/.test(el.textContent || '')) {
-        el.textContent = '각 층 *-1 던전을 클리어하면 해당 층 보스가 해금됩니다. (층 보스 선물상자는 최초 1회만 지급 · 던전 선물상자는 해당 층 장비 1~2개 지급!)';
+    const walker = document.createTreeWalker(towerModalEl, NodeFilter.SHOW_TEXT);
+    let tn;
+    while ((tn = walker.nextNode())) {
+      const val = tn.nodeValue || '';
+      if (!val.trim()) continue;
+      if (val.includes('1~5층 오픈')) {
+        tn.nodeValue = val.replace(/1~5층 오픈/g, '1~6층 오픈');
+      } else if (/던전을 클리어하면 해당 층 보스가 해금됩니다/.test(val)) {
+        tn.nodeValue = '각 층 *-1 던전을 클리어하면 해당 층 보스가 해금됩니다. (층 보스 선물상자는 최초 1회만 지급 · 던전 선물상자는 해당 층 장비 1~2개 지급!)';
       }
-      if (/1~5층 오픈/.test(el.textContent || '') && el.children.length <= 2) {
-        el.innerHTML = el.innerHTML.replace(/1~5층 오픈/g, '1~6층 오픈');
-      }
-      if (el.id === 'btn-unlock-demo' || /1~5층\s*체험해금/.test(el.textContent || '')) {
-        el.textContent = '1~6층 체험해금';
-      }
-    });
+    }
   }
 
   // v21.55: Bottom-Up Aincrad Climb Order (Floor 1 at very bottom -> scroll UP to higher floors!)
@@ -13415,13 +13543,8 @@ if (btnTowerParty) {
   });
 }
 
-document.getElementById('btn-unlock-demo').addEventListener('click', () => {
-  save.unlockedFloor = 6;
-  save.clearedDungeons = ['1-1', '2-1', '3-1', '4-1', '5-1', '6-1'];
-  persistSave();
-  renderTowerModal();
-  showToast('🔓 1~6층 모든 던전(1-1~6-1)과 층 보스가 체험 해금되었습니다!');
-});
+const _unlockDemoBtn = document.getElementById('btn-unlock-demo');
+if (_unlockDemoBtn) _unlockDemoBtn.remove();
 
 const SAO_MENU_META = {
   profile:  { kr: '플레이어 프로필', en: 'SYSTEM MENU // PROFILE' },
