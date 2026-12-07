@@ -2795,6 +2795,190 @@ function applyClientWorldSnapshot(ws) {
   }
 }
 
+
+// === v21.74 PARTY MEMBER FLOOR PROGRESS SYNC & PREREQUISITE FLOOR GATE ===
+const peerFloorProgressMap = {};
+let _lastFloorProgBroadcastMs = 0;
+
+function encodeMyFloorProgress(c) {
+  if (!c) return 1;
+  const unlocked = Math.max(1, Math.min(100, Number(c.unlockedFloor || 1)));
+  let dgMask = 0;
+  let flMask = 0;
+  const cDgs = Array.isArray(c.clearedDungeons) ? c.clearedDungeons : [];
+  const cFls = Array.isArray(c.clearedFloors) ? c.clearedFloors : [];
+  for (let fl = 1; fl <= 10; fl++) {
+    if (cDgs.includes(`${fl}-1`)) dgMask |= (1 << (fl - 1));
+    if (cFls.includes(fl)) flMask |= (1 << (fl - 1));
+  }
+  return unlocked + (dgMask * 1024) + (flMask * 1048576);
+}
+
+function decodeFloorProgress(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const unlockedFloor = Math.max(1, Math.min(100, n % 1024));
+  const dgMask = Math.floor(n / 1024) % 1024;
+  const flMask = Math.floor(n / 1048576) % 1024;
+  return { unlockedFloor, dgMask, flMask };
+}
+
+function broadcastMyFloorProgressToParty(forceFlush = false) {
+  if (!save) return;
+  const pr = getPartyRoleInfo(save);
+  if (!pr || !pr.inParty) return;
+  const now = Date.now();
+  if (!forceFlush && now - _lastFloorProgBroadcastMs < 2200) return;
+  _lastFloorProgBroadcastMs = now;
+  const encoded = encodeMyFloorProgress(save);
+  try {
+    broadcastOnlineAction('floor_prog', encoded);
+  } catch {}
+  try {
+    sendOnlineHitEvent({
+      target: 'floor_prog',
+      charId: save.id,
+      name: save.name,
+      unlockedFloor: Math.max(1, Number(save.unlockedFloor || 1)),
+      clearedFloors: Array.isArray(save.clearedFloors) ? save.clearedFloors.slice(0, 12) : [],
+      clearedDungeons: Array.isArray(save.clearedDungeons) ? save.clearedDungeons.slice(0, 12) : []
+    });
+  } catch {}
+  if (forceFlush && state.mode === 'town') {
+    try { syncOnlinePartyFrame(save, state.player, 'town', 0, 0, true); } catch {}
+  }
+}
+
+function getOtherPartyMembersList(pr) {
+  const map = new Map();
+  const myId = save ? String(save.id || '') : '';
+  const room = pr?.party || getActiveOnlineParty?.() || null;
+  const rawMembers = room?.members;
+  const arr = Array.isArray(rawMembers)
+    ? rawMembers
+    : (rawMembers && typeof rawMembers === 'object' ? Object.values(rawMembers) : []);
+
+  arr.forEach((m) => {
+    if (!m || typeof m !== 'object') return;
+    const cid = String(m.charId || m.id || '');
+    if (!cid || cid === myId) return;
+    map.set(cid, {
+      charId: cid,
+      name: m.name || m.nm || m.charName || '파티원',
+      unlockedFloor: typeof m.unlockedFloor === 'number' ? m.unlockedFloor : (typeof m.maxFloor === 'number' ? m.maxFloor : null),
+      clearedFloors: Array.isArray(m.clearedFloors) ? m.clearedFloors : null
+    });
+  });
+
+  Object.values(state.remotePeers || {}).forEach((p) => {
+    if (!p || !p.charId) return;
+    const cid = String(p.charId);
+    if (cid === myId) return;
+    if (!map.has(cid)) {
+      map.set(cid, {
+        charId: cid,
+        name: p.name || '파티원',
+        unlockedFloor: null,
+        clearedFloors: null
+      });
+    } else if (!map.get(cid).name && p.name) {
+      map.get(cid).name = p.name;
+    }
+  });
+
+  return Array.from(map.values());
+}
+
+function showPartyFloorBlockedAlert(targetFloor, prevFloor, blockedMembers = []) {
+  const namesTxt = blockedMembers.map((m) => m.name).join(', ');
+  showToast(`🚫 파티원(${namesTxt})이 전층(${prevFloor}층)을 클리어하지 못해 ${targetFloor}층에 입장할 수 없습니다!`);
+
+  document.getElementById('sao-party-floor-alert')?.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'sao-party-floor-alert';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(4,9,20,0.78);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;';
+
+  const rowsHtml = blockedMembers.map((m) => {
+    const curLabel = typeof m.unlockedFloor === 'number' ? `현재 ${m.unlockedFloor}층 해금` : '전층 미클리어';
+    return `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:10px;background:rgba(244,63,94,0.12);border:1px solid rgba(244,63,94,0.38);">
+        <span style="font-weight:800;color:#fecdd3;font-size:13.5px;">👤 ${m.name}</span>
+        <span style="font-weight:700;color:#fda4af;font-size:12px;">${curLabel} (${prevFloor}층 미클리어)</span>
+      </div>
+    `;
+  }).join('');
+
+  overlay.innerHTML = `
+    <div style="width:min(92vw,390px);background:linear-gradient(160deg,rgba(24,20,38,0.98),rgba(12,16,30,0.98));border:1.5px solid rgba(244,63,94,0.72);border-radius:16px;padding:18px 16px;box-shadow:0 16px 40px rgba(0,0,0,0.65);box-sizing:border-box;color:#f8fafc;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+        <span style="font-size:20px;">🚫</span>
+        <strong style="font-size:16px;font-weight:900;color:#fda4af;">파티 던전 입장 불가</strong>
+      </div>
+      <p style="margin:0 0 12px 0;font-size:13.5px;line-height:1.5;color:#e2e8f0;">
+        파티원이 <strong style="color:#fde047;">전층(${prevFloor}층)</strong>을 클리어하지 못해
+        <strong style="color:#7dd3fc;">${targetFloor}층</strong>에 입장할 수 없습니다.
+      </p>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:14px;">
+        ${rowsHtml}
+      </div>
+      <div style="font-size:11.5px;color:#94a3b8;margin-bottom:14px;line-height:1.45;">
+        ※ 모든 파티원이 ${prevFloor}층 보스를 클리어하여 ${targetFloor}층을 해금해야 함께 입장할 수 있습니다.
+      </div>
+      <button type="button" id="sao-pfa-ok" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;font-size:14px;font-weight:900;cursor:pointer;">확인</button>
+    </div>
+  `;
+
+  const closeOverlay = () => overlay.remove();
+  overlay.addEventListener('click', (ev) => {
+    if (ev.target === overlay) closeOverlay();
+  });
+  overlay.querySelector('#sao-pfa-ok')?.addEventListener('click', closeOverlay);
+  document.body.appendChild(overlay);
+}
+
+function checkPartyMembersFloorAccess(targetFloor) {
+  const fl = Math.max(1, Number(targetFloor) || 1);
+  if (fl <= 1) return { ok: true, blocked: [] };
+  const pr = getPartyRoleInfo(save);
+  if (!pr || !pr.isHost || !pr.isMulti) return { ok: true, blocked: [] };
+
+  const prevFloor = fl - 1;
+  const members = getOtherPartyMembersList(pr);
+  const blocked = [];
+  let missingAny = false;
+
+  members.forEach((m) => {
+    const synced = peerFloorProgressMap[m.charId];
+    let unlocked = null;
+    let clearedPrev = false;
+
+    if (synced) {
+      unlocked = synced.unlockedFloor;
+      clearedPrev = (synced.unlockedFloor >= fl) || ((synced.flMask & (1 << (prevFloor - 1))) !== 0);
+    } else if (typeof m.unlockedFloor === 'number') {
+      unlocked = m.unlockedFloor;
+      clearedPrev = (m.unlockedFloor >= fl) || (Array.isArray(m.clearedFloors) && m.clearedFloors.includes(prevFloor));
+    } else {
+      missingAny = true;
+      return;
+    }
+
+    if (!clearedPrev) {
+      blocked.push({ charId: m.charId, name: m.name, unlockedFloor: unlocked });
+    }
+  });
+
+  if (missingAny) {
+    try { broadcastOnlineAction('floor_prog_req', fl); } catch {}
+  }
+
+  if (blocked.length > 0) {
+    showPartyFloorBlockedAlert(fl, prevFloor, blocked);
+    return { ok: false, blocked };
+  }
+  return { ok: true, blocked: [] };
+}
+
 initPartyBoardUI({
   getSave: () => save,
   getMode: () => state.mode,
@@ -2804,13 +2988,32 @@ initPartyBoardUI({
   closeAllModals,
   onPartyChanged: () => {
     const pr = getPartyRoleInfo(save);
-    if (!pr.inParty) clearAllRemotePeers();
+    if (!pr.inParty) {
+      clearAllRemotePeers();
+      Object.keys(peerFloorProgressMap).forEach((k) => delete peerFloorProgressMap[k]);
+    } else {
+      broadcastMyFloorProgressToParty(true);
+      if (pr.isHost && pr.isMulti) {
+        try { broadcastOnlineAction('floor_prog_req', 1); } catch {}
+      }
+    }
     if (!document.getElementById('modal-tower')?.classList.contains('hidden')) {
       renderTowerModal();
     }
   },
   onLaunchPartyCombat: (room) => {
     if (!room || !save) return;
+    const reqFl = Math.max(1, Number(room.floor) || 1);
+    const prNow = getPartyRoleInfo(save);
+    if (prNow?.isMemberOnly && reqFl >= 2) {
+      const myUnlocked = Math.max(1, Number(save.unlockedFloor || 1));
+      const myCleared = Array.isArray(save.clearedFloors) ? save.clearedFloors : [];
+      if (myUnlocked < reqFl && !myCleared.includes(reqFl - 1)) {
+        broadcastMyFloorProgressToParty(true);
+        showPartyFloorBlockedAlert(reqFl, reqFl - 1, [{ charId: save.id, name: save.name || '나', unlockedFloor: myUnlocked }]);
+        return;
+      }
+    }
     closeAllModals();
     const label = room.contentType === 'boss'
       ? `${room.floor || 1}층 보스`
@@ -2824,6 +3027,23 @@ initPartyBoardUI({
   },
   onPeerState: (remote, room) => {
     if (!remote || !save || remote.id === save.id) return;
+    if (remote.aT === 'floor_prog' && remote.aV) {
+      const dec = decodeFloorProgress(remote.aV);
+      if (dec) {
+        peerFloorProgressMap[String(remote.id)] = {
+          charId: String(remote.id),
+          name: remote.nm || '파티원',
+          ...dec,
+          ts: Date.now()
+        };
+      }
+    } else if (remote.aT === 'floor_prog_req') {
+      const reqSeq = Number(remote.aSeq || 0);
+      if (reqSeq > (state._lastFloorProgReqSeq || 0)) {
+        state._lastFloorProgReqSeq = reqSeq;
+        broadcastMyFloorProgressToParty(true);
+      }
+    }
     if (state.mode !== 'combat' && state.mode !== 'town') return;
     if (remote.m && remote.m !== state.mode) {
       removeRemotePeer(`online_${remote.id}`);
@@ -2902,7 +3122,30 @@ initPartyBoardUI({
     applyClientWorldSnapshot(ws);
   },
   onRemoteHitEvent: (hit) => {
-    if (!hit || state.mode !== 'combat' || !isOnlineHost(save)) return;
+    if (!hit) return;
+    if (hit.target === 'floor_prog' && hit.charId && String(hit.charId) !== String(save?.id || '')) {
+      let flMask = 0;
+      let dgMask = 0;
+      if (Array.isArray(hit.clearedFloors)) {
+        hit.clearedFloors.forEach((fl) => { if (fl >= 1 && fl <= 10) flMask |= (1 << (fl - 1)); });
+      }
+      if (Array.isArray(hit.clearedDungeons)) {
+        hit.clearedDungeons.forEach((dgId) => {
+          const m = String(dgId).match(/^(\d+)-1$/);
+          if (m) { const fl = Number(m[1]); if (fl >= 1 && fl <= 10) dgMask |= (1 << (fl - 1)); }
+        });
+      }
+      peerFloorProgressMap[String(hit.charId)] = {
+        charId: String(hit.charId),
+        name: hit.name || '파티원',
+        unlockedFloor: Math.max(1, Number(hit.unlockedFloor || 1)),
+        dgMask,
+        flMask,
+        ts: Date.now()
+      };
+      return;
+    }
+    if (state.mode !== 'combat' || !isOnlineHost(save)) return;
     if (hit.target === 'parry_check' && hit.checkId) {
       const rec = activeParryCheckMap[hit.checkId];
       if (rec && hit.charId) rec.parriedIds.add(String(hit.charId));
@@ -6277,6 +6520,7 @@ function startDungeonCombat(dungeonId, opts = {}) {
       return;
     }
     if (pr.isHost && pr.isMulti) {
+      if (!checkPartyMembersFloorAccess(dg.floor).ok) return;
       launchPartyFromTowerGate({ floor: dg.floor, contentType: 'dungeon', dungeonId: dg.id });
       return;
     }
@@ -6500,6 +6744,7 @@ function startFloorCombat(floorNum, opts = {}) {
       return;
     }
     if (pr.isHost && pr.isMulti) {
+      if (!checkPartyMembersFloorAccess(floorNum).ok) return;
       launchPartyFromTowerGate({ floor: floorNum, contentType: 'boss', dungeonId: floorData.dungeonId || `${floorNum}-1` });
       return;
     }
@@ -10886,6 +11131,7 @@ function handleVictory() {
   const lvRes = grantExp(expGain);
 
   if (f.floor >= save.unlockedFloor && f.floor < 10) save.unlockedFloor = f.floor + 1;
+  broadcastMyFloorProgressToParty(true);
 
   const statsAfter = getPlayerStats();
   const newlyUnlocked = jobSkillIds.filter(
@@ -15826,7 +16072,7 @@ function openTownMenuAction(actionId) {
   } else if (actionId === 'quest') {
     openQuestModal();
   } else if (actionId === 'partyboard') {
-    openPartyBoardModal();
+    openPartyBoardModal(); window.dispatchEvent(new Event('sao-partyboard-open'));
   } else if (actionId === 'arena') {
     openDuelModal();
   }
@@ -15869,8 +16115,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_74Note = {
+    version: 'v2.1.74 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[파티 모집 생성 화면 칸 넘침 & 헤더 잘림 수정] 모바일 화면에서 [파티 모집 올리기] 탭의 공략 층/콘텐츠 선택 드롭다운과 입력 박스가 모달 우측 테두리를 벗어나던 레이아웃 넘침을 완전히 수정하고, 상단 제목이 잘리지 않도록 정리',
+      '[파티 던전 입장 전층 클리어 조건 검사 & 알람 추가] 파티장이 2층 이상 던전·보스에 입장을 시도할 때 파티원 중 전층(N-1층)을 클리어하지 못한 인원이 있으면 입장을 차단하고 미클리어 파티원 명단과 함께 전용 경고 알람 팝업·토스트를 표시 (마을·파티실 실시간 층 진행도 자동 동기화)'
+    ]
+  };
   const v2_1_73Note = {
-    version: 'v2.1.73 (현재 버전)',
+    version: 'v2.1.73',
     date: '2026-12-07',
     items: [
       '[메뉴 오픈 시 중앙 분수대 바닥 링 깜빡임 완전 수정] 카메라 깊이 정밀도(near 0.45)를 4.5배 강화하고, 시작의 마을 중앙 분수대·광장 원형 링들의 Z-fighting을 polygonOffset 및 레이어 분리로 완전히 차단했으며, 모바일 메뉴창(#quick-drawer) 오픈 시 WebGL 깜빡임을 유발하던 backdrop-filter 합성 충돌 제거',
@@ -17013,7 +17267,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -17233,7 +17487,7 @@ const btnTowerParty = document.getElementById('btn-tower-open-party');
 if (btnTowerParty) {
   btnTowerParty.addEventListener('click', () => {
     closeAllModals();
-    openPartyBoardModal();
+    openPartyBoardModal(); window.dispatchEvent(new Event('sao-partyboard-open'));
   });
 }
 
@@ -17292,7 +17546,7 @@ function renderSoloAiSquadPreview(modal) {
     partyBtn.addEventListener('click', () => {
       closeSoloAiConfirmModal();
       closeAllModals();
-      openPartyBoardModal();
+      openPartyBoardModal(); window.dispatchEvent(new Event('sao-partyboard-open'));
     });
     cancelBtn.parentElement.insertBefore(bottomRow, cancelBtn);
     bottomRow.appendChild(partyBtn);
@@ -17447,7 +17701,7 @@ function renderPartyModal() {
 
     document.getElementById('btn-sao-open-partyboard')?.addEventListener('click', () => {
       closeAllModals();
-      openPartyBoardModal();
+      openPartyBoardModal(); window.dispatchEvent(new Event('sao-partyboard-open'));
     });
     document.getElementById('btn-sao-open-patch')?.addEventListener('click', () => {
       closeAllModals();
@@ -17926,6 +18180,7 @@ function animate(now) {
     camera.updateMatrixWorld();
     updateTownProximityAndLabels(modalOpen);
     updateRemotePeersFrame(dt);
+    broadcastMyFloorProgressToParty(false);
     syncOnlinePartyFrame(save, state.player, 'town', tvx, tvz, false);
   } else if (state.mode === 'combat') {
     const stats = getPlayerStats();
@@ -19438,6 +19693,30 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       }
     }
 
+    // --- 0B) Party Board Modal: Layout Re-stabilize + Prerequisite Floor Gate on Party Room Launch ---
+    const ptModalHit = target.closest?.('.sao-ptb-modal') || (target.closest?.('.modal') && isPartyBoardModalElement(target.closest('.modal')) ? target.closest('.modal') : null);
+    if (ptModalHit) {
+      const pBtn = target.closest?.('button');
+      const pTxt = (pBtn?.textContent || '').replace(/\s+/g, ' ').trim();
+      if (pBtn && /파티 모집 목록|파티 모집 올리기|내 파티|파티실/.test(pTxt)) {
+        requestAnimationFrame(() => stabilizePartyBoardModalLayout(ptModalHit));
+        setTimeout(() => stabilizePartyBoardModalLayout(ptModalHit), 70);
+      }
+      if (pBtn && !pBtn.disabled && /출격|던전\s*입장|보스\s*입장|전투\s*시작|입장하기/.test(pTxt) && !/게시판|탈퇴|해산|거절|추방|취소/.test(pTxt)) {
+        const pr = getPartyRoleInfo(save);
+        if (pr && pr.isHost && pr.isMulti) {
+          const mFl = pTxt.match(/(\d+)\s*층/) || pTxt.match(/(\d+)-1/);
+          const targetFl = mFl ? Number(mFl[1]) : Number(pr.party?.floor || 1);
+          if (!checkPartyMembersFloorAccess(targetFl).ok) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            return;
+          }
+        }
+      }
+    }
+
     // --- A) #modal-forge Scroll Preservation ---
     const forgeModal = target.closest('#modal-forge');
     if (forgeModal && !forgeModal.classList.contains('hidden')) {
@@ -19595,6 +19874,74 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         overflow-x: hidden !important;
         -webkit-overflow-scrolling: touch !important;
       }
+
+      /* v21.74: Fix Party Board Creation Form horizontal overflow & header title clipping on mobile */
+      .sao-ptb-modal {
+        align-items: center !important;
+        justify-content: center !important;
+      }
+      .sao-ptb-card {
+        width: min(94vw, 460px) !important;
+        max-width: min(94vw, 460px) !important;
+        box-sizing: border-box !important;
+        overflow-x: hidden !important;
+      }
+      .sao-ptb-card *,
+      .sao-ptb-card *::before,
+      .sao-ptb-card *::after {
+        box-sizing: border-box !important;
+      }
+      .sao-ptb-card > *,
+      .sao-ptb-card form,
+      .sao-ptb-card section,
+      .sao-ptb-card div {
+        max-width: 100% !important;
+        min-width: 0 !important;
+      }
+      .sao-ptb-card select,
+      .sao-ptb-card input,
+      .sao-ptb-card textarea {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+      }
+      .sao-ptb-hdr-title {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+        font-size: clamp(13.5px, 3.8vw, 16.5px) !important;
+      }
+      .sao-ptb-grid2 {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+        gap: 8px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+      .sao-ptb-grid2.sao-ptb-floor-row {
+        grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.85fr) !important;
+      }
+      .sao-ptb-grid2 > * {
+        min-width: 0 !important;
+        max-width: 100% !important;
+      }
+      .sao-ptb-form-box {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        overflow-x: hidden !important;
+      }
+      @media (max-width: 350px) {
+        .sao-ptb-grid2.sao-ptb-floor-row {
+          grid-template-columns: minmax(0, 1fr) !important;
+        }
+      }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
@@ -19696,6 +20043,72 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     setTimeout(() => stabilizeGuildModalLayout(null), 80);
   });
 
+  // === v21.74 PARTY BOARD MODAL LAYOUT NORMALIZER (Fix form overflow + clipped header title) ===
+  function isPartyBoardModalElement(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const id = (el.id || '').toLowerCase();
+    if (['modal-tower', 'modal-inventory', 'modal-forge', 'modal-shop', 'modal-skills', 'modal-quest', 'modal-party', 'modal-patch', 'modal-duel', 'modal-result', 'modal-exit-confirm', 'modal-ai-confirm'].includes(id)) {
+      return false;
+    }
+    if (id.includes('partyboard') || id.includes('party-board') || id.includes('party_board')) return true;
+    if (el.querySelector?.('[id*="partyboard"], [class*="pt-board"], [class*="pt-form"], [class*="pt-tab"], .pt-btn')) return true;
+    const txt = (el.textContent || '');
+    return txt.includes('파티 모집 목록') && (txt.includes('파티 모집 올리기') || txt.includes('아인크라드 파티 모집'));
+  }
+
+  function stabilizePartyBoardModalLayout(elRoot) {
+    const ptModal = elRoot?.classList?.contains('modal')
+      ? (isPartyBoardModalElement(elRoot) ? elRoot : null)
+      : (Array.from(document.querySelectorAll('.modal')).find((m) => isPartyBoardModalElement(m)) || null);
+    if (!ptModal) return;
+    ensureGuildFixedSizeStyle();
+    const card = ptModal.querySelector(':scope > .modal-card, :scope > .modal-content, :scope > div') || getFlowChildren(ptModal)[0];
+    if (!card) return;
+    ptModal.classList.add('sao-ptb-modal');
+    card.classList.add('sao-ptb-card');
+
+    // 1) Prevent header title ("아인크라드 파티 모집 게시판") from clipping mid-character on mobile
+    const hdr = card.querySelector('.modal-header, header') || getFlowChildren(card)[0];
+    if (hdr) {
+      const titleEl = hdr.querySelector('h2, h3, .modal-title, strong');
+      if (titleEl) {
+        titleEl.classList.add('sao-ptb-hdr-title');
+        const tw = document.createTreeWalker(titleEl, NodeFilter.SHOW_TEXT);
+        let tn;
+        while ((tn = tw.nextNode())) {
+          if ((tn.nodeValue || '').includes('아인크라드 파티 모집 게시판')) {
+            tn.nodeValue = tn.nodeValue.replace('아인크라드 파티 모집 게시판', '파티 모집 게시판');
+          }
+        }
+      }
+    }
+
+    // 2) Clamp any inner form container & 2-column grid rows strictly within card bounds
+    card.querySelectorAll('div, form, section').forEach((box) => {
+      const kids = Array.from(box.children || []);
+      const hasSelect = Boolean(box.querySelector(':scope > div > select, :scope > label > select, :scope > select'));
+      if (kids.length === 2 && (hasSelect || box.querySelector(':scope > button'))) {
+        let disp = '';
+        try { disp = window.getComputedStyle(box).display; } catch {}
+        if (disp === 'grid' || disp === 'flex') {
+          box.classList.add('sao-ptb-grid2');
+          const bTxt = box.textContent || '';
+          if (bTxt.includes('공략 층 선택') && bTxt.includes('콘텐츠 선택')) {
+            box.classList.add('sao-ptb-floor-row');
+          }
+        }
+      }
+      if (box.querySelector('select') && box.querySelector('input')) {
+        box.classList.add('sao-ptb-form-box');
+      }
+    });
+  }
+
+  window.addEventListener('sao-partyboard-open', () => {
+    requestAnimationFrame(() => stabilizePartyBoardModalLayout(null));
+    setTimeout(() => stabilizePartyBoardModalLayout(null), 90);
+  });
+
   const _pureBladeObserver = new MutationObserver((mutations) => {
     if (_sanitizingPureBladeUi) return;
     _sanitizingPureBladeUi = true;
@@ -19715,6 +20128,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       touched.forEach((elRoot) => {
         try { sanitizePureBladeUiRoot(elRoot); } catch (err) { console.error('[SAO UI Sanitize]', err); }
         try { if (isGuildModalElement(elRoot)) stabilizeGuildModalLayout(elRoot); } catch (err) { console.error('[SAO Guild Size]', err); }
+        try { if (isPartyBoardModalElement(elRoot)) stabilizePartyBoardModalLayout(elRoot); } catch (err) { console.error('[SAO PartyBoard Size]', err); }
         const mid = elRoot?.id;
         if ((mid === 'modal-forge' || mid === 'modal-inventory') && _modalScrollSnap[mid] && performance.now() < _modalScrollSnap[mid].lockUntil) {
           restoreModalScrollEntries(mid, _modalScrollSnap[mid]);
@@ -19733,6 +20147,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         document.querySelectorAll('#top-bar, .top-bar, #quest-hud-widget, #town-dock, .modal').forEach((elRoot) => {
           try { sanitizePureBladeUiRoot(elRoot); } catch (err) { console.error('[SAO UI Init]', err); }
           try { if (isGuildModalElement(elRoot)) stabilizeGuildModalLayout(elRoot); } catch (err) { console.error('[SAO Guild Init]', err); }
+          try { if (isPartyBoardModalElement(elRoot)) stabilizePartyBoardModalLayout(elRoot); } catch (err) { console.error('[SAO PartyBoard Init]', err); }
         });
       } finally {
         _sanitizingPureBladeUi = false;
