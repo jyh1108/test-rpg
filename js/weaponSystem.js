@@ -719,6 +719,18 @@ export function installWeaponSystem() {
         ]
       };
     }
+    if (!GEAR_SETS.f7_bonecolossus) {
+      GEAR_SETS.f7_bonecolossus = {
+        id: 'f7_bonecolossus',
+        name: '백골 심연 거신',
+        tag: '7층 유골 심연 · 광폭/관통',
+        statBias: ['str', 'dex', 'vit'],
+        bonuses: [
+          { count: 2, hpPct: 16, patkPct: 10, desc: '최대 HP +16%, 공격력 +10%' },
+          { count: 4, patkPct: 22, critPct: 8, stats: { str: 8, vit: 6 }, desc: '공격력 +22%, 치명타 +8%, 힘 +8, 체력 +6' }
+        ]
+      };
+    }
     Object.values(GEAR_SETS).forEach((gs) => {
       if (!gs) return;
       if (Array.isArray(gs.statBias)) {
@@ -837,7 +849,7 @@ export function installWeaponSystem() {
         f.theme = '잿빛 안개 묘지 (구울 군락)';
         f.name = '잿빛 거인 트롤';
         f.mechanicType = 'ashen_troll';
-        f.gimmick = '대지 붕괴 2연타·광폭 대지 포효(2페이즈 낙석 7곳, 가드 불가) & 바위 난투! HP 50%/25% 구울 소환 포효는 황금 장판 타이밍에 패링으로 차단 가능!';
+        f.gimmick = '대지 붕괴 2연타·광폭 대지 포효(2페이즈 낙석 7곳, 가드 불가) & 바위 난투! HP 50%/25% 구울 소환 포효는 황금 영역 안 전원 패링 시 차단!';
       }
     });
 
@@ -860,7 +872,7 @@ export function installWeaponSystem() {
         rewardCol: Math.round((f5.rewardCol || 4200) * 1.35),
         rewardStone: Math.round((f5.rewardStone || 18) * 1.30),
         dropSets: ['f6_worldtree'],
-        gimmick: '대지 뿌리 속박·세계수의 뿌리 창(범위 속박·가드 불가) & 가시 씨앗 난사! HP 50%/25% [세계수의 수호막 & 치유]는 황금 장판 패링 차단 또는 수호막 파괴로 저지!',
+        gimmick: '대지 뿌리 속박·세계수의 뿌리 창(범위 속박·가드 불가) & 가시 씨앗 난사! HP 50%/25% [세계수의 수호막 & 치유]는 황금 영역 안 전원 패링으로 차단 또는 수호막 파괴로 저지!',
         _bal213: true
       };
       const lockedIdx = FLOORS.findIndex((f) => f && f.lockedFuture);
@@ -869,6 +881,62 @@ export function installWeaponSystem() {
         FLOORS.splice(lockedIdx, 0, f6Def);
       } else {
         FLOORS.push(f6Def);
+      }
+    }
+
+    // v21.68: Open Floor 7 (Lava Furnace Rift & Bone-Mud Abyss Boss) & push lockedFuture to Floor 8~100!
+    if (!FLOORS.some((f) => f && f.floor === 7 && !f.lockedFuture)) {
+      const f6 = FLOORS.find((f) => f && f.floor === 6 && !f.lockedFuture) || FLOORS[FLOORS.length - 1] || {};
+      const f7Def = {
+        ...f6,
+        floor: 7,
+        lockedFuture: false,
+        dungeonId: '7-1',
+        theme: '용암 화로 단층 (마그마 골렘)',
+        name: '백골 심연 거신',
+        mechanicType: 'bone_colossus',
+        minLv: 24,
+        maxLv: 30,
+        maxHp: Math.round((f6.maxHp || 54000) * 1.40),
+        atk: Math.round((f6.atk || 365) * 1.22),
+        rewardExp: Math.round((f6.rewardExp || 720) * 1.36),
+        rewardCol: Math.round((f6.rewardCol || 5700) * 1.34),
+        rewardStone: Math.round((f6.rewardStone || 24) * 1.30),
+        dropSets: ['f7_bonecolossus'],
+        gimmick: '유골 가시 폭발(진흙 둔화·가드 불가)·심연의 뼈 분쇄선(2페이즈 교차 2갈래) & 백골 파편 투척! HP 50%/25% [백골 갑주 & 심연의 포효]는 황금 영역 안 전원 패링으로 차단!',
+        _bal213: true
+      };
+      const lockedIdx7 = FLOORS.findIndex((f) => f && f.lockedFuture);
+      if (lockedIdx7 >= 0) {
+        FLOORS[lockedIdx7].floor = 8;
+        FLOORS.splice(lockedIdx7, 0, f7Def);
+      } else {
+        FLOORS.push(f7Def);
+      }
+    }
+
+    // v21.68: Sync Floor 1~5 Gear Set display names & tags in-place to match each floor's current boss theme (preserves existing saved setIds!)
+    const BOSS_THEMED_FLOOR_SET_META = {
+      1: { name: '폭군 멧돼지', tag: '1층 에메랄드 초원 · 야수/돌진' },
+      2: { name: '그림자 암살단', tag: '2층 붉은 협곡 · 민첩/치명' },
+      3: { name: '용암 대마도사', tag: '3층 용암 화산 · 비전/화염' },
+      4: { name: '철퇴 오크 군주', tag: '4층 오크 황무지 · 강타/파괴' },
+      5: { name: '잿빛 거인', tag: '5층 안개 묘지 · 불굴/방어' }
+    };
+    if (GEAR_SETS && typeof GEAR_SETS === 'object') {
+      FLOORS.forEach((flObj) => {
+        const meta = flObj && !flObj.lockedFuture ? BOSS_THEMED_FLOOR_SET_META[flObj.floor] : null;
+        if (!meta || !Array.isArray(flObj.dropSets)) return;
+        flObj.dropSets.forEach((sid) => {
+          if (GEAR_SETS[sid]) {
+            GEAR_SETS[sid].name = meta.name;
+            GEAR_SETS[sid].tag = meta.tag;
+          }
+        });
+      });
+      if (GEAR_SETS.f1_kobold) {
+        GEAR_SETS.f1_kobold.name = BOSS_THEMED_FLOOR_SET_META[1].name;
+        GEAR_SETS.f1_kobold.tag = BOSS_THEMED_FLOOR_SET_META[1].tag;
       }
     }
   }
@@ -934,6 +1002,25 @@ export function installWeaponSystem() {
         _bal213: true
       };
     }
+    if (!DUNGEONS['7-1']) {
+      const dg6 = DUNGEONS['6-1'] || { mobHp: 2280, midBossHp: 6440, mobAtk: 177, midBossAtk: 267, mobExp: 130, mobCol: 432, waves: [4, 5, 'midboss'] };
+      DUNGEONS['7-1'] = {
+        ...dg6,
+        id: '7-1',
+        floor: 7,
+        name: '용암 화로 단층 (마그마 골렘 서식지)',
+        mobName: '용암 화로 골렘',
+        midBossName: '거대 화로 마그마 골렘',
+        mobHp: Math.round((dg6.mobHp || 2280) * 1.38),
+        midBossHp: Math.round((dg6.midBossHp || 6440) * 1.40),
+        mobAtk: Math.round((dg6.mobAtk || 177) * 1.22),
+        midBossAtk: Math.round((dg6.midBossAtk || 267) * 1.24),
+        mobExp: Math.round((dg6.mobExp || 130) * 1.35),
+        mobCol: Math.round((dg6.mobCol || 432) * 1.34),
+        waves: [4, 5, 'midboss'],
+        _bal213: true
+      };
+    }
     delete DUNGEONS['2-2'];
   }
 }
@@ -945,7 +1032,8 @@ export const FLOOR_DROP_LEVEL_RANGES = {
   3: { minLv: 5, maxLv: 10 },
   4: { minLv: 9, maxLv: 15 },
   5: { minLv: 14, maxLv: 20 },
-  6: { minLv: 19, maxLv: 25 }
+  6: { minLv: 19, maxLv: 25 },
+  7: { minLv: 24, maxLv: 30 }
 };
 
 const WEAPON_DISPLAY_BASE_NAMES = {

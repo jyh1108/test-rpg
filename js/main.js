@@ -90,6 +90,7 @@ import { createFloor3Arena } from './floor3.js';
 import { createFloor4Arena } from './floor4.js';
 import { createFloor5Arena } from './floor5.js';
 import { createFloor6Arena } from './floor6.js';
+import { createFloor7Arena } from './floor7.js';
 import { createDuelArena } from './duelArena.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
@@ -216,22 +217,95 @@ function rollRarity(floorNum) {
   return rollRarityFromRates(entry.rates);
 }
 
-// === v21.65 FLOOR 6 MATERIAL, ELEMENT & SAFE DROP WRAPPERS ===
-if (CRAFT_MATERIALS && typeof CRAFT_MATERIALS === 'object' && !CRAFT_MATERIALS.mat_f6) {
+// === v21.68 FLOOR 1~7 BOSS-THEMED CRAFT MATERIALS, ELEMENTS & SAFE DROP WRAPPERS ===
+if (CRAFT_MATERIALS && typeof CRAFT_MATERIALS === 'object') {
+  const f5Base = CRAFT_MATERIALS.mat_f5 || {};
+  const floorMatPatchMap = {
+    mat_f1: {
+      floor: 1,
+      name: '폭군 보어의 상아',
+      shortName: '보어 상아',
+      icon: '🐗',
+      desc: '1층 성난 들멧돼지와 자이언트 보어에게서 얻는 날카로운 야수의 상아'
+    },
+    mat_f2: {
+      floor: 2,
+      name: '암살자의 그림자 독침',
+      shortName: '그림자 독침',
+      icon: '🗡️',
+      desc: '2층 고블린 약탈단과 그림자 고블린 암살자의 독이 서린 단검 파편'
+    },
+    mat_f3: {
+      floor: 3,
+      name: '마그마 비전 보주',
+      shortName: '비전 보주',
+      icon: '🔮',
+      desc: '3층 마그마 고블린과 고블린 대마법사의 지팡이에서 추출한 용암 마력 보주'
+    },
+    mat_f4: {
+      floor: 4,
+      name: '오크 군주의 강철 파편',
+      shortName: '강철 파편',
+      icon: '🪓',
+      desc: '4층 오크 전사단과 철퇴 오크 군주의 무쇠 철퇴에서 떨어져 나온 강철 조각'
+    },
+    mat_f5: {
+      floor: 5,
+      name: '잿빛 트롤의 심장석',
+      shortName: '트롤 심장',
+      icon: '🪨',
+      desc: '5층 구울 군락과 잿빛 거인 트롤의 가슴에 박혀 있던 단단한 잿빛 암석 핵'
+    }
+  };
+  Object.entries(floorMatPatchMap).forEach(([matId, patch]) => {
+    if (CRAFT_MATERIALS[matId]) {
+      Object.assign(CRAFT_MATERIALS[matId], patch);
+    } else {
+      CRAFT_MATERIALS[matId] = { id: matId, rarityId: 'rare', ...patch };
+    }
+  });
   CRAFT_MATERIALS.mat_f6 = {
+    ...f5Base,
     id: 'mat_f6',
     floor: 6,
     name: '세계수의 수액 핵',
     shortName: '세계수 핵',
     icon: '🌿',
     rarityId: 'legendary',
+    minLv: 19,
+    maxLv: 25,
+    ...(typeof f5Base.colCost === 'number' ? { colCost: Math.round(f5Base.colCost * 1.35) } : {}),
+    ...(typeof f5Base.costCol === 'number' ? { costCol: Math.round(f5Base.costCol * 1.35) } : {}),
     desc: '6층 고대 나무 골렘과 고대 뿌리 거신에게서 얻는 고대 숲의 결정핵'
   };
+  CRAFT_MATERIALS.mat_f7 = {
+    ...f5Base,
+    id: 'mat_f7',
+    floor: 7,
+    name: '심연 유골의 골수 핵',
+    shortName: '유골 핵',
+    icon: '💀',
+    rarityId: 'legendary',
+    minLv: 24,
+    maxLv: 30,
+    ...(typeof f5Base.colCost === 'number' ? { colCost: Math.round(f5Base.colCost * 1.75) } : {}),
+    ...(typeof f5Base.costCol === 'number' ? { costCol: Math.round(f5Base.costCol * 1.75) } : {}),
+    desc: '7층 마그마 골렘과 백골 심연 거신에게서 얻는 불타는 유골 결정핵'
+  };
+}
+function ensureExtendedMaterials(c) {
+  if (!c) return;
+  if (!c.materials || typeof c.materials !== 'object') c.materials = {};
+  for (let fl = 1; fl <= 7; fl++) {
+    const k = `mat_f${fl}`;
+    if (typeof c.materials[k] !== 'number' || Number.isNaN(c.materials[k])) c.materials[k] = 0;
+  }
 }
 function rollSafeMaterialDrop(floorNum, source = 'midboss') {
   if (floorNum >= 6) {
+    const fl = Math.min(7, Math.max(6, Number(floorNum) || 6));
     const qty = source === 'boss' ? (2 + Math.floor(Math.random() * 2)) : (1 + (Math.random() < 0.45 ? 1 : 0));
-    return { matId: 'mat_f6', qty };
+    return { matId: `mat_f${fl}`, qty };
   }
   return rollMaterialDrop(floorNum, source);
 }
@@ -245,6 +319,11 @@ function getSafeFloorBossElement(floorNum) {
     if (ELEMENTS?.poison) return 'poison';
     return 'none';
   }
+  if (floorNum === 7) {
+    if (ELEMENTS?.fire) return 'fire';
+    if (ELEMENTS?.earth) return 'earth';
+    return 'none';
+  }
   return getFloorBossElement(floorNum);
 }
 function getSafeDungeonMobElement(floorNum, isMidBoss = false) {
@@ -252,6 +331,10 @@ function getSafeDungeonMobElement(floorNum, isMidBoss = false) {
     if (ELEMENTS?.wind) return 'wind';
     if (ELEMENTS?.earth) return 'earth';
     if (ELEMENTS?.poison) return 'poison';
+    return 'none';
+  }
+  if (floorNum === 7) {
+    if (ELEMENTS?.fire) return 'fire';
     return 'none';
   }
   return getDungeonMobElement(floorNum, isMidBoss);
@@ -316,13 +399,13 @@ function isGiftBoxConsumableId(id) {
 }
 
 function getFloorDungeonGiftBoxId(floorNum) {
-  const fl = Math.max(1, Math.min(6, Number(floorNum) || 1));
+  const fl = Math.max(1, Math.min(7, Number(floorNum) || 1));
   return `gift_box_f${fl}`;
 }
 
 if (CONSUMABLE_ITEMS && typeof CONSUMABLE_ITEMS === 'object') {
-  const floorBoxRarities = { 1: 'rare', 2: 'rare', 3: 'epic', 4: 'epic', 5: 'legendary', 6: 'legendary' };
-  for (let fl = 1; fl <= 6; fl++) {
+  const floorBoxRarities = { 1: 'rare', 2: 'rare', 3: 'epic', 4: 'epic', 5: 'legendary', 6: 'legendary', 7: 'legendary' };
+  for (let fl = 1; fl <= 7; fl++) {
     const id = `gift_box_f${fl}`;
     const def = {
       ...BASE_GIFT_BOX_PROTO,
@@ -355,7 +438,7 @@ function openFloorGearGiftBox(charObj, itemId) {
   charObj.consumables[itemId] = curQty - 1;
   if (charObj.consumables[itemId] <= 0) delete charObj.consumables[itemId];
 
-  const fl = Math.max(1, Math.min(6, Number(def.floorNum) || 1));
+  const fl = Math.max(1, Math.min(7, Number(def.floorNum) || 1));
   const dropCount = Math.random() < 0.5 ? 1 : 2;
   const opened = [];
   let storageCnt = 0;
@@ -677,7 +760,7 @@ function hydrateCharacter(c) {
   try { ensureConsumablesSave(c); } catch (e) { console.error(e); }
   try { purgeRemovedConsumablesFromSave(c); } catch (e) { console.error(e); }
   try { c.quickSlots = compactTwoQuickSlots(c.quickSlots, c); } catch (e) { console.error(e); }
-  try { ensureMaterialsSave(c); } catch (e) { console.error(e); }
+  try { ensureMaterialsSave(c); ensureExtendedMaterials(c); } catch (e) { console.error(e); }
   try { ensureQuestsSave(c); } catch (e) { console.error(e); }
   try { ensureShopSave(c); } catch (e) { console.error(e); }
   try { ensurePetsSave(c); } catch (e) { console.error(e); }
@@ -1056,6 +1139,7 @@ const floor3Arena = createFloor3Arena(scene);
 const floor4Arena = createFloor4Arena(scene);
 const floor5Arena = createFloor5Arena(scene);
 const floor6Arena = createFloor6Arena(scene);
+const floor7Arena = createFloor7Arena(scene);
 const duelArena = createDuelArena(scene);
 const combatVfx = createCombatVfxManager(scene);
 
@@ -1286,6 +1370,12 @@ function buildMobMesh(floorNum, isMidBoss = false, mobKind = null) {
       isMidBoss
     });
     if (glb) return glb;
+  } else if (floorNum === 7) {
+    const glb = createAnimatedGlbModel('magma_golem', {
+      scale: isMidBoss ? 1.18 : 0.86,
+      isMidBoss
+    });
+    if (glb) return glb;
   }
   const mesh = createMobMesh(floorNum, isMidBoss);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
@@ -1330,6 +1420,12 @@ function buildBossMesh(floorNum) {
       isBoss: true
     });
     if (glb) return glb;
+  } else if (floorNum === 7) {
+    const glb = createAnimatedGlbModel('bone_golem_boss', {
+      scale: 1.34,
+      isBoss: true
+    });
+    if (glb) return glb;
   }
   const mesh = createBossMesh(floorNum);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
@@ -1343,6 +1439,7 @@ function setDuelArenaVisual() {
   floor4Arena.setVisible(false);
   floor5Arena.setVisible(false);
   floor6Arena.setVisible(false);
+  floor7Arena.setVisible(false);
   duelArena.setVisible(false);
   arenaGroup.visible = false;
   duelArena.setVisible(true);
@@ -1363,6 +1460,7 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
   const useFloor4Field = floorNum === 4;
   const useFloor5Field = floorNum === 5;
   const useFloor6Field = floorNum === 6;
+  const useFloor7Field = floorNum === 7;
   floor1Arena.setVisible(useFloor1Field);
   const f2Variant = isBoss ? 'boss' : '2-2';
   floor2Arena.setVisible(useFloor2Field, f2Variant);
@@ -1370,7 +1468,8 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
   floor4Arena.setVisible(useFloor4Field, isBoss ? 'boss' : 'dungeon');
   floor5Arena.setVisible(useFloor5Field, isBoss ? 'boss' : 'dungeon');
   floor6Arena.setVisible(useFloor6Field, isBoss ? 'boss' : 'dungeon');
-  arenaGroup.visible = !useFloor1Field && !useFloor2Field && !useFloor3Field && !useFloor4Field && !useFloor5Field && !useFloor6Field;
+  floor7Arena.setVisible(useFloor7Field, isBoss ? 'boss' : 'dungeon');
+  arenaGroup.visible = !useFloor1Field && !useFloor2Field && !useFloor3Field && !useFloor4Field && !useFloor5Field && !useFloor6Field && !useFloor7Field;
   if (useFloor1Field) {
     scene.background.setHex(isBoss ? 0x628ec2 : 0x7cb9eb);
     scene.fog.color.setHex(isBoss ? 0x89aecf : 0xb3daf5);
@@ -1454,6 +1553,22 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
       scene.fog.density = 0.0084;
       dirLight.color.setHex(0xf4ffd8);
       dirLight.intensity = 1.66;
+    }
+  } else if (useFloor7Field) {
+    if (isBoss) {
+      // Floor 7 Boss: Bone-Mud Abyssal Basin (amber-ash twilight, crisp bone visibility)
+      scene.background.setHex(0x251f1d);
+      scene.fog.color.setHex(0x362d2a);
+      scene.fog.density = 0.0088;
+      dirLight.color.setHex(0xf8eee0);
+      dirLight.intensity = 1.64;
+    } else {
+      // 7-1 Dungeon: Lava Furnace Rift (smoldering volcanic amber glow)
+      scene.background.setHex(0x331c17);
+      scene.fog.color.setHex(0x4a261c);
+      scene.fog.density = 0.0086;
+      dirLight.color.setHex(0xffdfc2);
+      dirLight.intensity = 1.68;
     }
   } else {
     scene.background.setHex(0x090f1d);
@@ -1645,6 +1760,7 @@ function setTownEnvironment(isTown) {
   floor4Arena.setVisible(false);
   floor5Arena.setVisible(false);
   floor6Arena.setVisible(false);
+  floor7Arena.setVisible(false);
   duelArena.setVisible(false);
   combatVfx.setBrightArenaMode(false);
   arenaGroup.visible = !isTown;
@@ -1998,7 +2114,7 @@ function updateBossWorldHud(bossObj, w, h, modalOpen) {
   }
 
   const gKey = bossObj.mesh?.userData?.glbKey;
-  const hudY = gKey === 'forest_pig' ? 3.55 : (gKey === 'goblin_assassin' ? 2.75 : 3.15);
+  const hudY = gKey === 'boss_tree_golem' ? 4.15 : (gKey === 'bone_golem_boss' ? 3.65 : (gKey === 'ashen_troll' ? 3.45 : (gKey === 'forest_pig' ? 3.55 : (gKey === 'goblin_assassin' ? 2.75 : 3.15))));
   _mobProjVec.set(bossObj.x, hudY, bossObj.z).project(camera);
   _bossSideProjVec.set(bossObj.x, hudY + 0.10, bossObj.z).project(camera);
 
@@ -2352,7 +2468,10 @@ function applyClientWorldSnapshot(ws) {
     b.shield = Math.max(0, rb.sh || 0);
     b.maxShield = Math.max(0, rb.msh || 0);
     if (b.shield > 0) {
-      if (!b.shieldMesh) attachBossShieldDome(b, 2.75);
+      if (!b.shieldMesh) {
+        if (b.data?.floor === 7) attachBossShieldDome(b, 2.55, 0xe2e8f0, 0xfbbf24, 0xfde68a);
+        else attachBossShieldDome(b, 2.75);
+      }
       if (b.shieldMesh) {
         b.shieldMesh.position.set(b.x, 0, b.z);
         b.shieldMesh.rotation.y += 0.04;
@@ -2848,6 +2967,7 @@ function loginCharacter(charObj) {
   if (!save.gender) save.gender = 'male';
   ensureConsumablesSave(save);
   ensureMaterialsSave(save);
+  ensureExtendedMaterials(save);
   ensureQuestsSave(save);
   ensureShopSave(save);
   ensurePetsSave(save);
@@ -2971,26 +3091,38 @@ function applyPlayerRootSnare(duration = 2.0, label = '🌿 뿌리 속박!') {
   spawnFloatingText(`${label} (${dur.toFixed(1)}s)`, state.player.x, state.player.z, '#4ade80');
 }
 
+function applyPlayerMudSlow(duration = 2.4, label = '🦴 진흙 늪 둔화!') {
+  if (state.player.downed || state.player.invulnTimer > 0) return;
+  const dur = Math.max(0.8, Number(duration) || 2.4);
+  state.player.mudSlowTimer = Math.max(state.player.mudSlowTimer || 0, dur);
+  combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x78716c, maxRadius: 1.45, duration: 0.30 });
+  combatVfx.spawnHitSparks({ x: state.player.x, y: 0.45, z: state.player.z, color: 0xd6d3d1, count: 10 });
+  spawnFloatingText(`${label} (${dur.toFixed(1)}s)`, state.player.x, state.player.z, '#d6d3d1');
+}
+
 function clearPlayerRootSnare() {
-  if (state.player) state.player.rootTimer = 0;
+  if (state.player) {
+    state.player.rootTimer = 0;
+    state.player.mudSlowTimer = 0;
+  }
   if (playerRootVfxMesh) playerRootVfxMesh.visible = false;
 }
 
-function attachBossShieldDome(bossObj, radius = 2.65) {
+function attachBossShieldDome(bossObj, radius = 2.65, domeColor = 0x22c55e, wireColor = 0x86efac, ringColor = 0x4ade80) {
   if (!bossObj) return;
   removeBossShieldDome(bossObj);
   const grp = new THREE.Group();
   const domeMat = new THREE.MeshBasicMaterial({
-    color: 0x22c55e,
+    color: domeColor,
     transparent: true,
     opacity: 0.22,
     side: THREE.DoubleSide,
     depthWrite: false
   });
   const wireMat = new THREE.MeshBasicMaterial({
-    color: 0x86efac,
+    color: wireColor,
     transparent: true,
-    opacity: 0.46,
+    opacity: 0.48,
     wireframe: true,
     depthWrite: false
   });
@@ -3000,7 +3132,7 @@ function attachBossShieldDome(bossObj, radius = 2.65) {
   wire.position.y = radius * 0.72;
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(radius * 0.90, radius * 1.08, 32),
-    new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+    new THREE.MeshBasicMaterial({ color: ringColor, transparent: true, opacity: 0.74, side: THREE.DoubleSide, depthWrite: false })
   );
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.08;
@@ -3051,6 +3183,7 @@ function clearCombatEntities() {
   floor4Arena.setVisible(false);
   floor5Arena.setVisible(false);
   floor6Arena.setVisible(false);
+  floor7Arena.setVisible(false);
   combatVfx.setBrightArenaMode(false);
   combatVfx.clear();
   const lowHpVigClear = document.getElementById('low-hp-vignette');
@@ -3196,7 +3329,10 @@ const CUSTOM_3D_PORTRAIT_SPECS = {
   floor5_midboss: { glbKey: 'ghoul', bgHex: 0x2a1a24, rimCol: 0xf43f5e, camY: 1.04, camZ: 1.68, lookY: 0.80, rotY: -0.32, isMidBoss: true },
   floor6_boss: { glbKey: 'boss_tree_golem', bgHex: 0x13261b, rimCol: 0x4ade80, camY: 3.10, camZ: 3.85, lookY: 2.95, rotY: 0.22 },
   floor6_mob: { glbKey: 'tree_golem', bgHex: 0x1a2e20, rimCol: 0x86efac, camY: 2.08, camZ: 2.55, lookY: 1.92, rotY: 0.26 },
-  floor6_midboss: { glbKey: 'tree_golem', bgHex: 0x20351c, rimCol: 0xfacc15, camY: 2.10, camZ: 2.48, lookY: 1.94, rotY: -0.24, isMidBoss: true }
+  floor6_midboss: { glbKey: 'tree_golem', bgHex: 0x20351c, rimCol: 0xfacc15, camY: 2.10, camZ: 2.48, lookY: 1.94, rotY: -0.24, isMidBoss: true },
+  floor7_boss: { glbKey: 'bone_golem_boss', bgHex: 0x1c1716, rimCol: 0xf97316, camY: 2.02, camZ: 2.65, lookY: 1.88, rotY: 0.24 },
+  floor7_mob: { glbKey: 'magma_golem', bgHex: 0x2b140d, rimCol: 0xfb923c, camY: 1.88, camZ: 2.38, lookY: 1.74, rotY: 0.26 },
+  floor7_midboss: { glbKey: 'magma_golem', bgHex: 0x3b120b, rimCol: 0xfde047, camY: 1.90, camZ: 2.32, lookY: 1.76, rotY: -0.24, isMidBoss: true }
 };
 
 function bakeCustom3dPortrait(pKey) {
@@ -3262,6 +3398,7 @@ function getEffectiveBossPortraitKey(floorNum) {
   if (floorNum === 4) return 'floor4_boss';
   if (floorNum === 5) return 'floor5_boss';
   if (floorNum === 6) return 'floor6_boss';
+  if (floorNum === 7) return 'floor7_boss';
   return getFloorBossPortraitKey(floorNum);
 }
 
@@ -3270,6 +3407,7 @@ function getEffectiveMobPortraitKey(floorNum, isMidBoss) {
   if (floorNum === 4) return isMidBoss ? 'floor4_midboss' : 'floor4_mob';
   if (floorNum === 5) return isMidBoss ? 'floor5_midboss' : 'floor5_mob';
   if (floorNum === 6) return isMidBoss ? 'floor6_midboss' : 'floor6_mob';
+  if (floorNum === 7) return isMidBoss ? 'floor7_midboss' : 'floor7_mob';
   return getDungeonMobPortraitKey(floorNum, isMidBoss);
 }
 
@@ -4466,7 +4604,7 @@ function spawnDungeonWave(waveNum) {
     mbMesh.position.set(0, 0, -5);
     scene.add(mbMesh);
     state.mobs.push({
-      id: `w${waveNum}_mb`, name: dg.midBossName, isMidBoss: true, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : null), element: getSafeDungeonMobElement(dg.floor, true),
+      id: `w${waveNum}_mb`, name: dg.midBossName, isMidBoss: true, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : (dg.floor === 7 ? 'magma_golem' : null)), element: getSafeDungeonMobElement(dg.floor, true),
       x: 0, z: -5, rotY: 0,
       hp: dg.midBossHp, maxHp: dg.midBossHp,
       atk: dg.midBossAtk, speed: 3.25, range: 2.8,
@@ -4479,7 +4617,7 @@ function spawnDungeonWave(waveNum) {
       mMesh.position.set(mx, 0, -4.5);
       scene.add(mMesh);
       state.mobs.push({
-        id: `w${waveNum}_e${eIdx}`, name: dg.mobName, isMidBoss: false, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : null), element: getSafeDungeonMobElement(dg.floor, false),
+        id: `w${waveNum}_e${eIdx}`, name: dg.mobName, isMidBoss: false, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : (dg.floor === 7 ? 'magma_golem' : null)), element: getSafeDungeonMobElement(dg.floor, false),
         x: mx, z: -4.5, rotY: 0,
         hp: dg.mobHp, maxHp: dg.mobHp,
         atk: dg.mobAtk, speed: 3.55, range: 2.15,
@@ -4549,7 +4687,7 @@ function spawnDungeonWave(waveNum) {
       mMesh.position.set(mx, 0, mz);
       scene.add(mMesh);
       state.mobs.push({
-        id: `w${waveNum}_m${i}`, name: dg.mobName, isMidBoss: false, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : null), element: getSafeDungeonMobElement(dg.floor, false),
+        id: `w${waveNum}_m${i}`, name: dg.mobName, isMidBoss: false, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : (dg.floor === 7 ? 'magma_golem' : null)), element: getSafeDungeonMobElement(dg.floor, false),
         x: mx, z: mz, rotY: 0,
         hp: dg.mobHp, maxHp: dg.mobHp,
         atk: dg.mobAtk, speed: 3.45 + Math.random() * 0.45, range: 2.15,
@@ -4626,6 +4764,7 @@ function startFloorCombat(floorNum, opts = {}) {
     lockedAimAng: null, summonedArcherCaptain: false, summonedWarriorCaptain: false,
     summonedTrollGhouls: false, summonedGhoulCaptain: false, regenTimer: 0, regenTickAccum: 0,
     f6Bless50Done: false, f6Bless25Done: false, shield: 0, maxShield: 0, shieldTimer: 0, healTimer: 0, healTickAccum: 0, shieldMesh: null, f6BlessCooldown: 0,
+    f7Armor50Done: false, f7Armor25Done: false, boneFrenzyTimer: 0, f7ArmorCooldown: 0,
     mesh: bossMesh
   };
 
@@ -4915,6 +5054,7 @@ const _boulderGeo = new THREE.DodecahedronGeometry(0.46, 0);
 const _boulderHaloGeo = new THREE.IcosahedronGeometry(0.62, 0);
 const _thornSeedGeo = new THREE.OctahedronGeometry(0.38, 0);
 const _thornHaloGeo = new THREE.RingGeometry(0.44, 0.58, 12);
+const _boneShardGeo = new THREE.CylinderGeometry(0.14, 0.22, 0.92, 6);
 function spawnBossProjectile(sx, sz, dirX, dirZ, opts = {}) {
   const {
     color = 0xc084fc,
@@ -4949,6 +5089,13 @@ function spawnBossProjectile(sx, sz, dirX, dirZ, opts = {}) {
     const ring = new THREE.Mesh(_thornHaloGeo, haloMat);
     ring.rotation.x = Math.PI / 2;
     grp.add(core, ring);
+  } else if (shape === 'bone_shard') {
+    coreMat = new THREE.MeshStandardMaterial({ color: color || 0xe7e5e4, roughness: 0.65, metalness: 0.10 });
+    haloMat = new THREE.MeshBasicMaterial({ color: haloColor || 0xf97316, transparent: true, opacity: 0.55, wireframe: true });
+    const shard = new THREE.Mesh(_boneShardGeo, coreMat);
+    shard.rotation.z = Math.PI / 2;
+    const aura = new THREE.Mesh(_thornSeedGeo, haloMat);
+    grp.add(shard, aura);
   } else {
     coreMat = new THREE.MeshBasicMaterial({ color });
     haloMat = new THREE.MeshBasicMaterial({ color: haloColor, transparent: true, opacity: 0.42 });
@@ -8078,6 +8225,96 @@ function evaluateAllInZoneParry(checkId, bossObj, zoneX, zoneZ, zoneRadius, dmgM
   }
 }
 
+function triggerFloor7BoneArmorRoar(isFinal = false) {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  const bCtrl = b.mesh?.userData?.animCtrl;
+  const aimAng = Math.atan2(state.player.x - b.x, state.player.z - b.z);
+  const castDur = 1.25;
+  const roarR = 12.5;
+  const checkId = `pc7_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  activeParryCheckMap[checkId] = { parriedIds: new Set() };
+
+  b.rotY = aimAng;
+  if (b.mesh) b.mesh.rotation.y = aimAng;
+  b.lockedAimAng = aimAng;
+  b.castingSpecial = true;
+  b.swingTimer = castDur + 0.65;
+  if (bCtrl) bCtrl.triggerWindup(castDur);
+
+  const castToast = isFinal
+    ? '💀 [백골 갑주 & 심연 광폭] 시전! 황금 영역 안 전원 패링에 성공해야 차단됩니다!'
+    : '💀 [백골 갑주 & 심연의 포효] 준비! 황금 영역 안 사람들이 전부 패링해야 차단됩니다!';
+
+  combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xfbbf24, maxRadius: 5.0, duration: 0.48 });
+  spawnFloatingText('🛡️ 영역 안 전원 패링!', b.x, b.z, '#fde047');
+  showToast(castToast);
+
+  if (isOnlineHost(save)) {
+    broadcastOnlineTelegraph({
+      type: 'circle', x: b.x, z: b.z, radius: roarR,
+      duration: castDur, color: 0xfbbf24, dmgMult: 0.46,
+      unblockable: false, parryCheck: true, parryCheckId: checkId,
+      toast: castToast
+    });
+  }
+
+  createTelegraph({
+    type: 'circle', x: b.x, z: b.z, radius: roarR,
+    duration: castDur, color: 0xfbbf24,
+    onResolve: () => {
+      if (!state.boss || state.boss.hp <= 0) { delete activeParryCheckMap[checkId]; return; }
+      const cb = state.boss;
+      cb.castingSpecial = false;
+      if (cb.staggeredTimer > 0 || (cb.parryStunTimer || 0) > 0) {
+        delete activeParryCheckMap[checkId];
+        spawnFloatingText('⚡ 백골 갑주 차단!', cb.x, cb.z, '#fde047');
+        showToast('⚡ 경직으로 백골 심연 거신의 백골 갑주를 저지했습니다!');
+        return;
+      }
+
+      if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(2);
+      state.shakeTimer = 0.28;
+      combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0xe2e8f0, maxRadius: 8.2, duration: 0.44 });
+
+      evaluateAllInZoneParry(
+        checkId, cb, cb.x, cb.z, roarR, 0.46,
+        ({ totalInZone, parriedCount }) => {
+          cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.25);
+          cb.shield = 0;
+          cb.maxShield = 0;
+          cb.shieldTimer = 0;
+          cb.boneFrenzyTimer = 0;
+          removeBossShieldDome(cb);
+          cb.stagger = Math.min(99, (cb.stagger || 0) + 20);
+          combatVfx.spawnHitSparks({ x: cb.x, y: 2.0, z: cb.z, color: 0xfde047, count: 22 });
+          spawnFloatingText(`⚡ 전원 패링 차단! (${parriedCount}/${totalInZone})`, cb.x, cb.z, '#fde047');
+          showToast(totalInZone > 1
+            ? `⚡ 영역 안 전원 패링 성공(${parriedCount}/${totalInZone}명)! [백골 갑주 & 심연 광폭]을 차단했습니다!`
+            : '⚡ 퍼펙트 패링 성공! [백골 갑주 & 심연 광폭]을 완전히 차단했습니다!');
+          if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+        },
+        ({ totalInZone, parriedCount }) => {
+          const shieldPct = isFinal ? 0.17 : 0.14;
+          const shAmt = Math.max(1200, Math.round(cb.maxHp * shieldPct));
+          cb.shield = shAmt;
+          cb.maxShield = shAmt;
+          cb.shieldTimer = 10.0;
+          cb.boneFrenzyTimer = 8.5;
+          attachBossShieldDome(cb, 2.55, 0xe2e8f0, 0xfbbf24, 0xfde68a);
+          combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0xf97316, maxRadius: 6.2, duration: 0.52 });
+          spawnFloatingText(`💀 백골 갑주 +${shAmt.toLocaleString()}`, cb.x, cb.z, '#fde68a');
+          const failNote = totalInZone === 0
+            ? '영역 안에 패링한 인원이 없어'
+            : `전원 패링 실패(${parriedCount}/${totalInZone}명 성공)로`;
+          showToast(`💀 ${failNote} 백골 심연 거신이 백골 갑주(${shAmt.toLocaleString()}) & 8초 심연 광폭을 발동합니다!`);
+          if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+        }
+      );
+    }
+  });
+}
+
 function triggerFloor6SanctuaryBlessing(isFinal = false) {
   if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
   const b = state.boss;
@@ -8376,17 +8613,21 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       spawnFloatingText(`🛡️ 보호막 -${shAbsorbed}`, state.boss.x + (Math.random() - 0.5) * 0.8, state.boss.z, '#4ade80');
     }
     if (state.boss.shield <= 0) {
+      const isBoneShield = state.boss.data?.floor === 7;
       state.boss.shield = 0;
       state.boss.maxShield = 0;
       state.boss.shieldTimer = 0;
       state.boss.healTimer = 0;
+      state.boss.boneFrenzyTimer = 0;
       removeBossShieldDome(state.boss);
       state.boss.staggeredTimer = Math.max(state.boss.staggeredTimer || 0, 2.0);
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.28);
-      combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0x86efac, maxRadius: 5.2, duration: 0.44 });
+      combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: isBoneShield ? 0xfde68a : 0x86efac, maxRadius: 5.2, duration: 0.44 });
       combatVfx.spawnHitSparks({ x: state.boss.x, y: 2.0, z: state.boss.z, color: 0xfde047, count: 20 });
-      spawnFloatingText('💥 수호막 파괴! (치유 중단)', state.boss.x, state.boss.z, '#fde047');
-      showToast('💥 세계수의 수호막을 파괴했습니다! 치유가 중단되고 보스가 2초간 경직됩니다!');
+      spawnFloatingText(isBoneShield ? '💥 백골 갑주 파쇄! (광폭 해제)' : '💥 수호막 파괴! (치유 중단)', state.boss.x, state.boss.z, '#fde047');
+      showToast(isBoneShield
+        ? '💥 백골 갑주를 파쇄했습니다! 심연 광폭이 해제되고 보스가 2초간 경직됩니다!'
+        : '💥 세계수의 수호막을 파괴했습니다! 치유가 중단되고 보스가 2초간 경직됩니다!');
     }
   }
   if (hpDmgToApply > 0) {
@@ -8398,7 +8639,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     const bossMaxStagger = 280 + extraPeers * 70; // v21.18: 2.8x stagger resistance (+party scaling)
     state.boss.stagger = Math.min(100, state.boss.stagger + (staggerGain / bossMaxStagger) * 100);
     if (state.boss.stagger >= 100) {
-      state.boss.stagger = 0; state.boss.staggeredTimer = 4.0; state.boss.castingSpecial = false; state.boss.regenTimer = 0; state.boss.shield = 0; state.boss.maxShield = 0; state.boss.shieldTimer = 0; state.boss.healTimer = 0; removeBossShieldDome(state.boss);
+      state.boss.stagger = 0; state.boss.staggeredTimer = 4.0; state.boss.castingSpecial = false; state.boss.regenTimer = 0; state.boss.shield = 0; state.boss.maxShield = 0; state.boss.shieldTimer = 0; state.boss.healTimer = 0; state.boss.boneFrenzyTimer = 0; removeBossShieldDome(state.boss);
       setMechanicBanner('⚡ 무력화(BREAK) 성공! 4초간 피해량 145%!');
       showToast('💥 보스 무력화(STAGGER BREAK)!');
     }
@@ -8456,6 +8697,14 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
         state.boss.f6BlessCooldown = 18.0;
         triggerFloor6SanctuaryBlessing(false);
       }
+    } else if (state.boss.data.floor === 7) {
+      state.boss.phase2 = true;
+      state.shakeTimer = 0.38;
+      if (!state.boss.f7Armor50Done) {
+        state.boss.f7Armor50Done = true;
+        state.boss.f7ArmorCooldown = 19.0;
+        triggerFloor7BoneArmorRoar(false);
+      }
     }
   }
   if (state.boss.data.floor === 5 && state.boss.hp > 0 && !state.boss.summonedGhoulCaptain && state.boss.hp <= state.boss.maxHp * 0.25) {
@@ -8466,6 +8715,11 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     state.boss.f6Bless25Done = true;
     state.boss.f6BlessCooldown = 18.0;
     triggerFloor6SanctuaryBlessing(true);
+  }
+  if (state.boss.data.floor === 7 && state.boss.hp > 0 && !state.boss.f7Armor25Done && state.boss.hp <= state.boss.maxHp * 0.25) {
+    state.boss.f7Armor25Done = true;
+    state.boss.f7ArmorCooldown = 19.0;
+    triggerFloor7BoneArmorRoar(true);
   }
   if (state.boss.hp <= 0 && !state.victoryPending) {
     removeBossShieldDome(state.boss);
@@ -8658,7 +8912,7 @@ function handleVictory() {
   if (luckBoostActive) save.boosters.luckBattles = Math.max(0, save.boosters.luckBattles - 1);
   const lvRes = grantExp(expGain);
 
-  if (f.floor >= save.unlockedFloor && f.floor < 6) save.unlockedFloor = f.floor + 1;
+  if (f.floor >= save.unlockedFloor && f.floor < 7) save.unlockedFloor = f.floor + 1;
 
   const statsAfter = getPlayerStats();
   const newlyUnlocked = jobSkillIds.filter(
@@ -8713,7 +8967,7 @@ function handleVictory() {
     : '';
 
   document.getElementById('result-title').textContent = `FLOOR 0${f.floor} CLEAR!`;
-  document.getElementById('result-desc').textContent = f.floor < 6 ? `${f.name} 토벌 완료! (다음 ${f.floor + 1}-1 던전 개방)` : `${f.name} 토벌 완료! (현재 최고층 6층 정복!)`;
+  document.getElementById('result-desc').textContent = f.floor < 7 ? `${f.name} 토벌 완료! (다음 ${f.floor + 1}-1 던전 개방)` : `${f.name} 토벌 완료! (현재 최고층 7층 정복!)`;
   document.getElementById('result-rewards').innerHTML = `
     ${lvUpHtml}
     <div class="result-currency-row">
@@ -8893,6 +9147,7 @@ function updateMobs(dt) {
     const isOrcArcher = m.mobKind === 'orc_archer' || mCtrl?.key === 'orc_archer';
     const isGhoulMob = m.mobKind === 'ghoul' || mCtrl?.key === 'ghoul';
     const isTreeGolemMob = m.mobKind === 'tree_golem' || mCtrl?.key === 'tree_golem';
+    const isMagmaGolemMob = m.mobKind === 'magma_golem' || mCtrl?.key === 'magma_golem';
     m.swingTimer = Math.max(0, (m.swingTimer || 0) - dt);
     const mobSwingingNow = m.swingTimer > 0 || (m.chargeTimer || 0) > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
 
@@ -9039,6 +9294,11 @@ function updateMobs(dt) {
             applyPlayerRootSnare(1.2, '🌿 이끼 뿌리 속박!');
           }
         }
+        if (ph.magmaSlamVfx) {
+          combatVfx.spawnSkillWave({ x: m.x, z: m.z, color: 0xf97316, maxRadius: hitR, duration: 0.36 });
+          combatVfx.spawnHitSparks({ x: m.x, y: 0.8, z: m.z, color: 0xfde047, count: 14 });
+          state.shakeTimer = Math.max(state.shakeTimer || 0, 0.16);
+        }
         if (!state.player.downed && Math.hypot(state.player.x - m.x, state.player.z - m.z) <= hitR) {
           damagePlayer(strikeAtk, m.element || 'none', m);
         }
@@ -9114,6 +9374,22 @@ function updateMobs(dt) {
           m.pendingHits.push({ delay: 0.16, mult: 0.62, radius: hitR });
           m.pendingHits.push({ delay: 0.31, mult: 0.62, radius: hitR });
         }
+      } else if (isMagmaGolemMob) {
+        // Floor 7 Furnace Magma Golem: Molten Fist Hook (0) & Furnace Eruption Slam (1, fiery shockwave!)
+        m.magmaSwingCount = (m.magmaSwingCount || 0) + 1;
+        const doSlam = m.isMidBoss ? (m.magmaSwingCount % 2 === 0) : (m.magmaSwingCount % 3 === 0);
+        m.atkTimer = m.isMidBoss ? (doSlam ? 2.10 : 1.70) : (doSlam ? 2.00 : 1.62 + Math.random() * 0.28);
+        const atkInfo = mCtrl ? mCtrl.triggerAttack(doSlam ? 1 : 0) : null;
+        m.swingTimer = atkInfo ? Math.max(0.50, atkInfo.duration) : 0.58;
+        m.atkSeq = (m.atkSeq || 0) + 1;
+        m.atkVar = doSlam ? 1 : 0;
+        const hitR = doSlam ? (m.isMidBoss ? 4.45 : 3.35) : (m.isMidBoss ? 3.55 : 2.72);
+        m.pendingHits.push({
+          delay: doSlam ? 0.32 : 0.22,
+          mult: doSlam ? (m.isMidBoss ? 1.28 : 1.18) : 1.02,
+          radius: hitR,
+          magmaSlamVfx: doSlam
+        });
       } else if (isTreeGolemMob) {
         // Floor 6 Ancient Tree Golem: alternates Heavy Timber Sweep (0) & Overhead Root Slam (1, seismic shockwave for Mid-Boss!)
         m.golemSwingCount = (m.golemSwingCount || 0) + 1;
@@ -9377,6 +9653,236 @@ function updateBoss(dt) {
   const isFloor4Orc = b.data.floor === 4;
   const isFloor5Troll = b.data.floor === 5;
   const isFloor6Colossus = b.data.floor === 6;
+  const isFloor7BoneColossus = b.data.floor === 7;
+
+  if (isFloor7BoneColossus && b.hp > 0) {
+    if ((b.f7ArmorCooldown || 0) > 0) b.f7ArmorCooldown = Math.max(0, b.f7ArmorCooldown - dt);
+    if ((b.boneFrenzyTimer || 0) > 0) b.boneFrenzyTimer = Math.max(0, b.boneFrenzyTimer - dt);
+    if ((b.shieldTimer || 0) > 0 && (b.shield || 0) > 0) {
+      b.shieldTimer = Math.max(0, b.shieldTimer - dt);
+      if (b.shieldMesh) {
+        b.shieldMesh.position.set(b.x, 0, b.z);
+        b.shieldMesh.rotation.y -= dt * 1.15;
+      }
+      if (b.shieldTimer <= 0) {
+        b.shield = 0;
+        b.maxShield = 0;
+        removeBossShieldDome(b);
+      }
+    } else if (b.shieldMesh) {
+      removeBossShieldDome(b);
+    }
+  }
+
+  // === v21.68 FLOOR 7 BOSS: BONE-MUD ABYSSAL COLOSSUS (No Summons — Bone Spike+Mud Slow, Bone Shard Volley, Cross Bone-Crush Line, Bone Armor+Frenzy, Guardable Cleave) ===
+  const triggerBoneColossusMove = (moveKind) => {
+    const tdx = target.ref.x - b.x;
+    const tdz = target.ref.z - b.z;
+    const aimAng = Math.atan2(tdx, tdz);
+    const frenzyActive = (b.boneFrenzyTimer || 0) > 0;
+    const spdMult = (b.phase2 ? 0.86 : 1.0) * (frenzyActive ? 0.88 : 1.0);
+    const atkMult = frenzyActive ? 1.22 : 1.0;
+    b.rotY = aimAng;
+    b.mesh.rotation.y = aimAng;
+    b.lockedAimAng = aimAng;
+
+    if (moveKind === 'skill_bone_spikes') {
+      const castBase = Number((1.04 * spdMult).toFixed(2));
+      const spikeR = b.phase2 ? 2.90 : 3.10;
+      b.swingTimer = castBase + 0.82;
+      if (bCtrl) bCtrl.triggerWindup(castBase);
+      const baseA = Math.random() * Math.PI * 2;
+      const specs = b.phase2
+        ? [
+            { r: 0.35, ang: 0, delay: 0.0 },
+            { r: 4.4, ang: baseA, delay: 0.14 },
+            { r: 4.4, ang: baseA + 2.09, delay: 0.14 },
+            { r: 4.4, ang: baseA + 4.18, delay: 0.14 },
+            { r: 7.6, ang: baseA + 1.05, delay: 0.28 },
+            { r: 7.6, ang: baseA + 4.19, delay: 0.28 }
+          ]
+        : [
+            { r: 0.4, ang: 0, delay: 0.0 },
+            { r: 4.3, ang: baseA, delay: 0.16 },
+            { r: 4.3, ang: baseA + 2.09, delay: 0.16 },
+            { r: 4.3, ang: baseA + 4.18, delay: 0.16 }
+          ];
+      specs.forEach((sp, idx) => {
+        const pt = {
+          x: target.ref.x + Math.cos(sp.ang) * sp.r,
+          z: target.ref.z + Math.sin(sp.ang) * sp.r
+        };
+        clampArenaPos(pt);
+        const dur = Number((castBase + sp.delay).toFixed(2));
+        if (isOnlineHost(save)) {
+          broadcastOnlineTelegraph({
+            type: 'circle', x: pt.x, z: pt.z, radius: spikeR,
+            duration: dur, color: 0xef4444, dmgMult: Number((1.28 * atkMult).toFixed(2)), unblockable: true
+          });
+        }
+        createTelegraph({
+          type: 'circle', x: pt.x, z: pt.z, radius: spikeR,
+          duration: dur, color: 0xef4444,
+          onResolve: () => {
+            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+            const cb = state.boss;
+            if (idx === 0) {
+              if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(1);
+              state.shakeTimer = 0.30;
+            }
+            combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0xe7e5e4, maxRadius: spikeR, duration: 0.40 });
+            combatVfx.spawnHitSparks({ x: pt.x, y: 1.1, z: pt.z, color: 0xf97316, count: 16 });
+            if (!state.player.downed && Math.hypot(state.player.x - pt.x, state.player.z - pt.z) <= spikeR) {
+              damagePlayer(Math.round(cb.data.atk * 1.28 * atkMult), cb.element || 'none', cb, { unblockable: true });
+              applyPlayerMudSlow(2.4, '🦴 진흙 늪 둔화!');
+            }
+            state.allies.forEach((a) => {
+              if (!a.downed && Math.hypot(a.x - pt.x, a.z - pt.z) <= spikeR) {
+                const rawAlly = Math.round(cb.data.atk * 0.80 * atkMult);
+                const dmgA = Math.max(10, rawAlly - a.shield);
+                a.shield = Math.max(0, a.shield - rawAlly);
+                a.hp = Math.max(0, a.hp - dmgA);
+                if (a.hp <= 0) a.downed = true;
+              }
+            });
+          }
+        });
+      });
+    } else if (moveKind === 'skill_bone_volley') {
+      const castDur = Number((0.76 * spdMult).toFixed(2));
+      b.swingTimer = castDur + 0.68;
+      if (bCtrl) bCtrl.triggerWindup(castDur);
+      createTelegraph({
+        type: 'cone', x: b.x, z: b.z, radius: 6.4, angle: aimAng,
+        duration: castDur, color: 0xf97316,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          const cb = state.boss;
+          cb.rotY = aimAng;
+          cb.mesh.rotation.y = aimAng;
+          cb.lockedAimAng = aimAng;
+          cb.swingTimer = Math.max(cb.swingTimer || 0, 0.68);
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(2);
+          state.shakeTimer = 0.22;
+          const spreads = cb.phase2
+            ? [-0.52, -0.31, -0.10, 0.10, 0.31, 0.52]
+            : [-0.36, -0.12, 0.12, 0.36];
+          spreads.forEach((off) => {
+            const ang = aimAng + off;
+            const fx = Math.sin(ang), fz = Math.cos(ang);
+            spawnBossProjectile(cb.x + fx * 1.45, cb.z + fz * 1.45, fx, fz, {
+              shape: 'bone_shard',
+              color: 0xe7e5e4,
+              haloColor: 0xf97316,
+              speed: cb.phase2 ? 13.4 : 11.8,
+              maxDist: 20.5,
+              hitRadius: 1.05,
+              dmg: Math.round(cb.data.atk * 1.10 * atkMult),
+              sourceBoss: cb
+            });
+          });
+          combatVfx.spawnHitSparks({ x: cb.x + Math.sin(aimAng) * 1.5, y: 1.85, z: cb.z + Math.cos(aimAng) * 1.5, color: 0xfde68a, count: 16 });
+        }
+      });
+    } else if (moveKind === 'skill_bone_crush_line') {
+      const lineLen = 14.0;
+      const lineW = 3.2;
+      const castDur = Number((1.12 * spdMult).toFixed(2));
+      b.swingTimer = castDur + 0.74;
+      if (bCtrl) bCtrl.triggerWindup(castDur);
+      const lineAngles = b.phase2 ? [aimAng - 0.34, aimAng + 0.34] : [aimAng];
+      lineAngles.forEach((ang, lIdx) => {
+        if (isOnlineHost(save)) {
+          broadcastOnlineTelegraph({
+            type: 'line', x: b.x, z: b.z, radius: lineLen, width: lineW, angle: ang,
+            duration: castDur, color: 0xef4444, dmgMult: Number((1.38 * atkMult).toFixed(2)), unblockable: true
+          });
+        }
+        createTelegraph({
+          type: 'line', x: b.x, z: b.z, radius: lineLen, width: lineW, angle: ang,
+          duration: castDur, color: 0xef4444,
+          onResolve: () => {
+            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+            const cb = state.boss;
+            if (lIdx === 0) {
+              cb.rotY = aimAng;
+              cb.mesh.rotation.y = aimAng;
+              cb.lockedAimAng = aimAng;
+              cb.swingTimer = Math.max(cb.swingTimer || 0, 0.74);
+              if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(1);
+              state.shakeTimer = 0.34;
+            }
+            const fx = Math.sin(ang), fz = Math.cos(ang);
+            [2.8, 6.2, 9.6, 13.0].forEach((stepD, idx) => {
+              const sx = cb.x + fx * stepD;
+              const sz = cb.z + fz * stepD;
+              combatVfx.spawnSkillWave({ x: sx, z: sz, color: idx % 2 === 0 ? 0xf97316 : 0xe7e5e4, maxRadius: 2.35, duration: 0.38 });
+              combatVfx.spawnHitSparks({ x: sx, y: 1.0, z: sz, color: 0xfde68a, count: 10 });
+            });
+            const hitOnLine = (px, pz) => {
+              const rx = px - cb.x, rz = pz - cb.z;
+              const along = rx * fx + rz * fz;
+              const perp = Math.abs(rx * fz - rz * fx);
+              return along >= -0.4 && along <= lineLen + 0.5 && perp <= lineW * 0.54;
+            };
+            if (!state.player.downed && hitOnLine(state.player.x, state.player.z)) {
+              damagePlayer(Math.round(cb.data.atk * 1.38 * atkMult), cb.element || 'none', cb, { unblockable: true });
+            }
+            state.allies.forEach((a) => {
+              if (!a.downed && hitOnLine(a.x, a.z)) {
+                const rawAlly = Math.round(cb.data.atk * 0.88 * atkMult);
+                const dmgA = Math.max(10, rawAlly - a.shield);
+                a.shield = Math.max(0, a.shield - rawAlly);
+                a.hp = Math.max(0, a.hp - dmgA);
+                if (a.hp <= 0) a.downed = true;
+              }
+            });
+          }
+        });
+      });
+    } else {
+      const swipeR = 5.4;
+      const windup = Number((0.76 * spdMult).toFixed(2));
+      b.swingTimer = windup + 0.66;
+      b.lockedAimAng = aimAng;
+      if (bCtrl) bCtrl.triggerWindup(windup);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'cone', x: b.x, z: b.z, radius: swipeR, angle: aimAng,
+          duration: windup, color: 0xf59e0b, dmgMult: Number((1.04 * atkMult).toFixed(2))
+        });
+      }
+      createTelegraph({
+        type: 'cone', x: b.x, z: b.z, radius: swipeR, angle: aimAng,
+        duration: windup, color: 0xf59e0b,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          const cb = state.boss;
+          cb.rotY = aimAng;
+          cb.mesh.rotation.y = aimAng;
+          cb.lockedAimAng = aimAng;
+          cb.swingTimer = Math.max(cb.swingTimer || 0, 0.66);
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(0);
+          combatVfx.spawnSlashArc({
+            x: cb.x, z: cb.z, rotY: aimAng, color: 0xfde68a,
+            radius: 3.9, spinArc: 1.55, tilt: 0.16, duration: 0.32
+          });
+          if (!state.player.downed && isPointInCone(state.player.x, state.player.z, cb.x, cb.z, swipeR, aimAng)) {
+            damagePlayer(Math.round(cb.data.atk * 1.04 * atkMult), cb.element || 'none', cb);
+          }
+          state.allies.forEach((a) => {
+            if (!a.downed && isPointInCone(a.x, a.z, cb.x, cb.z, swipeR, aimAng)) {
+              const rawAlly = Math.round(cb.data.atk * 0.74 * atkMult);
+              const dmgA = Math.max(8, rawAlly - a.shield);
+              a.shield = Math.max(0, a.shield - rawAlly);
+              a.hp = Math.max(0, a.hp - dmgA);
+              if (a.hp <= 0) a.downed = true;
+            }
+          });
+        }
+      });
+    }
+  };
 
   // v21.66 Floor 6 World Tree Shield Dome + Healing Aura Tick (stops immediately when shield breaks or expires!)
   if (isFloor6Colossus && b.hp > 0) {
@@ -10503,7 +11009,7 @@ function updateBoss(dt) {
     b.lockedAimAng = null;
     b.rotY = lerpAngle(b.rotY || 0, Math.atan2(dx, dz), Math.min(1, dt * 10));
     b.mesh.rotation.y = b.rotY;
-    const stopDist = isFloor2Assassin ? 2.95 : (isFloor3Mage ? 5.2 : (isFloor4Orc ? 3.55 : (isFloor5Troll ? 3.95 : (isFloor6Colossus ? 4.35 : 3.2))));
+    const stopDist = isFloor2Assassin ? 2.95 : (isFloor3Mage ? 5.2 : (isFloor4Orc ? 3.55 : (isFloor5Troll ? 3.95 : (isFloor6Colossus ? 4.35 : (isFloor7BoneColossus ? 4.15 : 3.2)))));
     const stopGoal = stopDist - 0.15;
     const resumeDist = stopDist + 1.05;
 
@@ -10545,9 +11051,35 @@ function updateBoss(dt) {
             ? (b.phase2 ? 2.10 : 2.70)
             : isFloor6Colossus
               ? (b.phase2 ? 2.08 : 2.68)
-              : (b.phase2 ? 2.65 : 3.4);
+              : isFloor7BoneColossus
+                ? ((b.boneFrenzyTimer || 0) > 0 ? 1.82 : (b.phase2 ? 2.05 : 2.62))
+                : (b.phase2 ? 2.65 : 3.4);
 
-    if (isFloor6Colossus) {
+    if (isFloor7BoneColossus) {
+      // === FLOOR 7 BOSS: BONE-MUD ABYSSAL COLOSSUS (No Summons!) ===
+      if (b.phase2 && (b.shield || 0) <= 0 && (b.f7ArmorCooldown || 0) <= 0 && b.hp < b.maxHp * 0.72 && Math.random() < 0.30) {
+        b.f7ArmorCooldown = 20.0;
+        triggerFloor7BoneArmorRoar(b.hp <= b.maxHp * 0.30);
+      } else {
+        b.boneSkillCd = Math.max(0, (b.boneSkillCd || 0) - 1);
+        if (b.boneSkillCd <= 0 && Math.random() < 0.65) {
+          let nextSkill;
+          if (dist > 6.4 || (b.lastBoneSkill === 'skill_bone_spikes' && Math.random() < 0.60)) {
+            nextSkill = Math.random() < 0.55 ? 'skill_bone_volley' : 'skill_bone_crush_line';
+          } else if (b.lastBoneSkill === 'skill_bone_crush_line') {
+            nextSkill = 'skill_bone_spikes';
+          } else {
+            const r = Math.random();
+            nextSkill = r < 0.40 ? 'skill_bone_spikes' : (r < 0.72 ? 'skill_bone_volley' : 'skill_bone_crush_line');
+          }
+          b.lastBoneSkill = nextSkill;
+          b.boneSkillCd = 1;
+          triggerBoneColossusMove(nextSkill);
+        } else {
+          triggerBoneColossusMove('basic_cleave');
+        }
+      }
+    } else if (isFloor6Colossus) {
       // === FLOOR 6 BOSS: ANCIENT ROOT COLOSSUS (No Summons — Root Snare + Shield/Heal!) ===
       if (b.phase2 && (b.shield || 0) <= 0 && (b.f6BlessCooldown || 0) <= 0 && b.hp < b.maxHp * 0.72 && Math.random() < 0.32) {
         b.f6BlessCooldown = 20.0;
@@ -11338,10 +11870,11 @@ function triggerDodge() {
   state.player.dashDirX = dirX;
   state.player.dashDirZ = dirZ;
   state.player.dashSparkDone = false;
-  if ((state.player.rootTimer || 0) > 0) {
+  if ((state.player.rootTimer || 0) > 0 || (state.player.mudSlowTimer || 0) > 0) {
+    const wasRoot = (state.player.rootTimer || 0) > 0;
     clearPlayerRootSnare();
-    combatVfx.spawnHitSparks({ x: state.player.x, y: 0.7, z: state.player.z, color: 0x86efac, count: 12 });
-    spawnFloatingText('💨 속박 탈출!', state.player.x, state.player.z, '#86efac');
+    combatVfx.spawnHitSparks({ x: state.player.x, y: 0.7, z: state.player.z, color: wasRoot ? 0x86efac : 0xe7e5e4, count: 12 });
+    spawnFloatingText(wasRoot ? '💨 속박 탈출!' : '💨 둔화 탈출!', state.player.x, state.player.z, wasRoot ? '#86efac' : '#e7e5e4');
   }
   state.player.faceLockTimer = 0;
   cancelPlayerGuard(0.6);
@@ -11816,9 +12349,12 @@ function updateHud() {
       bossUnderEl.style.width = '0%';
     }
     const bossHasShield = (state.boss.shield || 0) > 0;
+    const isF7Shield = bossHasShield && state.boss.data?.floor === 7;
     if (bossFillEl) {
       bossFillEl.style.background = bossHasShield
-        ? 'linear-gradient(90deg, #059669, #22c55e 55%, #86efac)'
+        ? (isF7Shield
+          ? 'linear-gradient(90deg, #78716c, #d6d3d1 55%, #fde68a)'
+          : 'linear-gradient(90deg, #059669, #22c55e 55%, #86efac)')
         : (bPct <= 25
           ? 'linear-gradient(90deg, #991b1b, #e11d48 52%, #fb7185)'
           : 'linear-gradient(90deg, #9d174d, #db2777 48%, #f43f5e 85%, #fb7185)');
@@ -12274,8 +12810,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_68Note = {
+    version: 'v2.1.68 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[7층 전격 개방 — 용암 화로 단층 & 백골 심연 거신 (소환 없음)] 아인크라드 7층(Lv.24~30)을 개방하고, 7-1 던전 [용암 화로 골렘 / 거대 화로 마그마 골렘](magma_golem.glb)과 7층 보스 [백골 심연 거신](bone_golem_boss.glb) 3D 모델·전용 3D 초상화·전투 모션 탑재',
+      '[7층 전용 3D 필드 2종 신설 (js/floor7.js)] 7-1 던전 [용암 화로 단층](균열 용암 맥·용광로 석주·불씨)과 7층 보스 [유골 진흙 심연](진흙 늪 광장·거대 갈비뼈/두개골 아치·유골 기둥·도깨비불) 구축',
+      '[7층 보스: 백골 심연 거신 패턴 4종 & 전원 패링 차단] ① 유골 가시 폭발(4~6곳 연쇄 원형 · 가드 불가 · 2.4초 진흙 늪 둔화) ② 백골 파편 투척(4~6발 회전 뼈 파편 · 회피/가드 가능) ③ 심연의 뼈 분쇄선(1페이즈 직선 / 2페이즈 교차 2갈래 · 가드 불가) ④ 거골 가로 후려치기(가드/패링 가능) ⑤ HP 50%/25% [백골 갑주 & 심연의 포효](황금 영역 안 전원 패링으로 차단, 실패 시 3D 백골 보호막 + 8초 광폭 강화 발동 · 보호막 파괴 시 해제 및 2초 경직)',
+      '[1층~7층 보스 특성별 전용 제작 재료 & 세트 장비 전면 개편] 1F 🐗 폭군 보어의 상아(폭군 멧돼지) · 2F 🗡️ 암살자의 그림자 독침(그림자 암살단) · 3F 🔮 마그마 비전 보주(용암 대마도사) · 4F 🪓 오크 군주의 강철 파편(철퇴 오크 군주) · 5F 🪨 잿빛 트롤의 심장석(잿빛 거인) · 6F 🌿 세계수의 수액 핵(세계수 수호자) · 7F 💀 심연 유골의 골수 핵(백골 심연 거신)으로 전면 개편 + 전용 SAO 벡터 아이콘 및 7층 장비 선물상자 추가'
+    ]
+  };
   const v2_1_67_1Note = {
-    version: 'v2.1.67.1 (현재 버전)',
+    version: 'v2.1.67.1',
     date: '2026-12-07',
     items: [
       '[긴급 핫픽스 — 탑 공략 창 화면 깨짐 수정 & 체험해금 버튼 완전 제거] v2.1.65에서 탑 창 문구를 교체하던 코드가 상위 모달 영역까지 덮어써 [1~6층 체험해금]만 뜨고 닫기·층 목록이 사라지던 오류를 완전 수정하고, 체험해금 버튼(#btn-unlock-demo)을 완전히 제거'
@@ -13326,7 +13872,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -13415,8 +13961,8 @@ function renderTowerModal() {
     while ((tn = walker.nextNode())) {
       const val = tn.nodeValue || '';
       if (!val.trim()) continue;
-      if (val.includes('1~5층 오픈')) {
-        tn.nodeValue = val.replace(/1~5층 오픈/g, '1~6층 오픈');
+      if (/1~[56]층 오픈/.test(val)) {
+        tn.nodeValue = val.replace(/1~[56]층 오픈/g, '1~7층 오픈');
       } else if (/던전을 클리어하면 해당 층 보스가 해금됩니다/.test(val)) {
         tn.nodeValue = '각 층 *-1 던전을 클리어하면 해당 층 보스가 해금됩니다. (층 보스 선물상자는 최초 1회만 지급 · 던전 선물상자는 해당 층 장비 1~2개 지급!)';
       }
@@ -13447,7 +13993,7 @@ function renderTowerModal() {
           <div class="floor-v6-top">
             ${mysteryPortraitSvg}
             <div class="floor-meta">
-              <h4><span>🔒 7층 ~ 100층 · ??? (미개방 상층부)</span></h4>
+              <h4><span>🔒 8층 ~ 100층 · ??? (미개방 상층부)</span></h4>
               <p>출현 몬스터 및 보스 정보 비공개 · 추후 업데이트 개방</p>
             </div>
           </div>
@@ -13874,7 +14420,7 @@ function renderPartyModal() {
 
     document.getElementById('btn-test-weapons-5')?.addEventListener('click', () => {
       if (!save) return;
-      const fl = Math.max(1, Math.min(6, save.unlockedFloor || 1));
+      const fl = Math.max(1, Math.min(7, save.unlockedFloor || 1));
       ACTIVE_WEAPON_ORDER.forEach((wid) => {
         const it = generateLootItem({ floorNum: fl, forcedSlot: 'weapon', forcedWeaponType: wid, forcedRarity: 'rare' });
         addGearToBagOrStorage(save, it);
@@ -14057,7 +14603,7 @@ preloadGlbAssets({
       const baked = bakePortraitsForGlbKey(renderer, loadedKey);
       if (baked.length > 0) refreshAllPortraitElements(renderer);
     }
-    if (loadedKey === 'magma_goblin' || loadedKey === 'goblin_mage' || loadedKey === 'orc_warrior' || loadedKey === 'orc_archer' || loadedKey === 'orc_berserker' || loadedKey === 'ghoul' || loadedKey === 'ashen_troll' || loadedKey === 'tree_golem' || loadedKey === 'boss_tree_golem') {
+    if (loadedKey === 'magma_goblin' || loadedKey === 'goblin_mage' || loadedKey === 'orc_warrior' || loadedKey === 'orc_archer' || loadedKey === 'orc_berserker' || loadedKey === 'ghoul' || loadedKey === 'ashen_troll' || loadedKey === 'tree_golem' || loadedKey === 'boss_tree_golem' || loadedKey === 'magma_golem' || loadedKey === 'bone_golem_boss') {
       refreshCustom3dPortraitElements();
     }
     if (loadedKey && loadedKey !== 'kirito' && loadedKey !== 'yuuki' && loadedKey !== 'warrior_sword_shield') {
@@ -14302,8 +14848,9 @@ function animate(now) {
     } else if (len > 0.05 && !state.player.downed) {
       engageCombatOnPlayerAction();
       mx /= Math.max(1, len); mz /= Math.max(1, len);
-      cvx = mx * stats.moveSpeed;
-      cvz = mz * stats.moveSpeed;
+      const slowMult = (state.player.mudSlowTimer || 0) > 0 ? 0.58 : 1.0;
+      cvx = mx * stats.moveSpeed * slowMult;
+      cvz = mz * stats.moveSpeed * slowMult;
       state.player.x += cvx * dt;
       state.player.z += cvz * dt;
       clampArenaPos(state.player);
@@ -14313,6 +14860,9 @@ function animate(now) {
       state.enemyWakeTimer = Math.max(0, state.enemyWakeTimer - dt);
     }
 
+    if ((state.player.mudSlowTimer || 0) > 0) {
+      state.player.mudSlowTimer = Math.max(0, state.player.mudSlowTimer - dt);
+    }
     if ((state.player.rootTimer || 0) > 0) {
       state.player.rootTimer = Math.max(0, state.player.rootTimer - dt);
       const rv = ensurePlayerRootVfxMesh();
@@ -14356,7 +14906,7 @@ function animate(now) {
         p.z += p.dz * step;
         p.traveled += step;
         p.mesh.position.set(p.x, p.shape === 'arrow' ? 1.28 : (1.25 + Math.sin(p.traveled * 1.8) * 0.08), p.z);
-        if (p.shape === 'boulder' || p.shape === 'thorn_seed') { p.mesh.rotation.y += dt * 8.5; p.mesh.rotation.x += dt * 5.5; }
+        if (p.shape === 'boulder' || p.shape === 'thorn_seed' || p.shape === 'bone_shard') { p.mesh.rotation.y += dt * 9.0; p.mesh.rotation.x += dt * 6.0; }
         else if (p.shape !== 'arrow') p.mesh.rotation.y += dt * 5.0;
 
         let consumed = false;
@@ -14502,6 +15052,7 @@ function animate(now) {
     floor4Arena.update(now * 0.001);
     floor5Arena.update(now * 0.001);
     floor6Arena.update(now * 0.001);
+    floor7Arena.update(now * 0.001);
     duelArena.update(now * 0.001);
     if (Array.isArray(state.pendingSkillEvents) && state.pendingSkillEvents.length > 0) {
       for (let ei = state.pendingSkillEvents.length - 1; ei >= 0; ei--) {
@@ -14833,6 +15384,30 @@ const SAO_GLOBAL_SVG_ICONS = {
   '🏆': {
     id: 'trophy',
     svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M10 6.5H22V14.5C22 18 19.3 20.5 16 20.5C12.7 20.5 10 18 10 14.5V6.5Z" fill="#fbbf24" stroke="#fef9c3" stroke-width="1.3"/><path d="M10 9H6.5C6.5 13 8 15 10 15.5M22 9H25.5C25.5 13 24 15 22 15.5" stroke="#fde047" stroke-width="1.6" stroke-linecap="round"/><path d="M16 20.5V24.5M11.5 26H20.5" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/></svg>`
+  },
+  '🐗': {
+    id: 'mat_boar_tusk',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M7.5 24C10 15.5 15.5 9.5 24.5 6.5C23.2 14.5 18.2 21.5 11.2 25.5L7.5 24Z" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.4" stroke-linejoin="round"/><path d="M11 21.5C14.5 16.5 18.2 12.5 22.5 9.5" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/><circle cx="10.2" cy="23.2" r="2.1" fill="#78350f" stroke="#fde68a" stroke-width="1"/></svg>`
+  },
+  '🔮': {
+    id: 'mat_magma_orb',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="10.5" fill="rgba(168,85,247,0.28)" stroke="#d8b4fe" stroke-width="1.5"/><circle cx="16" cy="16" r="6.8" fill="#a855f7" stroke="#f97316" stroke-width="1.4"/><path d="M13 13.5L16 10.5L19 13.5L16 21.5Z" fill="#fef08a"/><circle cx="12.5" cy="12" r="1.4" fill="#ffffff"/></svg>`
+  },
+  '🪓': {
+    id: 'mat_orc_steel',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M9.5 24.5L21 13" stroke="#92400e" stroke-width="3" stroke-linecap="round"/><path d="M16 6.5C21.5 7 25.5 10.5 26 16.5L18.2 18.5L13.5 13.8L16 6.5Z" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1.4" stroke-linejoin="round"/><path d="M21 9.5C23 11.2 24 13.4 24.2 15.6" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round"/></svg>`
+  },
+  '🪨': {
+    id: 'mat_troll_core',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L25.5 10.5L24 22.5L16 27.5L8 22.5L6.5 10.5L16 4.5Z" fill="#475569" stroke="#cbd5e1" stroke-width="1.4" stroke-linejoin="round"/><path d="M16 10L20.5 15.5L16 22L11.5 15.5L16 10Z" fill="#14b8a6" stroke="#99f6e4" stroke-width="1.2"/><circle cx="16" cy="16" r="1.8" fill="#ffffff"/></svg>`
+  },
+  '🌿': {
+    id: 'mat_worldtree_core',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M7.5 24.5C8 14.5 14 8 24.5 7.5C24 18 17.5 24 7.5 24.5Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="1.4" stroke-linejoin="round"/><path d="M9.5 22.5L21.5 10.5" stroke="#fef08a" stroke-width="1.7" stroke-linecap="round"/><circle cx="17.5" cy="14.5" r="2.1" fill="#ecfdf5"/></svg>`
+  },
+  '💀': {
+    id: 'mat_bone_core',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M8.5 14.5C8.5 9.5 11.8 6 16 6C20.2 6 23.5 9.5 23.5 14.5C23.5 17.5 22.1 19.6 20.5 20.8V24.5H11.5V20.8C9.9 19.6 8.5 17.5 8.5 14.5Z" fill="#e7e5e4" stroke="#f5f5f4" stroke-width="1.3" stroke-linejoin="round"/><circle cx="13" cy="14.5" r="2.1" fill="#f97316"/><circle cx="19" cy="14.5" r="2.1" fill="#f97316"/><path d="M14 21.5V24.5M16 21.5V24.5M18 21.5V24.5" stroke="#57534e" stroke-width="1.4" stroke-linecap="round"/></svg>`
   }
 };
 
