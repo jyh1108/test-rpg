@@ -2090,6 +2090,7 @@ const state = {
   f9Maelstroms: [],
   f9AnchorDrops: [],
   f10BoneCages: [],
+  f10ClockBlades: [],
   duel: null,
   hitstopTimer: 0,
   shakeTimer: 0,
@@ -4209,6 +4210,177 @@ function clearFloor10BossEffects() {
     state.f10BoneCages.forEach((cg) => disposeGroupMeshes(cg.mesh));
     state.f10BoneCages = [];
   }
+  if (Array.isArray(state.f10ClockBlades)) {
+    state.f10ClockBlades.forEach((cb) => disposeGroupMeshes(cb.mesh));
+    state.f10ClockBlades = [];
+  }
+}
+
+function shatterFloor10ClockBlades(showMsg = true) {
+  if (!Array.isArray(state.f10ClockBlades) || state.f10ClockBlades.length === 0) return;
+  state.f10ClockBlades.forEach((cb) => {
+    combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0xfde047, maxRadius: 7.2, duration: 0.44 });
+    combatVfx.spawnHitSparks({ x: cb.x, y: 1.4, z: cb.z, color: 0xe879f9, count: 22 });
+    disposeGroupMeshes(cb.mesh);
+  });
+  state.f10ClockBlades = [];
+  if (state.boss) {
+    state.boss.castingSpecial = false;
+  }
+  if (showMsg && state.boss) {
+    spawnFloatingText('💥 사신의 회전 대검 파쇄!', state.boss.x, state.boss.z, '#fde047');
+  }
+}
+
+function createF10ClockBladesMesh(bladeCount = 2, bladeLen = 16.5, spinDir = 1) {
+  const grp = new THREE.Group();
+
+  // Floor Clockwork Dial (outer arcane rim + inner orbit guide ring)
+  const outerDial = new THREE.Mesh(
+    new THREE.RingGeometry(bladeLen - 0.35, bladeLen, 48),
+    new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+  );
+  outerDial.rotation.x = -Math.PI / 2;
+  outerDial.position.y = 0.055;
+
+  const innerDial = new THREE.Mesh(
+    new THREE.RingGeometry(4.8, 5.12, 36),
+    new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false })
+  );
+  innerDial.rotation.x = -Math.PI / 2;
+  innerDial.position.y = 0.068;
+
+  // Directional spin chevron markers around inner dial so player immediately sees clockwise / counter-clockwise
+  const arrowGrp = new THREE.Group();
+  arrowGrp.position.y = 0.082;
+  const arrowMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const chev = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.92, 3), arrowMat);
+    chev.position.set(Math.sin(a) * 5.6, 0, Math.cos(a) * 5.6);
+    // Point tangent in spin direction
+    chev.rotation.x = Math.PI / 2;
+    chev.rotation.z = -a - (spinDir > 0 ? Math.PI / 2 : -Math.PI / 2);
+    arrowGrp.add(chev);
+  }
+
+  // Rotating Spectral Greatswords Container
+  const rotorGrp = new THREE.Group();
+  const bladeMats = [];
+  const stripMats = [];
+  const auraMats = [];
+  for (let k = 0; k < bladeCount; k++) {
+    const bAng = (k / bladeCount) * Math.PI * 2;
+    const arm = new THREE.Group();
+    arm.rotation.y = bAng;
+
+    // Floor danger lane strip directly under the blade
+    const stripMat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.36,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(1.62, bladeLen - 0.8), stripMat);
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.set(0, 0.088, 0.8 + (bladeLen - 0.8) * 0.5);
+    stripMats.push(stripMat);
+
+    // Golden Crossguard Hilt near the boss
+    const guard = new THREE.Mesh(
+      new THREE.BoxGeometry(1.65, 0.28, 0.36),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.88 })
+    );
+    guard.position.set(0, 1.18, 1.35);
+
+    // Colossal 3D Spectral Greatsword Beam Core
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xe879f9,
+      transparent: true,
+      opacity: 0.32
+    });
+    const bladeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, bladeLen - 1.4), coreMat);
+    bladeMesh.position.set(0, 1.18, 1.4 + (bladeLen - 1.4) * 0.5);
+    bladeMats.push(coreMat);
+
+    // Outer Additive Spectral Energy Aura
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: 0xa855f7,
+      transparent: true,
+      opacity: 0.18,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const auraMesh = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.44, bladeLen - 1.2), auraMat);
+    auraMesh.position.set(0, 1.18, 1.3 + (bladeLen - 1.2) * 0.5);
+    auraMats.push(auraMat);
+
+    // Glowing blade tip point
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.54, 1.35, 4), coreMat);
+    tip.rotation.x = Math.PI / 2;
+    tip.position.set(0, 1.18, bladeLen + 0.35);
+
+    arm.add(strip, guard, bladeMesh, auraMesh, tip);
+    rotorGrp.add(arm);
+  }
+
+  grp.add(outerDial, innerDial, arrowGrp, rotorGrp);
+  grp.userData = { rotorGrp, arrowGrp, arrowMat, bladeMats, stripMats, auraMats };
+  return grp;
+}
+
+function triggerFloor10ClockworkBlades() {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  if (state.f10ClockBlades.length > 0) return;
+  const b = state.boss;
+  const bCtrl = b.mesh?.userData?.animCtrl;
+  const isP2 = Boolean(b.phase2);
+  const bladeCount = isP2 ? 3 : 2;
+  const bladeLen = 16.5;
+  const warnDur = 1.35;
+  const spinDur = isP2 ? 5.2 : 4.6;
+  const spinDir = Math.random() < 0.5 ? 1 : -1;
+  // Offset initial blade angle away from player so player never gets insta-hit at start!
+  const pAng = Math.atan2(state.player.x - b.x, state.player.z - b.z);
+  const startAngle = pAng + Math.PI / bladeCount;
+
+  const pt = { x: b.x, z: b.z };
+  clampArenaPos(pt);
+  b.castingSpecial = true;
+  b.swingTimer = warnDur + spinDur + 0.8;
+  if (bCtrl) bCtrl.triggerWindup(warnDur);
+
+  const mesh = createF10ClockBladesMesh(bladeCount, bladeLen, spinDir);
+  mesh.position.set(pt.x, 0, pt.z);
+  mesh.userData.rotorGrp.rotation.y = startAngle;
+  scene.add(mesh);
+
+  state.f10ClockBlades.push({
+    x: pt.x, z: pt.z,
+    bladeCount,
+    bladeLen,
+    baseAngle: startAngle,
+    spinDir,
+    angSpeed: isP2 ? 0.78 : 0.72,
+    warnTimer: warnDur,
+    activeTimer: spinDur,
+    elapsed: 0,
+    pauseTimer: 0,
+    willReverse: isP2,
+    reversed: false,
+    playerHitCd: 0,
+    allyHitCds: {},
+    sparkAccum: 0,
+    mesh
+  });
+
+  combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0xa855f7, maxRadius: 7.5, duration: 0.48 });
+  const dirLabel = spinDir > 0 ? '시계(↻)' : '반시계(↺)';
+  spawnFloatingText(isP2 ? `⏳ 사신의 회전 대검 3자루! (${dirLabel}→역회전)` : `⏳ 사신의 회전 대검! (${dirLabel})`, pt.x, pt.z, '#f0abfc');
+  showToast(isP2
+    ? `⏳ [사신의 회전 대검 — 3자루] 유령 대검이 ${dirLabel} 방향으로 회전하다 중간에 [역회전]합니다! 보스 주위를 따라 돌거나 대시로 통과하세요!`
+    : `⏳ [사신의 회전 대검] 거대한 유령 대검 2자루가 ${dirLabel} 방향으로 회전합니다! 검날을 따라 함께 돌며 회피하세요!`);
 }
 
 function createF10SoulCrystalMesh() {
@@ -4469,23 +4641,25 @@ function triggerFloor10SoulCrystals(crystalCount = 2, hasTimer = false) {
   }
 }
 
-function spawnFloor10SkeletonLegion(count = 2) {
+function spawnFloor10SkeletonLegion(count = 7, { isAwaken = false } = {}) {
   if (!state.boss || state.combatType !== 'boss') return;
   const dg10 = DUNGEONS['10-1'] || { mobHp: 8000, mobAtk: 380 };
   const b = state.boss;
+  const baseAng = Math.atan2(state.player.x - b.x, state.player.z - b.z) + 0.38;
   for (let i = 0; i < count; i++) {
-    const offAng = i === 0 ? -1.10 : 1.10;
-    const spawnAng = Math.atan2(state.player.x - b.x, state.player.z - b.z) + offAng;
+    const spawnAng = baseAng + (i / Math.max(1, count)) * Math.PI * 2;
+    const ringDist = (i % 2 === 0) ? 4.8 : 6.5;
     const pt = {
-      x: b.x + Math.sin(spawnAng) * 4.4,
-      z: b.z + Math.cos(spawnAng) * 4.4
+      x: b.x + Math.sin(spawnAng) * ringDist,
+      z: b.z + Math.cos(spawnAng) * ringDist
     };
     clampArenaPos(pt);
     const sMesh = buildMobMesh(10, false, 'skeleton_warrior');
     sMesh.position.set(pt.x, 0, pt.z);
     scene.add(sMesh);
-    const sHp = Math.round(dg10.mobHp * 0.90);
-    const sAtk = Math.round(dg10.mobAtk * 0.90);
+    // Balanced horde HP/ATK so a 7-skeleton legion feels epic and clearable
+    const sHp = Math.round(dg10.mobHp * 0.68);
+    const sAtk = Math.round(dg10.mobAtk * 0.80);
     state.mobs.push({
       id: `f10_boss_skel_${i}_${Date.now()}`,
       name: '고대 스켈레톤 전사',
@@ -4496,18 +4670,22 @@ function spawnFloor10SkeletonLegion(count = 2) {
       x: pt.x, z: pt.z, rotY: 0,
       hp: sHp, maxHp: sHp,
       atk: sAtk,
-      speed: 3.75,
-      range: 2.8,
-      atkTimer: 0.95 + i * 0.35,
+      speed: 3.65,
+      range: 2.75,
+      atkTimer: 0.90 + (i % 4) * 0.30,
       stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
       mesh: sMesh
     });
-    combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0xa855f7, maxRadius: 2.8, duration: 0.42 });
-    combatVfx.spawnHitSparks({ x: pt.x, y: 1.1, z: pt.z, color: 0xd8b4fe, count: 14 });
+    combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0xa855f7, maxRadius: 2.6, duration: 0.40 });
+    combatVfx.spawnHitSparks({ x: pt.x, y: 1.1, z: pt.z, color: 0xd8b4fe, count: 10 });
   }
-  state.shakeTimer = Math.max(state.shakeTimer || 0, 0.24);
-  spawnFloatingText(`⚔️ 고대 스켈레톤 전사 ${count}마리 소집!`, b.x, b.z, '#d8b4fe');
-  showToast(`⚔️ HP 2줄 감소 (2페이즈)! 불멸의 군주가 [고대 스켈레톤 전사 ${count}마리]를 소집하고 [망령 단두대 검기]를 해방합니다!`);
+  state.shakeTimer = Math.max(state.shakeTimer || 0, 0.28);
+  spawnFloatingText(`⚔️ 고대 스켈레톤 군단 ${count}마리 소집!`, b.x, b.z, '#d8b4fe');
+  if (!isAwaken) {
+    showToast(`⚔️ HP 2줄 감소 (2페이즈)! 불멸의 군주가 [고대 스켈레톤 전사 ${count}마리]를 소집하고 [망령 단두대·역회전 대검]을 해방합니다!`);
+  } else {
+    showToast(`🔮 HP 3줄 감소 [불멸 각성]! 14초 내 영혼석 3개 파괴 + [고대 스켈레톤 군단 ${count}마리] 총공격!`);
+  }
   if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
 }
 
@@ -6316,7 +6494,7 @@ function startFloorCombat(floorNum, opts = {}) {
     f9KegTimer: 0, f9KegActive: false, f9BroadsideCd: 5.5, f9MaelstromCd: 9.0, f9AnchorCd: 0, f9AnchorActive: false, f9AnchorRunId: 0, f9LastSkill: '',
     f10Crystal75Done: false, f10Legion50Done: false, f10Awaken25Done: false,
     f10CrystalTimer: 0, f10CrystalActive: false, f10CrystalHasTimer: false,
-    f10CrossCd: 5.5, f10CageCd: 9.5, f10GuillotineCd: 0, f10GuillotineActive: false, f10GuillotineRunId: 0, f10CrossRunId: 0, f10LastSkill: '',
+    f10CrossCd: 5.5, f10CageCd: 9.5, f10ClockCd: 11.5, f10GuillotineCd: 0, f10GuillotineActive: false, f10GuillotineRunId: 0, f10CrossRunId: 0, f10LastSkill: '',
     mesh: bossMesh
   };
 
@@ -10424,7 +10602,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       state.boss.f10GuillotineCd = 4.5 + Math.random() * 3.0;
       if (!state.boss.f10Legion50Done) {
         state.boss.f10Legion50Done = true;
-        spawnFloor10SkeletonLegion(2);
+        spawnFloor10SkeletonLegion(7, { isAwaken: false });
       }
     }
   }
@@ -10454,7 +10632,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   if (state.boss.data.floor === 10 && state.boss.hp > 0 && !state.boss.f10Awaken25Done && state.boss.hp <= state.boss.maxHp * 0.25) {
     state.boss.f10Awaken25Done = true;
     triggerFloor10SoulCrystals(3, true);
-    spawnFloor10SkeletonLegion(2);
+    spawnFloor10SkeletonLegion(7, { isAwaken: true });
   }
   if (state.boss.hp <= 0 && !state.victoryPending) {
     removeBossShieldDome(state.boss);
@@ -11429,6 +11607,7 @@ function updateBoss(dt) {
   }
 
   if (b.staggeredTimer > 0) {
+    if (Array.isArray(state.f10ClockBlades) && state.f10ClockBlades.length > 0) shatterFloor10ClockBlades(true);
     b.chargeTimer = 0;
     b.stealthLeapTimer = 0;
     b.stealthTimer = 0;
@@ -11546,6 +11725,7 @@ function updateBoss(dt) {
   if (isFloor10SkeletonKing && b.hp > 0) {
     if ((b.f10CrossCd || 0) > 0) b.f10CrossCd = Math.max(0, b.f10CrossCd - dt);
     if ((b.f10CageCd || 0) > 0) b.f10CageCd = Math.max(0, b.f10CageCd - dt);
+    if ((b.f10ClockCd || 0) > 0) b.f10ClockCd = Math.max(0, b.f10ClockCd - dt);
     if ((b.f10GuillotineCd || 0) > 0) b.f10GuillotineCd = Math.max(0, b.f10GuillotineCd - dt);
 
     // 1) Soul Crystals visual pulse & 14s Immortal Awakening countdown
@@ -11629,6 +11809,125 @@ function updateBoss(dt) {
         }
       }
     }
+
+    // 3) Reaper's Clockwork Spectral Blades (2-blade Phase 1 / 3-blade + mid-spin Reversal Phase 2!)
+    for (let bi = state.f10ClockBlades.length - 1; bi >= 0; bi--) {
+      const cb = state.f10ClockBlades[bi];
+      const ud = cb.mesh?.userData;
+      cb.playerHitCd = Math.max(0, (cb.playerHitCd || 0) - dt);
+      Object.keys(cb.allyHitCds).forEach((k) => {
+        cb.allyHitCds[k] = Math.max(0, cb.allyHitCds[k] - dt);
+      });
+
+      if (cb.warnTimer > 0) {
+        cb.warnTimer -= dt;
+        const pulse = 0.25 + Math.abs(Math.sin(performance.now() * 0.014)) * 0.35;
+        if (ud) {
+          ud.arrowGrp.rotation.y += cb.spinDir * dt * 0.85;
+          ud.stripMats.forEach((m) => { m.opacity = pulse; });
+          ud.bladeMats.forEach((m) => { m.opacity = 0.24 + pulse * 0.35; });
+        }
+        if (cb.warnTimer <= 0) {
+          if (bCtrl) bCtrl.triggerAttack(2);
+          state.shakeTimer = Math.max(state.shakeTimer || 0, 0.28);
+          combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0xe879f9, maxRadius: 8.5, duration: 0.44 });
+          if (ud) {
+            ud.stripMats.forEach((m) => { m.color.setHex(0xef4444); m.opacity = 0.42; });
+            ud.bladeMats.forEach((m) => { m.color.setHex(0xf43f5e); m.opacity = 0.92; });
+            ud.auraMats.forEach((m) => { m.color.setHex(0xa855f7); m.opacity = 0.46; });
+          }
+        }
+        continue;
+      }
+
+      // Phase 2 halfway dramatic pause + direction reversal!
+      if (cb.willReverse && !cb.reversed && cb.elapsed >= 2.30) {
+        cb.reversed = true;
+        cb.pauseTimer = 0.62;
+        cb.spinDir *= -1;
+        state.shakeTimer = Math.max(state.shakeTimer || 0, 0.24);
+        combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0xfde047, maxRadius: 7.5, duration: 0.42 });
+        spawnFloatingText('⚡ 사신의 대검 역회전!', cb.x, cb.z, '#fde047');
+        showToast('⚡ [역회전!] 사신의 회전 대검이 반대 방향으로 급선회합니다!');
+        if (ud) {
+          ud.bladeMats.forEach((m) => { m.color.setHex(0xfde047); });
+          ud.arrowGrp.scale.x *= -1;
+        }
+      }
+
+      if (cb.pauseTimer > 0) {
+        cb.pauseTimer -= dt;
+        if (cb.pauseTimer <= 0 && ud) {
+          ud.bladeMats.forEach((m) => { m.color.setHex(0xf43f5e); });
+          if (bCtrl) bCtrl.triggerAttack(2);
+        }
+        continue;
+      }
+
+      cb.elapsed += dt;
+      cb.activeTimer -= dt;
+      cb.baseAngle += cb.spinDir * cb.angSpeed * dt;
+      if (ud) {
+        ud.rotorGrp.rotation.y = cb.baseAngle;
+        ud.arrowGrp.rotation.y += cb.spinDir * dt * 1.45;
+      }
+      b.rotY = cb.baseAngle;
+      if (b.mesh) b.mesh.rotation.y = cb.baseAngle;
+
+      // Ambient sweeping floor sparks along blade tips
+      cb.sparkAccum += dt;
+      if (cb.sparkAccum >= 0.14) {
+        cb.sparkAccum = 0;
+        for (let k = 0; k < cb.bladeCount; k++) {
+          const ang = cb.baseAngle + (k / cb.bladeCount) * Math.PI * 2;
+          const rSp = 5.5 + Math.random() * 8.5;
+          combatVfx.spawnHitSparks({
+            x: cb.x + Math.sin(ang) * rSp,
+            y: 0.75,
+            z: cb.z + Math.cos(ang) * rSp,
+            color: 0xe879f9,
+            count: 3
+          });
+        }
+      }
+
+      // Active blade ray collision check
+      const checkHitBlade = (px, pz) => {
+        const rx = px - cb.x;
+        const rz = pz - cb.z;
+        for (let k = 0; k < cb.bladeCount; k++) {
+          const ang = cb.baseAngle + (k / cb.bladeCount) * Math.PI * 2;
+          const fx = Math.sin(ang), fz = Math.cos(ang);
+          const along = rx * fx + rz * fz;
+          const perp = Math.abs(rx * fz - rz * fx);
+          if (along >= 0.85 && along <= cb.bladeLen && perp <= 0.92) return true;
+        }
+        return false;
+      };
+
+      if (!state.player.downed && cb.playerHitCd <= 0 && state.player.dashTimer <= 0 && state.player.invulnTimer <= 0 && checkHitBlade(state.player.x, state.player.z)) {
+        cb.playerHitCd = 0.62;
+        damagePlayer(Math.round(b.data.atk * 1.18), b.element || 'none', b, { unblockable: true });
+        spawnFloatingText('⚔️ 사신의 회전 대검!', state.player.x, state.player.z, '#f43f5e');
+      }
+      state.allies.forEach((a, idx) => {
+        if (!a.downed && (cb.allyHitCds[idx] || 0) <= 0 && checkHitBlade(a.x, a.z)) {
+          cb.allyHitCds[idx] = 0.70;
+          const rawAlly = Math.round(b.data.atk * 0.72);
+          const dmgA = Math.max(10, rawAlly - a.shield);
+          a.shield = Math.max(0, a.shield - rawAlly);
+          a.hp = Math.max(0, a.hp - dmgA);
+          if (a.hp <= 0) a.downed = true;
+        }
+      });
+
+      if (cb.activeTimer <= 0) {
+        disposeGroupMeshes(cb.mesh);
+        state.f10ClockBlades.splice(bi, 1);
+        b.castingSpecial = false;
+        b.swingTimer = 0.45;
+      }
+    }
   }
 
   const triggerSkeletonKingMove = (moveKind) => {
@@ -11644,6 +11943,8 @@ function updateBoss(dt) {
       triggerFloor10ReaperCross();
     } else if (moveKind === 'skill_bone_cage') {
       triggerFloor10BoneCageSweep();
+    } else if (moveKind === 'skill_clock_blades') {
+      triggerFloor10ClockworkBlades();
     } else if (moveKind === 'skill_guillotine') {
       triggerFloor10PhantomGuillotine();
     } else if (moveKind === 'skill_bone_spears') {
@@ -13592,14 +13893,16 @@ function updateBoss(dt) {
       const readySpecials = [];
       if ((b.f10CrossCd || 0) <= 0) readySpecials.push('skill_reaper_cross');
       if ((b.f10CageCd || 0) <= 0 && state.f10BoneCages.length === 0) readySpecials.push('skill_bone_cage');
-      if (b.phase2 && (b.f10GuillotineCd || 0) <= 0 && !b.f10GuillotineActive) readySpecials.push('skill_guillotine');
-      if (readySpecials.length > 0 && Math.random() < (b.phase2 ? 0.78 : 0.72)) {
+      if ((b.f10ClockCd || 0) <= 0 && state.f10ClockBlades.length === 0 && !b.f10GuillotineActive) readySpecials.push('skill_clock_blades');
+      if (b.phase2 && (b.f10GuillotineCd || 0) <= 0 && !b.f10GuillotineActive && state.f10ClockBlades.length === 0) readySpecials.push('skill_guillotine');
+      if (readySpecials.length > 0 && Math.random() < (b.phase2 ? 0.80 : 0.74)) {
         const pool = readySpecials.length > 1
           ? readySpecials.filter((sk) => sk !== b.f10LastSkill)
           : readySpecials;
         const picked = pool[Math.floor(Math.random() * pool.length)];
         if (picked === 'skill_reaper_cross') b.f10CrossCd = (b.phase2 ? 12.0 : 14.5) + Math.random() * 3.0;
         else if (picked === 'skill_bone_cage') b.f10CageCd = (b.phase2 ? 12.5 : 15.0) + Math.random() * 3.0;
+        else if (picked === 'skill_clock_blades') b.f10ClockCd = (b.phase2 ? 14.5 : 17.5) + Math.random() * 3.5;
         else if (picked === 'skill_guillotine') b.f10GuillotineCd = 11.5 + Math.random() * 4.0;
         b.f10LastSkill = picked;
         triggerSkeletonKingMove(picked);
@@ -15467,8 +15770,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_72_1Note = {
+    version: 'v2.1.72.1 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[10층 보스 스켈레톤 군단 소환 +5마리 대폭 강화] HP 2줄 감소(2페이즈) 및 HP 3줄 감소(불멸 각성) 시 소집되는 [고대 스켈레톤 전사] 수를 기존 2마리 → 7마리로 확장하고 360도 원형 포위 진형 배치 및 군단 전투 밸런스(체력/공격 타이밍 분산) 최적화',
+      '[10층 보스 신규 시그니처 패턴: "⏳ 사신의 회전 대검" 추가] 보스 주위로 시계 다이얼과 방향 화살표가 전개된 뒤 거대한 3D 유령 대검(1페이즈 2자루 / 2페이즈 3자루)이 시계·반시계 방향으로 전장을 휩쓸며 회전! 2페이즈에서는 회전 도중 잠시 멈췄다 반대 방향으로 급선회하는 [⚡ 역회전!] 기믹 발동 (대시 통과 및 무력화 시 즉시 대검 파쇄 가능)'
+    ]
+  };
   const v2_1_72Note = {
-    version: 'v2.1.72 (현재 버전)',
+    version: 'v2.1.72',
     date: '2026-12-07',
     items: [
       '[10층 전격 개방 — 망자의 고대 지하 납골당 & 불멸의 스켈레톤 군주] 아인크라드 10층(Lv.39~45)을 개방하고, 10-1 던전 [고대 스켈레톤 전사 / 스켈레톤 근위대장](skeleton_warrior.glb)과 10층 보스 [불멸의 스켈레톤 군주](skeleton_king_boss.glb) 3D 모델·전용 3D 초상화·전투 모션 탑재',
@@ -16577,7 +16888,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

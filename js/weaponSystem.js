@@ -1038,7 +1038,7 @@ export function installWeaponSystem() {
         rewardCol: Math.round((f9.rewardCol || 13312) * 1.35),
         rewardStone: Math.round((f9.rewardStone || 51) * 1.30),
         dropSets: ['f10_skeletonlord'],
-        gimmick: '사신의 십자(+)→X자(×) 연속 검기(회전 안전각 스텝)·뼈 감옥 링(안쪽/바깥쪽 교대 처형)·1줄 망령 영혼석 2개(존재 시 피해 55% 감소, 파괴 시 4% 파쇄피해+1.5초 경직)·2줄 스켈레톤 전사 2마리 소집 & 상시 랜덤 [망령 단두대 3연속 추적 검기]·3줄 불멸 각성 영혼석 3개(14초 내 전파괴 시 8% 대폭발+3초 경직, 실패 시 개당 12% 회복)!',
+        gimmick: '사신의 회전 대검(거대 3D 유령 대검 2~3자루 회전·2페이즈 중간 역회전!)·사신의 십자(+)→X자(×) 연속 검기·뼈 감옥 링(안쪽/바깥쪽 교대 처형)·1줄 망령 영혼석 2개(피해 -55%, 파괴 시 4% 파쇄+경직)·2줄 고대 스켈레톤 군단 7마리 소집 & 상시 랜덤 [망령 단두대 3연속 추적 검기]·3줄 불멸 각성 영혼석 3개 + 스켈레톤 군단 7마리 소집!',
         _bal213: true
       };
       const lockedIdx10 = FLOORS.findIndex((f) => f && f.lockedFuture);
