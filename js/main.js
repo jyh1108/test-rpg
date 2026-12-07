@@ -255,6 +255,80 @@ function purgeRemovedConsumablesFromSave(charObj) {
     });
   }
 }
+
+// === v21.64 FLOOR-SPECIFIC DUNGEON GIFT BOXES (1~2 Floor Equipment) & BOSS FIRST-CLEAR ONLY ===
+const BASE_GIFT_BOX_ENTRY = Object.entries(CONSUMABLE_ITEMS || {}).find(
+  ([cid, d]) => d && !isRemovedConsumableId(cid) && (d.type === 'box' || d.category === 'box' || /선물|상자/.test(d.name || d.shortName || '') || cid.includes('box') || cid.includes('gift'))
+);
+const BASE_GIFT_BOX_ID = BASE_GIFT_BOX_ENTRY ? BASE_GIFT_BOX_ENTRY[0] : null;
+const BASE_GIFT_BOX_PROTO = BASE_GIFT_BOX_ENTRY ? BASE_GIFT_BOX_ENTRY[1] : { type: 'box', category: 'box', icon: '🎁', rarityId: 'epic' };
+
+function isGiftBoxConsumableId(id) {
+  if (!id || typeof id !== 'string') return false;
+  if (id.startsWith('gift_box_f')) return true;
+  if (BASE_GIFT_BOX_ID && id === BASE_GIFT_BOX_ID) return true;
+  const def = CONSUMABLE_ITEMS?.[id];
+  if (!def) return false;
+  return def.type === 'box' || def.category === 'box' || /선물|상자/.test(def.name || def.shortName || '') || id.includes('box') || id.includes('gift');
+}
+
+function getFloorDungeonGiftBoxId(floorNum) {
+  const fl = Math.max(1, Math.min(5, Number(floorNum) || 1));
+  return `gift_box_f${fl}`;
+}
+
+if (CONSUMABLE_ITEMS && typeof CONSUMABLE_ITEMS === 'object') {
+  const floorBoxRarities = { 1: 'rare', 2: 'rare', 3: 'epic', 4: 'epic', 5: 'legendary' };
+  for (let fl = 1; fl <= 5; fl++) {
+    const id = `gift_box_f${fl}`;
+    const def = {
+      ...BASE_GIFT_BOX_PROTO,
+      id,
+      name: `${fl}층 장비 선물상자`,
+      shortName: `${fl}층상자`,
+      icon: '🎁',
+      rarityId: floorBoxRarities[fl] || 'epic',
+      floorNum: fl,
+      isFloorGearBox: true,
+      desc: `개봉 시 ${fl}층 구간 장비 1~2개를 무작위로 획득합니다.`
+    };
+    delete def.price;
+    delete def.buyPrice;
+    delete def.shopPrice;
+    delete def.colPrice;
+    delete def.rubyPrice;
+    CONSUMABLE_ITEMS[id] = def;
+  }
+}
+
+function openFloorGearGiftBox(charObj, itemId) {
+  const def = CONSUMABLE_ITEMS?.[itemId];
+  if (!charObj || !def || !def.isFloorGearBox) return false;
+  const curQty = charObj.consumables?.[itemId] || 0;
+  if (curQty <= 0) {
+    showToast('보유 중인 선물상자가 없습니다.');
+    return false;
+  }
+  charObj.consumables[itemId] = curQty - 1;
+  if (charObj.consumables[itemId] <= 0) delete charObj.consumables[itemId];
+
+  const fl = Math.max(1, Math.min(5, Number(def.floorNum) || 1));
+  const dropCount = Math.random() < 0.5 ? 1 : 2;
+  const opened = [];
+  let storageCnt = 0;
+  for (let i = 0; i < dropCount; i++) {
+    const it = generateLootItem({ floorNum: fl, jobId: charObj.jobId });
+    opened.push(it);
+    if (addGearToBagOrStorage(charObj, it) === 'storage') storageCnt++;
+  }
+  persistSave();
+  updateHud();
+  const namesTxt = opened.map((it) => `[${RARITIES[it.rarityId]?.name || '일반'} Lv.${it.itemLevel}] ${it.name}`).join(', ');
+  const storageSuffix = storageCnt > 0 ? ` (가방 가득 참 → ${storageCnt}개 창고 보관)` : '';
+  showToast(`🎁 [${def.name}] 개봉! ${fl}층 장비 ${dropCount}개 획득: ${namesTxt}${storageSuffix}`);
+  return true;
+}
+
 function compactTwoQuickSlots(slots, charObj = null) {
   // v21.47: Single-slot HP potion quickslot ([slot0, null, null]) — buffs & 2nd/3rd slots removed!
   const arr = Array.isArray(slots) ? slots : [null, null, null];
@@ -409,6 +483,7 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
     weaponPresets: [null, null, null],
     activeWeaponPresetIdx: 0,
     clearedDungeons: [],
+    clearedBossGiftFloors: [],
     clearedFloors: [],
     bossKills: 0,
     mobKills: 0,
@@ -550,6 +625,9 @@ function hydrateCharacter(c) {
   if (!Array.isArray(c.clearedDungeons)) {
     c.clearedDungeons = [];
     c.clearedFloors.forEach((fl) => c.clearedDungeons.push(`${fl}-1`));
+  }
+  if (!Array.isArray(c.clearedBossGiftFloors)) {
+    c.clearedBossGiftFloors = [];
   }
   if (c.bossKills === undefined) c.bossKills = c.clearedFloors.length;
   if (c.mobKills === undefined) c.mobKills = 0;
@@ -1602,13 +1680,17 @@ initInventoryUI({
   getPlayerStats,
   getEffectiveItemValues,
   generateLootItem,
-  useConsumableNow: (itemId) =>
-    useConsumableItem(save, state.player, itemId, {
+  useConsumableNow: (itemId) => {
+    if (CONSUMABLE_ITEMS?.[itemId]?.isFloorGearBox) {
+      return openFloorGearGiftBox(save, itemId);
+    }
+    return useConsumableItem(save, state.player, itemId, {
       onStatChange: () => { syncPlayerMaxHp(); updateHud(); },
       spawnText: spawnFloatingText,
       showToast,
       persistSave
-    }),
+    });
+  },
   persistSave,
   rebuildPlayerMesh,
   syncPlayerMaxHp,
@@ -4842,7 +4924,9 @@ function grantPersonalMobKillReward(mob) {
       }
     }
 
-    const cDrops = (rollConsumableDrop(dg.floor, 'midboss') || []).filter((c) => c?.itemId && !isRemovedConsumableId(c.itemId));
+    const cDrops = (rollConsumableDrop(dg.floor, 'midboss') || [])
+      .filter((c) => c?.itemId && !isRemovedConsumableId(c.itemId))
+      .map((c) => isGiftBoxConsumableId(c.itemId) ? { itemId: getFloorDungeonGiftBoxId(dg.floor), qty: c.qty || 1 } : c);
     cDrops.forEach((c) => { addConsumable(save, c.itemId, c.qty); state.dungeonConsumables.push(c); });
     state.dungeonExp += Math.round(dg.mobExp * 3.5);
     state.dungeonCol += Math.round(dg.mobCol * 3);
@@ -4859,8 +4943,11 @@ function grantPersonalMobKillReward(mob) {
         ? `📦 가방 가득 참(70/70) → 창고 보관: [${r.name} Lv.${drop.itemLevel}] ${drop.name}`
         : `✨ 잡몹 드랍: [${r.name} Lv.${drop.itemLevel}] ${drop.name}!`);
     }
-    const cDrop = rollConsumableDrop(dg.floor, 'mob');
-    if (cDrop && cDrop.itemId && !isRemovedConsumableId(cDrop.itemId)) {
+    const cDropRaw = rollConsumableDrop(dg.floor, 'mob');
+    if (cDropRaw && cDropRaw.itemId && !isRemovedConsumableId(cDropRaw.itemId)) {
+      const cDrop = isGiftBoxConsumableId(cDropRaw.itemId)
+        ? { itemId: getFloorDungeonGiftBoxId(dg.floor), qty: cDropRaw.qty || 1 }
+        : cDropRaw;
       addConsumable(save, cDrop.itemId, cDrop.qty);
       state.dungeonConsumables.push(cDrop);
     }
@@ -7713,6 +7800,86 @@ function performAttack(skillObj = null) {
   }
 }
 
+function triggerFloor5SummonRoar(isCaptain = false) {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  const bCtrl = b.mesh?.userData?.animCtrl;
+  const aimAng = Math.atan2(state.player.x - b.x, state.player.z - b.z);
+  const castDur = 1.25;
+  const roarR = 16.5;
+
+  b.rotY = aimAng;
+  if (b.mesh) b.mesh.rotation.y = aimAng;
+  b.lockedAimAng = aimAng;
+  b.castingSpecial = true;
+  b.swingTimer = castDur + 0.65;
+  if (bCtrl) bCtrl.triggerWindup(castDur);
+
+  combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xfbbf24, maxRadius: 4.5, duration: 0.48 });
+  spawnFloatingText(isCaptain ? '🛡️ 구울 대장 소환 포효! (패링 차단!)' : '🛡️ 구울 소환 포효! (패링 차단!)', b.x, b.z, '#fde047');
+  showToast(isCaptain
+    ? '🛡️ 트롤이 [폭식하는 구울 대장] 소환을 외칩니다! 황금 장판 타이밍에 패링하면 소환 차단!'
+    : '🛡️ 트롤이 2페이즈 구울 소환 포효를 준비합니다! 황금 장판 타이밍에 패링하면 소환 차단!');
+
+  if (isOnlineHost(save)) {
+    broadcastOnlineTelegraph({
+      type: 'circle', x: b.x, z: b.z, radius: roarR,
+      duration: castDur, color: 0xfbbf24, dmgMult: 0.45
+    });
+  }
+
+  createTelegraph({
+    type: 'circle', x: b.x, z: b.z, radius: roarR,
+    duration: castDur, color: 0xfbbf24,
+    onResolve: () => {
+      if (!state.boss || state.boss.hp <= 0) return;
+      const cb = state.boss;
+      cb.castingSpecial = false;
+      // Interrupted by Stagger Break or prior Parry Stun -> Cancel Summon!
+      if (cb.staggeredTimer > 0 || (cb.parryStunTimer || 0) > 0) {
+        cb.regenTimer = 0;
+        spawnFloatingText('⚡ 소환 차단!', cb.x, cb.z, '#fde047');
+        showToast('⚡ 경직으로 트롤의 구울 소환을 저지했습니다!');
+        return;
+      }
+
+      if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(2);
+      state.shakeTimer = 0.26;
+      combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0xfbbf24, maxRadius: 7.5, duration: 0.42 });
+
+      let parriedSummon = false;
+      if (!state.player.downed && Math.hypot(state.player.x - cb.x, state.player.z - cb.z) <= roarR) {
+        const res = damagePlayer(Math.max(12, Math.round(cb.data.atk * 0.45)), cb.element || 'none', cb, {
+          unblockable: false,
+          onParry: () => { parriedSummon = true; }
+        });
+        if (res === 'parry') parriedSummon = true;
+      }
+
+      if (parriedSummon) {
+        // Perfect Parry completely cancels the Ghoul Summon (+ bonus stagger & 1.2s stun!)
+        cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.20);
+        cb.regenTimer = 0;
+        cb.stagger = Math.min(99, (cb.stagger || 0) + 18);
+        combatVfx.spawnHitSparks({ x: cb.x, y: 1.8, z: cb.z, color: 0xfde047, count: 20 });
+        spawnFloatingText('⚡ 소환 패링 차단!', cb.x, cb.z, '#fde047');
+        showToast(isCaptain
+          ? '⚡ 퍼펙트 패링 성공! [폭식하는 구울 대장] 소환을 차단했습니다!'
+          : '⚡ 퍼펙트 패링 성공! 구울 2마리 소환과 재생 포효를 차단했습니다!');
+        return;
+      }
+
+      // Not parried -> Summon proceeds (+ 5s Regen Aura on 50% Phase 2 roar)
+      if (!isCaptain) {
+        cb.regenTimer = 5.0;
+        cb.regenTickAccum = 0;
+        combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x34d399, maxRadius: 5.5, duration: 0.52 });
+      }
+      spawnFloor5BossGhoul(isCaptain);
+    }
+  });
+}
+
 function spawnFloor5BossGhoul(isCaptain = false) {
   if (!state.boss || state.combatType !== 'boss') return;
   const dg5 = DUNGEONS['5-1'] || { mobHp: 1200, mobAtk: 140, midBossHp: 3200, midBossAtk: 210 };
@@ -7878,19 +8045,16 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       showToast('💥 HP 50% 이하! 철퇴 오크 군주 2페이즈 각성 — 연쇄 여진 개방!');
     } else if (state.boss.data.floor === 5) {
       state.boss.phase2 = true;
-      state.boss.regenTimer = 5.0;
-      state.boss.regenTickAccum = 0;
       state.shakeTimer = 0.36;
-      combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0x34d399, maxRadius: 5.5, duration: 0.52 });
       if (!state.boss.summonedTrollGhouls) {
         state.boss.summonedTrollGhouls = true;
-        spawnFloor5BossGhoul(false);
+        triggerFloor5SummonRoar(false);
       }
     }
   }
   if (state.boss.data.floor === 5 && state.boss.hp > 0 && !state.boss.summonedGhoulCaptain && state.boss.hp <= state.boss.maxHp * 0.25) {
     state.boss.summonedGhoulCaptain = true;
-    spawnFloor5BossGhoul(true);
+    triggerFloor5SummonRoar(true);
   }
   if (state.boss.hp <= 0 && !state.victoryPending) {
     removeBossWorldHud(state.boss);
@@ -7987,7 +8151,8 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
       combatVfx.spawnHitSparks({ x: state.player.x, y: 1.12, z: state.player.z, color: 0xfde047, count: 14 });
       spawnFloatingText('⚡ PARRY!', state.player.x, state.player.z, '#fde047');
       applyParryStunToEnemy(attacker);
-      return;
+      if (opts && typeof opts.onParry === 'function') opts.onParry();
+      return 'parry';
     }
     // Standard Guard Block: 75% damage reduction, metallic spark, no hit flinch!
     const statsG = getPlayerStats();
@@ -8112,7 +8277,17 @@ function handleVictory() {
   }
   const matSummary = mergeMaterialSummary(matDrops);
 
-  const consDrops = (rollConsumableDrop(f.floor, 'boss') || []).filter((c) => c?.itemId && !isRemovedConsumableId(c.itemId));
+  if (!Array.isArray(save.clearedBossGiftFloors)) save.clearedBossGiftFloors = [];
+  const isFirstBossGiftClear = !save.clearedBossGiftFloors.includes(f.floor);
+  const rawBossCons = (rollConsumableDrop(f.floor, 'boss') || []).filter((c) => c?.itemId && !isRemovedConsumableId(c.itemId));
+  const consDrops = rawBossCons.filter((c) => !isGiftBoxConsumableId(c.itemId));
+  let firstBossGiftHtml = '';
+  if (isFirstBossGiftClear) {
+    save.clearedBossGiftFloors.push(f.floor);
+    const giftId = BASE_GIFT_BOX_ID || getFloorDungeonGiftBoxId(f.floor);
+    consDrops.push({ itemId: giftId, qty: 1 });
+    firstBossGiftHtml = `<div style="margin-top:6px;color:#fde047;font-size:11.5px;font-weight:900">🎁 ${f.floor}층 보스 최초 토벌 선물상자 지급! (이후 중복 지급 불가)</div>`;
+  }
   consDrops.forEach((c) => addConsumable(save, c.itemId, c.qty));
   const consSummary = mergeConsumableSummary(consDrops);
 
@@ -8135,6 +8310,7 @@ function handleVictory() {
       <span class="result-curr-chip">♦️ 루비 <strong>+${rewardRuby}</strong></span>
       <span class="result-curr-chip">✨ EXP <strong>+${expGain}</strong></span>
     </div>
+    ${firstBossGiftHtml}
     ${unlockHtml}
   `;
   document.getElementById('result-loot-list').innerHTML = buildClearLootIconsHtml({
@@ -8940,34 +9116,58 @@ function updateBoss(dt) {
           });
         }
       });
-      const zCount = b.phase2 ? 3 : 2;
+      // v21.64: Phase 1 -> 2 falling boulders, Phase 2 -> 7 falling boulders (+4 extra locations across inner/mid/outer rings!)
       const baseA = Math.random() * Math.PI * 2;
-      for (let zi = 0; zi < zCount; zi++) {
-        const a = baseA + zi * ((Math.PI * 2) / zCount);
+      const boulderSpecs = b.phase2
+        ? [
+            { r: 2.0, ang: baseA, delayAdd: 0.14 },
+            { r: 4.9, ang: baseA + 0.35, delayAdd: 0.16 },
+            { r: 4.9, ang: baseA + 2.44, delayAdd: 0.16 },
+            { r: 4.9, ang: baseA + 4.53, delayAdd: 0.16 },
+            { r: 8.4, ang: baseA + 1.40, delayAdd: 0.30 },
+            { r: 8.4, ang: baseA + 3.49, delayAdd: 0.30 },
+            { r: 8.4, ang: baseA + 5.58, delayAdd: 0.30 }
+          ]
+        : [
+            { r: 1.8, ang: baseA, delayAdd: 0.16 },
+            { r: 4.6, ang: baseA + Math.PI, delayAdd: 0.16 }
+          ];
+      const rockR = b.phase2 ? 2.75 : blastR;
+      boulderSpecs.forEach((sp) => {
         const pt = {
-          x: target.ref.x + Math.cos(a) * (zi === 0 ? 1.8 : 4.6),
-          z: target.ref.z + Math.sin(a) * (zi === 0 ? 1.8 : 4.6)
+          x: target.ref.x + Math.cos(sp.ang) * sp.r,
+          z: target.ref.z + Math.sin(sp.ang) * sp.r
         };
         clampArenaPos(pt);
+        const rockDur = Number((castDur + sp.delayAdd).toFixed(2));
         if (isOnlineHost(save)) {
           broadcastOnlineTelegraph({
-            type: 'circle', x: pt.x, z: pt.z, radius: blastR,
-            duration: castDur + 0.16, color: 0xdc2626, dmgMult: 1.22, unblockable: true
+            type: 'circle', x: pt.x, z: pt.z, radius: rockR,
+            duration: rockDur, color: 0xdc2626, dmgMult: 1.22, unblockable: true
           });
         }
         createTelegraph({
-          type: 'circle', x: pt.x, z: pt.z, radius: blastR,
-          duration: castDur + 0.16, color: 0xdc2626,
+          type: 'circle', x: pt.x, z: pt.z, radius: rockR,
+          duration: rockDur, color: 0xdc2626,
           onResolve: () => {
             if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
-            combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0xef4444, maxRadius: blastR, duration: 0.36 });
+            combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0xef4444, maxRadius: rockR, duration: 0.36 });
             combatVfx.spawnHitSparks({ x: pt.x, y: 0.9, z: pt.z, color: 0x2dd4bf, count: 12 });
-            if (!state.player.downed && Math.hypot(state.player.x - pt.x, state.player.z - pt.z) <= blastR) {
+            if (!state.player.downed && Math.hypot(state.player.x - pt.x, state.player.z - pt.z) <= rockR) {
               damagePlayer(Math.round(b.data.atk * 1.22), b.element || 'none', b, { unblockable: true });
             }
+            state.allies.forEach((a) => {
+              if (!a.downed && Math.hypot(a.x - pt.x, a.z - pt.z) <= rockR) {
+                const rawAlly = Math.round(b.data.atk * 0.78);
+                const dmgA = Math.max(10, rawAlly - a.shield);
+                a.shield = Math.max(0, a.shield - rawAlly);
+                a.hp = Math.max(0, a.hp - dmgA);
+                if (a.hp <= 0) a.downed = true;
+              }
+            });
           }
         });
-      }
+      });
     } else {
       const swipeR = 5.0;
       const windup = Number((0.76 * spdMult).toFixed(2));
@@ -11355,8 +11555,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_64Note = {
+    version: 'v2.1.64 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[5층 보스 2페이즈 낙석 4곳 추가] 잿빛 거인 트롤 2페이즈 [광폭 대지 포효] 시전 시 떨어지는 낙석 원형 장판을 기존 3곳에서 총 7곳(근·중·외곽 분산 + 시간차 낙하)으로 확장',
+      '[5층 보스 구울 소환 패링 차단 기믹 추가] 트롤 HP 50%(구울 2마리) / 25%(구울 대장) 도달 시 황금빛 패링 가능 소환 포효(1.25초)를 시전하며, 장판 타이밍에 맞춰 가드 퍼펙트 패링 시 구울 소환과 재생 포효를 완전히 차단하고 보스를 1.2초 경직시킴',
+      '[선물상자 규칙 개편 — 보스 최초 1회 & 던전 층별 장비 1~2개] 층 보스 선물상자는 각 층 최초 토벌 1회만 지급되도록 제한하고, X-1 던전에서 드랍되는 선물상자는 [1~5층 장비 선물상자]로 지급되어 개봉 시 해당 층 구간 장비 1~2개를 획득하도록 변경 (탑 공략 창 상단 안내 문구 및 최초 상자 🎁 표시 반영)'
+    ]
+  };
   const v2_1_63Note = {
-    version: 'v2.1.63 (현재 버전)',
+    version: 'v2.1.63',
     date: '2026-12-07',
     items: [
       '[5층 신규 3D 몬스터 & 보스 탑재] 5-1 던전 [굶주린 구울 / 폭식하는 구울 대장](ghoul.glb)과 5층 보스 [잿빛 거인 트롤](ashen_troll.glb) 3D 모델·전용 3D 초상화·전투 모션 전면 적용',
@@ -12366,7 +12575,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -12390,7 +12599,7 @@ function renderPatchModal() {
         • <strong>던전 잡몹:</strong> 장비 <strong>7%</strong> / 미드랍 <strong>93%</strong> (최대 <span class="text-epic">영웅</span>)<br/>
         • <strong>중간보스:</strong> 장비 <strong>45%</strong> (최대 <span class="text-legendary">전설</span>) · 전용 재료 <strong>65%</strong> (1~2개)<br/>
         • <strong>층 보스:</strong> 장비 3개+25% 추가 (최대 <span class="text-unique">유일한</span>) · 전용 재료 <strong>100%</strong> (2~3개)<br/>
-        • <strong>소모품:</strong> 처치 시 등급별 HP 포션 및 선물상자 별도 드랍
+        • <strong>소모품:</strong> 던전 선물상자 개봉 시 해당 층 장비 1~2개 지급 · 층 보스 선물상자는 최초 1회만 지급
       </p>
       <table class="rate-table">
         <thead><tr><th>드랍 시 등급</th><th>잡몹</th><th>중간보스</th><th>1~2F보스</th><th>5F보스</th></tr></thead>
@@ -12442,8 +12651,19 @@ function renderTowerModal() {
   }
 
   const clearedDg = Array.isArray(save.clearedDungeons) ? save.clearedDungeons : [];
+  const clearedBossGifts = Array.isArray(save.clearedBossGiftFloors) ? save.clearedBossGiftFloors : [];
   const memberLocked = pr.isMemberOnly;
   const maxUnlockedFloor = Math.max(1, Number(save.unlockedFloor || 1));
+
+  // v21.64 Update Tower Modal header subtitle to reflect Boss First-Clear Gift Box & Dungeon Floor Gear Gift Box (1~2 gear)
+  const towerModalEl = list?.closest('.modal-card, .modal-content, .modal, [id*="modal"]') || document.getElementById('modal-tower');
+  if (towerModalEl) {
+    towerModalEl.querySelectorAll('p, div, span').forEach((el) => {
+      if (el.children.length === 0 && /던전을 클리어하면 해당 층 보스가 해금됩니다/.test(el.textContent || '')) {
+        el.textContent = '각 층 *-1 던전을 클리어하면 해당 층 보스가 해금됩니다. (층 보스 선물상자는 최초 1회만 지급 · 던전 선물상자는 해당 층 장비 1~2개 지급!)';
+      }
+    });
+  }
 
   // v21.55: Bottom-Up Aincrad Climb Order (Floor 1 at very bottom -> scroll UP to higher floors!)
   // & Secret Redaction for all floors above save.unlockedFloor so monster/boss info stays hidden until unlocked!
@@ -12522,7 +12742,7 @@ function renderTowerModal() {
             <span>${memberLocked ? '🔒 ' : (dgCleared ? '✔ ' : '🗺️ ')}${dgId} 던전</span>
           </button>
           <button class="floor-stage-btn boss" data-floor="${f.floor}" ${canEnterBoss ? '' : 'disabled'}>
-            <span>${!canEnterBoss ? '🔒 ' : '💀 '}${f.floor}층 보스</span>
+            <span>${!canEnterBoss ? '🔒 ' : '💀 '}${f.floor}층 보스${canEnterBoss && !clearedBossGifts.includes(f.floor) ? ' 🎁' : ''}</span>
           </button>
         </div>
       </div>${climbConnector}`;

@@ -825,7 +825,7 @@ export function installWeaponSystem() {
         f.theme = '잿빛 안개 묘지 (구울 군락)';
         f.name = '잿빛 거인 트롤';
         f.mechanicType = 'ashen_troll';
-        f.gimmick = '대지 붕괴 2연타·광폭 대지 포효(가드 불가) & 잿빛 바위 난투! HP 2줄 감소 시 재생 포효 + 구울 2마리 소환, 3줄 감소 시 구울 대장 소환!';
+        f.gimmick = '대지 붕괴 2연타·광폭 대지 포효(2페이즈 낙석 7곳, 가드 불가) & 바위 난투! HP 50%/25% 구울 소환 포효는 황금 장판 타이밍에 패링으로 차단 가능!';
       }
     });
   }
