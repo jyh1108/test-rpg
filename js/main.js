@@ -740,7 +740,7 @@ function getPlayerStats() {
   // v21.56: Halved per-point stat scaling across all 5 attributes (STR/VIT/AGI/DEX/RES)
   const patk = Math.round(rawPatk * (1 + totalStats.str * 0.00425 + setPatkPct));
   const matk = 0;
-  const maxHp = Math.round(220 + gearHp + totalStats.str * 0.25 + totalStats.vit * 0.75 + setHpFlat * 0.55);
+  const maxHp = Math.round(220 + gearHp + totalStats.str * 1.0 + totalStats.vit * 2.5 + setHpFlat * 0.55);
   const maxMp = MP_SYSTEM_ENABLED
     ? Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 1 + totalStats.res * 1 + (petB.mpFlat || 0))
     : 0;
@@ -2645,36 +2645,95 @@ function buildDistinctAiAllyMesh(preferredKeys, usedModelKeys, weaponTypeId) {
   return createWeaponHeroMesh(weaponTypeId, 0x22c55e, true, perfConfig.shadows);
 }
 
+// === v21.57 CUSTOMIZABLE AI ALLY ROSTER (Fresh Names + 6 Active Blade Weapons Only, Zero Staff!) ===
+const AI_ALLY_NAME_POOL = [
+  '카이토', '레나', '시온', '하린', '진우', '세라',
+  '리안', '유나', '테오', '미라', '카엔', '노아',
+  '소라', '레이나', '아리아', '유진'
+];
+const AI_ALLY_SLOT_CONFIGS = [
+  { x: -2.5, z: 7.5, modelPrefs: ['villager_klein', 'villager_knight', 'warrior_sword_shield', 'villager_rogue', 'kirito', 'yuuki'] },
+  { x:  2.5, z: 7.5, modelPrefs: ['yuuki', 'villager_rogue', 'villager_knight', 'villager_klein', 'warrior_sword_shield', 'kirito'] },
+  { x:  0.0, z: 9.8, modelPrefs: ['villager_rogue', 'villager_knight', 'warrior_sword_shield', 'villager_klein', 'yuuki', 'kirito'] }
+];
+
+function getAiSquadRoster(charObj = save) {
+  const defaults = [
+    { name: '카이토', weaponTypeId: 'sword_shield' },
+    { name: '레나', weaponTypeId: 'rapier' },
+    { name: '시온', weaponTypeId: 'dagger' }
+  ];
+  if (!charObj) return defaults;
+  if (!Array.isArray(charObj.aiSquadRoster) || charObj.aiSquadRoster.length !== 3) {
+    charObj.aiSquadRoster = defaults.map((d) => ({ ...d }));
+  }
+  charObj.aiSquadRoster = charObj.aiSquadRoster.map((m, idx) => {
+    const cleanWep = resolveActiveBladeWeaponId(m?.weaponTypeId, m?.name || defaults[idx].name);
+    const rawName = String(m?.name || '').trim();
+    const isOldLegacy = !rawName || /^(KLEIN|ASUNA|SILICA)/i.test(rawName);
+    return {
+      name: isOldLegacy ? defaults[idx].name : rawName,
+      weaponTypeId: cleanWep
+    };
+  });
+  return charObj.aiSquadRoster;
+}
+
+function randomizeAiSquadWeapons(charObj = save, alsoShuffleNames = false) {
+  const roster = getAiSquadRoster(charObj);
+  const prevSig = roster.map((r) => r.weaponTypeId).join(',');
+  let pickedWeps = [];
+  for (let tries = 0; tries < 6; tries++) {
+    const pool = [...ACTIVE_WEAPON_ORDER];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    pickedWeps = pool.slice(0, 3);
+    if (pickedWeps.join(',') !== prevSig) break;
+  }
+  let pickedNames = roster.map((r) => r.name);
+  if (alsoShuffleNames) {
+    const nPool = [...AI_ALLY_NAME_POOL];
+    for (let i = nPool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [nPool[i], nPool[j]] = [nPool[j], nPool[i]];
+    }
+    pickedNames = nPool.slice(0, 3);
+  }
+  const next = [0, 1, 2].map((i) => ({
+    name: pickedNames[i],
+    weaponTypeId: pickedWeps[i]
+  }));
+  if (charObj) {
+    charObj.aiSquadRoster = next;
+    persistSave();
+  }
+  return next;
+}
+
 function spawnAiSquad(stats) {
   if (!save.aiSquad || isOnlineMultiParty(save)) return;
   const refAtk = Math.max(stats.patk, stats.matk);
-  // Exclude player's own 3D model so AI allies NEVER overlap with player or each other
   const playerModelKey = state.player.mesh?.userData?.glbKey || (save?.gender === 'female' ? 'yuuki' : 'kirito');
   const usedModelKeys = new Set([playerModelKey]);
+  const roster = getAiSquadRoster(save);
 
-  [
-    {
-      name: 'KLEIN_검방', weaponTypeId: 'sword_shield', x: -2.5, z: 7.5,
-      modelPrefs: ['villager_klein', 'villager_knight', 'warrior_sword_shield', 'villager_rogue', 'kirito', 'yuuki']
-    },
-    {
-      name: 'ASUNA_섬광', weaponTypeId: 'rapier', x: 2.5, z: 7.5,
-      modelPrefs: ['yuuki', 'villager_rogue', 'villager_knight', 'villager_klein', 'warrior_sword_shield', 'kirito']
-    },
-    {
-      name: 'SILICA_단검', weaponTypeId: 'dagger', x: 0, z: 9.8,
-      modelPrefs: ['villager_rogue', 'villager_knight', 'warrior_sword_shield', 'villager_klein', 'yuuki', 'kirito']
-    }
-  ].forEach((p) => {
-    const wt = WEAPON_TYPES[p.weaponTypeId];
-    const mesh = buildDistinctAiAllyMesh(p.modelPrefs, usedModelKeys, p.weaponTypeId);
-    mesh.position.set(p.x, 0, p.z);
+  roster.forEach((member, idx) => {
+    const slotCfg = AI_ALLY_SLOT_CONFIGS[idx] || AI_ALLY_SLOT_CONFIGS[0];
+    const wid = resolveActiveBladeWeaponId(member.weaponTypeId, member.name);
+    const wt = WEAPON_TYPES[wid] || WEAPON_TYPES.one_hand_sword;
+    const mesh = buildDistinctAiAllyMesh(slotCfg.modelPrefs, usedModelKeys, wid);
+    mesh.position.set(slotCfg.x, 0, slotCfg.z);
     scene.add(mesh);
     state.allies.push({
-      name: p.name, weaponTypeId: p.weaponTypeId, wep: wt,
-      x: p.x, z: p.z,
-      hp: Math.round(stats.maxHp * (p.weaponTypeId === 'sword_shield' ? 1.25 : 0.9)),
-      maxHp: Math.round(stats.maxHp * (p.weaponTypeId === 'sword_shield' ? 1.25 : 0.9)),
+      name: `${member.name}_${wt.shortName}`,
+      weaponTypeId: wid,
+      wep: wt,
+      isSupport: idx === 2,
+      x: slotCfg.x, z: slotCfg.z,
+      hp: Math.round(stats.maxHp * (wid === 'sword_shield' ? 1.25 : 0.92)),
+      maxHp: Math.round(stats.maxHp * (wid === 'sword_shield' ? 1.25 : 0.92)),
       shield: 0, shieldTimer: 0, atk: Math.round(refAtk * 0.45),
       downed: false, atkTimer: Math.random(), skCd: 2.2 + Math.random() * 2.4, lastBotSkillId: null, pendingBotEvents: [], supportTimer: 4.5, mesh
     });
@@ -8351,7 +8410,7 @@ function updateAllies(dt) {
     }
     if (aCtrl) aCtrl.downed = false;
     else a.mesh.rotation.z = 0;
-    if (String(a.name || '').startsWith('SILICA')) {
+    if (a.isSupport) {
       a.supportTimer -= dt;
       if (a.supportTimer <= 0) {
         a.supportTimer = 8.5;
@@ -9773,8 +9832,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_57Note = {
+    version: 'v2.1.57 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[던전·보스 선택 버튼 슬림 1줄 정리] 층 공략 창의 버튼 안에서 길게 줄바꿈되던 중간보스·출격 안내 문구를 제거해 깔끔하고 얇은 1줄 버튼으로 통일',
+      '[파티 모집 버튼을 입장 확인창으로 이동] 층 공략 상단의 큰 멀티 파티 배너를 평소에는 숨기고, 던전·보스 버튼을 눌렀을 때 뜨는 입장 확인창 하단에 컴팩트한 [👥 파티 모집] 버튼을 배치',
+      '[AI 동료 이름 리뉴얼 · 지팡이 완전 삭제 · 무기 랜덤 변경 추가] 기존 KLEIN·ASUNA·SILICA(지팡이) 구성을 새 동료(카이토·레나·시온 등)와 6종 도검 전용 편성으로 개편하고, 입장 확인창에 [🎲 무기 랜덤 변경] · [👤 동료 교체] 버튼과 실제 무기 PNG 미리보기를 추가해 전투에도 그대로 반영',
+      '[스탯 힘 HP+1 · 활력 HP+2.5 상향 & "포인트당" 문구 제거] 힘의 최대 HP 상승을 +1, 활력의 최대 HP 상승을 +2.5로 조정하고, 모든 스탯 설명에서 "포인트당" 문구를 깔끔하게 제거'
+    ]
+  };
   const v2_1_56Note = {
-    version: 'v2.1.56 (현재 버전)',
+    version: 'v2.1.56',
     date: '2026-12-07',
     items: [
       '[장비 상세창 UI 정리 — 공격속도·치명타 내부 배치 & "세트:" 문구 제거] 무기 상세 팝업 바깥쪽에 크게 뜨던 공격 속도·치명타 확률을 내부 스탯 박스 안쪽(공격력 바로 아래)으로 깔끔하게 같은 글씨 크기로 넣고, 불필요한 "세트: ..." 안내 줄을 제거',
@@ -10718,7 +10787,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -10765,6 +10834,7 @@ function renderTowerModal() {
 
   if (ptStatusEl && shortcutBox) {
     if (pr.isMemberOnly) {
+      shortcutBox.classList.remove('hidden');
       shortcutBox.style.borderColor = '#f59e0b';
       shortcutBox.style.background = 'linear-gradient(135deg, rgba(180, 83, 9, 0.28), rgba(120, 53, 15, 0.25))';
       ptStatusEl.innerHTML = `<span style="color:#fde68a;font-weight:800">🔒 파티원 대기중 (${pr.party.title} · 파티장: ${pr.hostName})</span><br/>파티장만 던전 입장이 가능합니다. 단독 입장은 파티 탈퇴 후 이용해 주세요.`;
@@ -10779,6 +10849,7 @@ function renderTowerModal() {
         openPartyBtn.insertAdjacentElement('afterend', leaveQuick);
       }
     } else if (pr.isHost) {
+      shortcutBox.classList.remove('hidden');
       shortcutBox.style.borderColor = '#38bdf8';
       shortcutBox.style.background = 'linear-gradient(135deg, rgba(14, 165, 233, 0.26), rgba(79, 70, 229, 0.24))';
       ptStatusEl.innerHTML = `<span style="color:#7dd3fc;font-weight:800">👑 파티장 모드 — [${pr.party.title}] (${pr.memberCount}/${pr.maxMembers}명)</span><br/>아래 던전·보스를 누르면 파티원 전원과 함께 즉시 출격합니다!`;
@@ -10786,7 +10857,7 @@ function renderTowerModal() {
     } else {
       shortcutBox.style.borderColor = '';
       shortcutBox.style.background = '';
-      ptStatusEl.textContent = '다른 유저와 함께 던전·보스를 공략해 보세요!';
+      shortcutBox.classList.add('hidden');
       if (openPartyBtn) openPartyBtn.textContent = '게시판 열기';
     }
   }
@@ -10840,11 +10911,9 @@ function renderTowerModal() {
           <div class="floor-v6-actions">
             <button class="floor-stage-btn dungeon secret-locked" disabled>
               <span>🔒 ${dgId} 던전</span>
-              <small>미개방 비밀 구역</small>
             </button>
             <button class="floor-stage-btn boss secret-locked" disabled>
               <span>🔒 ${f.floor}층 보스</span>
-              <small>정보 비공개</small>
             </button>
           </div>
         </div>${climbConnector}`;
@@ -10852,16 +10921,6 @@ function renderTowerModal() {
 
     const canEnterDg = floorReached && !memberLocked;
     const canEnterBoss = bossOpen && !memberLocked;
-
-    const dgSubText = memberLocked
-      ? '🔒 파티장만 입장 가능'
-      : (pr.isHost ? `👥 파티 전원 출격 (${pr.memberCount}명)` : (dgObj ? `${dgObj.mobName} · 중간보스` : '입장'));
-
-    const bossSubText = memberLocked
-      ? '🔒 파티장만 입장 가능'
-      : bossOpen
-        ? (pr.isHost ? `👥 파티 전원 보스 출격 (${pr.memberCount}명)` : '보스 레이드 출격')
-        : `${dgId} 클리어 시 해금`;
 
     const bossPKey = getFloorBossPortraitKey(f.floor);
     const bossHas3d = hasModelPortraitSpec(bossPKey);
@@ -10882,11 +10941,9 @@ function renderTowerModal() {
         <div class="floor-v6-actions">
           <button class="floor-stage-btn dungeon ${dgCleared ? 'cleared' : ''}" data-dungeon="${dgId}" ${canEnterDg ? '' : 'disabled'}>
             <span>${memberLocked ? '🔒 ' : (dgCleared ? '✔ ' : '🗺️ ')}${dgId} 던전</span>
-            <small>${dgSubText}</small>
           </button>
           <button class="floor-stage-btn boss" data-floor="${f.floor}" ${canEnterBoss ? '' : 'disabled'}>
             <span>${!canEnterBoss ? '🔒 ' : '💀 '}${f.floor}층 보스</span>
-            <small>${bossSubText}</small>
           </button>
         </div>
       </div>${climbConnector}`;
@@ -10944,6 +11001,66 @@ const SAO_MENU_META = {
   system:   { kr: '시스템 · 캐릭터 변경', en: 'SYSTEM MENU // LOGOUT' }
 };
 
+function renderSoloAiSquadPreview(modal) {
+  if (!modal) return;
+  const preview = modal.querySelector('.sao-ai-squad-preview');
+  if (!preview) return;
+  const roster = getAiSquadRoster(save);
+  preview.innerHTML = roster.map((m) => {
+    const wt = WEAPON_TYPES[m.weaponTypeId] || WEAPON_TYPES.one_hand_sword;
+    const wepPng = `./assets/weapons/icons/${wt.id}_t1.png`;
+    return `
+      <div class="sao-ai-chip">
+        <span class="sao-ai-wep-wrap"><img class="sao-ai-wep-img" src="${wepPng}" alt="${wt.shortName}" /></span>
+        <strong>${m.name}</strong>
+        <small>${wt.shortName}</small>
+      </div>`;
+  }).join('');
+
+  // Inject compact Weapon Randomize & Name Reroll row right below the 3 AI cards
+  let toolRow = modal.querySelector('.sao-ai-roster-tools');
+  if (!toolRow) {
+    toolRow = document.createElement('div');
+    toolRow.className = 'sao-ai-roster-tools';
+    toolRow.innerHTML = `
+      <button type="button" class="sao-ai-tool-btn" id="btn-ai-reroll-weps">🎲 무기 랜덤 변경</button>
+      <button type="button" class="sao-ai-tool-btn subtle" id="btn-ai-reroll-names">👤 동료 교체</button>
+    `;
+    preview.insertAdjacentElement('afterend', toolRow);
+    toolRow.querySelector('#btn-ai-reroll-weps')?.addEventListener('click', () => {
+      randomizeAiSquadWeapons(save, false);
+      renderSoloAiSquadPreview(modal);
+      showToast('🎲 AI 동료 3인의 무기를 랜덤으로 변경했습니다!');
+    });
+    toolRow.querySelector('#btn-ai-reroll-names')?.addEventListener('click', () => {
+      randomizeAiSquadWeapons(save, true);
+      renderSoloAiSquadPreview(modal);
+      showToast('👤 새로운 AI 동료와 무기로 편성했습니다!');
+    });
+  }
+
+  // Inject compact "👥 파티 모집" small button right beside Cancel button!
+  const cancelBtn = document.getElementById('btn-ai-confirm-cancel');
+  if (cancelBtn && !modal.querySelector('#btn-ai-open-party')) {
+    const bottomRow = document.createElement('div');
+    bottomRow.className = 'sao-ai-bottom-row';
+    const partyBtn = document.createElement('button');
+    partyBtn.type = 'button';
+    partyBtn.id = 'btn-ai-open-party';
+    partyBtn.className = 'sao-ai-party-mini-btn';
+    partyBtn.textContent = '👥 파티 모집';
+    partyBtn.addEventListener('click', () => {
+      closeSoloAiConfirmModal();
+      closeAllModals();
+      openPartyBoardModal();
+    });
+    cancelBtn.parentElement.insertBefore(bottomRow, cancelBtn);
+    bottomRow.appendChild(partyBtn);
+    bottomRow.appendChild(cancelBtn);
+    cancelBtn.textContent = '취소';
+  }
+}
+
 function openSoloAiConfirmModal(cfg) {
   state.pendingAiEntry = cfg;
   const modal = document.getElementById('modal-ai-confirm');
@@ -10958,6 +11075,7 @@ function openSoloAiConfirmModal(cfg) {
   const subEl = document.getElementById('sao-ai-stage-sub');
   if (titleEl) titleEl.textContent = cfg.title || '던전 입장';
   if (subEl) subEl.textContent = cfg.subtitle || '혼자 입장합니다. AI 동료와 함께 출격할까요?';
+  renderSoloAiSquadPreview(modal);
   modal.classList.remove('hidden');
 }
 
