@@ -759,6 +759,19 @@ export function installWeaponSystem() {
         ]
       };
     }
+    if (!GEAR_SETS.f10_skeletonlord) {
+      GEAR_SETS.f10_skeletonlord = {
+        id: 'f10_skeletonlord',
+        name: '불멸의 해골 군주',
+        tag: '10층 해골 왕좌 · 불멸/처형',
+        statBias: ['str', 'vit', 'dex'],
+        bonuses: [
+          { req: 2, stats: { str: 24, vit: 24, agi: 24, dex: 24, res: 24 }, desc: '모든 능력치 +24' },
+          { req: 4, patkPct: 0.42, hpFlat: 860, defFlat: 108, desc: '공격력 +42%, 최대 HP +860, 방어력 +108' },
+          { req: 6, cdrPct: 0.24, aspdPct: 0.28, critFlat: 0.30, desc: '쿨감 +24%, 공속 +28%, 치명타 +30%' }
+        ]
+      };
+    }
     Object.values(GEAR_SETS).forEach((gs) => {
       if (!gs) return;
       if (Array.isArray(gs.statBias)) {
@@ -1006,6 +1019,37 @@ export function installWeaponSystem() {
       }
     }
 
+    // v21.72: Open Milestone Floor 10 (Ancient Underground Crypt & Immortal Skeleton Lord Boss) & push lockedFuture to Floor 11~100!
+    if (!FLOORS.some((f) => f && f.floor === 10 && !f.lockedFuture)) {
+      const f9 = FLOORS.find((f) => f && f.floor === 9 && !f.lockedFuture) || FLOORS[FLOORS.length - 1] || {};
+      const f10Def = {
+        ...f9,
+        floor: 10,
+        lockedFuture: false,
+        dungeonId: '10-1',
+        theme: '망자의 고대 지하 납골당 (불멸 해골 군단)',
+        name: '불멸의 스켈레톤 군주',
+        mechanicType: 'skeleton_king_boss',
+        minLv: 39,
+        maxLv: 45,
+        maxHp: Math.round((f9.maxHp || 143973) * 1.42),
+        atk: Math.round((f9.atk || 641) * 1.22),
+        rewardExp: Math.round((f9.rewardExp || 1786) * 1.38),
+        rewardCol: Math.round((f9.rewardCol || 13312) * 1.35),
+        rewardStone: Math.round((f9.rewardStone || 51) * 1.30),
+        dropSets: ['f10_skeletonlord'],
+        gimmick: '사신의 십자(+)→X자(×) 연속 검기(회전 안전각 스텝)·뼈 감옥 링(안쪽/바깥쪽 교대 처형)·1줄 망령 영혼석 2개(존재 시 피해 55% 감소, 파괴 시 4% 파쇄피해+1.5초 경직)·2줄 스켈레톤 전사 2마리 소집 & 상시 랜덤 [망령 단두대 3연속 추적 검기]·3줄 불멸 각성 영혼석 3개(14초 내 전파괴 시 8% 대폭발+3초 경직, 실패 시 개당 12% 회복)!',
+        _bal213: true
+      };
+      const lockedIdx10 = FLOORS.findIndex((f) => f && f.lockedFuture);
+      if (lockedIdx10 >= 0) {
+        FLOORS[lockedIdx10].floor = 11;
+        FLOORS.splice(lockedIdx10, 0, f10Def);
+      } else {
+        FLOORS.push(f10Def);
+      }
+    }
+
     // v21.68: Sync Floor 1~5 Gear Set display names & tags in-place to match each floor's current boss theme (preserves existing saved setIds!)
     const BOSS_THEMED_FLOOR_SET_META = {
       1: { name: '폭군 멧돼지', tag: '1층 에메랄드 초원 · 야수/돌진' },
@@ -1150,6 +1194,25 @@ export function installWeaponSystem() {
         _bal213: true
       };
     }
+    if (!DUNGEONS['10-1']) {
+      const dg9 = DUNGEONS['9-1'] || { mobHp: 5819, midBossHp: 17170, mobAtk: 311, midBossAtk: 493, mobExp: 316, mobCol: 1008, waves: [4, 5, 'midboss'] };
+      DUNGEONS['10-1'] = {
+        ...dg9,
+        id: '10-1',
+        floor: 10,
+        name: '망자의 고대 지하 납골당 (불멸 해골 군단)',
+        mobName: '고대 스켈레톤 전사',
+        midBossName: '스켈레톤 근위대장',
+        mobHp: Math.round((dg9.mobHp || 5819) * 1.38),
+        midBossHp: Math.round((dg9.midBossHp || 17170) * 1.40),
+        mobAtk: Math.round((dg9.mobAtk || 311) * 1.22),
+        midBossAtk: Math.round((dg9.midBossAtk || 493) * 1.24),
+        mobExp: Math.round((dg9.mobExp || 316) * 1.36),
+        mobCol: Math.round((dg9.mobCol || 1008) * 1.34),
+        waves: [4, 5, 'midboss'],
+        _bal213: true
+      };
+    }
     delete DUNGEONS['2-2'];
   }
 }
@@ -1164,7 +1227,8 @@ export const FLOOR_DROP_LEVEL_RANGES = {
   6: { minLv: 19, maxLv: 25 },
   7: { minLv: 24, maxLv: 30 },
   8: { minLv: 29, maxLv: 35 },
-  9: { minLv: 34, maxLv: 40 }
+  9: { minLv: 34, maxLv: 40 },
+  10: { minLv: 39, maxLv: 45 }
 };
 
 const WEAPON_DISPLAY_BASE_NAMES = {
