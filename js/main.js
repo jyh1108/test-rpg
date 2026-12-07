@@ -70,6 +70,8 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
 import {
   preloadGlbAssets,
+  ensureGlbKeysLoaded,
+  isGlbReady,
   isGlbEnabled,
   setGlbEnabled,
   setGlbShadowMode,
@@ -5508,19 +5510,87 @@ function setPortraitImg(el, portraitKey, fallbackUrl) {
   return has3d;
 }
 
+const _saoLoadedImgUrls = new Set();
+const _saoFailedImgUrls = new Set();
+const _saoImgInFlight = new Map();
+
+function preloadSingleImageAsset(url, { retries = 1 } = {}) {
+  if (!url) return Promise.resolve(false);
+  if (_saoLoadedImgUrls.has(url)) return Promise.resolve(true);
+  if (_saoImgInFlight.has(url)) return _saoImgInFlight.get(url);
+
+  const p = new Promise((resolve) => {
+    let attempt = 0;
+    const tryLoad = () => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        _saoLoadedImgUrls.add(url);
+        _saoFailedImgUrls.delete(url);
+        _saoImgInFlight.delete(url);
+        if (typeof img.decode === 'function') {
+          img.decode().catch(() => {}).finally(() => resolve(true));
+        } else {
+          resolve(true);
+        }
+      };
+      img.onerror = () => {
+        if (attempt < retries) {
+          attempt++;
+          setTimeout(tryLoad, 220);
+        } else {
+          _saoFailedImgUrls.add(url);
+          _saoImgInFlight.delete(url);
+          resolve(false);
+        }
+      };
+      img.src = attempt === 0 ? url : `${url}${url.includes('?') ? '&' : '?'}r=${attempt}`;
+    };
+    tryLoad();
+  });
+  _saoImgInFlight.set(url, p);
+  return p;
+}
+
 function setActionBtnImg(spanId, imgSrc, fallbackText = '', isWeapon = false) {
   const el = document.getElementById(spanId);
   if (!el) return;
   const btn = el.closest('.act-btn');
-  if (imgSrc) {
-    if (el.dataset.iconSrc !== imgSrc) {
+  const artCls = isWeapon ? 'has-wep-art' : 'has-skill-art';
+  if (imgSrc && !_saoFailedImgUrls.has(imgSrc)) {
+    const existingImg = el.querySelector('img');
+    const needsCreate = (el.dataset.iconSrc !== imgSrc) || !existingImg;
+    if (needsCreate) {
       el.dataset.iconSrc = imgSrc;
-      el.innerHTML = `<img class="${isWeapon ? 'act-wep-img' : 'act-skill-img'}" src="${imgSrc}" alt="" draggable="false" />`;
+      el.innerHTML = '';
+      const img = document.createElement('img');
+      img.className = isWeapon ? 'act-wep-img' : 'act-skill-img';
+      img.alt = '';
+      img.draggable = false;
+      img.dataset.retry = '0';
+      img.onload = () => {
+        _saoLoadedImgUrls.add(imgSrc);
+        _saoFailedImgUrls.delete(imgSrc);
+        if (btn) btn.classList.add(artCls);
+      };
+      img.onerror = () => {
+        if (img.dataset.retry === '0') {
+          img.dataset.retry = '1';
+          img.src = `${imgSrc}${imgSrc.includes('?') ? '&' : '?'}r=1`;
+          return;
+        }
+        _saoFailedImgUrls.add(imgSrc);
+        delete el.dataset.iconSrc;
+        el.textContent = fallbackText || (isWeapon ? '⚔️' : '⚡');
+        if (btn) btn.classList.remove('has-skill-art', 'has-wep-art');
+      };
+      img.src = imgSrc;
+      el.appendChild(img);
     }
-    if (btn) btn.classList.add(isWeapon ? 'has-wep-art' : 'has-skill-art');
+    if (btn) btn.classList.add(artCls);
   } else {
     delete el.dataset.iconSrc;
-    el.textContent = fallbackText;
+    el.textContent = fallbackText || (isWeapon ? '⚔️' : '⚡');
     if (btn) btn.classList.remove('has-skill-art', 'has-wep-art');
   }
 }
@@ -6571,6 +6641,12 @@ function startDungeonCombat(dungeonId, opts = {}) {
       return;
     }
   }
+  if (!opts.assetsReady && typeof ensureFloorCombatAssetsReady === 'function' && hasMissingCombatAssets(dg.floor)) {
+    ensureFloorCombatAssetsReady(dg.floor, `${dg.id} 던전`).then(() => {
+      startDungeonCombat(dungeonId, { ...opts, assetsReady: true });
+    });
+    return;
+  }
   const floorData = FLOORS.find((f) => f.floor === dg.floor) || FLOORS[0];
 
   closeAllModals();
@@ -6794,6 +6870,13 @@ function startFloorCombat(floorNum, opts = {}) {
       launchPartyFromTowerGate({ floor: floorNum, contentType: 'boss', dungeonId: floorData.dungeonId || `${floorNum}-1` });
       return;
     }
+  }
+
+  if (!opts.assetsReady && typeof ensureFloorCombatAssetsReady === 'function' && hasMissingCombatAssets(floorNum)) {
+    ensureFloorCombatAssetsReady(floorNum, `${floorNum}층 보스`).then(() => {
+      startFloorCombat(floorNum, { ...opts, assetsReady: true });
+    });
+    return;
   }
 
   closeAllModals();
@@ -15138,8 +15221,9 @@ function ensureGuardButtonUI() {
   gBtn.type = 'button';
   gBtn.id = 'btn-guard';
   gBtn.className = 'act-btn guard has-skill-art';
-  gBtn.innerHTML = `<span id="guard-icon"><img class="act-skill-img" src="./assets/skills/guard.png" alt="가드" /></span><small id="guard-label">가드</small><div id="cd-guard" class="cd-overlay"></div>`;
+  gBtn.innerHTML = `<span id="guard-icon"></span><small id="guard-label">가드</small><div id="cd-guard" class="cd-overlay"></div>`;
   combatCtrl.appendChild(gBtn);
+  setActionBtnImg('guard-icon', './assets/skills/guard.png', '🛡️', false);
   bindGuardHoldBtn(gBtn);
   return gBtn;
 }
@@ -16146,8 +16230,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_76Note = {
+    version: 'v2.1.76 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[SAO "LINK START" 초기 로딩 화면 & 우선순위 프리로더 신설] 게임 최초 실행 시 캐릭터 3D 모델(키리토·유우키·방패검사)과 전체 스킬·무기 아이콘을 최우선으로 사전 로딩해, 초반 몇 초간 네모난 임시 캐릭터가 노출되거나 스킬 아이콘이 비어 보이던 현상을 원천 방지',
+      '[던전·보스 입장 리소스 확인 로딩 및 아이콘 자동 복구] 백그라운드 로딩이 덜 끝난 상위 층(1~10층)에 바로 입장할 경우 필요한 3D 모델·아이콘만 즉시 우선 로딩 화면으로 불러온 뒤 입장하며, 스킬·가드·무기 아이콘 로딩 실패 시 자동 재시도 및 안전 아이콘 폴백 적용'
+    ]
+  };
   const v2_1_75Note = {
-    version: 'v2.1.75 (현재 버전)',
+    version: 'v2.1.75',
     date: '2026-12-07',
     items: [
       '[파티 모집 생성·대기실 대대적 개선] ① 공략 층 선택을 현재 개방된 1~10층 전체로 확장하고 괄호 속 보스/몬스터 이름 표기 제거 ② 최소 전투력 선택지를 최대 150,000+까지 대폭 확장 ③ 모바일 파티 대기실의 [파티 가입 방식] 세로 쪼개짐·헤더 잘림·화면 크기 넘침 UI 버그 완전 수정 ④ 하단 시작 버튼을 [파티 출격!] → [던전 입장]으로 통일',
@@ -17314,7 +17406,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -20999,5 +21091,390 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   else _attachPureBladeObserver();
 }
 
+
+// =============================================================================
+// v21.76 SAO "LINK START" LOADING SCREEN + PRIORITY ASSET & SKILL ICON PRELOADER
+// =============================================================================
+const FLOOR_REQUIRED_GLB_KEYS = {
+  1: ['pig_base', 'forest_pig'],
+  2: ['goblin_dual', 'goblin_assassin'],
+  3: ['magma_goblin', 'goblin_mage'],
+  4: ['orc_warrior', 'orc_archer', 'orc_berserker'],
+  5: ['ghoul', 'ashen_troll'],
+  6: ['tree_golem', 'boss_tree_golem'],
+  7: ['magma_golem', 'bone_golem_boss'],
+  8: ['bog_golem', 'flower_tree_golem_boss'],
+  9: ['sea_occultist', 'undead_pirate_boss'],
+  10: ['skeleton_warrior', 'skeleton_king_boss']
+};
+
+const SAO_LOADING_TIPS = [
+  '💡 보스의 붉은 장판은 가드 불가! 대시(무적)나 이동으로 회피하세요.',
+  '💡 파란색/보라색 일반 공격은 타이밍에 맞춰 가드하면 저스트 패링이 발동합니다!',
+  '💡 대장간의 [🔥 장비 분해] 탭에서 가방과 창고의 불필요한 장비를 한 번에 분해할 수 있습니다.',
+  '💡 각 층 *-1 던전을 먼저 클리어하면 해당 층 보스 레이드가 해금됩니다.',
+  '💡 10층 보스 [불멸의 스켈레톤 군주]의 영혼석을 파괴하면 피해 감소 결계가 해제되고 경직됩니다!'
+];
+
+function ensureSaoLoadingScreenDom() {
+  if (typeof document === 'undefined') return null;
+  if (!document.getElementById('sao-loading-screen-css')) {
+    const st = document.createElement('style');
+    st.id = 'sao-loading-screen-css';
+    st.textContent = `
+      #sao-loading-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        background: radial-gradient(circle at 50% 38%, #0f213d 0%, #071020 58%, #030712 100%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 20px;
+        box-sizing: border-box;
+        color: #f8fafc;
+        opacity: 1;
+        transition: opacity 0.36s ease;
+        user-select: none;
+        touch-action: none;
+      }
+      #sao-loading-overlay.fade-out {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #sao-loading-overlay.hidden {
+        display: none !important;
+      }
+      .sao-ld-rings {
+        position: relative;
+        width: 112px;
+        height: 112px;
+        margin-bottom: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .sao-ld-ring-outer {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 3px solid rgba(56, 189, 248, 0.16);
+        border-top-color: #38bdf8;
+        border-right-color: #7dd3fc;
+        box-shadow: 0 0 22px rgba(56, 189, 248, 0.35);
+        animation: saoLdSpin 1.35s linear infinite;
+      }
+      .sao-ld-ring-inner {
+        position: absolute;
+        inset: 14px;
+        border-radius: 50%;
+        border: 2.5px solid rgba(251, 191, 36, 0.16);
+        border-bottom-color: #fbbf24;
+        border-left-color: #fde047;
+        animation: saoLdSpinRev 1.85s linear infinite;
+      }
+      .sao-ld-core {
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.30), rgba(15, 23, 42, 0.90));
+        border: 1.5px solid rgba(125, 211, 252, 0.65);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0 18px rgba(56, 189, 248, 0.42);
+      }
+      .sao-ld-title {
+        font-size: 24px;
+        font-weight: 900;
+        letter-spacing: 0.22em;
+        color: #f8fafc;
+        text-shadow: 0 0 18px rgba(56, 189, 248, 0.65);
+        margin: 0 0 6px 0;
+        text-align: center;
+      }
+      .sao-ld-sub {
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.24em;
+        color: #38bdf8;
+        margin-bottom: 24px;
+        text-align: center;
+      }
+      .sao-ld-bar-wrap {
+        width: min(82vw, 320px);
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(56, 189, 248, 0.42);
+        border-radius: 999px;
+        padding: 3px;
+        box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 16px rgba(14, 165, 233, 0.22);
+        margin-bottom: 10px;
+      }
+      .sao-ld-bar-fill {
+        height: 10px;
+        width: 8%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #0284c7, #38bdf8, #fde047);
+        box-shadow: 0 0 12px rgba(56, 189, 248, 0.72);
+        transition: width 0.22s ease;
+      }
+      .sao-ld-status-row {
+        width: min(82vw, 320px);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        font-weight: 700;
+        color: #cbd5e1;
+        margin-bottom: 26px;
+      }
+      .sao-ld-pct {
+        color: #fde047;
+        font-weight: 900;
+        font-variant-numeric: tabular-nums;
+      }
+      .sao-ld-tip {
+        max-width: min(88vw, 360px);
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        font-size: 11.5px;
+        line-height: 1.48;
+        color: #94a3b8;
+        text-align: center;
+      }
+      @keyframes saoLdSpin { to { transform: rotate(360deg); } }
+      @keyframes saoLdSpinRev { to { transform: rotate(-360deg); } }
+    `;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  let el = document.getElementById('sao-loading-overlay');
+  if (!el && document.body) {
+    el = document.createElement('div');
+    el.id = 'sao-loading-overlay';
+    const tip = SAO_LOADING_TIPS[Math.floor(Math.random() * SAO_LOADING_TIPS.length)];
+    el.innerHTML = `
+      <div class="sao-ld-rings" aria-hidden="true">
+        <div class="sao-ld-ring-outer"></div>
+        <div class="sao-ld-ring-inner"></div>
+        <div class="sao-ld-core">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <path d="M16 4L25 11.5V20.5L16 28L7 20.5V11.5L16 4Z" stroke="#7dd3fc" stroke-width="1.8" fill="rgba(56,189,248,0.18)"/>
+            <path d="M10.5 21.5L21.5 10.5M21.5 21.5L10.5 10.5" stroke="#fde047" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="sao-ld-title">AINCRAD RAID</div>
+      <div class="sao-ld-sub" id="sao-ld-sub">LINK START // SYSTEM LOADING</div>
+      <div class="sao-ld-bar-wrap"><div class="sao-ld-bar-fill" id="sao-ld-fill"></div></div>
+      <div class="sao-ld-status-row">
+        <span id="sao-ld-msg">게임 리소스 준비 중...</span>
+        <span class="sao-ld-pct" id="sao-ld-pct">0%</span>
+      </div>
+      <div class="sao-ld-tip" id="sao-ld-tip">${tip}</div>
+    `;
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+let _saoLoaderHideTimer = null;
+function showSaoLoadingScreen(subTitle = 'LINK START // SYSTEM LOADING', statusMsg = '리소스 불러오는 중...', pct = 8) {
+  const el = ensureSaoLoadingScreenDom();
+  if (!el) return;
+  if (_saoLoaderHideTimer) { clearTimeout(_saoLoaderHideTimer); _saoLoaderHideTimer = null; }
+  el.classList.remove('hidden', 'fade-out');
+  const subEl = el.querySelector('#sao-ld-sub');
+  const tipEl = el.querySelector('#sao-ld-tip');
+  if (subEl) subEl.textContent = subTitle;
+  if (tipEl) tipEl.textContent = SAO_LOADING_TIPS[Math.floor(Math.random() * SAO_LOADING_TIPS.length)];
+  updateSaoLoadingScreen(pct, statusMsg);
+}
+
+function updateSaoLoadingScreen(pct, statusMsg = null) {
+  const el = document.getElementById('sao-loading-overlay');
+  if (!el) return;
+  const clamped = Math.max(4, Math.min(100, Math.round(pct || 0)));
+  const fillEl = el.querySelector('#sao-ld-fill');
+  const pctEl = el.querySelector('#sao-ld-pct');
+  const msgEl = el.querySelector('#sao-ld-msg');
+  if (fillEl) fillEl.style.width = `${clamped}%`;
+  if (pctEl) pctEl.textContent = `${clamped}%`;
+  if (statusMsg && msgEl) msgEl.textContent = statusMsg;
+}
+
+function hideSaoLoadingScreen() {
+  const el = document.getElementById('sao-loading-overlay');
+  if (!el || el.classList.contains('hidden')) return;
+  updateSaoLoadingScreen(100, '준비 완료!');
+  el.classList.add('fade-out');
+  _saoLoaderHideTimer = setTimeout(() => {
+    el.classList.add('hidden');
+    _saoLoaderHideTimer = null;
+  }, 360);
+}
+
+function collectEssentialSkillAndWeaponIconUrls() {
+  const urls = new Set([
+    './assets/skills/dodge.png',
+    './assets/skills/guard.png'
+  ]);
+  if (SKILLS && typeof SKILLS === 'object') {
+    Object.keys(SKILLS).forEach((sid) => {
+      if (sid) urls.add(`./assets/skills/${sid}.png`);
+    });
+  }
+  const activeWepIds = Array.isArray(ACTIVE_WEAPON_ORDER) ? ACTIVE_WEAPON_ORDER : [];
+  activeWepIds.forEach((wid) => {
+    urls.add(`./assets/weapons/icons/${wid}_t0.png`);
+  });
+  const chars = Array.isArray(account?.characters) ? account.characters : [];
+  chars.forEach((c) => {
+    const wep = c?.equipped?.weapon;
+    if (wep) {
+      const p = getWeaponIconPath(wep);
+      if (p) urls.add(p);
+    }
+  });
+  return Array.from(urls);
+}
+
+function collectActiveCombatIconUrls() {
+  const urls = ['./assets/skills/dodge.png', './assets/skills/guard.png'];
+  try {
+    if (save) {
+      const stats = getPlayerStats();
+      const wepSrc = (stats?.wepItem ? getWeaponIconPath(stats.wepItem) : null)
+        || (stats?.wepType?.id ? `./assets/weapons/icons/${stats.wepType.id}_t0.png` : null);
+      if (wepSrc) urls.push(wepSrc);
+      if (stats?.sk1?.id) urls.push(`./assets/skills/${stats.sk1.id}.png`);
+      if (stats?.sk2?.id) urls.push(`./assets/skills/${stats.sk2.id}.png`);
+    }
+  } catch {}
+  return Array.from(new Set(urls));
+}
+
+function hasMissingCombatAssets(floorNum) {
+  const flKeys = FLOOR_REQUIRED_GLB_KEYS[Number(floorNum) || 1] || [];
+  const needGlbs = isGlbEnabled()
+    ? ['kirito', 'yuuki', 'warrior_sword_shield', ...flKeys].filter((k) => !isGlbReady(k))
+    : [];
+  const needImgs = collectActiveCombatIconUrls().filter((u) => !_saoLoadedImgUrls.has(u) && !_saoFailedImgUrls.has(u));
+  return needGlbs.length > 0 || needImgs.length > 0;
+}
+
+async function ensureFloorCombatAssetsReady(floorNum, labelText = '전투 구역') {
+  const flKeys = FLOOR_REQUIRED_GLB_KEYS[Number(floorNum) || 1] || [];
+  const needGlbs = isGlbEnabled()
+    ? ['kirito', 'yuuki', 'warrior_sword_shield', ...flKeys].filter((k) => !isGlbReady(k))
+    : [];
+  const needImgs = collectActiveCombatIconUrls().filter((u) => !_saoLoadedImgUrls.has(u) && !_saoFailedImgUrls.has(u));
+  const totalTasks = needGlbs.length + needImgs.length;
+  if (totalTasks === 0) return;
+
+  let doneTasks = 0;
+  const tickProgress = (msg) => {
+    const pct = 12 + Math.round((doneTasks / Math.max(1, totalTasks)) * 86);
+    updateSaoLoadingScreen(pct, msg);
+  };
+
+  showSaoLoadingScreen(`${labelText} // LOADING`, `${labelText} 3D 모델·아이콘 불러오는 중...`, 12);
+
+  const glbP = needGlbs.length > 0
+    ? ensureGlbKeysLoaded(needGlbs, {
+        timeoutMs: 6000,
+        onProgress: (d) => {
+          doneTasks = Math.min(totalTasks, d + needImgs.filter((u) => _saoLoadedImgUrls.has(u)).length);
+          tickProgress(`${labelText} 3D 몬스터·보스 불러오는 중...`);
+        }
+      })
+    : Promise.resolve(true);
+
+  const imgP = Promise.all(
+    needImgs.map((u) =>
+      preloadSingleImageAsset(u, { retries: 1 }).then(() => {
+        doneTasks++;
+        tickProgress('스킬·무기 아이콘 확인 중...');
+      })
+    )
+  );
+
+  await Promise.race([
+    Promise.all([glbP, imgP]),
+    new Promise((r) => setTimeout(r, 6200))
+  ]);
+  hideSaoLoadingScreen();
+}
+
+async function runInitialBootPreload() {
+  showSaoLoadingScreen('LINK START // SYSTEM INITIALIZING', '캐릭터 3D 모델 & 스킬 아이콘 불러오는 중...', 10);
+
+  const heroGlbKeys = isGlbEnabled() ? ['kirito', 'yuuki', 'warrior_sword_shield'] : [];
+  const iconUrls = collectEssentialSkillAndWeaponIconUrls();
+  const totalWeight = heroGlbKeys.length * 4 + iconUrls.length;
+  let glbDone = 0;
+  let imgDone = 0;
+
+  const refreshBootBar = (msg) => {
+    const weighted = glbDone * 4 + imgDone;
+    const pct = Math.min(98, 10 + Math.round((weighted / Math.max(1, totalWeight)) * 88));
+    updateSaoLoadingScreen(pct, msg);
+  };
+
+  try { preloadWeaponIconImages(); } catch {}
+
+  const glbPromise = heroGlbKeys.length > 0
+    ? ensureGlbKeysLoaded(heroGlbKeys, {
+        timeoutMs: 8500,
+        onProgress: (d) => {
+          glbDone = d;
+          refreshBootBar(d < heroGlbKeys.length ? `캐릭터 3D 모델 동기화 중 (${d}/${heroGlbKeys.length})...` : '스킬·무기 아이콘 마무리 중...');
+        }
+      })
+    : Promise.resolve(true);
+
+  const imgPromise = Promise.all(
+    iconUrls.map((u) =>
+      preloadSingleImageAsset(u, { retries: 1 }).then(() => {
+        imgDone++;
+        refreshBootBar(glbDone < heroGlbKeys.length ? '캐릭터 3D 모델 & 아이콘 불러오는 중...' : `스킬·무기 아이콘 캐싱 중 (${imgDone}/${iconUrls.length})...`);
+      })
+    )
+  );
+
+  await Promise.race([
+    Promise.all([glbPromise, imgPromise]),
+    new Promise((r) => setTimeout(r, 9200))
+  ]);
+
+  // Refresh 3D character preview so the loaded Kirito/Yuuki model renders BEFORE the loading screen fades out!
+  if ((state.mode === 'char_select' || state.mode === 'char_create') && state.previewMesh?.userData?.previewWep) {
+    setPreviewMesh(
+      state.previewMesh.userData.previewWep,
+      state.previewMesh.userData.previewGlow,
+      state.previewMesh.userData.previewGender || 'male'
+    );
+  } else if (save) {
+    rebuildPlayerMesh();
+  }
+  try { refreshWeaponIcons(); } catch {}
+
+  // Let WebGL render 2 frames with the real 3D hero model, then smoothly reveal the screen
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      hideSaoLoadingScreen();
+    });
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => { ensureSaoLoadingScreenDom(); });
+} else {
+  ensureSaoLoadingScreenDom();
+}
 openCharacterScreen(false);
 requestAnimationFrame(animate);
+runInitialBootPreload();

@@ -194,8 +194,15 @@ function attachFrenzyBoarDetails(bones, isMidBoss = false) {
   });
 }
 
+const inFlightLoads = new Map();
+const loadListeners = [];
+
 function loadSingleGlb(key, url) {
-  return new Promise((resolve) => {
+  if (cache[key]) return Promise.resolve(true);
+  if (!url) return Promise.resolve(false);
+  if (inFlightLoads.has(key)) return inFlightLoads.get(key);
+
+  const p = new Promise((resolve) => {
     loader.load(
       url,
       (gltf) => {
@@ -204,32 +211,80 @@ function loadSingleGlb(key, url) {
           scene: gltf.scene,
           animations: gltf.animations || []
         };
+        inFlightLoads.delete(key);
+        loadListeners.forEach((fn) => { try { fn(key); } catch {} });
         resolve(true);
       },
       undefined,
       (err) => {
         console.warn(`[GLB] Failed to load ${key} (${url}):`, err);
+        inFlightLoads.delete(key);
         resolve(false);
       }
     );
   });
+  inFlightLoads.set(key, p);
+  return p;
 }
 
-const loadListeners = [];
+export function getGlbLoadStats() {
+  const keys = Object.keys(GLB_PATHS);
+  const loaded = keys.filter((k) => Boolean(cache[k])).length;
+  return { loaded, total: keys.length };
+}
 
-export function preloadGlbAssets({ onLoaded } = {}) {
+export function ensureGlbKeysLoaded(keys = [], { onProgress = null, timeoutMs = 8500 } = {}) {
+  const validKeys = Array.from(new Set((Array.isArray(keys) ? keys : []).filter((k) => Boolean(GLB_PATHS[k]))));
+  if (validKeys.length === 0) {
+    if (onProgress) try { onProgress(1, 1); } catch {}
+    return Promise.resolve(true);
+  }
+  let done = 0;
+  const total = validKeys.length;
+  const notify = () => {
+    if (onProgress) try { onProgress(done, total); } catch {}
+  };
+  const tasks = validKeys.map((k) => {
+    if (cache[k]) {
+      done++;
+      notify();
+      return Promise.resolve(true);
+    }
+    return loadSingleGlb(k, GLB_PATHS[k]).then((ok) => {
+      done++;
+      notify();
+      return ok;
+    });
+  });
+
+  const allP = Promise.all(tasks).then((res) => res.some(Boolean));
+  if (!timeoutMs || timeoutMs <= 0) return allP;
+  return Promise.race([
+    allP,
+    new Promise((resolve) => setTimeout(() => resolve(false), timeoutMs))
+  ]);
+}
+
+export function preloadGlbAssets({ onLoaded, onProgress } = {}) {
   if (onLoaded) loadListeners.push(onLoaded);
   if (!preloadPromise) {
-    preloadPromise = Promise.all(
-      Object.entries(GLB_PATHS).map(([k, url]) =>
-        loadSingleGlb(k, url).then((ok) => {
-          if (ok) loadListeners.forEach((fn) => { try { fn(k); } catch {} });
-          return ok;
-        })
-      )
-    ).then((results) => results.some(Boolean));
+    const heroKeys = ['kirito', 'yuuki', 'warrior_sword_shield'].filter((k) => Boolean(GLB_PATHS[k]));
+    const bgKeys = Object.keys(GLB_PATHS).filter((k) => !heroKeys.includes(k));
+
+    preloadPromise = (async () => {
+      // Phase 1: Priority Hero GLBs first so character select & player mesh appear immediately without bandwidth contention
+      await ensureGlbKeysLoaded(heroKeys, { onProgress, timeoutMs: 0 });
+      // Phase 2: Load remaining villagers, dungeon mobs & bosses in gentle batches of 3 in background
+      const batchSize = 3;
+      for (let i = 0; i < bgKeys.length; i += batchSize) {
+        const batch = bgKeys.slice(i, i + batchSize);
+        await Promise.all(batch.map((k) => loadSingleGlb(k, GLB_PATHS[k])));
+      }
+      return Object.keys(cache).length > 0;
+    })();
   } else if (onLoaded) {
-    preloadPromise.then((anyOk) => { if (anyOk) onLoaded(); });
+    // Notify immediately for already-cached keys
+    Object.keys(cache).forEach((k) => { try { onLoaded(k); } catch {} });
   }
   return preloadPromise;
 }
