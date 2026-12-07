@@ -6418,7 +6418,7 @@ body.sao-theme-v2149 .inv-confirm-card {
 /* Compact AI Weapon Randomize / Member Reroll Row */
 .sao-ai-roster-tools {
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
+  grid-template-columns: 1fr;
   gap: 6px;
   margin-top: -2px;
 }
