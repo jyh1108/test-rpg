@@ -15523,7 +15523,7 @@ window.addEventListener('keydown', (e) => {
     if (closePet) closePet.click();
   }
 });
-document.getElementById('btn-open-guild').addEventListener('click', () => openGuildModal());
+document.getElementById('btn-open-guild').addEventListener('click', () => { openGuildModal(); window.dispatchEvent(new Event('sao-guild-open')); });
 
 const quickDrawerEl = document.getElementById('quick-drawer');
 const quickToggleBtn = document.getElementById('btn-quick-toggle');
@@ -15814,6 +15814,7 @@ function openTownMenuAction(actionId) {
     safeOpenShopModal();
   } else if (actionId === 'guild') {
     openGuildModal();
+    window.dispatchEvent(new Event('sao-guild-open'));
   } else if (actionId === 'quest') {
     openQuestModal();
   } else if (actionId === 'partyboard') {
@@ -15860,8 +15861,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_72_3Note = {
+    version: 'v2.1.72.3 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[길드창 탭 전환 크기 고정] 길드 모달에서 홈·출석 / 길드원 / 미션 / 길드상점 / 레이드 탭을 전환할 때 창 높이와 너비가 들쭉날쭉 변하지 않도록 단일 고정 크기(76dvh / 최대 610px)와 내부 스크롤 구조로 고정',
+      '[던전(층 공략) 선택창 UI 깔끔 정리] 상단의 긴 안내 설명 문구를 제거하고 헤더 오픈 층 표기를 현재 개방층(1~10층 오픈)으로 자동 동기화했으며, 미개방 상층부 카드를 [🔒 미개봉 (추후 개봉예정)]으로 간결하게 변경'
+    ]
+  };
   const v2_1_72_2Note = {
-    version: 'v2.1.72.2 (현재 버전)',
+    version: 'v2.1.72.2',
     date: '2026-12-07',
     items: [
       '[10층 보스 "사신의 회전 대검" 속도·연출·2페이즈 연계 강화] 유령 대검 회전 속도를 대폭 상향(1페 1.05 / 2페 1.18 rad/s)하고, 회전 방향 화살표는 시전 전 및 역회전 직전 1초 동안만 표시된 뒤 깔끔하게 사라지도록 개선',
@@ -16987,7 +16996,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -17067,21 +17076,29 @@ function renderTowerModal() {
   const memberLocked = pr.isMemberOnly;
   const maxUnlockedFloor = Math.max(1, Number(save.unlockedFloor || 1));
 
-  // v21.67.1 Hotfix: Safely remove #btn-unlock-demo & update ONLY text nodes (never overwrite parent container DOM!)
+  // v21.72.3: Dynamically sync open floor range (1~10층 오픈) & remove top dungeon-selection description
   document.getElementById('btn-unlock-demo')?.remove();
+  const maxOpenFloor = Math.max(1, ...FLOORS.filter((f) => f && !f.lockedFuture).map((f) => Number(f.floor) || 1));
   const towerModalEl = document.getElementById('modal-tower') || list?.closest('.modal-card, .modal-content, .modal');
   if (towerModalEl) {
     const walker = document.createTreeWalker(towerModalEl, NodeFilter.SHOW_TEXT);
     let tn;
+    const descElsToHide = [];
     while ((tn = walker.nextNode())) {
       const val = tn.nodeValue || '';
       if (!val.trim()) continue;
-      if (/1~[56]층 오픈/.test(val)) {
-        tn.nodeValue = val.replace(/1~[56]층 오픈/g, '1~7층 오픈');
-      } else if (/던전을 클리어하면 해당 층 보스가 해금됩니다/.test(val)) {
-        tn.nodeValue = '각 층 *-1 던전을 클리어하면 해당 층 보스가 해금됩니다. (층 보스 선물상자는 최초 1회만 지급 · 던전 선물상자는 해당 층 장비 1~2개 지급!)';
+      if (/1~\d+층 오픈/.test(val)) {
+        tn.nodeValue = val.replace(/1~\d+층 오픈/g, `1~${maxOpenFloor}층 오픈`);
+      } else if (/던전을 클리어하면 해당 층 보스가 해금됩니다|선물상자는 최초 1회만 지급/.test(val)) {
+        const pEl = tn.parentElement;
+        if (pEl && pEl !== towerModalEl && pEl !== list && !pEl.querySelector('#floor-list, .floor-item-v6, button, .modal-header')) {
+          descElsToHide.push(pEl);
+        } else {
+          tn.nodeValue = '';
+        }
       }
     }
+    descElsToHide.forEach((el) => { el.style.display = 'none'; });
   }
 
   // v21.55: Bottom-Up Aincrad Climb Order (Floor 1 at very bottom -> scroll UP to higher floors!)
@@ -17101,15 +17118,14 @@ function renderTowerModal() {
       ? `<div class="floor-climb-connector" aria-hidden="true"><span>▲</span></div>`
       : '';
 
-    // Future floors (6F~100F) -> Classified Mystery Card
+    // Future unopened floors -> Clean "미개봉 (추후 개봉예정)" card
     if (f.lockedFuture) {
       return `
         <div class="floor-item-v6 floor-secret-locked floor-future-locked">
-          <div class="floor-v6-top">
+          <div class="floor-v6-top" style="align-items:center">
             ${mysteryPortraitSvg}
             <div class="floor-meta">
-              <h4><span>🔒 8층 ~ 100층 · ??? (미개방 상층부)</span></h4>
-              <p>출현 몬스터 및 보스 정보 비공개 · 추후 업데이트 개방</p>
+              <h4><span>🔒 미개봉 (추후 개봉예정)</span></h4>
             </div>
           </div>
         </div>${climbConnector}`;
@@ -19391,6 +19407,19 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     const target = e.target;
     if (!target || target.nodeType !== 1) return;
 
+    // --- 0) Guild Modal Tab Switch -> keep fixed size & reset inner scroll top ---
+    const guildModalHit = target.closest?.('.sao-guild-fixed-modal') || (target.closest?.('.modal') && isGuildModalElement(target.closest('.modal')) ? target.closest('.modal') : null);
+    if (guildModalHit) {
+      const gBtn = target.closest?.('button');
+      const gTxt = (gBtn?.textContent || '').replace(/\s+/g, '');
+      if (gBtn && /(홈·출석|길드원|미션|길드상점|레이드)/.test(gTxt)) {
+        requestAnimationFrame(() => {
+          stabilizeGuildModalLayout(guildModalHit);
+          guildModalHit.querySelectorAll('.sao-guild-scroll-pane, .sao-guild-direct-scroll').forEach((sc) => { sc.scrollTop = 0; });
+        });
+      }
+    }
+
     // --- A) #modal-forge Scroll Preservation ---
     const forgeModal = target.closest('#modal-forge');
     if (forgeModal && !forgeModal.classList.contains('hidden')) {
@@ -19486,6 +19515,158 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     }
   }, true);
 
+
+  // === v21.72.3 GUILD MODAL FIXED-SIZE LOCK (Prevent modal height/width jumping on tab switches) ===
+  function ensureGuildFixedSizeStyle() {
+    if (document.getElementById('sao-guild-fixed-size-css')) return;
+    const st = document.createElement('style');
+    st.id = 'sao-guild-fixed-size-css';
+    st.textContent = `
+      .sao-guild-fixed-modal {
+        align-items: center !important;
+        justify-content: center !important;
+      }
+      .sao-guild-fixed-card {
+        width: min(92vw, 460px) !important;
+        max-width: min(92vw, 460px) !important;
+        height: min(76vh, 610px) !important;
+        height: min(76dvh, 610px) !important;
+        min-height: min(76vh, 610px) !important;
+        min-height: min(76dvh, 610px) !important;
+        max-height: min(76vh, 610px) !important;
+        max-height: min(76dvh, 610px) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+      }
+      .sao-guild-fixed-card.sao-guild-direct-scroll {
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
+      }
+      .sao-guild-fixed-card.sao-guild-direct-scroll > * {
+        flex-shrink: 0 !important;
+      }
+      .sao-guild-fixed-hdr {
+        flex: 0 0 auto !important;
+        flex-shrink: 0 !important;
+      }
+      .sao-guild-flex-shell {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+      }
+      .sao-guild-scroll-pane {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
+      }
+    `;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function isGuildModalElement(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const id = (el.id || '').toLowerCase();
+    if (['modal-tower', 'modal-inventory', 'modal-forge', 'modal-shop', 'modal-skills', 'modal-quest', 'modal-party', 'modal-patch', 'modal-duel', 'modal-result', 'modal-exit-confirm', 'modal-ai-confirm'].includes(id)) {
+      return false;
+    }
+    if (id.includes('guild')) return true;
+    if (el.querySelector?.('[id*="guild"], [class*="guild-tab"], [class*="guild-panel"], [class*="guild-body"], [class*="guild-header"]')) {
+      return true;
+    }
+    const txt = (el.textContent || '');
+    return txt.includes('홈·출석') && txt.includes('길드원') && txt.includes('길드상점');
+  }
+
+  function isGuildHeaderOrTabBar(child) {
+    if (!child || child.nodeType !== 1) return false;
+    const cls = (typeof child.className === 'string' ? child.className : '').toLowerCase();
+    const id = (child.id || '').toLowerCase();
+    if (/header|hdr|tabs|tab-bar|tabbar|nav/.test(cls) || /header|tabs/.test(id)) return true;
+    if (child.querySelector?.('.close-modal')) return true;
+    const btns = child.querySelectorAll?.('button') || [];
+    if (btns.length >= 3 && btns.length <= 6) {
+      const bt = (child.textContent || '');
+      if (bt.includes('홈·출석') || (bt.includes('길드원') && bt.includes('미션'))) return true;
+    }
+    return false;
+  }
+
+  function getFlowChildren(parent) {
+    return Array.from(parent?.children || []).filter((ch) => {
+      if (!ch || ch.tagName === 'STYLE' || ch.tagName === 'SCRIPT') return false;
+      if (ch.classList?.contains('hidden')) return false;
+      try {
+        const pos = window.getComputedStyle(ch).position;
+        if (pos === 'fixed' || pos === 'absolute') return false;
+      } catch {}
+      return true;
+    });
+  }
+
+  function stabilizeGuildModalLayout(elRoot) {
+    const guildModal = elRoot?.classList?.contains('modal')
+      ? (isGuildModalElement(elRoot) ? elRoot : null)
+      : (Array.from(document.querySelectorAll('.modal')).find((m) => isGuildModalElement(m)) || null);
+    if (!guildModal) return;
+    ensureGuildFixedSizeStyle();
+    const card = guildModal.querySelector(':scope > .modal-card, :scope > .modal-content, :scope > .guild-modal-card, :scope > .guild-panel, :scope > .guild-card') || getFlowChildren(guildModal)[0];
+    if (!card) return;
+    guildModal.classList.add('sao-guild-fixed-modal');
+    card.classList.add('sao-guild-fixed-card');
+
+    const topKids = getFlowChildren(card);
+    const fixedTop = [];
+    const otherTop = [];
+    topKids.forEach((ch) => {
+      if (isGuildHeaderOrTabBar(ch)) fixedTop.push(ch);
+      else otherTop.push(ch);
+    });
+
+    if (otherTop.length === 1) {
+      card.classList.remove('sao-guild-direct-scroll');
+      fixedTop.forEach((ch) => {
+        ch.classList.remove('sao-guild-flex-shell', 'sao-guild-scroll-pane');
+        ch.classList.add('sao-guild-fixed-hdr');
+      });
+      const bodyEl = otherTop[0];
+      const innerKids = getFlowChildren(bodyEl);
+      const innerFixed = [];
+      const innerOther = [];
+      innerKids.forEach((ch) => {
+        if (isGuildHeaderOrTabBar(ch)) innerFixed.push(ch);
+        else innerOther.push(ch);
+      });
+      if (innerFixed.length > 0 && innerOther.length === 1 && innerOther[0].tagName === 'DIV') {
+        bodyEl.classList.remove('sao-guild-scroll-pane', 'sao-guild-fixed-hdr');
+        bodyEl.classList.add('sao-guild-flex-shell');
+        innerFixed.forEach((ch) => {
+          ch.classList.remove('sao-guild-flex-shell', 'sao-guild-scroll-pane');
+          ch.classList.add('sao-guild-fixed-hdr');
+        });
+        innerOther[0].classList.remove('sao-guild-flex-shell', 'sao-guild-fixed-hdr');
+        innerOther[0].classList.add('sao-guild-scroll-pane');
+      } else {
+        bodyEl.classList.remove('sao-guild-flex-shell', 'sao-guild-fixed-hdr');
+        bodyEl.classList.add('sao-guild-scroll-pane');
+      }
+    } else if (otherTop.length > 1) {
+      card.classList.add('sao-guild-direct-scroll');
+      fixedTop.forEach((ch) => ch.classList.add('sao-guild-fixed-hdr'));
+    }
+  }
+
+  window.addEventListener('sao-guild-open', () => {
+    requestAnimationFrame(() => stabilizeGuildModalLayout(null));
+    setTimeout(() => stabilizeGuildModalLayout(null), 80);
+  });
+
   const _pureBladeObserver = new MutationObserver((mutations) => {
     if (_sanitizingPureBladeUi) return;
     _sanitizingPureBladeUi = true;
@@ -19504,6 +19685,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       }
       touched.forEach((elRoot) => {
         try { sanitizePureBladeUiRoot(elRoot); } catch (err) { console.error('[SAO UI Sanitize]', err); }
+        try { if (isGuildModalElement(elRoot)) stabilizeGuildModalLayout(elRoot); } catch (err) { console.error('[SAO Guild Size]', err); }
         const mid = elRoot?.id;
         if ((mid === 'modal-forge' || mid === 'modal-inventory') && _modalScrollSnap[mid] && performance.now() < _modalScrollSnap[mid].lockUntil) {
           restoreModalScrollEntries(mid, _modalScrollSnap[mid]);
@@ -19518,8 +19700,10 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       document.body.classList.add('sao-theme-v2149');
       _sanitizingPureBladeUi = true;
       try {
+        ensureGuildFixedSizeStyle();
         document.querySelectorAll('#top-bar, .top-bar, #quest-hud-widget, #town-dock, .modal').forEach((elRoot) => {
           try { sanitizePureBladeUiRoot(elRoot); } catch (err) { console.error('[SAO UI Init]', err); }
+          try { if (isGuildModalElement(elRoot)) stabilizeGuildModalLayout(elRoot); } catch (err) { console.error('[SAO Guild Init]', err); }
         });
       } finally {
         _sanitizingPureBladeUi = false;
