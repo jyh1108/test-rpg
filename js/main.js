@@ -4069,16 +4069,26 @@ function spawnFloor9BossCrew() {
   if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
 }
 
-function triggerFloor9PhantomAnchorJudgment() {
+function triggerFloor9PhantomAnchorJudgment({ isHp25Burst = false } = {}) {
   if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
   const b = state.boss;
+  if (b.f9AnchorActive) {
+    if (isHp25Burst) triggerFloor9PowderKegs(2);
+    return;
+  }
+  b.f9AnchorActive = true;
+  const runId = (b.f9AnchorRunId || 0) + 1;
+  b.f9AnchorRunId = runId;
+  b.swingTimer = Math.max(b.swingTimer || 0, 0.85);
   if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerAttack(1);
   spawnFloatingText('⚓ 유령선의 닻 심판! (3연속 낙하)', b.x, b.z, '#38bdf8');
-  showToast('⚓ HP 3줄 감소! 거대한 [유령선의 닻]이 3회 연속 추적 낙하합니다 — 계속 이동해 회피하세요!');
+  showToast(isHp25Burst
+    ? '⚓ HP 3줄 감소! [유령선의 닻 심판] 3연속 추적 낙하 + 최후의 화약통 2개 투하!'
+    : '⚓ [유령선의 닻 심판] 거대한 유령 닻이 3회 연속 추적 낙하합니다 — 계속 이동해 회피하세요!');
 
   const dropR = 3.45;
   const spawnOneAnchor = (seqIdx) => {
-    if (!state.boss || state.boss.hp <= 0 || state.combatType !== 'boss') return;
+    if (!state.boss || state.boss.hp <= 0 || state.combatType !== 'boss' || state.boss.data?.floor !== 9 || state.boss.f9AnchorRunId !== runId) return;
     const pt = { x: state.player.x, z: state.player.z };
     clampArenaPos(pt);
     const castDur = 1.08;
@@ -4122,7 +4132,10 @@ function triggerFloor9PhantomAnchorJudgment() {
   setTimeout(() => spawnOneAnchor(1), 1150);
   setTimeout(() => {
     spawnOneAnchor(2);
-    if (state.boss && state.boss.hp > 0 && state.combatType === 'boss') {
+    if (state.boss && state.boss.f9AnchorRunId === runId) {
+      state.boss.f9AnchorActive = false;
+    }
+    if (isHp25Burst && state.boss && state.boss.hp > 0 && state.combatType === 'boss' && state.boss.f9AnchorRunId === runId) {
       triggerFloor9PowderKegs(2);
     }
   }, 2300);
@@ -5848,7 +5861,7 @@ function startFloorCombat(floorNum, opts = {}) {
     f8ReflectTimer: 0, f8ReflectMax: 8.0, f8SafeCooldown: 6.5, f8PollenCooldown: 0,
     f8FlowerTimer: 0, f8FlowerActive: false, f8LastSkill: '',
     f9Keg75Done: false, f9Crew50Done: false, f9Anchor25Done: false,
-    f9KegTimer: 0, f9KegActive: false, f9BroadsideCd: 5.5, f9MaelstromCd: 9.0, f9LastSkill: '',
+    f9KegTimer: 0, f9KegActive: false, f9BroadsideCd: 5.5, f9MaelstromCd: 9.0, f9AnchorCd: 0, f9AnchorActive: false, f9AnchorRunId: 0, f9LastSkill: '',
     mesh: bossMesh
   };
 
@@ -9891,6 +9904,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     } else if (state.boss.data.floor === 9) {
       state.boss.phase2 = true;
       state.shakeTimer = 0.38;
+      state.boss.f9AnchorCd = 4.5 + Math.random() * 3.5;
       if (!state.boss.f9Crew50Done) {
         state.boss.f9Crew50Done = true;
         spawnFloor9BossCrew();
@@ -9917,7 +9931,8 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   }
   if (state.boss.data.floor === 9 && state.boss.hp > 0 && !state.boss.f9Anchor25Done && state.boss.hp <= state.boss.maxHp * 0.25) {
     state.boss.f9Anchor25Done = true;
-    triggerFloor9PhantomAnchorJudgment();
+    state.boss.f9AnchorCd = 11.5 + Math.random() * 4.0;
+    triggerFloor9PhantomAnchorJudgment({ isHp25Burst: true });
   }
   if (state.boss.hp <= 0 && !state.victoryPending) {
     removeBossShieldDome(state.boss);
@@ -10948,6 +10963,7 @@ function updateBoss(dt) {
   if (isFloor9PirateCaptain && b.hp > 0) {
     if ((b.f9BroadsideCd || 0) > 0) b.f9BroadsideCd = Math.max(0, b.f9BroadsideCd - dt);
     if ((b.f9MaelstromCd || 0) > 0) b.f9MaelstromCd = Math.max(0, b.f9MaelstromCd - dt);
+    if ((b.f9AnchorCd || 0) > 0) b.f9AnchorCd = Math.max(0, b.f9AnchorCd - dt);
 
     // 1) 10s Cursed Powder Kegs Fuse Countdown
     if (b.f9KegActive) {
@@ -11071,6 +11087,8 @@ function updateBoss(dt) {
       triggerFloor9BroadsideBarrage();
     } else if (moveKind === 'skill_maelstrom') {
       triggerFloor9AbyssalMaelstrom();
+    } else if (moveKind === 'skill_anchor_judgment') {
+      triggerFloor9PhantomAnchorJudgment({ isHp25Burst: false });
     } else if (moveKind === 'skill_cannon_volley') {
       const castDur = Number((0.76 * spdMult).toFixed(2));
       b.swingTimer = castDur + 0.65;
@@ -12800,15 +12818,23 @@ function updateBoss(dt) {
                     : (b.phase2 ? 2.65 : 3.4);
 
     if (isFloor9PirateCaptain) {
-      // === FLOOR 9 BOSS: CURSED GHOST PIRATE CAPTAIN ROTATION ===
-      if ((b.f9BroadsideCd || 0) <= 0) {
-        b.f9BroadsideCd = b.phase2 ? 12.5 : 15.0;
-        b.f9LastSkill = 'skill_broadside';
-        triggerPirateCaptainMove('skill_broadside');
-      } else if ((b.f9MaelstromCd || 0) <= 0 && state.f9Maelstroms.length === 0) {
-        b.f9MaelstromCd = b.phase2 ? 13.0 : 16.0;
-        b.f9LastSkill = 'skill_maelstrom';
-        triggerPirateCaptainMove('skill_maelstrom');
+      // === FLOOR 9 BOSS: CURSED GHOST PIRATE CAPTAIN ROTATION (Phase 2 includes random recurring Phantom Anchor Judgment!) ===
+      const readySpecials = [];
+      if ((b.f9BroadsideCd || 0) <= 0) readySpecials.push('skill_broadside');
+      if ((b.f9MaelstromCd || 0) <= 0 && state.f9Maelstroms.length === 0) readySpecials.push('skill_maelstrom');
+      if (b.phase2 && (b.f9AnchorCd || 0) <= 0 && !b.f9AnchorActive && state.f9AnchorDrops.length === 0) {
+        readySpecials.push('skill_anchor_judgment');
+      }
+      if (readySpecials.length > 0 && Math.random() < (b.phase2 ? 0.78 : 0.72)) {
+        const pool = readySpecials.length > 1
+          ? readySpecials.filter((sk) => sk !== b.f9LastSkill)
+          : readySpecials;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        if (picked === 'skill_broadside') b.f9BroadsideCd = (b.phase2 ? 11.5 : 14.5) + Math.random() * 3.0;
+        else if (picked === 'skill_maelstrom') b.f9MaelstromCd = (b.phase2 ? 12.0 : 15.5) + Math.random() * 3.0;
+        else if (picked === 'skill_anchor_judgment') b.f9AnchorCd = 11.0 + Math.random() * 4.5;
+        b.f9LastSkill = picked;
+        triggerPirateCaptainMove(picked);
       } else {
         b.f9SkillCd = Math.max(0, (b.f9SkillCd || 0) - 1);
         if ((dist > 6.0 || b.f9SkillCd <= 0) && b.f9LastSkill !== 'skill_cannon_volley' && Math.random() < 0.62) {
@@ -14638,8 +14664,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_71_1Note = {
+    version: 'v2.1.71.1 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[9층 보스 2페이즈 "유령선의 닻 심판" 상시 랜덤 패턴화] 기존 HP 3줄 감소 시 1회만 발동하던 [유령선의 닻 심판(3연속 추적 낙하)]을 2페이즈(HP 50% 이하) 진입 이후 현측 일제 포격·심연의 소용돌이와 함께 상시 랜덤으로 반복 출현하도록 개편 (HP 3줄 감소 시에는 최후의 화약통 2개 + 닻 심판 유지)'
+    ]
+  };
   const v2_1_71Note = {
-    version: 'v2.1.71 (현재 버전)',
+    version: 'v2.1.71',
     date: '2026-12-07',
     items: [
       '[9층 전격 개방 — 침몰한 유령선 부두 & 저주받은 유령 선장] 아인크라드 9층(Lv.34~40)을 개방하고, 9-1 던전 [심해 문어 선원 / 심해 문어 항해사](sea_occultist.glb)와 9층 보스 [저주받은 유령 선장](undead_pirate_boss.glb) 3D 모델·전용 3D 초상화·전투 모션 탑재',
@@ -15731,7 +15764,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>

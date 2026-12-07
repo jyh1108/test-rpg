@@ -994,7 +994,7 @@ export function installWeaponSystem() {
         rewardCol: Math.round((f8.rewardCol || 10085) * 1.32),
         rewardStone: Math.round((f8.rewardStone || 40) * 1.28),
         dropSets: ['f9_ghostpirate'],
-        gimmick: '현측 일제 포격(횡단 포격 레인 사이 안전 통로 회피)·심연의 소용돌이(3.2초 강제 흡인 후 중앙 폭발)·1줄 저주 화약통 3개(10초 내 파괴 시 보스 근처 4% 폭발+경직, 방치 시 대폭발)·2줄 심해 문어 선원 2마리 소집·3줄 유령 닻 3연속 추적 낙하!',
+        gimmick: '현측 일제 포격(횡단 포격 레인 사이 안전 통로 회피)·심연의 소용돌이(3.2초 강제 흡인 후 중앙 폭발)·1줄 저주 화약통 3개(10초 내 파괴 시 보스 근처 4% 폭발+경직, 방치 시 대폭발)·2페이즈 상시 랜덤 [유령선의 닻 심판(3연속 추적 낙하)] & 심해 문어 선원 2마리 소집·3줄 최후 화약통 2개 + 닻 심판!',
         _bal213: true
       };
       const lockedIdx9 = FLOORS.findIndex((f) => f && f.lockedFuture);
