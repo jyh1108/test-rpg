@@ -1232,9 +1232,54 @@ const townCam = {
   pinchDist: 0
 };
 
+let _userUsedTouchRecently = false;
+
+function getViewportModeInfo() {
+  const w = window.innerWidth || 390;
+  const h = window.innerHeight || 844;
+  const isLandscape = w > h;
+  const coarsePointer = Boolean(
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')
+  );
+  const isMobileLandscape = isLandscape && (h <= 560 || (coarsePointer && w < 1024));
+  const isPc = isLandscape && !isMobileLandscape && w >= 820 && (!coarsePointer || !_userUsedTouchRecently);
+  return {
+    w, h,
+    aspect: w / Math.max(1, h),
+    isPortrait: !isLandscape,
+    isLandscape,
+    isMobileLandscape,
+    isPc,
+    coarsePointer
+  };
+}
+
+function syncViewportLayoutMode() {
+  const info = getViewportModeInfo();
+  if (typeof document !== 'undefined' && document.body) {
+    const b = document.body;
+    b.classList.toggle('sao-vp-portrait', info.isPortrait);
+    b.classList.toggle('sao-vp-wide', info.isLandscape);
+    b.classList.toggle('sao-vp-mobile-landscape', info.isMobileLandscape);
+    b.classList.toggle('sao-vp-pc', info.isPc);
+    b.classList.toggle('sao-input-touch', info.coarsePointer || _userUsedTouchRecently);
+    b.classList.toggle('sao-input-pc', info.isPc && !_userUsedTouchRecently);
+  }
+  return info;
+}
+
 function applyTownCameraFov(isTown) {
-  const isPortrait = window.innerHeight > window.innerWidth;
-  const targetFov = isTown ? (isPortrait ? 74 : 66) : 48;
+  const vp = getViewportModeInfo();
+  let targetFov = 48;
+  if (isTown) {
+    targetFov = vp.isPortrait ? 74 : (vp.isMobileLandscape ? 58 : 54);
+  } else if (state?.mode === 'char_select' || state?.mode === 'char_create') {
+    targetFov = vp.isPortrait ? 48 : (vp.isMobileLandscape ? 42 : 40);
+  } else {
+    // Combat (Dungeon / Boss / Duel): balanced wide visibility on PC & mobile landscape
+    targetFov = vp.isPortrait ? 48 : (vp.isMobileLandscape ? 44 : 43);
+  }
   if (camera.fov !== targetFov) {
     camera.fov = targetFov;
     camera.updateProjectionMatrix();
@@ -1242,9 +1287,10 @@ function applyTownCameraFov(isTown) {
 }
 
 function resetTownCamera() {
+  const vp = getViewportModeInfo();
   townCam.yaw = 0;
-  townCam.pitch = 0.20;
-  townCam.distance = window.innerHeight > window.innerWidth ? 15.2 : 13.6;
+  townCam.pitch = vp.isPortrait ? 0.20 : 0.24;
+  townCam.distance = vp.isPortrait ? 15.2 : (vp.isMobileLandscape ? 12.8 : 13.2);
 }
 
 const arenaGroup = new THREE.Group();
@@ -3308,6 +3354,8 @@ function openCharacterScreen(forceCreate = false) {
   setTownEnvironment(false);
   document.getElementById('ui-layer').classList.add('hidden');
   document.getElementById('char-screen').classList.remove('hidden');
+  if (typeof syncViewportLayoutMode === 'function') syncViewportLayoutMode();
+  applyTownCameraFov(false);
   floorMesh.material.color.setHex(0x131d33);
   gridHelper.material.color.setHex(0x38bdf8);
   if (forceCreate || account.characters.length === 0) showCharCreateView();
@@ -6929,7 +6977,11 @@ function startFloorCombat(floorNum, opts = {}) {
   setPortraitImg(document.getElementById('cutin-img'), getEffectiveBossPortraitKey(floorNum), floorData.portrait);
   document.getElementById('cutin-floor').textContent = `FLOOR ${String(floorNum).padStart(2, '0')} // ${floorData.theme}`;
   document.getElementById('cutin-name').textContent = floorData.name;
-  document.getElementById('cutin-gimmick').textContent = floorData.gimmick;
+  const cutinGimmickEl = document.getElementById('cutin-gimmick');
+  if (cutinGimmickEl) {
+    cutinGimmickEl.classList.add('sao-cutin-boss-stamp');
+    cutinGimmickEl.textContent = 'BOSS';
+  }
   cutin.classList.remove('hidden');
   setTimeout(() => cutin.classList.add('hidden'), 2400);
 
@@ -14928,6 +14980,21 @@ const keys = {};
 
 window.addEventListener('keydown', (e) => {
   if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  if (e.code === 'Escape') {
+    const pfa = document.getElementById('sao-party-floor-alert');
+    if (pfa) { pfa.remove(); return; }
+    const qd = document.getElementById('quick-drawer');
+    if (qd && qd.classList.contains('open')) {
+      qd.classList.remove('open');
+      const qa = document.getElementById('quick-toggle-arrow');
+      if (qa) qa.textContent = '<';
+      return;
+    }
+    if (isAnyModalOpen()) {
+      closeAllModals();
+      return;
+    }
+  }
   if (state.mode !== 'combat' && state.mode !== 'town') return;
   if (state.mode === 'town' && isAnyModalOpen()) return;
   keys[e.code] = true;
@@ -14935,6 +15002,20 @@ window.addEventListener('keydown', (e) => {
     if ((e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Space') && activeTownStation) {
       e.preventDefault();
       interactWithTownStation(activeTownStation);
+    } else if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      if (e.code === 'KeyM' || e.code === 'Tab') {
+        e.preventDefault();
+        const qBtn = document.getElementById('quick-drawer-toggle');
+        if (qBtn) qBtn.click();
+      } else if (e.code === 'KeyT') { e.preventDefault(); openTownMenuAction('tower'); }
+      else if (e.code === 'KeyI') { e.preventDefault(); openTownMenuAction('inventory'); }
+      else if (e.code === 'KeyK') { e.preventDefault(); openTownMenuAction('skills'); }
+      else if (e.code === 'KeyB') { e.preventDefault(); openTownMenuAction('forge'); }
+      else if (e.code === 'KeyG') { e.preventDefault(); openTownMenuAction('guild'); }
+      else if (e.code === 'KeyP') { e.preventDefault(); openTownMenuAction('partyboard'); }
+      else if (e.code === 'KeyJ') { e.preventDefault(); openTownMenuAction('quest'); }
+      else if (e.code === 'KeyV') { e.preventDefault(); openTownMenuAction('shop'); }
+      else if (e.code === 'KeyU') { e.preventDefault(); openTownMenuAction('arena'); }
     }
   } else if (state.mode === 'combat') {
     if (e.code === 'Space') { e.preventDefault(); triggerAttack(); }
@@ -14956,7 +15037,7 @@ window.addEventListener('blur', () => {
 function handleJoyMove(clientX, clientY) {
   const rect = joyZone.getBoundingClientRect();
   let ox = clientX - (rect.left + rect.width / 2), oy = clientY - (rect.top + rect.height / 2);
-  const maxR = 38, dist = Math.hypot(ox, oy);
+  const maxR = Math.max(26, Math.min(38, Math.round(rect.width * 0.34))), dist = Math.hypot(ox, oy);
   if (dist > maxR) { ox = (ox / dist) * maxR; oy = (oy / dist) * maxR; }
   joyStick.style.transform = `translate(${ox}px, ${oy}px)`;
   joy.dx = ox / maxR; joy.dz = oy / maxR;
@@ -15017,12 +15098,51 @@ window.addEventListener('mouseup', () => {
 // 360° Free Orbit Camera Rotation & Pinch/Wheel Zoom in Town
 const gameCanvas = renderer.domElement;
 
-gameCanvas.addEventListener('mousedown', (e) => {
-  if (state.mode !== 'town' || isAnyModalOpen() || joy.active) return;
-  townCam.dragging = true;
-  townCam.lastX = e.clientX;
-  townCam.lastY = e.clientY;
+let _pcCanvasAtkHeld = false;
+let _pcCanvasGuardHeld = false;
+
+gameCanvas.addEventListener('contextmenu', (e) => {
+  if (state.mode === 'combat' || state.mode === 'town') e.preventDefault();
 });
+
+gameCanvas.addEventListener('mousedown', (e) => {
+  if (isAnyModalOpen() || joy.active) return;
+  if (state.mode === 'town') {
+    townCam.dragging = true;
+    townCam.lastX = e.clientX;
+    townCam.lastY = e.clientY;
+  } else if (state.mode === 'combat') {
+    if (e.button === 0) {
+      _pcCanvasAtkHeld = true;
+      attackHoldActive = true;
+      document.getElementById('btn-attack')?.classList.add('holding');
+      triggerAttack();
+    } else if (e.button === 2) {
+      e.preventDefault();
+      _pcCanvasGuardHeld = true;
+      startGuardHold();
+    }
+  }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (_pcCanvasAtkHeld && e.button === 0) {
+    _pcCanvasAtkHeld = false;
+    attackHoldActive = false;
+    document.getElementById('btn-attack')?.classList.remove('holding');
+  }
+  if (_pcCanvasGuardHeld && e.button === 2) {
+    _pcCanvasGuardHeld = false;
+    releaseGuardHold();
+  }
+});
+
+window.addEventListener('touchstart', () => {
+  if (!_userUsedTouchRecently) {
+    _userUsedTouchRecently = true;
+    syncViewportLayoutMode();
+  }
+}, { passive: true, once: false });
 
 gameCanvas.addEventListener('wheel', (e) => {
   if (state.mode !== 'town' || isAnyModalOpen()) return;
@@ -15188,26 +15308,35 @@ function layoutGuardButton() {
   if (!gBtn || !sk2) return;
   const r2 = sk2.getBoundingClientRect();
   if (r2.width < 20) return;
-  const gSize = Math.max(44, Math.min(54, Math.round(r2.width * 0.84)));
+  const vp = getViewportModeInfo();
+  const minG = vp.isMobileLandscape ? 40 : 44;
+  const maxG = vp.isMobileLandscape ? 48 : (vp.isPc ? 58 : 54);
+  const gSize = Math.max(minG, Math.min(maxG, Math.round(r2.width * 0.84)));
   gBtn.style.width = `${gSize}px`;
   gBtn.style.height = `${gSize}px`;
   let targetLeft = r2.left + (r2.width - gSize) * 0.45;
-  let targetTop = r2.top - gSize - 10;
+  let targetTop = r2.top - gSize - (vp.isMobileLandscape ? 7 : 10);
+  const minTopBound = vp.isMobileLandscape ? 54 : 68;
+  // On very short landscape phones, if above sk2 crowds top HUD, tuck Guard neatly to the left of sk2
+  if (targetTop < minTopBound) {
+    targetLeft = r2.left - gSize - 8;
+    targetTop = r2.top + (r2.height - gSize) * 0.5;
+  }
   if (dg) {
     const rd = dg.getBoundingClientRect();
-    if (rd.width > 0 && targetLeft + gSize > rd.left - 8 && targetTop + gSize > rd.top - 4) {
-      targetLeft = rd.left - gSize - 10;
+    if (rd.width > 0 && targetLeft + gSize > rd.left - 8 && targetTop + gSize > rd.top - 4 && targetTop < rd.bottom + 4) {
+      targetLeft = rd.left - gSize - 8;
     }
   }
   const qs0 = document.getElementById('qslot-0');
   if (qs0) {
     const rq = qs0.getBoundingClientRect();
     if (rq.width > 0 && targetLeft + gSize > rq.left - 8 && targetTop < rq.bottom + 4 && targetTop + gSize > rq.top - 4) {
-      targetLeft = Math.min(targetLeft, rq.left - gSize - 10);
+      targetLeft = Math.min(targetLeft, rq.left - gSize - 8);
     }
   }
   gBtn.style.left = `${Math.max(12, Math.round(targetLeft))}px`;
-  gBtn.style.top = `${Math.max(68, Math.round(targetTop))}px`;
+  gBtn.style.top = `${Math.max(minTopBound, Math.min(window.innerHeight - gSize - 8, Math.round(targetTop)))}px`;
   gBtn.style.right = 'auto';
   gBtn.style.bottom = 'auto';
 }
@@ -15224,6 +15353,12 @@ function ensureGuardButtonUI() {
   gBtn.innerHTML = `<span id="guard-icon"></span><small id="guard-label">가드</small><div id="cd-guard" class="cd-overlay"></div>`;
   combatCtrl.appendChild(gBtn);
   setActionBtnImg('guard-icon', './assets/skills/guard.png', '🛡️', false);
+  if (!gBtn.querySelector('.sao-pc-keycap')) {
+    const cap = document.createElement('span');
+    cap.className = 'sao-pc-keycap';
+    cap.textContent = 'F';
+    gBtn.appendChild(cap);
+  }
   bindGuardHoldBtn(gBtn);
   return gBtn;
 }
@@ -15799,6 +15934,7 @@ function updateHud() {
   updateShopHudWidget(save, state.mode === 'town');
   updateGuildHudWidget(save, state.mode === 'town');
 
+  if (typeof updatePcKeyHintBar === 'function') updatePcKeyHintBar();
   // Mirror Quest / Guild / Shop alerts to the collapsible < / > Quick Drawer
   const hasQuestAlert = !document.getElementById('quest-dock-badge')?.classList.contains('hidden');
   const hasGuildAlert = !document.getElementById('guild-alert-badge')?.classList.contains('hidden');
@@ -16230,8 +16366,25 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_77Note = {
+    version: 'v2.1.77 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[PC 와이드스크린 & 모바일 가로모드 완벽 대응] 화면 비율·기기 입력 방식(모바일 세로 / 모바일 가로 / PC 데스크톱)을 실시간 감지해 3D 카메라 시야각(FOV)·거리와 전체 HUD·모달 레이아웃을 자동 최적화 (기존 모바일 세로 화면은 그대로 유지)',
+      '[가로/PC 캐릭터 선택·생성 스플릿 뷰 & 보스 컷인 최적화] 가로모드·PC에서 왼쪽은 3D 캐릭터 쇼케이스, 오른쪽은 선택/생성 패널로 2단 분할 배치하고, 모바일 가로모드의 보스 컷인을 가로형 배너로 변환해 화면 잘림 완전 해소',
+      '[PC 전용 마우스·키보드 조작 & 키캡 HUD 신설] PC 환경에서 터치 조이스틱 대신 하단 PC 조작 가이드와 스킬 키캡 배지(Space/Q/E/Shift/F/1)를 표시하고, 전투 중 마우스 좌클릭 공격·우클릭 가드/패링 및 마을 단축키(M 메뉴·T 층공략·I 가방·K 스킬·B 대장간·G 길드·P 파티·J 퀘스트·Esc 닫기) 지원'
+    ]
+  };
+  const v2_1_76_1Note = {
+    version: 'v2.1.76.1',
+    date: '2026-12-08',
+    items: [
+      '[보스전 입장 컷인 연출 깔끔화] 보스전 입장 시 보스 이름 하단에 길게 표시되던 패턴 설명 문구를 제거하고, 강렬한 [━━ BOSS ━━] 임팩트 문구로 교체',
+      '[인게임 쌍검(이도류) 무기 길이 조정] 캐릭터 손에 장착된 3D 쌍검의 검신과 발광 오라 길이를 약 18% 살짝 줄여 더욱 날렵하고 자연스러운 이도류 비율로 다듬음'
+    ]
+  };
   const v2_1_76Note = {
-    version: 'v2.1.76 (현재 버전)',
+    version: 'v2.1.76',
     date: '2026-12-07',
     items: [
       '[SAO "LINK START" 초기 로딩 화면 & 우선순위 프리로더 신설] 게임 최초 실행 시 캐릭터 3D 모델(키리토·유우키·방패검사)과 전체 스킬·무기 아이콘을 최우선으로 사전 로딩해, 초반 몇 초간 네모난 임시 캐릭터가 노출되거나 스킬 아이콘이 비어 보이던 현상을 원천 방지',
@@ -17406,7 +17559,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -18195,14 +18348,16 @@ function animate(now) {
         state.previewMesh.userData.animCtrl.update(dt);
       }
     }
+    const vpC = getViewportModeInfo();
+    const splitShiftX = (vpC.isLandscape && vpC.w >= 600) ? (vpC.isPc ? 1.18 : 0.95) : 0;
     if (state.mode === 'char_create') {
-      _camGoalVec.set(0, 1.85, 4.45);
+      _camGoalVec.set(splitShiftX, vpC.isLandscape ? 1.52 : 1.85, vpC.isLandscape ? 4.35 : 4.45);
       camera.position.lerp(_camGoalVec, 0.12);
-      camera.lookAt(0, 0.72, 0);
+      camera.lookAt(splitShiftX, vpC.isLandscape ? 0.92 : 0.72, 0);
     } else {
-      _camGoalVec.set(0, 2.4, 5.2);
+      _camGoalVec.set(splitShiftX, vpC.isLandscape ? 1.68 : 2.4, vpC.isLandscape ? 4.85 : 5.2);
       camera.position.lerp(_camGoalVec, 0.1);
-      camera.lookAt(0, 0.9, 0);
+      camera.lookAt(splitShiftX, vpC.isLandscape ? 0.95 : 0.9, 0);
     }
     renderer.render(scene, camera);
     return;
@@ -18644,16 +18799,19 @@ function animate(now) {
 
     let shakeX = 0, shakeZ = 0;
     if (state.shakeTimer > 0) { state.shakeTimer -= dt; shakeX = (Math.random() - 0.5) * 0.45; shakeZ = (Math.random() - 0.5) * 0.45; }
+    const vpB = getViewportModeInfo();
+    const cY = vpB.isPortrait ? 15.5 : (vpB.isMobileLandscape ? 13.8 : 14.6);
+    const cZ = vpB.isPortrait ? 11.5 : (vpB.isMobileLandscape ? 10.8 : 11.8);
     if (state.combatType === 'duel' && state.duel?.opp) {
       const focusX = state.player.x * 0.68 + state.duel.opp.x * 0.32;
       const focusZ = state.player.z * 0.68 + state.duel.opp.z * 0.32;
-      _camGoalVec.set(focusX + shakeX, 15.8, focusZ + 12.2 + shakeZ);
+      _camGoalVec.set(focusX + shakeX, cY + 0.3, focusZ + cZ + 0.6 + shakeZ);
       camera.position.lerp(_camGoalVec, 0.12);
       camera.lookAt(focusX, 0.7, focusZ - 0.8);
     } else {
-      _camGoalVec.set(state.player.x + shakeX, 15.5, state.player.z + 11.5 + shakeZ);
+      _camGoalVec.set(state.player.x + shakeX, cY, state.player.z + cZ + shakeZ);
       camera.position.lerp(_camGoalVec, 0.12);
-      camera.lookAt(state.player.x, 0.6, state.player.z - 1.5);
+      camera.lookAt(state.player.x, 0.65, state.player.z - (vpB.isPortrait ? 1.5 : 1.15));
     }
 
     syncAccum += dt;
@@ -18680,11 +18838,21 @@ function animate(now) {
   renderer.render(scene, camera);
 }
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+function handleViewportResize() {
+  syncViewportLayoutMode();
+  camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
   applyTownCameraFov(state.mode === 'town');
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  if (state.mode === 'combat') {
+    requestAnimationFrame(layoutGuardButton);
+    setTimeout(layoutGuardButton, 120);
+  }
+}
+window.addEventListener('resize', handleViewportResize);
+window.addEventListener('orientationchange', () => {
+  setTimeout(handleViewportResize, 90);
+  setTimeout(handleViewportResize, 280);
 });
 
 initFirebaseCloud({
@@ -19972,6 +20140,31 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     const st = document.createElement('style');
     st.id = 'sao-guild-fixed-size-css';
     st.textContent = `
+      /* v21.76.1: Dramatic Boss Cut-in 'BOSS' stamp replacing verbose gimmick text */
+      #boss-cutin #cutin-gimmick.sao-cutin-boss-stamp {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 12px !important;
+        margin-top: 10px !important;
+        font-size: 22px !important;
+        font-weight: 900 !important;
+        letter-spacing: 0.42em !important;
+        padding-left: 0.42em !important;
+        color: #fb7185 !important;
+        text-shadow: 0 0 14px rgba(244, 63, 94, 0.82), 0 2px 6px rgba(0, 0, 0, 0.85) !important;
+      }
+      #boss-cutin #cutin-gimmick.sao-cutin-boss-stamp::before,
+      #boss-cutin #cutin-gimmick.sao-cutin-boss-stamp::after {
+        content: '';
+        width: 34px;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, #f43f5e, #fbbf24);
+        border-radius: 2px;
+      }
+      #boss-cutin #cutin-gimmick.sao-cutin-boss-stamp::after {
+        background: linear-gradient(270deg, transparent, #f43f5e, #fbbf24);
+      }
       /* v21.73: Prevent mobile WebGL canvas ring flicker when AINCRAD MENU quick-drawer opens */
       #quick-drawer, #quick-drawer .sao-qd-panel {
         backdrop-filter: none !important;
@@ -21470,10 +21663,399 @@ async function runInitialBootPreload() {
   });
 }
 
+
+// =============================================================================
+// v21.77 PC WIDESCREEN & MOBILE LANDSCAPE RESPONSIVE LAYOUT + PC KEYCAP HUD
+// =============================================================================
+function ensureResponsivePcLandscapeUI() {
+  if (typeof document === 'undefined') return;
+  syncViewportLayoutMode();
+
+  if (!document.getElementById('sao-responsive-layout-css')) {
+    const st = document.createElement('style');
+    st.id = 'sao-responsive-layout-css';
+    st.textContent = `
+      /* =====================================================================
+         1) SHARED LANDSCAPE & PC STYLES (body.sao-vp-wide — portrait untouched!)
+         ===================================================================== */
+      body.sao-vp-wide #top-bar {
+        padding-left: max(14px, env(safe-area-inset-left)) !important;
+        padding-right: max(14px, env(safe-area-inset-right)) !important;
+        gap: 10px !important;
+      }
+
+      /* Boss HUD centered & compact horizontally so arena center stays wide open */
+      body.sao-vp-wide #boss-hud {
+        left: 50% !important;
+        right: auto !important;
+        transform: translateX(-50%) !important;
+        width: min(54vw, 490px) !important;
+        max-width: 490px !important;
+      }
+
+      /* Mechanics & Toast banners cleanly centered */
+      body.sao-vp-wide #boss-mechanic-banner,
+      body.sao-vp-wide #toast-banner {
+        max-width: min(64vw, 560px) !important;
+      }
+
+      /* Party Mini List tucked neatly on top-left below Top Bar */
+      body.sao-vp-wide #party-mini-list {
+        left: max(14px, env(safe-area-inset-left)) !important;
+        max-width: 210px !important;
+      }
+
+      /* Character Select & Creation: Split-Screen (Left = 3D Hero Showcase, Right = Glass Panel!) */
+      body.sao-vp-wide #char-screen {
+        justify-content: center !important;
+        align-items: flex-end !important;
+        padding: 16px max(24px, env(safe-area-inset-right)) 16px max(24px, env(safe-area-inset-left)) !important;
+        box-sizing: border-box !important;
+      }
+      body.sao-vp-wide #char-screen-title {
+        position: fixed !important;
+        left: max(28px, env(safe-area-inset-left)) !important;
+        top: max(18px, env(safe-area-inset-top)) !important;
+        text-align: left !important;
+        margin: 0 !important;
+        font-size: clamp(20px, 2.8vw, 32px) !important;
+        z-index: 5;
+        pointer-events: none;
+      }
+      body.sao-vp-wide #char-screen-subtitle {
+        position: fixed !important;
+        left: max(28px, env(safe-area-inset-left)) !important;
+        top: calc(max(18px, env(safe-area-inset-top)) + 34px) !important;
+        text-align: left !important;
+        margin: 0 !important;
+        font-size: clamp(11.5px, 1.4vw, 14px) !important;
+        z-index: 5;
+        pointer-events: none;
+      }
+      body.sao-vp-wide #char-select-view,
+      body.sao-vp-wide #char-create-view {
+        width: min(44vw, 430px) !important;
+        max-width: 430px !important;
+        max-height: 84dvh !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        margin: 0 !important;
+        -webkit-overflow-scrolling: touch !important;
+      }
+
+      /* Town Quest Bar & Proximity Action Button */
+      body.sao-vp-wide #town-quest-bar {
+        right: max(16px, env(safe-area-inset-right)) !important;
+        left: auto !important;
+        bottom: max(14px, env(safe-area-inset-bottom)) !important;
+        width: auto !important;
+        min-width: 240px !important;
+        max-width: min(42vw, 350px) !important;
+      }
+      body.sao-vp-wide #btn-town-interact {
+        bottom: max(62px, calc(env(safe-area-inset-bottom) + 54px)) !important;
+        right: max(16px, env(safe-area-inset-right)) !important;
+      }
+
+      /* Modals: Fit every screen ratio smoothly with guaranteed internal scroll */
+      body.sao-vp-wide .modal {
+        padding: 10px max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)) !important;
+        box-sizing: border-box !important;
+      }
+      body.sao-vp-wide .modal > .modal-card,
+      body.sao-vp-wide .modal > .modal-content,
+      body.sao-vp-wide .modal > div:not(.inv-confirm-overlay) {
+        max-height: 88dvh !important;
+        box-sizing: border-box !important;
+      }
+
+      /* =====================================================================
+         2) MOBILE LANDSCAPE SPECIFIC (Short height: 340px ~ 560px)
+         ===================================================================== */
+      body.sao-vp-mobile-landscape #top-bar {
+        padding-top: 5px !important;
+        padding-bottom: 5px !important;
+        min-height: 40px !important;
+      }
+      body.sao-vp-mobile-landscape #boss-hud {
+        top: 46px !important;
+        width: min(50vw, 410px) !important;
+        padding: 5px 10px !important;
+      }
+      body.sao-vp-mobile-landscape #boss-hud-icon {
+        width: 28px !important;
+        height: 28px !important;
+      }
+      body.sao-vp-mobile-landscape #boss-hud-name,
+      body.sao-vp-mobile-landscape #boss-hud-floor {
+        font-size: 11.5px !important;
+      }
+
+      /* Compact Mobile Landscape Joystick & Right-Hand Action Cluster */
+      body.sao-vp-mobile-landscape #joystick-zone {
+        width: 108px !important;
+        height: 108px !important;
+        left: max(18px, env(safe-area-inset-left)) !important;
+        bottom: max(12px, env(safe-area-inset-bottom)) !important;
+      }
+      body.sao-vp-mobile-landscape #joystick-stick {
+        width: 44px !important;
+        height: 44px !important;
+      }
+      body.sao-vp-mobile-landscape #combat-controls {
+        right: max(12px, env(safe-area-inset-right)) !important;
+        bottom: max(10px, env(safe-area-inset-bottom)) !important;
+        transform-origin: bottom right !important;
+        transform: scale(0.84) !important;
+      }
+      body.sao-vp-mobile-landscape #quickslot-bar {
+        right: max(14px, env(safe-area-inset-right)) !important;
+        bottom: 162px !important;
+        transform-origin: bottom right !important;
+        transform: scale(0.84) !important;
+      }
+      body.sao-vp-mobile-landscape #quick-drawer {
+        top: 50px !important;
+        right: max(10px, env(safe-area-inset-right)) !important;
+      }
+      body.sao-vp-mobile-landscape #quick-drawer .sao-qd-panel {
+        max-height: 78dvh !important;
+        overflow-y: auto !important;
+        padding: 10px !important;
+      }
+      body.sao-vp-mobile-landscape #quick-drawer .sao-qd-grid {
+        grid-template-columns: repeat(3, minmax(64px, 1fr)) !important;
+        gap: 6px !important;
+      }
+      body.sao-vp-mobile-landscape #quick-drawer .sao-qd-tile {
+        padding: 6px 4px !important;
+        min-height: 58px !important;
+      }
+
+      /* Mobile Landscape Boss Cut-in: Horizontal Banner so it never overflows vertically! */
+      body.sao-vp-mobile-landscape #boss-cutin > div,
+      body.sao-vp-mobile-landscape #boss-cutin .cutin-card {
+        max-width: min(86vw, 560px) !important;
+        max-height: 82dvh !important;
+        padding: 14px 18px !important;
+        display: grid !important;
+        grid-template-columns: 118px 1fr !important;
+        grid-template-rows: auto auto auto auto !important;
+        column-gap: 16px !important;
+        align-items: center !important;
+        text-align: left !important;
+      }
+      body.sao-vp-mobile-landscape #cutin-img {
+        grid-row: 1 / span 4 !important;
+        grid-column: 1 !important;
+        width: 112px !important;
+        height: 112px !important;
+        margin: 0 !important;
+      }
+      body.sao-vp-mobile-landscape #boss-cutin #cutin-gimmick.sao-cutin-boss-stamp {
+        justify-content: flex-start !important;
+        margin-top: 6px !important;
+        font-size: 18px !important;
+        padding-left: 0 !important;
+      }
+
+      /* Mobile Landscape Modals (including Guild & Party Board overrides) */
+      body.sao-vp-mobile-landscape .sao-guild-fixed-card {
+        width: min(86vw, 560px) !important;
+        max-width: min(86vw, 560px) !important;
+        height: 86dvh !important;
+        min-height: 86dvh !important;
+        max-height: 86dvh !important;
+      }
+      body.sao-vp-mobile-landscape .sao-ptb-card {
+        width: min(88vw, 580px) !important;
+        max-width: min(88vw, 580px) !important;
+        max-height: 88dvh !important;
+      }
+      body.sao-vp-mobile-landscape #char-select-view,
+      body.sao-vp-mobile-landscape #char-create-view {
+        width: min(50vw, 390px) !important;
+        max-height: 86dvh !important;
+        padding: 10px 12px !important;
+      }
+
+      /* =====================================================================
+         3) PC WIDESCREEN DESKTOP MODE (body.sao-vp-pc)
+         ===================================================================== */
+      body.sao-vp-pc #top-bar {
+        padding: 10px 24px !important;
+      }
+      body.sao-vp-pc #boss-hud {
+        top: 66px !important;
+        width: min(46vw, 520px) !important;
+        max-width: 520px !important;
+      }
+      body.sao-vp-pc #combat-controls {
+        right: 26px !important;
+        bottom: 24px !important;
+      }
+      body.sao-vp-pc #quickslot-bar {
+        right: 26px !important;
+      }
+      body.sao-vp-pc #quick-drawer {
+        right: 22px !important;
+        top: 72px !important;
+      }
+      body.sao-vp-pc #quick-drawer .sao-qd-tile:hover {
+        transform: translateY(-2px);
+        filter: brightness(1.12);
+      }
+
+      /* Hide touch joystick on pure PC mouse+keyboard (automatically returns if user touches screen!) */
+      body.sao-vp-pc.sao-input-pc #joystick-zone {
+        display: none !important;
+      }
+
+      /* Spacious Desktop Modal Proportions */
+      body.sao-vp-pc #modal-inventory > .modal-card,
+      body.sao-vp-pc #modal-inventory > .modal-content,
+      body.sao-vp-pc #modal-forge > .modal-card,
+      body.sao-vp-pc #modal-forge > .modal-content,
+      body.sao-vp-pc #modal-shop > .modal-card,
+      body.sao-vp-pc #modal-shop > .modal-content,
+      body.sao-vp-pc #modal-skills > .modal-card,
+      body.sao-vp-pc #modal-skills > .modal-content {
+        width: min(88vw, 780px) !important;
+        max-width: 780px !important;
+        max-height: 84dvh !important;
+      }
+      body.sao-vp-pc #modal-tower > .modal-card,
+      body.sao-vp-pc #modal-tower > .modal-content,
+      body.sao-vp-pc #modal-quest > .modal-card,
+      body.sao-vp-pc #modal-quest > .modal-content,
+      body.sao-vp-pc #modal-party > .modal-card,
+      body.sao-vp-pc #modal-party > .modal-content,
+      body.sao-vp-pc #modal-duel > .modal-card,
+      body.sao-vp-pc #modal-duel > .modal-content {
+        width: min(82vw, 560px) !important;
+        max-width: 560px !important;
+        max-height: 84dvh !important;
+      }
+      body.sao-vp-pc .sao-guild-fixed-card {
+        width: min(82vw, 560px) !important;
+        max-width: 560px !important;
+        height: min(78dvh, 660px) !important;
+        min-height: min(78dvh, 660px) !important;
+        max-height: min(78dvh, 660px) !important;
+      }
+      body.sao-vp-pc .sao-ptb-card {
+        width: min(82vw, 560px) !important;
+        max-width: 560px !important;
+        max-height: 84dvh !important;
+      }
+
+      /* PC Keycap Badges on Action Buttons (ONLY shown in PC Desktop mode!) */
+      .sao-pc-keycap {
+        display: none;
+        position: absolute;
+        top: -6px;
+        left: -4px;
+        padding: 1px 5px;
+        border-radius: 5px;
+        background: rgba(9, 15, 30, 0.92);
+        border: 1px solid rgba(125, 211, 252, 0.72);
+        color: #e0f2fe;
+        font-size: 9.5px;
+        font-weight: 900;
+        line-height: 1.25;
+        letter-spacing: 0.02em;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+        pointer-events: none;
+        z-index: 6;
+      }
+      body.sao-vp-pc.sao-input-pc .sao-pc-keycap {
+        display: inline-block;
+      }
+
+      /* Sleek Bottom-Left PC Controls Hint Bar (ONLY shown in PC Desktop mode!) */
+      #sao-pc-keyhint {
+        display: none;
+        position: fixed;
+        left: 22px;
+        bottom: 20px;
+        z-index: 42;
+        padding: 8px 12px;
+        border-radius: 12px;
+        background: rgba(8, 15, 30, 0.76);
+        border: 1px solid rgba(56, 189, 248, 0.34);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+        color: #cbd5e1;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1.45;
+        pointer-events: none;
+        max-width: 440px;
+      }
+      #sao-pc-keyhint kbd {
+        display: inline-block;
+        padding: 1px 5px;
+        margin: 0 2px;
+        border-radius: 4px;
+        background: rgba(30, 41, 59, 0.92);
+        border: 1px solid rgba(148, 163, 184, 0.55);
+        color: #fde047;
+        font-family: inherit;
+        font-size: 10px;
+        font-weight: 900;
+      }
+      body.sao-vp-pc.sao-input-pc #sao-pc-keyhint.visible {
+        display: block;
+      }
+    `;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  // Inject PC Keycap Badges onto Combat Action Buttons & Quickslot
+  const keyMap = [
+    ['btn-attack', 'Space'],
+    ['btn-skill1', 'Q'],
+    ['btn-skill2', 'E'],
+    ['btn-dodge', 'Shift'],
+    ['btn-guard', 'F'],
+    ['qslot-0', '1']
+  ];
+  keyMap.forEach(([id, label]) => {
+    const el = document.getElementById(id);
+    if (!el || el.querySelector('.sao-pc-keycap')) return;
+    const cap = document.createElement('span');
+    cap.className = 'sao-pc-keycap';
+    cap.textContent = label;
+    el.appendChild(cap);
+  });
+
+  // Create Bottom-Left PC Controls Hint Bar
+  let hintEl = document.getElementById('sao-pc-keyhint');
+  if (!hintEl && document.body) {
+    hintEl = document.createElement('div');
+    hintEl.id = 'sao-pc-keyhint';
+    document.body.appendChild(hintEl);
+  }
+}
+
+function updatePcKeyHintBar() {
+  const hintEl = document.getElementById('sao-pc-keyhint');
+  if (!hintEl) return;
+  if (state.mode === 'town' && !isAnyModalOpen()) {
+    hintEl.classList.add('visible');
+    hintEl.innerHTML = `<kbd>WASD</kbd> 이동 · <kbd>마우스 드래그</kbd> 시점 · <kbd>E</kbd> 상호작용 · <kbd>M</kbd> 메뉴 · <kbd>T</kbd> 층공략 · <kbd>I</kbd> 가방 · <kbd>B</kbd> 대장간`;
+  } else if (state.mode === 'combat' && !isAnyModalOpen()) {
+    hintEl.classList.add('visible');
+    hintEl.innerHTML = `<kbd>WASD</kbd> 이동 · <kbd>좌클릭</kbd>/<kbd>Space</kbd> 공격 · <kbd>우클릭</kbd>/<kbd>F</kbd> 가드·패링 · <kbd>Q</kbd><kbd>E</kbd> 스킬 · <kbd>Shift</kbd> 회피 · <kbd>1</kbd> 포션`;
+  } else {
+    hintEl.classList.remove('visible');
+  }
+}
+
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => { ensureSaoLoadingScreenDom(); });
+  document.addEventListener('DOMContentLoaded', () => { ensureSaoLoadingScreenDom(); ensureResponsivePcLandscapeUI(); });
 } else {
   ensureSaoLoadingScreenDom();
+  ensureResponsivePcLandscapeUI();
 }
 openCharacterScreen(false);
 requestAnimationFrame(animate);
