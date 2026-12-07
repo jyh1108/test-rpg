@@ -806,12 +806,19 @@ export function installWeaponSystem() {
         }
         f.gimmick = '고속 돌진 찌르기 · 고속 3연 찌르기! HP 2줄 이하 시 2초 은신 기습 & 공격속도 증가';
       }
-      // v21.58: Floor 3 -> Magma Volcanic Terrain & Goblin Archmage Boss (dedicated patterns coming next!)
+      // v21.58~21.60: Floor 3 -> Magma Volcanic Terrain & Goblin Archmage Boss
       if (f.floor === 3) {
         f.theme = '용암 화산지대 (마그마 고블린)';
         f.name = '고블린 대마법사';
         f.mechanicType = 'goblin_mage';
-        f.gimmick = '원거리 비전 폭격·직선 마력 광선! 틈틈이 마력 구체 발사와 지팡이 근거리 휘두르기를 섞어 공격합니다.';
+        f.gimmick = '비전 운석 폭격·저주 마력 광선(가드 불가)! 틈틈이 마력 구체와 지팡이 근접 타격을 섞습니다.';
+      }
+      // v21.60: Floor 4 -> Orc Badlands & Iron Mace Orc Warlord Boss
+      if (f.floor === 4) {
+        f.theme = '오크 황무지 (오크 전사단)';
+        f.name = '철퇴 오크 군주';
+        f.mechanicType = 'orc_berserker';
+        f.gimmick = '대지 분쇄 강타(원형)·균열 충격파(직선) 가드 불가! 철퇴 가로 휘두르기와 HP 50% 이하 연쇄 여진에 주의하세요.';
       }
     });
   }
@@ -848,6 +855,10 @@ export function installWeaponSystem() {
         dg.name = '용암 화산지대 (마그마 고블린)';
         dg.mobName = '마그마 고블린';
         dg.midBossName = '마그마 고블린 대장';
+      } else if (dg.floor === 4) {
+        dg.name = '오크 황무지 (오크 전사 · 아처)';
+        dg.mobName = '오크 한손검 전사 · 아처';
+        dg.midBossName = '오크 한손검 대장 & 오크 아처 대장';
       }
     });
     delete DUNGEONS['2-2'];

@@ -87,6 +87,7 @@ import {
 import { createFloor1Arena } from './floor1.js';
 import { createFloor2Arena } from './floor2.js';
 import { createFloor3Arena } from './floor3.js';
+import { createFloor4Arena } from './floor4.js';
 import { createDuelArena } from './duelArena.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
@@ -930,6 +931,7 @@ const townWorld = createTownWorld(scene);
 const floor1Arena = createFloor1Arena(scene);
 const floor2Arena = createFloor2Arena(scene);
 const floor3Arena = createFloor3Arena(scene);
+const floor4Arena = createFloor4Arena(scene);
 const duelArena = createDuelArena(scene);
 const combatVfx = createCombatVfxManager(scene);
 
@@ -1118,8 +1120,8 @@ function renderInvAvatarPreview(dt) {
   renderer.shadowMap.enabled = prevShadow;
 }
 
-// Smart Mob Builder: Floor 1 -> pig_base.glb (Wild Boar), Floor 2 -> goblin_dual.glb (Dual Goblin)
-function buildMobMesh(floorNum, isMidBoss = false) {
+// Smart Mob Builder: 1F Wild Boar, 2F Dual Goblin, 3F Magma Goblin, 4F Orc Warrior / Orc Archer
+function buildMobMesh(floorNum, isMidBoss = false, mobKind = null) {
   if (floorNum === 1) {
     const glb = createAnimatedGlbModel('pig_base', {
       scale: isMidBoss ? 1.68 : 1.18,
@@ -1135,6 +1137,13 @@ function buildMobMesh(floorNum, isMidBoss = false) {
   } else if (floorNum === 3) {
     const glb = createAnimatedGlbModel('magma_goblin', {
       scale: isMidBoss ? 1.56 : 1.12,
+      isMidBoss
+    });
+    if (glb) return glb;
+  } else if (floorNum === 4) {
+    const orcKey = mobKind === 'orc_archer' ? 'orc_archer' : 'orc_warrior';
+    const glb = createAnimatedGlbModel(orcKey, {
+      scale: orcKey === 'orc_archer' ? (isMidBoss ? 1.18 : 0.92) : (isMidBoss ? 1.20 : 0.94),
       isMidBoss
     });
     if (glb) return glb;
@@ -1164,6 +1173,12 @@ function buildBossMesh(floorNum) {
       isBoss: true
     });
     if (glb) return glb;
+  } else if (floorNum === 4) {
+    const glb = createAnimatedGlbModel('orc_berserker', {
+      scale: 1.48,
+      isBoss: true
+    });
+    if (glb) return glb;
   }
   const mesh = createBossMesh(floorNum);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
@@ -1174,6 +1189,7 @@ function setDuelArenaVisual() {
   floor1Arena.setVisible(false);
   floor2Arena.setVisible(false);
   floor3Arena.setVisible(false);
+  floor4Arena.setVisible(false);
   duelArena.setVisible(false);
   arenaGroup.visible = false;
   duelArena.setVisible(true);
@@ -1189,11 +1205,13 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
   const useFloor1Field = floorNum === 1;
   const useFloor2Field = floorNum === 2;
   const useFloor3Field = floorNum === 3;
+  const useFloor4Field = floorNum === 4;
   floor1Arena.setVisible(useFloor1Field);
   const f2Variant = isBoss ? 'boss' : '2-2';
   floor2Arena.setVisible(useFloor2Field, f2Variant);
   floor3Arena.setVisible(useFloor3Field, isBoss ? 'boss' : 'dungeon');
-  arenaGroup.visible = !useFloor1Field && !useFloor2Field && !useFloor3Field;
+  floor4Arena.setVisible(useFloor4Field, isBoss ? 'boss' : 'dungeon');
+  arenaGroup.visible = !useFloor1Field && !useFloor2Field && !useFloor3Field && !useFloor4Field;
   if (useFloor1Field) {
     scene.background.setHex(isBoss ? 0x628ec2 : 0x7cb9eb);
     scene.fog.color.setHex(isBoss ? 0x89aecf : 0xb3daf5);
@@ -1229,6 +1247,22 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
       scene.fog.density = 0.0096;
       dirLight.color.setHex(0xffc294);
       dirLight.intensity = 1.58;
+    }
+  } else if (useFloor4Field) {
+    if (isBoss) {
+      // Floor 4 Boss: Iron Mace Warlord's Fighting Pit (dusk iron-amber torchlight)
+      scene.background.setHex(0x2b1d18);
+      scene.fog.color.setHex(0x3c2720);
+      scene.fog.density = 0.0094;
+      dirLight.color.setHex(0xffcfa6);
+      dirLight.intensity = 1.56;
+    } else {
+      // 4-1 Dungeon: Orc Badlands Outpost (warm late-afternoon ochre wasteland)
+      scene.background.setHex(0x6d4a30);
+      scene.fog.color.setHex(0x8a6142);
+      scene.fog.density = 0.0086;
+      dirLight.color.setHex(0xffe6c2);
+      dirLight.intensity = 1.60;
     }
   } else {
     scene.background.setHex(0x090f1d);
@@ -1417,6 +1451,7 @@ function setTownEnvironment(isTown) {
   floor1Arena.setVisible(false);
   floor2Arena.setVisible(false);
   floor3Arena.setVisible(false);
+  floor4Arena.setVisible(false);
   duelArena.setVisible(false);
   arenaGroup.visible = !isTown;
   const uiLayer = document.getElementById('ui-layer');
@@ -1967,6 +2002,7 @@ function buildHostWorldSnapshot() {
         hp: Math.round(m.hp),
         mhp: Math.round(m.maxHp),
         mb: Boolean(m.isMidBoss),
+        kind: m.mobKind || '',
         el: m.element || 'none',
         st: Math.round(m.stagger || 0),
         stT: Number((m.staggeredTimer || 0).toFixed(2)),
@@ -2020,13 +2056,14 @@ function applyClientWorldSnapshot(ws) {
       seenIds.add(rm.id);
       let m = state.mobs.find((x) => x.id === rm.id);
       if (!m) {
-        const mesh = buildMobMesh(dg.floor, Boolean(rm.mb));
+        const mesh = buildMobMesh(dg.floor, Boolean(rm.mb), rm.kind || null);
         mesh.position.set(rm.x, 0, rm.z);
         scene.add(mesh);
         m = {
           id: rm.id,
           name: rm.mb ? dg.midBossName : dg.mobName,
           isMidBoss: Boolean(rm.mb),
+          mobKind: rm.kind || null,
           element: rm.el || getDungeonMobElement(dg.floor, Boolean(rm.mb)),
           x: rm.x, z: rm.z, tx: rm.x, tz: rm.z,
           rotY: rm.r || 0, tRotY: rm.r || 0,
@@ -2233,20 +2270,21 @@ initPartyBoardUI({
         if (tg.banner) setMechanicBanner('');
         if (!state.boss || state.player.downed) return;
         const dist = Math.hypot(state.player.x - tg.x, state.player.z - tg.z);
+        const isUnblockable = Boolean(tg.unblockable || tg.type === 'circle' || tg.type === 'share');
         if (tg.type === 'share') {
           const aliveCount = 1 + Object.values(state.remotePeers).filter((p) => !p.downed).length;
           const splitDmg = Math.round((state.boss.data.atk * (tg.dmgMult || 2.4)) / Math.max(1, aliveCount));
-          damagePlayer(splitDmg, state.boss.element || 'none', state.boss);
+          damagePlayer(splitDmg, state.boss.element || 'none', state.boss, { unblockable: true });
         } else if (tg.type === 'cone') {
           if (isPointInCone(state.player.x, state.player.z, tg.x, tg.z, tg.radius, tg.angle || 0)) {
-            damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none', state.boss);
+            damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none', state.boss, { unblockable: Boolean(tg.unblockable) });
           }
         } else if (tg.type === 'line') {
           if (isPointInLine(state.player.x, state.player.z, tg.x, tg.z, tg.radius, tg.width || 3.2, tg.angle || 0)) {
-            damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.35)), state.boss.element || 'none', state.boss);
+            damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.35)), state.boss.element || 'none', state.boss, { unblockable: Boolean(tg.unblockable) });
           }
         } else if (dist <= tg.radius) {
-          damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none', state.boss);
+          damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none', state.boss, { unblockable: isUnblockable });
         }
       }
     });
@@ -2639,6 +2677,7 @@ function clearCombatEntities() {
   floor1Arena.setVisible(false);
   floor2Arena.setVisible(false);
   floor3Arena.setVisible(false);
+  floor4Arena.setVisible(false);
   combatVfx.clear();
   const lowHpVigClear = document.getElementById('low-hp-vignette');
   if (lowHpVigClear) {
@@ -2774,7 +2813,10 @@ const custom3dPortraitCache = {};
 const CUSTOM_3D_PORTRAIT_SPECS = {
   floor3_boss: { glbKey: 'goblin_mage', bgHex: 0x1a0e33, rimCol: 0xc084fc, camY: 1.32, camZ: 1.65, lookY: 1.12, rotY: 0.24 },
   floor3_mob: { glbKey: 'magma_goblin', bgHex: 0x2b1008, rimCol: 0xf97316, camY: 1.16, camZ: 1.55, lookY: 0.96, rotY: 0.28 },
-  floor3_midboss: { glbKey: 'magma_goblin', bgHex: 0x381208, rimCol: 0xfbbf24, camY: 1.16, camZ: 1.48, lookY: 0.98, rotY: -0.25, isMidBoss: true }
+  floor3_midboss: { glbKey: 'magma_goblin', bgHex: 0x381208, rimCol: 0xfbbf24, camY: 1.16, camZ: 1.48, lookY: 0.98, rotY: -0.25, isMidBoss: true },
+  floor4_boss: { glbKey: 'orc_berserker', bgHex: 0x2c1712, rimCol: 0xf97316, camY: 1.66, camZ: 2.05, lookY: 1.52, rotY: 0.22 },
+  floor4_mob: { glbKey: 'orc_warrior', bgHex: 0x2e2116, rimCol: 0xd97706, camY: 1.62, camZ: 2.02, lookY: 1.50, rotY: 0.26 },
+  floor4_midboss: { glbKey: 'orc_archer', bgHex: 0x24261c, rimCol: 0xfbbf24, camY: 1.62, camZ: 2.02, lookY: 1.50, rotY: -0.24, isMidBoss: true }
 };
 
 function bakeCustom3dPortrait(pKey) {
@@ -2837,11 +2879,13 @@ function bakeCustom3dPortrait(pKey) {
 
 function getEffectiveBossPortraitKey(floorNum) {
   if (floorNum === 3) return 'floor3_boss';
+  if (floorNum === 4) return 'floor4_boss';
   return getFloorBossPortraitKey(floorNum);
 }
 
 function getEffectiveMobPortraitKey(floorNum, isMidBoss) {
   if (floorNum === 3) return isMidBoss ? 'floor3_midboss' : 'floor3_mob';
+  if (floorNum === 4) return isMidBoss ? 'floor4_midboss' : 'floor4_mob';
   return getDungeonMobPortraitKey(floorNum, isMidBoss);
 }
 
@@ -3940,6 +3984,47 @@ function spawnDungeonWave(waveNum) {
   const waveDef = dg.waves[waveNum - 1];
 
   if (waveDef === 'midboss') {
+    if (dg.floor === 4) {
+      // === v21.60 FLOOR 4-1 WAVE 3: DUO MID-BOSS (오크 한손검 대장 + 오크 아처 대장) ===
+      const duoSpecs = [
+        {
+          id: `w${waveNum}_mb_warrior`,
+          name: '오크 한손검 대장',
+          mobKind: 'orc_warrior',
+          x: -2.9, z: -4.8,
+          hp: Math.round(dg.midBossHp * 0.76),
+          atk: Math.round(dg.midBossAtk * 0.96),
+          speed: 3.45, range: 2.85, atkTimer: 0.95
+        },
+        {
+          id: `w${waveNum}_mb_archer`,
+          name: '오크 아처 대장',
+          mobKind: 'orc_archer',
+          x: 2.9, z: -6.4,
+          hp: Math.round(dg.midBossHp * 0.64),
+          atk: Math.round(dg.midBossAtk * 0.90),
+          speed: 3.20, range: 8.2, atkTimer: 1.30
+        }
+      ];
+      duoSpecs.forEach((sp) => {
+        const mbMesh = buildMobMesh(dg.floor, true, sp.mobKind);
+        mbMesh.position.set(sp.x, 0, sp.z);
+        scene.add(mbMesh);
+        state.mobs.push({
+          id: sp.id, name: sp.name, isMidBoss: true, mobKind: sp.mobKind,
+          element: getDungeonMobElement(dg.floor, true),
+          x: sp.x, z: sp.z, rotY: 0,
+          hp: sp.hp, maxHp: sp.hp,
+          atk: sp.atk, speed: sp.speed, range: sp.range,
+          atkTimer: sp.atkTimer, stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
+          mesh: mbMesh
+        });
+      });
+      setMechanicBanner(`⚠️ WAVE 3/3 — 2인 중간보스 [오크 한손검 대장 & 오크 아처 대장] 출현!`);
+      showToast(`⚠️ 2인 중간보스 [오크 한손검 대장 & 오크 아처 대장] 출현!`);
+      return;
+    }
+
     const mbMesh = buildMobMesh(dg.floor, true);
     mbMesh.position.set(0, 0, -5);
     scene.add(mbMesh);
@@ -3970,6 +4055,54 @@ function spawnDungeonWave(waveNum) {
     showToast(`⚠️ 중간보스 [${dg.midBossName}] 출현!`);
   } else {
     const count = Number(waveDef) || 4;
+    if (dg.floor === 4) {
+      // === v21.60 FLOOR 4-1 MIXED WAVES: 오크 한손검 전사(전열) + 오크 아처(후열 원거리) ===
+      const archerCount = Math.max(2, Math.floor(count / 2));
+      const warriorCount = Math.max(2, count - archerCount);
+      const roster = [];
+      for (let wi = 0; wi < warriorCount; wi++) roster.push('orc_warrior');
+      for (let ai = 0; ai < archerCount; ai++) roster.push('orc_archer');
+
+      let wIdx = 0, aIdx = 0;
+      roster.forEach((kind, i) => {
+        const isArch = kind === 'orc_archer';
+        let mx, mz;
+        if (isArch) {
+          const t = archerCount === 1 ? 0 : (aIdx / (archerCount - 1)) * 2 - 1;
+          mx = t * 4.4;
+          mz = -7.4 - (aIdx % 2) * 1.1;
+          aIdx++;
+        } else {
+          const t = warriorCount === 1 ? 0 : (wIdx / (warriorCount - 1)) * 2 - 1;
+          mx = t * 3.8;
+          mz = -4.2 - (wIdx % 2) * 0.9;
+          wIdx++;
+        }
+        const mMesh = buildMobMesh(dg.floor, false, kind);
+        mMesh.position.set(mx, 0, mz);
+        scene.add(mMesh);
+        state.mobs.push({
+          id: `w${waveNum}_m${i}`,
+          name: isArch ? '오크 아처' : '오크 한손검 전사',
+          isMidBoss: false,
+          mobKind: kind,
+          element: getDungeonMobElement(dg.floor, false),
+          x: mx, z: mz, rotY: 0,
+          hp: Math.round(dg.mobHp * (isArch ? 0.86 : 1.08)),
+          maxHp: Math.round(dg.mobHp * (isArch ? 0.86 : 1.08)),
+          atk: Math.round(dg.mobAtk * (isArch ? 0.90 : 1.02)),
+          speed: isArch ? 3.25 : (3.55 + Math.random() * 0.35),
+          range: isArch ? 7.6 : 2.35,
+          atkTimer: isArch ? (1.1 + Math.random() * 0.65) : (0.65 + Math.random() * 0.65),
+          stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
+          mesh: mMesh
+        });
+      });
+      setMechanicBanner('');
+      showToast(`⚔️ WAVE ${waveNum}/${dg.waves.length} — 오크 한손검 · 오크 아처 출현!`);
+      return;
+    }
+
     for (let i = 0; i < count; i++) {
       const ang = -Math.PI * 0.72 + (i / Math.max(1, count - 1)) * (Math.PI * 0.44);
       const dist = 5.5 + (i % 2) * 2.2;
@@ -4332,10 +4465,15 @@ function spawnDirectionalProjectile(sx, sz, dirX, dirZ, maxDist, color, hitRadiu
 // === v21.59 BOSS DODGEABLE / GUARDABLE RANGED MAGIC ORB ===
 const _bossOrbCoreGeo = new THREE.SphereGeometry(0.32, 10, 8);
 const _bossOrbHaloGeo = new THREE.SphereGeometry(0.50, 10, 8);
+const _arrowShaftGeo = new THREE.CylinderGeometry(0.045, 0.045, 1.05, 6);
+_arrowShaftGeo.rotateX(Math.PI / 2);
+const _arrowHeadGeo = new THREE.ConeGeometry(0.11, 0.28, 5);
+_arrowHeadGeo.rotateX(Math.PI / 2);
 function spawnBossProjectile(sx, sz, dirX, dirZ, opts = {}) {
   const {
     color = 0xc084fc,
     haloColor = 0x4ade80,
+    shape = 'orb',
     speed = 11.8,
     maxDist = 20,
     hitRadius = 0.95,
@@ -4343,15 +4481,27 @@ function spawnBossProjectile(sx, sz, dirX, dirZ, opts = {}) {
     sourceBoss = null
   } = opts;
   const grp = new THREE.Group();
-  const coreMat = new THREE.MeshBasicMaterial({ color });
-  const haloMat = new THREE.MeshBasicMaterial({ color: haloColor, transparent: true, opacity: 0.42 });
-  const core = new THREE.Mesh(_bossOrbCoreGeo, coreMat);
-  const halo = new THREE.Mesh(_bossOrbHaloGeo, haloMat);
-  grp.add(core, halo);
+  let coreMat, haloMat;
+  if (shape === 'arrow') {
+    coreMat = new THREE.MeshBasicMaterial({ color: color || 0xfde68a });
+    haloMat = new THREE.MeshBasicMaterial({ color: haloColor || 0xf97316, transparent: true, opacity: 0.90 });
+    const shaft = new THREE.Mesh(_arrowShaftGeo, coreMat);
+    const tip = new THREE.Mesh(_arrowHeadGeo, haloMat);
+    tip.position.z = 0.56;
+    grp.add(shaft, tip);
+    grp.rotation.y = Math.atan2(dirX, dirZ);
+  } else {
+    coreMat = new THREE.MeshBasicMaterial({ color });
+    haloMat = new THREE.MeshBasicMaterial({ color: haloColor, transparent: true, opacity: 0.42 });
+    const core = new THREE.Mesh(_bossOrbCoreGeo, coreMat);
+    const halo = new THREE.Mesh(_bossOrbHaloGeo, haloMat);
+    grp.add(core, halo);
+  }
   grp.position.set(sx, 1.25, sz);
   scene.add(grp);
   state.projectiles.push({
     enemyProjectile: true,
+    shape,
     x: sx,
     z: sz,
     dx: dirX,
@@ -7465,11 +7615,14 @@ function isAttackBlockedFromFront(attackerOrPos = null) {
   return dot >= 0.50;
 }
 
-function damagePlayer(rawDmg, attackerElem = 'none', attacker = null) {
+function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {}) {
   if (state.player.downed || state.player.invulnTimer > 0) return;
+  const unblockable = Boolean(opts && opts.unblockable);
+  const wasGuarding = (state.player.guardTimer || 0) > 0;
 
-  // v21.47 + v21.51 Universal Hold-to-Guard & Perfect Parry (FRONT ONLY — side/back hits bypass guard for full damage!)
-  if ((state.player.guardTimer || 0) > 0 && isAttackBlockedFromFront(attacker)) {
+  // v21.47 + v21.51 + v21.60 Universal Hold-to-Guard & Perfect Parry
+  // (FRONT ONLY — side/back hits AND unblockable ranged/ground AoE telegraphs bypass guard!)
+  if (!unblockable && wasGuarding && isAttackBlockedFromFront(attacker)) {
     if ((state.player.parryWindowTimer || 0) > 0) {
       // PERFECT PARRY: 0 damage + enemy 0.3s stagger + brief hitstop + short 0.4s guard CD!
       state.player.invulnTimer = 0.16;
@@ -7520,11 +7673,14 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null) {
     actual -= absorbed;
     spawnFloatingText(`보호막 -${absorbed}`, state.player.x, state.player.z, '#38bdf8');
   }
+  if (unblockable && wasGuarding) {
+    cancelPlayerGuard(0.45);
+  }
   if (actual > 0) {
     state.player.hp = Math.max(0, state.player.hp - actual);
     if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerHit();
-    combatVfx.spawnHitSparks({ x: state.player.x, y: 1.05, z: state.player.z, color: 0xf87171, count: 6 });
-    spawnFloatingText(`-${actual}`, state.player.x, state.player.z, '#f87171');
+    combatVfx.spawnHitSparks({ x: state.player.x, y: 1.05, z: state.player.z, color: (unblockable && wasGuarding) ? 0xf97316 : 0xf87171, count: (unblockable && wasGuarding) ? 10 : 6 });
+    spawnFloatingText((unblockable && wasGuarding) ? `💥 가드 불가 -${actual}` : `-${actual}`, state.player.x, state.player.z, (unblockable && wasGuarding) ? '#fb923c' : '#f87171');
   }
   if (state.player.hp <= 0) {
     state.player.downed = true;
@@ -7777,6 +7933,7 @@ function updateMobs(dt) {
 
     if (!Array.isArray(m.pendingHits)) m.pendingHits = [];
     const isPigMob = mCtrl?.key === 'pig_base';
+    const isOrcArcher = m.mobKind === 'orc_archer' || mCtrl?.key === 'orc_archer';
     m.swingTimer = Math.max(0, (m.swingTimer || 0) - dt);
     const mobSwingingNow = m.swingTimer > 0 || (m.chargeTimer || 0) > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
 
@@ -7866,6 +8023,27 @@ function updateMobs(dt) {
       if (ph.delay <= 0) {
         m.pendingHits.splice(hi, 1);
         if (m.hp <= 0 || m.staggeredTimer > 0) continue;
+        if (ph.fireArrow) {
+          const baseAng = typeof ph.aimAng === 'number' ? ph.aimAng : m.rotY;
+          const spreads = Array.isArray(ph.spreads) ? ph.spreads : [0];
+          spreads.forEach((off) => {
+            const ang = baseAng + off;
+            const fx = Math.sin(ang), fz = Math.cos(ang);
+            const sx = m.x + fx * 0.95, sz = m.z + fz * 0.95;
+            spawnBossProjectile(sx, sz, fx, fz, {
+              shape: 'arrow',
+              color: 0xfde68a,
+              haloColor: m.isMidBoss ? 0xef4444 : 0xf97316,
+              speed: m.isMidBoss ? 14.2 : 12.6,
+              maxDist: 18.5,
+              hitRadius: 0.85,
+              dmg: Math.max(1, Math.round(m.atk * (ph.mult || 0.90))),
+              sourceBoss: m
+            });
+          });
+          combatVfx.spawnHitSparks({ x: m.x + Math.sin(baseAng) * 0.9, y: 1.35, z: m.z + Math.cos(baseAng) * 0.9, color: 0xfbbf24, count: 5 });
+          continue;
+        }
         const hitR = ph.radius || (m.isMidBoss ? 3.55 : 2.65);
         const strikeAtk = Math.max(1, Math.round(m.atk * (ph.mult || 1.0)));
         if (!state.player.downed && Math.hypot(state.player.x - m.x, state.player.z - m.z) <= hitR) {
@@ -7916,6 +8094,23 @@ function updateMobs(dt) {
         m.chargeHitAllies = new Set();
         m.atkSeq = (m.atkSeq || 0) + 1;
         m.atkVar = 0;
+      } else if (isOrcArcher) {
+        // Floor 4 Orc Archer: Bow-draw -> single arrow (or 3-arrow fan volley for Orc Archer Captain!)
+        const isVolley = m.isMidBoss && ((m.shotCount || 0) % 2 === 1);
+        m.shotCount = (m.shotCount || 0) + 1;
+        m.atkTimer = m.isMidBoss ? (isVolley ? 2.35 : 1.85) : (1.90 + Math.random() * 0.45);
+        const atkInfo = mCtrl ? mCtrl.triggerAttack(isVolley ? 1 : 0) : null;
+        m.swingTimer = atkInfo ? atkInfo.duration : 0.52;
+        m.atkSeq = (m.atkSeq || 0) + 1;
+        m.atkVar = isVolley ? 1 : 0;
+        const aimAng = Math.atan2(dx, dz);
+        m.pendingHits.push({
+          delay: isVolley ? 0.34 : 0.27,
+          fireArrow: true,
+          aimAng,
+          spreads: isVolley ? [-0.24, 0, 0.24] : [0],
+          mult: isVolley ? 0.72 : (m.isMidBoss ? 1.02 : 0.88)
+        });
       } else {
         // Floor 2 Dual Goblins & 3~5F mobs
         m.atkTimer = m.isMidBoss ? 1.75 : (1.35 + Math.random() * 0.30);
@@ -8133,6 +8328,201 @@ function updateBoss(dt) {
 
   const isFloor2Assassin = b.data.floor === 2;
   const isFloor3Mage = b.data.floor === 3;
+  const isFloor4Orc = b.data.floor === 4;
+
+  // === v21.60 FLOOR 4 BOSS: IRON MACE ORC WARLORD (3 Unblockable AoE Skills + Guardable Melee Mace Cleave) ===
+  const triggerOrcWarlordMove = (moveKind) => {
+    const tdx = target.ref.x - b.x;
+    const tdz = target.ref.z - b.z;
+    const aimAng = Math.atan2(tdx, tdz);
+    const spdMult = b.phase2 ? 0.86 : 1.0;
+    b.rotY = aimAng;
+    b.mesh.rotation.y = aimAng;
+
+    if (moveKind === 'skill_slam') {
+      // Skill 1: 대지 분쇄 강타 (Wide Circular Ground Slam — UNBLOCKABLE!)
+      const slamR = 5.1;
+      const castDur = Number((1.15 * spdMult).toFixed(2));
+      b.swingTimer = castDur + 0.58;
+      if (bCtrl) bCtrl.triggerWindup(castDur);
+      const bannerTxt = '🔨 철퇴 오크 군주가 [대지 분쇄 강타]를 준비합니다! 원형 장판 밖으로 회피하세요! (가드 불가)';
+      setMechanicBanner(bannerTxt);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'circle', x: b.x, z: b.z, radius: slamR,
+          duration: castDur, color: 0xef4444, dmgMult: 1.32, unblockable: true, banner: bannerTxt
+        });
+      }
+      createTelegraph({
+        type: 'circle', x: b.x, z: b.z, radius: slamR,
+        duration: castDur, color: 0xef4444,
+        onResolve: () => {
+          setMechanicBanner('');
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          const cb = state.boss;
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(1);
+          state.shakeTimer = 0.28;
+          combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0xf97316, maxRadius: slamR, duration: 0.40 });
+          combatVfx.spawnHitSparks({ x: cb.x, y: 0.8, z: cb.z, color: 0xfbbf24, count: 16 });
+          if (!state.player.downed && Math.hypot(state.player.x - cb.x, state.player.z - cb.z) <= slamR) {
+            damagePlayer(Math.round(cb.data.atk * 1.32), cb.element || 'none', cb, { unblockable: true });
+          }
+          state.allies.forEach((a) => {
+            if (!a.downed && Math.hypot(a.x - cb.x, a.z - cb.z) <= slamR) {
+              const rawAlly = Math.round(cb.data.atk * 0.85);
+              const dmgA = Math.max(10, rawAlly - a.shield);
+              a.shield = Math.max(0, a.shield - rawAlly);
+              a.hp = Math.max(0, a.hp - dmgA);
+              if (a.hp <= 0) a.downed = true;
+            }
+          });
+        }
+      });
+    } else if (moveKind === 'skill_shockwave') {
+      // Skill 2: 균열 충격파 (Long-Range Seismic Line Wave — UNBLOCKABLE!)
+      const waveLen = 12.0;
+      const waveW = 3.1;
+      const castDur = Number((1.05 * spdMult).toFixed(2));
+      b.swingTimer = castDur + 0.56;
+      if (bCtrl) bCtrl.triggerWindup(castDur);
+      const bannerTxt = '🌋 철퇴 오크 군주가 [균열 충격파]를 날립니다! 직선 장판을 벗어나세요! (가드 불가)';
+      setMechanicBanner(bannerTxt);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'line', x: b.x, z: b.z, radius: waveLen, width: waveW, angle: aimAng,
+          duration: castDur, color: 0xf97316, dmgMult: 1.38, unblockable: true, banner: bannerTxt
+        });
+      }
+      createTelegraph({
+        type: 'line', x: b.x, z: b.z, radius: waveLen, width: waveW, angle: aimAng,
+        duration: castDur, color: 0xf97316,
+        onResolve: () => {
+          setMechanicBanner('');
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          const cb = state.boss;
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(2);
+          state.shakeTimer = 0.26;
+          const fx = Math.sin(aimAng), fz = Math.cos(aimAng);
+          [2.4, 5.4, 8.4, 11.2].forEach((stepD, idx) => {
+            const sx = cb.x + fx * stepD;
+            const sz = cb.z + fz * stepD;
+            combatVfx.spawnSkillWave({ x: sx, z: sz, color: idx % 2 === 0 ? 0xf97316 : 0xef4444, maxRadius: 2.25, duration: 0.36 });
+            combatVfx.spawnHitSparks({ x: sx, y: 0.85, z: sz, color: 0xfde047, count: 10 });
+          });
+          const hitOnLine = (px, pz) => {
+            const rx = px - cb.x, rz = pz - cb.z;
+            const along = rx * fx + rz * fz;
+            const perp = Math.abs(rx * fz - rz * fx);
+            return along >= -0.4 && along <= waveLen + 0.5 && perp <= waveW * 0.54;
+          };
+          if (!state.player.downed && hitOnLine(state.player.x, state.player.z)) {
+            damagePlayer(Math.round(cb.data.atk * 1.38), cb.element || 'none', cb, { unblockable: true });
+          }
+          state.allies.forEach((a) => {
+            if (!a.downed && hitOnLine(a.x, a.z)) {
+              const rawAlly = Math.round(cb.data.atk * 0.88);
+              const dmgA = Math.max(10, rawAlly - a.shield);
+              a.shield = Math.max(0, a.shield - rawAlly);
+              a.hp = Math.max(0, a.hp - dmgA);
+              if (a.hp <= 0) a.downed = true;
+            }
+          });
+        }
+      });
+    } else if (moveKind === 'skill_aftershock') {
+      // Phase 2 Special: 분노의 연쇄 여진 (3 Ground Eruption Circles around target — UNBLOCKABLE!)
+      const blastR = 2.95;
+      const castDur = Number((1.12 * spdMult).toFixed(2));
+      b.swingTimer = castDur + 0.56;
+      if (bCtrl) bCtrl.triggerWindup(castDur);
+      const bannerTxt = '💥 [2페이즈] 철퇴 오크 군주의 [분노의 연쇄 여진]! 지진 장판을 피하세요! (가드 불가)';
+      setMechanicBanner(bannerTxt);
+
+      const zones = [{ x: target.ref.x, z: target.ref.z }];
+      const baseA = Math.random() * Math.PI * 2;
+      for (let zi = 1; zi < 3; zi++) {
+        const a = baseA + zi * 2.1 + (Math.random() - 0.5) * 0.4;
+        const pt = { x: target.ref.x + Math.cos(a) * 4.2, z: target.ref.z + Math.sin(a) * 4.2 };
+        clampArenaPos(pt);
+        zones.push(pt);
+      }
+      zones.forEach((zPt, zIdx) => {
+        if (isOnlineHost(save)) {
+          broadcastOnlineTelegraph({
+            type: 'circle', x: zPt.x, z: zPt.z, radius: blastR,
+            duration: castDur, color: 0xdc2626, dmgMult: 1.22, unblockable: true,
+            banner: zIdx === 0 ? bannerTxt : undefined
+          });
+        }
+        createTelegraph({
+          type: 'circle', x: zPt.x, z: zPt.z, radius: blastR,
+          duration: castDur, color: 0xdc2626,
+          onResolve: () => {
+            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) {
+              if (zIdx === 0) setMechanicBanner('');
+              return;
+            }
+            if (zIdx === 0) {
+              setMechanicBanner('');
+              if (state.boss.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerAttack(1);
+              state.shakeTimer = 0.25;
+            }
+            combatVfx.spawnSkillWave({ x: zPt.x, z: zPt.z, color: 0xef4444, maxRadius: blastR, duration: 0.36 });
+            combatVfx.spawnHitSparks({ x: zPt.x, y: 0.9, z: zPt.z, color: 0xf97316, count: 12 });
+            if (!state.player.downed && Math.hypot(state.player.x - zPt.x, state.player.z - zPt.z) <= blastR) {
+              damagePlayer(Math.round(b.data.atk * 1.22), b.element || 'none', b, { unblockable: true });
+            }
+            state.allies.forEach((a) => {
+              if (!a.downed && Math.hypot(a.x - zPt.x, a.z - zPt.z) <= blastR) {
+                const rawAlly = Math.round(b.data.atk * 0.80);
+                const dmgA = Math.max(10, rawAlly - a.shield);
+                a.shield = Math.max(0, a.shield - rawAlly);
+                a.hp = Math.max(0, a.hp - dmgA);
+                if (a.hp <= 0) a.downed = true;
+              }
+            });
+          }
+        });
+      });
+    } else {
+      // Melee Basic Attack: 철퇴 가로 휘두르기 (Front Cone — GUARDABLE & PARRYABLE!)
+      const cleaveR = 4.6;
+      const windup = Number((0.72 * spdMult).toFixed(2));
+      b.swingTimer = windup + 0.46;
+      if (bCtrl) bCtrl.triggerWindup(windup);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'cone', x: b.x, z: b.z, radius: cleaveR, angle: aimAng,
+          duration: windup, color: 0xf59e0b, dmgMult: 1.0
+        });
+      }
+      createTelegraph({
+        type: 'cone', x: b.x, z: b.z, radius: cleaveR, angle: aimAng,
+        duration: windup, color: 0xf59e0b,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          const cb = state.boss;
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(0);
+          combatVfx.spawnSlashArc({
+            x: cb.x, z: cb.z, rotY: aimAng, color: 0xf97316,
+            radius: 3.1, arcSpan: Math.PI * 0.95, duration: 0.26
+          });
+          if (!state.player.downed && isPointInCone(state.player.x, state.player.z, cb.x, cb.z, cleaveR, aimAng)) {
+            damagePlayer(Math.round(cb.data.atk * 1.0), cb.element || 'none', cb);
+          }
+          state.allies.forEach((a) => {
+            if (!a.downed && isPointInCone(a.x, a.z, cb.x, cb.z, cleaveR, aimAng)) {
+              const rawAlly = Math.round(cb.data.atk * 0.72);
+              const dmgA = Math.max(10, rawAlly - a.shield);
+              a.shield = Math.max(0, a.shield - rawAlly);
+              a.hp = Math.max(0, a.hp - dmgA);
+              if (a.hp <= 0) a.downed = true;
+            }
+          });
+        }
+      });
+    }
+  };
 
   // === FLOOR 3 BOSS: GOBLIN ARCHMAGE (2 Ranged AoE Magic Skills + Random Periodic Ranged Orb & Melee Staff Swing) ===
   const triggerGoblinMageMove = (moveKind) => {
@@ -8167,7 +8557,7 @@ function updateBoss(dt) {
         if (isOnlineHost(save)) {
           broadcastOnlineTelegraph({
             type: 'circle', x: zPt.x, z: zPt.z, radius: blastR,
-            duration: castDur, color: 0xa855f7, dmgMult: 1.18,
+            duration: castDur, color: 0xa855f7, dmgMult: 1.18, unblockable: true,
             banner: zIdx === 0 ? bannerTxt : undefined
           });
         }
@@ -8187,7 +8577,7 @@ function updateBoss(dt) {
             combatVfx.spawnSkillWave({ x: zPt.x, z: zPt.z, color: 0xc084fc, maxRadius: blastR, duration: 0.36 });
             combatVfx.spawnHitSparks({ x: zPt.x, y: 1.1, z: zPt.z, color: 0xe879f9, count: 14 });
             if (!state.player.downed && Math.hypot(state.player.x - zPt.x, state.player.z - zPt.z) <= blastR) {
-              damagePlayer(Math.round(b.data.atk * 1.18), 'none', b);
+              damagePlayer(Math.round(b.data.atk * 1.18), 'none', b, { unblockable: true });
             }
             state.allies.forEach((a) => {
               if (!a.downed && Math.hypot(a.x - zPt.x, a.z - zPt.z) <= blastR) {
@@ -8213,7 +8603,7 @@ function updateBoss(dt) {
       if (isOnlineHost(save)) {
         broadcastOnlineTelegraph({
           type: 'line', x: b.x, z: b.z, radius: beamLen, width: beamW, angle: aimAng,
-          duration: castDur, color: 0x34d399, dmgMult: 1.35, banner: bannerTxt
+          duration: castDur, color: 0x34d399, dmgMult: 1.35, unblockable: true, banner: bannerTxt
         });
       }
       createTelegraph({
@@ -8240,7 +8630,7 @@ function updateBoss(dt) {
             return along >= -0.4 && along <= beamLen + 0.5 && perp <= beamW * 0.54;
           };
           if (!state.player.downed && hitOnLine(state.player.x, state.player.z)) {
-            damagePlayer(Math.round(cb.data.atk * 1.35), 'none', cb);
+            damagePlayer(Math.round(cb.data.atk * 1.35), 'none', cb, { unblockable: true });
           }
           state.allies.forEach((a) => {
             if (!a.downed && hitOnLine(a.x, a.z)) {
@@ -8531,7 +8921,7 @@ function updateBoss(dt) {
   if (!bossAttackingNow) {
     b.rotY = lerpAngle(b.rotY || 0, Math.atan2(dx, dz), Math.min(1, dt * 10));
     b.mesh.rotation.y = b.rotY;
-    const stopDist = isFloor2Assassin ? 2.95 : (isFloor3Mage ? 5.2 : 3.2);
+    const stopDist = isFloor2Assassin ? 2.95 : (isFloor3Mage ? 5.2 : (isFloor4Orc ? 3.55 : 3.2));
     const stopGoal = stopDist - 0.15;
     const resumeDist = stopDist + 1.05;
 
@@ -8563,9 +8953,29 @@ function updateBoss(dt) {
       ? (b.phase2 ? 2.15 : 2.85)
       : isFloor3Mage
         ? (b.phase2 ? 2.05 : 2.55)
-        : (b.phase2 ? 2.65 : 3.4);
+        : isFloor4Orc
+          ? (b.phase2 ? 2.15 : 2.75)
+          : (b.phase2 ? 2.65 : 3.4);
 
-    if (isFloor3Mage) {
+    if (isFloor4Orc) {
+      // === FLOOR 4 BOSS: IRON MACE ORC WARLORD ===
+      b.orcSkillCd = Math.max(0, (b.orcSkillCd || 0) - 1);
+      if (b.orcSkillCd <= 0 && Math.random() < 0.56) {
+        let nextSkill;
+        if (b.phase2 && Math.random() < 0.36 && b.lastOrcSkill !== 'skill_aftershock') {
+          nextSkill = 'skill_aftershock';
+        } else if (dist > 5.0 || (b.lastOrcSkill === 'skill_slam' && Math.random() < 0.72)) {
+          nextSkill = 'skill_shockwave';
+        } else {
+          nextSkill = 'skill_slam';
+        }
+        b.lastOrcSkill = nextSkill;
+        b.orcSkillCd = 1;
+        triggerOrcWarlordMove(nextSkill);
+      } else {
+        triggerOrcWarlordMove('basic_cleave');
+      }
+    } else if (isFloor3Mage) {
       // === FLOOR 3 BOSS: GOBLIN ARCHMAGE ===
       // Periodically weaves 2 Ranged AoE Magic Skills + random Ranged Single Orb & Melee Staff Swipe!
       b.mageSkillCd = Math.max(0, (b.mageSkillCd || 0) - 1);
@@ -8664,7 +9074,7 @@ function updateBoss(dt) {
           state.shakeTimer = 0.24;
           combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf59e0b, maxRadius: slamRadius, duration: 0.36 });
           if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= slamRadius) {
-            damagePlayer(Math.round(b.data.atk * 1.15), b.element || 'none', b);
+            damagePlayer(Math.round(b.data.atk * 1.15), b.element || 'none', b, { unblockable: true });
           }
           state.allies.forEach((a) => {
             if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= slamRadius) {
@@ -8692,7 +9102,7 @@ function updateBoss(dt) {
             if (state.boss?.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerAttack(1);
             combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf59e0b, maxRadius: 8.5, duration: 0.42 });
             if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= 8.5) {
-              damagePlayer(b.data.atk * 1.6, b.element || 'none', b);
+              damagePlayer(b.data.atk * 1.6, b.element || 'none', b, { unblockable: true });
             }
             state.allies.forEach((a) => { if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= 8.5) a.hp = Math.max(0, a.hp - b.data.atk * 1.1); });
           }
@@ -8715,7 +9125,7 @@ function updateBoss(dt) {
           let insideCount = 1;
           state.allies.forEach((a) => { if (!a.downed) insideCount++; });
           const splitDmg = Math.round((b.data.atk * 2.4) / insideCount);
-          damagePlayer(splitDmg, b.element || 'none', b);
+          damagePlayer(splitDmg, b.element || 'none', b, { unblockable: true });
           showToast(`🟠 쉐어 피해 분산 완료! (${insideCount}인 분담: ${splitDmg})`);
         }
       });
@@ -10205,8 +10615,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_60Note = {
+    version: 'v2.1.60 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[원거리·바닥 광역 장판기 가드 불가 적용] 원형 폭격·충격파·직선 마력 광선·직선 지진파·쉐어 장판 등 광역 장판기는 정면 가드·패링을 관통하며(가드 중 피격 시 💥 가드 불가 표시 + 가드 해제), 이동·회피로 파훼하도록 전투 택틱을 강화 (근거리 휘두르기 및 단일 마력 구체·화살은 기존처럼 가드·패링 가능)',
+      '[4층 신규 3D 오크 군단 3종 탑재] 오크 한손검 전사(orc_warrior.glb)·오크 아처(orc_archer.glb)·4층 보스 철퇴 오크 군주(orc_berserker.glb) 전용 애니메이션·전투 포즈 및 3D 초상화 적용',
+      '[4-1 던전: 오크 전사 & 오크 아처 혼합 웨이브 + 2인 중간보스] Wave 1~2에 근접 오크 한손검 전사와 원거리 화살을 쏘는 오크 아처를 혼합 배치하고, Wave 3 중간보스로 [오크 한손검 대장] + [오크 아처 대장(3발 부채꼴 화살 포함)] 2마리가 동시에 출현',
+      '[4층 보스: 철퇴 오크 군주 패턴 4종 & 전용 3D 필드 2종 신설 (js/floor4.js)] 4-1 [오크 황무지 야영지]와 4층 보스 [철퇴 군주의 투기장] 3D 필드를 구축하고, 철퇴 오크 군주의 ① 대지 분쇄 강타(원형·가드불가) ② 균열 충격파(직선·가드불가) ③ 철퇴 가로 휘두르기(근접·가드가능) ④ 2페이즈 분노의 연쇄 여진(원형 3연타·가드불가) 패턴 구현'
+    ]
+  };
   const v2_1_59Note = {
-    version: 'v2.1.59 (현재 버전)',
+    version: 'v2.1.59',
     date: '2026-12-07',
     items: [
       '[입장 확인창 "무기 랜덤 변경" 버튼 제거] AI 동료 카드 하단의 불필요한 [무기 랜덤 변경] 버튼을 제거하고 깔끔한 1줄 [👤 동료 교체] 버튼만 유지',
@@ -11179,7 +11599,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -11897,7 +12317,7 @@ preloadGlbAssets({
       const baked = bakePortraitsForGlbKey(renderer, loadedKey);
       if (baked.length > 0) refreshAllPortraitElements(renderer);
     }
-    if (loadedKey === 'magma_goblin' || loadedKey === 'goblin_mage') {
+    if (loadedKey === 'magma_goblin' || loadedKey === 'goblin_mage' || loadedKey === 'orc_warrior' || loadedKey === 'orc_archer' || loadedKey === 'orc_berserker') {
       refreshCustom3dPortraitElements();
     }
     if (loadedKey && loadedKey !== 'kirito' && loadedKey !== 'yuuki' && loadedKey !== 'warrior_sword_shield') {
@@ -12172,8 +12592,8 @@ function animate(now) {
         p.x += p.dx * step;
         p.z += p.dz * step;
         p.traveled += step;
-        p.mesh.position.set(p.x, 1.25 + Math.sin(p.traveled * 1.8) * 0.08, p.z);
-        p.mesh.rotation.y += dt * 5.0;
+        p.mesh.position.set(p.x, p.shape === 'arrow' ? 1.28 : (1.25 + Math.sin(p.traveled * 1.8) * 0.08), p.z);
+        if (p.shape !== 'arrow') p.mesh.rotation.y += dt * 5.0;
 
         let consumed = false;
         if (!state.player.downed && Math.hypot(state.player.x - p.x, state.player.z - p.z) <= p.hitRadius) {
@@ -12305,6 +12725,7 @@ function animate(now) {
     floor1Arena.update(now * 0.001);
     floor2Arena.update(now * 0.001);
     floor3Arena.update(now * 0.001);
+    floor4Arena.update(now * 0.001);
     duelArena.update(now * 0.001);
     if (Array.isArray(state.pendingSkillEvents) && state.pendingSkillEvents.length > 0) {
       for (let ei = state.pendingSkillEvents.length - 1; ei >= 0; ei--) {

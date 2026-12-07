@@ -14,6 +14,9 @@ export const GLB_PATHS = {
   goblin_assassin: './assets/models/goblin_assassin.glb',
   magma_goblin: './assets/models/magma_goblin.glb',
   goblin_mage: './assets/models/goblin_mage.glb',
+  orc_warrior: './assets/models/orc_warrior.glb',
+  orc_archer: './assets/models/orc_archer.glb',
+  orc_berserker: './assets/models/orc_berserker.glb',
   villager_klein: './assets/models/villager_klein.glb',
   villager_knight: './assets/models/villager_knight.glb',
   villager_rogue: './assets/models/villager_rogue.glb'
@@ -2608,7 +2611,7 @@ export function createAnimatedGlbModel(key, opts = {}) {
           } else {
             instMat.roughness = Math.min(0.78, instMat.roughness ?? 0.8);
             const nm = (obj.name || '').toLowerCase();
-            instMat.metalness = (nm.includes('sword') || nm.includes('cleaver') || nm.includes('chainmail') || nm.includes('pauldron') || nm.includes('helmet'))
+            instMat.metalness = (nm.includes('sword') || nm.includes('cleaver') || nm.includes('mace') || nm.includes('armour') || nm.includes('gorget') || nm.includes('chainmail') || nm.includes('pauldron') || nm.includes('helmet'))
               ? 0.42
               : (instMat.metalness ?? 0.05);
           }
@@ -2648,6 +2651,8 @@ export function createAnimatedGlbModel(key, opts = {}) {
     : key === 'goblin_assassin' ? 0.72 * scale
     : key === 'goblin_mage' ? 0.76 * scale
     : key === 'magma_goblin' ? 0.68 * scale
+    : key === 'orc_berserker' ? 1.05 * scale
+    : (key === 'orc_warrior' || key === 'orc_archer') ? 0.92 * scale
     : key === 'pig_base' ? 0.88 * scale
     : (key === 'goblin_dual' ? 0.62 : 0.68) * scale;
   const blobShadow = new THREE.Mesh(getSharedBlobGeo(), getSharedBlobMat());
@@ -2660,9 +2665,9 @@ export function createAnimatedGlbModel(key, opts = {}) {
 
   // Subtle ground ring for Floor Boss / Mid-Boss / Ally readability
   if (isBoss) {
-    const rIn = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.28 : 1.85;
-    const rOut = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.58 : 2.22;
-    const rCol = key === 'goblin_mage' ? 0xa855f7 : (key === 'goblin_assassin' ? 0xc026d3 : 0xef4444);
+    const rIn = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.28 : (key === 'orc_berserker' ? 1.55 : 1.85);
+    const rOut = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.58 : (key === 'orc_berserker' ? 1.88 : 2.22);
+    const rCol = key === 'goblin_mage' ? 0xa855f7 : (key === 'goblin_assassin' ? 0xc026d3 : (key === 'orc_berserker' ? 0xdc2626 : 0xef4444));
     const bossRing = new THREE.Mesh(
       new THREE.RingGeometry(rIn, rOut, 36),
       new THREE.MeshBasicMaterial({ color: rCol, transparent: true, opacity: 0.76, side: THREE.DoubleSide })
@@ -2804,6 +2809,30 @@ export function createAnimatedGlbModel(key, opts = {}) {
         this.comboIndex = v;
         this.actionType = 'attack';
         this.actionDuration = 0.56;
+        this.actionTimer = this.actionDuration;
+        return { variant: v, duration: this.actionDuration };
+      }
+      if (key === 'orc_warrior') {
+        const nextIdx = typeof comboStep === 'number' ? (comboStep % 3) : ((this.comboIndex + 1) % 3);
+        this.comboIndex = nextIdx;
+        this.actionType = 'attack';
+        this.actionDuration = nextIdx === 2 ? 0.52 : 0.40;
+        this.actionTimer = this.actionDuration;
+        return { variant: nextIdx, duration: this.actionDuration };
+      }
+      if (key === 'orc_archer') {
+        const v = typeof comboStep === 'number' ? comboStep : 0;
+        this.comboIndex = v;
+        this.actionType = 'attack';
+        this.actionDuration = v === 1 ? 0.62 : 0.48;
+        this.actionTimer = this.actionDuration;
+        return { variant: v, duration: this.actionDuration };
+      }
+      if (key === 'orc_berserker') {
+        const v = typeof comboStep === 'number' ? comboStep : ((this.comboIndex + 1) % 3);
+        this.comboIndex = v;
+        this.actionType = 'attack';
+        this.actionDuration = v === 0 ? 0.56 : 0.68;
         this.actionTimer = this.actionDuration;
         return { variant: v, duration: this.actionDuration };
       }
@@ -2963,6 +2992,12 @@ export function createAnimatedGlbModel(key, opts = {}) {
           this._applyMagmaGoblinCombatPose(p);
         } else if (key === 'goblin_mage') {
           this._applyGoblinMageCombatPose(p);
+        } else if (key === 'orc_warrior') {
+          this._applyOrcWarriorCombatPose(p);
+        } else if (key === 'orc_archer') {
+          this._applyOrcArcherCombatPose(p);
+        } else if (key === 'orc_berserker') {
+          this._applyOrcBerserkerCombatPose(p);
         }
 
         if (this.actionTimer <= 0) {
@@ -3307,6 +3342,99 @@ export function createAnimatedGlbModel(key, opts = {}) {
         applyParentDeltaEuler(bones.LeftArm, -0.12 * decay, (-0.35 - t * 0.95) * decay, 1.05 * decay);
         applyParentDeltaEuler(bones.LeftForeArm, -0.15 * decay, 0.20 * decay, 0);
         applyParentDeltaEuler(bones.RightArm, 0.12 * decay, 0.45 * decay, -0.55 * decay);
+      }
+    },
+
+    _applyOrcWarriorCombatPose(p) {
+      if (this.actionType === 'windup') {
+        const w = Math.min(1, p * 1.4);
+        applyParentDeltaEuler(bones.Spine1, -0.14 * w, -0.42 * w, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.35 * w, -0.65 * w, -1.10 * w);
+        applyParentDeltaEuler(bones.LeftArm, 0.15 * w, 0.35 * w, 0.45 * w);
+        return;
+      }
+      if (this.actionType !== 'attack') return;
+      const env = Math.sin(p * Math.PI);
+      const swing = p < 0.28 ? -(p / 0.28) : -1 + Math.min(1, (p - 0.28) / 0.42) * 2.3;
+      const decay = p > 0.74 ? 1 - (p - 0.74) / 0.26 : 1;
+      const s = swing * decay;
+      cloned.position.z = baseOffsetZ + env * 0.26;
+      if (this.comboIndex === 2) {
+        // Heavy overhead orcish cleaver chop!
+        applyParentDeltaEuler(bones.Spine1, (0.30 * s + 0.10) * decay, 0.12 * decay, 0);
+        applyParentDeltaEuler(bones.RightArm, (-0.25 + s * 0.95) * decay, 0.35 * decay, (-1.25 + s * 0.45) * decay);
+        applyParentDeltaEuler(bones.RightForeArm, -0.22 * decay, 0.35 * decay, 0);
+      } else {
+        // Wide right-handed horizontal/diagonal cleaver slash
+        const dir = this.comboIndex === 0 ? 1 : -1;
+        applyParentDeltaEuler(bones.Spine1, 0.16 * env, dir * s * 0.48, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.14 * env, dir * s * 0.52, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.14 * decay, dir * s * 1.18, -0.92 * decay);
+        applyParentDeltaEuler(bones.RightForeArm, -0.18 * decay, 0.42 * decay, 0);
+        applyParentDeltaEuler(bones.LeftArm, 0.18 * env, -dir * 0.45 * env, 0.48 * env);
+      }
+    },
+
+    _applyOrcArcherCombatPose(p) {
+      if (this.actionType === 'windup') {
+        const w = Math.min(1, p * 1.5);
+        // Side-stance bow aim: extend left bow arm straight ahead, draw right arrow hand back!
+        applyParentDeltaEuler(bones.Spine1, 0.04 * w, -0.58 * w, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.04 * w, -0.35 * w, 0);
+        applyParentDeltaEuler(bones.Head, 0, 0.65 * w, 0);
+        applyParentDeltaEuler(bones.LeftArm, -0.05 * w, 1.15 * w, 0.95 * w);
+        applyParentDeltaEuler(bones.LeftForeArm, 0, 0.15 * w, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.12 * w, -0.78 * w, -1.05 * w);
+        applyParentDeltaEuler(bones.RightForeArm, -0.25 * w, 1.35 * w, 0);
+        return;
+      }
+      if (this.actionType !== 'attack') return;
+      // Draw (0~0.55) -> Crisp Release Recoil (0.55~1.0)
+      const draw = p < 0.55 ? Math.min(1, p / 0.42) : Math.max(0, 1 - (p - 0.55) / 0.35);
+      const recoil = p >= 0.55 ? Math.sin(Math.min(1, (p - 0.55) / 0.45) * Math.PI) : 0;
+      applyParentDeltaEuler(bones.Spine1, -0.08 * recoil, -0.55 * draw - 0.25 * recoil, 0);
+      applyParentDeltaEuler(bones.Head, 0, 0.52 * draw + 0.22 * recoil, 0);
+      applyParentDeltaEuler(bones.LeftArm, -0.06 * (draw + recoil), 1.10 * draw + 0.65 * recoil, (0.95 + 0.15 * recoil) * Math.max(draw, recoil));
+      applyParentDeltaEuler(bones.RightArm, -0.14 * draw, -0.82 * draw - 0.95 * recoil, -1.02 * (draw + recoil * 0.7));
+      applyParentDeltaEuler(bones.RightForeArm, -0.22 * draw, 1.35 * draw - 0.25 * recoil, 0);
+    },
+
+    _applyOrcBerserkerCombatPose(p) {
+      if (this.actionType === 'windup') {
+        // Intimidating Warlord Windup: hoist massive spiked mace high behind right shoulder!
+        const w = Math.min(1, p * 1.45);
+        cloned.position.y = -0.06 * w;
+        applyParentDeltaEuler(bones.Spine1, -0.24 * w, -0.35 * w, 0);
+        applyParentDeltaEuler(bones.Spine2, -0.18 * w, -0.28 * w, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.58 * w, -0.45 * w, -1.55 * w);
+        applyParentDeltaEuler(bones.RightForeArm, -0.30 * w, 0.48 * w, 0);
+        applyParentDeltaEuler(bones.LeftArm, -0.18 * w, 0.45 * w, 0.75 * w);
+        return;
+      }
+      if (this.actionType !== 'attack') return;
+      const env = Math.sin(p * Math.PI);
+      const decay = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1;
+      if (this.comboIndex === 0) {
+        // Wide Heavy Horizontal Spiked Mace Cleave!
+        const sw = p < 0.26 ? -(p / 0.26) : -1 + Math.min(1, (p - 0.26) / 0.44) * 2.35;
+        const s = sw * decay;
+        cloned.position.z = baseOffsetZ + env * 0.30;
+        applyParentDeltaEuler(bones.Spine1, 0.18 * env, s * 0.56, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.16 * env, s * 0.62, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.14 * decay, s * 1.25, -1.05 * decay);
+        applyParentDeltaEuler(bones.RightForeArm, -0.22 * decay, 0.35 * decay, 0);
+        applyParentDeltaEuler(bones.LeftArm, 0.18 * env, -0.52 * env, 0.55 * env);
+      } else {
+        // Colossal Overhead Earth-Shattering Mace Slam / Seismic Smash!
+        const sl = p < 0.30 ? -(p / 0.30) : -1 + Math.min(1, (p - 0.30) / 0.36) * 2.35;
+        const s = sl * decay;
+        cloned.position.y = Math.max(0, Math.sin(Math.min(1, p * 1.35) * Math.PI) * 0.24);
+        cloned.position.z = baseOffsetZ + Math.max(0, s) * 0.32;
+        applyParentDeltaEuler(bones.Spine1, (0.38 * s + 0.12) * decay, 0, 0);
+        applyParentDeltaEuler(bones.Spine2, (0.28 * s + 0.08) * decay, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, (-0.32 + s * 1.05) * decay, 0.38 * decay, (-1.45 + s * 0.65) * decay);
+        applyParentDeltaEuler(bones.RightForeArm, -0.20 * decay, 0.25 * decay, 0);
+        applyParentDeltaEuler(bones.LeftArm, (-0.15 + s * 0.55) * decay, -0.45 * decay, (0.85 - s * 0.35) * decay);
       }
     }
   };
