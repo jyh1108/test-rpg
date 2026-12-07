@@ -714,8 +714,9 @@ export function installWeaponSystem() {
         tag: '6층 고대 숲 · 생명/강타',
         statBias: ['str', 'vit', 'res'],
         bonuses: [
-          { count: 2, hpPct: 14, defPct: 12, desc: '최대 HP +14%, 방어력 +12%' },
-          { count: 4, patkPct: 18, critPct: 6, stats: { str: 6, vit: 6 }, desc: '공격력 +18%, 치명타 +6%, 힘 +6, 체력 +6' }
+          { req: 2, stats: { str: 14, vit: 14, agi: 14, dex: 14, res: 14 }, desc: '모든 능력치 +14' },
+          { req: 4, patkPct: 0.25, hpFlat: 320, defFlat: 45, desc: '공격력 +25%, 최대 HP +320, 방어력 +45' },
+          { req: 6, cdrPct: 0.16, aspdPct: 0.20, critFlat: 0.20, desc: '쿨감 +16%, 공속 +20%, 치명타 +20%' }
         ]
       };
     }
@@ -726,8 +727,9 @@ export function installWeaponSystem() {
         tag: '7층 유골 심연 · 광폭/관통',
         statBias: ['str', 'dex', 'vit'],
         bonuses: [
-          { count: 2, hpPct: 16, patkPct: 10, desc: '최대 HP +16%, 공격력 +10%' },
-          { count: 4, patkPct: 22, critPct: 8, stats: { str: 8, vit: 6 }, desc: '공격력 +22%, 치명타 +8%, 힘 +8, 체력 +6' }
+          { req: 2, stats: { str: 16, vit: 16, agi: 16, dex: 16, res: 16 }, desc: '모든 능력치 +16' },
+          { req: 4, patkPct: 0.28, hpFlat: 420, defFlat: 58, desc: '공격력 +28%, 최대 HP +420, 방어력 +58' },
+          { req: 6, cdrPct: 0.18, aspdPct: 0.22, critFlat: 0.22, desc: '쿨감 +18%, 공속 +22%, 치명타 +22%' }
         ]
       };
     }
@@ -738,8 +740,9 @@ export function installWeaponSystem() {
         tag: '8층 만개 온실 · 반사/생명',
         statBias: ['str', 'vit', 'agi'],
         bonuses: [
-          { count: 2, hpPct: 18, patkPct: 12, desc: '최대 HP +18%, 공격력 +12%' },
-          { count: 4, patkPct: 25, critPct: 9, stats: { str: 9, vit: 8 }, desc: '공격력 +25%, 치명타 +9%, 힘 +9, 체력 +8' }
+          { req: 2, stats: { str: 18, vit: 18, agi: 18, dex: 18, res: 18 }, desc: '모든 능력치 +18' },
+          { req: 4, patkPct: 0.32, hpFlat: 540, defFlat: 72, desc: '공격력 +32%, 최대 HP +540, 방어력 +72' },
+          { req: 6, cdrPct: 0.20, aspdPct: 0.24, critFlat: 0.24, desc: '쿨감 +20%, 공속 +24%, 치명타 +24%' }
         ]
       };
     }
@@ -754,6 +757,7 @@ export function installWeaponSystem() {
       if (Array.isArray(gs.bonuses)) {
         gs.bonuses.forEach((b) => {
           if (!b) return;
+          if (b.req === undefined && typeof b.count === 'number') b.req = b.count;
           if (b.stats && b.stats.wil) {
             b.stats.str = (b.stats.str || 0) + b.stats.wil;
             delete b.stats.wil;

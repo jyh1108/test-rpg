@@ -452,7 +452,61 @@ if (CONSUMABLE_ITEMS && typeof CONSUMABLE_ITEMS === 'object') {
   }
 }
 
-function openFloorGearGiftBox(charObj, itemId) {
+function rollFloorGearBoxRewards(charObj, fl, openCount = 1) {
+  const opened = [];
+  let storageCnt = 0;
+  const safeCnt = Math.max(1, Number(openCount) || 1);
+  for (let c = 0; c < safeCnt; c++) {
+    const dropCount = Math.random() < 0.5 ? 1 : 2;
+    for (let i = 0; i < dropCount; i++) {
+      const it = generateLootItem({ floorNum: fl, jobId: charObj.jobId });
+      opened.push(it);
+      if (addGearToBagOrStorage(charObj, it) === 'storage') storageCnt++;
+    }
+  }
+  return { opened, storageCnt };
+}
+
+function showFloorGearBoxResultPopup(def, openCount, opened, storageCnt) {
+  document.getElementById('sao-floor-box-result')?.remove();
+  const invModal = document.getElementById('modal-inventory') || document.body;
+  const overlay = document.createElement('div');
+  overlay.id = 'sao-floor-box-result';
+  overlay.className = 'inv-confirm-overlay';
+  const rowsHtml = opened.map((it) => {
+    const rar = RARITIES[it.rarityId] || RARITIES.common;
+    const imgPath = getItemIconPath(it);
+    const icoHtml = imgPath
+      ? `<img src="${imgPath}" alt="" style="width:32px;height:32px;object-fit:contain;flex-shrink:0;border-radius:6px;background:rgba(15,23,42,0.75);padding:2px;" />`
+      : `<span style="font-size:20px">⚔️</span>`;
+    return `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(15,23,42,0.72);border:1px solid ${rar.color || '#64748b'};margin-bottom:5px;text-align:left">
+      ${icoHtml}
+      <div style="min-width:0;flex:1">
+        <div style="font-size:12px;font-weight:800;color:${rar.color || '#f8fafc'}">[${rar.name}] ${it.name}</div>
+        <div style="font-size:10.5px;color:#cbd5e1">Lv.${it.itemLevel || 1} · ${it.slot === 'weapon' ? `공격력 ${it.patk}` : `HP +${it.hp} / 방어 +${it.def}`}</div>
+      </div>
+    </div>`;
+  }).join('');
+  const storageNote = storageCnt > 0 ? `<div style="font-size:11px;color:#fbbf24;margin-top:4px">📦 가방 가득 참 → ${storageCnt}개 창고 보관</div>` : '';
+  overlay.innerHTML = `
+    <div class="inv-confirm-card" style="max-width:340px;width:90%">
+      <div class="inv-confirm-title">🎁 ${def.name} x${openCount} 개봉!</div>
+      <div class="inv-confirm-body" style="max-height:240px;overflow-y:auto;padding-top:6px">
+        ${rowsHtml}
+        ${storageNote}
+      </div>
+      <div class="inv-confirm-actions">
+        <button type="button" class="inv-confirm-btn ok" id="sao-floor-box-ok" style="width:100%">확인 (가방에 자동 보관됨)</button>
+      </div>
+    </div>
+  `;
+  invModal.appendChild(overlay);
+  const closeOverlay = () => overlay.remove();
+  overlay.addEventListener('click', (ev) => { if (ev.target === overlay) closeOverlay(); });
+  overlay.querySelector('#sao-floor-box-ok')?.addEventListener('click', closeOverlay);
+}
+
+function openFloorGearGiftBox(charObj, itemId, openCount = 1, { showModal = true } = {}) {
   const def = CONSUMABLE_ITEMS?.[itemId];
   if (!charObj || !def || !def.isFloorGearBox) return false;
   const curQty = charObj.consumables?.[itemId] || 0;
@@ -460,23 +514,21 @@ function openFloorGearGiftBox(charObj, itemId) {
     showToast('보유 중인 선물상자가 없습니다.');
     return false;
   }
-  charObj.consumables[itemId] = curQty - 1;
+  const actualOpen = Math.max(1, Math.min(curQty, Number(openCount) || 1));
+  charObj.consumables[itemId] = curQty - actualOpen;
   if (charObj.consumables[itemId] <= 0) delete charObj.consumables[itemId];
 
   const fl = Math.max(1, Math.min(8, Number(def.floorNum) || 1));
-  const dropCount = Math.random() < 0.5 ? 1 : 2;
-  const opened = [];
-  let storageCnt = 0;
-  for (let i = 0; i < dropCount; i++) {
-    const it = generateLootItem({ floorNum: fl, jobId: charObj.jobId });
-    opened.push(it);
-    if (addGearToBagOrStorage(charObj, it) === 'storage') storageCnt++;
-  }
+  const { opened, storageCnt } = rollFloorGearBoxRewards(charObj, fl, actualOpen);
   persistSave();
   updateHud();
-  const namesTxt = opened.map((it) => `[${RARITIES[it.rarityId]?.name || '일반'} Lv.${it.itemLevel}] ${it.name}`).join(', ');
-  const storageSuffix = storageCnt > 0 ? ` (가방 가득 참 → ${storageCnt}개 창고 보관)` : '';
-  showToast(`🎁 [${def.name}] 개봉! ${fl}층 장비 ${dropCount}개 획득: ${namesTxt}${storageSuffix}`);
+  const namesTxt = opened.slice(0, 3).map((it) => `[${RARITIES[it.rarityId]?.name || '일반'} Lv.${it.itemLevel}] ${it.name}`).join(', ')
+    + (opened.length > 3 ? ` 외 ${opened.length - 3}개` : '');
+  const storageSuffix = storageCnt > 0 ? ` (창고 보관 ${storageCnt}개)` : '';
+  showToast(`🎁 [${def.name} x${actualOpen}] 개봉! ${fl}층 장비 ${opened.length}개 획득: ${namesTxt}${storageSuffix}`);
+  if (showModal) {
+    showFloorGearBoxResultPopup(def, actualOpen, opened, storageCnt);
+  }
   return true;
 }
 
@@ -3460,12 +3512,13 @@ function triggerFloor8PollenScatter() {
       angle: ang,
       orbitSpd: (i % 2 === 0 ? 0.24 : -0.18),
       radius,
-      timer: 24.0,
+      armTimer: 0.50,
+      timer: 24.5,
       mesh
     });
   }
-  spawnFloatingText('🌼 마비 꽃가루 8개 산포!', b.x, b.z, '#fde047');
-  showToast('🌼 HP 2줄 감소 (2페이즈)! 주위에 8개의 마비 꽃가루가 퍼집니다 — 밟으면 3초간 마비! (씨앗 도넛 폭발로 소각 가능)');
+  spawnFloatingText('🌼 마비 꽃가루 8개 산포! (0.5초 후 활성)', b.x, b.z, '#fde047');
+  showToast('🌼 HP 2줄 감소 (2페이즈)! 주위에 8개의 마비 꽃가루가 퍼집니다 — 0.5초 후 활성화, 밟으면 3초간 마비! (씨앗 도넛 폭발로 소각 가능)');
 }
 
 function triggerFloor8HealingFlowers() {
@@ -5889,8 +5942,7 @@ function grantPersonalMobKillReward(mob) {
     }
 
     const cDrops = (rollSafeConsumableDrop(dg.floor, 'midboss') || [])
-      .filter((c) => c?.itemId && !isRemovedConsumableId(c.itemId))
-      .map((c) => isGiftBoxConsumableId(c.itemId) ? { itemId: getFloorDungeonGiftBoxId(dg.floor), qty: c.qty || 1 } : c);
+      .filter((c) => c?.itemId && !isRemovedConsumableId(c.itemId) && !isGiftBoxConsumableId(c.itemId));
     cDrops.forEach((c) => { addConsumable(save, c.itemId, c.qty); state.dungeonConsumables.push(c); });
     state.dungeonExp += Math.round(dg.mobExp * 3.5);
     state.dungeonCol += Math.round(dg.mobCol * 3);
@@ -5908,12 +5960,9 @@ function grantPersonalMobKillReward(mob) {
         : `✨ 잡몹 드랍: [${r.name} Lv.${drop.itemLevel}] ${drop.name}!`);
     }
     const cDropRaw = rollSafeConsumableDrop(dg.floor, 'mob');
-    if (cDropRaw && cDropRaw.itemId && !isRemovedConsumableId(cDropRaw.itemId)) {
-      const cDrop = isGiftBoxConsumableId(cDropRaw.itemId)
-        ? { itemId: getFloorDungeonGiftBoxId(dg.floor), qty: cDropRaw.qty || 1 }
-        : cDropRaw;
-      addConsumable(save, cDrop.itemId, cDrop.qty);
-      state.dungeonConsumables.push(cDrop);
+    if (cDropRaw && cDropRaw.itemId && !isRemovedConsumableId(cDropRaw.itemId) && !isGiftBoxConsumableId(cDropRaw.itemId)) {
+      addConsumable(save, cDropRaw.itemId, cDropRaw.qty);
+      state.dungeonConsumables.push(cDropRaw);
     }
   }
 }
@@ -9615,9 +9664,9 @@ function handleVictory() {
   let firstBossGiftHtml = '';
   if (isFirstBossGiftClear) {
     save.clearedBossGiftFloors.push(f.floor);
-    const giftId = BASE_GIFT_BOX_ID || getFloorDungeonGiftBoxId(f.floor);
+    const giftId = getFloorDungeonGiftBoxId(f.floor);
     consDrops.push({ itemId: giftId, qty: 1 });
-    firstBossGiftHtml = `<div style="margin-top:6px;color:#fde047;font-size:11.5px;font-weight:900">🎁 ${f.floor}층 보스 최초 토벌 선물상자 지급! (이후 중복 지급 불가)</div>`;
+    firstBossGiftHtml = `<div style="margin-top:6px;color:#fde047;font-size:11.5px;font-weight:900">🎁 ${f.floor}층 보스 최초 토벌 [${f.floor}층 장비 선물상자] 지급! (이후 중복 지급 불가)</div>`;
   }
   consDrops.forEach((c) => addConsumable(save, c.itemId, c.qty));
   const consSummary = mergeConsumableSummary(consDrops);
@@ -10487,8 +10536,16 @@ function updateBoss(dt) {
           }
         }
       }
-      if (!state.player.downed && Math.hypot(state.player.x - pz.x, state.player.z - pz.z) <= pz.radius) {
-        applyPlayerParalyze(3.0, '🌼 꽃가루 마비!');
+      if ((pz.armTimer || 0) > 0) {
+        pz.armTimer = Math.max(0, pz.armTimer - dt);
+        if (pz.mesh?.userData?.baseMat) pz.mesh.userData.baseMat.opacity = 0.14;
+        if (pz.mesh?.userData?.ringMat) pz.mesh.userData.ringMat.opacity = 0.45 + Math.sin(performance.now() * 0.035) * 0.30;
+      } else {
+        if (pz.mesh?.userData?.baseMat) pz.mesh.userData.baseMat.opacity = 0.34;
+        if (pz.mesh?.userData?.ringMat) pz.mesh.userData.ringMat.opacity = 0.84;
+        if (!state.player.downed && Math.hypot(state.player.x - pz.x, state.player.z - pz.z) <= pz.radius) {
+          applyPlayerParalyze(3.0, '🌼 꽃가루 마비!');
+        }
       }
       if (pz.timer <= 0) {
         disposeGroupMeshes(pz.mesh);
@@ -13797,8 +13854,19 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_70Note = {
+    version: 'v2.1.70 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[8층 보스 마비 꽃가루 0.5초 발동 유예 추가] 마비 꽃가루 8개 산포 직후 0.5초간 경고 점멸 유예 시간을 부여해 즉사성 마비를 방지하고 회피할 수 있도록 개선',
+      '[+15 최대 강화 무기 대장간 이미지 정상 표시] +15 달성 시 [최대 강화 레벨(+15)입니다] 화면에서 중앙 강화대 2D 무기 이미지와 공격 속도·치명타 표기가 누락되던 버그 수정',
+      '[6~8층 장비 세트 보너스 표시 및 효과 정상화] 6층(세계수 수호자)·7층(백골 심연 거신)·8층(만개한 꽃거신) 세트가 [undefined세트]로 깨지던 오류를 수정하고, 2/4/6세트 능력치가 정상 적용되도록 개편',
+      '[선물상자 드랍 & 개봉 전면 정비] 층별 X-1 던전의 선물상자 드랍을 완전히 제거해 [층 보스 최초 토벌 시에만] 해당 층 장비 선물상자가 드랍되도록 변경하고, 개봉 시 콜 +0으로 표시되던 버그를 수정해 해당 층 장비 1~2개를 정상 지급·표시',
+      '[대장간 강화 & 인벤토리 상세 닫기 스크롤 유지] 대장간에서 강화하거나 인벤토리에서 장비 상세창을 열고 X로 닫을 때 화면이 맨 위로 튀던 문제를 수정해 현재 스크롤 위치를 그대로 유지'
+    ]
+  };
   const v2_1_69Note = {
-    version: 'v2.1.69 (현재 버전)',
+    version: 'v2.1.69',
     date: '2026-12-07',
     items: [
       '[8층 전격 개방 — 고대 늪이끼 습지 & 만개의 수호자 꽃 나무골렘] 아인크라드 8층(Lv.29~35)을 개방하고, 8-1 던전 [늪이끼 골렘 / 고대 늪지 거신 골렘](bog_golem.glb)과 8층 보스 [만개의 수호자 꽃 나무골렘](flower_tree_golem_boss.glb) 3D 모델·전용 3D 초상화·전투 모션 탑재',
@@ -14869,7 +14937,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -16672,8 +16740,9 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
     if (modalId === 'modal-forge' && save) {
       const fullTxt = root.textContent || '';
-      const isEnhanceView = /강화\s*성공\s*확률|강화하기/.test(fullTxt);
-      if (isEnhanceView) {
+      const isEnhanceView = /강화\s*성공\s*확률|강화하기|최대\s*강화\s*레벨/.test(fullTxt);
+      const fixForgeHeroPedestal = () => {
+        if (!isEnhanceView) return;
         const isEquippedLoc = /위치\s*:\s*착용/.test(fullTxt);
         const selItem = findSelectedItemByTitle(root, isEquippedLoc);
         if (selItem) {
@@ -16802,7 +16871,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             existingWepRows.forEach((r) => r.remove());
           }
         }
-      }
+      };
+      fixForgeHeroPedestal();
       // Clean EVERY bottom forge item tile so ONLY its weapon/armor/accessory PNG + corner badges display!
       const cleanAllForgeGridTiles = () => {
         if (!save) return;
@@ -16868,6 +16938,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         requestAnimationFrame(() => {
           root._wepIconRafPending = false;
           refreshWeaponIcons();
+          fixForgeHeroPedestal();
           cleanAllForgeGridTiles();
         });
       }
@@ -17058,6 +17129,48 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         }
       }
     }
+
+    // v21.70: Safety-net fixer if inventory.js renders a "N층 장비 선물상자 xK 개봉!" modal with "콜 +0 | 강화석 +0"
+    if (modalId === 'modal-inventory' && save) {
+      const boxPopups = Array.from(root.querySelectorAll('div')).filter((el) => {
+        if (el.dataset?.saoFloorBoxFixed === '1') return false;
+        if (el.id === 'sao-floor-box-result' || el.closest('#sao-floor-box-result')) return false;
+        const t = (el.textContent || '');
+        return /\d+층\s*장비\s*선물상자\s*x\d+\s*개봉/.test(t) && /콜\s*\+0/.test(t) && /강화석\s*\+0/.test(t);
+      });
+      // Pick the innermost card matching the empty box popup
+      const targetPopup = boxPopups.length > 0 ? boxPopups[boxPopups.length - 1] : null;
+      if (targetPopup) {
+        targetPopup.dataset.saoFloorBoxFixed = '1';
+        const m = (targetPopup.textContent || '').match(/(\d+)층\s*장비\s*선물상자\s*x(\d+)\s*개봉/);
+        if (m) {
+          const fl = Math.max(1, Math.min(8, Number(m[1]) || 1));
+          const cnt = Math.max(1, Number(m[2]) || 1);
+          const { opened, storageCnt } = rollFloorGearBoxRewards(save, fl, cnt);
+          persistSave();
+          updateHud();
+          const rewardRow = Array.from(targetPopup.querySelectorAll('div')).find((d) => /콜\s*\+0/.test(d.textContent || '') && !d.querySelector('button'));
+          if (rewardRow) {
+            const rowsHtml = opened.map((it) => {
+              const rar = RARITIES[it.rarityId] || RARITIES.common;
+              const imgPath = getItemIconPath(it);
+              const icoHtml = imgPath
+                ? `<img src="${imgPath}" alt="" style="width:30px;height:30px;object-fit:contain;flex-shrink:0;border-radius:6px;background:rgba(15,23,42,0.75);padding:2px;" />`
+                : `<span style="font-size:18px">⚔️</span>`;
+              return `<div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;background:rgba(15,23,42,0.75);border:1px solid ${rar.color || '#64748b'};margin-bottom:5px;text-align:left">
+                ${icoHtml}
+                <div style="min-width:0;flex:1">
+                  <div style="font-size:12px;font-weight:800;color:${rar.color || '#f8fafc'}">[${rar.name}] ${it.name}</div>
+                  <div style="font-size:10.5px;color:#cbd5e1">Lv.${it.itemLevel || 1} · ${it.slot === 'weapon' ? `공격력 ${it.patk}` : `HP +${it.hp} / 방어 +${it.def}`}</div>
+                </div>
+              </div>`;
+            }).join('');
+            const storageNote = storageCnt > 0 ? `<div style="font-size:11px;color:#fbbf24;margin-top:4px">📦 가방 가득 참 → ${storageCnt}개 창고 보관</div>` : '';
+            rewardRow.innerHTML = `<div style="max-height:220px;overflow-y:auto;width:100%">${rowsHtml}${storageNote}</div>`;
+          }
+        }
+      }
+    }
     // v21.49: Upgrade all raw emojis in this modal/HUD into crisp SAO vector SVG icons!
     upgradeSaoIconsInRoot(root);
   };
@@ -17110,6 +17223,208 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       }
     });
   }, true);
+
+  // === v21.70: FLOOR GEAR GIFT BOX DIRECT OPENER & FORGE/INVENTORY SCROLL POSITION PRESERVER ===
+  let _lastSelectedFloorBoxId = null;
+  const _modalScrollSnap = {
+    'modal-forge': { entries: [], winY: 0, lockUntil: 0 },
+    'modal-inventory': { entries: [], winY: 0, lockUntil: 0, detailOpenSnap: null }
+  };
+
+  function captureModalScrollEntries(modalId) {
+    const modal = document.getElementById(modalId);
+    if (!modal || modal.classList.contains('hidden')) return null;
+    const entries = [];
+    const nodes = [modal, ...modal.querySelectorAll('*')];
+    const clsOrdinal = new Map();
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (!el) continue;
+      const clsKey = `${el.tagName}|${el.id || ''}|${String(el.className || '').replace(/\s+/g, ' ').trim()}`;
+      const ord = clsOrdinal.get(clsKey) || 0;
+      clsOrdinal.set(clsKey, ord + 1);
+      if (el.scrollTop > 0) {
+        entries.push({ el, clsKey, ord, top: el.scrollTop });
+      }
+    }
+    return {
+      entries,
+      winY: window.scrollY || document.documentElement?.scrollTop || 0
+    };
+  }
+
+  function restoreModalScrollEntries(modalId, snap) {
+    if (!snap) return;
+    const modal = document.getElementById(modalId);
+    if (!modal || modal.classList.contains('hidden')) return;
+    if (snap.entries && snap.entries.length > 0) {
+      const nodes = [modal, ...modal.querySelectorAll('*')];
+      const byKey = new Map();
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i];
+        if (!el) continue;
+        const clsKey = `${el.tagName}|${el.id || ''}|${String(el.className || '').replace(/\s+/g, ' ').trim()}`;
+        let list = byKey.get(clsKey);
+        if (!list) { list = []; byKey.set(clsKey, list); }
+        list.push(el);
+      }
+      snap.entries.forEach((ent) => {
+        if (ent.top <= 0) return;
+        let targetEl = (ent.el && ent.el.isConnected && modal.contains(ent.el)) ? ent.el : null;
+        if (!targetEl) {
+          const cand = byKey.get(ent.clsKey);
+          if (cand && cand[ent.ord]) targetEl = cand[ent.ord];
+          else if (cand && cand[0]) targetEl = cand[0];
+        }
+        if (targetEl && targetEl.scrollHeight > targetEl.clientHeight + 2) {
+          targetEl.scrollTop = ent.top;
+        }
+      });
+    }
+    if (snap.winY > 0 && Math.abs((window.scrollY || 0) - snap.winY) > 2) {
+      window.scrollTo(0, snap.winY);
+    }
+  }
+
+  function scheduleModalScrollRestore(modalId, snap) {
+    if (!snap || ((!snap.entries || snap.entries.length === 0) && !(snap.winY > 0))) return;
+    const st = _modalScrollSnap[modalId];
+    if (st) {
+      st.entries = snap.entries;
+      st.winY = snap.winY;
+      st.lockUntil = performance.now() + 420;
+    }
+    const run = () => restoreModalScrollEntries(modalId, snap);
+    Promise.resolve().then(run);
+    requestAnimationFrame(() => {
+      run();
+      requestAnimationFrame(run);
+    });
+    setTimeout(run, 40);
+    setTimeout(run, 100);
+  }
+
+  // Track live scroll inside Forge & Inventory (ignoring abrupt resets to 0 during a locked restore window)
+  document.addEventListener('scroll', (e) => {
+    const t = e.target;
+    if (!t || t.nodeType !== 1) return;
+    const modal = t.closest?.('#modal-forge, #modal-inventory');
+    if (!modal) return;
+    const mid = modal.id;
+    const st = _modalScrollSnap[mid];
+    if (!st) return;
+    if (performance.now() < st.lockUntil) return;
+    // Do not overwrite saved scroll while an Inventory detail popup is covering the list
+    if (mid === 'modal-inventory' && modal.querySelector('.inv-detail-card')) return;
+    const snap = captureModalScrollEntries(mid);
+    if (snap) {
+      st.entries = snap.entries;
+      st.winY = snap.winY;
+    }
+  }, true);
+
+  // Capture-phase click handler for:
+  // (1) Floor Gear Gift Box direct opening inside #modal-inventory
+  // (2) Scroll preservation in #modal-forge (on enhance / item click) & #modal-inventory (on item click / detail X close)
+  document.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!target || target.nodeType !== 1) return;
+
+    // --- A) #modal-forge Scroll Preservation ---
+    const forgeModal = target.closest('#modal-forge');
+    if (forgeModal && !forgeModal.classList.contains('hidden')) {
+      const btn = target.closest('button');
+      const bTxt = (btn?.textContent || '').trim();
+      const isModalClose = Boolean(btn && (btn.classList.contains('modal-close') || btn.id?.includes('close') || (/^[×✕X]$/.test(bTxt) && !btn.closest('.inv-detail-card'))));
+      const isTopTab = Boolean(btn && /^(장비\s*강화|장비\s*제작)$/.test(bTxt));
+      if (isModalClose || isTopTab) {
+        _modalScrollSnap['modal-forge'].entries = [];
+        _modalScrollSnap['modal-forge'].winY = 0;
+        _modalScrollSnap['modal-forge'].lockUntil = 0;
+      } else {
+        const snap = captureModalScrollEntries('modal-forge');
+        if (snap && (snap.entries.length > 0 || snap.winY > 0)) {
+          scheduleModalScrollRestore('modal-forge', snap);
+        }
+      }
+      return;
+    }
+
+    // --- B) #modal-inventory Floor Gift Box Interceptor + Scroll Preservation ---
+    const invModal = target.closest('#modal-inventory');
+    if (invModal && !invModal.classList.contains('hidden')) {
+      // Track if user clicked a floor gear gift box tile
+      const consEl = target.closest('[data-cid], [data-cons-id], [data-item-id]');
+      const candCid = consEl?.dataset?.cid || consEl?.dataset?.consId || consEl?.dataset?.itemId || '';
+      if (candCid && candCid.startsWith('gift_box_f')) {
+        _lastSelectedFloorBoxId = candCid;
+      } else if (consEl && candCid) {
+        _lastSelectedFloorBoxId = null;
+      }
+
+      const btn = target.closest('button');
+      const bTxt = (btn?.textContent || '').trim();
+
+      // Intercept Floor Gear Gift Box open buttons ("1개 개봉", "모두 개봉", "전체 개봉", "개봉", "사용")
+      if (btn && !btn.disabled && !btn.closest('#sao-floor-box-result') && /개봉|사용/.test(bTxt)) {
+        const detBox = btn.closest('.inv-detail-card, .inv-confirm-card, .inv-modal-detail') || invModal;
+        const detTxt = detBox?.textContent || '';
+        const flMatch = detTxt.match(/(\d+)층\s*장비\s*선물상자/);
+        const boxId = flMatch ? `gift_box_f${flMatch[1]}` : (_lastSelectedFloorBoxId && (save?.consumables?.[_lastSelectedFloorBoxId] || 0) > 0 ? _lastSelectedFloorBoxId : null);
+        if (boxId && CONSUMABLE_ITEMS?.[boxId]?.isFloorGearBox) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          const owned = save?.consumables?.[boxId] || 0;
+          let qtyOpen = 1;
+          if (/모두|전체|일괄/.test(bTxt)) qtyOpen = owned;
+          else {
+            const qm = bTxt.match(/(\d+)\s*개/);
+            if (qm) qtyOpen = Number(qm[1]) || 1;
+          }
+          const snapBefore = captureModalScrollEntries('modal-inventory') || _modalScrollSnap['modal-inventory'];
+          if (openFloorGearGiftBox(save, boxId, qtyOpen, { showModal: true })) {
+            openInventoryModal('consumables');
+            scheduleModalScrollRestore('modal-inventory', snapBefore);
+          }
+          return;
+        }
+      }
+
+      // Preserve Inventory scroll when clicking items, opening detail card, or pressing X / backdrop to close detail card!
+      const isMainInvTab = Boolean(btn && /^(장비|소모품|능력치|펫|분해|창고|프리셋|상세|특성)$/.test(bTxt));
+      const isEntireModalClose = Boolean(btn && !btn.closest('.inv-detail-card') && (btn.classList.contains('modal-close') || btn.id?.includes('close') || btn.closest('.modal-header')));
+      if (isMainInvTab || isEntireModalClose) {
+        _modalScrollSnap['modal-inventory'].entries = [];
+        _modalScrollSnap['modal-inventory'].winY = 0;
+        _modalScrollSnap['modal-inventory'].detailOpenSnap = null;
+        _modalScrollSnap['modal-inventory'].lockUntil = 0;
+        return;
+      }
+
+      const inDetail = Boolean(target.closest('.inv-detail-card, .inv-detail-overlay, .inv-detail-backdrop'));
+      const hasDetailOpen = Boolean(invModal.querySelector('.inv-detail-card'));
+      if (inDetail || hasDetailOpen) {
+        // Closing detail card (X button / backdrop) or clicking an action inside detail card:
+        // restore the scroll snapshot taken right BEFORE the detail card opened!
+        const snapToUse = _modalScrollSnap['modal-inventory'].detailOpenSnap || {
+          entries: _modalScrollSnap['modal-inventory'].entries,
+          winY: _modalScrollSnap['modal-inventory'].winY
+        };
+        if (snapToUse && ((snapToUse.entries && snapToUse.entries.length > 0) || snapToUse.winY > 0)) {
+          scheduleModalScrollRestore('modal-inventory', snapToUse);
+        }
+      } else {
+        // Clicking an equipment/consumable tile in the list: capture current scroll & preserve it!
+        const snapNow = captureModalScrollEntries('modal-inventory');
+        if (snapNow && (snapNow.entries.length > 0 || snapNow.winY > 0)) {
+          _modalScrollSnap['modal-inventory'].detailOpenSnap = snapNow;
+          scheduleModalScrollRestore('modal-inventory', snapNow);
+        }
+      }
+    }
+  }, true);
+
   const _pureBladeObserver = new MutationObserver((mutations) => {
     if (_sanitizingPureBladeUi) return;
     _sanitizingPureBladeUi = true;
@@ -17128,6 +17443,10 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       }
       touched.forEach((elRoot) => {
         try { sanitizePureBladeUiRoot(elRoot); } catch (err) { console.error('[SAO UI Sanitize]', err); }
+        const mid = elRoot?.id;
+        if ((mid === 'modal-forge' || mid === 'modal-inventory') && _modalScrollSnap[mid] && performance.now() < _modalScrollSnap[mid].lockUntil) {
+          restoreModalScrollEntries(mid, _modalScrollSnap[mid]);
+        }
       });
     } finally {
       _sanitizingPureBladeUi = false;
