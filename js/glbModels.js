@@ -23,6 +23,8 @@ export const GLB_PATHS = {
   boss_tree_golem: './assets/models/boss_tree_golem.glb',
   magma_golem: './assets/models/magma_golem.glb',
   bone_golem_boss: './assets/models/bone_golem_boss.glb',
+  bog_golem: './assets/models/bog_golem.glb',
+  flower_tree_golem_boss: './assets/models/flower_tree_golem_boss.glb',
   villager_klein: './assets/models/villager_klein.glb',
   villager_knight: './assets/models/villager_knight.glb',
   villager_rogue: './assets/models/villager_rogue.glb'
@@ -2658,6 +2660,8 @@ export function createAnimatedGlbModel(key, opts = {}) {
     : key === 'goblin_assassin' ? 0.72 * scale
     : key === 'goblin_mage' ? 0.76 * scale
     : key === 'magma_goblin' ? 0.68 * scale
+    : key === 'flower_tree_golem_boss' ? 1.68 * scale
+    : key === 'bog_golem' ? 1.06 * scale
     : key === 'bone_golem_boss' ? 1.72 * scale
     : key === 'magma_golem' ? 1.00 * scale
     : key === 'boss_tree_golem' ? 1.82 * scale
@@ -2678,9 +2682,9 @@ export function createAnimatedGlbModel(key, opts = {}) {
 
   // Subtle ground ring for Floor Boss / Mid-Boss / Ally readability
   if (isBoss) {
-    const rIn = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.28 : (key === 'orc_berserker' ? 1.55 : (key === 'ashen_troll' ? 1.72 : (key === 'bone_golem_boss' ? 1.78 : (key === 'boss_tree_golem' ? 1.92 : 1.85))));
-    const rOut = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.58 : (key === 'orc_berserker' ? 1.88 : (key === 'ashen_troll' ? 2.08 : (key === 'bone_golem_boss' ? 2.16 : (key === 'boss_tree_golem' ? 2.32 : 2.22))));
-    const rCol = key === 'goblin_mage' ? 0xa855f7 : (key === 'goblin_assassin' ? 0xc026d3 : (key === 'orc_berserker' ? 0xdc2626 : (key === 'ashen_troll' ? 0x14b8a6 : (key === 'boss_tree_golem' ? 0x22c55e : (key === 'bone_golem_boss' ? 0xe2e8f0 : 0xef4444)))));
+    const rIn = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.28 : (key === 'orc_berserker' ? 1.55 : (key === 'ashen_troll' ? 1.72 : (key === 'bone_golem_boss' ? 1.78 : (key === 'flower_tree_golem_boss' ? 1.76 : (key === 'boss_tree_golem' ? 1.92 : 1.85)))));
+    const rOut = (key === 'goblin_assassin' || key === 'goblin_mage') ? 1.58 : (key === 'orc_berserker' ? 1.88 : (key === 'ashen_troll' ? 2.08 : (key === 'bone_golem_boss' ? 2.16 : (key === 'flower_tree_golem_boss' ? 2.14 : (key === 'boss_tree_golem' ? 2.32 : 2.22)))));
+    const rCol = key === 'goblin_mage' ? 0xa855f7 : (key === 'goblin_assassin' ? 0xc026d3 : (key === 'orc_berserker' ? 0xdc2626 : (key === 'ashen_troll' ? 0x14b8a6 : (key === 'boss_tree_golem' ? 0x22c55e : (key === 'bone_golem_boss' ? 0xe2e8f0 : (key === 'flower_tree_golem_boss' ? 0xf472b6 : 0xef4444))))));
     const bossRing = new THREE.Mesh(
       new THREE.RingGeometry(rIn, rOut, 36),
       new THREE.MeshBasicMaterial({ color: rCol, transparent: true, opacity: 0.76, side: THREE.DoubleSide })
@@ -2897,6 +2901,22 @@ export function createAnimatedGlbModel(key, opts = {}) {
         this.actionTimer = this.actionDuration;
         return { variant: v, duration: this.actionDuration };
       }
+      if (key === 'bog_golem') {
+        const v = typeof comboStep === 'number' ? (comboStep % 2) : ((this.comboIndex + 1) % 2);
+        this.comboIndex = v;
+        this.actionType = 'attack';
+        this.actionDuration = v === 1 ? 0.66 : 0.52;
+        this.actionTimer = this.actionDuration;
+        return { variant: v, duration: this.actionDuration };
+      }
+      if (key === 'flower_tree_golem_boss') {
+        const v = typeof comboStep === 'number' ? (comboStep % 3) : ((this.comboIndex + 1) % 3);
+        this.comboIndex = v;
+        this.actionType = 'attack';
+        this.actionDuration = v === 0 ? 0.58 : (v === 1 ? 0.72 : 0.68);
+        this.actionTimer = this.actionDuration;
+        return { variant: v, duration: this.actionDuration };
+      }
 
       if (typeof comboStep === 'number') this.comboIndex = comboStep % 3;
       else this.comboIndex = (this.comboIndex + 1) % 3;
@@ -3071,6 +3091,10 @@ export function createAnimatedGlbModel(key, opts = {}) {
           this._applyMagmaGolemCombatPose(p);
         } else if (key === 'bone_golem_boss') {
           this._applyBoneColossusCombatPose(p);
+        } else if (key === 'bog_golem') {
+          this._applyBogGolemCombatPose(p);
+        } else if (key === 'flower_tree_golem_boss') {
+          this._applyFlowerTreeGolemCombatPose(p);
         }
 
         if (this.actionTimer <= 0) {
@@ -3744,6 +3768,78 @@ export function createAnimatedGlbModel(key, opts = {}) {
         applyParentDeltaEuler(bones.Head, -0.28 * env, 0, 0);
         applyParentDeltaEuler(bones.RightArm, (-0.40 + s * 0.96) * decay, s * 0.42, -1.08 * decay);
         applyParentDeltaEuler(bones.LeftArm, (-0.40 + s * 0.96) * decay, -s * 0.42, 1.08 * decay);
+      }
+    },
+
+    _applyBogGolemCombatPose(p) {
+      if (this.actionType === 'windup') {
+        const w = Math.min(1, p * 1.4);
+        cloned.position.y = 0.04 * w;
+        applyParentDeltaEuler(bones.Spine1, -0.18 * w, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.36 * w, 0.22 * w, -1.12 * w);
+        applyParentDeltaEuler(bones.LeftArm, -0.36 * w, -0.22 * w, 1.12 * w);
+        return;
+      }
+      if (this.actionType !== 'attack') return;
+      const env = Math.sin(p * Math.PI);
+      const decay = p > 0.76 ? 1 - (p - 0.76) / 0.24 : 1;
+      if (this.comboIndex === 0) {
+        const sw = p < 0.26 ? -(p / 0.26) * 0.92 : -0.92 + Math.min(1, (p - 0.26) / 0.44) * 2.02;
+        const s = sw * decay;
+        cloned.position.z = baseOffsetZ + env * 0.28;
+        applyParentDeltaEuler(bones.Spine1, 0.14 * env, s * 0.30, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.14 * env, s * 0.34, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.22 * decay, (0.20 + s * 0.92) * decay, -0.82 * decay);
+        applyParentDeltaEuler(bones.LeftArm, 0.16 * env, -0.34 * env, 0.42 * env);
+      } else {
+        const sl = p < 0.30 ? -(p / 0.30) : -1 + Math.min(1, (p - 0.30) / 0.38) * 2.32;
+        const s = sl * decay;
+        cloned.position.y = Math.max(0, Math.sin(Math.min(1, p * 1.35) * Math.PI) * 0.22);
+        cloned.position.z = baseOffsetZ + Math.max(0, s) * 0.32;
+        applyParentDeltaEuler(bones.Spine1, (0.34 * s + 0.12) * decay, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, (-0.34 + s * 1.04) * decay, 0.28 * decay, (-1.22 + s * 0.68) * decay);
+        applyParentDeltaEuler(bones.LeftArm, (-0.34 + s * 1.04) * decay, -0.28 * decay, (1.22 - s * 0.68) * decay);
+      }
+    },
+
+    _applyFlowerTreeGolemCombatPose(p) {
+      if (this.actionType === 'windup') {
+        const w = Math.min(1, p * 1.4);
+        const pulse = Math.sin(performance.now() * 0.018) * 0.06;
+        cloned.position.y = (0.12 + pulse) * w;
+        applyParentDeltaEuler(bones.Spine1, -0.16 * w, 0, 0);
+        applyParentDeltaEuler(bones.Spine2, -0.14 * w, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.38 * w, 0.42 * w, (-1.28 - pulse) * w);
+        applyParentDeltaEuler(bones.LeftArm, -0.38 * w, -0.42 * w, (1.28 + pulse) * w);
+        return;
+      }
+      if (this.actionType !== 'attack') return;
+      const env = Math.sin(p * Math.PI);
+      const decay = p > 0.76 ? 1 - (p - 0.76) / 0.24 : 1;
+      if (this.comboIndex === 0) {
+        // Graceful vine whip cross-sweep
+        const sw = p < 0.24 ? -(p / 0.24) * 0.90 : -0.90 + Math.min(1, (p - 0.24) / 0.44) * 1.96;
+        const s = sw * decay;
+        cloned.position.z = baseOffsetZ + env * 0.28;
+        applyParentDeltaEuler(bones.Spine1, 0.14 * env, s * 0.34, 0);
+        applyParentDeltaEuler(bones.Spine2, 0.14 * env, s * 0.38, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.18 * decay, (0.24 + s * 0.94) * decay, -0.88 * decay);
+        applyParentDeltaEuler(bones.LeftArm, 0.14 * env, -0.42 * env, 0.56 * env);
+      } else if (this.comboIndex === 1) {
+        // Blooming Radiance / Petal Orbit Cast (arms open wide skyward)
+        cloned.position.y = env * 0.26;
+        applyParentDeltaEuler(bones.Spine1, -0.22 * env, 0, 0);
+        applyParentDeltaEuler(bones.Spine2, -0.18 * env, 0, 0);
+        applyParentDeltaEuler(bones.Head, -0.24 * env, 0, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.45 * env, -0.55 * env, -1.45 * env);
+        applyParentDeltaEuler(bones.LeftArm, -0.45 * env, 0.55 * env, 1.45 * env);
+      } else {
+        // Thorn Vine Wrap / Seed Detonation Spin Cast
+        cloned.rotation.y = baseYaw + p * Math.PI * 2;
+        cloned.position.y = env * 0.18;
+        applyParentDeltaEuler(bones.Spine2, 0.16 * env, 0.25 * env, 0);
+        applyParentDeltaEuler(bones.RightArm, -0.22 * env, 0.45 * env, -1.18 * env);
+        applyParentDeltaEuler(bones.LeftArm, -0.22 * env, -0.45 * env, 1.18 * env);
       }
     }
   };

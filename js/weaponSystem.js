@@ -731,6 +731,18 @@ export function installWeaponSystem() {
         ]
       };
     }
+    if (!GEAR_SETS.f8_flowergolem) {
+      GEAR_SETS.f8_flowergolem = {
+        id: 'f8_flowergolem',
+        name: '만개한 꽃거신',
+        tag: '8층 만개 온실 · 반사/생명',
+        statBias: ['str', 'vit', 'agi'],
+        bonuses: [
+          { count: 2, hpPct: 18, patkPct: 12, desc: '최대 HP +18%, 공격력 +12%' },
+          { count: 4, patkPct: 25, critPct: 9, stats: { str: 9, vit: 8 }, desc: '공격력 +25%, 치명타 +9%, 힘 +9, 체력 +8' }
+        ]
+      };
+    }
     Object.values(GEAR_SETS).forEach((gs) => {
       if (!gs) return;
       if (Array.isArray(gs.statBias)) {
@@ -915,6 +927,37 @@ export function installWeaponSystem() {
       }
     }
 
+    // v21.69: Open Floor 8 (Ancient Bog Marsh & Blooming Flower Tree Golem Boss) & push lockedFuture to Floor 9~100!
+    if (!FLOORS.some((f) => f && f.floor === 8 && !f.lockedFuture)) {
+      const f7 = FLOORS.find((f) => f && f.floor === 7 && !f.lockedFuture) || FLOORS[FLOORS.length - 1] || {};
+      const f8Def = {
+        ...f7,
+        floor: 8,
+        lockedFuture: false,
+        dungeonId: '8-1',
+        theme: '고대 늪이끼 습지 (늪이끼 골렘)',
+        name: '만개의 수호자 꽃 나무골렘',
+        mechanicType: 'flower_tree_golem',
+        minLv: 29,
+        maxLv: 35,
+        maxHp: Math.round((f7.maxHp || 75600) * 1.38),
+        atk: Math.round((f7.atk || 445) * 1.20),
+        rewardExp: Math.round((f7.rewardExp || 980) * 1.35),
+        rewardCol: Math.round((f7.rewardCol || 7640) * 1.32),
+        rewardStone: Math.round((f7.rewardStone || 31) * 1.28),
+        dropSets: ['f8_flowergolem'],
+        gimmick: '만개의 심판(원형 꽃 안전지대 5개/2페 3개, 이탈 시 HP 70% 피해)·1줄 가시덩굴 갑주(8초 무효+30% 반사)·2줄 마비 꽃가루 8개(3초 마비)·3줄 생명의 꽃(솔로3/파티5, 12초 내 미파괴 시 개당 20% 회복) + 도넛 씨앗 폭탄 & 역회전 꽃잎 궤도!',
+        _bal213: true
+      };
+      const lockedIdx8 = FLOORS.findIndex((f) => f && f.lockedFuture);
+      if (lockedIdx8 >= 0) {
+        FLOORS[lockedIdx8].floor = 9;
+        FLOORS.splice(lockedIdx8, 0, f8Def);
+      } else {
+        FLOORS.push(f8Def);
+      }
+    }
+
     // v21.68: Sync Floor 1~5 Gear Set display names & tags in-place to match each floor's current boss theme (preserves existing saved setIds!)
     const BOSS_THEMED_FLOOR_SET_META = {
       1: { name: '폭군 멧돼지', tag: '1층 에메랄드 초원 · 야수/돌진' },
@@ -1021,6 +1064,25 @@ export function installWeaponSystem() {
         _bal213: true
       };
     }
+    if (!DUNGEONS['8-1']) {
+      const dg7 = DUNGEONS['7-1'] || { mobHp: 3146, midBossHp: 9016, mobAtk: 216, midBossAtk: 331, mobExp: 176, mobCol: 579, waves: [4, 5, 'midboss'] };
+      DUNGEONS['8-1'] = {
+        ...dg7,
+        id: '8-1',
+        floor: 8,
+        name: '고대 늪이끼 습지 (늪이끼 골렘 서식지)',
+        mobName: '늪이끼 골렘',
+        midBossName: '고대 늪지 거신 골렘',
+        mobHp: Math.round((dg7.mobHp || 3146) * 1.36),
+        midBossHp: Math.round((dg7.midBossHp || 9016) * 1.38),
+        mobAtk: Math.round((dg7.mobAtk || 216) * 1.20),
+        midBossAtk: Math.round((dg7.midBossAtk || 331) * 1.22),
+        mobExp: Math.round((dg7.mobExp || 176) * 1.34),
+        mobCol: Math.round((dg7.mobCol || 579) * 1.32),
+        waves: [4, 5, 'midboss'],
+        _bal213: true
+      };
+    }
     delete DUNGEONS['2-2'];
   }
 }
@@ -1033,7 +1095,8 @@ export const FLOOR_DROP_LEVEL_RANGES = {
   4: { minLv: 9, maxLv: 15 },
   5: { minLv: 14, maxLv: 20 },
   6: { minLv: 19, maxLv: 25 },
-  7: { minLv: 24, maxLv: 30 }
+  7: { minLv: 24, maxLv: 30 },
+  8: { minLv: 29, maxLv: 35 }
 };
 
 const WEAPON_DISPLAY_BASE_NAMES = {

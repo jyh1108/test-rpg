@@ -91,6 +91,7 @@ import { createFloor4Arena } from './floor4.js';
 import { createFloor5Arena } from './floor5.js';
 import { createFloor6Arena } from './floor6.js';
 import { createFloor7Arena } from './floor7.js';
+import { createFloor8Arena } from './floor8.js';
 import { createDuelArena } from './duelArena.js';
 import { initInventoryUI, openInventoryModal } from './inventory.js';
 import { initSkillsUI, openSkillsModal } from './skills.js';
@@ -292,18 +293,32 @@ if (CRAFT_MATERIALS && typeof CRAFT_MATERIALS === 'object') {
     ...(typeof f5Base.costCol === 'number' ? { costCol: Math.round(f5Base.costCol * 1.75) } : {}),
     desc: '7층 마그마 골렘과 백골 심연 거신에게서 얻는 불타는 유골 결정핵'
   };
+  CRAFT_MATERIALS.mat_f8 = {
+    ...f5Base,
+    id: 'mat_f8',
+    floor: 8,
+    name: '만개한 고목의 꽃핵',
+    shortName: '고목 꽃핵',
+    icon: '🌸',
+    rarityId: 'legendary',
+    minLv: 29,
+    maxLv: 35,
+    ...(typeof f5Base.colCost === 'number' ? { colCost: Math.round(f5Base.colCost * 2.15) } : {}),
+    ...(typeof f5Base.costCol === 'number' ? { costCol: Math.round(f5Base.costCol * 2.15) } : {}),
+    desc: '8층 늪이끼 골렘과 만개의 수호자 꽃 나무골렘에게서 얻는 생명의 꽃 결정핵'
+  };
 }
 function ensureExtendedMaterials(c) {
   if (!c) return;
   if (!c.materials || typeof c.materials !== 'object') c.materials = {};
-  for (let fl = 1; fl <= 7; fl++) {
+  for (let fl = 1; fl <= 8; fl++) {
     const k = `mat_f${fl}`;
     if (typeof c.materials[k] !== 'number' || Number.isNaN(c.materials[k])) c.materials[k] = 0;
   }
 }
 function rollSafeMaterialDrop(floorNum, source = 'midboss') {
   if (floorNum >= 6) {
-    const fl = Math.min(7, Math.max(6, Number(floorNum) || 6));
+    const fl = Math.min(8, Math.max(6, Number(floorNum) || 6));
     const qty = source === 'boss' ? (2 + Math.floor(Math.random() * 2)) : (1 + (Math.random() < 0.45 ? 1 : 0));
     return { matId: `mat_f${fl}`, qty };
   }
@@ -324,6 +339,11 @@ function getSafeFloorBossElement(floorNum) {
     if (ELEMENTS?.earth) return 'earth';
     return 'none';
   }
+  if (floorNum === 8) {
+    if (ELEMENTS?.poison) return 'poison';
+    if (ELEMENTS?.wind) return 'wind';
+    return 'none';
+  }
   return getFloorBossElement(floorNum);
 }
 function getSafeDungeonMobElement(floorNum, isMidBoss = false) {
@@ -335,6 +355,11 @@ function getSafeDungeonMobElement(floorNum, isMidBoss = false) {
   }
   if (floorNum === 7) {
     if (ELEMENTS?.fire) return 'fire';
+    return 'none';
+  }
+  if (floorNum === 8) {
+    if (ELEMENTS?.poison) return 'poison';
+    if (ELEMENTS?.earth) return 'earth';
     return 'none';
   }
   return getDungeonMobElement(floorNum, isMidBoss);
@@ -399,13 +424,13 @@ function isGiftBoxConsumableId(id) {
 }
 
 function getFloorDungeonGiftBoxId(floorNum) {
-  const fl = Math.max(1, Math.min(7, Number(floorNum) || 1));
+  const fl = Math.max(1, Math.min(8, Number(floorNum) || 1));
   return `gift_box_f${fl}`;
 }
 
 if (CONSUMABLE_ITEMS && typeof CONSUMABLE_ITEMS === 'object') {
-  const floorBoxRarities = { 1: 'rare', 2: 'rare', 3: 'epic', 4: 'epic', 5: 'legendary', 6: 'legendary', 7: 'legendary' };
-  for (let fl = 1; fl <= 7; fl++) {
+  const floorBoxRarities = { 1: 'rare', 2: 'rare', 3: 'epic', 4: 'epic', 5: 'legendary', 6: 'legendary', 7: 'legendary', 8: 'legendary' };
+  for (let fl = 1; fl <= 8; fl++) {
     const id = `gift_box_f${fl}`;
     const def = {
       ...BASE_GIFT_BOX_PROTO,
@@ -438,7 +463,7 @@ function openFloorGearGiftBox(charObj, itemId) {
   charObj.consumables[itemId] = curQty - 1;
   if (charObj.consumables[itemId] <= 0) delete charObj.consumables[itemId];
 
-  const fl = Math.max(1, Math.min(7, Number(def.floorNum) || 1));
+  const fl = Math.max(1, Math.min(8, Number(def.floorNum) || 1));
   const dropCount = Math.random() < 0.5 ? 1 : 2;
   const opened = [];
   let storageCnt = 0;
@@ -1140,6 +1165,7 @@ const floor4Arena = createFloor4Arena(scene);
 const floor5Arena = createFloor5Arena(scene);
 const floor6Arena = createFloor6Arena(scene);
 const floor7Arena = createFloor7Arena(scene);
+const floor8Arena = createFloor8Arena(scene);
 const duelArena = createDuelArena(scene);
 const combatVfx = createCombatVfxManager(scene);
 
@@ -1376,6 +1402,12 @@ function buildMobMesh(floorNum, isMidBoss = false, mobKind = null) {
       isMidBoss
     });
     if (glb) return glb;
+  } else if (floorNum === 8) {
+    const glb = createAnimatedGlbModel('bog_golem', {
+      scale: isMidBoss ? 0.96 : 0.72,
+      isMidBoss
+    });
+    if (glb) return glb;
   }
   const mesh = createMobMesh(floorNum, isMidBoss);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
@@ -1426,6 +1458,12 @@ function buildBossMesh(floorNum) {
       isBoss: true
     });
     if (glb) return glb;
+  } else if (floorNum === 8) {
+    const glb = createAnimatedGlbModel('flower_tree_golem_boss', {
+      scale: 1.88,
+      isBoss: true
+    });
+    if (glb) return glb;
   }
   const mesh = createBossMesh(floorNum);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
@@ -1440,6 +1478,7 @@ function setDuelArenaVisual() {
   floor5Arena.setVisible(false);
   floor6Arena.setVisible(false);
   floor7Arena.setVisible(false);
+  floor8Arena.setVisible(false);
   duelArena.setVisible(false);
   arenaGroup.visible = false;
   duelArena.setVisible(true);
@@ -1461,6 +1500,7 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
   const useFloor5Field = floorNum === 5;
   const useFloor6Field = floorNum === 6;
   const useFloor7Field = floorNum === 7;
+  const useFloor8Field = floorNum === 8;
   floor1Arena.setVisible(useFloor1Field);
   const f2Variant = isBoss ? 'boss' : '2-2';
   floor2Arena.setVisible(useFloor2Field, f2Variant);
@@ -1469,7 +1509,8 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
   floor5Arena.setVisible(useFloor5Field, isBoss ? 'boss' : 'dungeon');
   floor6Arena.setVisible(useFloor6Field, isBoss ? 'boss' : 'dungeon');
   floor7Arena.setVisible(useFloor7Field, isBoss ? 'boss' : 'dungeon');
-  arenaGroup.visible = !useFloor1Field && !useFloor2Field && !useFloor3Field && !useFloor4Field && !useFloor5Field && !useFloor6Field && !useFloor7Field;
+  floor8Arena.setVisible(useFloor8Field, isBoss ? 'boss' : 'dungeon');
+  arenaGroup.visible = !useFloor1Field && !useFloor2Field && !useFloor3Field && !useFloor4Field && !useFloor5Field && !useFloor6Field && !useFloor7Field && !useFloor8Field;
   if (useFloor1Field) {
     scene.background.setHex(isBoss ? 0x628ec2 : 0x7cb9eb);
     scene.fog.color.setHex(isBoss ? 0x89aecf : 0xb3daf5);
@@ -1569,6 +1610,22 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
       scene.fog.density = 0.0086;
       dirLight.color.setHex(0xffdfc2);
       dirLight.intensity = 1.68;
+    }
+  } else if (useFloor8Field) {
+    if (isBoss) {
+      // Floor 8 Boss: Blooming Ancient Greenhouse Sanctuary (sunlit rose-emerald garden glow)
+      scene.background.setHex(0x2d3f35);
+      scene.fog.color.setHex(0x3f574a);
+      scene.fog.density = 0.0076;
+      dirLight.color.setHex(0xfff1f5);
+      dirLight.intensity = 1.72;
+    } else {
+      // 8-1 Dungeon: Ancient Bog Moss Marsh (misty emerald-teal bog light)
+      scene.background.setHex(0x1b322b);
+      scene.fog.color.setHex(0x27473d);
+      scene.fog.density = 0.0086;
+      dirLight.color.setHex(0xd8fff2);
+      dirLight.intensity = 1.66;
     }
   } else {
     scene.background.setHex(0x090f1d);
@@ -1761,6 +1818,7 @@ function setTownEnvironment(isTown) {
   floor5Arena.setVisible(false);
   floor6Arena.setVisible(false);
   floor7Arena.setVisible(false);
+  floor8Arena.setVisible(false);
   duelArena.setVisible(false);
   combatVfx.setBrightArenaMode(false);
   arenaGroup.visible = !isTown;
@@ -1858,6 +1916,9 @@ const state = {
   totems: [],
   telegraphs: [],
   projectiles: [],
+  f8SafeZones: [],
+  f8PollenZones: [],
+  f8PetalOrbits: [],
   duel: null,
   hitstopTimer: 0,
   shakeTimer: 0,
@@ -2114,7 +2175,7 @@ function updateBossWorldHud(bossObj, w, h, modalOpen) {
   }
 
   const gKey = bossObj.mesh?.userData?.glbKey;
-  const hudY = gKey === 'boss_tree_golem' ? 4.15 : (gKey === 'bone_golem_boss' ? 3.65 : (gKey === 'ashen_troll' ? 3.45 : (gKey === 'forest_pig' ? 3.55 : (gKey === 'goblin_assassin' ? 2.75 : 3.15))));
+  const hudY = gKey === 'boss_tree_golem' ? 4.15 : (gKey === 'flower_tree_golem_boss' ? 3.95 : (gKey === 'bone_golem_boss' ? 3.65 : (gKey === 'ashen_troll' ? 3.45 : (gKey === 'forest_pig' ? 3.55 : (gKey === 'goblin_assassin' ? 2.75 : 3.15)))));
   _mobProjVec.set(bossObj.x, hudY, bossObj.z).project(camera);
   _bossSideProjVec.set(bossObj.x, hudY + 0.10, bossObj.z).project(camera);
 
@@ -2154,6 +2215,41 @@ function updateMobHpBarsFrame() {
   // Floor Boss SAO World-Space Overhead + Stacked Slanted Side Bars
   if (state.combatType === 'boss' && state.boss) {
     updateBossWorldHud(state.boss, w, h, modalOpen);
+    // Render overhead HP bars on Floor 8 Healing Flowers (state.totems)
+    for (let ti = 0; ti < state.totems.length; ti++) {
+      const t = state.totems[ti];
+      if (!t || !t.isF8Flower || t.hp <= 0) continue;
+      if (!t.hpBarEl) {
+        const layer = document.getElementById('floating-layer');
+        if (layer) {
+          const el = document.createElement('div');
+          el.className = 'mob-hp-bar';
+          el.style.display = 'none';
+          el.innerHTML = `<div class="mob-hp-track"><div class="mob-hp-fill" style="width:100%;background:linear-gradient(90deg,#ec4899,#f472b6,#fde047)"></div></div>`;
+          layer.appendChild(el);
+          t.hpBarEl = el;
+          t.hpFillEl = el.querySelector('.mob-hp-fill');
+          t.hpVisible = false;
+        }
+      }
+      if (t.hpBarEl) {
+        if (modalOpen) {
+          if (t.hpVisible) { t.hpBarEl.style.display = 'none'; t.hpVisible = false; }
+        } else {
+          _mobProjVec.set(t.x, 2.35, t.z).project(camera);
+          if (_mobProjVec.z > -1 && _mobProjVec.z < 1) {
+            const sx = ((_mobProjVec.x * 0.5 + 0.5) * w) | 0;
+            const sy = ((-_mobProjVec.y * 0.5 + 0.5) * h) | 0;
+            if (!t.hpVisible) { t.hpBarEl.style.display = 'flex'; t.hpVisible = true; }
+            t.hpBarEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
+            const pct = Math.max(0, Math.min(100, Math.round((t.hp / Math.max(1, t.maxHp)) * 100)));
+            if (t.hpFillEl) t.hpFillEl.style.width = `${pct}%`;
+          } else if (t.hpVisible) {
+            t.hpBarEl.style.display = 'none'; t.hpVisible = false;
+          }
+        }
+      }
+    }
   }
 
   if (state.combatType !== 'dungeon' && state.combatType !== 'boss') return;
@@ -3108,6 +3204,496 @@ function clearPlayerRootSnare() {
   if (playerRootVfxMesh) playerRootVfxMesh.visible = false;
 }
 
+// === v21.69 FLOOR 8 PLAYER PARALYSIS VFX & BLOOMING BOSS MECHANIC HELPERS ===
+let playerParalyzeVfxMesh = null;
+function ensurePlayerParalyzeVfxMesh() {
+  if (playerParalyzeVfxMesh) return playerParalyzeVfxMesh;
+  const grp = new THREE.Group();
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.90, side: THREE.DoubleSide });
+  const sporeMat = new THREE.MeshBasicMaterial({ color: 0xa3e635, transparent: true, opacity: 0.78 });
+  const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 6, 18), ringMat);
+  r1.rotation.x = Math.PI / 2;
+  r1.position.y = 1.05;
+  const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.045, 6, 18), sporeMat);
+  r2.rotation.x = Math.PI / 2 + 0.35;
+  r2.position.y = 1.42;
+  grp.add(r1, r2);
+  const orbGeo = new THREE.OctahedronGeometry(0.11, 0);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const o = new THREE.Mesh(orbGeo, i % 2 === 0 ? ringMat : sporeMat);
+    o.position.set(Math.cos(a) * 0.68, 0.85 + (i % 3) * 0.32, Math.sin(a) * 0.68);
+    grp.add(o);
+  }
+  grp.visible = false;
+  scene.add(grp);
+  playerParalyzeVfxMesh = grp;
+  return grp;
+}
+
+function applyPlayerParalyze(duration = 3.0, label = '🌼 꽃가루 마비!') {
+  if (state.player.downed || state.player.invulnTimer > 0) return false;
+  if ((state.player.paralyzeTimer || 0) > 0 || (state.player.paralyzeImmunityTimer || 0) > 0) return false;
+  const dur = Math.max(0.8, Number(duration) || 3.0);
+  state.player.paralyzeTimer = dur;
+  state.player.swingTimer = 0;
+  state.player.skillLockTimer = 0;
+  state.player.dashTimer = 0;
+  state.pendingSkillEvents = [];
+  cancelPlayerGuard(0);
+  ensurePlayerParalyzeVfxMesh();
+  combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0xfacc15, maxRadius: 1.7, duration: 0.34 });
+  combatVfx.spawnHitSparks({ x: state.player.x, y: 1.1, z: state.player.z, color: 0xfde047, count: 12 });
+  spawnFloatingText(`${label} (${dur.toFixed(1)}s)`, state.player.x, state.player.z, '#fde047');
+  showToast(`🌼 꽃가루에 닿아 ${dur.toFixed(0)}초간 마비되었습니다!`);
+  return true;
+}
+
+function disposeGroupMeshes(grp) {
+  if (!grp) return;
+  scene.remove(grp);
+  grp.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material) {
+      if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+      else obj.material.dispose();
+    }
+  });
+}
+
+function removeTotemAndCleanup(t) {
+  if (!t) return;
+  if (t.hpBarEl) { t.hpBarEl.remove(); t.hpBarEl = null; }
+  if (t.tetherMesh) { disposeGroupMeshes(t.tetherMesh); t.tetherMesh = null; }
+  if (t.mesh) {
+    if (t.isF8Flower) disposeGroupMeshes(t.mesh);
+    else scene.remove(t.mesh);
+    t.mesh = null;
+  }
+}
+
+function clearFloor8BossEffects() {
+  if (state.player) {
+    state.player.paralyzeTimer = 0;
+    state.player.paralyzeImmunityTimer = 0;
+  }
+  if (playerParalyzeVfxMesh) playerParalyzeVfxMesh.visible = false;
+  if (Array.isArray(state.f8SafeZones)) {
+    state.f8SafeZones.forEach((sz) => {
+      if (sz.flowers) sz.flowers.forEach((fl) => disposeGroupMeshes(fl.mesh));
+      if (sz.arenaWarnMesh) disposeGroupMeshes(sz.arenaWarnMesh);
+    });
+    state.f8SafeZones = [];
+  }
+  if (Array.isArray(state.f8PollenZones)) {
+    state.f8PollenZones.forEach((pz) => disposeGroupMeshes(pz.mesh));
+    state.f8PollenZones = [];
+  }
+  if (Array.isArray(state.f8PetalOrbits)) {
+    state.f8PetalOrbits.forEach((po) => disposeGroupMeshes(po.mesh));
+    state.f8PetalOrbits = [];
+  }
+}
+
+function createF8SafeFlowerMesh(radius = 2.55) {
+  const grp = new THREE.Group();
+  const petalMat = new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false });
+  const borderMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.90, side: THREE.DoubleSide, depthWrite: false });
+  const centerMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false });
+
+  // 5 distinct glowing blossom petals arranged in a flower silhouette on the floor
+  for (let p = 0; p < 5; p++) {
+    const a = (p / 5) * Math.PI * 2;
+    const petal = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.56, 16), petalMat);
+    petal.rotation.x = -Math.PI / 2;
+    petal.scale.set(0.84, 1.18, 1);
+    petal.position.set(Math.cos(a) * radius * 0.46, 0.065, Math.sin(a) * radius * 0.46);
+    petal.rotation.z = -a;
+    grp.add(petal);
+  }
+  const core = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.42, 20), centerMat);
+  core.rotation.x = -Math.PI / 2;
+  core.position.y = 0.075;
+  grp.add(core);
+
+  const outerRing = new THREE.Mesh(new THREE.RingGeometry(radius - 0.16, radius, 32), borderMat);
+  outerRing.rotation.x = -Math.PI / 2;
+  outerRing.position.y = 0.082;
+  grp.add(outerRing);
+
+  // Shrinking countdown ring showing exact detonation moment
+  const cdRingMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
+  const cdRing = new THREE.Mesh(new THREE.RingGeometry(radius - 0.14, radius, 32), cdRingMat);
+  cdRing.rotation.x = -Math.PI / 2;
+  cdRing.position.y = 0.09;
+  grp.add(cdRing);
+
+  // Rising soft golden beacon pillar so players spot safe flowers immediately across the arena
+  const beaconMat = new THREE.MeshBasicMaterial({ color: 0xf9a8d4, transparent: true, opacity: 0.20, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const beacon = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.42, radius * 0.65, 3.4, 14, 1, true), beaconMat);
+  beacon.position.y = 1.72;
+  grp.add(beacon);
+
+  grp.userData = { cdRing, petalMat, borderMat, beaconMat };
+  return grp;
+}
+
+function createF8PollenCloudMesh(radius = 2.05) {
+  const grp = new THREE.Group();
+  const baseMat = new THREE.MeshBasicMaterial({ color: 0xeab308, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false });
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 24), baseMat);
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.06;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 0.12, radius, 24), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.072;
+  grp.add(disc, ring);
+
+  // Floating yellow-lime pollen puffs inside the hazard cloud
+  const puffMat = new THREE.MeshBasicMaterial({ color: 0xd9f99d, transparent: true, opacity: 0.62, depthWrite: false });
+  const puffGeo = new THREE.SphereGeometry(0.24, 7, 6);
+  const puffs = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const rr = radius * (0.28 + (i % 2) * 0.36);
+    const puff = new THREE.Mesh(puffGeo, puffMat);
+    puff.position.set(Math.cos(a) * rr, 0.45 + (i % 3) * 0.25, Math.sin(a) * rr);
+    grp.add(puff);
+    puffs.push({ mesh: puff, baseY: puff.position.y, phase: i * 1.1 });
+  }
+  grp.userData = { puffs, baseMat, ringMat };
+  return grp;
+}
+
+function createF8HealingFlowerMesh() {
+  const grp = new THREE.Group();
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.78 });
+  const petalMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xec4899, emissiveIntensity: 0.55, roughness: 0.42 });
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+  const baseRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.75, 1.02, 24),
+    new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+  );
+  baseRing.rotation.x = -Math.PI / 2;
+  baseRing.position.y = 0.07;
+  grp.add(baseRing);
+
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 1.35, 7), stemMat);
+  stem.position.y = 0.68;
+  grp.add(stem);
+
+  const budGrp = new THREE.Group();
+  budGrp.position.y = 1.48;
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 1), coreMat);
+  budGrp.add(core);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2;
+    const pet = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), petalMat);
+    pet.scale.set(0.75, 1.35, 0.40);
+    pet.position.set(Math.cos(a) * 0.54, 0.08, Math.sin(a) * 0.54);
+    pet.rotation.y = -a;
+    pet.rotation.z = -0.45;
+    budGrp.add(pet);
+  }
+  grp.add(budGrp);
+  grp.userData = { budGrp };
+  return grp;
+}
+
+function createF8TetherBeam(x1, z1, x2, z2) {
+  const dx = x2 - x1, dz = z2 - z1;
+  const len = Math.max(0.2, Math.hypot(dx, dz));
+  const geo = new THREE.CylinderGeometry(0.08, 0.08, len, 6);
+  geo.rotateX(Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set((x1 + x2) * 0.5, 1.35, (z1 + z2) * 0.5);
+  mesh.rotation.y = Math.atan2(dx, dz);
+  return mesh;
+}
+
+function triggerFloor8ThornReflect() {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  b.f8ReflectTimer = 8.0;
+  b.f8ReflectMax = 8.0;
+  b.castingSpecial = false;
+  if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerAttack(2);
+  attachBossShieldDome(b, 2.72, 0x9333ea, 0xf43f5e, 0xe879f9);
+  combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xa855f7, maxRadius: 6.5, duration: 0.54 });
+  combatVfx.spawnHitSparks({ x: b.x, y: 2.0, z: b.z, color: 0xf43f5e, count: 22 });
+  state.shakeTimer = Math.max(state.shakeTimer || 0, 0.26);
+  spawnFloatingText('🌹 가시덩굴 갑주! (8초 무효+30% 반사)', b.x, b.z, '#f472b6');
+  showToast('🌹 HP 1줄 감소! 꽃 나무골렘이 8초간 가시덩굴로 휘감았습니다 — 공격 시 피해 무효 + 30% 반사!');
+}
+
+function triggerFloor8PollenScatter() {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  // Clear previous pollen zones before scattering 8 fresh orbiting clouds
+  state.f8PollenZones.forEach((pz) => disposeGroupMeshes(pz.mesh));
+  state.f8PollenZones = [];
+
+  if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerAttack(1);
+  combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xfacc15, maxRadius: 8.5, duration: 0.56 });
+  state.shakeTimer = Math.max(state.shakeTimer || 0, 0.24);
+
+  const count = 8;
+  const baseAng = Math.random() * Math.PI * 2;
+  for (let i = 0; i < count; i++) {
+    const ang = baseAng + (i / count) * Math.PI * 2;
+    const orbitR = (i % 2 === 0) ? 5.2 : 9.4;
+    const px = b.x + Math.cos(ang) * orbitR;
+    const pz = b.z + Math.sin(ang) * orbitR;
+    const pt = { x: px, z: pz };
+    clampArenaPos(pt);
+    const radius = 2.05;
+    const mesh = createF8PollenCloudMesh(radius);
+    mesh.position.set(pt.x, 0, pt.z);
+    scene.add(mesh);
+    state.f8PollenZones.push({
+      x: pt.x, z: pt.z,
+      cx: b.x * 0.45, cz: b.z * 0.45,
+      orbitR,
+      angle: ang,
+      orbitSpd: (i % 2 === 0 ? 0.24 : -0.18),
+      radius,
+      timer: 24.0,
+      mesh
+    });
+  }
+  spawnFloatingText('🌼 마비 꽃가루 8개 산포!', b.x, b.z, '#fde047');
+  showToast('🌼 HP 2줄 감소 (2페이즈)! 주위에 8개의 마비 꽃가루가 퍼집니다 — 밟으면 3초간 마비! (씨앗 도넛 폭발로 소각 가능)');
+}
+
+function triggerFloor8HealingFlowers() {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  // Remove any leftover F8 flowers first
+  for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+    if (state.totems[ti]?.isF8Flower) {
+      removeTotemAndCleanup(state.totems[ti]);
+      state.totems.splice(ti, 1);
+    }
+  }
+
+  const isPartyMode = isOnlineMultiParty(save);
+  const flowerCount = isPartyMode ? 5 : 3;
+  const flowerHp = Math.max(1200, Math.round(b.maxHp * (isPartyMode ? 0.052 : 0.042)));
+  const ringR = 8.8;
+  const baseAng = Math.random() * Math.PI * 2;
+
+  if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerAttack(1);
+  combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf43f5e, maxRadius: 9.5, duration: 0.56 });
+  state.shakeTimer = Math.max(state.shakeTimer || 0, 0.28);
+
+  for (let i = 0; i < flowerCount; i++) {
+    const a = baseAng + (i / flowerCount) * Math.PI * 2;
+    const pt = { x: Math.cos(a) * ringR, z: Math.sin(a) * ringR };
+    clampArenaPos(pt);
+    const mesh = createF8HealingFlowerMesh();
+    mesh.position.set(pt.x, 0, pt.z);
+    scene.add(mesh);
+    const tetherMesh = createF8TetherBeam(pt.x, pt.z, b.x, b.z);
+    scene.add(tetherMesh);
+    state.totems.push({
+      id: `f8_flower_${Date.now()}_${i}`,
+      isF8Flower: true,
+      x: pt.x, z: pt.z,
+      hp: flowerHp, maxHp: flowerHp,
+      mesh, tetherMesh,
+      hpBarEl: null, hpFillEl: null, hpVisible: false
+    });
+    combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0xf472b6, maxRadius: 2.4, duration: 0.40 });
+  }
+
+  b.f8FlowerTimer = 12.0;
+  b.f8FlowerActive = true;
+  spawnFloatingText(`🌺 생명의 꽃 ${flowerCount}개 소환! (12초)`, b.x, b.z, '#f472b6');
+  showToast(`🌺 HP 3줄 감소! 생명의 꽃 ${flowerCount}개(${isPartyMode ? '파티 5개' : '솔로 3개'}) 출현! 12초 내 파괴하지 못하면 남은 꽃 1개당 보스 HP 20% 회복!`);
+}
+
+function triggerFloor8SafeFlowerJudgment() {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  const bCtrl = b.mesh?.userData?.animCtrl;
+  const flowerCount = b.phase2 ? 3 : 5;
+  const castDur = b.phase2 ? 3.35 : 3.85;
+  const safeR = 2.65;
+
+  b.castingSpecial = true;
+  b.swingTimer = castDur + 0.55;
+  if (bCtrl) bCtrl.triggerWindup(castDur);
+
+  const flowers = [];
+  const baseAng = Math.random() * Math.PI * 2;
+  const placeR = 8.4;
+  for (let i = 0; i < flowerCount; i++) {
+    const a = baseAng + (i / flowerCount) * Math.PI * 2;
+    const pt = { x: Math.cos(a) * placeR, z: Math.sin(a) * placeR };
+    clampArenaPos(pt);
+    const mesh = createF8SafeFlowerMesh(safeR);
+    mesh.position.set(pt.x, 0, pt.z);
+    scene.add(mesh);
+    flowers.push({ x: pt.x, z: pt.z, radius: safeR, mesh });
+  }
+
+  // Subtle crimson arena-wide warning ring around perimeter
+  const warnGrp = new THREE.Group();
+  const warnMat = new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
+  const warnDisc = new THREE.Mesh(new THREE.CircleGeometry(17.8, 42), warnMat);
+  warnDisc.rotation.x = -Math.PI / 2;
+  warnDisc.position.y = 0.04;
+  warnGrp.add(warnDisc);
+  scene.add(warnGrp);
+
+  state.f8SafeZones.push({
+    timer: castDur,
+    maxDuration: castDur,
+    flowers,
+    arenaWarnMesh: warnGrp,
+    warnMat
+  });
+
+  combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf472b6, maxRadius: 7.0, duration: 0.50 });
+  spawnFloatingText(`🌸 만개의 심판! 꽃 발판(${flowerCount}개) 위로!`, b.x, b.z, '#f9a8d4');
+  showToast(`🌸 [만개의 심판] 원형 꽃 모양 안전지대 ${flowerCount}개 생성! ${castDur.toFixed(1)}초 내 꽃 위에 올라서지 않으면 최대 HP 70% 피해!`);
+}
+
+function triggerFloor8SeedDonut(targetRef) {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  const bCtrl = b.mesh?.userData?.animCtrl;
+  const cx = targetRef.x;
+  const cz = targetRef.z;
+  const innerSafeR = 2.25;
+  const outerHitR = 5.85;
+  const castDur = b.phase2 ? 1.35 : 1.60;
+
+  b.swingTimer = castDur + 0.45;
+  if (bCtrl) bCtrl.triggerWindup(castDur);
+
+  // Visual Donut Telegraph (Outer danger ring + Inner bright green SAFE circle!)
+  const grp = new THREE.Group();
+  const outerMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.30, side: THREE.DoubleSide, depthWrite: false });
+  const outerRing = new THREE.Mesh(new THREE.RingGeometry(innerSafeR, outerHitR, 36), outerMat);
+  outerRing.rotation.x = -Math.PI / 2;
+  outerRing.position.y = 0.06;
+  const innerMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
+  const innerDisc = new THREE.Mesh(new THREE.CircleGeometry(innerSafeR, 28), innerMat);
+  innerDisc.rotation.x = -Math.PI / 2;
+  innerDisc.position.y = 0.068;
+  const fillMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false });
+  const fillRing = new THREE.Mesh(new THREE.RingGeometry(innerSafeR, outerHitR, 36), fillMat);
+  fillRing.rotation.x = -Math.PI / 2;
+  fillRing.position.y = 0.072;
+  fillRing.scale.set(0.38, 0.38, 1);
+  grp.add(outerRing, innerDisc, fillRing);
+  grp.position.set(cx, 0, cz);
+  scene.add(grp);
+
+  spawnFloatingText('🌰 씨앗 도넛 폭탄! (안쪽 안전)', cx, cz, '#86efac');
+
+  state.telegraphs.push({
+    type: 'f8_donut',
+    x: cx, z: cz,
+    radius: outerHitR,
+    innerSafeR,
+    timer: castDur,
+    maxDuration: castDur,
+    mesh: grp,
+    fillMesh: fillRing,
+    fillMat,
+    onResolve: () => {
+      if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+      const cb = state.boss;
+      if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(2);
+      state.shakeTimer = 0.24;
+      combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xf43f5e, maxRadius: outerHitR, duration: 0.42 });
+      combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0x4ade80, maxRadius: innerSafeR, duration: 0.32 });
+
+      // Synergy: Burn away any paralysis pollen zones overlapping the outer donut blast!
+      let burnedCount = 0;
+      for (let pi = state.f8PollenZones.length - 1; pi >= 0; pi--) {
+        const pz = state.f8PollenZones[pi];
+        const pd = Math.hypot(pz.x - cx, pz.z - cz);
+        if (pd <= outerHitR + pz.radius * 0.6) {
+          combatVfx.spawnHitSparks({ x: pz.x, y: 0.8, z: pz.z, color: 0xf97316, count: 10 });
+          spawnFloatingText('🔥 꽃가루 소각!', pz.x, pz.z, '#fb923c');
+          disposeGroupMeshes(pz.mesh);
+          state.f8PollenZones.splice(pi, 1);
+          burnedCount++;
+        }
+      }
+      if (burnedCount > 0) {
+        showToast(`🔥 씨앗 도넛 폭발로 마비 꽃가루 ${burnedCount}개를 태워 제거했습니다!`);
+      }
+
+      const dPl = Math.hypot(state.player.x - cx, state.player.z - cz);
+      if (!state.player.downed && dPl > innerSafeR && dPl <= outerHitR) {
+        damagePlayer(Math.round(cb.data.atk * 1.24), cb.element || 'none', cb, { unblockable: true });
+      }
+      state.allies.forEach((a) => {
+        const dA = Math.hypot(a.x - cx, a.z - cz);
+        if (!a.downed && dA > innerSafeR && dA <= outerHitR) {
+          const rawAlly = Math.round(cb.data.atk * 0.78);
+          const dmgA = Math.max(10, rawAlly - a.shield);
+          a.shield = Math.max(0, a.shield - rawAlly);
+          a.hp = Math.max(0, a.hp - dmgA);
+          if (a.hp <= 0) a.downed = true;
+        }
+      });
+    }
+  });
+}
+
+function triggerFloor8PetalOrbit() {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerAttack(1);
+  combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf472b6, maxRadius: 7.2, duration: 0.48 });
+
+  // Clear previous orbits if any
+  state.f8PetalOrbits.forEach((po) => disposeGroupMeshes(po.mesh));
+  state.f8PetalOrbits = [];
+
+  const innerCount = 3;
+  const outerCount = b.phase2 ? 5 : 4;
+  const dur = 4.6;
+  const makeBlade = (radius, ang, dir, colorHex) => {
+    const grp = new THREE.Group();
+    const bladeMat = new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
+    const pet = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), bladeMat);
+    pet.scale.set(0.45, 0.25, 1.85);
+    pet.position.y = 0.95;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.84, 14), glowMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.12;
+    grp.add(pet, ring);
+    const bx = b.x + Math.cos(ang) * radius;
+    const bz = b.z + Math.sin(ang) * radius;
+    grp.position.set(bx, 0, bz);
+    scene.add(grp);
+    state.f8PetalOrbits.push({
+      radius,
+      angle: ang,
+      speed: dir * (b.phase2 ? 1.55 : 1.25),
+      hitCd: 0,
+      timer: dur,
+      mesh: grp,
+      x: bx, z: bz
+    });
+  };
+  for (let i = 0; i < innerCount; i++) makeBlade(3.5, (i / innerCount) * Math.PI * 2, 1, 0xf472b6);
+  for (let i = 0; i < outerCount; i++) makeBlade(6.7, (i / outerCount) * Math.PI * 2 + 0.4, -1, 0xfbbf24);
+
+  spawnFloatingText('🌀 이중 역회전 꽃잎 궤도!', b.x, b.z, '#f9a8d4');
+  showToast('🌀 [이중 역회전 꽃잎 궤도] 안쪽·바깥쪽 꽃잎 칼날이 반대로 회전합니다 — 틈새로 회피하세요!');
+}
+
 function attachBossShieldDome(bossObj, radius = 2.65, domeColor = 0x22c55e, wireColor = 0x86efac, ringColor = 0x4ade80) {
   if (!bossObj) return;
   removeBossShieldDome(bossObj);
@@ -3153,9 +3739,10 @@ function clearCombatEntities() {
   clearAllRemotePeers();
   if (state.boss) { removeBossShieldDome(state.boss); if (state.boss.mesh) scene.remove(state.boss.mesh); state.boss = null; }
   clearPlayerRootSnare();
+  clearFloor8BossEffects();
   clearAllMobHpBars();
   state.mobs.forEach((m) => scene.remove(m.mesh)); state.mobs = [];
-  state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
+  state.totems.forEach((t) => removeTotemAndCleanup(t)); state.totems = [];
   clearAllTelegraphs();
   state.projectiles.forEach((p) => { scene.remove(p.mesh); if (p.mat) p.mat.dispose(); if (p.haloMat) p.haloMat.dispose(); }); state.projectiles = [];
   state.pendingSkillEvents = [];
@@ -3184,6 +3771,7 @@ function clearCombatEntities() {
   floor5Arena.setVisible(false);
   floor6Arena.setVisible(false);
   floor7Arena.setVisible(false);
+  floor8Arena.setVisible(false);
   combatVfx.setBrightArenaMode(false);
   combatVfx.clear();
   const lowHpVigClear = document.getElementById('low-hp-vignette');
@@ -3332,7 +3920,10 @@ const CUSTOM_3D_PORTRAIT_SPECS = {
   floor6_midboss: { glbKey: 'tree_golem', bgHex: 0x20351c, rimCol: 0xfacc15, camY: 2.10, camZ: 2.48, lookY: 1.94, rotY: -0.24, isMidBoss: true },
   floor7_boss: { glbKey: 'bone_golem_boss', bgHex: 0x1c1716, rimCol: 0xf97316, camY: 2.02, camZ: 2.65, lookY: 1.88, rotY: 0.24 },
   floor7_mob: { glbKey: 'magma_golem', bgHex: 0x2b140d, rimCol: 0xfb923c, camY: 1.88, camZ: 2.38, lookY: 1.74, rotY: 0.26 },
-  floor7_midboss: { glbKey: 'magma_golem', bgHex: 0x3b120b, rimCol: 0xfde047, camY: 1.90, camZ: 2.32, lookY: 1.76, rotY: -0.24, isMidBoss: true }
+  floor7_midboss: { glbKey: 'magma_golem', bgHex: 0x3b120b, rimCol: 0xfde047, camY: 1.90, camZ: 2.32, lookY: 1.76, rotY: -0.24, isMidBoss: true },
+  floor8_boss: { glbKey: 'flower_tree_golem_boss', bgHex: 0x261a2e, rimCol: 0xf472b6, camY: 1.64, camZ: 2.05, lookY: 1.54, rotY: 0.24 },
+  floor8_mob: { glbKey: 'bog_golem', bgHex: 0x162b24, rimCol: 0x2dd4bf, camY: 2.48, camZ: 3.10, lookY: 2.32, rotY: 0.26 },
+  floor8_midboss: { glbKey: 'bog_golem', bgHex: 0x1c3528, rimCol: 0xfde047, camY: 2.50, camZ: 3.02, lookY: 2.34, rotY: -0.24, isMidBoss: true }
 };
 
 function bakeCustom3dPortrait(pKey) {
@@ -3399,6 +3990,7 @@ function getEffectiveBossPortraitKey(floorNum) {
   if (floorNum === 5) return 'floor5_boss';
   if (floorNum === 6) return 'floor6_boss';
   if (floorNum === 7) return 'floor7_boss';
+  if (floorNum === 8) return 'floor8_boss';
   return getFloorBossPortraitKey(floorNum);
 }
 
@@ -3408,6 +4000,7 @@ function getEffectiveMobPortraitKey(floorNum, isMidBoss) {
   if (floorNum === 5) return isMidBoss ? 'floor5_midboss' : 'floor5_mob';
   if (floorNum === 6) return isMidBoss ? 'floor6_midboss' : 'floor6_mob';
   if (floorNum === 7) return isMidBoss ? 'floor7_midboss' : 'floor7_mob';
+  if (floorNum === 8) return isMidBoss ? 'floor8_midboss' : 'floor8_mob';
   return getDungeonMobPortraitKey(floorNum, isMidBoss);
 }
 
@@ -4604,7 +5197,7 @@ function spawnDungeonWave(waveNum) {
     mbMesh.position.set(0, 0, -5);
     scene.add(mbMesh);
     state.mobs.push({
-      id: `w${waveNum}_mb`, name: dg.midBossName, isMidBoss: true, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : (dg.floor === 7 ? 'magma_golem' : null)), element: getSafeDungeonMobElement(dg.floor, true),
+      id: `w${waveNum}_mb`, name: dg.midBossName, isMidBoss: true, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : (dg.floor === 7 ? 'magma_golem' : (dg.floor === 8 ? 'bog_golem' : null))), element: getSafeDungeonMobElement(dg.floor, true),
       x: 0, z: -5, rotY: 0,
       hp: dg.midBossHp, maxHp: dg.midBossHp,
       atk: dg.midBossAtk, speed: 3.25, range: 2.8,
@@ -4617,7 +5210,7 @@ function spawnDungeonWave(waveNum) {
       mMesh.position.set(mx, 0, -4.5);
       scene.add(mMesh);
       state.mobs.push({
-        id: `w${waveNum}_e${eIdx}`, name: dg.mobName, isMidBoss: false, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : (dg.floor === 7 ? 'magma_golem' : null)), element: getSafeDungeonMobElement(dg.floor, false),
+        id: `w${waveNum}_e${eIdx}`, name: dg.mobName, isMidBoss: false, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : (dg.floor === 7 ? 'magma_golem' : (dg.floor === 8 ? 'bog_golem' : null))), element: getSafeDungeonMobElement(dg.floor, false),
         x: mx, z: -4.5, rotY: 0,
         hp: dg.mobHp, maxHp: dg.mobHp,
         atk: dg.mobAtk, speed: 3.55, range: 2.15,
@@ -4687,7 +5280,7 @@ function spawnDungeonWave(waveNum) {
       mMesh.position.set(mx, 0, mz);
       scene.add(mMesh);
       state.mobs.push({
-        id: `w${waveNum}_m${i}`, name: dg.mobName, isMidBoss: false, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : (dg.floor === 7 ? 'magma_golem' : null)), element: getSafeDungeonMobElement(dg.floor, false),
+        id: `w${waveNum}_m${i}`, name: dg.mobName, isMidBoss: false, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : (dg.floor === 7 ? 'magma_golem' : (dg.floor === 8 ? 'bog_golem' : null))), element: getSafeDungeonMobElement(dg.floor, false),
         x: mx, z: mz, rotY: 0,
         hp: dg.mobHp, maxHp: dg.mobHp,
         atk: dg.mobAtk, speed: 3.45 + Math.random() * 0.45, range: 2.15,
@@ -4765,6 +5358,9 @@ function startFloorCombat(floorNum, opts = {}) {
     summonedTrollGhouls: false, summonedGhoulCaptain: false, regenTimer: 0, regenTickAccum: 0,
     f6Bless50Done: false, f6Bless25Done: false, shield: 0, maxShield: 0, shieldTimer: 0, healTimer: 0, healTickAccum: 0, shieldMesh: null, f6BlessCooldown: 0,
     f7Armor50Done: false, f7Armor25Done: false, boneFrenzyTimer: 0, f7ArmorCooldown: 0,
+    f8Thorn75Done: false, f8Pollen50Done: false, f8Flower25Done: false,
+    f8ReflectTimer: 0, f8ReflectMax: 8.0, f8SafeCooldown: 6.5, f8PollenCooldown: 0,
+    f8FlowerTimer: 0, f8FlowerActive: false, f8LastSkill: '',
     mesh: bossMesh
   };
 
@@ -5689,7 +6285,7 @@ function performAttack(skillObj = null) {
         if (checkHit(t.x, t.z, 0.65)) {
           t.hp -= strikeDmg;
           spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
-          if (t.hp <= 0) { scene.remove(t.mesh); state.totems.splice(ti, 1); }
+          if (t.hp <= 0) { onTotemDestroyedAt(ti); }
         }
       }
       if (state.mobs.length > 0) {
@@ -5700,7 +6296,7 @@ function performAttack(skillObj = null) {
       if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && checkHit(state.boss.x, state.boss.z, 1.38)) {
         const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
         let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
-        if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+        if (state.totems.some((t) => !t.isF8Flower)) finalDmg = Math.round(finalDmg * 0.25);
         if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
         applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
         channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -5814,7 +6410,7 @@ function performAttack(skillObj = null) {
         if (dBoss <= tauntRad && !((b.stealthTimer || 0) > 0 || b.isStealthed)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, b.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(shoutDmg * elemInfo.mult));
-          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.totems.some((t) => !t.isF8Flower)) finalDmg = Math.round(finalDmg * 0.25);
           if (b.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
           applyBossDamage(finalDmg, isCritHit, false, staggerGain, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -5912,7 +6508,7 @@ function performAttack(skillObj = null) {
             t.hp -= strikeDmg;
             spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
             if (t.hp <= 0) {
-              scene.remove(t.mesh); state.totems.splice(ti, 1);
+              onTotemDestroyedAt(ti);
             }
           }
         }
@@ -5924,7 +6520,7 @@ function performAttack(skillObj = null) {
         if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSl, minDotSl, 1.24)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
-          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.totems.some((t) => !t.isF8Flower)) finalDmg = Math.round(finalDmg * 0.25);
           if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
           applyBossDamage(finalDmg, isCritHit, false, staggerGain, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -6049,7 +6645,7 @@ function performAttack(skillObj = null) {
             t.hp -= blastDmg;
             spawnFloatingText(`-${blastDmg}`, t.x, t.z, '#e879f9');
             if (t.hp <= 0) {
-              scene.remove(t.mesh); state.totems.splice(ti, 1);
+              onTotemDestroyedAt(ti);
             }
           }
         }
@@ -6078,7 +6674,7 @@ function performAttack(skillObj = null) {
             }
             const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, b.element || 'none', stats.elementPowers);
             let finalDmg = Math.max(1, Math.round(blastDmg * elemInfo.mult));
-            if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+            if (state.totems.some((t) => !t.isF8Flower)) finalDmg = Math.round(finalDmg * 0.25);
             if (b.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
             applyBossDamage(finalDmg, isCritHit, false, staggerGain, dmgType, elemInfo);
             channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -6144,7 +6740,7 @@ function performAttack(skillObj = null) {
             t.hp -= strikeDmg;
             spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
             if (t.hp <= 0) {
-              scene.remove(t.mesh); state.totems.splice(ti, 1);
+              onTotemDestroyedAt(ti);
             }
           }
         }
@@ -6156,7 +6752,7 @@ function performAttack(skillObj = null) {
         if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeVa, minDotVa, 1.12)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
-          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.totems.some((t) => !t.isF8Flower)) finalDmg = Math.round(finalDmg * 0.25);
           if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -6340,7 +6936,7 @@ function performAttack(skillObj = null) {
             t.hp -= strikeDmg;
             spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
             if (t.hp <= 0) {
-              scene.remove(t.mesh); state.totems.splice(ti, 1);
+              onTotemDestroyedAt(ti);
             }
           }
         }
@@ -6352,7 +6948,7 @@ function performAttack(skillObj = null) {
         if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeHs, minDotHs, 1.35)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
-          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.totems.some((t) => !t.isF8Flower)) finalDmg = Math.round(finalDmg * 0.25);
           if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -6483,7 +7079,7 @@ function performAttack(skillObj = null) {
             t.hp -= strikeDmg;
             spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
             if (t.hp <= 0) {
-              scene.remove(t.mesh); state.totems.splice(ti, 1);
+              onTotemDestroyedAt(ti);
             }
           }
         }
@@ -6495,7 +7091,7 @@ function performAttack(skillObj = null) {
         if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSn, minDotSn, 1.28)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
-          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.totems.some((t) => !t.isF8Flower)) finalDmg = Math.round(finalDmg * 0.25);
           if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -6631,7 +7227,7 @@ function performAttack(skillObj = null) {
             t.hp -= strikeDmg;
             spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
             if (t.hp <= 0) {
-              scene.remove(t.mesh); state.totems.splice(ti, 1);
+              onTotemDestroyedAt(ti);
             }
           }
         }
@@ -6643,7 +7239,7 @@ function performAttack(skillObj = null) {
         if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeNa, minDotNa, 1.40)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
-          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.totems.some((t) => !t.isF8Flower)) finalDmg = Math.round(finalDmg * 0.25);
           if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -6811,7 +7407,7 @@ function performAttack(skillObj = null) {
             t.hp -= strikeDmg;
             spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
             if (t.hp <= 0) {
-              scene.remove(t.mesh); state.totems.splice(ti, 1);
+              onTotemDestroyedAt(ti);
             }
           }
         }
@@ -6823,7 +7419,7 @@ function performAttack(skillObj = null) {
         if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeQp, minDotQp, 1.25)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
-          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.totems.some((t) => !t.isF8Flower)) finalDmg = Math.round(finalDmg * 0.25);
           if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -6934,7 +7530,7 @@ function performAttack(skillObj = null) {
             t.hp -= strikeDmg;
             spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
             if (t.hp <= 0) {
-              scene.remove(t.mesh); state.totems.splice(ti, 1);
+              onTotemDestroyedAt(ti);
             }
           }
         }
@@ -6946,7 +7542,7 @@ function performAttack(skillObj = null) {
         if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeLs, minDotLs, 1.35)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
-          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.totems.some((t) => !t.isF8Flower)) finalDmg = Math.round(finalDmg * 0.25);
           if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -7083,7 +7679,7 @@ function performAttack(skillObj = null) {
             t.hp -= strikeDmg;
             spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
             if (t.hp <= 0) {
-              scene.remove(t.mesh); state.totems.splice(ti, 1);
+              onTotemDestroyedAt(ti);
             }
           }
         }
@@ -7095,7 +7691,7 @@ function performAttack(skillObj = null) {
         if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSs, minDotSs, 1.42)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
-          if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+          if (state.totems.some((t) => !t.isF8Flower)) finalDmg = Math.round(finalDmg * 0.25);
           if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -8118,17 +8714,16 @@ function performAttack(skillObj = null) {
       const idx = state.totems.indexOf(targetEntity);
       if (idx !== -1) {
         targetEntity.hp -= dmg;
-        spawnFloatingText(`-${dmg}`, targetEntity.x, targetEntity.z, '#e879f9');
+        combatVfx.spawnHitSparks({ x: targetEntity.x, y: 1.2, z: targetEntity.z, color: targetEntity.isF8Flower ? 0xf472b6 : 0xe879f9, count: 8 });
+        spawnFloatingText(`-${dmg}`, targetEntity.x, targetEntity.z, targetEntity.isF8Flower ? '#f9a8d4' : '#e879f9');
         if (targetEntity.hp <= 0) {
-          scene.remove(targetEntity.mesh); state.totems.splice(idx, 1);
-          showToast('💥 맹독 토템 파괴!');
-          if (state.totems.length === 0) { setMechanicBanner(''); showToast('🔥 보스의 독 방어막 해제!'); }
+          onTotemDestroyedAt(idx);
         }
       }
     } else if (state.boss) {
       const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
       let finalDmg = Math.max(1, Math.round(dmg * elemInfo.mult));
-      if (state.totems.length > 0) finalDmg = Math.round(finalDmg * 0.25);
+      if (state.totems.some((t) => !t.isF8Flower)) finalDmg = Math.round(finalDmg * 0.25);
       if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
       applyBossDamage(finalDmg, isCrit, false, staggerGain, dmgType, elemInfo);
       if (skillObj) state.shakeTimer = 0.14;
@@ -8574,9 +9169,61 @@ function spawnFloor4BossCaptain(kind) {
   if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
 }
 
+function onTotemDestroyedAt(idx) {
+  if (idx < 0 || idx >= state.totems.length) return;
+  const t = state.totems[idx];
+  const wasF8 = Boolean(t?.isF8Flower);
+  const tx = t?.x || 0, tz = t?.z || 0;
+  removeTotemAndCleanup(t);
+  state.totems.splice(idx, 1);
+  combatVfx.spawnPolygonShatter({ x: tx, y: 1.0, z: tz, radius: 0.55, height: 1.3, solidCount: 28, glowCount: 18, sizeMult: 0.92, flashScale: 2.8, waveRadius: 2.2 });
+  if (wasF8) {
+    const remFlowers = state.totems.filter((x) => x && x.isF8Flower).length;
+    if (remFlowers === 0 && state.boss && state.boss.f8FlowerActive) {
+      state.boss.f8FlowerActive = false;
+      state.boss.f8FlowerTimer = 0;
+      state.boss.staggeredTimer = Math.max(state.boss.staggeredTimer || 0, 3.5);
+      state.shakeTimer = Math.max(state.shakeTimer || 0, 0.28);
+      combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0xfde047, maxRadius: 6.2, duration: 0.48 });
+      spawnFloatingText('🌸 생명의 꽃 전원 파괴! 탈진!', state.boss.x, state.boss.z, '#fde047');
+      showToast('🌸 제한시간 내 모든 생명의 꽃을 파괴했습니다! 꽃 나무골렘이 3.5초간 탈진합니다!');
+    } else {
+      spawnFloatingText(`🌺 꽃 파괴! (남은 ${remFlowers}개)`, tx, tz, '#f472b6');
+      showToast(`🌺 생명의 꽃 파괴! (남은 꽃: ${remFlowers}개)`);
+    }
+  } else {
+    showToast('💥 맹독 토템 파괴!');
+    if (state.totems.length === 0) { setMechanicBanner(''); showToast('🔥 보스의 독 방어막 해제!'); }
+  }
+}
+
 function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 0, dmgType = 'phys', elemInfo = null) {
   if (!state.boss || state.boss.hp <= 0) return;
   if (!fromRemote && ((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed)) return;
+
+  // v21.69 Floor 8 Boss: 8-second Thorn Vine Armor (100% Damage Immunity + 30% Reflected Damage back to attacker!)
+  if (state.boss.data?.floor === 8 && (state.boss.f8ReflectTimer || 0) > 0) {
+    if (!fromRemote) {
+      const reflDmg = Math.max(15, Math.round(dmg * 0.30));
+      combatVfx.spawnHitSparks({ x: state.boss.x, y: 1.7, z: state.boss.z, color: 0xf43f5e, count: 10 });
+      spawnFloatingText('🌹 피해 무효! (30% 반사)', state.boss.x, state.boss.z, '#f472b6');
+      if (!state.player.downed) {
+        state.player.hp = Math.max(0, state.player.hp - reflDmg);
+        state.shakeTimer = Math.max(state.shakeTimer || 0, 0.14);
+        combatVfx.spawnHitSparks({ x: state.player.x, y: 1.15, z: state.player.z, color: 0xe879f9, count: 10 });
+        spawnFloatingText(`🌹 가시 반사 -${reflDmg}`, state.player.x, state.player.z, '#f43f5e');
+        if (state.player.hp <= 0) {
+          state.player.downed = true;
+          cancelPlayerGuard(0);
+          showToast('💀 가시덩굴 반사 대미지로 전투 불능이 되었습니다!');
+          setTimeout(() => {
+            if (state.mode === 'combat' && state.player.downed && !state.victoryPending) handleDefeat();
+          }, 750);
+        }
+      }
+    }
+    return;
+  }
 
   if (!fromRemote) {
     combatVfx.spawnHitSparks({
@@ -8644,6 +9291,11 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       showToast('💥 보스 무력화(STAGGER BREAK)!');
     }
   }
+  // v21.69 Floor 8 Boss: 1 bar lost (<=75%) -> 8s Thorn Vine Immunity + 30% Reflect!
+  if (state.boss.data.floor === 8 && state.boss.hp > 0 && !state.boss.f8Thorn75Done && state.boss.hp <= state.boss.maxHp * 0.75) {
+    state.boss.f8Thorn75Done = true;
+    triggerFloor8ThornReflect();
+  }
   // v21.62 Floor 4 Boss Summons: 1 bar lost (<=75%) -> Orc Archer Captain, 3 bars lost (<=25%) -> Orc Warrior Captain!
   if (state.boss.data.floor === 4 && state.boss.hp > 0) {
     if (!state.boss.summonedArcherCaptain && state.boss.hp <= state.boss.maxHp * 0.75) {
@@ -8705,6 +9357,14 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
         state.boss.f7ArmorCooldown = 19.0;
         triggerFloor7BoneArmorRoar(false);
       }
+    } else if (state.boss.data.floor === 8) {
+      state.boss.phase2 = true;
+      state.shakeTimer = 0.38;
+      if (!state.boss.f8Pollen50Done) {
+        state.boss.f8Pollen50Done = true;
+        state.boss.f8PollenCooldown = 26.0;
+        triggerFloor8PollenScatter();
+      }
     }
   }
   if (state.boss.data.floor === 5 && state.boss.hp > 0 && !state.boss.summonedGhoulCaptain && state.boss.hp <= state.boss.maxHp * 0.25) {
@@ -8721,11 +9381,16 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     state.boss.f7ArmorCooldown = 19.0;
     triggerFloor7BoneArmorRoar(true);
   }
+  if (state.boss.data.floor === 8 && state.boss.hp > 0 && !state.boss.f8Flower25Done && state.boss.hp <= state.boss.maxHp * 0.25) {
+    state.boss.f8Flower25Done = true;
+    triggerFloor8HealingFlowers();
+  }
   if (state.boss.hp <= 0 && !state.victoryPending) {
     removeBossShieldDome(state.boss);
     removeBossWorldHud(state.boss);
+    clearFloor8BossEffects();
     clearAllTelegraphs();
-    state.totems.forEach((t) => scene.remove(t.mesh)); state.totems = [];
+    state.totems.forEach((t) => removeTotemAndCleanup(t)); state.totems = [];
     state.mobs.forEach((m) => {
       removeMobHpBar(m);
       if (m.mesh) combatVfx.addDyingMesh(m.mesh, { isMidBoss: Boolean(m.isMidBoss), x: m.x, z: m.z });
@@ -8912,7 +9577,7 @@ function handleVictory() {
   if (luckBoostActive) save.boosters.luckBattles = Math.max(0, save.boosters.luckBattles - 1);
   const lvRes = grantExp(expGain);
 
-  if (f.floor >= save.unlockedFloor && f.floor < 7) save.unlockedFloor = f.floor + 1;
+  if (f.floor >= save.unlockedFloor && f.floor < 8) save.unlockedFloor = f.floor + 1;
 
   const statsAfter = getPlayerStats();
   const newlyUnlocked = jobSkillIds.filter(
@@ -8967,7 +9632,7 @@ function handleVictory() {
     : '';
 
   document.getElementById('result-title').textContent = `FLOOR 0${f.floor} CLEAR!`;
-  document.getElementById('result-desc').textContent = f.floor < 7 ? `${f.name} 토벌 완료! (다음 ${f.floor + 1}-1 던전 개방)` : `${f.name} 토벌 완료! (현재 최고층 7층 정복!)`;
+  document.getElementById('result-desc').textContent = f.floor < 8 ? `${f.name} 토벌 완료! (다음 ${f.floor + 1}-1 던전 개방)` : `${f.name} 토벌 완료! (현재 최고층 8층 정복!)`;
   document.getElementById('result-rewards').innerHTML = `
     ${lvUpHtml}
     <div class="result-currency-row">
@@ -9148,6 +9813,7 @@ function updateMobs(dt) {
     const isGhoulMob = m.mobKind === 'ghoul' || mCtrl?.key === 'ghoul';
     const isTreeGolemMob = m.mobKind === 'tree_golem' || mCtrl?.key === 'tree_golem';
     const isMagmaGolemMob = m.mobKind === 'magma_golem' || mCtrl?.key === 'magma_golem';
+    const isBogGolemMob = m.mobKind === 'bog_golem' || mCtrl?.key === 'bog_golem';
     m.swingTimer = Math.max(0, (m.swingTimer || 0) - dt);
     const mobSwingingNow = m.swingTimer > 0 || (m.chargeTimer || 0) > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
 
@@ -9299,6 +9965,14 @@ function updateMobs(dt) {
           combatVfx.spawnHitSparks({ x: m.x, y: 0.8, z: m.z, color: 0xfde047, count: 14 });
           state.shakeTimer = Math.max(state.shakeTimer || 0, 0.16);
         }
+        if (ph.bogSlamVfx) {
+          combatVfx.spawnSkillWave({ x: m.x, z: m.z, color: 0x2dd4bf, maxRadius: hitR, duration: 0.36 });
+          combatVfx.spawnHitSparks({ x: m.x, y: 0.8, z: m.z, color: 0x99f6e4, count: 14 });
+          state.shakeTimer = Math.max(state.shakeTimer || 0, 0.16);
+          if (m.isMidBoss && !state.player.downed && Math.hypot(state.player.x - m.x, state.player.z - m.z) <= hitR) {
+            applyPlayerMudSlow(1.8, '🌿 늪이끼 둔화!');
+          }
+        }
         if (!state.player.downed && Math.hypot(state.player.x - m.x, state.player.z - m.z) <= hitR) {
           damagePlayer(strikeAtk, m.element || 'none', m);
         }
@@ -9374,6 +10048,22 @@ function updateMobs(dt) {
           m.pendingHits.push({ delay: 0.16, mult: 0.62, radius: hitR });
           m.pendingHits.push({ delay: 0.31, mult: 0.62, radius: hitR });
         }
+      } else if (isBogGolemMob) {
+        // Floor 8 Ancient Bog Golem: Heavy Bog Sweep (0) & Marsh Quake Slam (1, slows on Mid-Boss!)
+        m.bogSwingCount = (m.bogSwingCount || 0) + 1;
+        const doSlam = m.isMidBoss ? (m.bogSwingCount % 2 === 0) : (m.bogSwingCount % 3 === 0);
+        m.atkTimer = m.isMidBoss ? (doSlam ? 2.15 : 1.72) : (doSlam ? 2.05 : 1.65 + Math.random() * 0.28);
+        const atkInfo = mCtrl ? mCtrl.triggerAttack(doSlam ? 1 : 0) : null;
+        m.swingTimer = atkInfo ? Math.max(0.50, atkInfo.duration) : 0.58;
+        m.atkSeq = (m.atkSeq || 0) + 1;
+        m.atkVar = doSlam ? 1 : 0;
+        const hitR = doSlam ? (m.isMidBoss ? 4.55 : 3.40) : (m.isMidBoss ? 3.60 : 2.78);
+        m.pendingHits.push({
+          delay: doSlam ? 0.33 : 0.23,
+          mult: doSlam ? (m.isMidBoss ? 1.26 : 1.16) : 1.02,
+          radius: hitR,
+          bogSlamVfx: doSlam
+        });
       } else if (isMagmaGolemMob) {
         // Floor 7 Furnace Magma Golem: Molten Fist Hook (0) & Furnace Eruption Slam (1, fiery shockwave!)
         m.magmaSwingCount = (m.magmaSwingCount || 0) + 1;
@@ -9654,6 +10344,242 @@ function updateBoss(dt) {
   const isFloor5Troll = b.data.floor === 5;
   const isFloor6Colossus = b.data.floor === 6;
   const isFloor7BoneColossus = b.data.floor === 7;
+  const isFloor8FlowerGolem = b.data.floor === 8;
+
+  // === v21.69 FLOOR 8 BOSS: BLOOMING FLOWER TREE GOLEM TICKERS (Thorn Reflect, Safe Flowers, Pollen Clouds, Petal Orbits, 12s Healing Flowers) ===
+  if (isFloor8FlowerGolem && b.hp > 0) {
+    if ((b.f8SafeCooldown || 0) > 0) b.f8SafeCooldown = Math.max(0, b.f8SafeCooldown - dt);
+    if ((b.f8PollenCooldown || 0) > 0) b.f8PollenCooldown = Math.max(0, b.f8PollenCooldown - dt);
+
+    // 1) 8s Thorn Vine Reflect Dome tick
+    if ((b.f8ReflectTimer || 0) > 0) {
+      b.f8ReflectTimer = Math.max(0, b.f8ReflectTimer - dt);
+      if (b.shieldMesh) {
+        b.shieldMesh.position.set(b.x, 0, b.z);
+        b.shieldMesh.rotation.y += dt * 1.45;
+      }
+      if (b.f8ReflectTimer <= 0) {
+        removeBossShieldDome(b);
+        combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xe879f9, maxRadius: 4.5, duration: 0.36 });
+        spawnFloatingText('🌹 가시덩굴 해제!', b.x, b.z, '#f9a8d4');
+        showToast('🌹 꽃 나무골렘의 가시덩굴 갑주가 해제되었습니다! 지금 공격하세요!');
+      }
+    }
+
+    // 2) 12s Healing Flowers (Solo 3 / Party 5) countdown & tether animation
+    if (b.f8FlowerActive) {
+      b.f8FlowerTimer = Math.max(0, (b.f8FlowerTimer || 0) - dt);
+      const aliveFlowers = state.totems.filter((t) => t && t.isF8Flower && t.hp > 0);
+      aliveFlowers.forEach((fl) => {
+        if (fl.mesh?.userData?.budGrp) {
+          fl.mesh.userData.budGrp.rotation.y += dt * 1.6;
+        }
+        if (fl.tetherMesh) {
+          const dxT = b.x - fl.x, dzT = b.z - fl.z;
+          const lenT = Math.max(0.2, Math.hypot(dxT, dzT));
+          fl.tetherMesh.position.set((fl.x + b.x) * 0.5, 1.35, (fl.z + b.z) * 0.5);
+          fl.tetherMesh.rotation.y = Math.atan2(dxT, dzT);
+        }
+      });
+      if (aliveFlowers.length === 0) {
+        b.f8FlowerActive = false;
+        b.f8FlowerTimer = 0;
+      } else if (b.f8FlowerTimer <= 0) {
+        const remCount = aliveFlowers.length;
+        const healAmt = Math.round(b.maxHp * 0.20 * remCount);
+        b.hp = Math.min(b.maxHp, b.hp + healAmt);
+        b.f8FlowerActive = false;
+        for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+          if (state.totems[ti]?.isF8Flower) {
+            combatVfx.spawnSkillWave({ x: state.totems[ti].x, z: state.totems[ti].z, color: 0x4ade80, maxRadius: 3.2, duration: 0.44 });
+            removeTotemAndCleanup(state.totems[ti]);
+            state.totems.splice(ti, 1);
+          }
+        }
+        combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0x4ade80, maxRadius: 7.5, duration: 0.54 });
+        combatVfx.spawnHitSparks({ x: b.x, y: 2.2, z: b.z, color: 0x86efac, count: 24 });
+        spawnFloatingText(`🌺 생명의 회복 +${healAmt.toLocaleString()} (${remCount * 20}%)`, b.x, b.z, '#4ade80');
+        showToast(`🌺 생명의 꽃 ${remCount}개 파괴 실패! 보스 HP가 ${remCount * 20}% (+${healAmt.toLocaleString()}) 회복되었습니다!`);
+      }
+    }
+
+    // 3) Safe Flower Judgment Zones (5 flowers P1 / 3 flowers P2 -> 70% max HP damage if outside!)
+    for (let si = state.f8SafeZones.length - 1; si >= 0; si--) {
+      const sz = state.f8SafeZones[si];
+      sz.timer -= dt;
+      const pProg = Math.max(0, Math.min(1, 1 - sz.timer / Math.max(0.01, sz.maxDuration)));
+      const shrink = Math.max(0.08, 1 - pProg);
+      sz.flowers.forEach((fl) => {
+        if (fl.mesh?.userData?.cdRing) {
+          fl.mesh.userData.cdRing.scale.set(shrink, shrink, 1);
+        }
+        if (fl.mesh?.userData?.petalMat) {
+          fl.mesh.userData.petalMat.opacity = 0.36 + Math.sin(performance.now() * 0.01) * 0.12 + pProg * 0.16;
+        }
+      });
+      if (sz.warnMat) sz.warnMat.opacity = 0.08 + pProg * 0.24;
+
+      if (sz.timer <= 0) {
+        const flowersSnap = sz.flowers;
+        flowersSnap.forEach((fl) => disposeGroupMeshes(fl.mesh));
+        if (sz.arenaWarnMesh) disposeGroupMeshes(sz.arenaWarnMesh);
+        state.f8SafeZones.splice(si, 1);
+        b.castingSpecial = false;
+        if (b.hp > 0 && b.staggeredTimer <= 0) {
+          if (bCtrl) bCtrl.triggerAttack(1);
+          state.shakeTimer = 0.36;
+          combatVfx.spawnSkillWave({ x: 0, z: 0, color: 0xf43f5e, maxRadius: 17.5, duration: 0.56 });
+          flowersSnap.forEach((fl) => {
+            combatVfx.spawnSkillWave({ x: fl.x, z: fl.z, color: 0x4ade80, maxRadius: fl.radius, duration: 0.40 });
+          });
+          if (!state.player.downed) {
+            const onFlower = flowersSnap.some((fl) => Math.hypot(state.player.x - fl.x, state.player.z - fl.z) <= fl.radius + 0.22);
+            if (onFlower) {
+              combatVfx.spawnHitSparks({ x: state.player.x, y: 1.2, z: state.player.z, color: 0x86efac, count: 14 });
+              spawnFloatingText('🌸 꽃 안전지대 회피!', state.player.x, state.player.z, '#4ade80');
+            } else {
+              const pct70Dmg = Math.max(1, Math.round(state.player.maxHp * 0.70));
+              state.player.hp = Math.max(0, state.player.hp - pct70Dmg);
+              if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerHit();
+              combatVfx.spawnHitSparks({ x: state.player.x, y: 1.1, z: state.player.z, color: 0xf43f5e, count: 18 });
+              spawnFloatingText(`🌺 만개의 심판 -${pct70Dmg} (HP 70%)`, state.player.x, state.player.z, '#fb7185');
+              showToast(`🌺 꽃 안전지대 이탈! 최대 HP 70%(-${pct70Dmg.toLocaleString()}) 피해를 입었습니다!`);
+              if (state.player.hp <= 0) {
+                state.player.downed = true;
+                cancelPlayerGuard(0);
+                setTimeout(() => {
+                  if (state.mode === 'combat' && state.player.downed && !state.victoryPending) handleDefeat();
+                }, 750);
+              }
+            }
+          }
+          state.allies.forEach((a) => {
+            if (a.downed) return;
+            const onFlA = flowersSnap.some((fl) => Math.hypot(a.x - fl.x, a.z - fl.z) <= fl.radius + 0.5);
+            if (!onFlA) {
+              const dmgA = Math.round(a.maxHp * 0.55);
+              a.hp = Math.max(0, a.hp - dmgA);
+              if (a.hp <= 0) a.downed = true;
+            }
+          });
+        }
+      }
+    }
+
+    // 4) 8 Orbiting Paralysis Pollen Zones (3s Paralyze on contact)
+    for (let pi = state.f8PollenZones.length - 1; pi >= 0; pi--) {
+      const pz = state.f8PollenZones[pi];
+      pz.timer -= dt;
+      pz.angle += pz.orbitSpd * dt;
+      const nx = pz.cx + Math.cos(pz.angle) * pz.orbitR;
+      const nz = pz.cz + Math.sin(pz.angle) * pz.orbitR;
+      const clamped = { x: nx, z: nz };
+      clampArenaPos(clamped);
+      pz.x = clamped.x;
+      pz.z = clamped.z;
+      if (pz.mesh) {
+        pz.mesh.position.set(pz.x, 0, pz.z);
+        const puffs = pz.mesh.userData?.puffs;
+        if (puffs) {
+          const tNow = performance.now() * 0.004;
+          for (let k = 0; k < puffs.length; k++) {
+            puffs[k].mesh.position.y = puffs[k].baseY + Math.sin(tNow + puffs[k].phase) * 0.16;
+          }
+        }
+      }
+      if (!state.player.downed && Math.hypot(state.player.x - pz.x, state.player.z - pz.z) <= pz.radius) {
+        applyPlayerParalyze(3.0, '🌼 꽃가루 마비!');
+      }
+      if (pz.timer <= 0) {
+        disposeGroupMeshes(pz.mesh);
+        state.f8PollenZones.splice(pi, 1);
+      }
+    }
+
+    // 5) Counter-Rotating Double Petal Blade Orbits
+    for (let oi = state.f8PetalOrbits.length - 1; oi >= 0; oi--) {
+      const po = state.f8PetalOrbits[oi];
+      po.timer -= dt;
+      po.hitCd = Math.max(0, po.hitCd - dt);
+      po.angle += po.speed * dt;
+      po.x = b.x + Math.cos(po.angle) * po.radius;
+      po.z = b.z + Math.sin(po.angle) * po.radius;
+      if (po.mesh) {
+        po.mesh.position.set(po.x, 0, po.z);
+        po.mesh.rotation.y = -po.angle;
+      }
+      if (po.hitCd <= 0 && !state.player.downed && Math.hypot(state.player.x - po.x, state.player.z - po.z) <= 1.25) {
+        po.hitCd = 0.72;
+        damagePlayer(Math.round(b.data.atk * 0.88), b.element || 'none', b, { unblockable: false });
+      }
+      if (po.timer <= 0) {
+        disposeGroupMeshes(po.mesh);
+        state.f8PetalOrbits.splice(oi, 1);
+      }
+    }
+  }
+
+  const triggerFlowerGolemMove = (moveKind) => {
+    const tdx = target.ref.x - b.x;
+    const tdz = target.ref.z - b.z;
+    const aimAng = Math.atan2(tdx, tdz);
+    const spdMult = b.phase2 ? 0.88 : 1.0;
+    b.rotY = aimAng;
+    b.mesh.rotation.y = aimAng;
+    b.lockedAimAng = aimAng;
+
+    if (moveKind === 'skill_safe_flowers') {
+      triggerFloor8SafeFlowerJudgment();
+    } else if (moveKind === 'skill_seed_donut') {
+      triggerFloor8SeedDonut(target.ref);
+    } else if (moveKind === 'skill_petal_orbit') {
+      triggerFloor8PetalOrbit();
+    } else if (moveKind === 'skill_pollen_refresh') {
+      triggerFloor8PollenScatter();
+    } else {
+      // Graceful Vine Whip Sweep (Guardable / Parryable)
+      const whipR = 5.4;
+      const windup = Number((0.72 * spdMult).toFixed(2));
+      b.swingTimer = windup + 0.62;
+      b.lockedAimAng = aimAng;
+      if (bCtrl) bCtrl.triggerWindup(windup);
+      if (isOnlineHost(save)) {
+        broadcastOnlineTelegraph({
+          type: 'cone', x: b.x, z: b.z, radius: whipR, angle: aimAng,
+          duration: windup, color: 0xf472b6, dmgMult: 1.02
+        });
+      }
+      createTelegraph({
+        type: 'cone', x: b.x, z: b.z, radius: whipR, angle: aimAng,
+        duration: windup, color: 0xf472b6,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          const cb = state.boss;
+          cb.rotY = aimAng;
+          cb.mesh.rotation.y = aimAng;
+          cb.lockedAimAng = aimAng;
+          cb.swingTimer = Math.max(cb.swingTimer || 0, 0.62);
+          if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(0);
+          combatVfx.spawnSlashArc({
+            x: cb.x, z: cb.z, rotY: aimAng, color: 0xf472b6, secondaryColor: 0x4ade80,
+            radius: 4.1, spinArc: 1.65, tilt: 0.16, duration: 0.34, doubleCross: true
+          });
+          if (!state.player.downed && isPointInCone(state.player.x, state.player.z, cb.x, cb.z, whipR, aimAng)) {
+            damagePlayer(Math.round(cb.data.atk * 1.02), cb.element || 'none', cb);
+          }
+          state.allies.forEach((a) => {
+            if (!a.downed && isPointInCone(a.x, a.z, cb.x, cb.z, whipR, aimAng)) {
+              const rawAlly = Math.round(cb.data.atk * 0.72);
+              const dmgA = Math.max(8, rawAlly - a.shield);
+              a.shield = Math.max(0, a.shield - rawAlly);
+              a.hp = Math.max(0, a.hp - dmgA);
+              if (a.hp <= 0) a.downed = true;
+            }
+          });
+        }
+      });
+    }
+  };
 
   if (isFloor7BoneColossus && b.hp > 0) {
     if ((b.f7ArmorCooldown || 0) > 0) b.f7ArmorCooldown = Math.max(0, b.f7ArmorCooldown - dt);
@@ -11009,7 +11935,7 @@ function updateBoss(dt) {
     b.lockedAimAng = null;
     b.rotY = lerpAngle(b.rotY || 0, Math.atan2(dx, dz), Math.min(1, dt * 10));
     b.mesh.rotation.y = b.rotY;
-    const stopDist = isFloor2Assassin ? 2.95 : (isFloor3Mage ? 5.2 : (isFloor4Orc ? 3.55 : (isFloor5Troll ? 3.95 : (isFloor6Colossus ? 4.35 : (isFloor7BoneColossus ? 4.15 : 3.2)))));
+    const stopDist = isFloor2Assassin ? 2.95 : (isFloor3Mage ? 5.2 : (isFloor4Orc ? 3.55 : (isFloor5Troll ? 3.95 : (isFloor6Colossus ? 4.35 : (isFloor7BoneColossus ? 4.15 : (isFloor8FlowerGolem ? 4.25 : 3.2))))));
     const stopGoal = stopDist - 0.15;
     const resumeDist = stopDist + 1.05;
 
@@ -11053,9 +11979,40 @@ function updateBoss(dt) {
               ? (b.phase2 ? 2.08 : 2.68)
               : isFloor7BoneColossus
                 ? ((b.boneFrenzyTimer || 0) > 0 ? 1.82 : (b.phase2 ? 2.05 : 2.62))
-                : (b.phase2 ? 2.65 : 3.4);
+                : isFloor8FlowerGolem
+                  ? (b.phase2 ? 2.35 : 2.85)
+                  : (b.phase2 ? 2.65 : 3.4);
 
-    if (isFloor7BoneColossus) {
+    if (isFloor8FlowerGolem) {
+      // === FLOOR 8 BOSS: BLOOMING FLOWER TREE GOLEM (Distinct Gimmick-Driven Rotation!) ===
+      const safeActive = state.f8SafeZones.length > 0;
+      if (!safeActive && (b.f8SafeCooldown || 0) <= 0 && !b.f8FlowerActive) {
+        b.f8SafeCooldown = b.phase2 ? 15.5 : 18.0;
+        b.f8LastSkill = 'skill_safe_flowers';
+        triggerFlowerGolemMove('skill_safe_flowers');
+      } else if (b.phase2 && state.f8PollenZones.length === 0 && (b.f8PollenCooldown || 0) <= 0 && Math.random() < 0.45) {
+        b.f8PollenCooldown = 26.0;
+        b.f8LastSkill = 'skill_pollen_refresh';
+        triggerFlowerGolemMove('skill_pollen_refresh');
+      } else {
+        b.f8SkillCd = Math.max(0, (b.f8SkillCd || 0) - 1);
+        if (b.f8SkillCd <= 0 && Math.random() < 0.72) {
+          let nextSkill;
+          if (state.f8PetalOrbits.length === 0 && b.f8LastSkill !== 'skill_petal_orbit' && Math.random() < 0.48) {
+            nextSkill = 'skill_petal_orbit';
+          } else if (b.f8LastSkill !== 'skill_seed_donut') {
+            nextSkill = 'skill_seed_donut';
+          } else {
+            nextSkill = state.f8PetalOrbits.length === 0 ? 'skill_petal_orbit' : 'basic_vine_whip';
+          }
+          b.f8LastSkill = nextSkill;
+          b.f8SkillCd = 1;
+          triggerFlowerGolemMove(nextSkill);
+        } else {
+          triggerFlowerGolemMove('basic_vine_whip');
+        }
+      }
+    } else if (isFloor7BoneColossus) {
       // === FLOOR 7 BOSS: BONE-MUD ABYSSAL COLOSSUS (No Summons!) ===
       if (b.phase2 && (b.shield || 0) <= 0 && (b.f7ArmorCooldown || 0) <= 0 && b.hp < b.maxHp * 0.72 && Math.random() < 0.30) {
         b.f7ArmorCooldown = 20.0;
@@ -11454,18 +12411,36 @@ function updateAllies(dt) {
       return;
     }
     const shareTg = state.telegraphs.find((tg) => tg.type === 'share');
+    const f8Safe = state.f8SafeZones.length > 0 ? state.f8SafeZones[0] : null;
+    let safeFlowerGoal = null;
+    if (f8Safe && f8Safe.flowers.length > 0) {
+      let bestSd = Infinity;
+      f8Safe.flowers.forEach((fl) => {
+        const d = Math.hypot(fl.x - a.x, fl.z - a.z);
+        if (d < bestSd) { bestSd = d; safeFlowerGoal = fl; }
+      });
+    }
+    const bossReflectActive = state.boss.data?.floor === 8 && (state.boss.f8ReflectTimer || 0) > 0;
     let goalX = state.boss.x, goalZ = state.boss.z, targetTotem = null;
-    if (shareTg) { goalX = shareTg.x; goalZ = shareTg.z; }
-    else if (state.totems.length > 0) { targetTotem = state.totems[0]; goalX = targetTotem.x; goalZ = targetTotem.z; }
+    if (safeFlowerGoal) { goalX = safeFlowerGoal.x; goalZ = safeFlowerGoal.z; }
+    else if (shareTg) { goalX = shareTg.x; goalZ = shareTg.z; }
+    else if (state.totems.length > 0) {
+      let bestTd = Infinity;
+      state.totems.forEach((t) => {
+        const d = Math.hypot(t.x - a.x, t.z - a.z);
+        if (d < bestTd) { bestTd = d; targetTotem = t; }
+      });
+      if (targetTotem) { goalX = targetTotem.x; goalZ = targetTotem.z; }
+    }
 
     const dx = goalX - a.x, dz = goalZ - a.z, dist = Math.hypot(dx, dz);
-    const desiredRange = shareTg ? 0.8 : a.wep.range;
+    const desiredRange = (safeFlowerGoal || shareTg) ? 0.75 : (bossReflectActive && !targetTotem ? 5.6 : a.wep.range);
     a.atkTimer -= dt;
 
     let aMoving = false;
-    if (a.swingTimer > 0 && !shareTg) {
+    if (a.swingTimer > 0 && !shareTg && !safeFlowerGoal) {
       aMoving = false;
-    } else if (a.atkTimer <= 0 && (a.skCd || 0) <= 0 && dist <= desiredRange + 1.35 && !shareTg && !targetTotem) {
+    } else if (a.atkTimer <= 0 && (a.skCd || 0) <= 0 && dist <= desiredRange + 1.35 && !shareTg && !safeFlowerGoal && !targetTotem && !bossReflectActive) {
       aMoving = false;
       a.atkTimer = Math.max(1.25, a.wep.atkCd * 1.6);
       a.skCd = 5.6 + Math.random() * 2.4;
@@ -11484,7 +12459,7 @@ function updateAllies(dt) {
           }
         }
       });
-    } else if (a.atkTimer <= 0 && dist <= desiredRange + 0.55 && !shareTg) {
+    } else if (a.atkTimer <= 0 && dist <= desiredRange + 0.55 && !shareTg && !safeFlowerGoal && (!bossReflectActive || targetTotem)) {
       aMoving = false;
       a.mesh.rotation.y = Math.atan2(dx, dz);
       a.atkTimer = Math.max(1.1, a.wep.atkCd * 1.45);
@@ -11492,7 +12467,10 @@ function updateAllies(dt) {
       if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.triggerAttack(null, a.wep.atkCd); }
       if (targetTotem) {
         targetTotem.hp -= a.atk;
-        if (targetTotem.hp <= 0) { combatVfx.spawnPolygonShatter({ x: targetTotem.x, y: 0.9, z: targetTotem.z, radius: 0.45, height: 1.2, solidCount: 24, glowCount: 16, sizeMult: 0.85, flashScale: 2.4, waveRadius: 1.8 }); scene.remove(targetTotem.mesh); state.totems.shift(); if (state.totems.length === 0) setMechanicBanner(''); }
+        if (targetTotem.hp <= 0) {
+          const tIdx = state.totems.indexOf(targetTotem);
+          if (tIdx !== -1) onTotemDestroyedAt(tIdx);
+        }
       } else {
         applyBossDamage(a.atk, false, false, a.weaponTypeId === 'sword_shield' ? 16 : 7, a.wep.dmgType);
       }
@@ -11714,7 +12692,7 @@ function cancelPlayerGuard(cdAfter = 0) {
 }
 
 function startGuardHold() {
-  if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0) return;
+  if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   if ((state.player.skillLockTimer || 0) > 0) return;
   if ((state.player.guardCd || 0) > 0) return;
@@ -11832,7 +12810,7 @@ window.addEventListener('resize', () => {
 });
 
 function triggerAttack() {
-  if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0) return;
+  if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if ((state.player.skillLockTimer || 0) > 0) return;
   if ((state.player.guardTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
@@ -11851,7 +12829,7 @@ function getCurrentMoveInputVec() {
 }
 
 function triggerDodge() {
-  if (state.mode !== 'combat' || state.player.dodgeCd > 0 || state.player.downed || state.player.dashTimer > 0) return;
+  if (state.mode !== 'combat' || state.player.dodgeCd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const stats = getPlayerStats();
   const { mx, mz, len } = getCurrentMoveInputVec();
@@ -11888,7 +12866,7 @@ function triggerDodge() {
 }
 
 function triggerSkill1() {
-  if (state.player.sk1Cd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0) return;
+  if (state.player.sk1Cd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if ((state.player.skillLockTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   cancelPlayerGuard(0.6);
@@ -11907,7 +12885,7 @@ function triggerSkill1() {
 }
 
 function triggerSkill2() {
-  if (state.player.sk2Cd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0) return;
+  if (state.player.sk2Cd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if ((state.player.skillLockTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   cancelPlayerGuard(0.6);
@@ -12350,20 +13328,29 @@ function updateHud() {
     }
     const bossHasShield = (state.boss.shield || 0) > 0;
     const isF7Shield = bossHasShield && state.boss.data?.floor === 7;
+    const isF8Reflect = state.boss.data?.floor === 8 && (state.boss.f8ReflectTimer || 0) > 0;
+    const isF8Flowers = state.boss.data?.floor === 8 && state.boss.f8FlowerActive && (state.boss.f8FlowerTimer || 0) > 0;
     if (bossFillEl) {
-      bossFillEl.style.background = bossHasShield
-        ? (isF7Shield
-          ? 'linear-gradient(90deg, #78716c, #d6d3d1 55%, #fde68a)'
-          : 'linear-gradient(90deg, #059669, #22c55e 55%, #86efac)')
-        : (bPct <= 25
-          ? 'linear-gradient(90deg, #991b1b, #e11d48 52%, #fb7185)'
-          : 'linear-gradient(90deg, #9d174d, #db2777 48%, #f43f5e 85%, #fb7185)');
+      bossFillEl.style.background = isF8Reflect
+        ? 'linear-gradient(90deg, #6b21a8, #c026d3 55%, #fb7185)'
+        : (bossHasShield
+          ? (isF7Shield
+            ? 'linear-gradient(90deg, #78716c, #d6d3d1 55%, #fde68a)'
+            : 'linear-gradient(90deg, #059669, #22c55e 55%, #86efac)')
+          : (bPct <= 25
+            ? 'linear-gradient(90deg, #991b1b, #e11d48 52%, #fb7185)'
+            : 'linear-gradient(90deg, #9d174d, #db2777 48%, #f43f5e 85%, #fb7185)'));
       bossFillEl.style.width = `${bPct}%`;
     }
     document.getElementById('boss-hud-floor').textContent = `${state.boss.data.floor}F BOSS`;
-    document.getElementById('boss-hud-name').textContent = bossHasShield
-      ? `${state.boss.data.name} 🛡️${state.boss.shield.toLocaleString()}`
-      : state.boss.data.name;
+    const remF8Fl = isF8Flowers ? state.totems.filter((t) => t && t.isF8Flower && t.hp > 0).length : 0;
+    document.getElementById('boss-hud-name').textContent = isF8Reflect
+      ? `${state.boss.data.name} 🌹반사 ${state.boss.f8ReflectTimer.toFixed(1)}s`
+      : (isF8Flowers
+        ? `${state.boss.data.name} 🌺꽃 ${remF8Fl}개 (${state.boss.f8FlowerTimer.toFixed(1)}s)`
+        : (bossHasShield
+          ? `${state.boss.data.name} 🛡️${state.boss.shield.toLocaleString()}`
+          : state.boss.data.name));
     if (bossBarsBadge) {
       bossBarsBadge.classList.add('hidden');
     }
@@ -12810,8 +13797,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_69Note = {
+    version: 'v2.1.69 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[8층 전격 개방 — 고대 늪이끼 습지 & 만개의 수호자 꽃 나무골렘] 아인크라드 8층(Lv.29~35)을 개방하고, 8-1 던전 [늪이끼 골렘 / 고대 늪지 거신 골렘](bog_golem.glb)과 8층 보스 [만개의 수호자 꽃 나무골렘](flower_tree_golem_boss.glb) 3D 모델·전용 3D 초상화·전투 모션 탑재',
+      '[8층 전용 3D 필드 2종 신설 (js/floor8.js)] 8-1 던전 [고대 늪이끼 습지](이끼 석판·습지 수로·발광 포자 등불)와 8층 보스 [만개한 고대의 온실](꽃문양 석조 정원·대리석 덩굴 기둥·북쪽 거대 꽃나무 아치·흩날리는 벚꽃잎) 구축',
+      '[8층 보스 핵심 4대 기믹] ① 상시 [만개의 심판]: 원형 꽃 모양 안전지대 5개(2페이즈 3개) 생성 — 이탈 시 최대 HP 70% 고정 피해 ② HP 1줄 감소 [가시덩굴 갑주]: 8초간 피해 무효 + 공격 시 30% 반사대미지 ③ HP 2줄 감소 [마비 꽃가루 산포]: 주위에 공전하는 8개 꽃가루 생성 — 밟으면 3초간 마비 ④ HP 3줄 감소 [생명의 꽃봉오리]: 솔로 3개 / 파티 5개 소환, 12초 내 미파괴 시 남은 꽃 1개당 보스 HP 20% 회복(전원 파괴 시 3.5초 탈진)',
+      '[8층 차별화 패턴 & 전용 보상] 기존 장판 패턴에서 벗어난 [기생 씨앗 도넛 폭탄(안쪽 안전 · 외곽 폭발로 마비 꽃가루 소각 역이용)] & [이중 역회전 꽃잎 궤도] 추가 + 8층 전용 재료 🌸 만개한 고목의 꽃핵 · [만개한 꽃거신] 세트 · 8층 장비 선물상자 추가'
+    ]
+  };
   const v2_1_68Note = {
-    version: 'v2.1.68 (현재 버전)',
+    version: 'v2.1.68',
     date: '2026-12-07',
     items: [
       '[7층 전격 개방 — 용암 화로 단층 & 백골 심연 거신 (소환 없음)] 아인크라드 7층(Lv.24~30)을 개방하고, 7-1 던전 [용암 화로 골렘 / 거대 화로 마그마 골렘](magma_golem.glb)과 7층 보스 [백골 심연 거신](bone_golem_boss.glb) 3D 모델·전용 3D 초상화·전투 모션 탑재',
@@ -13872,7 +14869,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -14420,7 +15417,7 @@ function renderPartyModal() {
 
     document.getElementById('btn-test-weapons-5')?.addEventListener('click', () => {
       if (!save) return;
-      const fl = Math.max(1, Math.min(7, save.unlockedFloor || 1));
+      const fl = Math.max(1, Math.min(8, save.unlockedFloor || 1));
       ACTIVE_WEAPON_ORDER.forEach((wid) => {
         const it = generateLootItem({ floorNum: fl, forcedSlot: 'weapon', forcedWeaponType: wid, forcedRarity: 'rare' });
         addGearToBagOrStorage(save, it);
@@ -14603,7 +15600,7 @@ preloadGlbAssets({
       const baked = bakePortraitsForGlbKey(renderer, loadedKey);
       if (baked.length > 0) refreshAllPortraitElements(renderer);
     }
-    if (loadedKey === 'magma_goblin' || loadedKey === 'goblin_mage' || loadedKey === 'orc_warrior' || loadedKey === 'orc_archer' || loadedKey === 'orc_berserker' || loadedKey === 'ghoul' || loadedKey === 'ashen_troll' || loadedKey === 'tree_golem' || loadedKey === 'boss_tree_golem' || loadedKey === 'magma_golem' || loadedKey === 'bone_golem_boss') {
+    if (loadedKey === 'magma_goblin' || loadedKey === 'goblin_mage' || loadedKey === 'orc_warrior' || loadedKey === 'orc_archer' || loadedKey === 'orc_berserker' || loadedKey === 'ghoul' || loadedKey === 'ashen_troll' || loadedKey === 'tree_golem' || loadedKey === 'boss_tree_golem' || loadedKey === 'magma_golem' || loadedKey === 'bone_golem_boss' || loadedKey === 'bog_golem' || loadedKey === 'flower_tree_golem_boss') {
       refreshCustom3dPortraitElements();
     }
     if (loadedKey && loadedKey !== 'kirito' && loadedKey !== 'yuuki' && loadedKey !== 'warrior_sword_shield') {
@@ -14831,7 +15828,7 @@ function animate(now) {
       // Attacking: stop completely in place until swing finishes (dodge cancels immediately)
       cvx = 0;
       cvz = 0;
-    } else if ((state.player.parryStunTimer || 0) > 0 && !state.player.downed) {
+    } else if (((state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) && !state.player.downed) {
       cvx = 0;
       cvz = 0;
     } else if ((state.player.guardTimer || 0) > 0 && !state.player.downed) {
@@ -14863,6 +15860,22 @@ function animate(now) {
     if ((state.player.mudSlowTimer || 0) > 0) {
       state.player.mudSlowTimer = Math.max(0, state.player.mudSlowTimer - dt);
     }
+    if ((state.player.paralyzeImmunityTimer || 0) > 0) {
+      state.player.paralyzeImmunityTimer = Math.max(0, state.player.paralyzeImmunityTimer - dt);
+    }
+    if ((state.player.paralyzeTimer || 0) > 0) {
+      state.player.paralyzeTimer = Math.max(0, state.player.paralyzeTimer - dt);
+      const pv = ensurePlayerParalyzeVfxMesh();
+      pv.visible = state.player.paralyzeTimer > 0 && !state.player.downed;
+      pv.position.set(state.player.x, 0, state.player.z);
+      pv.rotation.y += dt * 3.8;
+      if (state.player.paralyzeTimer <= 0) {
+        state.player.paralyzeImmunityTimer = 1.5;
+        pv.visible = false;
+      }
+    } else if (playerParalyzeVfxMesh && playerParalyzeVfxMesh.visible) {
+      playerParalyzeVfxMesh.visible = false;
+    }
     if ((state.player.rootTimer || 0) > 0) {
       state.player.rootTimer = Math.max(0, state.player.rootTimer - dt);
       const rv = ensurePlayerRootVfxMesh();
@@ -14874,7 +15887,7 @@ function animate(now) {
     } else if (playerRootVfxMesh && playerRootVfxMesh.visible) {
       playerRootVfxMesh.visible = false;
     }
-    const isSwingingNow = state.player.swingTimer > 0 || (state.player.guardTimer || 0) > 0 || (state.player.rootTimer || 0) > 0;
+    const isSwingingNow = state.player.swingTimer > 0 || (state.player.guardTimer || 0) > 0 || (state.player.rootTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0;
     if (state.player.mesh) {
       const pCtrl = state.player.mesh.userData?.animCtrl;
       state.player.mesh.position.set(state.player.x, 0, state.player.z);
@@ -15007,6 +16020,10 @@ function animate(now) {
         if (tg.type === 'line') {
           tg.fillMesh.scale.set(1, s, 1);
           if (tg.leadMesh) tg.leadMesh.position.y = Math.max(0.08, tg.radius * s);
+        } else if (tg.type === 'f8_donut') {
+          const minFrac = (tg.innerSafeR || 2.25) / Math.max(0.5, tg.radius || 5.85);
+          const ds = minFrac + (1 - minFrac) * p;
+          tg.fillMesh.scale.set(ds, ds, 1);
         } else {
           tg.fillMesh.scale.set(s, s, 1);
           if (tg.leadMesh) tg.leadMesh.scale.set(s, s, 1);
@@ -15053,6 +16070,7 @@ function animate(now) {
     floor5Arena.update(now * 0.001);
     floor6Arena.update(now * 0.001);
     floor7Arena.update(now * 0.001);
+    floor8Arena.update(now * 0.001);
     duelArena.update(now * 0.001);
     if (Array.isArray(state.pendingSkillEvents) && state.pendingSkillEvents.length > 0) {
       for (let ei = state.pendingSkillEvents.length - 1; ei >= 0; ei--) {
@@ -15408,6 +16426,10 @@ const SAO_GLOBAL_SVG_ICONS = {
   '💀': {
     id: 'mat_bone_core',
     svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M8.5 14.5C8.5 9.5 11.8 6 16 6C20.2 6 23.5 9.5 23.5 14.5C23.5 17.5 22.1 19.6 20.5 20.8V24.5H11.5V20.8C9.9 19.6 8.5 17.5 8.5 14.5Z" fill="#e7e5e4" stroke="#f5f5f4" stroke-width="1.3" stroke-linejoin="round"/><circle cx="13" cy="14.5" r="2.1" fill="#f97316"/><circle cx="19" cy="14.5" r="2.1" fill="#f97316"/><path d="M14 21.5V24.5M16 21.5V24.5M18 21.5V24.5" stroke="#57534e" stroke-width="1.4" stroke-linecap="round"/></svg>`
+  },
+  '🌸': {
+    id: 'mat_flower_core',
+    svg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 5.5C18.5 5.5 20 8.5 18.5 12.2C22 10.6 25.5 12 25.8 14.8C26 17.4 23 19.2 19.4 18.4C21.6 21.6 20.4 25.4 17.8 25.8C15.5 26.2 13.6 23.8 13.8 20.2C10.5 22.2 6.8 20.8 6.4 18C6 15.2 8.8 13.4 12.6 13.8C10.8 10.2 12.8 5.5 16 5.5Z" fill="#f472b6" stroke="#fbcfe8" stroke-width="1.3" stroke-linejoin="round"/><circle cx="16" cy="16" r="3.2" fill="#fde047" stroke="#fef9c3" stroke-width="1.1"/></svg>`
   }
 };
 
