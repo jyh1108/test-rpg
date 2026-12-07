@@ -2212,6 +2212,7 @@ initInventoryUI({
   formatStatBadges,
   openForgeForItem: (itemUid) => {
     closeAllModals();
+    window.dispatchEvent(new Event('sao-forge-reset-dismantle'));
     openForgeModal(itemUid);
   },
   openShopForPets: () => {
@@ -15005,7 +15006,7 @@ window.addEventListener('keydown', (e) => {
     } else if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
       if (e.code === 'KeyM' || e.code === 'Tab') {
         e.preventDefault();
-        const qBtn = document.getElementById('quick-drawer-toggle');
+        const qBtn = document.getElementById('btn-quick-toggle');
         if (qBtn) qBtn.click();
       } else if (e.code === 'KeyT') { e.preventDefault(); openTownMenuAction('tower'); }
       else if (e.code === 'KeyI') { e.preventDefault(); openTownMenuAction('inventory'); }
@@ -15309,34 +15310,49 @@ function layoutGuardButton() {
   const r2 = sk2.getBoundingClientRect();
   if (r2.width < 20) return;
   const vp = getViewportModeInfo();
-  const minG = vp.isMobileLandscape ? 40 : 44;
+  const minG = vp.isMobileLandscape ? 42 : 44;
   const maxG = vp.isMobileLandscape ? 48 : (vp.isPc ? 58 : 54);
-  const gSize = Math.max(minG, Math.min(maxG, Math.round(r2.width * 0.84)));
+  const gSize = Math.max(minG, Math.min(maxG, Math.round(r2.width * 0.86)));
   gBtn.style.width = `${gSize}px`;
   gBtn.style.height = `${gSize}px`;
+
   let targetLeft = r2.left + (r2.width - gSize) * 0.45;
-  let targetTop = r2.top - gSize - (vp.isMobileLandscape ? 7 : 10);
-  const minTopBound = vp.isMobileLandscape ? 54 : 68;
-  // On very short landscape phones, if above sk2 crowds top HUD, tuck Guard neatly to the left of sk2
-  if (targetTop < minTopBound) {
-    targetLeft = r2.left - gSize - 8;
+  let targetTop = r2.top - gSize - 10;
+  const minTopBound = vp.isMobileLandscape ? 50 : 68;
+
+  // In Mobile Landscape (short screen height), tuck Guard neatly to the LEFT of Skill 2 (above Quickslot) for clean thumb reach!
+  if (vp.isMobileLandscape || targetTop < minTopBound) {
+    targetLeft = r2.left - gSize - 10;
     targetTop = r2.top + (r2.height - gSize) * 0.5;
-  }
-  if (dg) {
-    const rd = dg.getBoundingClientRect();
-    if (rd.width > 0 && targetLeft + gSize > rd.left - 8 && targetTop + gSize > rd.top - 4 && targetTop < rd.bottom + 4) {
-      targetLeft = rd.left - gSize - 8;
+  } else {
+    if (dg) {
+      const rd = dg.getBoundingClientRect();
+      if (rd.width > 0 && targetLeft + gSize > rd.left - 8 && targetTop + gSize > rd.top - 4 && targetTop < rd.bottom + 4) {
+        targetLeft = rd.left - gSize - 10;
+      }
+    }
+    const qs0 = document.getElementById('qslot-0');
+    if (qs0) {
+      const rq = qs0.getBoundingClientRect();
+      if (rq.width > 0 && targetLeft + gSize > rq.left - 8 && targetTop < rq.bottom + 4 && targetTop + gSize > rq.top - 4) {
+        targetLeft = Math.min(targetLeft, rq.left - gSize - 10);
+      }
     }
   }
-  const qs0 = document.getElementById('qslot-0');
-  if (qs0) {
-    const rq = qs0.getBoundingClientRect();
-    if (rq.width > 0 && targetLeft + gSize > rq.left - 8 && targetTop < rq.bottom + 4 && targetTop + gSize > rq.top - 4) {
-      targetLeft = Math.min(targetLeft, rq.left - gSize - 8);
-    }
+
+  // Account for offsetParent if #btn-guard is not positioned directly relative to viewport
+  let offX = 0, offY = 0;
+  const op = gBtn.offsetParent;
+  if (op && op !== document.body && op !== document.documentElement) {
+    const ro = op.getBoundingClientRect();
+    offX = ro.left;
+    offY = ro.top;
   }
-  gBtn.style.left = `${Math.max(12, Math.round(targetLeft))}px`;
-  gBtn.style.top = `${Math.max(minTopBound, Math.min(window.innerHeight - gSize - 8, Math.round(targetTop)))}px`;
+
+  const clampedLeft = Math.max(12, Math.min(window.innerWidth - gSize - 12, Math.round(targetLeft))) - Math.round(offX);
+  const clampedTop = Math.max(minTopBound, Math.min(window.innerHeight - gSize - 10, Math.round(targetTop))) - Math.round(offY);
+  gBtn.style.left = `${clampedLeft}px`;
+  gBtn.style.top = `${clampedTop}px`;
   gBtn.style.right = 'auto';
   gBtn.style.bottom = 'auto';
 }
@@ -15971,7 +15987,10 @@ function updateCdOverlay(id, val) {
 }
 
 // --- Modal Navigation ---
-function closeAllModals() { document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden')); }
+function closeAllModals() {
+  document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden'));
+  try { window.dispatchEvent(new Event('sao-forge-reset-dismantle')); } catch {}
+}
 document.querySelectorAll('.close-modal').forEach((btn) => btn.addEventListener('click', closeAllModals));
 document.getElementById('result-loot-list')?.addEventListener('click', (e) => {
   const slot = e.target?.closest?.('.result-loot-slot');
@@ -15985,7 +16004,7 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
     const target = btn.dataset.modal;
     if (target === 'modal-inventory') { openInventoryModal('bag'); requestAnimationFrame(refreshWeaponIcons); return; }
     if (target === 'modal-skills') { openSkillsModal(); return; }
-    if (target === 'modal-forge') { try { document.getElementById('modal-forge')?.querySelector('#sao-forge-dismantle-pane')?.remove(); } catch {} openForgeModal(null); requestAnimationFrame(refreshWeaponIcons); return; }
+    if (target === 'modal-forge') { window.dispatchEvent(new Event('sao-forge-reset-dismantle')); openForgeModal(null); requestAnimationFrame(refreshWeaponIcons); return; }
     if (target === 'modal-quest') { openQuestModal(); return; }
     if (target === 'modal-tower') renderTowerModal();
     if (target === 'modal-patch') renderPatchModal();
@@ -16314,7 +16333,7 @@ function openTownMenuAction(actionId) {
   } else if (actionId === 'skills') {
     openSkillsModal();
   } else if (actionId === 'forge') {
-    try { document.getElementById('modal-forge')?.querySelector('#sao-forge-dismantle-pane')?.remove(); } catch {} openForgeModal(null); requestAnimationFrame(refreshWeaponIcons);
+    window.dispatchEvent(new Event('sao-forge-reset-dismantle')); openForgeModal(null); requestAnimationFrame(refreshWeaponIcons);
   } else if (actionId === 'shop') {
     safeOpenShopModal();
   } else if (actionId === 'guild') {
@@ -16366,8 +16385,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_77_1Note = {
+    version: 'v2.1.77.1 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[파티 모집 올리기 프리징(멈춤) 완전 수정] 파티 생성 탭 진입 시 옵저버가 옵션 텍스트를 반복 덮어쓰며 무한 루프에 빠지던 치명적 버그를 수정하고, MutationObserver에 자체 변경 비우기(takeRecords)와 과호출 차단 안전장치를 추가',
+      '[패치노트 가로 넘침 수정] 패치노트 모달·카드·목록·확률표에 강제 줄바꿈(overflow-wrap: anywhere)과 가로 스크롤 차단을 적용하고 < / > 특수문자를 안전 이스케이프 처리해 긴 텍스트도 화면 밖으로 넘어가지 않도록 수정',
+      '[휴대폰 가로모드 UI 배치 전면 교정] 전체 화면 컨트롤 레이어(#combat-controls)에 걸려 있던 scale 변형을 제거해 조이스틱·공격·스킬·가드·포션 버튼이 겹치거나 이탈하던 현상을 수정하고, 가로모드 빠른 메뉴를 5열 컴팩트 배치로 정리',
+      '[추가 점검 버그 수정] PC 빠른 메뉴 단축키(M/Tab) 버튼 ID 오타 수정 및 대장간 닫기·재진입 시 [장비 분해] 탭 잔존 상태 자동 초기화'
+    ]
+  };
   const v2_1_77Note = {
-    version: 'v2.1.77 (현재 버전)',
+    version: 'v2.1.77',
     date: '2026-12-08',
     items: [
       '[PC 와이드스크린 & 모바일 가로모드 완벽 대응] 화면 비율·기기 입력 방식(모바일 세로 / 모바일 가로 / PC 데스크톱)을 실시간 감지해 3D 카메라 시야각(FOV)·거리와 전체 HUD·모달 레이아웃을 자동 최적화 (기존 모바일 세로 화면은 그대로 유지)',
@@ -17559,10 +17588,10 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
-      <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
+      <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
     </div>`).join('');
 
   const rows = RARITY_ORDER.map((rid) => {
@@ -19718,7 +19747,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         }
         const mappedWepId = resolveActiveBladeWeaponId(null, oppName);
         const mappedWepName = WEAPON_TYPES[mappedWepId]?.name || '한손검';
-        dNode.nodeValue = dv.replace(/무기(\s*·\s*전투력)/g, `${mappedWepName}$1`);
+        const nextDv = dv.replace(/무기(\s*·\s*전투력)/g, `${mappedWepName}$1`);
+        if (nextDv !== dv) dNode.nodeValue = nextDv;
       }
     }
     // v21.75: Move Dismantle out of Inventory -> hide Inventory '분해' tab (now lives in Forge with Bag + Storage support!)
@@ -19746,7 +19776,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         while ((hNode = hdrWalker.nextNode())) {
           const v = hNode.nodeValue || '';
           if (v.includes('던전 장비')) {
-            hNode.nodeValue = v.replace(/던전\s*장비\s*\([\s\S]*?\)/g, '장비').replace(/던전\s*장비/g, '장비');
+            const nextH = v.replace(/던전\s*장비\s*\([\s\S]*?\)/g, '장비').replace(/던전\s*장비/g, '장비');
+            if (nextH !== v) hNode.nodeValue = nextH;
           }
         }
         // 2) Inject compact small Sort button on Bag / Dismantle / Storage headers!
@@ -20699,13 +20730,12 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       return /파티|보스|던전|잡으실|가실/.test(ph) || !/채팅/.test(ph);
     });
     if (titleInput && !/채팅/.test(titleInput.placeholder || '')) {
-      if (titleInput.placeholder && /\([^)]+\)/.test(titleInput.placeholder)) {
-        titleInput.placeholder = stripBossParenText(titleInput.placeholder);
-      } else {
-        titleInput.placeholder = cleanTitle;
-      }
+      const wantPh = (titleInput.placeholder && /\([^)]+\)/.test(titleInput.placeholder))
+        ? stripBossParenText(titleInput.placeholder)
+        : cleanTitle;
+      if (titleInput.placeholder !== wantPh) titleInput.placeholder = wantPh;
       if (titleInput.value && /\([^)]+\)/.test(titleInput.value) && /같이\s*(?:잡으실|가실)/.test(titleInput.value)) {
-        titleInput.value = cleanTitle;
+        if (titleInput.value !== cleanTitle) titleInput.value = cleanTitle;
       }
     }
   }
@@ -20750,7 +20780,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       }
     });
 
-    // Also update any custom picker button display text mirroring the <select>
+    // Also update any custom picker button display text mirroring the <select> (STRICT diff guard prevents observer loops!)
     const syncContentOptionsForFloor = () => {
       if (!floorSel) return;
       const fl = Number(floorSel.value || 1) || 1;
@@ -20758,11 +20788,13 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         Array.from(contentSel.options || []).forEach((opt) => {
           const ov = String(opt.value || '').toLowerCase();
           const ot = opt.textContent || '';
+          let wantTxt = ot;
           if (ov === 'boss' || ot.includes('보스')) {
-            opt.textContent = `💀 ${fl}층 보스`;
+            wantTxt = `💀 ${fl}층 보스`;
           } else if (ov === 'dungeon' || ot.includes('던전')) {
-            opt.textContent = `🗺️ ${fl}-1 던전`;
+            wantTxt = `🗺️ ${fl}-1 던전`;
           }
+          if (wantTxt !== ot) opt.textContent = wantTxt;
         });
       }
       syncPartyFormTitleNoBoss(card, floorSel, contentSel);
@@ -20789,7 +20821,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       if (el.children.length > 0) return;
       const t = (el.textContent || '').trim();
       if (/^\d+층\s*·.*\([^)]+\)/.test(t)) {
-        el.textContent = stripBossParenText(t);
+        const cleaned = stripBossParenText(t);
+        if (cleaned && cleaned !== t) el.textContent = cleaned;
       }
     });
   }
@@ -21232,23 +21265,19 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     }
   }
 
-  const _pureBladeObserver = new MutationObserver((mutations) => {
-    if (_sanitizingPureBladeUi) return;
+  window.addEventListener('sao-forge-reset-dismantle', () => {
+    closeForgeDismantlePane(document.getElementById('modal-forge'));
+  });
+
+  let _obsBurstCount = 0;
+  let _obsBurstWinStart = 0;
+  let _obsDeferredRaf = false;
+  const _obsDeferredRoots = new Set();
+  const runObserverOnRoots = (rootsSet) => {
     _sanitizingPureBladeUi = true;
     try {
-      const touched = new Set();
-      for (const m of mutations) {
-        const el = m.target?.nodeType === 1 ? m.target : m.target?.parentElement;
-        if (!el) continue;
-        const modal = el.closest?.('.modal');
-        if (modal) {
-          touched.add(modal);
-        } else {
-          const hudRoot = el.closest?.('#top-bar, .top-bar, #quest-hud-widget, #town-dock, #active-buffs-row');
-          if (hudRoot) touched.add(hudRoot);
-        }
-      }
-      touched.forEach((elRoot) => {
+      rootsSet.forEach((elRoot) => {
+        if (!elRoot || !elRoot.isConnected) return;
         try { sanitizePureBladeUiRoot(elRoot); } catch (err) { console.error('[SAO UI Sanitize]', err); }
         try { if (isGuildModalElement(elRoot)) stabilizeGuildModalLayout(elRoot); } catch (err) { console.error('[SAO Guild Size]', err); }
         try { if (isPartyBoardModalElement(elRoot)) stabilizePartyBoardModalLayout(elRoot); } catch (err) { console.error('[SAO PartyBoard Size]', err); }
@@ -21259,8 +21288,54 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         }
       });
     } finally {
+      // CRITICAL: Flush all self-caused mutations BEFORE unlocking so microtask loops can NEVER happen!
+      try { _pureBladeObserver.takeRecords(); } catch {}
       _sanitizingPureBladeUi = false;
     }
+  };
+
+  const _pureBladeObserver = new MutationObserver((mutations) => {
+    if (_sanitizingPureBladeUi) {
+      try { _pureBladeObserver.takeRecords(); } catch {}
+      return;
+    }
+    const touched = new Set();
+    for (const m of mutations) {
+      const el = m.target?.nodeType === 1 ? m.target : m.target?.parentElement;
+      if (!el) continue;
+      const modal = el.closest?.('.modal');
+      if (modal) {
+        touched.add(modal);
+      } else {
+        const hudRoot = el.closest?.('#top-bar, .top-bar, #quest-hud-widget, #town-dock, #active-buffs-row');
+        if (hudRoot) touched.add(hudRoot);
+      }
+    }
+    if (touched.size === 0) return;
+
+    // Circuit-breaker: if bursts exceed 16 passes within 400ms, coalesce into next animation frame!
+    const nowTs = performance.now();
+    if (nowTs - _obsBurstWinStart > 400) {
+      _obsBurstWinStart = nowTs;
+      _obsBurstCount = 0;
+    }
+    _obsBurstCount++;
+    if (_obsBurstCount > 16) {
+      touched.forEach((r) => _obsDeferredRoots.add(r));
+      if (!_obsDeferredRaf) {
+        _obsDeferredRaf = true;
+        requestAnimationFrame(() => {
+          _obsDeferredRaf = false;
+          const batch = new Set(_obsDeferredRoots);
+          _obsDeferredRoots.clear();
+          _obsBurstCount = 0;
+          _obsBurstWinStart = performance.now();
+          if (batch.size > 0) runObserverOnRoots(batch);
+        });
+      }
+      return;
+    }
+    runObserverOnRoots(touched);
   });
   const _attachPureBladeObserver = () => {
     if (document.body) {
@@ -21275,6 +21350,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           try { if (elRoot?.id === 'modal-forge') ensureForgeDismantleTab(elRoot); } catch (err) { console.error('[SAO Forge Dismantle Init]', err); }
         });
       } finally {
+        try { _pureBladeObserver.takeRecords(); } catch {}
         _sanitizingPureBladeUi = false;
       }
       _pureBladeObserver.observe(document.body, { childList: true, subtree: true });
@@ -21676,6 +21752,72 @@ function ensureResponsivePcLandscapeUI() {
     st.id = 'sao-responsive-layout-css';
     st.textContent = `
       /* =====================================================================
+         0) GLOBAL PATCH NOTES & SELECT PICKER OVERFLOW PROTECTION (ALL MODES!)
+         ===================================================================== */
+      #modal-patch > .modal-card,
+      #modal-patch > .modal-content,
+      #modal-patch > div {
+        max-width: min(94vw, 520px) !important;
+        overflow-x: hidden !important;
+        box-sizing: border-box !important;
+      }
+      #patch-notes-pane,
+      #patch-rates-pane {
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow-x: hidden !important;
+        box-sizing: border-box !important;
+      }
+      #modal-patch .patch-card {
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow-x: hidden !important;
+        box-sizing: border-box !important;
+      }
+      #modal-patch .patch-card-head {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 6px !important;
+        max-width: 100% !important;
+      }
+      #modal-patch .patch-ul {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding-left: 16px !important;
+        margin: 6px 0 0 0 !important;
+        box-sizing: border-box !important;
+      }
+      #modal-patch .patch-ul li,
+      #modal-patch .patch-card p {
+        max-width: 100% !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
+        word-break: break-word !important;
+        line-height: 1.5 !important;
+      }
+      #modal-patch .rate-table {
+        width: 100% !important;
+        max-width: 100% !important;
+        table-layout: fixed !important;
+        font-size: 11px !important;
+      }
+      #modal-patch .rate-table th,
+      #modal-patch .rate-table td {
+        padding: 5px 2px !important;
+        word-break: keep-all !important;
+        overflow-wrap: break-word !important;
+      }
+      #sao-select-overlay [class*="list"],
+      #sao-select-overlay [class*="body"],
+      #sao-select-overlay ul {
+        max-height: 55dvh !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+      }
+
+      /* =====================================================================
          1) SHARED LANDSCAPE & PC STYLES (body.sao-vp-wide — portrait untouched!)
          ===================================================================== */
       body.sao-vp-wide #top-bar {
@@ -21684,62 +21826,74 @@ function ensureResponsivePcLandscapeUI() {
         gap: 10px !important;
       }
 
+      /* CRITICAL: #combat-controls is a full-screen overlay containing BOTH joystick & buttons — NEVER move or scale it! */
+      body.sao-vp-wide #combat-controls {
+        inset: 0 !important;
+        left: 0 !important;
+        top: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        transform: none !important;
+      }
+
       /* Boss HUD centered & compact horizontally so arena center stays wide open */
       body.sao-vp-wide #boss-hud {
         left: 50% !important;
         right: auto !important;
         transform: translateX(-50%) !important;
-        width: min(54vw, 490px) !important;
-        max-width: 490px !important;
+        width: min(50vw, 460px) !important;
+        max-width: 460px !important;
       }
 
       /* Mechanics & Toast banners cleanly centered */
       body.sao-vp-wide #boss-mechanic-banner,
       body.sao-vp-wide #toast-banner {
-        max-width: min(64vw, 560px) !important;
+        max-width: min(62vw, 540px) !important;
       }
 
       /* Party Mini List tucked neatly on top-left below Top Bar */
       body.sao-vp-wide #party-mini-list {
         left: max(14px, env(safe-area-inset-left)) !important;
-        max-width: 210px !important;
+        max-width: 200px !important;
       }
 
       /* Character Select & Creation: Split-Screen (Left = 3D Hero Showcase, Right = Glass Panel!) */
       body.sao-vp-wide #char-screen {
+        display: flex !important;
+        flex-direction: column !important;
         justify-content: center !important;
         align-items: flex-end !important;
-        padding: 16px max(24px, env(safe-area-inset-right)) 16px max(24px, env(safe-area-inset-left)) !important;
+        padding: 14px max(22px, env(safe-area-inset-right)) 14px max(22px, env(safe-area-inset-left)) !important;
         box-sizing: border-box !important;
       }
       body.sao-vp-wide #char-screen-title {
         position: fixed !important;
-        left: max(28px, env(safe-area-inset-left)) !important;
-        top: max(18px, env(safe-area-inset-top)) !important;
+        left: max(24px, env(safe-area-inset-left)) !important;
+        top: max(14px, env(safe-area-inset-top)) !important;
         text-align: left !important;
         margin: 0 !important;
-        font-size: clamp(20px, 2.8vw, 32px) !important;
+        font-size: clamp(19px, 2.6vw, 30px) !important;
         z-index: 5;
         pointer-events: none;
       }
       body.sao-vp-wide #char-screen-subtitle {
         position: fixed !important;
-        left: max(28px, env(safe-area-inset-left)) !important;
-        top: calc(max(18px, env(safe-area-inset-top)) + 34px) !important;
+        left: max(24px, env(safe-area-inset-left)) !important;
+        top: calc(max(14px, env(safe-area-inset-top)) + 32px) !important;
         text-align: left !important;
         margin: 0 !important;
-        font-size: clamp(11.5px, 1.4vw, 14px) !important;
+        font-size: clamp(11px, 1.35vw, 13.5px) !important;
         z-index: 5;
         pointer-events: none;
       }
       body.sao-vp-wide #char-select-view,
       body.sao-vp-wide #char-create-view {
-        width: min(44vw, 430px) !important;
-        max-width: 430px !important;
-        max-height: 84dvh !important;
+        width: min(44vw, 420px) !important;
+        max-width: 420px !important;
+        max-height: 86dvh !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
-        margin: 0 !important;
+        margin: auto 0 auto auto !important;
         -webkit-overflow-scrolling: touch !important;
       }
 
@@ -21747,13 +21901,13 @@ function ensureResponsivePcLandscapeUI() {
       body.sao-vp-wide #town-quest-bar {
         right: max(16px, env(safe-area-inset-right)) !important;
         left: auto !important;
-        bottom: max(14px, env(safe-area-inset-bottom)) !important;
+        bottom: max(12px, env(safe-area-inset-bottom)) !important;
         width: auto !important;
-        min-width: 240px !important;
-        max-width: min(42vw, 350px) !important;
+        min-width: 220px !important;
+        max-width: min(40vw, 340px) !important;
       }
       body.sao-vp-wide #btn-town-interact {
-        bottom: max(62px, calc(env(safe-area-inset-bottom) + 54px)) !important;
+        bottom: max(58px, calc(env(safe-area-inset-bottom) + 52px)) !important;
         right: max(16px, env(safe-area-inset-right)) !important;
       }
 
@@ -21773,93 +21927,119 @@ function ensureResponsivePcLandscapeUI() {
          2) MOBILE LANDSCAPE SPECIFIC (Short height: 340px ~ 560px)
          ===================================================================== */
       body.sao-vp-mobile-landscape #top-bar {
-        padding-top: 5px !important;
-        padding-bottom: 5px !important;
-        min-height: 40px !important;
+        padding-top: 4px !important;
+        padding-bottom: 4px !important;
+        min-height: 38px !important;
       }
       body.sao-vp-mobile-landscape #boss-hud {
-        top: 46px !important;
-        width: min(50vw, 410px) !important;
-        padding: 5px 10px !important;
+        top: 42px !important;
+        width: min(46vw, 380px) !important;
+        padding: 4px 9px !important;
       }
       body.sao-vp-mobile-landscape #boss-hud-icon {
-        width: 28px !important;
-        height: 28px !important;
+        width: 26px !important;
+        height: 26px !important;
       }
       body.sao-vp-mobile-landscape #boss-hud-name,
       body.sao-vp-mobile-landscape #boss-hud-floor {
-        font-size: 11.5px !important;
+        font-size: 11px !important;
+      }
+      body.sao-vp-mobile-landscape #party-mini-list {
+        top: 46px !important;
+        max-width: 168px !important;
       }
 
-      /* Compact Mobile Landscape Joystick & Right-Hand Action Cluster */
+      /* Left-Hand Compact Joystick */
       body.sao-vp-mobile-landscape #joystick-zone {
-        width: 108px !important;
-        height: 108px !important;
+        width: 104px !important;
+        height: 104px !important;
         left: max(18px, env(safe-area-inset-left)) !important;
         bottom: max(12px, env(safe-area-inset-bottom)) !important;
       }
       body.sao-vp-mobile-landscape #joystick-stick {
-        width: 44px !important;
-        height: 44px !important;
+        width: 42px !important;
+        height: 42px !important;
       }
-      body.sao-vp-mobile-landscape #combat-controls {
-        right: max(12px, env(safe-area-inset-right)) !important;
-        bottom: max(10px, env(safe-area-inset-bottom)) !important;
-        transform-origin: bottom right !important;
-        transform: scale(0.84) !important;
+
+      /* Right-Hand Compact Ergonomic Action Arc (Zero transform — exact viewport placement!) */
+      body.sao-vp-mobile-landscape #btn-attack {
+        width: 64px !important;
+        height: 64px !important;
+        right: max(16px, env(safe-area-inset-right)) !important;
+        bottom: max(12px, env(safe-area-inset-bottom)) !important;
+      }
+      body.sao-vp-mobile-landscape #btn-skill1 {
+        width: 48px !important;
+        height: 48px !important;
+        right: calc(max(16px, env(safe-area-inset-right)) + 74px) !important;
+        bottom: max(14px, env(safe-area-inset-bottom)) !important;
+      }
+      body.sao-vp-mobile-landscape #btn-skill2 {
+        width: 48px !important;
+        height: 48px !important;
+        right: calc(max(16px, env(safe-area-inset-right)) + 68px) !important;
+        bottom: calc(max(12px, env(safe-area-inset-bottom)) + 66px) !important;
+      }
+      body.sao-vp-mobile-landscape #btn-dodge {
+        width: 48px !important;
+        height: 48px !important;
+        right: calc(max(16px, env(safe-area-inset-right)) + 10px) !important;
+        bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px) !important;
       }
       body.sao-vp-mobile-landscape #quickslot-bar {
-        right: max(14px, env(safe-area-inset-right)) !important;
-        bottom: 162px !important;
-        transform-origin: bottom right !important;
-        transform: scale(0.84) !important;
+        right: calc(max(16px, env(safe-area-inset-right)) + 132px) !important;
+        bottom: max(14px, env(safe-area-inset-bottom)) !important;
+        left: auto !important;
+        top: auto !important;
+        transform: none !important;
       }
+      body.sao-vp-mobile-landscape #quickslot-bar .qslot-btn {
+        width: 48px !important;
+        height: 48px !important;
+      }
+
+      /* Quick Menu in Mobile Landscape: 5-column horizontal compact grid (2 neat rows, zero scroll!) */
       body.sao-vp-mobile-landscape #quick-drawer {
-        top: 50px !important;
+        top: 46px !important;
         right: max(10px, env(safe-area-inset-right)) !important;
       }
       body.sao-vp-mobile-landscape #quick-drawer .sao-qd-panel {
-        max-height: 78dvh !important;
+        max-height: 76dvh !important;
         overflow-y: auto !important;
-        padding: 10px !important;
+        padding: 8px 10px !important;
       }
       body.sao-vp-mobile-landscape #quick-drawer .sao-qd-grid {
-        grid-template-columns: repeat(3, minmax(64px, 1fr)) !important;
+        grid-template-columns: repeat(5, minmax(56px, 1fr)) !important;
         gap: 6px !important;
       }
       body.sao-vp-mobile-landscape #quick-drawer .sao-qd-tile {
-        padding: 6px 4px !important;
-        min-height: 58px !important;
+        padding: 5px 3px !important;
+        min-height: 54px !important;
       }
 
-      /* Mobile Landscape Boss Cut-in: Horizontal Banner so it never overflows vertically! */
+      /* Mobile Landscape Boss Cut-in: Compact centered card (safe for any DOM wrapper structure!) */
       body.sao-vp-mobile-landscape #boss-cutin > div,
       body.sao-vp-mobile-landscape #boss-cutin .cutin-card {
-        max-width: min(86vw, 560px) !important;
-        max-height: 82dvh !important;
-        padding: 14px 18px !important;
-        display: grid !important;
-        grid-template-columns: 118px 1fr !important;
-        grid-template-rows: auto auto auto auto !important;
-        column-gap: 16px !important;
-        align-items: center !important;
-        text-align: left !important;
+        max-width: min(74vw, 370px) !important;
+        max-height: 86dvh !important;
+        padding: 10px 16px !important;
+        overflow: hidden !important;
       }
       body.sao-vp-mobile-landscape #cutin-img {
-        grid-row: 1 / span 4 !important;
-        grid-column: 1 !important;
-        width: 112px !important;
-        height: 112px !important;
-        margin: 0 !important;
+        width: 92px !important;
+        height: 92px !important;
+        margin: 4px auto !important;
+      }
+      body.sao-vp-mobile-landscape #cutin-name {
+        font-size: 18px !important;
+        margin: 2px 0 !important;
       }
       body.sao-vp-mobile-landscape #boss-cutin #cutin-gimmick.sao-cutin-boss-stamp {
-        justify-content: flex-start !important;
-        margin-top: 6px !important;
-        font-size: 18px !important;
-        padding-left: 0 !important;
+        margin-top: 5px !important;
+        font-size: 16px !important;
       }
 
-      /* Mobile Landscape Modals (including Guild & Party Board overrides) */
+      /* Mobile Landscape Modals */
       body.sao-vp-mobile-landscape .sao-guild-fixed-card {
         width: min(86vw, 560px) !important;
         max-width: min(86vw, 560px) !important;
@@ -21868,13 +22048,20 @@ function ensureResponsivePcLandscapeUI() {
         max-height: 86dvh !important;
       }
       body.sao-vp-mobile-landscape .sao-ptb-card {
-        width: min(88vw, 580px) !important;
-        max-width: min(88vw, 580px) !important;
+        width: min(88vw, 560px) !important;
+        max-width: min(88vw, 560px) !important;
         max-height: 88dvh !important;
+      }
+      body.sao-vp-mobile-landscape #modal-patch > .modal-card,
+      body.sao-vp-mobile-landscape #modal-patch > .modal-content,
+      body.sao-vp-mobile-landscape #modal-patch > div {
+        width: min(88vw, 560px) !important;
+        max-width: min(88vw, 560px) !important;
+        max-height: 86dvh !important;
       }
       body.sao-vp-mobile-landscape #char-select-view,
       body.sao-vp-mobile-landscape #char-create-view {
-        width: min(50vw, 390px) !important;
+        width: min(48vw, 380px) !important;
         max-height: 86dvh !important;
         padding: 10px 12px !important;
       }
@@ -21890,12 +22077,27 @@ function ensureResponsivePcLandscapeUI() {
         width: min(46vw, 520px) !important;
         max-width: 520px !important;
       }
-      body.sao-vp-pc #combat-controls {
-        right: 26px !important;
+      body.sao-vp-pc #btn-attack {
+        right: 28px !important;
         bottom: 24px !important;
       }
-      body.sao-vp-pc #quickslot-bar {
+      body.sao-vp-pc #btn-skill1 {
+        right: 118px !important;
+        bottom: 26px !important;
+      }
+      body.sao-vp-pc #btn-skill2 {
+        right: 108px !important;
+        bottom: 102px !important;
+      }
+      body.sao-vp-pc #btn-dodge {
         right: 26px !important;
+        bottom: 116px !important;
+      }
+      body.sao-vp-pc #quickslot-bar {
+        right: 194px !important;
+        bottom: 26px !important;
+        left: auto !important;
+        top: auto !important;
       }
       body.sao-vp-pc #quick-drawer {
         right: 22px !important;
@@ -21930,6 +22132,8 @@ function ensureResponsivePcLandscapeUI() {
       body.sao-vp-pc #modal-quest > .modal-content,
       body.sao-vp-pc #modal-party > .modal-card,
       body.sao-vp-pc #modal-party > .modal-content,
+      body.sao-vp-pc #modal-patch > .modal-card,
+      body.sao-vp-pc #modal-patch > .modal-content,
       body.sao-vp-pc #modal-duel > .modal-card,
       body.sao-vp-pc #modal-duel > .modal-content {
         width: min(82vw, 560px) !important;
