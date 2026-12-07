@@ -136,7 +136,6 @@ import {
   syncMyGuildSnapshot
 } from './guild.js';
 import { createTownWorld } from './town.js';
-import { createSaoTownDecor } from './townDecor.js';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -1206,9 +1205,6 @@ function applyGraphicsPreset(presetId, notify = false) {
   if (typeof townWorld !== 'undefined' && townWorld.setDetailMode) {
     townWorld.setDetailMode(p.townLights);
   }
-  if (typeof saoTownDecor !== 'undefined' && saoTownDecor.setDetailMode) {
-    saoTownDecor.setDetailMode(p.townLights);
-  }
 
   // Update preset UI buttons if present
   document.querySelectorAll('[data-gfx]').forEach((btn) => {
@@ -1266,7 +1262,43 @@ arenaGroup.add(gridHelper);
 const _beforeTownChildren = new Set(scene.children);
 const townWorld = createTownWorld(scene);
 const _townRootObjs = scene.children.filter((c) => !_beforeTownChildren.has(c));
-const saoTownDecor = createSaoTownDecor(scene, townWorld, _townRootObjs);
+// v21.74.1: Pure invisible Z-fighting stabilization on original fountain floor rings (zero added props)
+(() => {
+  const box = new THREE.Box3();
+  const sz = new THREE.Vector3();
+  const ctr = new THREE.Vector3();
+  const flats = [];
+  _townRootObjs.forEach((obj) => {
+    if (!obj) return;
+    obj.updateMatrixWorld(true);
+    obj.traverse((ch) => {
+      if (!ch || !ch.isMesh || !ch.geometry) return;
+      const gt = ch.geometry.type || '';
+      const isFlat = gt === 'RingGeometry' || gt === 'CircleGeometry' || gt === 'PlaneGeometry';
+      box.setFromObject(ch); box.getSize(sz); box.getCenter(ctr);
+      const hd = Math.hypot(ctr.x, ctr.z);
+      if (isFlat && sz.y < 0.22 && ctr.y < 1.15 && hd < 11.5 && Math.max(sz.x, sz.z) < 28) {
+        flats.push({ mesh: ch, gt, y: ctr.y, r: Math.max(sz.x, sz.z) * 0.5 });
+      }
+    });
+  });
+  flats.sort((a, b) => (a.y - b.y) || (b.r - a.r));
+  flats.forEach((it, idx) => {
+    const m = it.mesh;
+    const isRing = it.gt === 'RingGeometry' || Boolean(m.material?.transparent);
+    m.position.y += isRing ? (0.014 + idx * 0.005) : (idx * 0.003);
+    const mats = Array.isArray(m.material) ? m.material : (m.material ? [m.material] : []);
+    mats.forEach((mat) => {
+      if (!mat) return;
+      mat.polygonOffset = true;
+      mat.polygonOffsetFactor = -(idx + 2);
+      mat.polygonOffsetUnits = -(idx + 2);
+      if (isRing) mat.depthWrite = false;
+      mat.needsUpdate = true;
+    });
+    if (isRing) m.renderOrder = 3 + idx;
+  });
+})();
 const floor1Arena = createFloor1Arena(scene);
 const floor2Arena = createFloor2Arena(scene);
 const floor3Arena = createFloor3Arena(scene);
@@ -1984,7 +2016,6 @@ function isAnyModalOpen() {
 
 function setTownEnvironment(isTown) {
   townWorld.setVisible(isTown);
-  if (typeof saoTownDecor !== 'undefined') saoTownDecor.setVisible(isTown);
   floor1Arena.setVisible(false);
   floor2Arena.setVisible(false);
   floor3Arena.setVisible(false);
@@ -16115,8 +16146,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_74_1Note = {
+    version: 'v2.1.74.1 (현재 버전)',
+    date: '2026-12-07',
+    items: [
+      '[시작의 마을 배경 원복 & 분수대 깜빡임 수정 유지] 이전 패치에서 추가된 마을 장식(townDecor)을 모두 제거해 깔끔한 원래 시작의 마을 모습으로 완전히 복구하면서, 메뉴 오픈 시 중앙 분수대 원 깜빡임 방지(Z-fighting 보정)만 유지',
+      '[퀘스트창 닫기(X) 버튼 복구 & 하단 퀘스트 바 UI 원복 (js/quests.js)] 1~10층 메인 퀘스트(#1~#20)는 그대로 유지하면서, 퀘스트창 상단 헤더(📋 퀘스트 · 진행 N/20 · 빨간 X 닫기 버튼)와 바깥 터치 닫기를 완벽 복구하고, 마을 우측 하단 퀘스트 바의 크기·글자 비율을 원래의 슬림한 UI로 복원'
+    ]
+  };
   const v2_1_74Note = {
-    version: 'v2.1.74 (현재 버전)',
+    version: 'v2.1.74',
     date: '2026-12-07',
     items: [
       '[파티 모집 생성 화면 칸 넘침 & 헤더 잘림 수정] 모바일 화면에서 [파티 모집 올리기] 탭의 공략 층/콘텐츠 선택 드롭다운과 입력 박스가 모달 우측 테두리를 벗어나던 레이아웃 넘침을 완전히 수정하고, 상단 제목이 잘리지 않도록 정리',
@@ -17267,7 +17306,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${txt}</li>`).join('')}</ul>
@@ -18164,7 +18203,6 @@ function animate(now) {
     }
 
     townWorld.update(dt, now * 0.001, state.player);
-    if (typeof saoTownDecor !== 'undefined') saoTownDecor.update(dt, now * 0.001);
 
     const horizDist = Math.cos(townCam.pitch) * townCam.distance;
     const camY = Math.max(2.3, 1.6 + Math.sin(townCam.pitch) * townCam.distance);
