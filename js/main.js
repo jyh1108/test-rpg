@@ -2179,6 +2179,7 @@ function setTownEnvironment(isTown) {
     if (labelsLayer) labelsLayer.style.display = 'block';
     const townChatMiniOn = document.getElementById('town-chat-mini');
     if (townChatMiniOn) townChatMiniOn.classList.remove('hidden');
+    if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
   } else {
     scene.background.setHex(0x090f1d);
     scene.fog.color.setHex(0x090f1d);
@@ -16396,6 +16397,7 @@ function updateHud() {
   updateGuildHudWidget(save, state.mode === 'town');
 
   if (typeof updatePcKeyHintBar === 'function') updatePcKeyHintBar();
+  if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
   // Mirror Quest / Guild / Shop alerts to the collapsible < / > Quick Drawer
   const hasQuestAlert = !document.getElementById('quest-dock-badge')?.classList.contains('hidden');
   const hasGuildAlert = !document.getElementById('guild-alert-badge')?.classList.contains('hidden');
@@ -16437,6 +16439,7 @@ function updateCdOverlay(id, val) {
 function closeAllModals() {
   document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden'));
   try { window.dispatchEvent(new Event('sao-forge-reset-dismantle')); } catch {}
+  if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
 }
 document.querySelectorAll('.close-modal').forEach((btn) => btn.addEventListener('click', closeAllModals));
 document.getElementById('result-loot-list')?.addEventListener('click', (e) => {
@@ -16779,6 +16782,7 @@ if (quickToggleBtn && quickDrawerEl) {
     e.stopPropagation();
     const isOpen = quickDrawerEl.classList.toggle('open');
     setQuickToggleArrowState(isOpen);
+    if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
     if (isOpen) {
       const qPanel = quickDrawerEl.querySelector('.sao-qd-panel');
       if (qPanel) { qPanel.scrollTop = 0; qPanel.scrollLeft = 0; }
@@ -16790,6 +16794,7 @@ if (quickToggleBtn && quickDrawerEl) {
     if (quickDrawerEl.contains(e.target)) return;
     quickDrawerEl.classList.remove('open');
     setQuickToggleArrowState(false);
+    if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
   });
 }
 
@@ -16834,6 +16839,7 @@ document.querySelectorAll('[data-qaction]').forEach((btn) => {
 
 document.getElementById('btn-open-patch').addEventListener('click', () => {
   renderPatchModal(); document.getElementById('modal-patch').classList.remove('hidden');
+  if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
 });
 
 document.getElementById('btn-open-menu').addEventListener('click', () => {
@@ -16848,6 +16854,7 @@ document.getElementById('btn-open-menu').addEventListener('click', () => {
     }
   } else {
     renderPartyModal(); document.getElementById('modal-party').classList.remove('hidden');
+    if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
   }
 });
 
@@ -16865,8 +16872,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_90_1Note = {
+    version: 'v2.1.90.1 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[마을 미니 채팅 터치 무반응 수정] #ui-layer의 pointer-events: none을 상속받아 터치가 통과되던 문제를 해결(#town-chat-mini에 pointer-events: auto 및 모바일 touchend/click 이중 대응 적용)',
+      '[설정창·퀵메뉴·각종 모달 시야 가림 완전 해결] 미니 채팅 z-index를 하향(12)하고, 퀵메뉴(#quick-drawer.open)나 시스템 메뉴·인벤토리·대장간 등 모든 모달 창이 열릴 때 미니 채팅을 즉시 숨기도록 JS+CSS(:has) 이중 차단 적용'
+    ]
+  };
   const v2_1_90Note = {
-    version: 'v2.1.90 (현재 버전)',
+    version: 'v2.1.90',
     date: '2026-12-08',
     items: [
       '[마을 전용 실시간 전체 채팅 오픈] 좌측 상단 체력바 바로 아래에 마을 전용 미니 채팅 박스(#town-chat-mini)를 배치 — 전투·캐릭터창에서는 자동 숨김 처리되며, 터치 시 전체 채팅창(#modal-town-chat)이 열려 접속 중인 모든 모험가와 실시간 대화·스크롤 내역 조회 및 닉네임 클릭 친구 신청 지원',
@@ -18248,7 +18263,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -20283,6 +20298,17 @@ function renderTownChatModalList(forceScrollBottom = false) {
   }
 }
 
+function syncTownChatMiniVisibility() {
+  const miniBox = document.getElementById('town-chat-mini');
+  if (!miniBox) return;
+  const inTown = state.mode === 'town' && Boolean(save);
+  const qdOpen = Boolean(document.getElementById('quick-drawer')?.classList.contains('open'));
+  const modalOpen = isAnyModalOpen();
+  const exitOpen = Boolean(document.getElementById('modal-exit-confirm') && !document.getElementById('modal-exit-confirm').classList.contains('hidden'));
+  const hideNow = !inTown || qdOpen || modalOpen || exitOpen;
+  miniBox.classList.toggle('chat-suppressed', hideNow);
+}
+
 function openTownChatModal() {
   if (state.mode !== 'town' || !save) return;
   closeAllModals();
@@ -20295,6 +20321,7 @@ function openTownChatModal() {
   renderTownChatMiniPreview();
   refreshOnlineCountBadges();
   modal.classList.remove('hidden');
+  syncTownChatMiniVisibility();
   renderTownChatModalList(true);
   setTimeout(() => document.getElementById('town-chat-input')?.focus(), 60);
 }
@@ -20626,6 +20653,7 @@ async function openFriendsModal(defaultTab = 'list') {
   socialState.searchResult = null;
   socialState.searchMsg = '';
   modal.classList.remove('hidden');
+  syncTownChatMiniVisibility();
   renderFriendsModalBody();
 
   const friendUids = [
@@ -20726,19 +20754,36 @@ function startSocialSystems() {
 (function bindSocialChatAndFriendsUI() {
   const miniBox = document.getElementById('town-chat-mini');
   if (miniBox) {
+    let lastOpenTs = 0;
+    const triggerOpenChat = (e) => {
+      if (e) e.stopPropagation();
+      const now = Date.now();
+      if (now - lastOpenTs < 260) return;
+      lastOpenTs = now;
+      openTownChatModal();
+    };
     miniBox.addEventListener('pointerdown', (e) => e.stopPropagation());
     miniBox.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-    miniBox.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openTownChatModal();
-    });
+    miniBox.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      triggerOpenChat(e);
+    }, { passive: false });
+    miniBox.addEventListener('click', triggerOpenChat);
     miniBox.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        openTownChatModal();
+        triggerOpenChat(e);
       }
     });
   }
+
+  ['modal-town-chat', 'modal-friends'].forEach((mid) => {
+    const mEl = document.getElementById(mid);
+    if (!mEl) return;
+    mEl.addEventListener('click', (e) => {
+      if (e.target === mEl) closeAllModals();
+    });
+  });
 
   const chatForm = document.getElementById('town-chat-form');
   if (chatForm) {
@@ -26030,15 +26075,18 @@ function ensureResponsivePcLandscapeUI() {
         top: calc(max(6px, env(safe-area-inset-top)) + 64px);
         left: max(10px, env(safe-area-inset-left));
         width: min(58vw, 246px);
-        z-index: 36;
+        z-index: 12 !important;
         padding: 6px 8px;
         border-radius: 11px;
-        background: linear-gradient(160deg, rgba(8, 15, 32, 0.72), rgba(15, 23, 42, 0.62));
+        background: linear-gradient(160deg, rgba(8, 15, 32, 0.74), rgba(15, 23, 42, 0.64));
         border: 1px solid rgba(56, 189, 248, 0.34);
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
         backdrop-filter: blur(6px);
         color: #e2e8f0;
         cursor: pointer;
+        pointer-events: auto !important;
+        touch-action: manipulation !important;
+        -webkit-tap-highlight-color: transparent;
         user-select: none;
         box-sizing: border-box;
         transition: border-color 0.15s ease, transform 0.12s ease;
@@ -26046,8 +26094,12 @@ function ensureResponsivePcLandscapeUI() {
       #town-chat-mini.town-chat-mini:active {
         transform: scale(0.985);
       }
-      #town-chat-mini.hidden {
+      #town-chat-mini.hidden,
+      #town-chat-mini.chat-suppressed,
+      #ui-layer:has(.modal:not(.hidden)) #town-chat-mini,
+      #ui-layer:has(#quick-drawer.open) #town-chat-mini {
         display: none !important;
+        pointer-events: none !important;
       }
       .tcm-head {
         display: flex;
@@ -26150,6 +26202,7 @@ function ensureResponsivePcLandscapeUI() {
         justify-content: center;
         padding: 12px;
         box-sizing: border-box;
+        pointer-events: auto !important;
       }
       .sao-social-backdrop.hidden { display: none !important; }
       .sao-social-card {
