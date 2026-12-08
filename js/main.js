@@ -4118,6 +4118,8 @@ const AincradBgmManager = (() => {
   // Gentle soft ceiling so background music stays calm & never startles (35% default ≈ 0.21 gain)
   const MAX_BGM_GAIN = 0.60;
   const FADE_IN_MS = 2400;
+  const BOSS_FADE_DELAY_MS = 500;
+  const BOSS_FADE_IN_MS = 4200;
   const FADE_OUT_MS = 950;
   const TICK_MS = 40;
 
@@ -4150,13 +4152,20 @@ const AincradBgmManager = (() => {
     town: './assets/audio/bgm_town.mp3',
     duel: './assets/audio/bgm_duel.mp3',
     dungeon_odd: './assets/audio/bgm_dungeon_odd.mp3',
-    dungeon_even: './assets/audio/bgm_dungeon_even.mp3'
-    // boss: reserved for upcoming boss BGM patch!
+    dungeon_even: './assets/audio/bgm_dungeon_even.mp3',
+    boss_f1: './assets/audio/bgm_boss_f1.mp3',
+    boss_f2: './assets/audio/bgm_boss_f2.mp3',
+    boss_odd: './assets/audio/bgm_boss_odd.mp3',
+    boss_other1: './assets/audio/bgm_boss_other1.mp3',
+    boss_other2: './assets/audio/bgm_boss_other2.mp3',
+    boss_f10: './assets/audio/bgm_boss_f10.mp3'
   };
+
+  const isBossTrackKey = (key) => typeof key === 'string' && key.startsWith('boss_');
 
   // Lazily created Audio elements so mobile startup only fetches the active track
   const tracks = {};
-  const trackStates = {}; // key -> { progress: 0..1, active: bool }
+  const trackStates = {}; // key -> { progress: 0..1, active: bool, startAfterMs: number }
 
   const getTrack = (key) => {
     if (!key || !TRACK_URLS[key]) return null;
@@ -4167,7 +4176,7 @@ const AincradBgmManager = (() => {
       a.volume = 0;
       a.playsInline = true;
       tracks[key] = a;
-      trackStates[key] = { progress: 0, active: false };
+      trackStates[key] = { progress: 0, active: false, startAfterMs: 0 };
     }
     return tracks[key];
   };
@@ -4212,13 +4221,14 @@ const AincradBgmManager = (() => {
     if (lblSfx) lblSfx.textContent = `${prefs.sfxPct}%`;
   };
 
-  const tryStartDesiredFromZero = (resetTime = false) => {
+  const tryStartDesiredFromZero = (resetTime = false, delayMs = 0) => {
     if (!prefs.enabled || document.hidden || !desiredKey || prefs.bgmPct <= 0) return;
     const a = getTrack(desiredKey);
     if (!a) return;
     const st = trackStates[desiredKey];
     if (resetTime || a.paused) {
       st.progress = 0;
+      st.startAfterMs = delayMs > 0 ? (Date.now() + delayMs) : 0;
       a.volume = 0;
       if (resetTime) {
         try { a.currentTime = 0; } catch {}
@@ -4233,12 +4243,14 @@ const AincradBgmManager = (() => {
     }
   };
 
-  // Smooth 40ms ease-in fade-in & smooth fade-out ticker (never abrupt!)
+  // Smooth 40ms ease-in fade-in & smooth fade-out ticker (Boss rooms swell extra slowly over 4.2s!)
   const fadeInStep = TICK_MS / FADE_IN_MS;
+  const bossFadeInStep = TICK_MS / BOSS_FADE_IN_MS;
   const fadeOutStep = TICK_MS / FADE_OUT_MS;
 
   setInterval(() => {
     const maxGain = getTargetGain();
+    const nowMs = Date.now();
     Object.keys(tracks).forEach((k) => {
       const a = tracks[k];
       const st = trackStates[k];
@@ -4257,10 +4269,16 @@ const AincradBgmManager = (() => {
           } catch {}
         }
         if (!a.paused) {
-          st.progress = Math.min(1, st.progress + fadeInStep);
-          // Smooth ease-in curve (t^1.5) so volume swells gently without startling!
-          const curved = Math.pow(st.progress, 1.5);
-          a.volume = Math.max(0, Math.min(1, maxGain * curved));
+          if (st.startAfterMs && nowMs < st.startAfterMs) {
+            a.volume = 0;
+          } else {
+            const isBoss = isBossTrackKey(k);
+            const step = isBoss ? bossFadeInStep : fadeInStep;
+            st.progress = Math.min(1, st.progress + step);
+            // Smooth ease-in curve (Boss: t^1.85 ultra-gradual swell; Others: t^1.5)
+            const curved = Math.pow(st.progress, isBoss ? 1.85 : 1.5);
+            a.volume = Math.max(0, Math.min(1, maxGain * curved));
+          }
         }
       } else {
         if (st.progress > 0 || a.volume > 0.001) {
@@ -4312,30 +4330,40 @@ const AincradBgmManager = (() => {
   }
 
   return {
-    setScene(sceneKey, { restart = true } = {}) {
+    setScene(sceneKey, { restart = true, delayMs = 0 } = {}) {
       const nextKey = (sceneKey && TRACK_URLS[sceneKey]) ? sceneKey : null;
       if (nextKey === desiredKey) {
         if (nextKey && prefs.enabled && tracks[nextKey]?.paused) {
-          tryStartDesiredFromZero(false);
+          tryStartDesiredFromZero(false, delayMs);
         }
         syncUi();
         return;
       }
       desiredKey = nextKey;
       if (desiredKey) {
-        tryStartDesiredFromZero(restart);
+        tryStartDesiredFromZero(restart, delayMs);
       }
       syncUi();
     },
+    resolveBossTrackKey(floorNum) {
+      const fl = Math.max(1, Number(floorNum || 1));
+      if (fl === 1) return 'boss_f1';
+      if (fl === 2) return 'boss_f2';
+      if (fl === 10) return 'boss_f10';
+      if (fl % 2 === 1) return 'boss_odd'; // 3F, 5F, 7F, 9F
+      // Remaining even floors excluding 2F & 10F (4F, 6F, 8F): alternate other1 -> other2 -> other1
+      return ((fl / 2) % 2 === 0) ? 'boss_other1' : 'boss_other2';
+    },
     setCombatScene(combatType, floorNum) {
       if (combatType === 'duel') {
-        this.setScene('duel', { restart: true });
+        this.setScene('duel', { restart: true, delayMs: 0 });
       } else if (combatType === 'dungeon') {
         const fl = Math.max(1, Number(floorNum || 1));
-        this.setScene(fl % 2 === 1 ? 'dungeon_odd' : 'dungeon_even', { restart: true });
+        this.setScene(fl % 2 === 1 ? 'dungeon_odd' : 'dungeon_even', { restart: true, delayMs: 0 });
       } else {
-        // Boss room: fade out smoothly (ready for boss BGM in next update!)
-        this.setScene(null);
+        // Boss room: brief 0.5s dramatic pause then ultra-gradual 4.2s swell!
+        const bossKey = this.resolveBossTrackKey(floorNum);
+        this.setScene(bossKey, { restart: true, delayMs: BOSS_FADE_DELAY_MS });
       }
     },
     toggleEnabled() {
@@ -18852,8 +18880,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_105Note = {
+    version: 'v2.1.105 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[1~10층 보스방 전용 BGM 6종 완비] 1층 보스(bgm_boss_f1), 2층 보스(bgm_boss_f2), 3·5·7·9층 홀수 보스(bgm_boss_odd), 4·6·8층 나머지 보스 교대 배치(4·8층 나머지보스방1 / 6층 나머지보스방2), 10층 최종 보스(막바지 보스) 전용 BGM을 전체 적용',
+      '[보스방 전용 초완만 서서히 페이드인] 보스방 입장 직후 0.5초의 정적 뒤 4.2초에 걸쳐 완만한 곡선(t^1.85)으로 노래가 서서히 울려 퍼지도록 튜닝해 보스 컷인과 자연스럽게 어우러지도록 연출'
+    ]
+  };
   const v2_1_104Note = {
-    version: 'v2.1.104 (현재 버전)',
+    version: 'v2.1.104',
     date: '2026-12-09',
     items: [
       '[구역별 전용 BGM 5종 탑재 & 2.4초 부드러운 페이드인] 로비(캐릭터 선택), 시작의 마을, 결투장, 홀수층 일반 던전(1·3·5·7·9층), 짝수층 일반 던전(2·4·6·8·10층) 전용 BGM을 적용 — 어느 구역에 입장하든 놀라지 않도록 0에서 시작해 2.4초간 서서히 커지는 페이드인 및 보스방 입장 시 부드러운 페이드아웃 적용',
@@ -20394,7 +20430,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
