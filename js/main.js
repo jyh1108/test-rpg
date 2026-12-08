@@ -17565,12 +17565,46 @@ function updateHud() {
     invDockBadge.textContent = hasStatPtsAlert ? `+${unspentStatPts}` : '';
   }
   document.getElementById('btn-dock-inventory')?.classList.toggle('sao-has-statpts', hasStatPtsAlert);
+
+  // V21.99.1: Unspent Skill Points (SP) Alert on Quick Menu '스킬' tile, Quick Toggle '!', and Town Dock '스킬' button
+  const unspentSkillPts = Math.max(0, Math.floor(Number(save.skillPoints || 0)));
+  const hasAnyUpgradeableSkill = unspentSkillPts > 0 && (() => {
+    const dualOk = typeof isDualBladesUnlocked === 'function' ? isDualBladesUnlocked(save) : false;
+    const wepMap = typeof WEAPON_SKILL_ROADMAP_V2194 === 'object' ? WEAPON_SKILL_ROADMAP_V2194 : {};
+    return Object.entries(wepMap).some(([wid, sids]) => {
+      if (wid === 'dual_blades' && !dualOk) return false;
+      return (sids || []).some((sid) => {
+        const sk = SKILLS?.[sid];
+        if (!sk) return false;
+        const unl = typeof checkSkillUnlockV2194 === 'function' ? checkSkillUnlockV2194(sk, save).unlocked : true;
+        if (!unl) return false;
+        const lv = Math.max(1, Number(save.skillLevels?.[sid] || 1));
+        return lv < 10;
+      });
+    });
+  })();
+  const hasSkillPtsAlert = hasAnyUpgradeableSkill;
+  const spBadgeLabel = unspentSkillPts > 99 ? '99+' : `+${unspentSkillPts}`;
+  const skQdBadge = document.getElementById('qd-badge-skills');
+  if (skQdBadge) {
+    skQdBadge.classList.toggle('hidden', !hasSkillPtsAlert);
+    skQdBadge.textContent = hasSkillPtsAlert ? spBadgeLabel : '';
+  }
+  const skQdTile = document.querySelector('#quick-drawer [data-qaction="skills"]');
+  if (skQdTile) skQdTile.classList.toggle('sao-has-skillpts', hasSkillPtsAlert);
+  const skDockBadge = document.getElementById('skills-dock-sp-badge');
+  if (skDockBadge) {
+    skDockBadge.classList.toggle('hidden', !hasSkillPtsAlert);
+    skDockBadge.textContent = hasSkillPtsAlert ? spBadgeLabel : '';
+  }
+  document.getElementById('btn-dock-skills')?.classList.toggle('sao-has-skillpts', hasSkillPtsAlert);
+
   document.getElementById('qd-badge-quest')?.classList.toggle('hidden', !hasQuestAlert);
   document.getElementById('qd-badge-guild')?.classList.toggle('hidden', !hasGuildAlert);
   document.getElementById('qd-badge-shop')?.classList.toggle('hidden', !hasShopAlert);
   document.getElementById('qd-badge-party')?.classList.toggle('hidden', !hasPartyAlert);
   document.getElementById('qd-badge-friends')?.classList.toggle('hidden', !hasFriendsAlert);
-  document.getElementById('quick-drawer-alert')?.classList.toggle('hidden', !(hasQuestAlert || hasGuildAlert || hasShopAlert || hasPartyAlert || hasFriendsAlert || hasStatPtsAlert));
+  document.getElementById('quick-drawer-alert')?.classList.toggle('hidden', !(hasQuestAlert || hasGuildAlert || hasShopAlert || hasPartyAlert || hasFriendsAlert || hasStatPtsAlert || hasSkillPtsAlert));
 
   if (typeof updateSpectateHudUi === 'function') updateSpectateHudUi();
 
@@ -18319,8 +18353,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_99_1Note = {
+    version: 'v2.1.99.1 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[잔여 스킬 포인트(SP) 퀵메뉴·하단 독 실시간 알림 추가] 투자 가능한 스킬 포인트(SP)가 남아 있으면 우측 퀵메뉴 [스킬] 타일에 시안 네온 테두리와 [+N] 배지를 띄우고, 퀵메뉴 토글 버튼(!) 및 마을 하단 [스킬] 버튼에도 [+N] 알림 배지를 표시 (SP를 모두 사용하거나 강화 가능 스킬이 없으면 자동 해제)'
+    ]
+  };
   const v2_1_99Note = {
-    version: 'v2.1.99 (현재 버전)',
+    version: 'v2.1.99',
     date: '2026-12-08',
     items: [
       '[히든 무기 이도류: 순수 민첩(AGI) 15 달성 해금 & 각성 알람] 인벤토리 [능력치]에서 순수 민첩(AGI)을 15pt 이상 투자하면 [이도류가 해금되었습니다.] SAO 전용 각성 팝업과 알림이 출력되며 던전·보스 드랍, 대장간 제작 및 이도류 전용 스킬 6종이 즉시 개방됨',
@@ -19829,7 +19870,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -29922,6 +29963,53 @@ function ensureResponsivePcLandscapeUI() {
       #inv-dock-stat-badge.hidden {
         display: none !important;
       }
+
+      /* V21.99.1: Unspent Skill Points (SP) Highlight on Quick Menu, Town Dock & Skills Modal */
+      #quick-drawer .sao-qd-tile.sao-has-skillpts {
+        border-color: rgba(56, 189, 248, 0.88) !important;
+        box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.24), 0 0 12px rgba(56, 189, 248, 0.38) !important;
+      }
+      #qd-badge-skills.sao-skill-qd-badge {
+        width: auto !important;
+        min-width: 22px !important;
+        height: 17px !important;
+        padding: 0 5px !important;
+        border-radius: 999px !important;
+        background: linear-gradient(135deg, #0ea5e9, #38bdf8) !important;
+        color: #082f49 !important;
+        font-size: 9.5px !important;
+        font-weight: 900 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        border: 1.5px solid #e0f2fe !important;
+        box-shadow: 0 0 10px rgba(56, 189, 248, 0.85) !important;
+        animation: saoStatGoldPulse 1.7s ease-in-out infinite !important;
+      }
+      #qd-badge-skills.hidden {
+        display: none !important;
+      }
+      #btn-dock-skills {
+        position: relative !important;
+      }
+      #skills-dock-sp-badge.sao-dock-sp-badge {
+        position: absolute;
+        top: -5px;
+        right: 4px;
+        padding: 1px 5px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+        color: #082f49;
+        font-size: 9.5px;
+        font-weight: 900;
+        border: 1px solid #e0f2fe;
+        box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+        animation: saoStatGoldPulse 1.7s ease-in-out infinite;
+        pointer-events: none;
+      }
+      #skills-dock-sp-badge.hidden {
+        display: none !important;
+      }
       .sao-stat-btn-highlight {
         position: relative !important;
         border: 1.5px solid #fbbf24 !important;
@@ -30665,7 +30753,8 @@ function ensureResponsivePcLandscapeUI() {
         border-color: #fef08a;
         color: #ffffff;
         cursor: pointer;
-        box-shadow: 0 0 12px rgba(245, 158, 11, 0.42);
+        box-shadow: 0 0 12px rgba(245, 158, 11, 0.52);
+        animation: saoStatGoldPulse 1.6s ease-in-out infinite;
       }
       .sao-sk3-card-actions {
         display: grid;
