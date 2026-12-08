@@ -38,7 +38,11 @@ import {
   getWeaponIconTier,
   getWeaponIconPath,
   getItemIconPath,
-  getWeaponTierName
+  getWeaponTierName,
+  TIER_SET_IDS,
+  TIER_SET_DEFS,
+  getTierSetIdForLevel,
+  getTierSetIdForFloor
 } from './weaponSystem.js';
 import {
   initWeaponIconRenderer,
@@ -624,12 +628,8 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
 
   const slotPool = ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
   const slot = forcedSlot || slotPool[Math.floor(Math.random() * slotPool.length)];
-  const setId =
-    forcedSetId ||
-    (floorData.dropSets && floorData.dropSets.length > 0
-      ? floorData.dropSets[Math.floor(Math.random() * floorData.dropSets.length)]
-      : 'f1_kobold');
-  const setObj = GEAR_SETS[setId];
+  const setId = (forcedSetId && TIER_SET_DEFS[forcedSetId]) ? forcedSetId : getTierSetIdForLevel(itemLevel);
+  const setObj = TIER_SET_DEFS[setId] || GEAR_SETS[setId] || TIER_SET_DEFS.tier1_pioneer;
 
   const stats = {};
   const allStatKeys = ['str', 'vit', 'agi', 'dex', 'res'];
@@ -851,6 +851,7 @@ function ensureItemLevel(it) {
   if (!it) return;
   if (!it.itemLevel) it.itemLevel = Math.max(1, ((it.floor || 1) - 1) * 5 + 1);
   if (it.slot === 'weapon') it.iconTier = getWeaponIconTier(it);
+  it.setId = getTierSetIdForLevel(it.itemLevel || 1);
   ensureWeaponElement(it);
   ensureItemTradeAndLock(it, false);
   if ((it._balVer || 0) < ITEM_BALANCE_VER) {
@@ -1016,12 +1017,21 @@ function getEquippedWeaponSkills() {
 function getActiveSetSummary() {
   if (!save) return [];
   const counts = {};
-  Object.values(save.equipped).forEach((item) => {
-    if (item && item.setId && GEAR_SETS[item.setId]) counts[item.setId] = (counts[item.setId] || 0) + 1;
+  Object.values(save.equipped || {}).forEach((item) => {
+    if (!item) return;
+    const sid = getTierSetIdForLevel(item.itemLevel || 1);
+    if (TIER_SET_DEFS[sid]) {
+      counts[sid] = (counts[sid] || 0) + 1;
+    }
   });
   return Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .map(([setId, count]) => ({ set: GEAR_SETS[setId], count }));
+    .map(([setId, count]) => ({
+      setId,
+      tier: TIER_SET_DEFS[setId].tier || 1,
+      set: TIER_SET_DEFS[setId],
+      count
+    }))
+    .sort((a, b) => (b.count >= 2 ? 1 : 0) - (a.count >= 2 ? 1 : 0) || (b.tier - a.tier) || (b.count - a.count));
 }
 
 function getPlayerStats() {
@@ -1055,15 +1065,17 @@ function getPlayerStats() {
   });
 
   let setPatkPct = 0, setMatkPct = 0, setHpFlat = 0, setDefFlat = 0;
+  let tierSetHpFlat = 0, tierSetDefFlat = 0;
   let setAspdPct = 0, setMspdPct = 0, setCdrPct = 0, setCritFlat = 0;
 
+  // v21.81 Method B: All equipped tier sets (1/2/3단계) evaluate & stack independently at exact 1.0x displayed stats!
   const activeSets = getActiveSetSummary();
   activeSets.forEach(({ set, count }) => {
-    set.bonuses.forEach((b) => {
+    (set?.bonuses || []).forEach((b) => {
       if (count >= b.req) {
         addStatObj(b.stats);
         setPatkPct += b.patkPct || 0; setMatkPct += b.matkPct || 0;
-        setHpFlat += b.hpFlat || 0; setDefFlat += b.defFlat || 0;
+        tierSetHpFlat += b.hpFlat || 0; tierSetDefFlat += b.defFlat || 0;
         setAspdPct += b.aspdPct || 0; setMspdPct += b.mspdPct || 0;
         setCdrPct += b.cdrPct || 0; setCritFlat += b.critFlat || 0;
       }
@@ -1092,14 +1104,14 @@ function getPlayerStats() {
   // v21.56: Halved per-point stat scaling across all 5 attributes (STR/VIT/AGI/DEX/RES)
   const patk = Math.round(rawPatk * (1 + totalStats.str * 0.00425 + setPatkPct));
   const matk = 0;
-  const maxHp = Math.round(220 + gearHp + totalStats.str * 1.0 + totalStats.vit * 2.5 + setHpFlat * 0.55);
+  const maxHp = Math.round(220 + gearHp + totalStats.str * 1.0 + totalStats.vit * 2.5 + tierSetHpFlat + setHpFlat * 0.55);
   const maxMp = MP_SYSTEM_ENABLED
     ? Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 1 + totalStats.res * 1 + (petB.mpFlat || 0))
     : 0;
   const mpRegen = MP_SYSTEM_ENABLED
     ? (5.5 + totalStats.res * 0.075 + totalStats.wil * 0.04)
     : 0;
-  const def = Math.round(gearDef + setDefFlat * 0.55);
+  const def = Math.round(gearDef + tierSetDefFlat + setDefFlat * 0.55);
 
   const moveSpeedPct = Math.min(0.45, totalStats.agi * 0.0025 + setMspdPct);
   const moveSpeed = 3.75 * (1 + moveSpeedPct);
@@ -16467,8 +16479,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_81Note = {
+    version: 'v2.1.81 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[세트 보너스 3단계 통합 & 독립 중첩(방식 B) 밸런싱 개편] 무기·방어구 외형과 동일하게 전체 장비를 [1단계 개척자(1~3층)] · [2단계 공략조(4~6층)] · [3단계 불멸 정복자(7~10층)] 3단계 세트로 통합하고, 2/4/6/8세트 독립 중첩 구조로 개편 (6·8세트 핵심 화력 집중 설계로 혼합 세팅도 유용하면서 상위 풀세트가 항상 최강이 되도록 밸런스 최적화)',
+      '[적용 중인 전체 세트 보너스 통합 표시 UI] 인벤토리 세트 보너스 영역에서 가장 많이 낀 1개 세트만 보이던 제한을 해제해 현재 장착 중인 모든 단계 세트(1·2·3단계)의 발동 현황과 2·4·6·8세트 효과, 그리고 총 합산 세트 능력치까지 한눈에 확인할 수 있도록 업그레이드 (장비 상세창에도 소속 단계 세트 표시)'
+    ]
+  };
   const v2_1_80Note = {
-    version: 'v2.1.80 (현재 버전)',
+    version: 'v2.1.80',
     date: '2026-12-08',
     items: [
       '[장비 외형 3단계(t0·t1·t2) 1~10층 완전 통합 정렬] 4단계 외형이 없는 1차 베타 구성에 맞춰 1~3층(1단계 외형 · Lv.1~10), 4~6층(2단계 외형 · Lv.11~25), 7~10층(3단계 외형 · Lv.26~45, 4단계 통합)으로 무기·방어구 외형 구간을 깔끔하게 재편',
@@ -17737,7 +17757,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -19799,13 +19819,20 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         if (nv !== v) invTn.nodeValue = nv;
       }
 
-      // 2) Clean Equipment Detail Card: remove "세트:" line & insert compact Attack Speed / Crit INSIDE the inner stat box!
+      // 2) Clean Equipment Detail Card: show crisp 3-tier Set label + Attack Speed / Crit INSIDE the inner stat box!
       const detCard = root.querySelector('.inv-detail-card');
       if (detCard) {
+        const detItemForSet = findSelectedItemByTitle(detCard, null);
+        const detTierDef = detItemForSet ? TIER_SET_DEFS[getTierSetIdForLevel(detItemForSet.itemLevel || 1)] : null;
         detCard.querySelectorAll('div').forEach((d) => {
           if (d.querySelector('div')) return;
           if (/^세트\s*:/.test((d.textContent || '').trim())) {
-            d.remove();
+            if (detTierDef) {
+              const wantTxt = `세트: ${detTierDef.displayName}`;
+              if ((d.textContent || '').trim() !== wantTxt) d.textContent = wantTxt;
+              d.style.color = detTierDef.tier === 3 ? '#fbbf24' : (detTierDef.tier === 2 ? '#c084fc' : '#38bdf8');
+              d.style.fontWeight = '800';
+            }
           }
         });
         if (!detCard.querySelector('.sao-inv-wep-extra')) {
@@ -19840,6 +19867,117 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         }
       }
     }
+
+      // 3) v21.81: Upgrade Inventory Left-Panel Set Bonus Box -> Display ALL equipped & active Tier Sets (Method B Stacking!)
+      const statsBtn = Array.from(root.querySelectorAll('button')).find((b) => /현재\s*능력치/.test((b.textContent || '').trim()));
+      if (statsBtn && !statsBtn.closest('.inv-detail-card')) {
+        let setBox = statsBtn.parentElement;
+        while (setBox && setBox !== root && setBox.parentElement !== root) {
+          const boxTxt = setBox.textContent || '';
+          if (/(?:세트|2세트|4세트|6세트|미발동|장착)/.test(boxTxt) && setBox.querySelectorAll('button').length <= 2) {
+            break;
+          }
+          setBox = setBox.parentElement;
+        }
+        if (setBox && setBox !== root && setBox.querySelectorAll('button').length <= 2) {
+          const activeSetsList = getActiveSetSummary();
+          const sig = activeSetsList.map((e) => `${e.setId}:${e.count}`).join('|') || 'none';
+          const existingShell = setBox.querySelector(':scope > .sao-allsets-shell');
+          if (!existingShell || setBox.dataset.saoSetSig !== sig) {
+            setBox.dataset.saoSetSig = sig;
+            setBox.classList.add('sao-allsets-card');
+
+            const headerRow = document.createElement('div');
+            headerRow.className = 'sao-allsets-hdr';
+            const activeCountSets = activeSetsList.filter((e) => e.count >= 2).length;
+            const titleSpan = document.createElement('span');
+            titleSpan.className = 'sao-allsets-title';
+            titleSpan.innerHTML = activeCountSets >= 2
+              ? `◆ 적용 중인 세트 <small class="sao-allsets-stack-pill">중첩 ${activeCountSets}종</small>`
+              : `◆ 적용 중인 세트 보너스`;
+            headerRow.appendChild(titleSpan);
+            headerRow.appendChild(statsBtn);
+
+            let totStat = 0, totPatk = 0, totHp = 0, totDef = 0, totAspd = 0, totCrit = 0, totCdr = 0;
+            activeSetsList.forEach(({ set, count }) => {
+              (set.bonuses || []).forEach((b) => {
+                if (count >= b.req) {
+                  if (b.stats?.str) totStat += b.stats.str;
+                  totPatk += b.patkPct || 0;
+                  totHp += b.hpFlat || 0;
+                  totDef += b.defFlat || 0;
+                  totAspd += b.aspdPct || 0;
+                  totCrit += b.critFlat || 0;
+                  totCdr += b.cdrPct || 0;
+                }
+              });
+            });
+
+            const tierAccent = {
+              1: { col: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)', bd: 'rgba(56, 189, 248, 0.42)' },
+              2: { col: '#c084fc', bg: 'rgba(192, 132, 252, 0.15)', bd: 'rgba(192, 132, 252, 0.45)' },
+              3: { col: '#fbbf24', bg: 'rgba(251, 191, 36, 0.15)', bd: 'rgba(251, 191, 36, 0.48)' }
+            };
+
+            const listBody = document.createElement('div');
+            listBody.className = 'sao-allsets-list';
+
+            if (activeSetsList.length === 0) {
+              listBody.innerHTML = `<div class="sao-allsets-empty">장착 중인 세트 장비가 없습니다. (같은 단계 장비 2·4·6·8개 장착 시 발동)</div>`;
+            } else {
+              listBody.innerHTML = activeSetsList.map(({ set, tier, count }) => {
+                const ac = tierAccent[tier] || tierAccent[1];
+                const activeReqs = (set.bonuses || []).filter((b) => count >= b.req).map((b) => b.req);
+                const statusBadge = activeReqs.length > 0
+                  ? `<span class="sao-as-state on">${activeReqs.join('·')}세트 적용</span>`
+                  : `<span class="sao-as-state off">미발동</span>`;
+                const rowsHtml = (set.bonuses || []).map((b) => {
+                  const isOn = count >= b.req;
+                  return `
+                    <div class="sao-as-row ${isOn ? 'on' : 'off'}">
+                      <span class="sao-as-req">${isOn ? '✓ ' : ''}${b.req}세트</span>
+                      <span class="sao-as-desc">${b.desc}</span>
+                    </div>
+                  `;
+                }).join('');
+                return `
+                  <div class="sao-as-group" style="border-color:${ac.bd};background:${ac.bg};">
+                    <div class="sao-as-ghead">
+                      <span class="sao-as-gname" style="color:${ac.col};">◆ ${set.displayName} <strong>(${count}/8)</strong></span>
+                      ${statusBadge}
+                    </div>
+                    <div class="sao-as-rows">${rowsHtml}</div>
+                  </div>
+                `;
+              }).join('');
+            }
+
+            const shell = document.createElement('div');
+            shell.className = 'sao-allsets-shell';
+            shell.appendChild(headerRow);
+            shell.appendChild(listBody);
+
+            const sumParts = [];
+            if (totStat > 0) sumParts.push(`올스탯 +${totStat}`);
+            if (totPatk > 0) sumParts.push(`공격력 +${Math.round(totPatk * 100)}%`);
+            if (totHp > 0) sumParts.push(`HP +${totHp}`);
+            if (totDef > 0) sumParts.push(`방어 +${totDef}`);
+            if (totAspd > 0) sumParts.push(`공속 +${Math.round(totAspd * 100)}%`);
+            if (totCrit > 0) sumParts.push(`치명타 +${Math.round(totCrit * 100)}%`);
+            if (totCdr > 0) sumParts.push(`쿨감 +${Math.round(totCdr * 100)}%`);
+            if (sumParts.length > 0) {
+              const sumBar = document.createElement('div');
+              sumBar.className = 'sao-allsets-total';
+              sumBar.innerHTML = `<strong>총 적용 합산</strong><span>${sumParts.join(' · ')}</span>`;
+              shell.appendChild(sumBar);
+            }
+
+            setBox.innerHTML = '';
+            setBox.appendChild(shell);
+          }
+        }
+      }
+
     // v21.52 + v21.53: Duel Lobby legacy weapon name sync + AI Difficulty Selector (하 / 중 / 상)!
     if (modalId === 'modal-duel' || Boolean(root.querySelector?.('.duel-panel, .duel-root'))) {
       const duelRoot = root.querySelector('.duel-root') || root;
@@ -20874,6 +21012,152 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         cursor: not-allowed;
       }
 
+
+      /* v21.81: Multi-Tier Active Set Bonus Display (Shows ALL equipped sets + Method B total sum!) */
+      .sao-allsets-card {
+        padding: 9px 10px !important;
+        overflow: visible !important;
+      }
+      .sao-allsets-shell {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .sao-allsets-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: nowrap;
+      }
+      .sao-allsets-title {
+        font-size: 12px;
+        font-weight: 900;
+        color: #e2e8f0;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        white-space: nowrap;
+      }
+      .sao-allsets-stack-pill {
+        padding: 1px 6px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 900;
+        background: rgba(250, 204, 21, 0.20);
+        border: 1px solid rgba(250, 204, 21, 0.55);
+        color: #fde047;
+      }
+      .sao-allsets-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-height: 210px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding-right: 2px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .sao-allsets-empty {
+        font-size: 11px;
+        color: #94a3b8;
+        text-align: center;
+        padding: 8px 4px;
+      }
+      .sao-as-group {
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        border-radius: 9px;
+        padding: 7px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .sao-as-ghead {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .sao-as-gname {
+        font-size: 11.5px;
+        font-weight: 900;
+      }
+      .sao-as-state {
+        font-size: 9.5px;
+        font-weight: 900;
+        padding: 1px 6px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .sao-as-state.on {
+        background: rgba(16, 185, 129, 0.20);
+        border: 1px solid rgba(52, 211, 153, 0.55);
+        color: #6ee7b7;
+      }
+      .sao-as-state.off {
+        background: rgba(71, 85, 105, 0.35);
+        border: 1px solid rgba(148, 163, 184, 0.30);
+        color: #94a3b8;
+      }
+      .sao-as-rows {
+        display: flex;
+        flex-direction: column;
+        gap: 2.5px;
+      }
+      .sao-as-row {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        font-size: 10.5px;
+        line-height: 1.35;
+      }
+      .sao-as-row.on .sao-as-req {
+        color: #6ee7b7;
+        font-weight: 900;
+        flex-shrink: 0;
+        min-width: 44px;
+      }
+      .sao-as-row.on .sao-as-desc {
+        color: #f8fafc;
+        font-weight: 700;
+      }
+      .sao-as-row.off {
+        opacity: 0.48;
+      }
+      .sao-as-row.off .sao-as-req {
+        color: #94a3b8;
+        font-weight: 800;
+        flex-shrink: 0;
+        min-width: 44px;
+      }
+      .sao-as-row.off .sao-as-desc {
+        color: #94a3b8;
+      }
+      .sao-allsets-total {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: rgba(15, 23, 42, 0.84);
+        border: 1px solid rgba(250, 204, 21, 0.38);
+        font-size: 10.5px;
+        line-height: 1.4;
+      }
+      .sao-allsets-total strong {
+        color: #fde047;
+        font-weight: 900;
+        font-size: 10.5px;
+      }
+      .sao-allsets-total span {
+        color: #e2e8f0;
+        font-weight: 700;
+      }
+
       /* v21.78: Forge Craft Tab 1F ~ 10F Full Expansion */
       #sao-forge-craft-pane {
         display: flex;
@@ -21688,7 +21972,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       {
         key: 'random',
         title: `🎲 ${selFl}층 구간 랜덤 장비 제작`,
-        desc: `Lv.${minLv}~${maxLv} ${selFl}층 세트 장비(무기·방어구·목걸이·반지 전체 중 랜덤)를 제작합니다.`,
+        desc: `Lv.${minLv}~${maxLv} ${TIER_SET_DEFS[getTierSetIdForFloor(selFl)].displayName}(무기·방어구·악세 전체 중 랜덤)를 제작합니다.`,
         matNeed: 3,
         colNeed: costs.gear,
         btnCls: 'orange'
@@ -21696,7 +21980,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       {
         key: 'weapon',
         title: `⚔️ ${selFl}층 구간 전용 무기 제작`,
-        desc: `Lv.${minLv}~${maxLv} 장착 가능한 ${selFl}층 세트 무기를 랜덤 제작합니다.`,
+        desc: `Lv.${minLv}~${maxLv} 장착 가능한 ${TIER_SET_DEFS[getTierSetIdForFloor(selFl)].displayName} 무기를 랜덤 제작합니다.`,
         matNeed: 4,
         colNeed: costs.weapon,
         btnCls: 'blue'

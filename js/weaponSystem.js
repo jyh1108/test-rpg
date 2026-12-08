@@ -707,6 +707,9 @@ export function installWeaponSystem() {
   }
   const REMOVED_MAGIC_SETS = new Set(['f1_tolbana', 'f3_venom', 'f4_seraph', 'f5_frost']);
   if (GEAR_SETS && typeof GEAR_SETS === 'object') {
+    Object.entries(TIER_SET_DEFS).forEach(([sid, def]) => {
+      GEAR_SETS[sid] = def;
+    });
     if (!GEAR_SETS.f6_worldtree) {
       GEAR_SETS.f6_worldtree = {
         id: 'f6_worldtree',
@@ -818,7 +821,7 @@ export function installWeaponSystem() {
     dmgLabel: '자유 무기',
     desc: '직업 제한 없이 획득한 무기에 따라 전투 스타일과 소드 스킬이 자유롭게 변하는 아인크라드 모험가입니다.',
     starterWeapon: 'sword_shield',
-    starterSet: 'f1_kobold',
+    starterSet: 'tier1_pioneer',
     allowedWeapons: allAllowed,
     baseStats: sharedBaseStats
   };
@@ -832,7 +835,7 @@ export function installWeaponSystem() {
       icon: '⚔️',
       dmgLabel: '자유 무기',
       starterWeapon: 'sword_shield',
-      starterSet: JOB_CLASSES[jid]?.starterSet || 'f1_kobold',
+      starterSet: 'tier1_pioneer',
       allowedWeapons: allAllowed,
       baseStats: sharedBaseStats
     };
@@ -1050,29 +1053,28 @@ export function installWeaponSystem() {
       }
     }
 
-    // v21.68: Sync Floor 1~5 Gear Set display names & tags in-place to match each floor's current boss theme (preserves existing saved setIds!)
-    const BOSS_THEMED_FLOOR_SET_META = {
-      1: { name: '폭군 멧돼지', tag: '1층 에메랄드 초원 · 야수/돌진' },
-      2: { name: '그림자 암살단', tag: '2층 붉은 협곡 · 민첩/치명' },
-      3: { name: '용암 대마도사', tag: '3층 용암 화산 · 비전/화염' },
-      4: { name: '철퇴 오크 군주', tag: '4층 오크 황무지 · 강타/파괴' },
-      5: { name: '잿빛 거인', tag: '5층 안개 묘지 · 불굴/방어' }
-    };
+    // v21.81: Unify Floors 1~10 into 3-Tier Gear Sets (1~3F tier1_pioneer, 4~6F tier2_vanguard, 7~10F tier3_immortal)
     if (GEAR_SETS && typeof GEAR_SETS === 'object') {
-      FLOORS.forEach((flObj) => {
-        const meta = flObj && !flObj.lockedFuture ? BOSS_THEMED_FLOOR_SET_META[flObj.floor] : null;
-        if (!meta || !Array.isArray(flObj.dropSets)) return;
-        flObj.dropSets.forEach((sid) => {
-          if (GEAR_SETS[sid]) {
-            GEAR_SETS[sid].name = meta.name;
-            GEAR_SETS[sid].tag = meta.tag;
-          }
-        });
+      Object.entries(TIER_SET_DEFS).forEach(([sid, def]) => {
+        GEAR_SETS[sid] = def;
       });
-      if (GEAR_SETS.f1_kobold) {
-        GEAR_SETS.f1_kobold.name = BOSS_THEMED_FLOOR_SET_META[1].name;
-        GEAR_SETS.f1_kobold.tag = BOSS_THEMED_FLOOR_SET_META[1].tag;
-      }
+      FLOORS.forEach((flObj) => {
+        if (!flObj || flObj.lockedFuture) return;
+        flObj.dropSets = [getTierSetIdForFloor(flObj.floor)];
+      });
+      // Keep legacy setIds aliased with their tier bonuses for backward compatibility in any third-party module
+      const legacyTierMap = {
+        f1_kobold: 'tier1_pioneer', f2_forest: 'tier1_pioneer', f2_shadow: 'tier1_pioneer', f3_lava: 'tier1_pioneer', f3_magma: 'tier1_pioneer',
+        f4_orc: 'tier2_vanguard', f5_troll: 'tier2_vanguard', f5_ashen: 'tier2_vanguard', f6_worldtree: 'tier2_vanguard',
+        f7_bonecolossus: 'tier3_immortal', f8_flowergolem: 'tier3_immortal', f9_ghostpirate: 'tier3_immortal', f10_skeletonlord: 'tier3_immortal'
+      };
+      Object.entries(legacyTierMap).forEach(([oldId, tierId]) => {
+        if (GEAR_SETS[oldId] && TIER_SET_DEFS[tierId]) {
+          GEAR_SETS[oldId].name = TIER_SET_DEFS[tierId].name;
+          GEAR_SETS[oldId].tag = TIER_SET_DEFS[tierId].tag;
+          GEAR_SETS[oldId].bonuses = TIER_SET_DEFS[tierId].bonuses;
+        }
+      });
     }
   }
 
@@ -1216,6 +1218,69 @@ export function installWeaponSystem() {
     delete DUNGEONS['2-2'];
   }
 }
+
+
+// === v21.81: 3-TIER UNIFIED GEAR SETS (Method B Independent Stacking — Balanced 2 / 4 / 6 / 8pc) ===
+export const TIER_SET_IDS = ['tier1_pioneer', 'tier2_vanguard', 'tier3_immortal'];
+
+export function getTierSetIdForLevel(itemLevel = 1) {
+  const lv = Math.max(1, Number(itemLevel) || 1);
+  if (lv <= 10) return 'tier1_pioneer';
+  if (lv <= 25) return 'tier2_vanguard';
+  return 'tier3_immortal';
+}
+
+export function getTierSetIdForFloor(floorNum = 1) {
+  const fl = Math.max(1, Number(floorNum) || 1);
+  if (fl <= 3) return 'tier1_pioneer';
+  if (fl <= 6) return 'tier2_vanguard';
+  return 'tier3_immortal';
+}
+
+export const TIER_SET_DEFS = {
+  tier1_pioneer: {
+    id: 'tier1_pioneer',
+    tier: 1,
+    name: '개척자',
+    displayName: '1단계 개척자 세트',
+    tag: '1~3층 (Lv.1~10) · 1단계 세트',
+    statBias: ['str', 'vit', 'agi'],
+    bonuses: [
+      { req: 2, stats: { str: 5, vit: 5, agi: 5, dex: 5, res: 5 }, desc: '모든 능력치 +5' },
+      { req: 4, patkPct: 0.06, hpFlat: 120, defFlat: 15, desc: '공격력 +6%, 최대 HP +120, 방어력 +15' },
+      { req: 6, patkPct: 0.10, aspdPct: 0.08, critFlat: 0.08, cdrPct: 0.06, desc: '공격력 +10%, 공속 +8%, 치명타 +8%, 쿨감 +6%' },
+      { req: 8, patkPct: 0.06, hpFlat: 100, defFlat: 15, critFlat: 0.04, desc: '공격력 +6%, 최대 HP +100, 방어력 +15, 치명타 +4%' }
+    ]
+  },
+  tier2_vanguard: {
+    id: 'tier2_vanguard',
+    tier: 2,
+    name: '공략조',
+    displayName: '2단계 공략조 세트',
+    tag: '4~6층 (Lv.11~25) · 2단계 세트',
+    statBias: ['str', 'vit', 'dex'],
+    bonuses: [
+      { req: 2, stats: { str: 10, vit: 10, agi: 10, dex: 10, res: 10 }, hpFlat: 140, desc: '모든 능력치 +10, 최대 HP +140' },
+      { req: 4, patkPct: 0.11, hpFlat: 220, defFlat: 30, desc: '공격력 +11%, 최대 HP +220, 방어력 +30' },
+      { req: 6, patkPct: 0.18, aspdPct: 0.14, critFlat: 0.14, cdrPct: 0.12, desc: '공격력 +18%, 공속 +14%, 치명타 +14%, 쿨감 +12%' },
+      { req: 8, patkPct: 0.10, hpFlat: 200, defFlat: 30, critFlat: 0.06, desc: '공격력 +10%, 최대 HP +200, 방어력 +30, 치명타 +6%' }
+    ]
+  },
+  tier3_immortal: {
+    id: 'tier3_immortal',
+    tier: 3,
+    name: '불멸 정복자',
+    displayName: '3단계 불멸 정복자 세트',
+    tag: '7~10층 (Lv.26~45) · 3단계 세트',
+    statBias: ['str', 'vit', 'dex'],
+    bonuses: [
+      { req: 2, stats: { str: 16, vit: 16, agi: 16, dex: 16, res: 16 }, hpFlat: 240, desc: '모든 능력치 +16, 최대 HP +240' },
+      { req: 4, patkPct: 0.16, hpFlat: 400, defFlat: 60, desc: '공격력 +16%, 최대 HP +400, 방어력 +60' },
+      { req: 6, patkPct: 0.28, aspdPct: 0.22, critFlat: 0.24, cdrPct: 0.18, desc: '공격력 +28%, 공속 +22%, 치명타 +24%, 쿨감 +18%' },
+      { req: 8, patkPct: 0.14, hpFlat: 360, defFlat: 55, critFlat: 0.08, desc: '공격력 +14%, 최대 HP +360, 방어력 +55, 치명타 +8%' }
+    ]
+  }
+};
 
 // === v21.80: 3-TIER APPEARANCE FLOOR DROP LEVELS (1~3F = t0 Lv.1~10, 4~6F = t1 Lv.11~25, 7~10F = t2 Lv.26~45) ===
 export const FLOOR_DROP_LEVEL_RANGES = {
@@ -1378,6 +1443,8 @@ function migrateWeaponItem(item) {
     }
     item.matk = 0;
   }
+  // v21.81: Unify every gear piece's setId to its 3-tier appearance band (Lv.1~10 / Lv.11~25 / Lv.26~45+)
+  item.setId = getTierSetIdForLevel(item.itemLevel || 1);
   if (item.slot !== 'weapon') return;
   const nm = String(item.name || '');
   if ((nm.includes('이도류') || nm.includes('쌍검')) && item.weaponTypeId !== 'dual_blades') {
