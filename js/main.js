@@ -16466,8 +16466,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_79_1Note = {
+    version: 'v2.1.79.1 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[대장간 장비 분해 빠른 선택 한 단계 밀림 버그 수정] [일반/고급/희귀/영웅 이하] 버튼이 RARITY_ORDER 배열 인덱스 차이로 한 등급 위 장비(예: 희귀 이하 → 영웅 포함, 영웅 이하 → 전설 포함)까지 선택되던 오류를 명시적 등급 랭크 매핑으로 수정하고, 더 낮은 등급 버튼을 누르면 상위 등급 선택이 즉시 해제되도록 안전성 강화'
+    ]
+  };
   const v2_1_79Note = {
-    version: 'v2.1.79 (현재 버전)',
+    version: 'v2.1.79',
     date: '2026-12-08',
     items: [
       '[던전·보스 AI 동료 무기별 3D 모델 완전 적용] 기존 고정 NPC 모델 대신 각 동료가 장착한 무기(검방·한손검·대검·레이피어·단검·이도류)에 맞는 영웅 3D 모델과 무기별 오라·전용 모션을 그대로 장착하도록 개편',
@@ -17721,7 +17728,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -21906,22 +21913,36 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       });
     });
 
-    const maxOrderMap = { common: 1, uncommon: 2, rare: 3, epic: 4 };
+    // v21.79.1: Explicit canonical rarity rank map (never off-by-one regardless of RARITY_ORDER indexing!)
+    const DISMANTLE_RARITY_RANK = {
+      shabby: 0,
+      common: 1,
+      uncommon: 2,
+      rare: 3,
+      epic: 4,
+      legendary: 5,
+      unique: 6
+    };
     pane.querySelectorAll('[data-fd-qsel]').forEach((btn) => {
       btn.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        const maxIdx = maxOrderMap[btn.dataset.fdQsel] ?? 1;
+        const targetKey = btn.dataset.fdQsel;
+        const maxRank = DISMANTLE_RARITY_RANK[targetKey];
+        if (maxRank === undefined) return;
         const targetPool = getForgeDismantlePool();
-        let added = 0;
+        let matched = 0;
         targetPool.forEach(({ item }) => {
-          if (item.locked) return;
-          const rIdx = RARITY_ORDER.indexOf(item.rarityId);
-          if (rIdx >= 0 && rIdx <= maxIdx) {
+          if (!item || item.locked) return;
+          const rRank = DISMANTLE_RARITY_RANK[item.rarityId];
+          if (rRank !== undefined && rRank <= maxRank) {
             _forgeDismantleState.selectedUids.add(item.uid);
-            added++;
+            matched++;
+          } else {
+            // Deselect higher-tier items in current view if switching down (e.g. 영웅 이하 -> 희귀 이하)
+            _forgeDismantleState.selectedUids.delete(item.uid);
           }
         });
-        if (added === 0) showToast('ℹ️ 현재 목록에 선택한 등급 이하의 분해 가능한 장비가 없습니다.');
+        if (matched === 0) showToast('ℹ️ 현재 목록에 선택한 등급 이하의 분해 가능한 장비가 없습니다.');
         renderForgeDismantlePane(forgeModal);
       });
     });
