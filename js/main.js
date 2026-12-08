@@ -987,7 +987,11 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
   };
 
   if (slot === 'weapon') {
-    const wepPool = getDroppableWeaponPool(save);
+    let wepPool = getDroppableWeaponPool(save);
+    if (typeof isDualBladesUnlocked === 'function' && !isDualBladesUnlocked(save)) {
+      wepPool = wepPool.filter((id) => id !== 'dual_blades');
+    }
+    if (!wepPool || wepPool.length === 0) wepPool = ['sword_shield', 'one_hand_sword', 'rapier', 'dagger', 'greatsword'];
     const wTypeId = forcedWeaponType || wepPool[Math.floor(Math.random() * wepPool.length)];
     const wt = WEAPON_TYPES[wTypeId];
 
@@ -1096,6 +1100,7 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
     gender: gender === 'female' ? 'female' : 'male',
     jobId: 'adventurer', level: 1, exp: 0, unlockedFloor: 1,
     unlockedHiddenWeapons: [],
+    dualBladesUnlocked: false,
     weaponPresets: [null, null, null],
     activeWeaponPresetIdx: 0,
     clearedDungeons: [],
@@ -1105,7 +1110,7 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
     mobKills: 0,
     col: 600, stone: 8, aiSquad: true,
     statPoints: STAT_PTS_PER_LV,
-    skillPoints: SKILL_POINTS_PER_LEVEL,
+    skillPoints: 0,
     allocStats: { str: 0, vit: 0, agi: 0, dex: 0, res: 0 },
     skillLevels: {},
     equipped: {
@@ -1234,8 +1239,16 @@ function hydrateCharacter(c) {
     c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0 };
     c.statPoints = c.level * STAT_PTS_PER_LV;
   }
-  if (c.skillPoints === undefined) c.skillPoints = Math.max(1, c.level || 1) * SKILL_POINTS_PER_LEVEL;
+  if (c.skillPoints === undefined) c.skillPoints = Math.floor(Math.max(1, c.level || 1) / 3);
   if (!c.skillLevels) c.skillLevels = {};
+  if (!Array.isArray(c.unlockedHiddenWeapons)) c.unlockedHiddenWeapons = [];
+  const _hydPureAgi = Math.max(0, Math.floor(Number(c.allocStats?.agi || 0)));
+  if (c.dualBladesUnlocked === true || _hydPureAgi >= 15 || c.unlockedHiddenWeapons.includes('dual_blades') || c.equipped?.weapon?.weaponTypeId === 'dual_blades') {
+    c.dualBladesUnlocked = true;
+    if (!c.unlockedHiddenWeapons.includes('dual_blades')) c.unlockedHiddenWeapons.push('dual_blades');
+  } else {
+    c.dualBladesUnlocked = false;
+  }
   if (!Array.isArray(c.clearedFloors)) {
     c.clearedFloors = [];
     for (let fl = 1; fl < (c.unlockedFloor || 1); fl++) c.clearedFloors.push(fl);
@@ -1277,6 +1290,21 @@ function hydrateCharacter(c) {
       c.statPoints = newBudget;
     }
     c._statRebalV2156 = true;
+  }
+  // v21.99: One-time SP budget rebalance for Way A (1 SP earned every 3 character levels: floor(level / 3))
+  if (!c._spRebalV2199) {
+    const lvNowSp = Math.max(1, Number(c.level || 1));
+    const earnedSpBudget = Math.floor(lvNowSp / 3);
+    const spentSp = Object.values(c.skillLevels || {}).reduce((acc, lv) => acc + Math.max(0, Number(lv || 1) - 1), 0);
+    if (spentSp + Math.max(0, Number(c.skillPoints || 0)) > earnedSpBudget) {
+      if (spentSp <= earnedSpBudget) {
+        c.skillPoints = earnedSpBudget - spentSp;
+      } else {
+        c.skillLevels = {};
+        c.skillPoints = earnedSpBudget;
+      }
+    }
+    c._spRebalV2199 = true;
   }
 }
 
@@ -1344,11 +1372,15 @@ function grantExp(amount) {
   save.exp = (save.exp || 0) + amount;
   const startLv = save.level || 1;
   let gainedLevels = 0;
+  let gainedSp = 0;
   while (save.exp >= getExpRequired(save.level)) {
     save.exp -= getExpRequired(save.level);
     save.level += 1;
     save.statPoints += STAT_PTS_PER_LV;
-    save.skillPoints = (save.skillPoints || 0) + SKILL_POINTS_PER_LEVEL;
+    if (save.level % 3 === 0) {
+      save.skillPoints = (save.skillPoints || 0) + 1;
+      gainedSp += 1;
+    }
     gainedLevels += 1;
   }
   if (gainedLevels > 0 && save) {
@@ -1366,7 +1398,7 @@ function grantExp(amount) {
   return {
     startLv, endLv: save.level, gainedLevels,
     gainedPts: gainedLevels * STAT_PTS_PER_LV,
-    gainedSp: gainedLevels * SKILL_POINTS_PER_LEVEL
+    gainedSp
   };
 }
 
@@ -8665,7 +8697,7 @@ function handleDungeonVictory() {
     ? `<div style="margin-top:8px;color:#fb7185;font-size:11.5px;font-weight:900">🔓 [${dg.floor}층 보스 레이드] 출격 개방!</div>`
     : '';
   const lvUpHtml = lvRes.gainedLevels > 0
-    ? `<div class="result-lvup-banner">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · 스킬 +${lvRes.gainedSp} SP)</div>`
+    ? `<div class="result-lvup-banner">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · ${lvRes.gainedSp > 0 ? `스킬 +${lvRes.gainedSp} SP` : `다음 SP: Lv.${Math.ceil((lvRes.endLv + 1) / 3) * 3}`})</div>`
     : '';
   const unlockHtml = newlyUnlocked.length > 0
     ? `<div style="margin-top:6px;color:#c084fc;font-size:11.5px;font-weight:900">⚡ 신규 스킬 해금: ${newlyUnlocked.map((sid) => SKILLS[sid].name).join(', ')}!</div>`
@@ -12617,7 +12649,7 @@ function handleVictory() {
   persistSave();
 
   const lvUpHtml = lvRes.gainedLevels > 0
-    ? `<div class="result-lvup-banner">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · 스킬 +${lvRes.gainedSp} SP)</div>`
+    ? `<div class="result-lvup-banner">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · ${lvRes.gainedSp > 0 ? `스킬 +${lvRes.gainedSp} SP` : `다음 SP: Lv.${Math.ceil((lvRes.endLv + 1) / 3) * 3}`})</div>`
     : '';
   const unlockHtml = newlyUnlocked.length > 0
     ? `<div style="margin-top:6px;color:#c084fc;font-size:11.5px;font-weight:900">⚡ 신규 스킬 해금: ${newlyUnlocked.map((sid) => SKILLS[sid].name).join(', ')}!</div>`
@@ -16172,6 +16204,8 @@ const keys = {};
 window.addEventListener('keydown', (e) => {
   if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
   if (e.code === 'Escape') {
+    const dum = document.getElementById('modal-dual-unlock');
+    if (dum && !dum.classList.contains('hidden')) { closeDualBladesUnlockModal(); return; }
     const fcm = document.getElementById('modal-friend-confirm');
     if (fcm && !fcm.classList.contains('hidden')) { closeFriendConfirmModal(); return; }
     const pfa = document.getElementById('sao-party-floor-alert');
@@ -17515,6 +17549,7 @@ function updateHud() {
   const hasShopAlert = !document.getElementById('shop-fresh-badge')?.classList.contains('hidden');
   const hasPartyAlert = hasPartyBoardAlert(save);
   const hasFriendsAlert = typeof hasIncomingFriendRequests === 'function' && hasIncomingFriendRequests();
+  if (typeof checkDualBladesUnlockProgress === 'function') checkDualBladesUnlockProgress(true);
   const unspentStatPts = Math.max(0, Math.floor(Number(save.statPoints || 0)));
   const hasStatPtsAlert = unspentStatPts > 0;
   const invQdBadge = document.getElementById('qd-badge-inventory');
@@ -17970,15 +18005,20 @@ function renderThreeSlotSkillsModal() {
   const cdrVal = stats?.cdr || 0;
   const wepOrder = ['sword_shield', 'one_hand_sword', 'rapier', 'dagger', 'greatsword', 'dual_blades'];
 
+  const dualUnlocked = isDualBladesUnlocked(save);
+  const pureAgiNow = getPureInvestedAgi(save);
+  const isViewingLockedDual = activeWepId === 'dual_blades' && !dualUnlocked;
+
   const wepTabsHtml = wepOrder.map((wid) => {
     const wt = WEAPON_TYPES[wid];
     if (!wt) return '';
     const isAct = wid === activeWepId;
     const isEq = wid === eqWepId;
+    const isDualLocked = wid === 'dual_blades' && !dualUnlocked;
     return `
-      <button type="button" class="sao-sk3-wep-tab${isAct ? ' active' : ''}${isEq ? ' equipped' : ''}" data-skwep="${wid}">
-        <span>${wt.icon || '⚔️'} ${wt.shortName || wt.name}</span>
-        ${isEq ? '<em class="sao-sk3-eq-tag">장착</em>' : ''}
+      <button type="button" class="sao-sk3-wep-tab${isAct ? ' active' : ''}${isEq ? ' equipped' : ''}${isDualLocked ? ' wep-locked' : ''}" data-skwep="${wid}">
+        <span>${isDualLocked ? '🔒' : (wt.icon || '⚔️')} ${wt.shortName || wt.name}</span>
+        ${isEq ? '<em class="sao-sk3-eq-tag">장착</em>' : (isDualLocked ? '<em class="sao-sk3-lock-tag">민첩15</em>' : '')}
       </button>
     `;
   }).join('');
@@ -18021,7 +18061,10 @@ function renderThreeSlotSkillsModal() {
   const cardsHtml = roadmap.map((sid, idx) => {
     const baseSk = SKILLS[sid];
     if (!baseSk) return '';
-    const unl = checkSkillUnlockV2194(baseSk, save);
+    const lvUnl = checkSkillUnlockV2194(baseSk, save);
+    const unl = isViewingLockedDual
+      ? { unlocked: false, reqLevel: lvUnl.reqLevel }
+      : lvUnl;
     const skLv = (save.skillLevels && save.skillLevels[sid]) || 1;
     const scaled = scaleWeaponSkill(baseSk, skLv);
     const equippedSlotIdx = slots.indexOf(sid);
@@ -18034,7 +18077,9 @@ function renderThreeSlotSkillsModal() {
           const isHere = equippedSlotIdx === sIdx;
           return `<button type="button" class="sao-sk3-eq-btn${isHere ? ' on' : ''}" data-eq-sid="${sid}" data-eq-slot="${sIdx}">${isHere ? `✓ 슬롯${sIdx + 1}` : `슬롯${sIdx + 1}`}</button>`;
         }).join('')
-      : `<span class="sao-sk3-lock-pill">🔒 Lv.${unl.reqLevel} 달성 시 자동 해금 (현재 Lv.${save.level || 1})</span>`;
+      : (isViewingLockedDual
+          ? `<span class="sao-sk3-lock-pill">🔒 순수 민첩(AGI) 15 달성 시 이도류 해금 (현재 ${pureAgiNow}/15)</span>`
+          : `<span class="sao-sk3-lock-pill">🔒 Lv.${unl.reqLevel} 달성 시 자동 해금 (현재 Lv.${save.level || 1})</span>`);
 
     return `
       <div class="sao-sk3-card${unl.unlocked ? '' : ' locked'}${equippedSlotIdx >= 0 ? ' is-equipped' : ''}">
@@ -18072,15 +18117,17 @@ function renderThreeSlotSkillsModal() {
           <h3 style="white-space:nowrap;font-size:14px">⚡ 무기 스킬 &amp; 3칸 편성</h3>
         </div>
         <div class="sao-sk3-head-right">
-          <span class="sao-sk3-sp-pill${spNow > 0 ? ' has-sp' : ''}">보유 SP: <strong>${spNow}</strong></span>
+          <span class="sao-sk3-sp-pill${spNow > 0 ? ' has-sp' : ''}">보유 SP: <strong>${spNow}</strong> <small>(3레벨당 +1)</small></span>
           <button type="button" class="sao-circle-close" id="btn-close-sk3-modal" title="닫기">✕</button>
         </div>
       </div>
       <div class="sao-sk3-wep-bar">${wepTabsHtml}</div>
       <div class="sao-sk3-roadmap-strip">
-        <span>🔓 스킬 해금 로드맵:</span>
-        <strong>Lv.1</strong> · <strong class="lv3">Lv.3(신규)</strong> · <strong>Lv.8</strong> · <strong>Lv.16</strong> · <strong>Lv.26</strong> · <strong>Lv.38</strong>
+        <span>🔓 스킬 해금:</span>
+        <strong>Lv.1</strong> · <strong class="lv3">Lv.3</strong> · <strong>Lv.8</strong> · <strong>Lv.16</strong> · <strong>Lv.26</strong> · <strong>Lv.38</strong>
+        <span style="margin-left:4px;color:#fde047;">| 3레벨마다 +1 SP</span>
       </div>
+      ${isViewingLockedDual ? `<div class="sao-sk3-dual-lock-banner">⚔️ 히든 무기 <strong>[이도류]</strong> 잠금 중 — 인벤토리 [능력치]에서 <strong>순수 민첩(AGI) 15</strong>를 찍으면 즉시 해금됩니다! (현재 순수 민첩: <strong>${pureAgiNow} / 15</strong>)</div>` : ''}
       <div class="sao-sk3-loadout-grid">${loadoutBarHtml}</div>
       <div class="sao-sk3-list">${cardsHtml}</div>
     </div>
@@ -18134,6 +18181,69 @@ function renderThreeSlotSkillsModal() {
     });
   });
 }
+
+// ==============================================================================
+// V21.99 DUAL BLADES PURE AGI 15 UNLOCK & SAO AWAKENING ALERT MODAL
+// ==============================================================================
+const DUAL_BLADES_REQ_PURE_AGI = 15;
+
+function getPureInvestedAgi(charObj = save) {
+  return Math.max(0, Math.floor(Number(charObj?.allocStats?.agi || 0)));
+}
+
+function isDualBladesUnlocked(charObj = save) {
+  if (!charObj) return false;
+  if (charObj.dualBladesUnlocked === true) return true;
+  if (Array.isArray(charObj.unlockedHiddenWeapons) && charObj.unlockedHiddenWeapons.includes('dual_blades')) return true;
+  return getPureInvestedAgi(charObj) >= DUAL_BLADES_REQ_PURE_AGI;
+}
+
+function closeDualBladesUnlockModal() {
+  document.getElementById('modal-dual-unlock')?.classList.add('hidden');
+  if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+}
+
+function showDualBladesUnlockedModal() {
+  const modal = document.getElementById('modal-dual-unlock');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+}
+
+function checkDualBladesUnlockProgress(notifyIfNewlyUnlocked = true) {
+  if (!save) return false;
+  if (save.dualBladesUnlocked === true) return true;
+  const pureAgi = getPureInvestedAgi(save);
+  const alreadyFlagged = Array.isArray(save.unlockedHiddenWeapons) && save.unlockedHiddenWeapons.includes('dual_blades');
+  if (pureAgi >= DUAL_BLADES_REQ_PURE_AGI || alreadyFlagged) {
+    save.dualBladesUnlocked = true;
+    if (!Array.isArray(save.unlockedHiddenWeapons)) save.unlockedHiddenWeapons = [];
+    if (!save.unlockedHiddenWeapons.includes('dual_blades')) save.unlockedHiddenWeapons.push('dual_blades');
+    persistAccount();
+    if (notifyIfNewlyUnlocked && !alreadyFlagged && state.mode !== 'char_select') {
+      showToast('⚡ 히든 무기 [이도류]가 해금되었습니다.');
+      showDualBladesUnlockedModal();
+    }
+    return true;
+  }
+  return false;
+}
+
+(function bindDualBladesUnlockModal() {
+  const modal = document.getElementById('modal-dual-unlock');
+  if (!modal) return;
+  document.getElementById('btn-dual-unlock-ok')?.addEventListener('click', closeDualBladesUnlockModal);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeDualBladesUnlockModal();
+  });
+  document.getElementById('btn-dual-unlock-skills')?.addEventListener('click', () => {
+    closeDualBladesUnlockModal();
+    if (typeof openThreeSlotSkillsModal === 'function') {
+      openThreeSlotSkillsModal('dual_blades');
+    }
+  });
+})();
+
 
 function openTownMenuAction(actionId) {
   if (quickDrawerEl) {
@@ -18209,8 +18319,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_99Note = {
+    version: 'v2.1.99 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[히든 무기 이도류: 순수 민첩(AGI) 15 달성 해금 & 각성 알람] 인벤토리 [능력치]에서 순수 민첩(AGI)을 15pt 이상 투자하면 [이도류가 해금되었습니다.] SAO 전용 각성 팝업과 알림이 출력되며 던전·보스 드랍, 대장간 제작 및 이도류 전용 스킬 6종이 즉시 개방됨',
+      '[스킬 포인트(SP) 3레벨당 1업 개편 (A방식)] 매 레벨업마다 오르던 스킬 포인트를 캐릭터 3레벨당 +1 SP(Lv.3, 6, 9, 12...) 지급 방식으로 변경하고 기존 캐릭터 보유 SP를 레벨 기준에 맞춰 자동 재정산'
+    ]
+  };
   const v2_1_98Note = {
-    version: 'v2.1.98 (현재 버전)',
+    version: 'v2.1.98',
     date: '2026-12-08',
     items: [
       '[캐릭터 입장 시 자동 전체화면 전환] 캐릭터 선택 후 [선택한 캐릭터로 입장] 또는 캐릭터 생성 시 자동으로 브라우저 전체화면(주소창·하단바 숨김)으로 전환되어 모바일 앱처럼 넓은 시야로 플레이 가능하며, [시스템 메뉴 → 설정]에서 언제든 전체화면 ON/OFF 전환 지원',
@@ -19711,7 +19829,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -22711,6 +22829,13 @@ function onCharacterEnterFullscreenAndGuard() {
     if (now - _fsLastBackHandledMs < 240) return;
     _fsLastBackHandledMs = now;
 
+    const dumBack = document.getElementById('modal-dual-unlock');
+    if (dumBack && !dumBack.classList.contains('hidden')) {
+      closeDualBladesUnlockModal();
+      if (source === 'fullscreen') _fsPendingReenter = true;
+      return;
+    }
+
     const fcmBack = document.getElementById('modal-friend-confirm');
     if (fcmBack && !fcmBack.classList.contains('hidden')) {
       closeFriendConfirmModal();
@@ -23489,11 +23614,16 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         if (!v) continue;
         let nv = v;
         if (nv.includes('특성 +3')) nv = nv.replace(/특성\s*\+3/g, `특성 +${STAT_PTS_PER_LV}`);
+        if (nv.includes('스킬 +1') && !nv.includes('3레벨당')) nv = nv.replace(/스킬\s*\+1/g, '3레벨당 스킬 +1');
         if (/총\s*\d+pt/.test(nv)) nv = nv.replace(/총\s*\d+pt/g, `총 ${curLvNum * STAT_PTS_PER_LV}pt`);
         // v21.95: Ultra-clean, human-friendly stat descriptions (no noisy decimals!)
         if (/공격력\s*\+\d+(?:\.\d+)?%.*최대\s*HP/i.test(nv) || /공격력\s*\+0\.\d+%/.test(nv)) nv = '공격력 증가';
         else if (/^최대\s*HP\s*\+\d+(?:\.\d+)?$/i.test(nv.trim())) nv = '최대 체력 · 방어력 증가';
-        else if (/이동속도\s*\+\d+(?:\.\d+)?%.*공격속도/i.test(nv)) nv = '이동속도 · 공격속도 증가';
+        else if (/이동속도\s*\+\d+(?:\.\d+)?%.*공격속도/i.test(nv) || /^이동속도 · 공격속도 증가/.test(nv)) {
+          const pAgi = getPureInvestedAgi(save);
+          const dUnl = isDualBladesUnlocked(save);
+          nv = dUnl ? '이동속도 · 공격속도 증가 (✅ 이도류 해금)' : `이동속도 · 공격속도 증가 (순수 민첩 ${pAgi}/15 → 이도류)`;
+        }
         else if (/^공격속도\s*\+\d+(?:\.\d+)?%$/i.test(nv.trim())) nv = '치명타 확률 · 공격속도 증가';
         else if (/^스킬\s*쿨감\s*\+\d+(?:\.\d+)?%$/i.test(nv.trim())) nv = '스킬 쿨타임 감소';
         if (nv !== v) invTn.nodeValue = nv;
@@ -30776,6 +30906,150 @@ function ensureResponsivePcLandscapeUI() {
         opacity: 0.38;
         cursor: not-allowed;
         transform: none;
+      }
+
+      /* =====================================================================
+         V21.99 DUAL BLADES AGI 15 UNLOCK MODAL & LOCKED TAB STYLING
+         ===================================================================== */
+      #modal-dual-unlock.sao-dual-unlock-backdrop {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 99945 !important;
+        background: radial-gradient(circle at 50% 42%, rgba(14, 165, 233, 0.22), rgba(2, 6, 23, 0.86)) !important;
+        backdrop-filter: blur(7px) !important;
+        -webkit-backdrop-filter: blur(7px) !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 16px !important;
+        box-sizing: border-box !important;
+        pointer-events: auto !important;
+      }
+      #modal-dual-unlock.hidden { display: none !important; }
+      .sao-dual-unlock-card {
+        width: min(92vw, 370px);
+        padding: 18px 18px 16px;
+        border-radius: 18px;
+        background: linear-gradient(175deg, rgba(16, 29, 56, 0.98), rgba(8, 14, 30, 0.99));
+        border: 1.5px solid rgba(56, 189, 248, 0.68);
+        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.75), 0 0 32px rgba(56, 189, 248, 0.32), 0 0 18px rgba(168, 85, 247, 0.24);
+        text-align: center;
+        color: #f8fafc;
+        animation: saoExitPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        box-sizing: border-box;
+      }
+      .sao-du-topbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 11px;
+      }
+      .sao-du-line {
+        flex: 1 1 auto;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.65), transparent);
+      }
+      .sao-du-tag {
+        font-size: 9.5px;
+        font-weight: 900;
+        letter-spacing: 0.14em;
+        color: #7dd3fc;
+        white-space: nowrap;
+      }
+      .sao-du-emblem {
+        position: relative;
+        width: 66px;
+        height: 66px;
+        margin: 0 auto 10px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.28), rgba(168, 85, 247, 0.18), rgba(15, 23, 42, 0.94));
+        border: 1.5px solid rgba(125, 211, 252, 0.72);
+        box-shadow: 0 0 24px rgba(56, 189, 248, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .sao-du-ring {
+        position: absolute;
+        inset: -5px;
+        border-radius: 50%;
+        border: 1.5px dashed rgba(253, 224, 71, 0.55);
+        pointer-events: none;
+      }
+      .sao-du-pill {
+        display: inline-block;
+        padding: 3px 10px;
+        margin-bottom: 7px;
+        border-radius: 999px;
+        background: rgba(250, 204, 21, 0.18);
+        border: 1px solid rgba(253, 224, 71, 0.55);
+        color: #fde047;
+        font-size: 11px;
+        font-weight: 900;
+      }
+      .sao-du-title {
+        margin: 0 0 7px;
+        font-size: 18px;
+        font-weight: 900;
+        color: #ffffff;
+        text-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+      }
+      .sao-du-desc {
+        margin: 0 0 14px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #cbd5e1;
+      }
+      .sao-du-desc strong { color: #7dd3fc; }
+      .sao-du-actions {
+        display: grid;
+        grid-template-columns: 0.8fr 1.2fr;
+        gap: 8px;
+      }
+      .sao-du-btn {
+        border-radius: 10px;
+        padding: 10px 10px;
+        font-size: 12.5px;
+        font-weight: 900;
+        cursor: pointer;
+        border: 1.5px solid transparent;
+        white-space: nowrap;
+      }
+      .sao-du-btn.cancel {
+        background: rgba(51, 65, 85, 0.85);
+        border-color: rgba(148, 163, 184, 0.45);
+        color: #e2e8f0;
+      }
+      .sao-du-btn.ok {
+        background: linear-gradient(135deg, #0ea5e9, #6366f1);
+        border-color: rgba(186, 230, 253, 0.78);
+        color: #ffffff;
+        box-shadow: 0 6px 18px rgba(14, 165, 233, 0.38);
+      }
+      .sao-sk3-wep-tab.wep-locked {
+        opacity: 0.78;
+        border-style: dashed;
+      }
+      .sao-sk3-lock-tag {
+        font-style: normal;
+        font-size: 8.5px;
+        font-weight: 900;
+        padding: 1px 4px;
+        border-radius: 5px;
+        background: rgba(239, 68, 68, 0.25);
+        color: #fca5a5;
+      }
+      .sao-sk3-dual-lock-banner {
+        font-size: 11px;
+        line-height: 1.4;
+        color: #fde68a;
+        background: rgba(245, 158, 11, 0.14);
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        border-radius: 9px;
+        padding: 6px 9px;
+        margin-bottom: 7px;
+        text-align: center;
+        flex-shrink: 0;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
