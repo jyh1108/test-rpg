@@ -776,3 +776,408 @@ export function subscribePartyRoom(partyId, onData, onError) {
     }
   );
 }
+// === V21.90 TOWN GLOBAL CHAT, ONLINE PRESENCE & FRIENDS FIRESTORE APIS ===
+export const ONLINE_PRESENCE_TTL_MS = 110000;
+
+export function isPresenceOnline(p, now = Date.now()) {
+  if (!p || p.online === false) return false;
+  const ts = Number(p.lastSeenAt || 0);
+  if (!ts) return false;
+  return (now - ts) < ONLINE_PRESENCE_TTL_MS;
+}
+
+export function formatLastSeenInfo(p, now = Date.now()) {
+  if (isPresenceOnline(p, now)) {
+    const loc = p?.location ? String(p.location) : '';
+    return {
+      online: true,
+      label: loc ? `온라인 · ${loc}` : '온라인',
+      shortLabel: '온라인'
+    };
+  }
+  const ts = Number(p?.lastSeenAt || 0);
+  if (!ts) {
+    return {
+      online: false,
+      label: '오프라인 · 접속 기록 없음',
+      shortLabel: '오프라인'
+    };
+  }
+  const diffMs = Math.max(0, now - ts);
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) {
+    return { online: false, label: '오프라인 · 방금 전', shortLabel: '방금 전' };
+  }
+  if (diffMin < 60) {
+    return { online: false, label: `오프라인 · ${diffMin}분 전`, shortLabel: `${diffMin}분 전` };
+  }
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) {
+    return { online: false, label: `오프라인 · ${diffHr}시간 전`, shortLabel: `${diffHr}시간 전` };
+  }
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 7) {
+    return { online: false, label: `오프라인 · ${diffDay}일 전`, shortLabel: `${diffDay}일 전` };
+  }
+  const dt = new Date(ts);
+  const dateStr = `${dt.getFullYear()}.${String(dt.getMonth() + 1).padStart(2, '0')}.${String(dt.getDate()).padStart(2, '0')}`;
+  return { online: false, label: `오프라인 · ${dateStr}`, shortLabel: dateStr };
+}
+
+export async function updateMyPresence(profile = {}, isOnline = true) {
+  const uid = cloudState.uid || (await ensureCloudAuthReady(2500));
+  if (!uid) return false;
+  const nowTs = Date.now();
+  const payload = {
+    uid,
+    online: Boolean(isOnline),
+    lastSeenAt: nowTs
+  };
+  if (profile && profile.name) {
+    payload.charId = profile.charId || null;
+    payload.name = String(profile.name).trim();
+    payload.normalizedName = normalizeNickname(profile.name);
+    payload.level = Number(profile.level || 1);
+    payload.weaponTypeId = profile.weaponTypeId || 'sword_shield';
+    payload.unlockedFloor = Number(profile.unlockedFloor || 1);
+    payload.cp = Number(profile.cp || 0);
+  }
+  if (profile && profile.location) {
+    payload.location = String(profile.location);
+  }
+  try {
+    await setDoc(doc(db, 'presence', uid), payload, { merge: true });
+    return true;
+  } catch (err) {
+    console.warn('updateMyPresence skipped:', err);
+    return false;
+  }
+}
+
+export async function markMyPresenceOffline() {
+  if (!cloudState.uid) return false;
+  try {
+    await setDoc(
+      doc(db, 'presence', cloudState.uid),
+      {
+        uid: cloudState.uid,
+        online: false,
+        lastSeenAt: Date.now()
+      },
+      { merge: true }
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function subscribePresenceList(onList, onError, maxCount = 80) {
+  const q = query(collection(db, 'presence'), orderBy('lastSeenAt', 'desc'), limit(maxCount));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = [];
+      snap.forEach((d) => list.push({ uid: d.id, ...d.data() }));
+      if (onList) onList(list);
+    },
+    (err) => {
+      console.warn('subscribePresenceList error:', err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function fetchPresenceByUids(uids = []) {
+  const result = {};
+  const unique = Array.from(new Set((uids || []).filter(Boolean)));
+  await Promise.all(
+    unique.map(async (targetUid) => {
+      try {
+        const snap = await getDoc(doc(db, 'presence', targetUid));
+        if (snap.exists()) {
+          result[targetUid] = { uid: snap.id, ...snap.data() };
+        }
+      } catch {}
+    })
+  );
+  return result;
+}
+
+export function subscribeTownChat(onMessages, onError, maxCount = 60) {
+  const q = query(collection(db, 'town_chat'), orderBy('createdAt', 'desc'), limit(maxCount));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const rows = [];
+      snap.forEach((d) => rows.push({ id: d.id, ...d.data() }));
+      rows.reverse();
+      if (onMessages) onMessages(rows);
+    },
+    (err) => {
+      console.warn('subscribeTownChat error:', err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function sendTownChatMessage(payload = {}) {
+  const uid = cloudState.uid || (await ensureCloudAuthReady(3000));
+  if (!uid) return { ok: false, error: '서버에 연결되어 있지 않습니다.' };
+  const cleanText = String(payload.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
+  if (!cleanText) return { ok: false, error: '메시지를 입력해 주세요.' };
+
+  const nowTs = Date.now();
+  const msgId = `${nowTs}_${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    await setDoc(doc(db, 'town_chat', msgId), {
+      uid,
+      charId: payload.charId || null,
+      name: String(payload.name || '모험가').trim(),
+      level: Number(payload.level || 1),
+      weaponTypeId: payload.weaponTypeId || 'sword_shield',
+      text: cleanText,
+      createdAt: nowTs,
+      serverCreatedAt: serverTimestamp()
+    });
+    return { ok: true, id: msgId };
+  } catch (err) {
+    console.warn('sendTownChatMessage error:', err);
+    return { ok: false, error: mapFirebaseAuthError(err) };
+  }
+}
+
+export function makeFriendPairId(uidA, uidB) {
+  return [String(uidA || ''), String(uidB || '')].sort().join('__');
+}
+
+export function subscribeMyFriendLinks(onLinks, onError) {
+  const uid = cloudState.uid;
+  if (!uid) return () => {};
+  const q = query(collection(db, 'friend_links'), where('uids', 'array-contains', uid));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const accepted = [];
+      const incoming = [];
+      const outgoing = [];
+      snap.forEach((d) => {
+        const data = { id: d.id, ...d.data() };
+        const otherUid = (data.uids || []).find((x) => x !== uid) || null;
+        if (!otherUid) return;
+        const otherProfile = (data.profiles && data.profiles[otherUid]) || { uid: otherUid, name: '모험가', level: 1 };
+        const item = {
+          pairId: d.id,
+          otherUid,
+          profile: { ...otherProfile, uid: otherUid },
+          status: data.status || 'pending',
+          requesterUid: data.requesterUid || null,
+          targetUid: data.targetUid || null,
+          createdAt: data.createdAt || 0,
+          updatedAt: data.updatedAt || 0
+        };
+        if (item.status === 'accepted') accepted.push(item);
+        else if (item.requesterUid === uid) outgoing.push(item);
+        else incoming.push(item);
+      });
+      incoming.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      outgoing.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      if (onLinks) onLinks({ accepted, incoming, outgoing });
+    },
+    (err) => {
+      console.warn('subscribeMyFriendLinks error:', err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function searchPlayerByNickname(rawName) {
+  const trimmed = String(rawName || '').trim();
+  const normalized = normalizeNickname(trimmed);
+  if (!trimmed) return { ok: false, error: '검색할 캐릭터 닉네임을 입력해 주세요.' };
+  const myUid = cloudState.uid || (await ensureCloudAuthReady(3000));
+  if (!myUid) return { ok: false, error: '서버에 연결할 수 없습니다.' };
+
+  try {
+    let found = null;
+
+    try {
+      const nSnap = await getDoc(doc(db, 'nicknames', normalized));
+      if (nSnap.exists()) {
+        const nd = nSnap.data();
+        if (nd?.ownerUid) {
+          found = {
+            uid: nd.ownerUid,
+            charId: nd.charId || null,
+            name: nd.name || trimmed,
+            level: 1,
+            cp: 0,
+            weaponTypeId: 'sword_shield'
+          };
+        }
+      }
+    } catch {}
+
+    if (!found) {
+      try {
+        const pQ = query(collection(db, 'presence'), where('normalizedName', '==', normalized), limit(1));
+        const pSnap = await getDocs(pQ);
+        if (!pSnap.empty) {
+          const pd = pSnap.docs[0].data();
+          found = {
+            uid: pSnap.docs[0].id,
+            charId: pd.charId || null,
+            name: pd.name || trimmed,
+            level: Number(pd.level || 1),
+            cp: Number(pd.cp || 0),
+            weaponTypeId: pd.weaponTypeId || 'sword_shield',
+            presence: { uid: pSnap.docs[0].id, ...pd }
+          };
+        }
+      } catch {}
+    }
+
+    if (!found) {
+      try {
+        const lbQ = query(collection(db, 'leaderboard'), where('name', '==', trimmed), limit(1));
+        const lbSnap = await getDocs(lbQ);
+        if (!lbSnap.empty) {
+          const ld = lbSnap.docs[0].data();
+          if (ld?.ownerUid) {
+            found = {
+              uid: ld.ownerUid,
+              charId: ld.charId || null,
+              name: ld.name || trimmed,
+              level: Number(ld.level || 1),
+              cp: Number(ld.cp || 0),
+              weaponTypeId: 'sword_shield'
+            };
+          }
+        }
+      } catch {}
+    }
+
+    if (!found || !found.uid) {
+      return { ok: true, player: null };
+    }
+
+    if (!found.presence) {
+      try {
+        const pSnap = await getDoc(doc(db, 'presence', found.uid));
+        if (pSnap.exists()) {
+          const pd = pSnap.data();
+          found.presence = { uid: found.uid, ...pd };
+          if (pd.name) found.name = pd.name;
+          if (pd.level) found.level = Number(pd.level);
+          if (pd.cp) found.cp = Number(pd.cp);
+          if (pd.weaponTypeId) found.weaponTypeId = pd.weaponTypeId;
+        }
+      } catch {}
+    }
+
+    return { ok: true, player: found };
+  } catch (err) {
+    console.warn('searchPlayerByNickname error:', err);
+    return { ok: false, error: mapFirebaseAuthError(err) };
+  }
+}
+
+export async function sendFriendRequest(myProfile, targetProfile) {
+  const myUid = cloudState.uid || (await ensureCloudAuthReady(3000));
+  if (!myUid) return { ok: false, error: '서버에 연결할 수 없습니다.' };
+  const targetUid = targetProfile?.uid;
+  if (!targetUid) return { ok: false, error: '상대방 계정 정보를 찾을 수 없습니다.' };
+  if (targetUid === myUid) return { ok: false, error: '자기 자신에게는 친구 신청을 보낼 수 없습니다.' };
+
+  const pairId = makeFriendPairId(myUid, targetUid);
+  const ref = doc(db, 'friend_links', pairId);
+  const nowTs = Date.now();
+  const cleanMe = {
+    uid: myUid,
+    charId: myProfile?.charId || null,
+    name: String(myProfile?.name || '모험가').trim(),
+    level: Number(myProfile?.level || 1),
+    cp: Number(myProfile?.cp || 0),
+    weaponTypeId: myProfile?.weaponTypeId || 'sword_shield'
+  };
+  const cleanTarget = {
+    uid: targetUid,
+    charId: targetProfile?.charId || null,
+    name: String(targetProfile?.name || '모험가').trim(),
+    level: Number(targetProfile?.level || 1),
+    cp: Number(targetProfile?.cp || 0),
+    weaponTypeId: targetProfile?.weaponTypeId || 'sword_shield'
+  };
+
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      const existing = snap.data();
+      if (existing.status === 'accepted') {
+        return { ok: false, error: '이미 친구로 등록된 모험가입니다.' };
+      }
+      if (existing.requesterUid === myUid) {
+        return { ok: false, error: '이미 친구 신청을 보냈습니다.' };
+      }
+      await updateDoc(ref, {
+        status: 'accepted',
+        [`profiles.${myUid}`]: cleanMe,
+        updatedAt: nowTs
+      });
+      return { ok: true, autoAccepted: true, pairId };
+    }
+
+    await setDoc(ref, {
+      pairId,
+      uids: [myUid, targetUid].sort(),
+      status: 'pending',
+      requesterUid: myUid,
+      targetUid,
+      profiles: {
+        [myUid]: cleanMe,
+        [targetUid]: cleanTarget
+      },
+      createdAt: nowTs,
+      updatedAt: nowTs
+    });
+    return { ok: true, autoAccepted: false, pairId };
+  } catch (err) {
+    console.warn('sendFriendRequest error:', err);
+    return { ok: false, error: mapFirebaseAuthError(err) };
+  }
+}
+
+export async function acceptFriendRequest(pairId, myProfile) {
+  const myUid = cloudState.uid;
+  if (!myUid || !pairId) return { ok: false, error: '요청 정보가 유효하지 않습니다.' };
+  try {
+    const cleanMe = {
+      uid: myUid,
+      charId: myProfile?.charId || null,
+      name: String(myProfile?.name || '모험가').trim(),
+      level: Number(myProfile?.level || 1),
+      cp: Number(myProfile?.cp || 0),
+      weaponTypeId: myProfile?.weaponTypeId || 'sword_shield'
+    };
+    await updateDoc(doc(db, 'friend_links', pairId), {
+      status: 'accepted',
+      [`profiles.${myUid}`]: cleanMe,
+      updatedAt: Date.now()
+    });
+    return { ok: true };
+  } catch (err) {
+    console.warn('acceptFriendRequest error:', err);
+    return { ok: false, error: mapFirebaseAuthError(err) };
+  }
+}
+
+export async function removeFriendLink(pairId) {
+  if (!cloudState.uid || !pairId) return { ok: false, error: '요청 정보가 유효하지 않습니다.' };
+  try {
+    await deleteDoc(doc(db, 'friend_links', pairId));
+    return { ok: true };
+  } catch (err) {
+    console.warn('removeFriendLink error:', err);
+    return { ok: false, error: mapFirebaseAuthError(err) };
+  }
+}

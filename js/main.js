@@ -143,7 +143,20 @@ import {
   releaseCharacterNickname,
   syncAccountNicknames,
   validateUsernameFormat,
-  validateNicknameFormat
+  validateNicknameFormat,
+  isPresenceOnline,
+  formatLastSeenInfo,
+  updateMyPresence,
+  markMyPresenceOffline,
+  subscribePresenceList,
+  fetchPresenceByUids,
+  subscribeTownChat,
+  sendTownChatMessage,
+  subscribeMyFriendLinks,
+  searchPlayerByNickname,
+  sendFriendRequest,
+  acceptFriendRequest,
+  removeFriendLink
 } from './cloud.js';
 import {
   initGuildUI,
@@ -2164,6 +2177,8 @@ function setTownEnvironment(isTown) {
     }
     if (qDrawer) qDrawer.classList.remove('hidden');
     if (labelsLayer) labelsLayer.style.display = 'block';
+    const townChatMiniOn = document.getElementById('town-chat-mini');
+    if (townChatMiniOn) townChatMiniOn.classList.remove('hidden');
   } else {
     scene.background.setHex(0x090f1d);
     scene.fog.color.setHex(0x090f1d);
@@ -2187,6 +2202,9 @@ function setTownEnvironment(isTown) {
     }
     if (labelsLayer) labelsLayer.style.display = 'none';
     if (interactBtn) interactBtn.classList.add('hidden');
+    const townChatMiniOff = document.getElementById('town-chat-mini');
+    if (townChatMiniOff) townChatMiniOff.classList.add('hidden');
+    document.getElementById('modal-town-chat')?.classList.add('hidden');
   }
 }
 
@@ -3409,6 +3427,7 @@ function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8, gender = 'male', wea
 }
 
 function openCharacterScreen(forceCreate = false) {
+  if (typeof stopSocialPresenceLoop === 'function') stopSocialPresenceLoop(true);
   detachOnlinePartyOnLogout();
   leaveOnlineDuelRoom(false);
   clearCombatEntities();
@@ -3806,6 +3825,7 @@ function loginCharacter(charObj) {
   enterTown();
   syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
   syncMyOnlineParty(save).then(() => updateHud());
+  if (typeof startSocialSystems === 'function') startSocialSystems();
   showToast(grantedTestRuby
     ? `🎁 테스트 지원 ♦️ 루비 +1,000 지급! (보유: ${(save.ruby || 0).toLocaleString()} 루비)`
     : `⚔️ [Lv.${save.level} ${JOB_CLASSES[save.jobId].name}] ${save.name} 접속!`);
@@ -5939,6 +5959,10 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   ensureGuardButtonUI();
   requestAnimationFrame(layoutGuardButton);
   setTimeout(layoutGuardButton, 120);
+  if (typeof pushMySocialPresence === 'function') {
+    const locTxt = state.combatType === 'duel' ? '결투장' : (state.combatType === 'boss' ? `${state.currentFloor || 1}F 보스전` : `${state.currentFloor || 1}F 던전`);
+    pushMySocialPresence(locTxt);
+  }
 }
 
 function enterTown() {
@@ -5960,6 +5984,7 @@ function enterTown() {
   document.getElementById('hud-floor-tag').textContent = `TOWN // ${save.unlockedFloor}F`;
   preloadWeaponIconImages();
   updateHud();
+  if (typeof pushMySocialPresence === 'function') pushMySocialPresence('마을');
 }
 
 
@@ -15188,6 +15213,8 @@ window.addEventListener('keydown', (e) => {
       else if (e.code === 'KeyJ') { e.preventDefault(); openTownMenuAction('quest'); }
       else if (e.code === 'KeyV') { e.preventDefault(); openTownMenuAction('shop'); }
       else if (e.code === 'KeyU') { e.preventDefault(); openTownMenuAction('arena'); }
+      else if (e.code === 'KeyR') { e.preventDefault(); openTownMenuAction('friends'); }
+      else if (e.code === 'Enter') { e.preventDefault(); if (typeof openTownChatModal === 'function') openTownChatModal(); }
     }
   } else if (state.mode === 'combat') {
     if (isBossCutinBlocking()) { e.preventDefault(); return; }
@@ -16374,11 +16401,13 @@ function updateHud() {
   const hasGuildAlert = !document.getElementById('guild-alert-badge')?.classList.contains('hidden');
   const hasShopAlert = !document.getElementById('shop-fresh-badge')?.classList.contains('hidden');
   const hasPartyAlert = hasPartyBoardAlert(save);
+  const hasFriendsAlert = typeof hasIncomingFriendRequests === 'function' && hasIncomingFriendRequests();
   document.getElementById('qd-badge-quest')?.classList.toggle('hidden', !hasQuestAlert);
   document.getElementById('qd-badge-guild')?.classList.toggle('hidden', !hasGuildAlert);
   document.getElementById('qd-badge-shop')?.classList.toggle('hidden', !hasShopAlert);
   document.getElementById('qd-badge-party')?.classList.toggle('hidden', !hasPartyAlert);
-  document.getElementById('quick-drawer-alert')?.classList.toggle('hidden', !(hasQuestAlert || hasGuildAlert || hasShopAlert || hasPartyAlert));
+  document.getElementById('qd-badge-friends')?.classList.toggle('hidden', !hasFriendsAlert);
+  document.getElementById('quick-drawer-alert')?.classList.toggle('hidden', !(hasQuestAlert || hasGuildAlert || hasShopAlert || hasPartyAlert || hasFriendsAlert));
 
   updateCdOverlay('cd-dodge', state.player.dodgeCd);
   updateCdOverlay('cd-guard', (state.player.guardTimer || 0) > 0 ? 0 : (state.player.guardCd || 0));
@@ -16653,6 +16682,22 @@ const SAO_QUICK_MENU_SPEC = {
       <circle cx="32.5" cy="32.5" r="6.5" fill="#10b981" stroke="#fef08a" stroke-width="1.5"/>
       <path d="M29.6 32.5L31.7 34.6L35.8 30.4" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`
+  },
+  friends: {
+    label: '친구',
+    eng: 'FRIENDS',
+    theme: 'sky',
+    svg: `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sao_fr_g" x1="20" y1="10" x2="20" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#ffffff"/><stop offset="55%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#0284c7"/>
+        </linearGradient>
+      </defs>
+      <circle cx="19" cy="17.5" r="6" fill="url(#sao_fr_g)" stroke="#e0f2fe" stroke-width="1.3"/>
+      <path d="M8.5 36.5C8.5 29.8 13 25.5 19 25.5C25 25.5 29.5 29.8 29.5 36.5Z" fill="url(#sao_fr_g)" stroke="#e0f2fe" stroke-width="1.3" stroke-linejoin="round"/>
+      <circle cx="35" cy="18.5" r="4.2" fill="#fde047" stroke="#fef9c3" stroke-width="1.1"/>
+      <path d="M35 28V37M30.5 32.5H39.5" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+    </svg>`
   }
 };
 
@@ -16691,7 +16736,7 @@ function upgradeQuickDrawerToSao() {
     }
 
     // Desired balanced 3x3 tactical order (exactly 3 rows × 3 columns!)
-    const order = ['tower', 'partyboard', 'arena', 'inventory', 'skills', 'forge', 'shop', 'guild', 'quest'];
+    const order = ['tower', 'partyboard', 'arena', 'inventory', 'skills', 'forge', 'shop', 'guild', 'quest', 'friends'];
     const orderedBtns = [...btns].sort((a, b) => {
       const ia = order.indexOf(a.dataset.qaction);
       const ib = order.indexOf(b.dataset.qaction);
@@ -16778,6 +16823,8 @@ function openTownMenuAction(actionId) {
     openPartyBoardModal(); window.dispatchEvent(new Event('sao-partyboard-open'));
   } else if (actionId === 'arena') {
     openDuelModal();
+  } else if (actionId === 'friends') {
+    if (typeof openFriendsModal === 'function') openFriendsModal('list');
   }
 }
 
@@ -16818,8 +16865,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_90Note = {
+    version: 'v2.1.90 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[마을 전용 실시간 전체 채팅 오픈] 좌측 상단 체력바 바로 아래에 마을 전용 미니 채팅 박스(#town-chat-mini)를 배치 — 전투·캐릭터창에서는 자동 숨김 처리되며, 터치 시 전체 채팅창(#modal-town-chat)이 열려 접속 중인 모든 모험가와 실시간 대화·스크롤 내역 조회 및 닉네임 클릭 친구 신청 지원',
+      '[퀵메뉴 친구 시스템 & 온라인/최근 접속 현황 추가] 우측 퀵메뉴에 [🤝 친구] 타일과 신청 알림 배지 추가 — 닉네임 검색·현재 접속자 원클릭 친구 신청·수락/거절·삭제 지원 및 각 친구의 실시간 온라인(위치 표시)/오프라인(방금 전·N분 전·N시간 전·N일 전) 최근 접속 시간 자동 갱신'
+    ]
+  };
   const v2_1_89_1Note = {
-    version: 'v2.1.89.1 (현재 버전)',
+    version: 'v2.1.89.1',
     date: '2026-12-08',
     items: [
       '[접속 직후 로딩창 전 화면 깜빡임(FOUC) 완전 제거] SAO 부팅 로딩 오버레이(#sao-loading-overlay)와 스타일을 index.html에 즉시 내장하고 캐릭터 선택창 초기 상태를 hidden으로 보호해, 접속 첫 프레임부터 미적용 로그인 버튼/빈 캐릭터창 노출 없이 바로 로딩창이 뜨도록 수정'
@@ -18193,7 +18248,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -19684,6 +19739,8 @@ async function handleAccountLogoutFlow() {
     }
   } catch {}
 
+  if (typeof stopSocialPresenceLoop === 'function') stopSocialPresenceLoop(true);
+  if (typeof teardownSocialSubscriptions === 'function') teardownSocialSubscriptions();
   await logoutToGuest();
   save = null;
   account = { characters: [], lastCharId: null, updatedAt: Date.now() };
@@ -19923,7 +19980,10 @@ async function runAuthRegIdCheck() {
 initFirebaseCloud({
   onAuthUpdated: () => {
     updateCharScreenAccountBar();
-    if (save) updateHud();
+    if (save) {
+      updateHud();
+      if (typeof startSocialSystems === 'function') startSocialSystems();
+    }
   },
   onReady: () => {
     updateCharScreenAccountBar();
@@ -19931,6 +19991,7 @@ initFirebaseCloud({
       updateHud();
       syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
       syncMyOnlineParty(save).then(() => updateHud());
+      if (typeof startSocialSystems === 'function') startSocialSystems();
     }
   },
   onCloudAccountLoaded: (remoteAcc, meta = {}) => {
@@ -20010,6 +20071,726 @@ initFirebaseCloud({
     if (save) updateHud();
   }
 });
+
+// ==============================================================================
+// V21.90 TOWN GLOBAL CHAT + QUICK-MENU FRIENDS & ONLINE/LAST-SEEN PRESENCE
+// ==============================================================================
+const socialState = {
+  subscribedUid: null,
+  unsubChat: null,
+  unsubPresence: null,
+  unsubFriends: null,
+  presenceTimer: null,
+  friendsTickTimer: null,
+  messages: [],
+  lastSeenChatId: null,
+  unreadChat: false,
+  presenceMap: {},
+  onlineList: [],
+  acceptedFriends: [],
+  incomingRequests: [],
+  outgoingRequests: [],
+  friendsTab: 'list',
+  searchResult: null,
+  searchDone: false,
+  searchMsg: '',
+  lastChatSendAt: 0
+};
+
+function escapeSocialHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\x22/g, '&quot;')
+    .replace(/\x27/g, '&#39;');
+}
+
+function getMySocialProfile(locationOverride = null) {
+  if (!save) return null;
+  let cp = save.lastCp || 0;
+  try { cp = getPlayerStats().combatPower || cp; } catch {}
+  const loc = locationOverride || (
+    state.mode === 'town'
+      ? '마을'
+      : (state.mode === 'combat'
+          ? (state.combatType === 'duel' ? '결투장' : `${state.currentFloor || 1}F 전투`)
+          : '로비')
+  );
+  return {
+    charId: save.id || null,
+    name: save.name || '모험가',
+    level: save.level || 1,
+    weaponTypeId: save.equipped?.weapon?.weaponTypeId || 'sword_shield',
+    unlockedFloor: save.unlockedFloor || 1,
+    cp,
+    location: loc
+  };
+}
+
+function hasIncomingFriendRequests() {
+  return (socialState.incomingRequests?.length || 0) > 0;
+}
+
+function pushMySocialPresence(locationOverride = null) {
+  if (!save) return;
+  const prof = getMySocialProfile(locationOverride);
+  if (!prof) return;
+  updateMyPresence(prof, true).catch(() => {});
+}
+
+function stopSocialPresenceLoop(markOffline = false) {
+  if (socialState.presenceTimer) {
+    clearInterval(socialState.presenceTimer);
+    socialState.presenceTimer = null;
+  }
+  if (markOffline) {
+    markMyPresenceOffline().catch(() => {});
+  }
+}
+
+function teardownSocialSubscriptions() {
+  if (socialState.unsubChat) { try { socialState.unsubChat(); } catch {} socialState.unsubChat = null; }
+  if (socialState.unsubPresence) { try { socialState.unsubPresence(); } catch {} socialState.unsubPresence = null; }
+  if (socialState.unsubFriends) { try { socialState.unsubFriends(); } catch {} socialState.unsubFriends = null; }
+  if (socialState.friendsTickTimer) { clearInterval(socialState.friendsTickTimer); socialState.friendsTickTimer = null; }
+  socialState.subscribedUid = null;
+  socialState.acceptedFriends = [];
+  socialState.incomingRequests = [];
+  socialState.outgoingRequests = [];
+}
+
+function refreshOnlineCountBadges() {
+  const now = Date.now();
+  const onlinePlayers = Object.values(socialState.presenceMap).filter((p) => isPresenceOnline(p, now));
+  socialState.onlineList = onlinePlayers.sort((a, b) => (b.level || 1) - (a.level || 1) || (b.cp || 0) - (a.cp || 0));
+  const onlineCount = Math.max(save ? 1 : 0, onlinePlayers.length);
+
+  const miniPill = document.getElementById('tcm-online-pill');
+  if (miniPill) miniPill.textContent = `🟢 ${onlineCount}명`;
+
+  const chatBadge = document.getElementById('chat-modal-online-badge');
+  if (chatBadge) chatBadge.textContent = `🟢 ${onlineCount}명 접속`;
+
+  const myUid = getCloudStatus().uid;
+  const onlineFriendsCnt = socialState.acceptedFriends.filter((f) => {
+    const p = socialState.presenceMap[f.otherUid];
+    return isPresenceOnline(p, now);
+  }).length;
+  const frSum = document.getElementById('friends-online-summary');
+  if (frSum) frSum.textContent = `🟢 ${onlineFriendsCnt} / ${socialState.acceptedFriends.length}명 온라인`;
+
+  const cntListEl = document.getElementById('fr-tab-cnt-list');
+  if (cntListEl) cntListEl.textContent = String(socialState.acceptedFriends.length);
+  const cntReqEl = document.getElementById('fr-tab-cnt-req');
+  if (cntReqEl) {
+    const nReq = socialState.incomingRequests.length;
+    cntReqEl.textContent = String(nReq);
+    cntReqEl.classList.toggle('hidden', nReq === 0);
+  }
+  if (myUid && save) {
+    const hasFr = hasIncomingFriendRequests();
+    document.getElementById('qd-badge-friends')?.classList.toggle('hidden', !hasFr);
+  }
+}
+
+function formatChatClock(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function renderTownChatMiniPreview() {
+  const listEl = document.getElementById('tcm-preview-list');
+  const dotEl = document.getElementById('tcm-unread-dot');
+  if (!listEl) return;
+
+  const msgs = socialState.messages || [];
+  if (msgs.length === 0) {
+    listEl.innerHTML = `<div class="tcm-line muted">아직 대화가 없습니다. 터치해서 인사해 보세요!</div>`;
+  } else {
+    const latest = msgs.slice(-3);
+    const myUid = getCloudStatus().uid;
+    listEl.innerHTML = latest.map((m) => {
+      const isMe = myUid && m.uid === myUid;
+      return `<div class="tcm-line ${isMe ? 'me' : ''}"><span class="tcm-name">${escapeSocialHtml(m.name || '모험가')}</span><span class="tcm-sep">:</span> <span class="tcm-txt">${escapeSocialHtml(m.text || '')}</span></div>`;
+    }).join('');
+  }
+  if (dotEl) {
+    dotEl.classList.toggle('hidden', !socialState.unreadChat);
+  }
+}
+
+function renderTownChatModalList(forceScrollBottom = false) {
+  const scrollEl = document.getElementById('town-chat-scroll');
+  if (!scrollEl) return;
+
+  const wasNearBottom = forceScrollBottom || (scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 64);
+  const msgs = socialState.messages || [];
+  const myUid = getCloudStatus().uid;
+
+  if (msgs.length === 0) {
+    scrollEl.innerHTML = `<div class="sao-chat-empty">💬 아직 메시지가 없습니다.<br/>첫 번째 마을 인사를 남겨보세요!</div>`;
+    return;
+  }
+
+  scrollEl.innerHTML = msgs.map((m) => {
+    const isMe = myUid && m.uid === myUid;
+    const wt = WEAPON_TYPES[m.weaponTypeId] || WEAPON_TYPES.sword_shield;
+    const senderBtn = isMe
+      ? `<span class="sao-cm-sender me">${wt.icon || '⚔️'} ${escapeSocialHtml(m.name || '나')} <small>Lv.${m.level || 1}</small></span>`
+      : `<button type="button" class="sao-cm-sender other" data-chat-uid="${escapeSocialHtml(m.uid || '')}" data-chat-name="${escapeSocialHtml(m.name || '모험가')}" data-chat-lv="${m.level || 1}" data-chat-wep="${escapeSocialHtml(m.weaponTypeId || 'sword_shield')}" title="클릭하여 친구 신청">${wt.icon || '⚔️'} ${escapeSocialHtml(m.name || '모험가')} <small>Lv.${m.level || 1}</small></button>`;
+    return `
+      <div class="sao-cm-row ${isMe ? 'me' : 'other'}">
+        <div class="sao-cm-meta">
+          ${senderBtn}
+          <span class="sao-cm-time">${formatChatClock(m.createdAt)}</span>
+        </div>
+        <div class="sao-cm-bubble">${escapeSocialHtml(m.text || '')}</div>
+      </div>
+    `;
+  }).join('');
+
+  scrollEl.querySelectorAll('.sao-cm-sender.other[data-chat-uid]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const targetUid = btn.dataset.chatUid;
+      const targetName = btn.dataset.chatName || '모험가';
+      if (!targetUid || targetUid === getCloudStatus().uid) return;
+      const alreadyFriend = socialState.acceptedFriends.some((f) => f.otherUid === targetUid);
+      if (alreadyFriend) {
+        showToast(`🤝 [${targetName}] 님은 이미 친구입니다.`);
+        return;
+      }
+      if (!confirm(`[${targetName}] 님에게 친구 신청을 보낼까요?`)) return;
+      const res = await sendFriendRequest(getMySocialProfile('마을'), {
+        uid: targetUid,
+        name: targetName,
+        level: Number(btn.dataset.chatLv || 1),
+        weaponTypeId: btn.dataset.chatWep || 'sword_shield'
+      });
+      if (res.ok) {
+        showToast(res.autoAccepted ? `🎉 [${targetName}] 님과 친구가 되었습니다!` : `📩 [${targetName}] 님에게 친구 신청을 보냈습니다!`);
+      } else {
+        showToast(`⚠️ ${res.error || '친구 신청에 실패했습니다.'}`);
+      }
+    });
+  });
+
+  if (wasNearBottom) {
+    requestAnimationFrame(() => {
+      scrollEl.scrollTop = scrollEl.scrollHeight;
+    });
+  }
+}
+
+function openTownChatModal() {
+  if (state.mode !== 'town' || !save) return;
+  closeAllModals();
+  const modal = document.getElementById('modal-town-chat');
+  if (!modal) return;
+  socialState.unreadChat = false;
+  if (socialState.messages.length > 0) {
+    socialState.lastSeenChatId = socialState.messages[socialState.messages.length - 1].id;
+  }
+  renderTownChatMiniPreview();
+  refreshOnlineCountBadges();
+  modal.classList.remove('hidden');
+  renderTownChatModalList(true);
+  setTimeout(() => document.getElementById('town-chat-input')?.focus(), 60);
+}
+
+function getFriendRelationTo(targetUid) {
+  const myUid = getCloudStatus().uid;
+  if (!targetUid || targetUid === myUid) return 'self';
+  if (socialState.acceptedFriends.some((f) => f.otherUid === targetUid)) return 'friend';
+  if (socialState.incomingRequests.some((f) => f.otherUid === targetUid)) return 'incoming';
+  if (socialState.outgoingRequests.some((f) => f.otherUid === targetUid)) return 'outgoing';
+  return 'none';
+}
+
+function renderFriendsModalBody() {
+  const bodyEl = document.getElementById('friends-body');
+  if (!bodyEl) return;
+
+  refreshOnlineCountBadges();
+  document.querySelectorAll('.sao-fr-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.frtab === socialState.friendsTab);
+  });
+
+  const now = Date.now();
+  const tab = socialState.friendsTab;
+
+  if (tab === 'list') {
+    const friends = [...socialState.acceptedFriends].map((f) => {
+      const pres = socialState.presenceMap[f.otherUid] || null;
+      const st = formatLastSeenInfo(pres, now);
+      return {
+        ...f,
+        pres,
+        statusInfo: st,
+        displayName: pres?.name || f.profile?.name || '모험가',
+        displayLv: pres?.level || f.profile?.level || 1,
+        displayCp: pres?.cp || f.profile?.cp || 0,
+        displayWep: pres?.weaponTypeId || f.profile?.weaponTypeId || 'sword_shield',
+        lastSeenAt: Number(pres?.lastSeenAt || f.updatedAt || 0)
+      };
+    }).sort((a, b) => {
+      if (a.statusInfo.online !== b.statusInfo.online) return a.statusInfo.online ? -1 : 1;
+      return b.lastSeenAt - a.lastSeenAt;
+    });
+
+    if (friends.length === 0) {
+      bodyEl.innerHTML = `
+        <div class="sao-fr-empty">
+          <div class="sao-fr-empty-ico">🤝</div>
+          <p>아직 등록된 친구가 없습니다.</p>
+          <button type="button" class="sao-btn cyan" id="btn-fr-go-add">🔍 친구 추가하러 가기</button>
+        </div>
+      `;
+      document.getElementById('btn-fr-go-add')?.addEventListener('click', () => {
+        socialState.friendsTab = 'add';
+        renderFriendsModalBody();
+      });
+      return;
+    }
+
+    bodyEl.innerHTML = `
+      <div class="sao-fr-list">
+        ${friends.map((f) => {
+          const wt = WEAPON_TYPES[f.displayWep] || WEAPON_TYPES.sword_shield;
+          return `
+            <div class="sao-fr-row ${f.statusInfo.online ? 'is-online' : 'is-offline'}">
+              <div class="sao-fr-left">
+                <span class="sao-fr-dot ${f.statusInfo.online ? 'on' : 'off'}" aria-hidden="true"></span>
+                <div class="sao-fr-meta">
+                  <div class="sao-fr-name-line">
+                    <strong>${wt.icon || '⚔️'} ${escapeSocialHtml(f.displayName)}</strong>
+                    <span class="sao-fr-lv">Lv.${f.displayLv}</span>
+                    ${f.displayCp ? `<span class="sao-fr-cp">CP ${Number(f.displayCp).toLocaleString()}</span>` : ''}
+                  </div>
+                  <div class="sao-fr-status-line ${f.statusInfo.online ? 'on' : 'off'}">${escapeSocialHtml(f.statusInfo.label)}</div>
+                </div>
+              </div>
+              <button type="button" class="sao-fr-del-btn" data-unfriend-id="${escapeSocialHtml(f.pairId)}" data-unfriend-name="${escapeSocialHtml(f.displayName)}">삭제</button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    bodyEl.querySelectorAll('[data-unfriend-id]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const pid = btn.dataset.unfriendId;
+        const nm = btn.dataset.unfriendName || '친구';
+        if (!confirm(`[${nm}] 님을 친구 목록에서 삭제할까요?`)) return;
+        btn.disabled = true;
+        const res = await removeFriendLink(pid);
+        if (res.ok) showToast(`🤝 [${nm}] 님을 친구 목록에서 삭제했습니다.`);
+        else showToast(`⚠️ ${res.error || '삭제 실패'}`);
+      });
+    });
+    return;
+  }
+
+  if (tab === 'requests') {
+    const reqs = socialState.incomingRequests || [];
+    if (reqs.length === 0) {
+      bodyEl.innerHTML = `
+        <div class="sao-fr-empty">
+          <div class="sao-fr-empty-ico">📩</div>
+          <p>도착한 친구 신청이 없습니다.</p>
+        </div>
+      `;
+      return;
+    }
+
+    bodyEl.innerHTML = `
+      <div class="sao-fr-list">
+        ${reqs.map((r) => {
+          const pres = socialState.presenceMap[r.otherUid] || null;
+          const st = formatLastSeenInfo(pres, now);
+          const nm = pres?.name || r.profile?.name || '모험가';
+          const lv = pres?.level || r.profile?.level || 1;
+          const wt = WEAPON_TYPES[pres?.weaponTypeId || r.profile?.weaponTypeId] || WEAPON_TYPES.sword_shield;
+          return `
+            <div class="sao-fr-row ${st.online ? 'is-online' : 'is-offline'}">
+              <div class="sao-fr-left">
+                <span class="sao-fr-dot ${st.online ? 'on' : 'off'}" aria-hidden="true"></span>
+                <div class="sao-fr-meta">
+                  <div class="sao-fr-name-line">
+                    <strong>${wt.icon || '⚔️'} ${escapeSocialHtml(nm)}</strong>
+                    <span class="sao-fr-lv">Lv.${lv}</span>
+                  </div>
+                  <div class="sao-fr-status-line ${st.online ? 'on' : 'off'}">${escapeSocialHtml(st.label)}</div>
+                </div>
+              </div>
+              <div class="sao-fr-req-acts">
+                <button type="button" class="sao-fr-act-btn ok" data-acc-id="${escapeSocialHtml(r.pairId)}" data-acc-name="${escapeSocialHtml(nm)}">수락</button>
+                <button type="button" class="sao-fr-act-btn no" data-rej-id="${escapeSocialHtml(r.pairId)}" data-rej-name="${escapeSocialHtml(nm)}">거절</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    bodyEl.querySelectorAll('[data-acc-id]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const res = await acceptFriendRequest(btn.dataset.accId, getMySocialProfile());
+        if (res.ok) showToast(`🎉 [${btn.dataset.accName || '모험가'}] 님과 친구가 되었습니다!`);
+        else showToast(`⚠️ ${res.error || '수락 실패'}`);
+      });
+    });
+    bodyEl.querySelectorAll('[data-rej-id]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const res = await removeFriendLink(btn.dataset.rejId);
+        if (res.ok) showToast(`📩 [${btn.dataset.rejName || '모험가'}] 님의 신청을 거절했습니다.`);
+        else showToast(`⚠️ ${res.error || '거절 실패'}`);
+      });
+    });
+    return;
+  }
+
+  const myUid = getCloudStatus().uid;
+  const onlineOthers = (socialState.onlineList || []).filter((p) => p.uid && p.uid !== myUid);
+  const outgoing = socialState.outgoingRequests || [];
+
+  let searchResultHtml = '';
+  if (socialState.searchDone) {
+    if (socialState.searchResult) {
+      const p = socialState.searchResult;
+      const pres = p.presence || socialState.presenceMap[p.uid] || null;
+      const st = formatLastSeenInfo(pres, now);
+      const rel = getFriendRelationTo(p.uid);
+      const wt = WEAPON_TYPES[p.weaponTypeId] || WEAPON_TYPES.sword_shield;
+      let actHtml = `<button type="button" class="sao-fr-act-btn ok" id="btn-fr-send-search">➕ 친구 신청</button>`;
+      if (rel === 'self') actHtml = `<span class="sao-fr-tag">나</span>`;
+      else if (rel === 'friend') actHtml = `<span class="sao-fr-tag ok">이미 친구</span>`;
+      else if (rel === 'outgoing') actHtml = `<span class="sao-fr-tag">신청 보냄</span>`;
+      else if (rel === 'incoming') actHtml = `<button type="button" class="sao-fr-act-btn ok" id="btn-fr-send-search">✅ 신청 수락</button>`;
+
+      searchResultHtml = `
+        <div class="sao-fr-row ${st.online ? 'is-online' : 'is-offline'} search-hit">
+          <div class="sao-fr-left">
+            <span class="sao-fr-dot ${st.online ? 'on' : 'off'}"></span>
+            <div class="sao-fr-meta">
+              <div class="sao-fr-name-line">
+                <strong>${wt.icon || '⚔️'} ${escapeSocialHtml(p.name)}</strong>
+                <span class="sao-fr-lv">Lv.${p.level || 1}</span>
+              </div>
+              <div class="sao-fr-status-line ${st.online ? 'on' : 'off'}">${escapeSocialHtml(st.label)}</div>
+            </div>
+          </div>
+          ${actHtml}
+        </div>
+      `;
+    } else if (socialState.searchMsg) {
+      searchResultHtml = `<div class="sao-fr-search-msg">${escapeSocialHtml(socialState.searchMsg)}</div>`;
+    }
+  }
+
+  const onlineHtml = onlineOthers.length > 0
+    ? onlineOthers.slice(0, 15).map((p) => {
+        const rel = getFriendRelationTo(p.uid);
+        const wt = WEAPON_TYPES[p.weaponTypeId] || WEAPON_TYPES.sword_shield;
+        let actHtml = `<button type="button" class="sao-fr-act-btn ok" data-quick-add-uid="${escapeSocialHtml(p.uid)}">➕ 추가</button>`;
+        if (rel === 'friend') actHtml = `<span class="sao-fr-tag ok">친구</span>`;
+        else if (rel === 'outgoing') actHtml = `<span class="sao-fr-tag">신청함</span>`;
+        else if (rel === 'incoming') actHtml = `<button type="button" class="sao-fr-act-btn ok" data-quick-add-uid="${escapeSocialHtml(p.uid)}">수락</button>`;
+        return `
+          <div class="sao-fr-row is-online">
+            <div class="sao-fr-left">
+              <span class="sao-fr-dot on"></span>
+              <div class="sao-fr-meta">
+                <div class="sao-fr-name-line">
+                  <strong>${wt.icon || '⚔️'} ${escapeSocialHtml(p.name || '모험가')}</strong>
+                  <span class="sao-fr-lv">Lv.${p.level || 1}</span>
+                </div>
+                <div class="sao-fr-status-line on">온라인 · ${escapeSocialHtml(p.location || '접속 중')}</div>
+              </div>
+            </div>
+            ${actHtml}
+          </div>
+        `;
+      }).join('')
+    : `<div class="sao-fr-search-msg">현재 접속 중인 다른 모험가가 없습니다. 닉네임으로 직접 검색해 보세요!</div>`;
+
+  const outgoingHtml = outgoing.length > 0
+    ? `<div class="sao-fr-sec-title">📤 보낸 친구 신청 (${outgoing.length})</div>
+       <div class="sao-fr-list">
+         ${outgoing.map((o) => {
+           const pres = socialState.presenceMap[o.otherUid] || null;
+           const nm = pres?.name || o.profile?.name || '모험가';
+           const st = formatLastSeenInfo(pres, now);
+           return `
+             <div class="sao-fr-row">
+               <div class="sao-fr-left">
+                 <span class="sao-fr-dot ${st.online ? 'on' : 'off'}"></span>
+                 <div class="sao-fr-meta">
+                   <div class="sao-fr-name-line"><strong>${escapeSocialHtml(nm)}</strong></div>
+                   <div class="sao-fr-status-line ${st.online ? 'on' : 'off'}">${escapeSocialHtml(st.label)}</div>
+                 </div>
+               </div>
+               <button type="button" class="sao-fr-del-btn" data-cancel-req-id="${escapeSocialHtml(o.pairId)}">취소</button>
+             </div>
+           `;
+         }).join('')}
+       </div>`
+    : '';
+
+  bodyEl.innerHTML = `
+    <form id="friends-search-form" class="sao-fr-search-form" autocomplete="off">
+      <input id="friends-search-input" type="text" maxlength="10" placeholder="추가할 모험가 닉네임 입력" />
+      <button type="submit" id="btn-friends-search" class="sao-btn cyan">검색</button>
+    </form>
+    ${searchResultHtml}
+    <div class="sao-fr-sec-title">🌐 현재 접속 중인 모험가 (${onlineOthers.length}명)</div>
+    <div class="sao-fr-list">${onlineHtml}</div>
+    ${outgoingHtml}
+  `;
+
+  document.getElementById('friends-search-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('friends-search-input');
+    const qName = (inp?.value || '').trim();
+    if (!qName) return;
+    const btn = document.getElementById('btn-friends-search');
+    if (btn) { btn.disabled = true; btn.textContent = '검색중'; }
+    const res = await searchPlayerByNickname(qName);
+    socialState.searchDone = true;
+    if (!res.ok) {
+      socialState.searchResult = null;
+      socialState.searchMsg = `⚠️ ${res.error || '검색 실패'}`;
+    } else if (!res.player) {
+      socialState.searchResult = null;
+      socialState.searchMsg = `❌ [${qName}] 닉네임을 가진 모험가를 찾을 수 없습니다.`;
+    } else {
+      socialState.searchResult = res.player;
+      socialState.searchMsg = '';
+      if (res.player.presence) {
+        socialState.presenceMap[res.player.uid] = res.player.presence;
+      }
+    }
+    renderFriendsModalBody();
+  });
+
+  document.getElementById('btn-fr-send-search')?.addEventListener('click', async (e) => {
+    const p = socialState.searchResult;
+    if (!p) return;
+    e.currentTarget.disabled = true;
+    const res = await sendFriendRequest(getMySocialProfile(), p);
+    if (res.ok) {
+      showToast(res.autoAccepted ? `🎉 [${p.name}] 님과 친구가 되었습니다!` : `📩 [${p.name}] 님에게 친구 신청을 보냈습니다!`);
+      renderFriendsModalBody();
+    } else {
+      showToast(`⚠️ ${res.error || '신청 실패'}`);
+      e.currentTarget.disabled = false;
+    }
+  });
+
+  bodyEl.querySelectorAll('[data-quick-add-uid]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const targetUid = btn.dataset.quickAddUid;
+      const target = socialState.presenceMap[targetUid];
+      if (!target) return;
+      btn.disabled = true;
+      const res = await sendFriendRequest(getMySocialProfile(), target);
+      if (res.ok) {
+        showToast(res.autoAccepted ? `🎉 [${target.name}] 님과 친구가 되었습니다!` : `📩 [${target.name}] 님에게 친구 신청을 보냈습니다!`);
+        renderFriendsModalBody();
+      } else {
+        showToast(`⚠️ ${res.error || '신청 실패'}`);
+        btn.disabled = false;
+      }
+    });
+  });
+
+  bodyEl.querySelectorAll('[data-cancel-req-id]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const res = await removeFriendLink(btn.dataset.cancelReqId);
+      if (res.ok) showToast('📤 보낸 친구 신청을 취소했습니다.');
+      else showToast(`⚠️ ${res.error || '취소 실패'}`);
+    });
+  });
+}
+
+async function openFriendsModal(defaultTab = 'list') {
+  closeAllModals();
+  const modal = document.getElementById('modal-friends');
+  if (!modal) return;
+  socialState.friendsTab = defaultTab;
+  socialState.searchDone = false;
+  socialState.searchResult = null;
+  socialState.searchMsg = '';
+  modal.classList.remove('hidden');
+  renderFriendsModalBody();
+
+  const friendUids = [
+    ...socialState.acceptedFriends.map((f) => f.otherUid),
+    ...socialState.incomingRequests.map((f) => f.otherUid),
+    ...socialState.outgoingRequests.map((f) => f.otherUid)
+  ];
+  if (friendUids.length > 0) {
+    const freshMap = await fetchPresenceByUids(friendUids);
+    Object.assign(socialState.presenceMap, freshMap);
+    if (!modal.classList.contains('hidden')) {
+      renderFriendsModalBody();
+    }
+  }
+}
+
+function startSocialSystems() {
+  const cs = getCloudStatus();
+  if (!cs.uid || !save) return;
+
+  pushMySocialPresence();
+  if (!socialState.presenceTimer) {
+    socialState.presenceTimer = setInterval(() => {
+      if (save && !document.hidden) pushMySocialPresence();
+    }, 40000);
+  }
+
+  if (!socialState.friendsTickTimer) {
+    socialState.friendsTickTimer = setInterval(() => {
+      refreshOnlineCountBadges();
+      const frModal = document.getElementById('modal-friends');
+      if (frModal && !frModal.classList.contains('hidden')) {
+        renderFriendsModalBody();
+      }
+    }, 30000);
+  }
+
+  if (!socialState.unsubChat) {
+    socialState.unsubChat = subscribeTownChat((msgs) => {
+      const prevLen = socialState.messages.length;
+      const prevLastId = prevLen > 0 ? socialState.messages[prevLen - 1].id : null;
+      socialState.messages = msgs;
+      const newLast = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+      const chatModal = document.getElementById('modal-town-chat');
+      const isChatOpen = Boolean(chatModal && !chatModal.classList.contains('hidden'));
+      if (newLast && prevLastId && newLast.id !== prevLastId && newLast.uid !== getCloudStatus().uid && !isChatOpen) {
+        socialState.unreadChat = true;
+      }
+      renderTownChatMiniPreview();
+      if (isChatOpen) {
+        renderTownChatModalList(false);
+      }
+    });
+  }
+
+  if (!socialState.unsubPresence) {
+    socialState.unsubPresence = subscribePresenceList((list) => {
+      list.forEach((p) => {
+        if (p && p.uid) socialState.presenceMap[p.uid] = p;
+      });
+      refreshOnlineCountBadges();
+      const frModal = document.getElementById('modal-friends');
+      if (frModal && !frModal.classList.contains('hidden')) {
+        renderFriendsModalBody();
+      }
+    });
+  }
+
+  if (socialState.subscribedUid !== cs.uid) {
+    if (socialState.unsubFriends) {
+      try { socialState.unsubFriends(); } catch {}
+      socialState.unsubFriends = null;
+    }
+    socialState.subscribedUid = cs.uid;
+    socialState.unsubFriends = subscribeMyFriendLinks(async ({ accepted, incoming, outgoing }) => {
+      socialState.acceptedFriends = accepted;
+      socialState.incomingRequests = incoming;
+      socialState.outgoingRequests = outgoing;
+
+      const missingUids = [...accepted, ...incoming, ...outgoing]
+        .map((x) => x.otherUid)
+        .filter((uid) => uid && !socialState.presenceMap[uid]);
+      if (missingUids.length > 0) {
+        const fetched = await fetchPresenceByUids(missingUids);
+        Object.assign(socialState.presenceMap, fetched);
+      }
+
+      refreshOnlineCountBadges();
+      if (save) updateHud();
+      const frModal = document.getElementById('modal-friends');
+      if (frModal && !frModal.classList.contains('hidden')) {
+        renderFriendsModalBody();
+      }
+    });
+  }
+}
+
+(function bindSocialChatAndFriendsUI() {
+  const miniBox = document.getElementById('town-chat-mini');
+  if (miniBox) {
+    miniBox.addEventListener('pointerdown', (e) => e.stopPropagation());
+    miniBox.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    miniBox.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openTownChatModal();
+    });
+    miniBox.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openTownChatModal();
+      }
+    });
+  }
+
+  const chatForm = document.getElementById('town-chat-form');
+  if (chatForm) {
+    let sending = false;
+    chatForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (sending || !save) return;
+      const inp = document.getElementById('town-chat-input');
+      const btn = document.getElementById('btn-town-chat-send');
+      const txt = (inp?.value || '').trim();
+      if (!txt) return;
+      const now = Date.now();
+      if (now - socialState.lastChatSendAt < 800) return;
+
+      sending = true;
+      socialState.lastChatSendAt = now;
+      if (btn) btn.disabled = true;
+      try {
+        const prof = getMySocialProfile('마을');
+        const res = await sendTownChatMessage({ ...prof, text: txt });
+        if (res.ok) {
+          if (inp) inp.value = '';
+          renderTownChatModalList(true);
+        } else {
+          showToast(`⚠️ ${res.error || '채팅 전송 실패'}`);
+        }
+      } finally {
+        sending = false;
+        if (btn) btn.disabled = false;
+        inp?.focus();
+      }
+    });
+  }
+
+  document.querySelectorAll('.sao-fr-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      socialState.friendsTab = btn.dataset.frtab || 'list';
+      renderFriendsModalBody();
+    });
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!save) return;
+    if (!document.hidden) pushMySocialPresence();
+  });
+  window.addEventListener('pagehide', () => {
+    if (save) markMyPresenceOffline();
+  });
+  window.addEventListener('beforeunload', () => {
+    if (save) markMyPresenceOffline();
+  });
+})();
 
 // Apply thermal-optimized graphics preset right on startup
 applyGraphicsPreset(perfConfig.presetId, false);
@@ -25233,6 +26014,513 @@ function ensureResponsivePcLandscapeUI() {
       }
       body.sao-vp-mobile-landscape .sao-auth-pane { gap: 7px !important; }
       body.sao-vp-mobile-landscape .sao-auth-field input { padding: 7px 10px !important; font-size: 12.5px !important; }
+
+      /* =====================================================================
+         V21.90 TOWN-ONLY TOP-LEFT MINI CHAT BOX + GLOBAL CHAT & FRIENDS MODALS
+         ===================================================================== */
+      #quick-drawer .sao-qd-panel {
+        max-height: min(68dvh, 420px) !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
+      }
+
+      #town-chat-mini.town-chat-mini {
+        position: fixed;
+        top: calc(max(6px, env(safe-area-inset-top)) + 64px);
+        left: max(10px, env(safe-area-inset-left));
+        width: min(58vw, 246px);
+        z-index: 36;
+        padding: 6px 8px;
+        border-radius: 11px;
+        background: linear-gradient(160deg, rgba(8, 15, 32, 0.72), rgba(15, 23, 42, 0.62));
+        border: 1px solid rgba(56, 189, 248, 0.34);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+        backdrop-filter: blur(6px);
+        color: #e2e8f0;
+        cursor: pointer;
+        user-select: none;
+        box-sizing: border-box;
+        transition: border-color 0.15s ease, transform 0.12s ease;
+      }
+      #town-chat-mini.town-chat-mini:active {
+        transform: scale(0.985);
+      }
+      #town-chat-mini.hidden {
+        display: none !important;
+      }
+      .tcm-head {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin-bottom: 4px;
+        padding-bottom: 3px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      }
+      .tcm-title {
+        font-size: 10.5px;
+        font-weight: 900;
+        color: #7dd3fc;
+        letter-spacing: 0.02em;
+      }
+      .tcm-online-pill {
+        margin-left: auto;
+        font-size: 9.5px;
+        font-weight: 800;
+        color: #6ee7b7;
+        background: rgba(16, 185, 129, 0.16);
+        border: 1px solid rgba(52, 211, 153, 0.34);
+        border-radius: 999px;
+        padding: 1px 6px;
+        white-space: nowrap;
+      }
+      .tcm-unread-dot {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 15px;
+        height: 15px;
+        padding: 0 3px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #ffffff;
+        font-size: 9px;
+        font-weight: 900;
+        box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+      }
+      .tcm-unread-dot.hidden { display: none !important; }
+      .tcm-preview-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .tcm-line {
+        font-size: 11px;
+        line-height: 1.3;
+        color: #f1f5f9;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tcm-line.muted {
+        color: #94a3b8;
+        font-size: 10.5px;
+      }
+      .tcm-line .tcm-name {
+        color: #fde047;
+        font-weight: 800;
+      }
+      .tcm-line.me .tcm-name {
+        color: #38bdf8;
+      }
+
+      body.sao-vp-mobile-landscape #town-chat-mini.town-chat-mini {
+        top: 50px !important;
+        left: max(12px, env(safe-area-inset-left)) !important;
+        width: clamp(176px, 28vw, 232px) !important;
+        padding: 4px 7px !important;
+      }
+      body.sao-vp-mobile-landscape .tcm-head {
+        margin-bottom: 2px !important;
+        padding-bottom: 2px !important;
+      }
+      body.sao-vp-mobile-landscape .tcm-line {
+        font-size: 10px !important;
+        line-height: 1.24 !important;
+      }
+      body.sao-vp-mobile-landscape .tcm-preview-list .tcm-line:nth-child(3) {
+        display: none !important;
+      }
+
+      body.sao-vp-pc #town-chat-mini.town-chat-mini {
+        top: 78px !important;
+        left: 22px !important;
+        width: 276px !important;
+        padding: 8px 10px !important;
+      }
+
+      .sao-social-backdrop {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 360 !important;
+        background: rgba(2, 6, 23, 0.72) !important;
+        backdrop-filter: blur(5px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+        box-sizing: border-box;
+      }
+      .sao-social-backdrop.hidden { display: none !important; }
+      .sao-social-card {
+        width: min(94vw, 440px);
+        height: min(76dvh, 560px);
+        max-height: 88dvh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: linear-gradient(180deg, rgba(15, 23, 42, 0.97), rgba(8, 15, 30, 0.98));
+        border: 1px solid rgba(56, 189, 248, 0.46);
+        border-radius: 16px;
+        padding: 14px;
+        box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+        color: #f8fafc;
+        box-sizing: border-box;
+      }
+      body.sao-vp-mobile-landscape .sao-social-card {
+        width: min(78vw, 520px) !important;
+        height: min(88dvh, 360px) !important;
+        padding: 10px 12px !important;
+      }
+      .sao-social-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+        flex-shrink: 0;
+      }
+      .sao-social-en {
+        display: block;
+        font-size: 9.5px;
+        font-weight: 900;
+        letter-spacing: 0.14em;
+        color: #38bdf8;
+      }
+      .sao-social-head h3 {
+        margin: 2px 0 0;
+        font-size: 15px;
+        font-weight: 900;
+        color: #f8fafc;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .sao-online-count-badge {
+        font-size: 10.5px;
+        font-weight: 800;
+        color: #6ee7b7;
+        background: rgba(16, 185, 129, 0.16);
+        border: 1px solid rgba(52, 211, 153, 0.36);
+        border-radius: 999px;
+        padding: 2px 8px;
+      }
+
+      .sao-chat-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        padding: 10px 4px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .sao-chat-empty {
+        margin: auto;
+        text-align: center;
+        color: #94a3b8;
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+      .sao-cm-row {
+        display: flex;
+        flex-direction: column;
+        max-width: 86%;
+      }
+      .sao-cm-row.me {
+        align-self: flex-end;
+        align-items: flex-end;
+      }
+      .sao-cm-row.other {
+        align-self: flex-start;
+        align-items: flex-start;
+      }
+      .sao-cm-meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 3px;
+      }
+      .sao-cm-sender {
+        font-size: 11px;
+        font-weight: 800;
+        color: #fde047;
+        background: none;
+        border: none;
+        padding: 0;
+        font-family: inherit;
+      }
+      .sao-cm-sender.me { color: #7dd3fc; }
+      .sao-cm-sender.other { cursor: pointer; text-decoration: underline dotted rgba(253, 224, 71, 0.45); }
+      .sao-cm-sender small { color: #94a3b8; font-weight: 700; }
+      .sao-cm-time { font-size: 9.5px; color: #64748b; }
+      .sao-cm-bubble {
+        padding: 7px 10px;
+        border-radius: 11px;
+        font-size: 12.5px;
+        line-height: 1.4;
+        word-break: break-word;
+        background: rgba(30, 41, 59, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        color: #f8fafc;
+      }
+      .sao-cm-row.me .sao-cm-bubble {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.34), rgba(2, 132, 199, 0.32));
+        border-color: rgba(56, 189, 248, 0.48);
+      }
+      .sao-chat-hint {
+        font-size: 10.5px;
+        color: #94a3b8;
+        padding: 4px 2px 6px;
+        flex-shrink: 0;
+      }
+      .sao-chat-form {
+        display: flex;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .sao-chat-form input {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 9px 11px;
+        border-radius: 9px;
+        border: 1px solid rgba(148, 163, 184, 0.38);
+        background: rgba(15, 23, 42, 0.92);
+        color: #f8fafc;
+        font-size: 13px;
+        outline: none;
+      }
+      .sao-chat-form input:focus {
+        border-color: #38bdf8;
+      }
+      .sao-chat-form button {
+        flex-shrink: 0;
+        padding: 0 14px !important;
+        min-height: 38px;
+      }
+
+      .sao-friends-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+        margin: 10px 0 8px;
+        background: rgba(30, 41, 59, 0.65);
+        padding: 4px;
+        border-radius: 10px;
+        flex-shrink: 0;
+      }
+      .sao-fr-tab {
+        border: none;
+        border-radius: 8px;
+        padding: 7px 6px;
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #94a3b8;
+        background: transparent;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        white-space: nowrap;
+      }
+      .sao-fr-tab.active {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(2, 132, 199, 0.92));
+        color: #ffffff;
+      }
+      .fr-req-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #ffffff;
+        font-size: 10px;
+        font-weight: 900;
+      }
+      .fr-req-badge.hidden { display: none !important; }
+      .sao-friends-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        padding-right: 2px;
+      }
+      .sao-fr-empty {
+        text-align: center;
+        padding: 36px 14px;
+        color: #94a3b8;
+      }
+      .sao-fr-empty-ico { font-size: 32px; margin-bottom: 8px; }
+      .sao-fr-empty p { margin: 0 0 12px; font-size: 13px; }
+      .sao-fr-list {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .sao-fr-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px 10px;
+        border-radius: 11px;
+        background: rgba(30, 41, 59, 0.72);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+      }
+      .sao-fr-row.is-online {
+        border-color: rgba(52, 211, 153, 0.42);
+        background: rgba(15, 34, 42, 0.82);
+      }
+      .sao-fr-row.search-hit {
+        margin-bottom: 10px;
+        border-color: rgba(56, 189, 248, 0.65);
+      }
+      .sao-fr-left {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .sao-fr-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+      .sao-fr-dot.on {
+        background: #10b981;
+        box-shadow: 0 0 8px rgba(16, 185, 129, 0.85);
+      }
+      .sao-fr-dot.off {
+        background: #64748b;
+      }
+      .sao-fr-meta {
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .sao-fr-name-line {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+        font-size: 13px;
+        color: #f8fafc;
+      }
+      .sao-fr-lv {
+        font-size: 10.5px;
+        font-weight: 800;
+        color: #7dd3fc;
+        background: rgba(14, 165, 233, 0.16);
+        padding: 1px 5px;
+        border-radius: 6px;
+      }
+      .sao-fr-cp {
+        font-size: 10px;
+        font-weight: 700;
+        color: #fde047;
+      }
+      .sao-fr-status-line {
+        margin-top: 2px;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .sao-fr-status-line.on { color: #34d399; }
+      .sao-fr-status-line.off { color: #94a3b8; }
+      .sao-fr-req-acts {
+        display: flex;
+        gap: 5px;
+        flex-shrink: 0;
+      }
+      .sao-fr-act-btn {
+        border: none;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 11.5px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .sao-fr-act-btn.ok {
+        background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        color: #ffffff;
+      }
+      .sao-fr-act-btn.no {
+        background: rgba(239, 68, 68, 0.22);
+        border: 1px solid rgba(248, 113, 113, 0.45);
+        color: #fca5a5;
+      }
+      .sao-fr-del-btn {
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(51, 65, 85, 0.65);
+        color: #cbd5e1;
+        border-radius: 8px;
+        padding: 5px 9px;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+      .sao-fr-tag {
+        font-size: 11px;
+        font-weight: 800;
+        color: #94a3b8;
+        padding: 4px 8px;
+        border-radius: 8px;
+        background: rgba(51, 65, 85, 0.6);
+        white-space: nowrap;
+      }
+      .sao-fr-tag.ok {
+        color: #6ee7b7;
+        background: rgba(16, 185, 129, 0.16);
+      }
+      .sao-fr-search-form {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .sao-fr-search-form input {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 8px 11px;
+        border-radius: 9px;
+        border: 1px solid rgba(148, 163, 184, 0.38);
+        background: rgba(15, 23, 42, 0.92);
+        color: #f8fafc;
+        font-size: 13px;
+        outline: none;
+      }
+      .sao-fr-search-form button {
+        flex-shrink: 0;
+        padding: 0 14px !important;
+        min-height: 36px;
+      }
+      .sao-fr-sec-title {
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #7dd3fc;
+        margin: 10px 0 6px;
+      }
+      .sao-fr-search-msg {
+        padding: 10px;
+        border-radius: 10px;
+        background: rgba(30, 41, 59, 0.55);
+        color: #94a3b8;
+        font-size: 12px;
+        text-align: center;
+        margin-bottom: 8px;
+      }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
