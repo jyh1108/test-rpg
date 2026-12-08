@@ -2261,6 +2261,9 @@ const state = {
   hitstopTimer: 0,
   shakeTimer: 0,
   victoryPending: null,
+  spectateMode: false,
+  spectateTargetKey: null,
+  partyWipeGraceTimer: 0,
   victoryDelay: 0
 };
 
@@ -3393,6 +3396,10 @@ initPartyBoardUI({
         clearAllTelegraphs();
         state.victoryPending = 'boss';
         state.victoryDelay = 2.35;
+      }
+    } else if (out.type === 'party_defeat') {
+      if (!state.victoryPending) {
+        handleDefeat('파티 전원이 전투 불능이 되었습니다.');
       }
     }
   }
@@ -5503,6 +5510,11 @@ function clearCombatEntities() {
   state.enemyWakeTimer = 0;
   state.victoryPending = null;
   state.victoryDelay = 0;
+  state.spectateMode = false;
+  state.spectateTargetKey = null;
+  state.partyWipeGraceTimer = 0;
+  document.getElementById('spectate-bar')?.classList.add('hidden');
+  document.getElementById('combat-controls')?.classList.remove('spectating-hidden');
   duelArena.setVisible(false);
   floor1Arena.setVisible(false);
   floor2Arena.setVisible(false);
@@ -11173,12 +11185,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
         combatVfx.spawnHitSparks({ x: state.player.x, y: 1.15, z: state.player.z, color: 0xe879f9, count: 10 });
         spawnFloatingText(`🌹 가시 반사 -${reflDmg}`, state.player.x, state.player.z, '#f43f5e');
         if (state.player.hp <= 0) {
-          state.player.downed = true;
-          cancelPlayerGuard(0);
-          showToast('💀 가시덩굴 반사 대미지로 전투 불능이 되었습니다!');
-          setTimeout(() => {
-            if (state.mode === 'combat' && state.player.downed && !state.victoryPending) handleDefeat();
-          }, 750);
+          onPlayerDowned('💀 가시덩굴 반사 대미지로 전투 불능이 되었습니다!');
         }
       }
     }
@@ -11507,11 +11514,7 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
       spawnFloatingText('🛡️ GUARD!', state.player.x, state.player.z, '#7dd3fc');
     }
     if (state.player.hp <= 0) {
-      state.player.downed = true;
-      cancelPlayerGuard(0);
-      setTimeout(() => {
-        if (state.mode === 'combat' && state.player.downed && !state.victoryPending) handleDefeat();
-      }, 750);
+      onPlayerDowned();
     }
     return;
   }
@@ -11537,19 +11540,137 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
     spawnFloatingText((unblockable && wasGuarding) ? `💥 가드 불가 -${actual}` : `-${actual}`, state.player.x, state.player.z, (unblockable && wasGuarding) ? '#fb923c' : '#f87171');
   }
   if (state.player.hp <= 0) {
-    state.player.downed = true;
-    const hasLiveRemotePeer = isOnlineMultiParty(save) && Object.values(state.remotePeers).some((p) => p && !p.downed && p.mode === 'combat');
-    if (hasLiveRemotePeer) {
-      showToast('💀 전투 불능!');
-    } else {
-      showToast('💀 전투 불능! 쓰러졌습니다...');
-      setTimeout(() => {
-        if (state.mode === 'combat' && state.player.downed && !state.victoryPending) {
-          handleDefeat();
-        }
-      }, 750);
-    }
+    onPlayerDowned();
   }
+}
+
+// ==============================================================================
+// V21.91 UNIFIED PLAYER DEATH: AI/SOLO IMMEDIATE DEFEAT vs ONLINE PARTY SPECTATE
+// ==============================================================================
+function getAliveSpectatePeers() {
+  if (!isOnlineMultiParty(save)) return [];
+  return Object.entries(state.remotePeers || {}).filter(
+    ([, p]) => p && !p.downed && (p.hp === undefined || p.hp > 0) && p.mode === 'combat'
+  );
+}
+
+function updateSpectateHudUi() {
+  const bar = document.getElementById('spectate-bar');
+  if (!bar) return;
+  if (state.mode !== 'combat' || !state.spectateMode || state.combatType === 'duel') {
+    bar.classList.add('hidden');
+    return;
+  }
+
+  const alive = getAliveSpectatePeers();
+  if (alive.length === 0) {
+    bar.classList.add('hidden');
+    return;
+  }
+
+  let entry = alive.find(([k]) => k === state.spectateTargetKey);
+  if (!entry) {
+    entry = alive[0];
+    state.spectateTargetKey = entry[0];
+  }
+  const [, peer] = entry;
+  bar.classList.remove('hidden');
+
+  const wt = WEAPON_TYPES[peer.weaponTypeId] || WEAPON_TYPES.sword_shield;
+  const nameEl = document.getElementById('spec-target-name');
+  const aliveEl = document.getElementById('spec-alive-count');
+  const hpFill = document.getElementById('spec-target-hp-fill');
+  const hpTxt = document.getElementById('spec-target-hp-txt');
+  const prevBtn = document.getElementById('btn-spec-prev');
+  const nextBtn = document.getElementById('btn-spec-next');
+
+  if (nameEl) nameEl.textContent = `${wt.icon || '⚔️'} ${peer.name || '파티원'}`;
+  if (aliveEl) aliveEl.textContent = `생존 ${alive.length}명`;
+  const curHp = Math.max(0, Math.round(peer.hp || 0));
+  const maxHp = Math.max(1, Math.round(peer.maxHp || 1));
+  const pct = Math.max(0, Math.min(100, (curHp / maxHp) * 100));
+  if (hpFill) hpFill.style.width = `${pct.toFixed(1)}%`;
+  if (hpTxt) hpTxt.textContent = `${curHp.toLocaleString()} / ${maxHp.toLocaleString()}`;
+
+  const multiTargets = alive.length > 1;
+  if (prevBtn) prevBtn.disabled = !multiTargets;
+  if (nextBtn) nextBtn.disabled = !multiTargets;
+}
+
+function cycleSpectateTarget(delta = 1) {
+  const alive = getAliveSpectatePeers();
+  if (alive.length <= 1) return;
+  const curIdx = alive.findIndex(([k]) => k === state.spectateTargetKey);
+  const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + alive.length) % alive.length;
+  state.spectateTargetKey = alive[nextIdx][0];
+  updateSpectateHudUi();
+}
+
+function selectSpectateTargetByKey(peerKey) {
+  if (!state.spectateMode || !peerKey) return;
+  const p = state.remotePeers?.[peerKey];
+  if (!p || p.downed || p.mode !== 'combat') return;
+  state.spectateTargetKey = peerKey;
+  updateSpectateHudUi();
+}
+
+function enterSpectateMode() {
+  const alive = getAliveSpectatePeers();
+  if (alive.length === 0) return false;
+  state.spectateMode = true;
+  state.spectateTargetKey = alive[0][0];
+  state.partyWipeGraceTimer = 0;
+  resetMovementInput();
+  document.getElementById('combat-controls')?.classList.add('spectating-hidden');
+  const guardBtn = document.getElementById('btn-guard');
+  if (guardBtn) {
+    guardBtn.classList.add('hidden');
+    guardBtn.style.display = 'none';
+  }
+  updateSpectateHudUi();
+  return true;
+}
+
+function onPlayerDowned(customToast = null) {
+  if (state.player.downed) return;
+  state.player.hp = 0;
+  state.player.downed = true;
+  cancelPlayerGuard(0);
+  resetMovementInput();
+
+  if (isOnlineMultiParty(save)) {
+    try { syncOnlinePartyFrame(save, state.player, 'combat', 0, 0, true); } catch {}
+    const alive = getAliveSpectatePeers();
+    if (alive.length > 0) {
+      enterSpectateMode();
+      spawnFloatingText('👁️ 관전 모드 전환', state.player.x, state.player.z, '#7dd3fc');
+      if (customToast) showToast(customToast);
+      return;
+    }
+    showToast(customToast || '💀 파티 전원이 쓰러졌습니다...');
+    setTimeout(() => {
+      if (state.mode === 'combat' && state.player.downed && !state.victoryPending) {
+        if (getAliveSpectatePeers().length > 0) {
+          enterSpectateMode();
+        } else {
+          if (isOnlineHost(save)) broadcastOnlineOutcome('party_defeat');
+          handleDefeat('파티 전원이 전투 불능이 되었습니다.');
+        }
+      }
+    }, 750);
+    return;
+  }
+
+  // Solo or AI Companion Party: end battle immediately when player dies
+  showToast(customToast || '💀 전투 불능! 쓰러졌습니다...');
+  setTimeout(() => {
+    if (state.mode === 'combat' && state.player.downed && !state.victoryPending) {
+      const msg = (state.allies && state.allies.length > 0)
+        ? '플레이어가 쓰러져 AI 파티 전투가 종료되었습니다. 대장간에서 장비를 강화하고 재도전하세요.'
+        : '전투 불능 상태가 되었습니다. 대장간에서 장비를 제작·강화하고 재도전하세요.';
+      handleDefeat(msg);
+    }
+  }, 650);
 }
 
 function handleVictory() {
@@ -11658,13 +11779,15 @@ function handleVictory() {
   updateHud();
 }
 
-function handleDefeat() {
+function handleDefeat(customDesc = null) {
+  if (state.mode !== 'combat' || state.victoryPending) return;
   clearCombatEntities(); state.mode = 'town';
-  document.getElementById('result-title').textContent = 'PARTY WIPED';
-  document.getElementById('result-desc').textContent = '파티가 전멸했습니다. 대장간에서 전용 재료로 장비를 제작·강화하고 재도전하세요.';
+  document.getElementById('result-title').textContent = 'DEFEAT';
+  document.getElementById('result-desc').textContent = customDesc || '전투에 패배했습니다. 대장간에서 전용 재료로 장비를 제작·강화하고 재도전하세요.';
   document.getElementById('result-rewards').innerHTML = '<div>💡 팁: 중간보스와 층 보스에게 얻은 전용 재료로 대장간에서 구간 장비를 제작할 수 있습니다!</div>';
   document.getElementById('result-loot-list').innerHTML = '';
   document.getElementById('modal-result').classList.remove('hidden');
+  updateHud();
 }
 
 function updateMobs(dt) {
@@ -11741,7 +11864,10 @@ function updateMobs(dt) {
   Object.entries(state.remotePeers).forEach(([k, p]) => {
     if (p && !p.downed && p.mode === 'combat') candidates.push({ id: `remote_${k}`, isPlayer: false, isRemote: true, ref: p });
   });
-  if (candidates.length === 0) return handleDefeat();
+  if (candidates.length === 0) {
+    if (isOnlineHost(save)) broadcastOnlineOutcome('party_defeat');
+    return handleDefeat('파티 전원이 전투 불능이 되었습니다.');
+  }
 
   state.mobs.forEach((m) => {
     const mCtrl = m.mesh?.userData?.animCtrl;
@@ -12410,7 +12536,10 @@ function updateBoss(dt) {
       });
     }
   });
-  if (candidates.length === 0) return handleDefeat();
+  if (candidates.length === 0) {
+    if (isOnlineHost(save)) broadcastOnlineOutcome('party_defeat');
+    return handleDefeat('파티 전원이 전투 불능이 되었습니다.');
+  }
 
   // v21.18 + v21.36: Sticky Rotating Party Aggro + Tank Taunt Lock (Howl!)
   const bossBusyNow = b.castingSpecial || (b.swingTimer || 0) > 0 || (b.chargeTimer || 0) > 0 || (b.stealthLeapTimer || 0) > 0 || (b.stealthTimer || 0) > 0 || (Array.isArray(b.pendingStabs) && b.pendingStabs.length > 0);
@@ -13108,11 +13237,7 @@ function updateBoss(dt) {
               spawnFloatingText(`🌺 만개의 심판 -${pct70Dmg} (HP 70%)`, state.player.x, state.player.z, '#fb7185');
               showToast(`🌺 꽃 안전지대 이탈! 최대 HP 70%(-${pct70Dmg.toLocaleString()}) 피해를 입었습니다!`);
               if (state.player.hp <= 0) {
-                state.player.downed = true;
-                cancelPlayerGuard(0);
-                setTimeout(() => {
-                  if (state.mode === 'combat' && state.player.downed && !state.victoryPending) handleDefeat();
-                }, 750);
+                onPlayerDowned();
               }
             }
           }
@@ -16192,9 +16317,15 @@ function updateHud() {
       + `</div></div>`
       + `</div></div>`;
   };
-  const onlineRows = Object.values(state.remotePeers).map((p) =>
-    renderSaoPartyRow(p.name || '파티원', p.hp || 0, p.maxHp || 1, Boolean(p.downed), p.shield || 0)
-  );
+  const onlineRows = Object.entries(state.remotePeers).map(([pKey, p]) => {
+    const baseRow = renderSaoPartyRow(p.name || '파티원', p.hp || 0, p.maxHp || 1, Boolean(p.downed), p.shield || 0);
+    const isSpecWatching = state.spectateMode && state.spectateTargetKey === pKey && !p.downed;
+    const isClickableSpec = state.spectateMode && !p.downed && p.mode === 'combat';
+    return baseRow.replace(
+      '<div class="sao-party-row',
+      `<div data-spec-peer="${escapeSocialHtml(pKey)}" class="sao-party-row${isSpecWatching ? ' spec-watching' : ''}${isClickableSpec ? ' spec-pickable' : ''}`
+    );
+  });
   const aiRows = state.allies.map((a) =>
     renderSaoPartyRow(a.name.split('_')[0], a.hp, a.maxHp, Boolean(a.downed), a.shield || 0)
   );
@@ -16404,12 +16535,29 @@ function updateHud() {
   const hasShopAlert = !document.getElementById('shop-fresh-badge')?.classList.contains('hidden');
   const hasPartyAlert = hasPartyBoardAlert(save);
   const hasFriendsAlert = typeof hasIncomingFriendRequests === 'function' && hasIncomingFriendRequests();
+  const unspentStatPts = Math.max(0, Math.floor(Number(save.statPoints || 0)));
+  const hasStatPtsAlert = unspentStatPts > 0;
+  const invQdBadge = document.getElementById('qd-badge-inventory');
+  if (invQdBadge) {
+    invQdBadge.classList.toggle('hidden', !hasStatPtsAlert);
+    invQdBadge.textContent = hasStatPtsAlert ? (unspentStatPts > 99 ? '99+' : `+${unspentStatPts}`) : '';
+  }
+  const invQdTile = document.querySelector('#quick-drawer [data-qaction="inventory"]');
+  if (invQdTile) invQdTile.classList.toggle('sao-has-statpts', hasStatPtsAlert);
+  const invDockBadge = document.getElementById('inv-dock-stat-badge');
+  if (invDockBadge) {
+    invDockBadge.classList.toggle('hidden', !hasStatPtsAlert);
+    invDockBadge.textContent = hasStatPtsAlert ? `+${unspentStatPts}` : '';
+  }
+  document.getElementById('btn-dock-inventory')?.classList.toggle('sao-has-statpts', hasStatPtsAlert);
   document.getElementById('qd-badge-quest')?.classList.toggle('hidden', !hasQuestAlert);
   document.getElementById('qd-badge-guild')?.classList.toggle('hidden', !hasGuildAlert);
   document.getElementById('qd-badge-shop')?.classList.toggle('hidden', !hasShopAlert);
   document.getElementById('qd-badge-party')?.classList.toggle('hidden', !hasPartyAlert);
   document.getElementById('qd-badge-friends')?.classList.toggle('hidden', !hasFriendsAlert);
-  document.getElementById('quick-drawer-alert')?.classList.toggle('hidden', !(hasQuestAlert || hasGuildAlert || hasShopAlert || hasPartyAlert || hasFriendsAlert));
+  document.getElementById('quick-drawer-alert')?.classList.toggle('hidden', !(hasQuestAlert || hasGuildAlert || hasShopAlert || hasPartyAlert || hasFriendsAlert || hasStatPtsAlert));
+
+  if (typeof updateSpectateHudUi === 'function') updateSpectateHudUi();
 
   updateCdOverlay('cd-dodge', state.player.dodgeCd);
   updateCdOverlay('cd-guard', (state.player.guardTimer || 0) > 0 ? 0 : (state.player.guardCd || 0));
@@ -16420,7 +16568,7 @@ function updateHud() {
   document.getElementById('btn-skill2')?.classList.toggle('skill-locked', isSkLocked);
   const guardBtnHud = document.getElementById('btn-guard');
   if (guardBtnHud) {
-    const showGuard = state.mode === 'combat';
+    const showGuard = state.mode === 'combat' && !state.spectateMode;
     guardBtnHud.classList.toggle('hidden', !showGuard);
     guardBtnHud.style.display = showGuard ? '' : 'none';
     guardBtnHud.classList.toggle('guarding', showGuard && (state.player.guardTimer || 0) > 0);
@@ -16872,8 +17020,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_91Note = {
+    version: 'v2.1.91 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[AI 파티 사망 시 즉시 종료 & 멀티 파티 관전 모드 추가] 솔로·AI 동료 파티에서는 플레이어가 쓰러지면 즉시 전투가 종료되도록 일원화하고, 사전 멀티플레이 파티에서는 본인이 쓰러져도 생존 파티원을 따라가는 관전 모드(#spectate-bar)로 자동 전환 — [◀ 이전 / 다음 ▶] 버튼 및 좌측 파티원 목록 터치로 시점 전환, 전원 전멸 시 동기화 패배, 파티원 클리어 시 보상 함께 획득 지원',
+      '[잔여 스탯(특성) 포인트 강조 표시] 투자하지 않은 스탯 포인트가 남아 있으면 우측 퀵메뉴 [인벤토리] 타일(+N 황금 배지 및 펄스 테두리), 퀵메뉴 알림(!), 인벤토리 내부 [현재 능력치] 버튼(+N 배지), 능력치 화면의 [잔여 특성 포인트] 배너(✨ 투자 가능) 및 각 스탯 [+] 버튼에 황금빛 펄스 강조를 표시 (모두 투자 시 자동 해제)'
+    ]
+  };
   const v2_1_90_1Note = {
-    version: 'v2.1.90.1 (현재 버전)',
+    version: 'v2.1.90.1',
     date: '2026-12-08',
     items: [
       '[마을 미니 채팅 터치 무반응 수정] #ui-layer의 pointer-events: none을 상속받아 터치가 통과되던 문제를 해결(#town-chat-mini에 pointer-events: auto 및 모바일 touchend/click 이중 대응 적용)',
@@ -18263,7 +18419,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -19544,6 +19700,29 @@ function animate(now) {
       _camGoalVec.set(focusX + shakeX, cY + 0.3, focusZ + cZ + 0.6 + shakeZ);
       camera.position.lerp(_camGoalVec, 0.12);
       camera.lookAt(focusX, 0.7, focusZ - 0.8);
+    } else if (state.spectateMode && state.player.downed && isOnlineMultiParty(save) && !state.victoryPending) {
+      const aliveSpecs = getAliveSpectatePeers();
+      if (aliveSpecs.length > 0) {
+        state.partyWipeGraceTimer = 0;
+        let entry = aliveSpecs.find(([k]) => k === state.spectateTargetKey);
+        if (!entry) {
+          entry = aliveSpecs[0];
+          state.spectateTargetKey = entry[0];
+        }
+        const sp = entry[1];
+        const sx = Number(sp.x || 0);
+        const sz = Number(sp.z || 0);
+        _camGoalVec.set(sx + shakeX, cY, sz + cZ + shakeZ);
+        camera.position.lerp(_camGoalVec, 0.12);
+        camera.lookAt(sx, 0.65, sz - (vpB.isPortrait ? 1.5 : 1.15));
+      } else {
+        state.partyWipeGraceTimer = (state.partyWipeGraceTimer || 0) + dt;
+        const wipeWait = isOnlineHost(save) ? 0.75 : 1.35;
+        if (state.partyWipeGraceTimer >= wipeWait) {
+          if (isOnlineHost(save)) broadcastOnlineOutcome('party_defeat');
+          handleDefeat('파티 전원이 전투 불능이 되었습니다.');
+        }
+      }
     } else {
       _camGoalVec.set(state.player.x + shakeX, cY, state.player.z + cZ + shakeZ);
       camera.position.lerp(_camGoalVec, 0.12);
@@ -20835,6 +21014,22 @@ function startSocialSystems() {
   window.addEventListener('beforeunload', () => {
     if (save) markMyPresenceOffline();
   });
+
+  // V21.91 Spectator Overlay Controls
+  document.getElementById('btn-spec-prev')?.addEventListener('click', () => cycleSpectateTarget(-1));
+  document.getElementById('btn-spec-next')?.addEventListener('click', () => cycleSpectateTarget(1));
+  document.getElementById('btn-spec-leave')?.addEventListener('click', () => {
+    if (confirm('관전을 종료하고 거점 마을로 복귀할까요? (진행 중인 전투 보상은 받을 수 없습니다.)')) {
+      enterTown();
+    }
+  });
+  document.getElementById('party-mini-list')?.addEventListener('click', (e) => {
+    if (!state.spectateMode) return;
+    const row = e.target?.closest?.('[data-spec-peer]');
+    if (row && row.dataset.specPeer) {
+      selectSpectateTargetByKey(row.dataset.specPeer);
+    }
+  });
 })();
 
 // Apply thermal-optimized graphics preset right on startup
@@ -21573,6 +21768,54 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         if (/총\s*\d+pt/.test(nv)) nv = nv.replace(/총\s*\d+pt/g, `총 ${curLvNum * STAT_PTS_PER_LV}pt`);
         if (nv !== v) invTn.nodeValue = nv;
       }
+
+      // [v21.91] Highlight Unspent Stat Points inside Inventory (Stats button, Remaining Points Banner & '+' buttons)
+      const remStatPts = Math.max(0, Math.floor(Number(save.statPoints || 0)));
+      const hasRemStatPts = remStatPts > 0;
+      root.querySelectorAll('button').forEach((b) => {
+        const bTxt = (b.textContent || '').trim();
+        if (/^(?:📊\s*)?(?:현재\s*)?능력치/.test(bTxt) && !b.closest('.inv-detail-card')) {
+          b.classList.toggle('sao-stat-btn-highlight', hasRemStatPts);
+          let tag = b.querySelector('.sao-stat-pt-pill');
+          if (hasRemStatPts) {
+            if (!tag) {
+              tag = document.createElement('span');
+              tag.className = 'sao-stat-pt-pill';
+              b.appendChild(tag);
+            }
+            const wantPill = `+${remStatPts}`;
+            if (tag.textContent !== wantPill) tag.textContent = wantPill;
+          } else if (tag) {
+            tag.remove();
+          }
+        }
+        if (bTxt === '+' && !b.disabled) {
+          const rowText = b.parentElement?.parentElement?.textContent || b.parentElement?.textContent || '';
+          if (/(?:STR|VIT|AGI|DEX|RES|힘|활력|민첩|재주|수완)/.test(rowText)) {
+            b.classList.toggle('sao-stat-plus-glow', hasRemStatPts);
+          }
+        }
+      });
+      root.querySelectorAll('div').forEach((d) => {
+        if (d.children.length > 4) return;
+        const t = (d.textContent || '').trim();
+        if (t.startsWith('잔여 특성 포인트:') && t.length < 75) {
+          d.classList.toggle('sao-rem-stat-box-glow', hasRemStatPts);
+          let pill = d.querySelector('.sao-rem-stat-tag');
+          if (hasRemStatPts) {
+            if (!pill) {
+              pill = document.createElement('span');
+              pill.className = 'sao-rem-stat-tag';
+              pill.textContent = '✨ 투자 가능';
+              const resetBtn = d.querySelector('button');
+              if (resetBtn) d.insertBefore(pill, resetBtn);
+              else d.appendChild(pill);
+            }
+          } else if (pill) {
+            pill.remove();
+          }
+        }
+      });
 
       // 2) Clean Equipment Detail Card: show crisp 3-tier Set label + Attack Speed / Crit INSIDE the inner stat box!
       const detCard = root.querySelector('.inv-detail-card');
@@ -26573,6 +26816,241 @@ function ensureResponsivePcLandscapeUI() {
         font-size: 12px;
         text-align: center;
         margin-bottom: 8px;
+      }
+
+      /* =====================================================================
+         V21.91 ONLINE PARTY SPECTATOR OVERLAY & UNSPENT STAT POINTS HIGHLIGHT
+         ===================================================================== */
+      #combat-controls.spectating-hidden {
+        display: none !important;
+        pointer-events: none !important;
+      }
+      #spectate-bar.sao-spectate-bar {
+        position: fixed;
+        left: 50%;
+        bottom: max(14px, env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        width: min(92vw, 390px);
+        z-index: 60;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: linear-gradient(170deg, rgba(10, 18, 36, 0.90), rgba(15, 23, 42, 0.86));
+        border: 1.5px solid rgba(56, 189, 248, 0.58);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 18px rgba(56, 189, 248, 0.22);
+        backdrop-filter: blur(8px);
+        color: #f8fafc;
+        pointer-events: auto !important;
+        box-sizing: border-box;
+      }
+      #spectate-bar.hidden {
+        display: none !important;
+      }
+      .spec-top-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-bottom: 6px;
+      }
+      .spec-pill {
+        font-size: 10.5px;
+        font-weight: 900;
+        color: #0f172a;
+        background: linear-gradient(135deg, #38bdf8, #7dd3fc);
+        padding: 2px 7px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .spec-target-name {
+        font-size: 13.5px;
+        font-weight: 900;
+        color: #fef08a;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex: 1 1 auto;
+      }
+      .spec-alive-count {
+        font-size: 10.5px;
+        font-weight: 800;
+        color: #6ee7b7;
+        background: rgba(16, 185, 129, 0.16);
+        border: 1px solid rgba(52, 211, 153, 0.36);
+        padding: 1px 7px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .spec-hp-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .spec-hp-track {
+        flex: 1 1 auto;
+        height: 8px;
+        border-radius: 999px;
+        background: rgba(30, 41, 59, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        overflow: hidden;
+      }
+      .spec-hp-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #22c55e, #4ade80);
+        transition: width 0.16s ease;
+      }
+      .spec-hp-txt {
+        font-size: 10.5px;
+        font-weight: 800;
+        color: #cbd5e1;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .spec-btn-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 6px;
+      }
+      .spec-btn {
+        border: 1px solid rgba(125, 211, 252, 0.45);
+        background: rgba(14, 165, 233, 0.22);
+        color: #e0f2fe;
+        border-radius: 8px;
+        padding: 7px 8px;
+        font-size: 11.5px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .spec-btn:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .spec-btn.leave {
+        border-color: rgba(248, 113, 113, 0.5);
+        background: rgba(239, 68, 68, 0.22);
+        color: #fecaca;
+      }
+      .spec-hint {
+        margin-top: 6px;
+        font-size: 10.5px;
+        color: #94a3b8;
+        text-align: center;
+      }
+      body.sao-vp-mobile-landscape #spectate-bar.sao-spectate-bar {
+        width: min(72vw, 370px) !important;
+        padding: 7px 10px !important;
+        bottom: max(8px, env(safe-area-inset-bottom)) !important;
+      }
+      body.sao-vp-mobile-landscape .spec-hint {
+        display: none !important;
+      }
+      #party-mini-list .sao-party-row.spec-pickable {
+        pointer-events: auto !important;
+        cursor: pointer !important;
+      }
+      #party-mini-list .sao-party-row.spec-watching {
+        outline: 1.5px solid #38bdf8;
+        border-radius: 6px;
+        box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+      }
+
+      /* Unspent Stat Points Highlight (Quick Menu, Town Dock, Inventory Button & Stats Panel) */
+      @keyframes saoStatGoldPulse {
+        0%, 100% {
+          box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.55), 0 0 12px rgba(251, 191, 36, 0.42);
+        }
+        50% {
+          box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.08), 0 0 18px rgba(253, 224, 71, 0.78);
+        }
+      }
+      #quick-drawer .sao-qd-tile.sao-has-statpts {
+        border-color: rgba(251, 191, 36, 0.85) !important;
+        box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.22), 0 0 12px rgba(251, 191, 36, 0.35) !important;
+      }
+      #qd-badge-inventory.sao-stat-qd-badge {
+        width: auto !important;
+        min-width: 22px !important;
+        height: 17px !important;
+        padding: 0 5px !important;
+        border-radius: 999px !important;
+        background: linear-gradient(135deg, #f59e0b, #fbbf24) !important;
+        color: #0f172a !important;
+        font-size: 9.5px !important;
+        font-weight: 900 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        border: 1.5px solid #fef9c3 !important;
+        box-shadow: 0 0 10px rgba(251, 191, 36, 0.85) !important;
+        animation: saoStatGoldPulse 1.7s ease-in-out infinite !important;
+      }
+      #qd-badge-inventory.hidden {
+        display: none !important;
+      }
+      #btn-dock-inventory {
+        position: relative !important;
+      }
+      #inv-dock-stat-badge.sao-dock-stat-badge {
+        position: absolute;
+        top: -5px;
+        right: 4px;
+        padding: 1px 5px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #f59e0b, #fbbf24);
+        color: #0f172a;
+        font-size: 9.5px;
+        font-weight: 900;
+        border: 1px solid #fef9c3;
+        box-shadow: 0 0 8px rgba(251, 191, 36, 0.8);
+        animation: saoStatGoldPulse 1.7s ease-in-out infinite;
+        pointer-events: none;
+      }
+      #inv-dock-stat-badge.hidden {
+        display: none !important;
+      }
+      .sao-stat-btn-highlight {
+        position: relative !important;
+        border: 1.5px solid #fbbf24 !important;
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(180, 83, 9, 0.42)) !important;
+        color: #fef08a !important;
+        animation: saoStatGoldPulse 1.6s ease-in-out infinite !important;
+      }
+      .sao-stat-pt-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-left: 5px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: #fbbf24;
+        color: #0f172a;
+        font-size: 10.5px;
+        font-weight: 900;
+        line-height: 1.2;
+      }
+      .sao-rem-stat-box-glow {
+        border: 1.5px solid #fbbf24 !important;
+        background: linear-gradient(90deg, rgba(245, 158, 11, 0.24), rgba(251, 191, 36, 0.14), rgba(245, 158, 11, 0.24)) !important;
+        box-shadow: 0 0 16px rgba(251, 191, 36, 0.38), inset 0 0 12px rgba(251, 191, 36, 0.16) !important;
+        animation: saoStatGoldPulse 1.8s ease-in-out infinite !important;
+      }
+      .sao-rem-stat-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 7px;
+        margin: 0 6px 0 auto;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #f59e0b, #fbbf24);
+        color: #0f172a;
+        font-size: 10px;
+        font-weight: 900;
+        white-space: nowrap;
+      }
+      .sao-stat-plus-glow {
+        border: 1.5px solid #fde047 !important;
+        box-shadow: 0 0 12px rgba(251, 191, 36, 0.65) !important;
+        animation: saoStatGoldPulse 1.5s ease-in-out infinite !important;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
