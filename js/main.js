@@ -4118,8 +4118,8 @@ function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8, gender = 'male', wea
 const AINCRAD_BGM_PREF_KEY = 'aincrad_bgm_prefs_v21104';
 
 const AincradBgmManager = (() => {
-  // v21.107: Lowered overall BGM ceiling by 20% (0.60 -> 0.48) for calmer background listening
-  const MAX_BGM_GAIN = 0.48;
+  // v21.108: Lowered overall BGM ceiling by 40% (0.48 -> 0.29) for ultra-calm background listening
+  const MAX_BGM_GAIN = 0.29;
   const FADE_IN_MS = 2400;
   const BOSS_FADE_DELAY_MS = 500;
   const BOSS_FADE_IN_MS = 4200;
@@ -16541,6 +16541,8 @@ const keys = {};
 window.addEventListener('keydown', (e) => {
   if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
   if (e.code === 'Escape') {
+    const acm = document.getElementById('modal-sao-confirm');
+    if (acm && !acm.classList.contains('hidden')) { closeSaoActionConfirmModal(); return; }
     const dum = document.getElementById('modal-dual-unlock');
     if (dum && !dum.classList.contains('hidden')) { closeDualBladesUnlockModal(); return; }
     const fcm = document.getElementById('modal-friend-confirm');
@@ -18996,15 +18998,160 @@ document.getElementById('btn-open-patch').addEventListener('click', () => {
   if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
 });
 
+// ==============================================================================
+// V21.108 SAO UNIVERSAL ACTION CONFIRMATION MODAL CONTROLLER
+// (Town Return · Duel Forfeit · Party Disband/Leave · Inventory Item Dismantle)
+// ==============================================================================
+let _saoActionConfirmPendingFn = null;
+let _saoNativeConfirmBypassUntil = 0;
+
+if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window._saoConfirmWrapped) {
+  const _origNativeConfirm = window.confirm.bind(window);
+  window._saoConfirmWrapped = true;
+  window.confirm = function saoWrappedConfirm(msg) {
+    if (Date.now() <= _saoNativeConfirmBypassUntil) return true;
+    return _origNativeConfirm(msg);
+  };
+}
+
+function runWithBypassedNativeConfirm(fn) {
+  _saoNativeConfirmBypassUntil = Date.now() + 450;
+  try {
+    return fn();
+  } finally {
+    setTimeout(() => {
+      if (Date.now() >= _saoNativeConfirmBypassUntil) _saoNativeConfirmBypassUntil = 0;
+    }, 480);
+  }
+}
+
+function closeSaoActionConfirmModal() {
+  _saoActionConfirmPendingFn = null;
+  const modal = document.getElementById('modal-sao-confirm');
+  if (modal) modal.classList.add('hidden');
+  if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+}
+
+function openSaoActionConfirmModal({
+  tag = 'SYSTEM // CONFIRM',
+  emblem = '⚔️',
+  title = '확인',
+  badgeText = '',
+  descHtml = '',
+  subText = '',
+  okText = '확인',
+  cancelText = '취소',
+  tone = 'cyan',
+  onConfirm = null
+} = {}) {
+  const modal = document.getElementById('modal-sao-confirm');
+  if (!modal) {
+    if (typeof onConfirm === 'function') onConfirm();
+    return;
+  }
+  const card = document.getElementById('sao-ac-card');
+  const tagEl = document.getElementById('sao-ac-tag');
+  const embEl = document.getElementById('sao-ac-emblem');
+  const titleEl = document.getElementById('sao-ac-title');
+  const badgeEl = document.getElementById('sao-ac-badge');
+  const descEl = document.getElementById('sao-ac-desc');
+  const subEl = document.getElementById('sao-ac-sub');
+  const cancelBtn = document.getElementById('btn-sao-ac-cancel');
+  const okBtn = document.getElementById('btn-sao-ac-ok');
+
+  if (card) {
+    card.classList.remove('tone-cyan', 'tone-amber', 'tone-danger');
+    card.classList.add(tone === 'danger' ? 'tone-danger' : (tone === 'amber' ? 'tone-amber' : 'tone-cyan'));
+  }
+  if (tagEl) tagEl.textContent = tag;
+  if (embEl) embEl.textContent = emblem;
+  if (titleEl) titleEl.textContent = title;
+  if (badgeEl) {
+    if (badgeText) {
+      badgeEl.textContent = badgeText;
+      badgeEl.classList.remove('hidden');
+    } else {
+      badgeEl.textContent = '';
+      badgeEl.classList.add('hidden');
+    }
+  }
+  if (descEl) descEl.innerHTML = descHtml;
+  if (subEl) {
+    if (subText) {
+      subEl.textContent = subText;
+      subEl.classList.remove('hidden');
+    } else {
+      subEl.textContent = '';
+      subEl.classList.add('hidden');
+    }
+  }
+  if (cancelBtn) cancelBtn.textContent = cancelText;
+  if (okBtn) {
+    okBtn.disabled = false;
+    okBtn.textContent = okText;
+  }
+
+  _saoActionConfirmPendingFn = typeof onConfirm === 'function' ? onConfirm : null;
+  if (state.mode === 'combat' && typeof resetMovementInput === 'function') {
+    resetMovementInput();
+  }
+  modal.classList.remove('hidden');
+  if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+}
+
+(function bindSaoActionConfirmModal() {
+  const modal = document.getElementById('modal-sao-confirm');
+  if (!modal) return;
+  document.getElementById('btn-sao-ac-cancel')?.addEventListener('click', closeSaoActionConfirmModal);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeSaoActionConfirmModal();
+  });
+  let busy = false;
+  document.getElementById('btn-sao-ac-ok')?.addEventListener('click', async () => {
+    if (busy) return;
+    const fn = _saoActionConfirmPendingFn;
+    closeSaoActionConfirmModal();
+    if (!fn) return;
+    busy = true;
+    try {
+      await fn();
+    } finally {
+      busy = false;
+    }
+  });
+})();
+
 document.getElementById('btn-open-menu').addEventListener('click', () => {
   if (state.mode === 'combat') {
     if (state.combatType === 'duel' && state.duel && !state.duel.settled) {
-      if (confirm('결투를 기권하고 마을로 돌아갈까요? (건 내기를 잃습니다!)')) {
-        if (!state.duel.isAi) leaveOnlineDuelRoom(true);
-        finishDuelMatch('lose', '🏳️ 결투를 기권하여 패배했습니다.');
-      }
-    } else if (confirm('전투를 중단하고 거점 마을로 귀환할까요?')) {
-      enterTown();
+      openSaoActionConfirmModal({
+        tag: 'SYSTEM // DUEL FORFEIT',
+        emblem: '🏳️',
+        title: '결투 기권 및 귀환',
+        descHtml: '진행 중인 결투를 기권하고 거점 마을로 돌아갈까요?',
+        subText: '기권 시 걸어둔 내기(Col)를 잃게 됩니다.',
+        okText: '🏳️ 결투 기권',
+        tone: 'danger',
+        onConfirm: () => {
+          if (!state.duel?.isAi) leaveOnlineDuelRoom(true);
+          finishDuelMatch('lose', '🏳️ 결투를 기권하여 패배했습니다.');
+        }
+      });
+    } else {
+      const locTag = state.combatType === 'boss'
+        ? `${state.currentFloor || 1}층 보스전 진행 중`
+        : `${state.currentFloor || 1}층 던전 전투 중`;
+      openSaoActionConfirmModal({
+        tag: 'SYSTEM // TOWN RETURN',
+        emblem: '🏰',
+        title: '거점 마을로 복귀',
+        badgeText: locTag,
+        descHtml: '전투를 중단하고 <strong>거점 마을</strong>로 귀환할까요?',
+        subText: '전투 도중 귀환하면 현재 스테이지 클리어 보상은 획득할 수 없습니다.',
+        okText: '🏰 마을로 복귀',
+        tone: 'cyan',
+        onConfirm: () => enterTown()
+      });
     }
   } else {
     renderPartyModal(); document.getElementById('modal-party').classList.remove('hidden');
@@ -19026,8 +19173,19 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_108Note = {
+    version: 'v2.1.108 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[전체 BGM 소리 40% 추가 하향] 전체 배경음악 출력 상한을 40% 더 낮춰(0.48 → 0.29) 장시간 플레이에도 부담 없는 차분한 배경음 밸런스로 조정',
+      '[마을 복귀 · 결투 기권 · 파티 해산/탈퇴 SAO 전용 확인 UI 적용] 기존 브라우저 기본 알림창(confirm)을 전면 제거하고 아인크라드 테마의 전용 확인 모달(#modal-sao-confirm)로 교체',
+      '[인벤토리 개별 장비 분해 2차 확인창 추가] 인벤토리에서 장비를 눌러 [분해 (+N석)] 버튼을 누를 때 실수로 귀한 장비를 분해하지 않도록 장비명·강화석 환원량을 보여주는 SAO 분해 확인창 추가',
+      '[세트 보너스 4·8세트 문구 오표시 버그 수정] 스탯 설명 정리 로직이 인벤토리 세트 보너스 카드까지 덮어써 4세트·8세트 효과가 [공격력 증가]로만 보이던 오류를 수정해 실제 세트 효과(공격력 %, 최대 HP, 방어 등)가 정상 출력되도록 복구',
+      '[층 공략 창 제목 간소화] 상단 제목을 [🏰 아인크라드 1~100층 (1~10층 오픈)]에서 깔끔한 [🏰 아인크라드]로 변경'
+    ]
+  };
   const v2_1_107Note = {
-    version: 'v2.1.107 (현재 버전)',
+    version: 'v2.1.107',
     date: '2026-12-09',
     items: [
       '[세로모드 우측 상단 메뉴(☰) 잘림 버그 수정] 상단바에 음소거 버튼(🔊)이 추가되면서 세로 화면 우측 끝의 시스템 메뉴(☰) 버튼이 화면 밖으로 밀리던 문제를 상단바 비율·여백·버튼 크기(25px) 최적화로 해결해 모든 스마트폰에서 3개 버튼(🔊·📜·☰)이 안정적으로 눌리도록 수정',
@@ -20592,7 +20750,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -20678,19 +20836,29 @@ function renderTowerModal(opts = {}) {
   const memberLocked = pr.isMemberOnly;
   const maxUnlockedFloor = Math.max(1, Number(save.unlockedFloor || 1));
 
-  // v21.72.3: Dynamically sync open floor range (1~10층 오픈) & remove top dungeon-selection description
+  // v21.108: Clean Tower header title -> "🏰 아인크라드" (remove "1~100층" & "(1~10층 오픈)") & hide legacy top description
   document.getElementById('btn-unlock-demo')?.remove();
-  const maxOpenFloor = Math.max(1, ...FLOORS.filter((f) => f && !f.lockedFuture).map((f) => Number(f.floor) || 1));
   const towerModalEl = document.getElementById('modal-tower') || list?.closest('.modal-card, .modal-content, .modal');
   if (towerModalEl) {
+    const towerH3 = towerModalEl.querySelector('.modal-head h3, .modal-header h3');
+    if (towerH3) {
+      const curH3 = (towerH3.textContent || '').trim();
+      if (/아인크라드/.test(curH3) && (/1~100층|오픈/.test(curH3))) {
+        towerH3.textContent = '🏰 아인크라드';
+      }
+    }
     const walker = document.createTreeWalker(towerModalEl, NodeFilter.SHOW_TEXT);
     let tn;
     const descElsToHide = [];
     while ((tn = walker.nextNode())) {
       const val = tn.nodeValue || '';
       if (!val.trim()) continue;
-      if (/1~\d+층 오픈/.test(val)) {
-        tn.nodeValue = val.replace(/1~\d+층 오픈/g, `1~${maxOpenFloor}층 오픈`);
+      if (/아인크라드\s*1~100층|\(1~\d+층\s*오픈\)|1~\d+층\s*오픈/.test(val)) {
+        tn.nodeValue = val
+          .replace(/아인크라드\s*1~100층/g, '아인크라드')
+          .replace(/\s*\(\s*1~\d+층\s*오픈\s*\)/g, '')
+          .replace(/\s*1~\d+층\s*오픈/g, '')
+          .trimEnd();
       } else if (/던전을 클리어하면 해당 층 보스가 해금됩니다|선물상자는 최초 1회만 지급/.test(val)) {
         const pEl = tn.parentElement;
         if (pEl && pEl !== towerModalEl && pEl !== list && !pEl.querySelector('#floor-list, .floor-item-v6, button, .modal-header')) {
@@ -23406,9 +23574,16 @@ function startSocialSystems() {
   document.getElementById('btn-spec-prev')?.addEventListener('click', () => cycleSpectateTarget(-1));
   document.getElementById('btn-spec-next')?.addEventListener('click', () => cycleSpectateTarget(1));
   document.getElementById('btn-spec-leave')?.addEventListener('click', () => {
-    if (confirm('관전을 종료하고 거점 마을로 복귀할까요? (진행 중인 전투 보상은 받을 수 없습니다.)')) {
-      enterTown();
-    }
+    openSaoActionConfirmModal({
+      tag: 'SYSTEM // TOWN RETURN',
+      emblem: '🏰',
+      title: '관전 종료 · 마을 복귀',
+      descHtml: '관전을 종료하고 <strong>거점 마을</strong>로 복귀할까요?',
+      subText: '진행 중인 전투의 클리어 보상은 받을 수 없습니다.',
+      okText: '🏰 마을로 복귀',
+      tone: 'cyan',
+      onConfirm: () => enterTown()
+    });
   });
   document.getElementById('party-mini-list')?.addEventListener('click', (e) => {
     if (!state.spectateMode) return;
@@ -23643,6 +23818,13 @@ function onCharacterEnterFullscreenAndGuard() {
     const now = Date.now();
     if (now - _fsLastBackHandledMs < 240) return;
     _fsLastBackHandledMs = now;
+
+    const acmBack = document.getElementById('modal-sao-confirm');
+    if (acmBack && !acmBack.classList.contains('hidden')) {
+      closeSaoActionConfirmModal();
+      if (source === 'fullscreen') _fsPendingReenter = true;
+      return;
+    }
 
     const dumBack = document.getElementById('modal-dual-unlock');
     if (dumBack && !dumBack.classList.contains('hidden')) {
@@ -24427,20 +24609,22 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       while ((invTn = invTxtW.nextNode())) {
         const v = invTn.nodeValue || '';
         if (!v) continue;
+        // v21.108: NEVER rewrite Set Bonus cards (.sao-allsets-shell) or Item Detail cards (.inv-detail-card)!
+        if (invTn.parentElement?.closest?.('.sao-allsets-shell, .sao-allsets-card, .inv-detail-card, .sao-inv-av-stage')) continue;
         let nv = v;
         if (nv.includes('특성 +3')) nv = nv.replace(/특성\s*\+3/g, `특성 +${STAT_PTS_PER_LV}`);
         if (nv.includes('스킬 +1') && !nv.includes('3레벨당')) nv = nv.replace(/스킬\s*\+1/g, '3레벨당 스킬 +1');
         if (/총\s*\d+pt/.test(nv)) nv = nv.replace(/총\s*\d+pt/g, `총 ${curLvNum * STAT_PTS_PER_LV}pt`);
-        // v21.95: Ultra-clean, human-friendly stat descriptions (no noisy decimals!)
-        if (/공격력\s*\+\d+(?:\.\d+)?%.*최대\s*HP/i.test(nv) || /공격력\s*\+0\.\d+%/.test(nv)) nv = '공격력 증가';
-        else if (/^최대\s*HP\s*\+\d+(?:\.\d+)?$/i.test(nv.trim())) nv = '최대 체력 · 방어력 증가';
-        else if (/이동속도\s*\+\d+(?:\.\d+)?%.*공격속도/i.test(nv) || /^이동속도 · 공격속도 증가/.test(nv)) {
+        // v21.95 + v21.108: Strict per-point decimal stat description simplifier (ONLY matches 0.xx% stat rows, NEVER integer set bonuses!)
+        if (/공격력\s*\+0\.\d+%/.test(nv)) nv = '공격력 증가';
+        else if (/^최대\s*HP\s*\+[12](?:\.\d+)?$/i.test(nv.trim())) nv = '최대 체력 · 방어력 증가';
+        else if (/이동속도\s*\+0\.\d+%.*공격속도/i.test(nv) || /^이동속도 · 공격속도 증가/.test(nv)) {
           const pAgi = getPureInvestedAgi(save);
           const dUnl = isDualBladesUnlocked(save);
           nv = dUnl ? '이동속도 · 공격속도 증가 (✅ 이도류 해금)' : `이동속도 · 공격속도 증가 (순수 민첩 ${pAgi}/15 → 이도류)`;
         }
-        else if (/^공격속도\s*\+\d+(?:\.\d+)?%$/i.test(nv.trim())) nv = '치명타 확률 · 공격속도 증가';
-        else if (/^스킬\s*쿨감\s*\+\d+(?:\.\d+)?%$/i.test(nv.trim())) nv = '스킬 쿨타임 감소';
+        else if (/^공격속도\s*\+0\.\d+%$/i.test(nv.trim())) nv = '치명타 확률 · 공격속도 증가';
+        else if (/^스킬\s*쿨감\s*\+0\.\d+%$/i.test(nv.trim())) nv = '스킬 쿨타임 감소';
         if (nv !== v) invTn.nodeValue = nv;
       }
 
@@ -25297,12 +25481,55 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     upgradeSaoIconsInRoot(root);
   };
 
-  // v21.50: Capture-phase Confirmation Popup when pressing "선택 분해 (N개)" in Dismantle tab!
+  // v21.50 + v21.108: Capture-phase SAO Confirmation Popup for BOTH single-item "분해 (+N석)" inside .inv-detail-card AND bulk "선택 분해 (N개)"!
   document.addEventListener('click', (e) => {
     const btn = e.target?.closest?.('#modal-inventory button');
     if (!btn || btn.disabled) return;
     if (btn.dataset.saoConfirmed === '1') return;
-    const txt = (btn.textContent || '').trim();
+    if (btn.closest('#sao-sel-dismantle-confirm, .inv-confirm-overlay, #modal-sao-confirm')) return;
+    const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+
+    // Case A: Single-Item Dismantle button inside Equipment Detail Popup (e.g., "🔥 분해 (+5석)")
+    const detCard = btn.closest('.inv-detail-card');
+    if (detCard && /분해/.test(txt) && !/취소|닫기|장착|강화|보관|잠금|해제/.test(txt)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
+      const detItem = typeof findSelectedItemByTitle === 'function' ? findSelectedItemByTitle(detCard, null) : null;
+      const yieldMatch = txt.match(/\(([^()]+)\)/);
+      const yieldTxt = yieldMatch ? yieldMatch[1].trim() : '';
+      let itemTitle = '';
+      if (detItem) {
+        const rName = RARITIES?.[detItem.rarityId]?.name || '';
+        const plusTxt = detItem.plus > 0 ? ` +${detItem.plus}` : '';
+        itemTitle = `${rName ? `[${rName}] ` : ''}${detItem.name}${plusTxt} (Lv.${detItem.itemLevel || 1})`;
+      } else {
+        const hEl = detCard.querySelector('h3, h4, strong, .inv-det-name, .inv-detail-title');
+        itemTitle = (hEl?.textContent || '선택한 장비').trim();
+      }
+      const badgeLine = yieldTxt ? `${itemTitle} · 💎 ${yieldTxt}` : itemTitle;
+
+      openSaoActionConfirmModal({
+        tag: 'SYSTEM // ITEM DISMANTLE',
+        emblem: '🔥',
+        title: '장비 분해 확인',
+        badgeText: badgeLine,
+        descHtml: '이 장비를 정말 <strong>분해</strong>하시겠습니까?',
+        subText: '분해된 장비는 복구할 수 없으며 강화석과 콜로 환원됩니다.',
+        okText: yieldTxt ? `🔥 분해 (${yieldTxt})` : '🔥 분해하기',
+        tone: 'danger',
+        onConfirm: () => {
+          runWithBypassedNativeConfirm(() => {
+            btn.dataset.saoConfirmed = '1';
+            try { btn.click(); } finally { delete btn.dataset.saoConfirmed; }
+          });
+        }
+      });
+      return;
+    }
+
+    // Case B: Bulk "선택 분해 (N개)" in Dismantle tab
     const m = txt.match(/선택\s*분해\s*\((\d+)\s*개?\)/);
     if (!m) return;
     const cnt = Number(m[1] || 0);
@@ -25487,6 +25714,51 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       if (pBtn && /파티 모집 목록|파티 모집 올리기|내 파티|파티실/.test(pTxt)) {
         requestAnimationFrame(() => stabilizePartyBoardModalLayout(ptModalHit));
         setTimeout(() => stabilizePartyBoardModalLayout(ptModalHit), 70);
+      }
+      // V21.108: Custom SAO UI Confirmation for Party Disband & Party Leave (replaces native browser confirm!)
+      if (pBtn && !pBtn.disabled && pBtn.dataset.saoConfirmed !== '1' && !pBtn.closest('#modal-sao-confirm')) {
+        if (/파티\s*해산|모집\s*해산|해산하기/.test(pTxt)) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          openSaoActionConfirmModal({
+            tag: 'SYSTEM // PARTY DISBAND',
+            emblem: '👥',
+            title: '파티 해산 확인',
+            descHtml: '현재 <strong>파티 모집</strong>을 정말 해산할까요?',
+            subText: '파티를 해산하면 대기실과 파티 채팅이 즉시 종료됩니다.',
+            okText: '💥 파티 해산',
+            tone: 'danger',
+            onConfirm: () => {
+              runWithBypassedNativeConfirm(() => {
+                pBtn.dataset.saoConfirmed = '1';
+                try { pBtn.click(); } finally { delete pBtn.dataset.saoConfirmed; }
+              });
+            }
+          });
+          return;
+        }
+        if (/파티\s*탈퇴|파티\s*나가기/.test(pTxt)) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          openSaoActionConfirmModal({
+            tag: 'SYSTEM // LEAVE PARTY',
+            emblem: '🚪',
+            title: '파티 탈퇴 확인',
+            descHtml: '현재 참가 중인 파티에서 <strong>탈퇴</strong>할까요?',
+            subText: '탈퇴 후에는 파티 게시판에서 다시 참가하거나 모집할 수 있습니다.',
+            okText: '🚪 파티 탈퇴',
+            tone: 'amber',
+            onConfirm: () => {
+              runWithBypassedNativeConfirm(() => {
+                pBtn.dataset.saoConfirmed = '1';
+                try { pBtn.click(); } finally { delete pBtn.dataset.saoConfirmed; }
+              });
+            }
+          });
+          return;
+        }
       }
       if (pBtn && !pBtn.disabled && /출격|던전\s*입장|보스\s*입장|전투\s*시작|입장하기/.test(pTxt) && !/게시판|탈퇴|해산|거절|추방|취소/.test(pTxt)) {
         const pr = getPartyRoleInfo(save);
@@ -32072,6 +32344,166 @@ function ensureResponsivePcLandscapeUI() {
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
+      }
+
+      /* =====================================================================
+         V21.108 SAO UNIVERSAL ACTION CONFIRMATION MODAL (#modal-sao-confirm)
+         ===================================================================== */
+      #modal-sao-confirm.sao-action-confirm-backdrop {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 99950 !important;
+        background: rgba(2, 6, 23, 0.80) !important;
+        backdrop-filter: blur(7px) !important;
+        -webkit-backdrop-filter: blur(7px) !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 16px !important;
+        box-sizing: border-box !important;
+        pointer-events: auto !important;
+      }
+      #modal-sao-confirm.hidden { display: none !important; }
+      .sao-action-confirm-card {
+        width: min(92vw, 360px);
+        padding: 17px 16px 15px;
+        border-radius: 17px;
+        background: linear-gradient(175deg, rgba(16, 29, 54, 0.98), rgba(8, 15, 31, 0.99));
+        border: 1.5px solid rgba(56, 189, 248, 0.60);
+        box-shadow: 0 22px 52px rgba(0, 0, 0, 0.75), 0 0 26px rgba(56, 189, 248, 0.24);
+        text-align: center;
+        color: #f8fafc;
+        animation: saoExitPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        box-sizing: border-box;
+      }
+      .sao-action-confirm-card.tone-danger {
+        border-color: rgba(248, 113, 113, 0.65);
+        box-shadow: 0 22px 52px rgba(0, 0, 0, 0.78), 0 0 26px rgba(239, 68, 68, 0.26);
+      }
+      .sao-action-confirm-card.tone-amber {
+        border-color: rgba(251, 191, 36, 0.62);
+        box-shadow: 0 22px 52px rgba(0, 0, 0, 0.75), 0 0 24px rgba(245, 158, 11, 0.24);
+      }
+      .sao-ac-topbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .sao-ac-line {
+        flex: 1 1 auto;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.62), transparent);
+      }
+      .tone-danger .sao-ac-line {
+        background: linear-gradient(90deg, transparent, rgba(248, 113, 113, 0.65), transparent);
+      }
+      .tone-amber .sao-ac-line {
+        background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.65), transparent);
+      }
+      .sao-ac-tag {
+        font-size: 9.5px;
+        font-weight: 900;
+        letter-spacing: 0.14em;
+        color: #7dd3fc;
+        white-space: nowrap;
+      }
+      .tone-danger .sao-ac-tag { color: #fca5a5; }
+      .tone-amber .sao-ac-tag { color: #fde047; }
+      .sao-ac-emblem {
+        width: 52px;
+        height: 52px;
+        margin: 0 auto 9px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.24), rgba(15, 23, 42, 0.94));
+        border: 1.5px solid rgba(125, 211, 252, 0.62);
+        box-shadow: 0 0 18px rgba(56, 189, 248, 0.34);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+      }
+      .tone-danger .sao-ac-emblem {
+        background: radial-gradient(circle, rgba(239, 68, 68, 0.28), rgba(15, 23, 42, 0.94));
+        border-color: rgba(248, 113, 113, 0.68);
+        box-shadow: 0 0 18px rgba(239, 68, 68, 0.36);
+      }
+      .tone-amber .sao-ac-emblem {
+        background: radial-gradient(circle, rgba(245, 158, 11, 0.26), rgba(15, 23, 42, 0.94));
+        border-color: rgba(251, 191, 36, 0.66);
+        box-shadow: 0 0 18px rgba(245, 158, 11, 0.34);
+      }
+      .sao-ac-title {
+        margin: 0 0 7px;
+        font-size: 16.5px;
+        font-weight: 900;
+        color: #ffffff;
+      }
+      .sao-ac-badge {
+        display: inline-block;
+        max-width: 100%;
+        padding: 4px 10px;
+        margin: 0 auto 8px;
+        border-radius: 9px;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(125, 211, 252, 0.42);
+        color: #fde047;
+        font-size: 11.5px;
+        font-weight: 900;
+        line-height: 1.3;
+        word-break: keep-all;
+      }
+      .sao-ac-badge.hidden, .sao-ac-sub.hidden { display: none !important; }
+      .sao-ac-desc {
+        margin: 0 0 5px;
+        font-size: 13px;
+        line-height: 1.48;
+        color: #e2e8f0;
+      }
+      .sao-ac-desc strong { color: #7dd3fc; }
+      .tone-danger .sao-ac-desc strong { color: #fca5a5; }
+      .sao-ac-sub {
+        margin: 0 0 13px;
+        font-size: 11px;
+        line-height: 1.4;
+        color: #94a3b8;
+      }
+      .sao-ac-actions {
+        display: grid;
+        grid-template-columns: 0.88fr 1.12fr;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .sao-ac-btn {
+        border-radius: 10px;
+        padding: 10px 10px;
+        font-size: 12.5px;
+        font-weight: 900;
+        cursor: pointer;
+        border: 1.5px solid transparent;
+        white-space: nowrap;
+      }
+      .sao-ac-btn.cancel {
+        background: rgba(51, 65, 85, 0.86);
+        border-color: rgba(148, 163, 184, 0.44);
+        color: #e2e8f0;
+      }
+      .sao-ac-btn.ok {
+        background: linear-gradient(135deg, #0ea5e9, #2563eb);
+        border-color: rgba(186, 230, 253, 0.72);
+        color: #ffffff;
+        box-shadow: 0 5px 16px rgba(14, 165, 233, 0.34);
+      }
+      .tone-danger .sao-ac-btn.ok {
+        background: linear-gradient(135deg, #ef4444, #b91c1c);
+        border-color: rgba(254, 202, 202, 0.72);
+        box-shadow: 0 5px 16px rgba(239, 68, 68, 0.36);
+      }
+      .tone-amber .sao-ac-btn.ok {
+        background: linear-gradient(135deg, #f59e0b, #d97706);
+        border-color: rgba(254, 240, 138, 0.72);
+        color: #111827;
+        box-shadow: 0 5px 16px rgba(245, 158, 11, 0.34);
       }
     `;
     (document.head || document.documentElement).appendChild(st);
