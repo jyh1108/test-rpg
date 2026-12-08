@@ -2512,6 +2512,11 @@ function setTownEnvironment(isTown) {
       guardBtnTown.classList.add('hidden');
       guardBtnTown.style.display = 'none';
     }
+    const sk3BtnTown = document.getElementById('btn-skill3');
+    if (sk3BtnTown) {
+      sk3BtnTown.classList.add('hidden');
+      sk3BtnTown.style.display = 'none';
+    }
     if (qDrawer) qDrawer.classList.remove('hidden');
     if (labelsLayer) labelsLayer.style.display = 'block';
     const townChatMiniOn = document.getElementById('town-chat-mini');
@@ -2532,6 +2537,11 @@ function setTownEnvironment(isTown) {
     if (guardBtnCombat) {
       guardBtnCombat.classList.remove('hidden');
       guardBtnCombat.style.display = '';
+    }
+    const sk3BtnCombat = typeof ensureSkill3ButtonUI === 'function' ? ensureSkill3ButtonUI() : document.getElementById('btn-skill3');
+    if (sk3BtnCombat) {
+      sk3BtnCombat.classList.remove('hidden');
+      sk3BtnCombat.style.display = '';
     }
     if (qDrawer) {
       qDrawer.classList.add('hidden');
@@ -6567,7 +6577,7 @@ function syncCombatActionButtonIcons(stats) {
     if (sk2Lbl) sk2Lbl.textContent = '미장착';
     if (sk2Mp) sk2Mp.textContent = '-';
   }
-  const sk3Btn = document.getElementById('btn-skill3');
+  const sk3Btn = typeof ensureSkill3ButtonUI === 'function' ? ensureSkill3ButtonUI() : document.getElementById('btn-skill3');
   const sk3Lbl = document.getElementById('sk3-label');
   const sk3Mp = document.getElementById('sk3-mp');
   if (stats.sk3?.id) {
@@ -6603,10 +6613,12 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   document.getElementById('boss-mechanic-banner').classList.add('hidden');
   document.getElementById('toast-banner')?.classList.add('hidden');
 
+  ensureSkill3ButtonUI();
   syncCombatActionButtonIcons(stats);
   ensureGuardButtonUI();
   requestAnimationFrame(layoutGuardButton);
   setTimeout(layoutGuardButton, 120);
+  setTimeout(layoutGuardButton, 320);
   if (typeof pushMySocialPresence === 'function') {
     const locTxt = state.combatType === 'duel' ? '결투장' : (state.combatType === 'boss' ? `${state.currentFloor || 1}F 보스전` : `${state.currentFloor || 1}F 던전`);
     pushMySocialPresence(locTxt);
@@ -12471,6 +12483,11 @@ function enterSpectateMode() {
     guardBtn.classList.add('hidden');
     guardBtn.style.display = 'none';
   }
+  const sk3SpecBtn = document.getElementById('btn-skill3');
+  if (sk3SpecBtn) {
+    sk3SpecBtn.classList.add('hidden');
+    sk3SpecBtn.style.display = 'none';
+  }
   updateSpectateHudUi();
   return true;
 }
@@ -16675,13 +16692,15 @@ function layoutGuardButton() {
 
   const sk1 = document.getElementById('btn-skill1');
   const sk2 = document.getElementById('btn-skill2');
-  const sk3 = document.getElementById('btn-skill3');
+  const sk3 = typeof ensureSkill3ButtonUI === 'function' ? ensureSkill3ButtonUI() : document.getElementById('btn-skill3');
   const dg = document.getElementById('btn-dodge');
   const gBtn = document.getElementById('btn-guard');
   const qsBar = document.getElementById('quickslot-bar');
 
-  // 0) V21.94 Position Skill 3 dynamically in Portrait (strictly left of Skill 2, zero overlap!), CSS handles Landscape & PC!
-  if (sk3) {
+  // 0) V21.96.3 Position Skill 3 dynamically inside #combat-controls (identical mechanism to #btn-guard — zero clipping!)
+  if (sk3 && state.mode === 'combat' && !state.spectateMode) {
+    sk3.classList.remove('hidden');
+    sk3.style.display = '';
     if (!vp.isMobileLandscape && !vp.isPc && sk2) {
       const r2p = sk2.getBoundingClientRect();
       if (r2p.width >= 20) {
@@ -16693,8 +16712,18 @@ function layoutGuardButton() {
           s3OffX = ro3.left;
           s3OffY = ro3.top;
         }
-        const s3Left = Math.max(12, Math.round(r2p.left - s3Size - 10));
-        const s3Top = Math.max(68, Math.round(r2p.top + 8));
+        let s3Left = Math.max(12, Math.round(r2p.left - s3Size - 12));
+        let s3Top = Math.max(68, Math.round(r2p.top - 2));
+        const joyEl = document.getElementById('joystick-zone');
+        if (joyEl) {
+          const rJoy = joyEl.getBoundingClientRect();
+          if (rJoy.width > 0 && s3Left < rJoy.right + 8 && s3Top + s3Size > rJoy.top - 6) {
+            s3Left = Math.min(Math.round(r2p.left - s3Size - 8), Math.round(rJoy.right + 8));
+            if (s3Left < rJoy.right + 4) {
+              s3Top = Math.max(68, Math.round(rJoy.top - s3Size - 10));
+            }
+          }
+        }
         sk3.style.width = `${s3Size}px`;
         sk3.style.height = `${s3Size}px`;
         sk3.style.left = `${s3Left - Math.round(s3OffX)}px`;
@@ -16822,6 +16851,39 @@ function ensureGuardButtonUI() {
   }
   bindGuardHoldBtn(gBtn);
   return gBtn;
+}
+
+function ensureSkill3ButtonUI() {
+  const combatCtrl = document.getElementById('combat-controls');
+  if (!combatCtrl) return document.getElementById('btn-skill3');
+  let sk3Btn = document.getElementById('btn-skill3');
+  if (!sk3Btn) {
+    sk3Btn = document.createElement('button');
+    sk3Btn.type = 'button';
+    sk3Btn.id = 'btn-skill3';
+    sk3Btn.className = 'act-btn skill3';
+    sk3Btn.innerHTML = `<div id="sk3-mp" class="sk-mp-tag">35</div><span id="sk3-icon">🌟</span><small id="sk3-label">스킬3</small><div id="cd-skill3" class="cd-overlay"></div>`;
+    combatCtrl.appendChild(sk3Btn);
+  } else if (sk3Btn.parentElement !== combatCtrl) {
+    // Move directly under #combat-controls (same container as #btn-guard) so .action-cluster NEVER clips or hides it!
+    combatCtrl.appendChild(sk3Btn);
+  }
+  if (!sk3Btn.querySelector('kbd.sao-pc-keycap')) {
+    sk3Btn.querySelectorAll('span.sao-pc-keycap').forEach((x) => x.remove());
+    const cap = document.createElement('kbd');
+    cap.className = 'sao-pc-keycap';
+    cap.textContent = 'R';
+    sk3Btn.appendChild(cap);
+  }
+  if (sk3Btn.dataset.sk3Bound !== '1') {
+    sk3Btn.dataset.sk3Bound = '1';
+    bindCombatActionBtn(sk3Btn, triggerSkill3);
+  }
+  if (state.mode !== 'combat' || state.spectateMode) {
+    sk3Btn.classList.add('hidden');
+    sk3Btn.style.display = 'none';
+  }
+  return sk3Btn;
 }
 window.addEventListener('resize', () => {
   if (state.mode === 'combat') requestAnimationFrame(layoutGuardButton);
@@ -17032,7 +17094,7 @@ bindCombatActionBtn(document.getElementById('btn-attack'), triggerAttack, { hold
 bindCombatActionBtn(document.getElementById('btn-dodge'), triggerDodge);
 bindCombatActionBtn(document.getElementById('btn-skill1'), triggerSkill1);
 bindCombatActionBtn(document.getElementById('btn-skill2'), triggerSkill2);
-bindCombatActionBtn(document.getElementById('btn-skill3'), triggerSkill3);
+ensureSkill3ButtonUI();
 document.querySelectorAll('.qslot-btn').forEach((btn) => {
   bindCombatActionBtn(btn, () => triggerQuickSlot(Number(btn.dataset.qidx)));
 });
@@ -17479,7 +17541,13 @@ function updateHud() {
   const isSkLocked = (state.player.skillLockTimer || 0) > 0.02;
   document.getElementById('btn-skill1')?.classList.toggle('skill-locked', isSkLocked);
   document.getElementById('btn-skill2')?.classList.toggle('skill-locked', isSkLocked);
-  document.getElementById('btn-skill3')?.classList.toggle('skill-locked', isSkLocked);
+  const sk3BtnHud = state.mode === 'combat' ? ensureSkill3ButtonUI() : document.getElementById('btn-skill3');
+  if (sk3BtnHud) {
+    const showSk3 = state.mode === 'combat' && !state.spectateMode;
+    sk3BtnHud.classList.toggle('hidden', !showSk3);
+    sk3BtnHud.style.display = showSk3 ? '' : 'none';
+    sk3BtnHud.classList.toggle('skill-locked', isSkLocked);
+  }
   const guardBtnHud = document.getElementById('btn-guard');
   if (guardBtnHud) {
     const showGuard = state.mode === 'combat' && !state.spectateMode;
@@ -18129,8 +18197,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_96_3Note = {
+    version: 'v2.1.96.3 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[전투 화면 3번째 스킬 버튼 미표시 버그 완전 해결] 가드 버튼(#btn-guard)과 동일한 동적 생성·직접 마운트 방식(ensureSkill3ButtonUI)을 적용해 index.html 캐시나 .action-cluster 영역 잘림과 무관하게 전투 진입 시 #btn-skill3이 항상 생성·표시되도록 수정하고, 세로모드에서 2번 스킬 좌측(조이스틱 간섭 방지)·가로모드·PC 전 해상도에 정확히 배치'
+    ]
+  };
   const v2_1_96_2Note = {
-    version: 'v2.1.96.2 (현재 버전)',
+    version: 'v2.1.96.2',
     date: '2026-12-08',
     items: [
       '[인벤토리 장비 이미지가 하단 Lv 표기를 가리던 현상 수정] 가방·창고 장비 아이콘 크기를 타일 상단 영역(34×34px, 하단 15px 여백 확보)에 맞춰 깔끔하게 배치하고, Lv 표기(.sao-inv-lv-badge)와 +강화 표기를 최상단 레이어(z-index: 6 + 선명한 텍스트 그림자)로 고정해 절대 가려지지 않도록 수정'
@@ -19606,7 +19681,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -29110,11 +29185,17 @@ function ensureResponsivePcLandscapeUI() {
          V21.94 3RD SKILL BUTTON (#btn-skill3) & 3-SLOT SKILLS MODAL UI
          ===================================================================== */
       #btn-skill3.act-btn.skill3 {
-        position: absolute;
-        width: 56px;
-        height: 56px;
-        border-color: rgba(192, 132, 252, 0.72);
-        box-shadow: 0 0 14px rgba(168, 85, 247, 0.35), inset 0 0 10px rgba(192, 132, 252, 0.22);
+        position: absolute !important;
+        width: 58px;
+        height: 58px;
+        z-index: 24 !important;
+        pointer-events: auto !important;
+        border-color: rgba(192, 132, 252, 0.78);
+        box-shadow: 0 0 14px rgba(168, 85, 247, 0.40), inset 0 0 10px rgba(192, 132, 252, 0.24);
+      }
+      #btn-skill3.hidden,
+      #combat-controls.town-move-only #btn-skill3 {
+        display: none !important;
       }
       #btn-skill3.empty-skill-slot {
         opacity: 0.55;
