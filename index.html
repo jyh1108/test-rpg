@@ -316,6 +316,18 @@
 
     <div class="party-mini-list sao-party-stack" id="party-mini-list"></div>
 
+    <!-- V21.90 TOWN-ONLY TOP-LEFT MINI CHAT BOX (Directly under Player HP Bar) -->
+    <div id="town-chat-mini" class="town-chat-mini hidden" role="button" tabindex="0" aria-label="마을 전체 채팅 열기">
+      <div class="tcm-head">
+        <span class="tcm-title">💬 마을 채팅</span>
+        <span id="tcm-online-pill" class="tcm-online-pill">🟢 1명</span>
+        <span id="tcm-unread-dot" class="tcm-unread-dot hidden">N</span>
+      </div>
+      <div id="tcm-preview-list" class="tcm-preview-list">
+        <div class="tcm-line muted">터치하여 전체 채팅 열기...</div>
+      </div>
+    </div>
+
     <!-- 1:1 PvP DUEL TOP HUD -->
     <div id="duel-hud" class="duel-hud hidden">
       <div class="duel-hud-row">
@@ -386,6 +398,10 @@
         <button class="qd-btn guild" data-qaction="guild">
           <span class="qd-icon">🏰</span><span class="qd-lbl">길드</span>
           <span id="qd-badge-guild" class="qd-mini-dot hidden"></span>
+        </button>
+        <button class="qd-btn friends" data-qaction="friends">
+          <span class="qd-icon">🤝</span><span class="qd-lbl">친구</span>
+          <span id="qd-badge-friends" class="qd-mini-dot hidden"></span>
         </button>
         <button class="qd-btn" data-qaction="quest">
           <span class="qd-icon">📋</span><span class="qd-lbl">퀘스트</span>
@@ -653,6 +669,46 @@
           </div>
           <button type="button" id="btn-ai-confirm-cancel" class="sao-confirm-cancel">취소하고 돌아가기</button>
         </div>
+      </div>
+    </div>
+
+    <!-- MODAL: V21.90 TOWN GLOBAL CHAT -->
+    <div id="modal-town-chat" class="modal sao-social-backdrop hidden">
+      <div class="sao-social-card sao-chat-card" role="dialog" aria-modal="true" aria-label="시작의 마을 전체 채팅">
+        <div class="sao-social-head">
+          <div class="sao-social-title-wrap">
+            <span class="sao-social-en">AINCRAD TOWN CHAT</span>
+            <h3>💬 시작의 마을 전체 채팅 <span id="chat-modal-online-badge" class="sao-online-count-badge">🟢 1명 접속</span></h3>
+          </div>
+          <button type="button" class="sao-circle-close close-modal" title="닫기">✕</button>
+        </div>
+        <div id="town-chat-scroll" class="sao-chat-scroll" aria-live="polite">
+          <div class="sao-chat-empty">채팅 내역을 불러오는 중...</div>
+        </div>
+        <div id="town-chat-hint" class="sao-chat-hint">💡 다른 모험가의 닉네임을 누르면 바로 친구 신청을 보낼 수 있습니다.</div>
+        <form id="town-chat-form" class="sao-chat-form" autocomplete="off">
+          <input id="town-chat-input" type="text" maxlength="120" placeholder="마을 전체 채팅 메시지 입력 (최대 120자)" />
+          <button type="submit" id="btn-town-chat-send" class="sao-btn cyan">전송</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: V21.90 FRIENDS & ONLINE PRESENCE -->
+    <div id="modal-friends" class="modal sao-social-backdrop hidden">
+      <div class="sao-social-card sao-friends-card" role="dialog" aria-modal="true" aria-label="친구 목록 및 친구 추가">
+        <div class="sao-social-head">
+          <div class="sao-social-title-wrap">
+            <span class="sao-social-en">AINCRAD FRIEND LIST</span>
+            <h3>🤝 친구 &amp; 접속 현황 <span id="friends-online-summary" class="sao-online-count-badge">🟢 0명 온라인</span></h3>
+          </div>
+          <button type="button" class="sao-circle-close close-modal" title="닫기">✕</button>
+        </div>
+        <div class="sao-friends-tabs" role="tablist">
+          <button type="button" class="sao-fr-tab active" data-frtab="list">👥 친구 <span id="fr-tab-cnt-list">0</span></button>
+          <button type="button" class="sao-fr-tab" data-frtab="requests">📩 받은 신청 <span id="fr-tab-cnt-req" class="fr-req-badge hidden">0</span></button>
+          <button type="button" class="sao-fr-tab" data-frtab="add">🔍 친구 추가</button>
+        </div>
+        <div id="friends-body" class="sao-friends-body"></div>
       </div>
     </div>
 
