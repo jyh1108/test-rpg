@@ -804,15 +804,36 @@
     </div>
   </div>
 
-  <!-- MOBILE BACK-BUTTON EXIT CONFIRMATION MODAL -->
-  <div id="modal-exit-confirm" class="exit-confirm-overlay hidden">
-    <div class="exit-confirm-card">
-      <div class="exit-confirm-icon">🚪</div>
-      <h3>게임을 종료하시겠습니까?</h3>
-      <p>종료 전 현재 캐릭터 데이터가 안전하게 저장됩니다.</p>
-      <div class="exit-confirm-actions">
-        <button id="btn-exit-cancel" class="sao-btn cyan">계속 플레이</button>
-        <button id="btn-exit-ok" class="sao-btn orange">종료하기</button>
+  <!-- V21.92 SAO POLISHED MOBILE BACK-BUTTON EXIT CONFIRMATION MODAL -->
+  <div id="modal-exit-confirm" class="exit-confirm-overlay sao-exit-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="exit-confirm-title">
+    <div class="exit-confirm-card sao-exit-card">
+      <div class="sao-exit-topbar" aria-hidden="true">
+        <span class="sao-exit-line"></span>
+        <span class="sao-exit-tag">SYSTEM // LOGOUT CONFIRM</span>
+        <span class="sao-exit-line"></span>
+      </div>
+      <div class="sao-exit-emblem" aria-hidden="true">
+        <span class="sao-exit-ring-outer"></span>
+        <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+          <path d="M18 6.5V18" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>
+          <path d="M11.6 10.6C8.7 12.8 7.2 16.3 7.6 20.1C8.2 25.3 12.7 29.2 18 29.2C23.3 29.2 27.8 25.3 28.4 20.1C28.8 16.3 27.3 12.8 24.4 10.6" stroke="#38bdf8" stroke-width="2.8" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h3 id="exit-confirm-title" class="sao-exit-title">정말 종료하시겠습니까?</h3>
+      <p class="sao-exit-sub">종료 전 현재 캐릭터와 장비·재화가<br/>클라우드에 안전하게 자동 저장됩니다.</p>
+      <div id="exit-confirm-char-pill" class="sao-exit-char-pill hidden">
+        <span id="exit-confirm-char-text">⚔️ 모험가</span>
+        <span id="exit-confirm-sync-badge" class="sao-exit-sync-badge">☁️ 자동 저장</span>
+      </div>
+      <div class="exit-confirm-actions sao-exit-actions">
+        <button id="btn-exit-cancel" type="button" class="sao-exit-btn stay">
+          <span class="sao-exit-btn-ico">✕</span>
+          <span>계속 플레이</span>
+        </button>
+        <button id="btn-exit-ok" type="button" class="sao-exit-btn quit">
+          <span class="sao-exit-btn-ico">⏻</span>
+          <span>종료하기</span>
+        </button>
       </div>
     </div>
   </div>
