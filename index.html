@@ -384,6 +384,7 @@
         </button>
         <button class="qd-btn" data-qaction="inventory">
           <span class="qd-icon">🎒</span><span class="qd-lbl">인벤토리</span>
+          <span id="qd-badge-inventory" class="qd-mini-dot sao-stat-qd-badge hidden"></span>
         </button>
         <button class="qd-btn" data-qaction="skills">
           <span class="qd-icon">⚡</span><span class="qd-lbl">스킬</span>
@@ -444,8 +445,9 @@
       <button class="sao-dock-btn primary" data-modal="modal-tower">
         <span class="dock-icon">⚔️</span><span>층 공략</span>
       </button>
-      <button class="sao-dock-btn" data-modal="modal-inventory">
+      <button class="sao-dock-btn" data-modal="modal-inventory" id="btn-dock-inventory">
         <span class="dock-icon">🎒</span><span>인벤토리</span>
+        <span id="inv-dock-stat-badge" class="sao-dock-stat-badge hidden"></span>
       </button>
       <button class="sao-dock-btn" data-modal="modal-skills">
         <span class="dock-icon">⚡</span><span>스킬</span>
@@ -500,6 +502,25 @@
         </button>
         <button id="btn-attack" class="act-btn attack"><span id="atk-icon">⚔️</span><small>공격</small></button>
       </div>
+    </div>
+
+    <!-- V21.91 ONLINE MULTI-PARTY SPECTATOR OVERLAY BAR -->
+    <div id="spectate-bar" class="sao-spectate-bar hidden" role="region" aria-label="멀티 파티 관전 컨트롤">
+      <div class="spec-top-row">
+        <span class="spec-pill">👁️ 관전 중</span>
+        <strong id="spec-target-name" class="spec-target-name">파티원</strong>
+        <span id="spec-alive-count" class="spec-alive-count">생존 1명</span>
+      </div>
+      <div class="spec-hp-row">
+        <div class="spec-hp-track"><div id="spec-target-hp-fill" class="spec-hp-fill" style="width:100%"></div></div>
+        <span id="spec-target-hp-txt" class="spec-hp-txt">0 / 0</span>
+      </div>
+      <div class="spec-btn-row">
+        <button type="button" id="btn-spec-prev" class="spec-btn">◀ 이전 파티원</button>
+        <button type="button" id="btn-spec-next" class="spec-btn">다음 파티원 ▶</button>
+        <button type="button" id="btn-spec-leave" class="spec-btn leave">🚪 마을 복귀</button>
+      </div>
+      <div class="spec-hint">파티원이 토벌에 성공하면 보상을 함께 획득합니다!</div>
     </div>
 
     <!-- Boss Intro Cut-in -->
