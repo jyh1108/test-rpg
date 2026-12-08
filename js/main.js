@@ -18129,8 +18129,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_96_1Note = {
+    version: 'v2.1.96.1 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[인벤토리 착용 슬롯 밀림·아이콘 중복 버그 긴급 수정] v2.1.95.1의 고레벨 타일 수리 로직(Pass B)이 착용 장비 열/행 컨테이너를 단일 타일로 오인해 빈 머리 슬롯에 바지 이미지를 덮어쓰고, 하단 특성 버튼을 무기 이미지로 바꿔 왼쪽으로 밀어내던 버그를 단일 타일 엄격 판별(isSingleGearTile)과 착용 영역(.sao-inv-left-col) 제외 가드로 완전 수정'
+    ]
+  };
   const v2_1_96Note = {
-    version: 'v2.1.96 (현재 버전)',
+    version: 'v2.1.96',
     date: '2026-12-08',
     items: [
       '[한손검 Lv.3 신규 스킬 전면 교체: 크레센트 슬래시] 1번 스킬과 이름·찌르기 연출이 겹치던 기존 Lv.3 스킬을 [🌙 크레센트 슬래시]로 완전 교체 — 올려베기 후 전방 광역 초승달 검기 파동 2연타 발사 + 전용 256px 아이콘·3D 모션·멀티플레이 VFX 및 기존 저장 슬롯/레벨 자동 이관 적용',
@@ -19592,7 +19599,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -23624,8 +23631,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     }
 
 
-    // v21.95.1: Universal Inventory Over-Level Gear Tile Repair (ANY data-* UID attr + Direct Misplaced-PNG Detection)
-    // Permanently fixes tiny PNG stuffed into top-left lock badge while native emoji/SVG remains in center
+    // v21.96.1: Strictly Single-Tile Over-Level Gear Icon Repair (NEVER touches equipped slot columns/rows!)
     if (modalId === 'modal-inventory' && save) {
       const repairInvGearTiles = () => {
         if (!root || !root.isConnected || !save) return;
@@ -23636,11 +23642,25 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         [...eqList, ...bagList, ...stoList].forEach((it) => { if (it?.uid) byUid.set(String(it.uid), it); });
         const playerLv = Math.max(1, Number(save.level || 1));
 
+        // Guard: verify an element is genuinely a SINGLE item tile, NEVER a multi-slot row/column container
+        const isSingleGearTile = (el) => {
+          if (!el || el === root) return false;
+          if (el.closest('.inv-detail-card, .sao-allsets-shell, .sao-inv-av-stage, #sao-floor-box-result')) return false;
+          if (el.querySelector('button, [data-uid], [data-slot], [data-eq-slot]')) return false;
+          if (el.getBoundingClientRect) {
+            const r = el.getBoundingClientRect();
+            if (r.width > 115 || r.height > 115) return false;
+          }
+          const rawTxt = (el.textContent || '').trim();
+          if (/(머리|몸통|다리|목걸이|반지|신발|망토|특성|프리셋)/.test(rawTxt)) return false;
+          return true;
+        };
+
         const targetMap = new Map();
 
-        // Pass A: Match ANY element carrying ANY data-* attribute whose value equals a real item UID
+        // Pass A: Match single tiles carrying ANY data-* attribute whose value equals a real item UID
         root.querySelectorAll('button, div, li').forEach((el) => {
-          if (el.closest('.inv-detail-card, .sao-allsets-shell, .sao-inv-av-stage, #sao-floor-box-result')) return;
+          if (!isSingleGearTile(el)) return;
           if (!el.attributes || el.attributes.length === 0) return;
           let matchedItem = null;
           for (let i = 0; i < el.attributes.length; i++) {
@@ -23656,46 +23676,42 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           targetMap.set(el, { item: matchedItem, iconPath });
         });
 
-        // Pass B: Attribute-independent fallback to catch ANY gear/weapon <img> misplaced inside a tiny corner badge
+        // Pass B: Attribute-independent fallback ONLY for tiny corner badges inside a single bag/storage tile
         root.querySelectorAll('img[src*="/assets/gear/"], img[src*="/assets/weapons/"], img.wep-icon-img').forEach((im) => {
-          if (im.closest('.inv-detail-card, .sao-inv-av-stage, #sao-floor-box-result, .sao-inv-center-ico')) return;
+          if (im.closest('.inv-detail-card, .sao-inv-av-stage, #sao-floor-box-result, .sao-inv-center-ico, .sao-inv-left-col')) return;
           const src = im.getAttribute('src') || '';
           if (!src || (!src.includes('/assets/gear/') && !src.includes('/assets/weapons/'))) return;
           const p = im.parentElement;
           const gp = p?.parentElement;
-          if (!p || !gp || gp === root) return;
+          if (!p || !gp || !isSingleGearTile(gp)) return;
+          if (p.tagName === 'BUTTON' || /Lv\.?\s*\d+/i.test(p.textContent || '')) return;
+
           let pIsCorner = false;
           const pCls = String(p.className || '');
-          if (/lock|req|badge|over|lv|plus|tag|corner|unusable|cant|block|warn|ban|dim/i.test(pCls)) pIsCorner = true;
-          if (!pIsCorner) {
-            try {
-              if (window.getComputedStyle(p).position === 'absolute') pIsCorner = true;
-            } catch {}
-          }
+          if (/lock|req|badge|over|unusable|cant|block|warn|ban|dim|corner/i.test(pCls)) pIsCorner = true;
           if (!pIsCorner && p.getBoundingClientRect) {
             const pr = p.getBoundingClientRect();
-            const gpr = gp.getBoundingClientRect();
-            if (pr.width > 0 && pr.height > 0 && ((pr.width < 28 && pr.height < 28) || (gpr.width >= 40 && pr.width < gpr.width * 0.46 && pr.height < gpr.height * 0.46))) {
+            if (pr.width > 0 && pr.height > 0 && pr.width <= 26 && pr.height <= 26) {
               pIsCorner = true;
             }
           }
           if (!pIsCorner) {
-            const hasCenterFallbackSibling = Array.from(gp.children).some((sib) => {
-              if (sib === p) return false;
-              const sTxt = (sib.textContent || '').trim();
-              if (/^(Lv\.?\s*\d+|\+\d+|착용|가방|창고)$/i.test(sTxt)) return false;
-              return sib.tagName.toLowerCase() === 'svg' || Boolean(sib.querySelector('svg')) || (sTxt.length > 0 && sTxt.length <= 4);
-            });
-            if (hasCenterFallbackSibling) pIsCorner = true;
+            try {
+              const cs = window.getComputedStyle(p);
+              const pr = p.getBoundingClientRect ? p.getBoundingClientRect() : null;
+              if (cs.position === 'absolute' && pr && pr.width > 0 && pr.width <= 32 && pr.height <= 32) {
+                pIsCorner = true;
+              }
+            } catch {}
           }
           if (pIsCorner && !targetMap.has(gp)) {
             targetMap.set(gp, { item: null, iconPath: src });
           }
         });
 
-        // Repair each discovered tile cleanly & move center icon to firstChild so weaponIcons.js NEVER re-corrupts the lock badge
+        // Repair each discovered single tile cleanly
         targetMap.forEach(({ item, iconPath }, tile) => {
-          if (!tile || !tile.isConnected || !iconPath) return;
+          if (!tile || !tile.isConnected || !iconPath || !isSingleGearTile(tile)) return;
           const isOverLv = item ? (Number(item.itemLevel || 1) > playerLv) : /over|unusable|lock|cant/i.test(String(tile.className || ''));
           const isLockedItem = Boolean(item?.locked);
           const children = Array.from(tile.children || []);
@@ -23713,18 +23729,24 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           const isCornerLockBadge = (el) => {
             if (!el || isExplicitIconClass(el) || isLvOrTagBadge(el)) return false;
             const tag = el.tagName.toLowerCase();
-            if (tag === 'img' || tag === 'svg') return false;
+            if (tag === 'img' || tag === 'svg' || tag === 'button') return false;
             const cls = String(el.className || '');
             const txt = (el.textContent || '').trim();
             if (/lock|req|over|unusable|cant|block|warn|ban|dim|corner/i.test(cls)) return true;
             if (/^(🔒|🔐)$/.test(txt)) return true;
             try {
-              if (window.getComputedStyle(el).position === 'absolute') return true;
+              const cs = window.getComputedStyle(el);
+              if (cs.position === 'absolute') {
+                const rAbs = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+                if (!rAbs || (rAbs.width <= 32 && rAbs.height <= 32)) return true;
+              }
             } catch {}
             const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-            if (r && r.width > 0 && r.height > 0) {
-              if (r.width < 28 && r.height < 28) return true;
-              if (tileRect && tileRect.width >= 40 && r.width < tileRect.width * 0.45 && r.height < tileRect.height * 0.45) return true;
+            if (r && r.width > 0 && r.height > 0 && r.width <= 26 && r.height <= 26) {
+              return true;
+            }
+            if (r && tileRect && tileRect.width >= 40 && r.width > 0 && r.width < tileRect.width * 0.42 && r.height < tileRect.height * 0.42) {
+              return true;
             }
             return false;
           };
@@ -23752,13 +23774,13 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             }
           });
 
-          // Step 3: Locate TRUE HTML center icon holder
+          // Step 3: Locate TRUE HTML center icon holder (never a button or badge)
           let iconHolder = tile.querySelector('.sao-inv-center-ico, .inv-slot-ico, .inv-eq-ico, .inv-item-ico, .inv-ico, .item-icon, .slot-ico');
-          if (iconHolder && iconHolder === lockBadgeEl) iconHolder = null;
+          if (iconHolder && (iconHolder === lockBadgeEl || iconHolder.tagName === 'BUTTON')) iconHolder = null;
           if (!iconHolder) {
             const candidates = Array.from(tile.children || []).filter((ch) => {
               const t = ch.tagName.toLowerCase();
-              return t !== 'img' && t !== 'svg' && ch !== lockBadgeEl && !isLvOrTagBadge(ch) && !isCornerLockBadge(ch);
+              return t !== 'img' && t !== 'svg' && t !== 'button' && ch !== lockBadgeEl && !isLvOrTagBadge(ch) && !isCornerLockBadge(ch);
             });
             if (candidates.length > 0) {
               iconHolder = candidates.find((ch) => ch.querySelector('svg, .sao-ico, img')) || candidates[0];
