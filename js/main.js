@@ -3949,7 +3949,7 @@ initPartyBoardUI({
         else if (remote.aT === 'skill3') rCtrl.triggerSkill(3, skillIdArg);
         else if (remote.aT === 'dodge') rCtrl.triggerDodge();
         else if (remote.aT === 'guard' && typeof rCtrl.triggerGuard === 'function') rCtrl.triggerGuard(1.0);
-        else if (remote.aT === 'skill_charge' && typeof rCtrl.triggerSkillCharge === 'function') rCtrl.triggerSkillCharge(skillIdArg, 1.24);
+        else if (remote.aT === 'skill_charge' && typeof rCtrl.triggerSkillCharge === 'function') rCtrl.triggerSkillCharge(skillIdArg, 0.72);
       }
       if (state.mode === 'combat' && typeof spawnRemotePeerActionVfx === 'function') {
         spawnRemotePeerActionVfx(peer, remote.aT, remote.aV);
@@ -4118,8 +4118,8 @@ function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8, gender = 'male', wea
 const AINCRAD_BGM_PREF_KEY = 'aincrad_bgm_prefs_v21104';
 
 const AincradBgmManager = (() => {
-  // Gentle soft ceiling so background music stays calm & never startles (35% default ≈ 0.21 gain)
-  const MAX_BGM_GAIN = 0.60;
+  // v21.107: Lowered overall BGM ceiling by 20% (0.60 -> 0.48) for calmer background listening
+  const MAX_BGM_GAIN = 0.48;
   const FADE_IN_MS = 2400;
   const BOSS_FADE_DELAY_MS = 500;
   const BOSS_FADE_IN_MS = 4200;
@@ -7318,7 +7318,7 @@ function handleDuelRemotePeerState(remote) {
       else if (remote.aT === 'skill2') oCtrl.triggerSkill(2, typeof remote.aV === 'string' ? remote.aV : null);
       else if (remote.aT === 'skill3') oCtrl.triggerSkill(3, typeof remote.aV === 'string' ? remote.aV : null);
       else if (remote.aT === 'dodge') oCtrl.triggerDodge(0.32);
-      else if (remote.aT === 'skill_charge' && typeof oCtrl.triggerSkillCharge === 'function') oCtrl.triggerSkillCharge(typeof remote.aV === 'string' ? remote.aV : null, 1.24);
+      else if (remote.aT === 'skill_charge' && typeof oCtrl.triggerSkillCharge === 'function') oCtrl.triggerSkillCharge(typeof remote.aV === 'string' ? remote.aV : null, 0.72);
     }
   }
 
@@ -17329,7 +17329,10 @@ function triggerDodge() {
 // V21.103 SAO SWORD SKILL PRE-CAST CHARGE (GLOWING SWORD + CHARGE SOUND -> CAST!)
 // ==============================================================================
 const SKILL_CHARGE_SOUND_URL = './assets/audio/sword_skill_charge.mp3';
-const SKILL_CHARGE_FALLBACK_SEC = 1.224;
+const SKILL_CHARGE_RAW_SEC = 1.224;
+const SKILL_CHARGE_OFFSET_SEC = 0.36;   // Skip 0.36s of long opening hold while preserving full climax snap!
+const SKILL_CHARGE_RATE = 1.22;         // Crisp 1.22x speed -> (1.224 - 0.36) / 1.22 ≈ 0.71s snappy prep time!
+const SKILL_CHARGE_FALLBACK_SEC = (SKILL_CHARGE_RAW_SEC - SKILL_CHARGE_OFFSET_SEC) / SKILL_CHARGE_RATE;
 
 const saoSkillChargeAudio = (() => {
   let ctx = null;
@@ -17386,7 +17389,10 @@ const saoSkillChargeAudio = (() => {
   };
 
   const getExpectedDurationSec = () => {
-    if (decodedBuffer && decodedBuffer.duration > 0.15) return decodedBuffer.duration;
+    if (decodedBuffer && decodedBuffer.duration > 0.25) {
+      const safeOff = Math.min(SKILL_CHARGE_OFFSET_SEC, Math.max(0, decodedBuffer.duration - 0.35));
+      return Math.max(0.32, (decodedBuffer.duration - safeOff) / SKILL_CHARGE_RATE);
+    }
     return SKILL_CHARGE_FALLBACK_SEC;
   };
 
@@ -17414,17 +17420,21 @@ const saoSkillChargeAudio = (() => {
     const c = ensureCtx();
     if (c && decodedBuffer) {
       try {
+        const safeOff = Math.min(SKILL_CHARGE_OFFSET_SEC, Math.max(0, decodedBuffer.duration - 0.35));
         const src = c.createBufferSource();
         src.buffer = decodedBuffer;
+        src.playbackRate.setValueAtTime(SKILL_CHARGE_RATE, c.currentTime);
         const gain = c.createGain();
         const sfxVol = typeof AincradBgmManager !== 'undefined' ? AincradBgmManager.getSfxGain() : 0.65;
-        gain.gain.setValueAtTime(sfxVol, c.currentTime);
+        const t0 = c.currentTime;
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(Math.max(0.001, sfxVol), t0 + 0.024);
         src.connect(gain);
         gain.connect(c.destination);
         activeSource = src;
         src.onended = finishOnce;
-        src.start(c.currentTime);
-        safetyTimerId = setTimeout(finishOnce, Math.round(durSec * 1000) + 55);
+        src.start(t0, safeOff);
+        safetyTimerId = setTimeout(finishOnce, Math.round(durSec * 1000) + 45);
         return { durationSec: durSec, cancel: cancelHandle };
       } catch {}
     }
@@ -17433,6 +17443,7 @@ const saoSkillChargeAudio = (() => {
     try {
       const el = new Audio(SKILL_CHARGE_SOUND_URL);
       el.volume = typeof AincradBgmManager !== 'undefined' ? AincradBgmManager.getSfxGain() : 0.65;
+      el.playbackRate = SKILL_CHARGE_RATE;
       el.playsInline = true;
       activeHtmlAudio = el;
       el.onended = finishOnce;
@@ -17442,11 +17453,21 @@ const saoSkillChargeAudio = (() => {
           safetyTimerId = setTimeout(finishOnce, Math.round(SKILL_CHARGE_FALLBACK_SEC * 1000));
         }
       };
-      const p = el.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {});
+      const startHtmlPlay = () => {
+        try {
+          if (SKILL_CHARGE_OFFSET_SEC > 0 && (!el.duration || SKILL_CHARGE_OFFSET_SEC < el.duration - 0.25)) {
+            el.currentTime = SKILL_CHARGE_OFFSET_SEC;
+          }
+        } catch {}
+        const p = el.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      };
+      if (el.readyState >= 1) startHtmlPlay();
+      else {
+        el.addEventListener('loadedmetadata', startHtmlPlay, { once: true });
+        el.load();
       }
-      safetyTimerId = setTimeout(finishOnce, Math.round(durSec * 1000) + 120);
+      safetyTimerId = setTimeout(finishOnce, Math.round(durSec * 1000) + 95);
     } catch {
       safetyTimerId = setTimeout(finishOnce, Math.round(durSec * 1000));
     }
@@ -17662,7 +17683,7 @@ function startSkillChargeCast(slotIdx, skillObj) {
     cancelAudio: null
   };
   state.player.skillCharge = chargeRec;
-  state.player.skillLockTimer = chargeDurSec + 0.12;
+  state.player.skillLockTimer = chargeDurSec + 0.06;
   syncSkillChargeButtonUi();
 
   const handle = saoSkillChargeAudio.playAndThen(() => {
@@ -19005,8 +19026,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_107Note = {
+    version: 'v2.1.107 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[세로모드 우측 상단 메뉴(☰) 잘림 버그 수정] 상단바에 음소거 버튼(🔊)이 추가되면서 세로 화면 우측 끝의 시스템 메뉴(☰) 버튼이 화면 밖으로 밀리던 문제를 상단바 비율·여백·버튼 크기(25px) 최적화로 해결해 모든 스마트폰에서 3개 버튼(🔊·📜·☰)이 안정적으로 눌리도록 수정',
+      '[전체 배경음악(BGM) 볼륨 20% 하향] 모든 구역(로비·마을·결투장·일반 던전·보스방) BGM 출력 상한을 20% 낮춰(0.60 → 0.48) 기존 볼륨 설정을 유지한 채 전체적으로 더 차분하고 잔잔하게 들리도록 조정',
+      '[소드 스킬 발광 준비시간 단축 (1.22초 → 0.71초)] 소드 스킬 발동음의 앞쪽 긴 대기 구간(0.36초)을 자연스럽게 건너뛰고 1.22배속으로 재생해, 원음 감성과 마지막 폭발 포인트는 유지하면서도 전투 템포에 맞게 준비시간을 약 42% 단축'
+    ]
+  };
   const v2_1_106Note = {
-    version: 'v2.1.106 (현재 버전)',
+    version: 'v2.1.106',
     date: '2026-12-09',
     items: [
       '[몬스터·중간보스·보스 소멸 속도별 전용 소멸음 동기화] 첨부된 소멸음(monster_death.mp3)의 파열 피크 시점을 3D 폴리곤 붕괴 타이밍에 정밀 맞춤 — 일반 몬스터(0.55초 · 1.28배속 경쾌한 파열), 중간보스(0.78초 · 1.08배속), 층 보스(1.15초 · 0.90배속 웅장한 대폭발) 및 토템·수정 파괴음까지 속도·무게감·볼륨 차별화 적용 (설정 [효과음] 슬라이더 연동)'
@@ -20562,7 +20592,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -21663,7 +21693,7 @@ function animate(now) {
           state.player.rotY = Math.atan2(mx / len, mz / len);
         }
         state.player.skillCharge.sparkAccum = (state.player.skillCharge.sparkAccum || 0) + dt;
-        if (state.player.skillCharge.sparkAccum >= 0.24) {
+        if (state.player.skillCharge.sparkAccum >= 0.18) {
           state.player.skillCharge.sparkAccum = 0;
           const sx = state.player.x + Math.sin(state.player.rotY) * 0.35;
           const sz = state.player.z + Math.cos(state.player.rotY) * 0.35;
@@ -31971,6 +32001,77 @@ function ensureResponsivePcLandscapeUI() {
         font-size: 11px;
         color: #7dd3fc;
         font-variant-numeric: tabular-nums;
+      }
+
+      /* =====================================================================
+         V21.107 PORTRAIT TOP-BAR FIT FIX (Prevents ☰ Menu Button Clipping!)
+         ===================================================================== */
+      body:not(.sao-vp-wide) .top-bar {
+        width: 100% !important;
+        max-width: 100vw !important;
+        box-sizing: border-box !important;
+        padding-left: max(6px, env(safe-area-inset-left)) !important;
+        padding-right: max(6px, env(safe-area-inset-right)) !important;
+        gap: 4px !important;
+        justify-content: space-between !important;
+        align-items: flex-start !important;
+      }
+      body:not(.sao-vp-wide) .top-bar .sao-player-hud {
+        flex: 1 1 38% !important;
+        min-width: 106px !important;
+        max-width: 40vw !important;
+      }
+      body:not(.sao-vp-wide) .top-bar .sao-hud-plate {
+        min-width: 0 !important;
+        padding-left: 5px !important;
+        padding-right: 6px !important;
+        gap: 4px !important;
+      }
+      body:not(.sao-vp-wide) .top-bar .player-name {
+        font-size: 10.5px !important;
+        max-width: 48px !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+      }
+      body:not(.sao-vp-wide) .top-bar .sao-hud-sub-pill {
+        font-size: 9px !important;
+        padding: 1px 6px !important;
+        gap: 5px !important;
+        white-space: nowrap !important;
+      }
+      body:not(.sao-vp-wide) .top-bar .currency-box {
+        flex: 0 0 auto !important;
+        max-width: calc(100vw - 118px) !important;
+        padding: 3px 5px !important;
+        gap: 4px !important;
+        box-sizing: border-box !important;
+        align-items: center !important;
+      }
+      body:not(.sao-vp-wide) .top-bar .currency-box .curr-item {
+        min-width: 0 !important;
+        padding: 0 1px !important;
+      }
+      body:not(.sao-vp-wide) .top-bar .currency-box .curr-item span {
+        font-size: 7px !important;
+        letter-spacing: 0 !important;
+        line-height: 1.05 !important;
+      }
+      body:not(.sao-vp-wide) .top-bar .currency-box .curr-item strong {
+        font-size: 10px !important;
+        letter-spacing: -0.02em !important;
+        line-height: 1.15 !important;
+      }
+      body:not(.sao-vp-wide) .top-bar .currency-box .icon-btn {
+        width: 25px !important;
+        height: 25px !important;
+        min-width: 25px !important;
+        padding: 0 !important;
+        font-size: 12.5px !important;
+        flex-shrink: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
