@@ -4099,7 +4099,299 @@ function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8, gender = 'male', wea
   scene.add(state.previewMesh);
 }
 
+// ==============================================================================
+// V21.100 SAO ORCHESTRAL BGM, TOWN AMBIENCE & UI SOUND ENGINE
+// ==============================================================================
+const SAO_AUDIO_PREF_KEY = 'aincrad_audio_prefs_v21100';
+
+const SaoAudioManager = (() => {
+  const defaultPrefs = {
+    enabled: true,
+    bgmVol: 0.56,
+    ambVol: 0.44,
+    sfxEnabled: true
+  };
+  let prefs = { ...defaultPrefs };
+  try {
+    const raw = localStorage.getItem(SAO_AUDIO_PREF_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        prefs = {
+          enabled: parsed.enabled !== false,
+          bgmVol: Math.max(0, Math.min(1, Number(parsed.bgmVol ?? defaultPrefs.bgmVol))),
+          ambVol: Math.max(0, Math.min(1, Number(parsed.ambVol ?? defaultPrefs.ambVol))),
+          sfxEnabled: parsed.sfxEnabled !== false
+        };
+      }
+    }
+  } catch {}
+
+  const savePrefs = () => {
+    try { localStorage.setItem(SAO_AUDIO_PREF_KEY, JSON.stringify(prefs)); } catch {}
+  };
+
+  const makeLoopAudio = (src) => {
+    const a = new Audio(src);
+    a.loop = true;
+    a.preload = 'auto';
+    a.volume = 0;
+    a.playsInline = true;
+    return a;
+  };
+
+  const tracks = {
+    title: makeLoopAudio('./assets/audio/title_bgm.wav'),
+    town: makeLoopAudio('./assets/audio/town_bgm.wav'),
+    ambience: makeLoopAudio('./assets/audio/town_ambience.wav')
+  };
+
+  const targetVol = { title: 0, town: 0, ambience: 0 };
+  let desiredScene = 'title'; // 'title' | 'town' | 'combat' | 'silent'
+  let previewTrackKey = null;
+  let previewUntilMs = 0;
+  let audioUnlocked = false;
+  let webAudioCtx = null;
+
+  const ensureWebAudio = () => {
+    if (!webAudioCtx && typeof window !== 'undefined') {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        try { webAudioCtx = new Ctx(); } catch {}
+      }
+    }
+    if (webAudioCtx && webAudioCtx.state === 'suspended') {
+      try { webAudioCtx.resume().catch(() => {}); } catch {}
+    }
+    return webAudioCtx;
+  };
+
+  const playSfx = (kind = 'tap') => {
+    if (!prefs.enabled || !prefs.sfxEnabled) return;
+    const ctx = ensureWebAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      if (kind === 'fanfare') {
+        // Crystalline SAO unlock / level-up arpeggio chime
+        [587.33, 739.99, 880.0, 1174.66].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.065);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.065);
+          gain.gain.linearRampToValueAtTime(0.085, now + idx * 0.065 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.065 + 0.42);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.065);
+          osc.stop(now + idx * 0.065 + 0.45);
+        });
+        return;
+      }
+      // Crisp SAO metallic-glass UI chime
+      const baseFreq = kind === 'open' ? 1046.5 : (kind === 'confirm' ? 1318.5 : 880.0);
+      const osc = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc2.type = 'triangle';
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.055);
+      osc2.frequency.setValueAtTime(baseFreq * 1.5, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.045, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+      osc.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc2.start(now);
+      osc.stop(now + 0.12);
+      osc2.stop(now + 0.12);
+    } catch {}
+  };
+
+  const syncButtonsUi = () => {
+    const on = Boolean(prefs.enabled);
+    const titleBtn = document.getElementById('btn-title-audio-toggle');
+    if (titleBtn) {
+      titleBtn.textContent = on ? '🔊 BGM ON' : '🔇 BGM OFF';
+      titleBtn.classList.toggle('muted', !on);
+    }
+    const hudBtn = document.getElementById('btn-hud-audio-toggle');
+    if (hudBtn) {
+      hudBtn.textContent = on ? '🔊' : '🔇';
+      hudBtn.classList.toggle('muted', !on);
+    }
+    const sysMasterBtn = document.getElementById('btn-sao-audio-master');
+    if (sysMasterBtn) {
+      sysMasterBtn.textContent = on ? '🔊 전체 사운드 켜짐 (ON)' : '🔇 전체 사운드 꺼짐 (OFF)';
+      sysMasterBtn.classList.toggle('active', on);
+    }
+    const sysSfxBtn = document.getElementById('btn-sao-audio-sfx');
+    if (sysSfxBtn) {
+      sysSfxBtn.textContent = (on && prefs.sfxEnabled) ? '✨ UI 효과음 ON' : '🔕 UI 효과음 OFF';
+      sysSfxBtn.classList.toggle('active', on && prefs.sfxEnabled);
+    }
+  };
+
+  const recomputeTargets = () => {
+    if (!prefs.enabled || document.hidden) {
+      targetVol.title = 0;
+      targetVol.town = 0;
+      targetVol.ambience = 0;
+      return;
+    }
+    if (previewTrackKey && Date.now() < previewUntilMs) {
+      targetVol.title = previewTrackKey === 'title' ? prefs.bgmVol : 0;
+      targetVol.town = previewTrackKey === 'town' ? prefs.bgmVol : 0;
+      targetVol.ambience = previewTrackKey === 'town' ? prefs.ambVol : 0;
+      return;
+    }
+    previewTrackKey = null;
+    if (desiredScene === 'title') {
+      targetVol.title = prefs.bgmVol;
+      targetVol.town = 0;
+      targetVol.ambience = 0;
+    } else if (desiredScene === 'town') {
+      targetVol.title = 0;
+      targetVol.town = prefs.bgmVol;
+      targetVol.ambience = prefs.ambVol;
+    } else {
+      targetVol.title = 0;
+      targetVol.town = 0;
+      targetVol.ambience = 0;
+    }
+  };
+
+  const kickActiveTracks = () => {
+    recomputeTargets();
+    Object.keys(tracks).forEach((k) => {
+      const a = tracks[k];
+      if (targetVol[k] > 0.001) {
+        if (a.paused) {
+          const p = a.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { audioUnlocked = true; }).catch(() => {});
+          }
+        }
+      }
+    });
+  };
+
+  // Smooth 60ms crossfade ticker
+  setInterval(() => {
+    recomputeTargets();
+    Object.keys(tracks).forEach((k) => {
+      const a = tracks[k];
+      const tv = targetVol[k];
+      const cur = a.volume || 0;
+      if (Math.abs(tv - cur) <= 0.025) {
+        a.volume = tv;
+        if (tv <= 0.001 && !a.paused) {
+          try { a.pause(); } catch {}
+        }
+      } else {
+        const step = tv > cur ? 0.045 : 0.06;
+        a.volume = Math.max(0, Math.min(1, cur + (tv > cur ? step : -step)));
+        if (tv > 0.001 && a.paused) {
+          try { a.play().catch(() => {}); } catch {}
+        }
+      }
+    });
+  }, 60);
+
+  // Unlock browser audio on first trusted user gesture anywhere on screen
+  const onFirstUserGesture = () => {
+    ensureWebAudio();
+    if (!audioUnlocked) {
+      kickActiveTracks();
+    }
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pointerdown', onFirstUserGesture, { passive: true, capture: true });
+    window.addEventListener('touchstart', onFirstUserGesture, { passive: true, capture: true });
+    window.addEventListener('keydown', onFirstUserGesture, { passive: true, capture: true });
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        Object.values(tracks).forEach((a) => { try { a.pause(); } catch {} });
+      } else {
+        kickActiveTracks();
+      }
+    });
+  }
+
+  return {
+    setScene(sceneName) {
+      desiredScene = sceneName;
+      previewTrackKey = null;
+      kickActiveTracks();
+      syncButtonsUi();
+    },
+    preview(trackKey, seconds = 14) {
+      if (!prefs.enabled) {
+        prefs.enabled = true;
+        savePrefs();
+      }
+      previewTrackKey = trackKey;
+      previewUntilMs = Date.now() + seconds * 1000;
+      kickActiveTracks();
+      syncButtonsUi();
+    },
+    toggleMaster() {
+      prefs.enabled = !prefs.enabled;
+      savePrefs();
+      if (prefs.enabled) {
+        ensureWebAudio();
+        kickActiveTracks();
+        playSfx('confirm');
+        showToast('🔊 BGM 및 사운드를 켰습니다.');
+      } else {
+        Object.values(tracks).forEach((a) => { try { a.pause(); a.volume = 0; } catch {} });
+        showToast('🔇 BGM 및 사운드를 껐습니다.');
+      }
+      syncButtonsUi();
+      return prefs.enabled;
+    },
+    toggleSfx() {
+      prefs.sfxEnabled = !prefs.sfxEnabled;
+      savePrefs();
+      if (prefs.sfxEnabled && prefs.enabled) playSfx('tap');
+      syncButtonsUi();
+      return prefs.sfxEnabled;
+    },
+    setBgmVolume(val01) {
+      prefs.bgmVol = Math.max(0, Math.min(1, Number(val01)));
+      savePrefs();
+      kickActiveTracks();
+    },
+    setAmbienceVolume(val01) {
+      prefs.ambVol = Math.max(0, Math.min(1, Number(val01)));
+      savePrefs();
+      kickActiveTracks();
+    },
+    getPrefs() {
+      return { ...prefs };
+    },
+    playSfx,
+    syncButtonsUi
+  };
+})();
+
+document.getElementById('btn-title-audio-toggle')?.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  SaoAudioManager.toggleMaster();
+});
+document.getElementById('btn-hud-audio-toggle')?.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  SaoAudioManager.toggleMaster();
+});
+
 function openCharacterScreen(forceCreate = false) {
+  if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.setScene('title');
   if (typeof stopSocialPresenceLoop === 'function') stopSocialPresenceLoop(true);
   detachOnlinePartyOnLogout();
   leaveOnlineDuelRoom(false);
@@ -6638,6 +6930,7 @@ function syncCombatActionButtonIcons(stats) {
 }
 
 function setupCommonCombatHud(stats, floorData, portraitKey = null) {
+  if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.setScene('combat');
   resetMovementInput();
   setTownEnvironment(false);
   document.getElementById('town-dock').classList.add('hidden');
@@ -6665,6 +6958,7 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
 
 function enterTown() {
   state.mode = 'town';
+  if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.setScene('town');
   clearCombatEntities();
   resetMovementInput();
   const stats = getPlayerStats();
@@ -18255,6 +18549,7 @@ function checkDualBladesUnlockProgress(notifyIfNewlyUnlocked = true) {
     if (!save.unlockedHiddenWeapons.includes('dual_blades')) save.unlockedHiddenWeapons.push('dual_blades');
     persistAccount();
     if (notifyIfNewlyUnlocked && !alreadyFlagged && state.mode !== 'char_select') {
+      if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playSfx('fanfare');
       showToast('⚡ 히든 무기 [이도류]가 해금되었습니다.');
       showDualBladesUnlockedModal();
     }
@@ -18353,8 +18648,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_100Note = {
+    version: 'v2.1.100 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[SAO 감성 오리지널 오케스트라 BGM & 마을 환경음 추가] 시작화면 BGM [Skyward Castle of Steel](켈틱 하프·플루트·현악·북 오케스트라 15.5s 심리스 루프), 시작의 마을 BGM [Town of Beginnings — Breeze & Bells](20.9s 심리스 루프), 마을 광장 환경음(분수 물소리·하늘 바람·풍경 종소리·아침 새소리 16.0s 레이어) 및 SAO 크리스탈 메뉴 효과음 탑재',
+      '[시작화면 & 상단바 원터치 음소거 / 설정 볼륨 조절] 시작화면 우측 상단 [🔊 BGM ON/OFF] 버튼과 인게임 상단바 [🔊] 버튼, 그리고 [시스템 메뉴 → 설정]의 BGM·마을 환경음 개별 볼륨 슬라이더 및 미리듣기 기능 추가'
+    ]
+  };
   const v2_1_99_1Note = {
-    version: 'v2.1.99.1 (현재 버전)',
+    version: 'v2.1.99.1',
     date: '2026-12-08',
     items: [
       '[잔여 스킬 포인트(SP) 퀵메뉴·하단 독 실시간 알림 추가] 투자 가능한 스킬 포인트(SP)가 남아 있으면 우측 퀵메뉴 [스킬] 타일에 시안 네온 테두리와 [+N] 배지를 띄우고, 퀵메뉴 토글 버튼(!) 및 마을 하단 [스킬] 버튼에도 [+N] 알림 배지를 표시 (SP를 모두 사용하거나 강화 가능 스킬이 없으면 자동 해제)'
@@ -19870,7 +20173,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_100Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -20399,6 +20702,41 @@ function renderPartyModal() {
 
       <div class="sao-section-box">
         <div class="sao-sec-head">
+          <span>🎵 사운드 · 시작화면 &amp; 마을 BGM</span>
+          <small>오케스트라 &amp; 마을 환경음</small>
+        </div>
+        <div class="sao-test-row" style="margin-bottom:8px">
+          <button type="button" class="sao-test-btn ruby" id="btn-sao-audio-master">
+            ${SaoAudioManager.getPrefs().enabled ? '🔊 전체 사운드 켜짐 (ON)' : '🔇 전체 사운드 꺼짐 (OFF)'}
+          </button>
+          <button type="button" class="sao-test-btn wep" id="btn-sao-audio-sfx">
+            ${(SaoAudioManager.getPrefs().enabled && SaoAudioManager.getPrefs().sfxEnabled) ? '✨ UI 효과음 ON' : '🔕 UI 효과음 OFF'}
+          </button>
+        </div>
+        <div class="sao-audio-sliders">
+          <label class="sao-audio-row">
+            <span>🎼 BGM 볼륨</span>
+            <input type="range" id="rng-sao-bgm-vol" min="0" max="100" value="${Math.round((SaoAudioManager.getPrefs().bgmVol || 0) * 100)}" />
+            <strong id="val-sao-bgm-vol">${Math.round((SaoAudioManager.getPrefs().bgmVol || 0) * 100)}%</strong>
+          </label>
+          <label class="sao-audio-row">
+            <span>⛲ 마을 환경음</span>
+            <input type="range" id="rng-sao-amb-vol" min="0" max="100" value="${Math.round((SaoAudioManager.getPrefs().ambVol || 0) * 100)}" />
+            <strong id="val-sao-amb-vol">${Math.round((SaoAudioManager.getPrefs().ambVol || 0) * 100)}%</strong>
+          </label>
+        </div>
+        <div class="sao-test-row" style="margin-top:8px">
+          <button type="button" class="sao-test-btn" id="btn-preview-title-bgm">
+            ▶ 시작화면 브금 미리듣기
+          </button>
+          <button type="button" class="sao-test-btn" id="btn-preview-town-bgm">
+            ▶ 시작의 마을 브금 미리듣기
+          </button>
+        </div>
+      </div>
+
+      <div class="sao-section-box">
+        <div class="sao-sec-head">
           <span>📺 전체화면 · 뒤로가기 보호</span>
           <small id="sao-fs-status-txt">${(typeof isGameFullscreen === 'function' && isGameFullscreen()) ? '전체화면 적용 중' : '일반 화면'}</small>
         </div>
@@ -20452,6 +20790,33 @@ function renderPartyModal() {
           b.classList.toggle('active', b.dataset.gfx === perfConfig.presetId);
         });
       });
+    });
+
+    document.getElementById('btn-sao-audio-master')?.addEventListener('click', () => {
+      SaoAudioManager.toggleMaster();
+    });
+    document.getElementById('btn-sao-audio-sfx')?.addEventListener('click', () => {
+      SaoAudioManager.toggleSfx();
+    });
+    document.getElementById('rng-sao-bgm-vol')?.addEventListener('input', (ev) => {
+      const pct = Math.max(0, Math.min(100, Number(ev.target.value || 0)));
+      const lbl = document.getElementById('val-sao-bgm-vol');
+      if (lbl) lbl.textContent = `${pct}%`;
+      SaoAudioManager.setBgmVolume(pct / 100);
+    });
+    document.getElementById('rng-sao-amb-vol')?.addEventListener('input', (ev) => {
+      const pct = Math.max(0, Math.min(100, Number(ev.target.value || 0)));
+      const lbl = document.getElementById('val-sao-amb-vol');
+      if (lbl) lbl.textContent = `${pct}%`;
+      SaoAudioManager.setAmbienceVolume(pct / 100);
+    });
+    document.getElementById('btn-preview-title-bgm')?.addEventListener('click', () => {
+      SaoAudioManager.preview('title', 16);
+      showToast('🎼 시작화면 브금 [Skyward Castle of Steel] 미리듣기 중...');
+    });
+    document.getElementById('btn-preview-town-bgm')?.addEventListener('click', () => {
+      SaoAudioManager.preview('town', 20);
+      showToast('🌿 시작의 마을 브금 & 분수·바람 환경음 미리듣기 중...');
     });
 
     document.getElementById('btn-sao-toggle-fullscreen')?.addEventListener('click', () => {
@@ -31139,6 +31504,68 @@ function ensureResponsivePcLandscapeUI() {
         margin-bottom: 7px;
         text-align: center;
         flex-shrink: 0;
+      }
+
+      /* =====================================================================
+         V21.100 SAO TITLE & TOWN BGM / AMBIENCE UI CONTROLS
+         ===================================================================== */
+      .sao-title-audio-btn {
+        position: fixed;
+        top: max(12px, env(safe-area-inset-top));
+        right: max(12px, env(safe-area-inset-right));
+        z-index: 40;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.84);
+        border: 1.5px solid rgba(56, 189, 248, 0.58);
+        color: #7dd3fc;
+        font-size: 11.5px;
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 12px rgba(56, 189, 248, 0.25);
+        cursor: pointer;
+        backdrop-filter: blur(6px);
+      }
+      .sao-title-audio-btn.muted {
+        border-color: rgba(148, 163, 184, 0.42);
+        color: #94a3b8;
+        box-shadow: none;
+      }
+      #btn-hud-audio-toggle.audio-btn {
+        border-color: rgba(56, 189, 248, 0.48);
+      }
+      #btn-hud-audio-toggle.audio-btn.muted {
+        opacity: 0.58;
+        border-color: rgba(148, 163, 184, 0.35);
+      }
+      .sao-audio-sliders {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .sao-audio-row {
+        display: grid;
+        grid-template-columns: 94px 1fr 40px;
+        align-items: center;
+        gap: 8px;
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #e2e8f0;
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        border-radius: 8px;
+        padding: 6px 9px;
+      }
+      .sao-audio-row input[type="range"] {
+        width: 100%;
+        accent-color: #38bdf8;
+        cursor: pointer;
+      }
+      .sao-audio-row strong {
+        text-align: right;
+        font-size: 11px;
+        color: #7dd3fc;
+        font-variant-numeric: tabular-nums;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
