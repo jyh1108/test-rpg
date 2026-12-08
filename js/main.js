@@ -6043,6 +6043,7 @@ function startDuelCombat(cfg) {
   const cdWrap = document.getElementById('duel-countdown-overlay');
   if (cdWrap) cdWrap.classList.remove('hidden');
   updateDuelHudDisplay();
+  layoutLandscapeTopHudRow();
 
   if (!state.duel.isAi) {
     syncDuelFramePacket(save, state.player, 0, 0, {}, true);
@@ -15315,47 +15316,194 @@ function bindGuardHoldBtn(el) {
   });
 }
 
-function layoutLandscapeTopHudRow() {
-  const bossHud = document.getElementById('boss-hud');
-  if (!bossHud) return;
-  const vp = getViewportModeInfo();
-  if (!vp.isMobileLandscape) {
-    bossHud.style.left = '';
-    bossHud.style.top = '';
-    bossHud.style.width = '';
-    bossHud.style.maxWidth = '';
-    bossHud.style.transform = '';
-    return;
-  }
-  const topBar = document.querySelector('.top-bar') || document.getElementById('top-bar');
-  if (!topBar) return;
-  const kids = Array.from(topBar.children || []).filter((ch) => {
-    if (!ch || ch.classList?.contains('hidden')) return false;
-    const r = ch.getBoundingClientRect();
-    return r.width > 12 && r.height > 8;
+function applyCompactDuelHudParts(compact, tight = false) {
+  const duelHud = document.getElementById('duel-hud');
+  if (!duelHud) return;
+  duelHud.classList.toggle('sao-duel-compact', Boolean(compact));
+  duelHud.classList.toggle('sao-duel-tight', Boolean(compact && tight));
+
+  const meFill = document.getElementById('duel-me-hp-fill');
+  const oppFill = document.getElementById('duel-opp-hp-fill');
+  const timerEl = document.getElementById('duel-timer-val');
+  const meName = document.getElementById('duel-me-name');
+  const oppName = document.getElementById('duel-opp-name');
+
+  [meFill?.parentElement, oppFill?.parentElement].forEach((track) => {
+    if (!track) return;
+    if (compact) {
+      track.style.setProperty('height', '6px', 'important');
+      track.style.setProperty('min-height', '6px', 'important');
+      track.style.setProperty('margin-top', '2px', 'important');
+      track.style.setProperty('margin-bottom', '0px', 'important');
+    } else {
+      track.style.removeProperty('height');
+      track.style.removeProperty('min-height');
+      track.style.removeProperty('margin-top');
+      track.style.removeProperty('margin-bottom');
+    }
   });
-  if (kids.length >= 2) {
-    const rLeft = kids[0].getBoundingClientRect();
-    const rRight = kids[kids.length - 1].getBoundingClientRect();
-    const gapLeft = Math.round(rLeft.right) + 8;
-    const gapRight = Math.round(rRight.left) - 8;
-    const availW = gapRight - gapLeft;
-    if (availW >= 150) {
-      const boxW = Math.min(340, availW);
-      const centerX = Math.round((gapLeft + gapRight) * 0.5);
-      bossHud.style.top = `${Math.max(4, Math.round(rLeft.top))}px`;
-      bossHud.style.left = `${centerX}px`;
-      bossHud.style.width = `${boxW}px`;
-      bossHud.style.maxWidth = `${boxW}px`;
-      bossHud.style.transform = 'translateX(-50%)';
-      return;
+
+  [meName?.parentElement, oppName?.parentElement].forEach((row) => {
+    if (!row || row === duelHud) return;
+    if (compact) {
+      row.style.setProperty('display', 'flex', 'important');
+      row.style.setProperty('align-items', 'baseline', 'important');
+      row.style.setProperty('justify-content', 'space-between', 'important');
+      row.style.setProperty('gap', '4px', 'important');
+      row.style.setProperty('min-width', '0', 'important');
+      row.style.setProperty('margin-bottom', '1px', 'important');
+    } else {
+      row.style.removeProperty('display');
+      row.style.removeProperty('align-items');
+      row.style.removeProperty('justify-content');
+      row.style.removeProperty('gap');
+      row.style.removeProperty('min-width');
+      row.style.removeProperty('margin-bottom');
+    }
+  });
+
+  const timerBox = timerEl?.parentElement;
+  if (timerBox && timerBox !== duelHud) {
+    if (compact) {
+      timerBox.style.setProperty('padding', '2px 6px', 'important');
+      timerBox.style.setProperty('min-width', tight ? '40px' : '46px', 'important');
+      timerBox.style.setProperty('border-radius', '7px', 'important');
+      timerBox.style.setProperty('gap', '0px', 'important');
+      timerBox.style.setProperty('line-height', '1.05', 'important');
+      Array.from(timerBox.children || []).forEach((ch) => {
+        if (ch === timerEl) return;
+        ch.style.setProperty('font-size', tight ? '7px' : '7.5px', 'important');
+        ch.style.setProperty('line-height', '1.05', 'important');
+        ch.style.setProperty('white-space', 'nowrap', 'important');
+      });
+    } else {
+      timerBox.style.removeProperty('padding');
+      timerBox.style.removeProperty('min-width');
+      timerBox.style.removeProperty('border-radius');
+      timerBox.style.removeProperty('gap');
+      timerBox.style.removeProperty('line-height');
+      Array.from(timerBox.children || []).forEach((ch) => {
+        if (ch === timerEl) return;
+        ch.style.removeProperty('font-size');
+        ch.style.removeProperty('line-height');
+        ch.style.removeProperty('white-space');
+      });
     }
   }
-  bossHud.style.top = '4px';
-  bossHud.style.left = '50%';
-  bossHud.style.width = `${Math.min(320, Math.round(vp.w * 0.36))}px`;
-  bossHud.style.maxWidth = `${Math.min(320, Math.round(vp.w * 0.36))}px`;
-  bossHud.style.transform = 'translateX(-50%)';
+}
+
+function layoutLandscapeTopHudRow() {
+  const bossHud = document.getElementById('boss-hud');
+  const duelHud = document.getElementById('duel-hud');
+  if (!bossHud && !duelHud) return;
+  const vp = getViewportModeInfo();
+
+  const clearPos = (el) => {
+    if (!el) return;
+    el.style.removeProperty('left');
+    el.style.removeProperty('top');
+    el.style.removeProperty('width');
+    el.style.removeProperty('max-width');
+    el.style.removeProperty('transform');
+  };
+
+  if (!vp.isMobileLandscape && !vp.isPc) {
+    clearPos(bossHud);
+    clearPos(duelHud);
+    applyCompactDuelHudParts(false);
+    return;
+  }
+
+  const topBar = document.querySelector('.top-bar') || document.getElementById('top-bar');
+  const kids = topBar
+    ? Array.from(topBar.children || []).filter((ch) => {
+        if (!ch || ch.classList?.contains('hidden')) return false;
+        const r = ch.getBoundingClientRect();
+        return r.width > 12 && r.height > 8;
+      })
+    : [];
+
+  let rLeft = null;
+  let rRight = null;
+  let gapLeft = 0;
+  let gapRight = 0;
+  let availW = 0;
+  if (kids.length >= 2) {
+    rLeft = kids[0].getBoundingClientRect();
+    rRight = kids[kids.length - 1].getBoundingClientRect();
+    gapLeft = Math.round(rLeft.right) + (vp.isMobileLandscape ? 6 : 12);
+    gapRight = Math.round(rRight.left) - (vp.isMobileLandscape ? 6 : 12);
+    availW = gapRight - gapLeft;
+  }
+
+  // Boss HUD single-row alignment (Mobile Landscape only; PC uses CSS)
+  if (bossHud) {
+    if (!vp.isMobileLandscape) {
+      clearPos(bossHud);
+    } else if (availW >= 150 && rLeft) {
+      const boxW = Math.min(340, availW);
+      const centerX = Math.round((gapLeft + gapRight) * 0.5);
+      bossHud.style.setProperty('top', `${Math.max(4, Math.round(rLeft.top))}px`, 'important');
+      bossHud.style.setProperty('left', `${centerX}px`, 'important');
+      bossHud.style.setProperty('width', `${boxW}px`, 'important');
+      bossHud.style.setProperty('max-width', `${boxW}px`, 'important');
+      bossHud.style.setProperty('transform', 'translateX(-50%)', 'important');
+    } else {
+      const fallbackW = Math.min(320, Math.round(vp.w * 0.36));
+      bossHud.style.setProperty('top', '4px', 'important');
+      bossHud.style.setProperty('left', '50%', 'important');
+      bossHud.style.setProperty('width', `${fallbackW}px`, 'important');
+      bossHud.style.setProperty('max-width', `${fallbackW}px`, 'important');
+      bossHud.style.setProperty('transform', 'translateX(-50%)', 'important');
+    }
+  }
+
+  // v21.88.1: Duel HUD single-row top alignment (tucked cleanly between Top-Left HP & Top-Right Currencies)
+  if (duelHud) {
+    if (vp.isMobileLandscape) {
+      if (availW >= 230 && rLeft) {
+        const boxW = Math.min(440, availW);
+        const centerX = Math.round((gapLeft + gapRight) * 0.5);
+        applyCompactDuelHudParts(true, boxW < 310);
+        duelHud.style.setProperty('top', `${Math.max(4, Math.round(rLeft.top))}px`, 'important');
+        duelHud.style.setProperty('left', `${centerX}px`, 'important');
+        duelHud.style.setProperty('width', `${boxW}px`, 'important');
+        duelHud.style.setProperty('max-width', `${boxW}px`, 'important');
+        duelHud.style.setProperty('transform', 'translateX(-50%)', 'important');
+      } else if (rLeft && rRight) {
+        // Very narrow landscape phone: sit snugly right under top bar (never in screen center)
+        const boxW = Math.min(390, Math.round(vp.w * 0.72));
+        const belowTop = Math.max(40, Math.round(Math.max(rLeft.bottom, rRight.bottom)) + 3);
+        applyCompactDuelHudParts(true, boxW < 310);
+        duelHud.style.setProperty('top', `${belowTop}px`, 'important');
+        duelHud.style.setProperty('left', '50%', 'important');
+        duelHud.style.setProperty('width', `${boxW}px`, 'important');
+        duelHud.style.setProperty('max-width', `${boxW}px`, 'important');
+        duelHud.style.setProperty('transform', 'translateX(-50%)', 'important');
+      } else {
+        const boxW = Math.min(400, Math.round(vp.w * 0.46));
+        applyCompactDuelHudParts(true, boxW < 310);
+        duelHud.style.setProperty('top', '4px', 'important');
+        duelHud.style.setProperty('left', '50%', 'important');
+        duelHud.style.setProperty('width', `${boxW}px`, 'important');
+        duelHud.style.setProperty('max-width', `${boxW}px`, 'important');
+        duelHud.style.setProperty('transform', 'translateX(-50%)', 'important');
+      }
+    } else if (vp.isPc) {
+      applyCompactDuelHudParts(false);
+      if (availW >= 420 && rLeft) {
+        const boxW = Math.min(540, availW);
+        const centerX = Math.round((gapLeft + gapRight) * 0.5);
+        duelHud.style.setProperty('top', `${Math.max(8, Math.round(rLeft.top))}px`, 'important');
+        duelHud.style.setProperty('left', `${centerX}px`, 'important');
+        duelHud.style.setProperty('width', `${boxW}px`, 'important');
+        duelHud.style.setProperty('max-width', `${boxW}px`, 'important');
+        duelHud.style.setProperty('transform', 'translateX(-50%)', 'important');
+      } else {
+        clearPos(duelHud);
+      }
+    }
+  }
 }
 
 function layoutGuardButton() {
@@ -15479,6 +15627,12 @@ function ensureGuardButtonUI() {
 }
 window.addEventListener('resize', () => {
   if (state.mode === 'combat') requestAnimationFrame(layoutGuardButton);
+});
+window.addEventListener('orientationchange', () => {
+  if (state.mode === 'combat') {
+    setTimeout(layoutGuardButton, 80);
+    setTimeout(layoutGuardButton, 260);
+  }
 });
 
 function triggerAttack() {
@@ -16504,8 +16658,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_88_1Note = {
+    version: 'v2.1.88.1 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[가로모드 결투장 체력바 상단 슬림화] 모바일 가로모드에서 중앙 시야를 가리던 1:1 결투장 체력바(#duel-hud)를 보스 체력바와 동일하게 상단 좌·우 HUD 사이 빈 공간(top: 4px)으로 자동 배치하고, 컴팩트 타이머·슬림 HP바(6px)·내기 문구 숨김 처리로 전투 시야를 대폭 확보 (PC 와이드스크린 상단 정렬 및 세로모드 원본 유지)'
+    ]
+  };
   const v2_1_88Note = {
-    version: 'v2.1.88 (현재 버전)',
+    version: 'v2.1.88',
     date: '2026-12-08',
     items: [
       '[단검 1·2·3단계 전용 3D GLB 전면 적용] 1단계(Lv.1~10, dagger_t1.glb), 2단계(Lv.11~25, dagger_t2.glb), 3단계(Lv.26~45, dagger_t3.glb 옥장식 동양 단검)를 정밀 그립 정렬·스케일 보정으로 적용 완료',
@@ -17856,7 +18017,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -23518,6 +23679,23 @@ function ensureResponsivePcLandscapeUI() {
         z-index: 45 !important;
       }
 
+      /* v21.88.1 Duel HUD: pinned cleanly at TOP in Landscape & PC so arena combat center stays 100% clear! */
+      #duel-hud.hidden {
+        display: none !important;
+      }
+      body.sao-vp-wide #duel-hud {
+        position: fixed !important;
+        top: 10px;
+        left: 50%;
+        right: auto !important;
+        margin: 0 !important;
+        transform: translateX(-50%);
+        width: min(50vw, 520px);
+        max-width: 540px;
+        z-index: 45 !important;
+        box-sizing: border-box !important;
+      }
+
       /* Mechanics & Toast banners cleanly centered */
       body.sao-vp-wide #boss-mechanic-banner,
       body.sao-vp-wide #toast-banner {
@@ -23720,6 +23898,59 @@ function ensureResponsivePcLandscapeUI() {
       body.sao-vp-mobile-landscape #boss-stagger-text {
         font-size: 9px !important;
       }
+      /* v21.88.1 Mobile Landscape Duel HUD: ultra-slim top-center bar aligned with Top Bar (ZERO arena obstruction!) */
+      body.sao-vp-mobile-landscape #duel-hud {
+        top: 4px;
+        width: clamp(236px, 46vw, 430px);
+        max-width: 440px;
+        padding: 4px 8px !important;
+        gap: 6px !important;
+        border-radius: 10px !important;
+      }
+      body.sao-vp-mobile-landscape #duel-hud > * {
+        min-width: 0 !important;
+        gap: 2px !important;
+      }
+      body.sao-vp-mobile-landscape #duel-me-name,
+      body.sao-vp-mobile-landscape #duel-opp-name {
+        font-size: 9.5px !important;
+        line-height: 1.15 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+      }
+      body.sao-vp-mobile-landscape #duel-me-hp-txt,
+      body.sao-vp-mobile-landscape #duel-opp-hp-txt {
+        font-size: 9px !important;
+        line-height: 1.15 !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        font-variant-numeric: tabular-nums !important;
+      }
+      body.sao-vp-mobile-landscape #duel-hud.sao-duel-tight #duel-me-name,
+      body.sao-vp-mobile-landscape #duel-hud.sao-duel-tight #duel-opp-name {
+        font-size: 8.5px !important;
+      }
+      body.sao-vp-mobile-landscape #duel-hud.sao-duel-tight #duel-me-hp-txt,
+      body.sao-vp-mobile-landscape #duel-hud.sao-duel-tight #duel-opp-hp-txt {
+        font-size: 8px !important;
+      }
+      body.sao-vp-mobile-landscape #duel-timer-val {
+        font-size: 13px !important;
+        line-height: 1.05 !important;
+      }
+      body.sao-vp-mobile-landscape #duel-hud.sao-duel-tight #duel-timer-val {
+        font-size: 11.5px !important;
+      }
+      body.sao-vp-mobile-landscape #duel-me-wager-tag,
+      body.sao-vp-mobile-landscape #duel-opp-wager-tag {
+        display: none !important;
+      }
+      body.sao-vp-mobile-landscape #duel-countdown-num {
+        font-size: clamp(36px, 12dvh, 62px) !important;
+      }
       body.sao-vp-mobile-landscape #party-mini-list {
         top: 44px !important;
         max-width: 158px !important;
@@ -23881,6 +24112,12 @@ function ensureResponsivePcLandscapeUI() {
         top: 66px !important;
         width: min(46vw, 520px) !important;
         max-width: 520px !important;
+      }
+      body.sao-vp-pc #duel-hud {
+        top: 56px;
+        width: min(50vw, 540px);
+        max-width: 540px;
+        padding: 6px 12px !important;
       }
       body.sao-vp-pc #btn-attack {
         right: 28px !important;
