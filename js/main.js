@@ -54,7 +54,7 @@ import {
   getHpPotionIconPath
 } from './weaponIcons.js';
 installWeaponSystem();
-// v21.46: Sanitize any pet magic/wil bonuses into physical stats & keep ALL UI modals 100% magic/wil/staff/axe-free!
+// v21.46 + v21.93: Pet sanitization + Full Hardcore Dungeon/Boss, Skill CD, Stagger & Pet Stat Rebalance!
 if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   Object.values(PET_CATALOG).forEach((pet) => {
     if (!pet) return;
@@ -66,11 +66,91 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
       if (!pet.patkPct) pet.patkPct = pet.matkPct;
       delete pet.matkPct;
     }
+    if (!pet._rebalV2193) {
+      pet._rebalV2193 = true;
+      // v21.93: Significantly reduce pet passive stat inflation (~65% reduction across all pet stats!)
+      if (pet.stats && typeof pet.stats === 'object') {
+        Object.keys(pet.stats).forEach((k) => {
+          const val = Number(pet.stats[k] || 0);
+          if (val > 0) pet.stats[k] = Math.max(1, Math.round(val * 0.35));
+        });
+      }
+      if (typeof pet.patkPct === 'number' && pet.patkPct > 0) pet.patkPct = Number((pet.patkPct * 0.35).toFixed(3));
+      if (typeof pet.hpFlat === 'number' && pet.hpFlat > 0) pet.hpFlat = Math.max(15, Math.round(pet.hpFlat * 0.35));
+      if (typeof pet.defFlat === 'number' && pet.defFlat > 0) pet.defFlat = Math.max(2, Math.round(pet.defFlat * 0.35));
+      if (typeof pet.aspdPct === 'number' && pet.aspdPct > 0) pet.aspdPct = Number((pet.aspdPct * 0.35).toFixed(3));
+      if (typeof pet.mspdPct === 'number' && pet.mspdPct > 0) pet.mspdPct = Number((pet.mspdPct * 0.45).toFixed(3));
+      if (typeof pet.cdrPct === 'number' && pet.cdrPct > 0) pet.cdrPct = Number((pet.cdrPct * 0.30).toFixed(3));
+      if (typeof pet.critFlat === 'number' && pet.critFlat > 0) pet.critFlat = Number((pet.critFlat * 0.35).toFixed(3));
+      if (typeof pet.mpFlat === 'number' && pet.mpFlat > 0) pet.mpFlat = Math.max(5, Math.round(pet.mpFlat * 0.40));
+    }
     if (typeof pet.desc === 'string') {
       pet.desc = pet.desc.replace(/마법공격력/g, '공격력').replace(/마공/g, '공격력').replace(/의지/g, '힘');
     }
   });
 }
+
+(function applyV2193HardcoreBalance() {
+  // 1) Basic attack damage (-36%), attack interval (+15%), dodge CD (+35%)
+  if (typeof WEAPON_TYPES === 'object' && WEAPON_TYPES) {
+    Object.values(WEAPON_TYPES).forEach((wt) => {
+      if (!wt || wt._rebalV2193) return;
+      wt._rebalV2193 = true;
+      if (wt.scale && typeof wt.scale.phys === 'number') {
+        wt.scale.phys = Number((wt.scale.phys * 0.64).toFixed(3));
+      }
+      if (typeof wt.atkCd === 'number') {
+        wt.atkCd = Number((wt.atkCd * 1.15).toFixed(2));
+      }
+      if (typeof wt.dodgeCd === 'number') {
+        wt.dodgeCd = Number((wt.dodgeCd * 1.35).toFixed(2));
+      }
+    });
+  }
+
+  // 2) All weapon skills: damage (-42%), stagger (-55%), cooldowns (+85%, min 5.5s!)
+  if (typeof SKILLS === 'object' && SKILLS) {
+    Object.values(SKILLS).forEach((sk) => {
+      if (!sk || sk._rebalV2193) return;
+      sk._rebalV2193 = true;
+      if (sk.scale && typeof sk.scale.phys === 'number') {
+        sk.scale.phys = Number((sk.scale.phys * 0.58).toFixed(3));
+      }
+      if (sk.scale && typeof sk.scale.mag === 'number' && sk.scale.mag > 0) {
+        sk.scale.mag = Number((sk.scale.mag * 0.58).toFixed(3));
+      }
+      if (typeof sk.stagger === 'number' && sk.stagger > 0) {
+        sk.stagger = Math.max(4, Math.round(sk.stagger * 0.45));
+      }
+      if (typeof sk.cd === 'number' && sk.cd > 0) {
+        const boostedCd = Math.round(sk.cd * 1.85 * 2) / 2;
+        sk.cd = Math.max(5.5, boostedCd);
+      }
+    });
+  }
+
+  // 3) Dungeon difficulty boost: Mob HP +65% / ATK +35%, MidBoss HP +85% / ATK +40%
+  if (typeof DUNGEONS === 'object' && DUNGEONS) {
+    Object.values(DUNGEONS).forEach((dg) => {
+      if (!dg || dg._rebalV2193) return;
+      dg._rebalV2193 = true;
+      if (typeof dg.mobHp === 'number') dg.mobHp = Math.round(dg.mobHp * 1.65);
+      if (typeof dg.mobAtk === 'number') dg.mobAtk = Math.round(dg.mobAtk * 1.35);
+      if (typeof dg.midBossHp === 'number') dg.midBossHp = Math.round(dg.midBossHp * 1.85);
+      if (typeof dg.midBossAtk === 'number') dg.midBossAtk = Math.round(dg.midBossAtk * 1.40);
+    });
+  }
+
+  // 4) Floor Boss difficulty boost: Boss HP +75% / ATK +35%
+  if (Array.isArray(FLOORS)) {
+    FLOORS.forEach((fl) => {
+      if (!fl || fl._rebalV2193) return;
+      fl._rebalV2193 = true;
+      if (typeof fl.maxHp === 'number') fl.maxHp = Math.round(fl.maxHp * 1.75);
+      if (typeof fl.atk === 'number') fl.atk = Math.round(fl.atk * 1.35);
+    });
+  }
+})();
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
 import {
   preloadGlbAssets,
@@ -1130,25 +1210,25 @@ function getPlayerStats() {
   setHpFlat += guildB.hpFlat || 0;
   setDefFlat += guildB.defFlat || 0;
 
-  // v21.56: Halved per-point stat scaling across all 5 attributes (STR/VIT/AGI/DEX/RES)
-  const patk = Math.round(rawPatk * (1 + totalStats.str * 0.00425 + setPatkPct));
+  // v21.93: Hardcore Stat Balance (controlled PATK/ASPD/CRIT/CDR caps so dungeons stay challenging!)
+  const patk = Math.round(rawPatk * (1 + totalStats.str * 0.0028 + setPatkPct));
   const matk = 0;
-  const maxHp = Math.round(220 + gearHp + totalStats.str * 1.0 + totalStats.vit * 2.5 + tierSetHpFlat + setHpFlat * 0.55);
+  const maxHp = Math.round(210 + gearHp + totalStats.str * 0.8 + totalStats.vit * 2.2 + tierSetHpFlat + setHpFlat * 0.45);
   const maxMp = MP_SYSTEM_ENABLED
     ? Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 1 + totalStats.res * 1 + (petB.mpFlat || 0))
     : 0;
   const mpRegen = MP_SYSTEM_ENABLED
     ? (5.5 + totalStats.res * 0.075 + totalStats.wil * 0.04)
     : 0;
-  const def = Math.round(gearDef + tierSetDefFlat + setDefFlat * 0.55);
+  const def = Math.round(gearDef + tierSetDefFlat + setDefFlat * 0.45);
 
-  const moveSpeedPct = Math.min(0.45, totalStats.agi * 0.0025 + setMspdPct);
+  const moveSpeedPct = Math.min(0.42, totalStats.agi * 0.0022 + setMspdPct);
   const moveSpeed = 3.75 * (1 + moveSpeedPct);
-  const wepEnhanceAspd = Math.max(0, Number(eqWep?.plus || 0)) * 0.025;
-  const atkSpeedPct = Math.min(0.85, totalStats.agi * 0.0015 + totalStats.dex * 0.003 + wepEnhanceAspd + setAspdPct);
-  const effectiveAtkCd = Math.max(0.26, wt.atkCd / (1 + atkSpeedPct));
-  const cdr = Math.min(0.70, totalStats.res * 0.005 + setCdrPct);
-  const crit = Math.min(0.90, 0.08 + (wt.critBonus || 0) + Math.max(0, Number(eqWep?.plus || 0)) * 0.015 + setCritFlat);
+  const wepEnhanceAspd = Math.max(0, Number(eqWep?.plus || 0)) * 0.018;
+  const atkSpeedPct = Math.min(0.55, totalStats.agi * 0.0012 + totalStats.dex * 0.0022 + wepEnhanceAspd + setAspdPct);
+  const effectiveAtkCd = Math.max(0.38, wt.atkCd / (1 + atkSpeedPct));
+  const cdr = Math.min(0.40, totalStats.res * 0.0028 + setCdrPct);
+  const crit = Math.min(0.65, 0.06 + (wt.critBonus || 0) + Math.max(0, Number(eqWep?.plus || 0)) * 0.010 + setCritFlat);
   const [sk1, sk2] = getEquippedWeaponSkills();
 
   const weaponElement = eqWep?.element || 'none';
@@ -5923,7 +6003,7 @@ function randomizeAiSquadWeapons(charObj = save, alsoShuffleNames = false) {
 function spawnAiSquad(stats) {
   if (!save.aiSquad || isOnlineMultiParty(save)) return;
   const AI_STAT_RATIO = 0.70; // 30% weaker than player across HP, DEF, Crit, CDR, AtkSpd, MoveSpd
-  const AI_ATK_RATIO  = 0.40; // Lowered ATK (40% of player ATK) so player remains the clear main carry
+  const AI_ATK_RATIO  = 0.28; // v21.93: Supportive AI companion DPS (28% of player ATK)
   const refAtk = Math.max(10, stats.patk || 0, stats.matk || 0);
   const allyMaxHp = Math.max(120, Math.round((stats.maxHp || 220) * AI_STAT_RATIO));
   const allyDef   = Math.max(0, Math.round((stats.def || 0) * AI_STAT_RATIO));
@@ -8124,7 +8204,7 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
   if (!mob || mob.hp <= 0) return;
   let finalDmg = dmg;
   if (elemInfo && elemInfo.mult !== 1.0) finalDmg = Math.max(1, Math.round(finalDmg * elemInfo.mult));
-  if (mob.isMidBoss && mob.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+  if (mob.isMidBoss && mob.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
 
   if (mob.mesh?.userData?.animCtrl) mob.mesh.userData.animCtrl.triggerHit();
   combatVfx.spawnHitSparks({
@@ -8187,10 +8267,12 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
 
   if (mob.isMidBoss && mob.staggeredTimer <= 0 && staggerGain > 0) {
     const extraPeers = Object.values(state.remotePeers).filter((p) => p && !p.downed && p.mode === 'combat').length;
-    const midMaxStagger = 220 + extraPeers * 55;
+    const breakRes = 1 + (mob.staggerBreakCount || 0) * 0.45;
+    const midMaxStagger = (460 + extraPeers * 130) * breakRes;
     mob.stagger = Math.min(100, mob.stagger + (staggerGain / midMaxStagger) * 100);
     if (mob.stagger >= 100) {
-      mob.stagger = 0; mob.staggeredTimer = 3.5;
+      mob.stagger = 0; mob.staggeredTimer = 2.6;
+      mob.staggerBreakCount = (mob.staggerBreakCount || 0) + 1;
       showToast('💥 중간보스 무력화(STAGGER BREAK)!');
     }
   }
@@ -8330,7 +8412,7 @@ function performAttack(skillObj = null) {
   const range = (skillObj?.id === 'sonic_leap' || skillObj?.id === 'flashing_penetrator' || skillObj?.id === 'phantom_rush')
     ? 4.5
     : (skillObj?.id === 'luminous_sting' ? 4.85 : (skillObj?.id === 'star_splash' ? 4.65 : (skillObj?.id === 'nova_ascension' ? 4.45 : (skillObj?.id === 'quadruple_pain' ? 4.25 : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.id === 'sunlight_slant' ? 3.45 : (skillObj?.range || wt.range)))))));
-  const staggerGain = skillObj ? skillObj.stagger : 10;
+  const staggerGain = skillObj ? skillObj.stagger : 2.5;
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
 
@@ -8402,7 +8484,7 @@ function performAttack(skillObj = null) {
     const isCritHit = Math.random() < Math.min(0.96, stats.crit + critBonus);
     const rawScaled = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
     const minHit = ratio >= 0.8 ? 18 : 4;
-    const pvpDmg = Math.max(minHit, Math.round(rawScaled * (isCritHit ? 1.55 : 1.0) * 0.42));
+    const pvpDmg = Math.max(minHit, Math.round(rawScaled * (isCritHit ? 1.45 : 1.0) * 0.56));
 
     if (state.duel.isAi) {
       if (opp.invulnTimer > 0) {
@@ -8500,7 +8582,7 @@ function performAttack(skillObj = null) {
     if (state.mode !== 'combat' || state.player.downed) return;
     const isCritHit = Math.random() < Math.min(0.96, stats.crit + critBonus);
     const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-    const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+    const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
     const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
     state.shakeTimer = Math.max(state.shakeTimer || 0, shake);
 
@@ -8536,7 +8618,7 @@ function performAttack(skillObj = null) {
         const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
         let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
         if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
-        if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+        if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
         applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
         channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
       }
@@ -8595,7 +8677,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const shoutDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const shoutDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.20);
       spawnFloatingText('📣 하울! 어그로 집중', state.player.x, state.player.z, '#fb923c');
 
@@ -8728,7 +8810,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.22);
 
       if (state.combatType === 'dungeon') {
@@ -8760,7 +8842,7 @@ function performAttack(skillObj = null) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
-          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
           applyBossDamage(finalDmg, isCritHit, false, staggerGain, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
@@ -8833,7 +8915,7 @@ function performAttack(skillObj = null) {
       const sz = state.player.z;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const blastDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const blastDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.22);
 
       // Radiant Sanctuary Dome + Expanding Golden/Cyan Knockback Shockwaves
@@ -8959,7 +9041,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -8992,7 +9074,7 @@ function performAttack(skillObj = null) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
-          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
@@ -9155,7 +9237,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -9188,7 +9270,7 @@ function performAttack(skillObj = null) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
-          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
@@ -9298,7 +9380,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -9331,7 +9413,7 @@ function performAttack(skillObj = null) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
-          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
@@ -9444,7 +9526,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -9479,7 +9561,7 @@ function performAttack(skillObj = null) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
-          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
@@ -9626,7 +9708,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.12) : stats.crit);
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -9659,7 +9741,7 @@ function performAttack(skillObj = null) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
-          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
@@ -9749,7 +9831,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -9782,7 +9864,7 @@ function performAttack(skillObj = null) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
-          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
@@ -9896,7 +9978,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.7 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -9931,7 +10013,7 @@ function performAttack(skillObj = null) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
-          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+          if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
           applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
           channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
         }
@@ -10896,7 +10978,7 @@ function performAttack(skillObj = null) {
 
   const isCrit = Math.random() < stats.crit;
   const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-  const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.7 : 1.0)));
+  const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.45 : 1.0)));
 
   if (state.combatType === 'dungeon') {
     if (wt.isRanged) {
@@ -10963,7 +11045,7 @@ function performAttack(skillObj = null) {
       const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
       let finalDmg = Math.max(1, Math.round(dmg * elemInfo.mult));
       if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
-      if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.45);
+      if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
       applyBossDamage(finalDmg, isCrit, false, staggerGain, dmgType, elemInfo);
       if (skillObj) state.shakeTimer = 0.14;
       channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
@@ -11568,11 +11650,13 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   if (state.boss.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerHit();
   if (state.boss.staggeredTimer <= 0 && staggerGain > 0) {
     const extraPeers = Object.values(state.remotePeers).filter((p) => p && !p.downed && p.mode === 'combat').length;
-    const bossMaxStagger = 280 + extraPeers * 70; // v21.18: 2.8x stagger resistance (+party scaling)
+    const bossBreakRes = 1 + (state.boss.staggerBreakCount || 0) * 0.50;
+    const bossMaxStagger = (680 + extraPeers * 180) * bossBreakRes;
     state.boss.stagger = Math.min(100, state.boss.stagger + (staggerGain / bossMaxStagger) * 100);
     if (state.boss.stagger >= 100) {
-      state.boss.stagger = 0; state.boss.staggeredTimer = 4.0; state.boss.castingSpecial = false; state.boss.regenTimer = 0; state.boss.shield = 0; state.boss.maxShield = 0; state.boss.shieldTimer = 0; state.boss.healTimer = 0; state.boss.boneFrenzyTimer = 0; removeBossShieldDome(state.boss);
-      setMechanicBanner('⚡ 무력화(BREAK) 성공! 4초간 피해량 145%!');
+      state.boss.stagger = 0; state.boss.staggeredTimer = 3.0; state.boss.staggerBreakCount = (state.boss.staggerBreakCount || 0) + 1;
+      state.boss.castingSpecial = false; state.boss.regenTimer = 0; state.boss.shield = 0; state.boss.maxShield = 0; state.boss.shieldTimer = 0; state.boss.healTimer = 0; state.boss.boneFrenzyTimer = 0; removeBossShieldDome(state.boss);
+      setMechanicBanner('⚡ 무력화(BREAK) 성공! 3초간 피해량 130%!');
       showToast('💥 보스 무력화(STAGGER BREAK)!');
     }
   }
@@ -11820,7 +11904,7 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
     // Standard Guard Block: 75% damage reduction, metallic spark, no hit flinch!
     const statsG = getPlayerStats();
     const incG = calcIncomingElementMult(attackerElem, statsG.weaponElement, statsG.petElement);
-    let guardedDmg = Math.max(1, Math.round(((rawDmg * incG.mult) - statsG.def * 0.55) * 0.25));
+    let guardedDmg = Math.max(Math.round(rawDmg * 0.08), Math.round(((rawDmg * incG.mult) - statsG.def * 0.42) * 0.28));
     state.shakeTimer = 0.07;
     combatVfx.spawnHitSparks({ x: state.player.x, y: 1.08, z: state.player.z, color: 0x7dd3fc, count: 8 });
     if (state.player.shield > 0) {
@@ -11843,7 +11927,7 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
 
   const stats = getPlayerStats();
   const inc = calcIncomingElementMult(attackerElem, stats.weaponElement, stats.petElement);
-  let actual = Math.max(12, Math.round((rawDmg * inc.mult) - stats.def * 0.55));
+  let actual = Math.max(Math.max(18, Math.round(rawDmg * 0.25)), Math.round((rawDmg * inc.mult) - stats.def * 0.42));
   state.shakeTimer = 0.14;
   if (state.player.shield > 0) {
     const absorbed = Math.min(state.player.shield, actual);
@@ -15627,6 +15711,8 @@ const keys = {};
 window.addEventListener('keydown', (e) => {
   if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
   if (e.code === 'Escape') {
+    const fcm = document.getElementById('modal-friend-confirm');
+    if (fcm && !fcm.classList.contains('hidden')) { closeFriendConfirmModal(); return; }
     const pfa = document.getElementById('sao-party-floor-alert');
     if (pfa) { pfa.remove(); return; }
     const qd = document.getElementById('quick-drawer');
@@ -16306,7 +16392,7 @@ function triggerDodge() {
     dirZ = mz / len;
     state.player.rotY = Math.atan2(dirX, dirZ);
   }
-  state.player.dodgeCd = Math.max(0.6, stats.wepType.dodgeCd * (1 - stats.cdr));
+  state.player.dodgeCd = Math.max(1.1, stats.wepType.dodgeCd * (1 - stats.cdr));
   state.player.invulnTimer = 0.38;
   state.player.dashDuration = 0.24;
   state.player.dashTimer = 0.24;
@@ -16350,7 +16436,7 @@ function triggerSkill1() {
     }
     state.player.mp -= mpCost;
   }
-  state.player.sk1Cd = Math.max(0.8, s.sk1.cd * (1 - s.cdr));
+  state.player.sk1Cd = Math.max(3.0, s.sk1.cd * (1 - s.cdr));
   performAttack(s.sk1);
 }
 
@@ -16370,7 +16456,7 @@ function triggerSkill2() {
     }
     state.player.mp -= mpCost;
   }
-  state.player.sk2Cd = Math.max(0.8, s.sk2.cd * (1 - s.cdr));
+  state.player.sk2Cd = Math.max(3.5, s.sk2.cd * (1 - s.cdr));
   performAttack(s.sk2);
 }
 
@@ -17348,8 +17434,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_93Note = {
+    version: 'v2.1.93 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[SAO 전용 친구 신청·삭제 확인 UI 도입] 마을 채팅에서 모험가 닉네임을 눌렀을 때 뜨던 기본 브라우저 알림창(confirm)을 제거하고, 상대방 무기·레벨·접속 상태 카드가 포함된 SAO 전용 친구 신청 확인 팝업(#modal-friend-confirm)으로 전면 교체',
+      '[던전·보스 난이도 대폭 상향 & 스탯 밸런스 리뉴얼] 던전 일반 몹(HP +65% / ATK +35%), 중간보스(HP +85% / ATK +40%), 층 보스(HP +75% / ATK +35%) 전면 강화 및 플레이어 평타(-36%)·스킬(-42%)·치명타 배율(1.7x→1.45x)·STR/AGI/DEX/RES 스탯 효율과 피격 최소 피해(25%) 재조정',
+      '[스킬 쿨타임 대폭 증가 & 무력화 저항 강화] 모든 무기 스킬 기본 쿨타임 1.85배 증가(최소 5.5s, 쿨감 상한 70%→40%, 최소 쿨타임 3.0~3.5s) 및 회피 쿨타임 +35% 적용 / 평타 무력화 10→2.5, 스킬 무력화 -55%, 중간보스(460+)·층 보스(680+) 무력화 저항 대폭 상향 및 반복 무력화 내성(+45~50%/회) 도입',
+      '[펫 능력치 대폭 하향] 모든 펫 패시브 스탯·공격력%·체력·방어력·공속·치명타를 약 65% 하향(쿨감 -70%)해 장비 강화·패링·파티 협동의 중요도를 강화'
+    ]
+  };
   const v2_1_92Note = {
-    version: 'v2.1.92 (현재 버전)',
+    version: 'v2.1.92',
     date: '2026-12-08',
     items: [
       '[멀티플레이 파티 팀원 스킬·공격 이펙트 실시간 표시] 파티원이 사용한 30종 무기 스킬 ID와 공격/회피/가드/패링 액션을 즉시 전송·수신하도록 개선 — 팀원 캐릭터에서 실제 SAO 검기 궤적·참격 아크·방패 충격파·성역 돔·스파크 및 스킬명이 실시간으로 표시됨',
@@ -18756,7 +18852,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -20797,27 +20893,41 @@ function renderTownChatModalList(forceScrollBottom = false) {
   }).join('');
 
   scrollEl.querySelectorAll('.sao-cm-sender.other[data-chat-uid]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', () => {
       const targetUid = btn.dataset.chatUid;
       const targetName = btn.dataset.chatName || '모험가';
       if (!targetUid || targetUid === getCloudStatus().uid) return;
-      const alreadyFriend = socialState.acceptedFriends.some((f) => f.otherUid === targetUid);
-      if (alreadyFriend) {
+      const rel = getFriendRelationTo(targetUid);
+      if (rel === 'friend') {
         showToast(`🤝 [${targetName}] 님은 이미 친구입니다.`);
         return;
       }
-      if (!confirm(`[${targetName}] 님에게 친구 신청을 보낼까요?`)) return;
-      const res = await sendFriendRequest(getMySocialProfile('마을'), {
+      if (rel === 'outgoing') {
+        showToast(`📤 [${targetName}] 님에게 이미 친구 신청을 보냈습니다.`);
+        return;
+      }
+      const targetLv = Number(btn.dataset.chatLv || 1);
+      const targetWep = btn.dataset.chatWep || 'sword_shield';
+      openFriendConfirmModal({
+        mode: rel === 'incoming' ? 'accept' : 'request',
         uid: targetUid,
         name: targetName,
-        level: Number(btn.dataset.chatLv || 1),
-        weaponTypeId: btn.dataset.chatWep || 'sword_shield'
+        level: targetLv,
+        weaponTypeId: targetWep,
+        onConfirm: async () => {
+          const res = await sendFriendRequest(getMySocialProfile('마을'), {
+            uid: targetUid,
+            name: targetName,
+            level: targetLv,
+            weaponTypeId: targetWep
+          });
+          if (res.ok) {
+            showToast(res.autoAccepted ? `🎉 [${targetName}] 님과 친구가 되었습니다!` : `📩 [${targetName}] 님에게 친구 신청을 보냈습니다!`);
+          } else {
+            showToast(`⚠️ ${res.error || '친구 신청에 실패했습니다.'}`);
+          }
+        }
       });
-      if (res.ok) {
-        showToast(res.autoAccepted ? `🎉 [${targetName}] 님과 친구가 되었습니다!` : `📩 [${targetName}] 님에게 친구 신청을 보냈습니다!`);
-      } else {
-        showToast(`⚠️ ${res.error || '친구 신청에 실패했습니다.'}`);
-      }
     });
   });
 
@@ -20936,14 +21046,23 @@ function renderFriendsModalBody() {
     `;
 
     bodyEl.querySelectorAll('[data-unfriend-id]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', () => {
         const pid = btn.dataset.unfriendId;
         const nm = btn.dataset.unfriendName || '친구';
-        if (!confirm(`[${nm}] 님을 친구 목록에서 삭제할까요?`)) return;
-        btn.disabled = true;
-        const res = await removeFriendLink(pid);
-        if (res.ok) showToast(`🤝 [${nm}] 님을 친구 목록에서 삭제했습니다.`);
-        else showToast(`⚠️ ${res.error || '삭제 실패'}`);
+        const fObj = socialState.acceptedFriends.find((x) => x.pairId === pid);
+        const pres = fObj ? socialState.presenceMap[fObj.otherUid] : null;
+        openFriendConfirmModal({
+          mode: 'remove',
+          uid: fObj?.otherUid || null,
+          name: nm,
+          level: pres?.level || fObj?.profile?.level || 1,
+          weaponTypeId: pres?.weaponTypeId || fObj?.profile?.weaponTypeId || 'sword_shield',
+          onConfirm: async () => {
+            const res = await removeFriendLink(pid);
+            if (res.ok) showToast(`🤝 [${nm}] 님을 친구 목록에서 삭제했습니다.`);
+            else showToast(`⚠️ ${res.error || '삭제 실패'}`);
+          }
+        });
       });
     });
     return;
@@ -21173,6 +21292,89 @@ function renderFriendsModalBody() {
     });
   });
 }
+
+let _pendingFriendConfirmAction = null;
+
+function closeFriendConfirmModal() {
+  _pendingFriendConfirmAction = null;
+  document.getElementById('modal-friend-confirm')?.classList.add('hidden');
+}
+
+function openFriendConfirmModal({ mode = 'request', uid = null, name = '모험가', level = 1, weaponTypeId = 'sword_shield', onConfirm = null } = {}) {
+  const modal = document.getElementById('modal-friend-confirm');
+  if (!modal) return;
+  const isRemove = mode === 'remove';
+  const isAccept = mode === 'accept';
+  const wt = WEAPON_TYPES[weaponTypeId] || WEAPON_TYPES.sword_shield;
+  const pres = uid ? (socialState.presenceMap[uid] || null) : null;
+  const stInfo = pres ? formatLastSeenInfo(pres, Date.now()) : { online: true, label: '온라인 · 마을' };
+
+  const tagEl = document.getElementById('friend-confirm-tag');
+  const embEl = document.getElementById('friend-confirm-emblem');
+  const titleEl = document.getElementById('friend-confirm-title');
+  const wepEl = document.getElementById('friend-confirm-wep');
+  const nameEl = document.getElementById('friend-confirm-name');
+  const lvEl = document.getElementById('friend-confirm-lv');
+  const statusEl = document.getElementById('friend-confirm-status');
+  const descEl = document.getElementById('friend-confirm-desc');
+  const okBtn = document.getElementById('btn-friend-confirm-ok');
+
+  if (tagEl) tagEl.textContent = isRemove ? 'SYSTEM // FRIEND REMOVE' : 'SYSTEM // FRIEND REQUEST';
+  if (embEl) {
+    embEl.textContent = isRemove ? '💔' : '🤝';
+    embEl.classList.toggle('danger', isRemove);
+  }
+  if (titleEl) titleEl.textContent = isRemove ? '친구 삭제 확인' : (isAccept ? '친구 신청 수락' : '친구 신청 보내기');
+  if (wepEl) wepEl.textContent = wt.icon || '⚔️';
+  if (nameEl) nameEl.textContent = name;
+  if (lvEl) lvEl.textContent = `Lv.${level || 1}`;
+  if (statusEl) {
+    statusEl.textContent = `${stInfo.online ? '🟢' : '⚫'} ${stInfo.label}`;
+    statusEl.className = `sao-fc-status ${stInfo.online ? 'on' : 'off'}`;
+  }
+  if (descEl) {
+    descEl.innerHTML = isRemove
+      ? `<strong>${escapeSocialHtml(name)}</strong> 님을 친구 목록에서 삭제할까요?`
+      : (isAccept
+          ? `<strong>${escapeSocialHtml(name)}</strong> 님의 친구 신청을 바로 수락할까요?`
+          : `<strong>${escapeSocialHtml(name)}</strong> 님에게 친구 신청을 보낼까요?`);
+  }
+  if (okBtn) {
+    okBtn.disabled = false;
+    okBtn.classList.toggle('danger', isRemove);
+    okBtn.textContent = isRemove ? '삭제하기' : (isAccept ? '✅ 친구 수락하기' : '🤝 친구 신청 보내기');
+  }
+
+  _pendingFriendConfirmAction = onConfirm;
+  modal.classList.remove('hidden');
+}
+
+(function bindFriendConfirmModal() {
+  const modal = document.getElementById('modal-friend-confirm');
+  if (!modal) return;
+  document.getElementById('btn-friend-confirm-cancel')?.addEventListener('click', closeFriendConfirmModal);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeFriendConfirmModal();
+  });
+  let busy = false;
+  document.getElementById('btn-friend-confirm-ok')?.addEventListener('click', async () => {
+    if (busy) return;
+    const fn = _pendingFriendConfirmAction;
+    const okBtn = document.getElementById('btn-friend-confirm-ok');
+    if (!fn) { closeFriendConfirmModal(); return; }
+    busy = true;
+    if (okBtn) {
+      okBtn.disabled = true;
+      okBtn.textContent = '⏳ 처리 중...';
+    }
+    try {
+      await fn();
+    } finally {
+      busy = false;
+      closeFriendConfirmModal();
+    }
+  });
+})();
 
 async function openFriendsModal(defaultTab = 'list') {
   closeAllModals();
@@ -21452,6 +21654,12 @@ applyGraphicsPreset(perfConfig.presetId, false);
   window.addEventListener('popstate', () => {
     if (allowingExit) return;
     pushGuardEntry(true);
+
+    const fcmBack = document.getElementById('modal-friend-confirm');
+    if (fcmBack && !fcmBack.classList.contains('hidden')) {
+      closeFriendConfirmModal();
+      return;
+    }
 
     if (!exitModal.classList.contains('hidden')) {
       closeExitConfirmUi();
@@ -22164,6 +22372,11 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         let nv = v;
         if (nv.includes('특성 +3')) nv = nv.replace(/특성\s*\+3/g, `특성 +${STAT_PTS_PER_LV}`);
         if (/총\s*\d+pt/.test(nv)) nv = nv.replace(/총\s*\d+pt/g, `총 ${curLvNum * STAT_PTS_PER_LV}pt`);
+        if (nv.includes('공격력 +0.43%')) nv = nv.replace('공격력 +0.43%', '공격력 +0.28%').replace('최대 HP +1', '최대 HP +0.8');
+        if (nv.includes('최대 HP +2.5')) nv = nv.replace('최대 HP +2.5', '최대 HP +2.2');
+        if (nv.includes('이동속도 +0.25%')) nv = nv.replace('이동속도 +0.25%', '이동속도 +0.22%').replace('공격속도 +0.15%', '공격속도 +0.12%');
+        if (nv.includes('공격속도 +0.3%')) nv = nv.replace('공격속도 +0.3%', '공격속도 +0.22%');
+        if (nv.includes('스킬 쿨감 +0.5%')) nv = nv.replace('스킬 쿨감 +0.5%', '스킬 쿨감 +0.28%');
         if (nv !== v) invTn.nodeValue = nv;
       }
 
@@ -27613,6 +27826,173 @@ function ensureResponsivePcLandscapeUI() {
       body.sao-vp-mobile-landscape .sao-exit-title { font-size: 16px !important; }
       body.sao-vp-mobile-landscape .sao-exit-sub { margin-bottom: 8px !important; font-size: 11px !important; }
       body.sao-vp-mobile-landscape .sao-exit-char-pill { margin-bottom: 10px !important; padding: 5px 9px !important; }
+
+      /* =====================================================================
+         V21.93 SAO FRIEND REQUEST / ACTION CONFIRMATION MODAL
+         ===================================================================== */
+      #modal-friend-confirm.sao-friend-confirm-backdrop {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 99940 !important;
+        background: rgba(2, 6, 23, 0.78) !important;
+        backdrop-filter: blur(6px) !important;
+        -webkit-backdrop-filter: blur(6px) !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 16px !important;
+        box-sizing: border-box !important;
+        pointer-events: auto !important;
+      }
+      #modal-friend-confirm.hidden { display: none !important; }
+      .sao-friend-confirm-card {
+        width: min(92vw, 360px);
+        padding: 16px 16px 15px;
+        border-radius: 17px;
+        background: linear-gradient(175deg, rgba(16, 29, 54, 0.98), rgba(8, 15, 31, 0.98));
+        border: 1.5px solid rgba(56, 189, 248, 0.56);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 24px rgba(56, 189, 248, 0.22);
+        text-align: center;
+        color: #f8fafc;
+        animation: saoExitPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        box-sizing: border-box;
+      }
+      .sao-fc-topbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .sao-fc-line {
+        flex: 1 1 auto;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.55), transparent);
+      }
+      .sao-fc-tag {
+        font-size: 9.5px;
+        font-weight: 900;
+        letter-spacing: 0.15em;
+        color: #7dd3fc;
+        white-space: nowrap;
+      }
+      .sao-fc-emblem {
+        width: 52px;
+        height: 52px;
+        margin: 0 auto 8px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.24), rgba(15, 23, 42, 0.9));
+        border: 1.5px solid rgba(125, 211, 252, 0.58);
+        box-shadow: 0 0 18px rgba(56, 189, 248, 0.32);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+      }
+      .sao-fc-emblem.danger {
+        background: radial-gradient(circle, rgba(239, 68, 68, 0.24), rgba(15, 23, 42, 0.9));
+        border-color: rgba(248, 113, 113, 0.6);
+        box-shadow: 0 0 18px rgba(239, 68, 68, 0.32);
+      }
+      .sao-fc-title {
+        margin: 0 0 10px;
+        font-size: 16.5px;
+        font-weight: 900;
+        color: #ffffff;
+      }
+      .sao-fc-target-card {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 12px;
+        margin-bottom: 10px;
+        border-radius: 11px;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        text-align: left;
+      }
+      .sao-fc-wep {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: rgba(56, 189, 248, 0.14);
+        border: 1px solid rgba(125, 211, 252, 0.35);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+      }
+      .sao-fc-target-meta { min-width: 0; flex: 1 1 auto; }
+      .sao-fc-name-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 14px;
+        color: #fef08a;
+      }
+      .sao-fc-lv {
+        font-size: 10.5px;
+        font-weight: 800;
+        color: #7dd3fc;
+        background: rgba(14, 165, 233, 0.18);
+        padding: 1px 6px;
+        border-radius: 6px;
+      }
+      .sao-fc-status {
+        margin-top: 2px;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .sao-fc-status.on { color: #34d399; }
+      .sao-fc-status.off { color: #94a3b8; }
+      .sao-fc-desc {
+        margin: 0 0 13px;
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: #cbd5e1;
+      }
+      .sao-fc-desc strong { color: #ffffff; }
+      .sao-fc-actions {
+        display: grid;
+        grid-template-columns: 0.85fr 1.15fr;
+        gap: 8px;
+      }
+      .sao-fc-btn {
+        border-radius: 10px;
+        padding: 10px 10px;
+        font-size: 12.5px;
+        font-weight: 900;
+        cursor: pointer;
+        border: 1.5px solid transparent;
+        white-space: nowrap;
+        transition: transform 0.12s ease;
+      }
+      .sao-fc-btn:active { transform: scale(0.96); }
+      .sao-fc-btn.cancel {
+        background: rgba(51, 65, 85, 0.82);
+        border-color: rgba(148, 163, 184, 0.42);
+        color: #e2e8f0;
+      }
+      .sao-fc-btn.ok {
+        background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        border-color: rgba(186, 230, 253, 0.72);
+        color: #ffffff;
+        box-shadow: 0 6px 16px rgba(14, 165, 233, 0.34);
+      }
+      .sao-fc-btn.ok.danger {
+        background: linear-gradient(135deg, rgba(239, 68, 68, 0.85), rgba(185, 28, 28, 0.92));
+        border-color: rgba(254, 202, 202, 0.65);
+        box-shadow: 0 6px 16px rgba(239, 68, 68, 0.32);
+      }
+      body.sao-vp-mobile-landscape .sao-friend-confirm-card {
+        padding: 12px 14px !important;
+      }
+      body.sao-vp-mobile-landscape .sao-fc-emblem {
+        width: 40px !important;
+        height: 40px !important;
+        font-size: 19px !important;
+        margin-bottom: 6px !important;
+      }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
