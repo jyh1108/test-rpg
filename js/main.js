@@ -2816,8 +2816,9 @@ function applyClientWorldSnapshot(ws) {
     const remoteMobs = Array.isArray(ws.mobs) ? ws.mobs : [];
     const seenIds = new Set();
 
+    const nowSnapMs = Date.now();
     remoteMobs.forEach((rm) => {
-      if (!rm || !rm.id) return;
+      if (!rm || !rm.id || (rm.hp || 0) <= 0) return;
       seenIds.add(rm.id);
       let m = state.mobs.find((x) => x.id === rm.id);
       if (!m) {
@@ -2843,13 +2844,22 @@ function applyClientWorldSnapshot(ws) {
         };
         state.mobs.push(m);
       } else {
+        if (m._predictedDead) {
+          if (nowSnapMs - (m._predictedDeadAt || 0) < 950) {
+            return;
+          }
+          m._predictedDead = false;
+          if (m.mesh) m.mesh.visible = true;
+        }
         if (rm.hp < m.hp && m.mesh?.userData?.animCtrl) {
           m.mesh.userData.animCtrl.triggerHit();
         }
         m.tx = rm.x;
         m.tz = rm.z;
         m.tRotY = rm.r || 0;
-        m.hp = rm.hp;
+        if (!m._lastLocalHitAt || nowSnapMs - m._lastLocalHitAt > 320 || rm.hp <= m.hp) {
+          m.hp = rm.hp;
+        }
         m.maxHp = rm.mhp || m.maxHp;
         m.stagger = rm.st || 0;
         m.staggeredTimer = rm.stT || 0;
@@ -2874,7 +2884,11 @@ function applyClientWorldSnapshot(ws) {
       if (!seenIds.has(lm.id)) {
         removeMobHpBar(lm);
         state.mobs.splice(i, 1);
-        combatVfx.addDyingMesh(lm.mesh, { isMidBoss: Boolean(lm.isMidBoss), x: lm.x, z: lm.z });
+        if (lm._predictedDead) {
+          if (lm.mesh) scene.remove(lm.mesh);
+        } else {
+          combatVfx.addDyingMesh(lm.mesh, { isMidBoss: Boolean(lm.isMidBoss), x: lm.x, z: lm.z });
+        }
         grantPersonalMobKillReward(lm);
       }
     }
@@ -2884,7 +2898,10 @@ function applyClientWorldSnapshot(ws) {
     b.tx = rb.x;
     b.tz = rb.z;
     b.tRotY = rb.r || 0;
-    b.hp = Math.max(0, rb.hp);
+    const nowBossSnapMs = Date.now();
+    if (!b._lastLocalHitAt || nowBossSnapMs - b._lastLocalHitAt > 320 || rb.hp <= b.hp) {
+      b.hp = Math.max(0, rb.hp);
+    }
     b.maxHp = rb.mhp || b.maxHp;
     b.stagger = rb.st || 0;
     b.staggeredTimer = rb.stT || 0;
@@ -2924,7 +2941,7 @@ function applyClientWorldSnapshot(ws) {
     if (Array.isArray(ws.mobs)) {
       const seenBossMobIds = new Set();
       ws.mobs.forEach((rm) => {
-        if (!rm || !rm.id) return;
+        if (!rm || !rm.id || (rm.hp || 0) <= 0) return;
         seenBossMobIds.add(rm.id);
         let m = state.mobs.find((x) => x.id === rm.id);
         if (!m) {
@@ -2940,23 +2957,277 @@ function applyClientWorldSnapshot(ws) {
           };
           state.mobs.push(m);
         } else {
+          if (m._predictedDead) {
+            if (nowBossSnapMs - (m._predictedDeadAt || 0) < 950) return;
+            m._predictedDead = false;
+            if (m.mesh) m.mesh.visible = true;
+          }
           if (rm.hp < m.hp && m.mesh?.userData?.animCtrl) m.mesh.userData.animCtrl.triggerHit();
           m.tx = rm.x; m.tz = rm.z; m.tRotY = rm.r || 0;
-          m.hp = Math.max(0, rm.hp); m.maxHp = rm.mhp || m.maxHp;
+          if (!m._lastLocalHitAt || nowBossSnapMs - m._lastLocalHitAt > 320 || rm.hp <= m.hp) {
+            m.hp = Math.max(0, rm.hp);
+          }
+          m.maxHp = rm.mhp || m.maxHp;
           m.stagger = rm.st || 0; m.staggeredTimer = rm.stT || 0;
         }
       });
       for (let i = state.mobs.length - 1; i >= 0; i--) {
-        if (!seenBossMobIds.has(state.mobs[i].id)) {
-          removeMobHpBar(state.mobs[i]);
-          if (state.mobs[i].mesh) scene.remove(state.mobs[i].mesh);
+        const lm = state.mobs[i];
+        if (!seenBossMobIds.has(lm.id)) {
+          removeMobHpBar(lm);
           state.mobs.splice(i, 1);
+          if (lm._predictedDead) {
+            if (lm.mesh) scene.remove(lm.mesh);
+          } else if (lm.mesh) {
+            combatVfx.addDyingMesh(lm.mesh, { isMidBoss: Boolean(lm.isMidBoss), x: lm.x, z: lm.z });
+          }
         }
       }
     }
   }
 }
 
+
+// === V21.92 MULTIPLAYER TEAMMATE SKILL & COMBAT VFX SYNC ===
+const REMOTE_SKILL_VFX_STYLE = {
+  shield_bash:         { kind: 'shield', color: 0x38bdf8, sub: 0xe0f2fe, radius: 3.1 },
+  howl:                { kind: 'dome',   color: 0xf97316, sub: 0xfde047, radius: 4.6 },
+  guardian_sanctuary:  { kind: 'dome',   color: 0x38bdf8, sub: 0xfef08a, radius: 4.8 },
+  aegis_counter:       { kind: 'shield', color: 0xfbbf24, sub: 0x38bdf8, radius: 3.6 },
+  horizontal_square:   { kind: 'multi',  color: 0x38bdf8, sub: 0xe0f2fe, hits: 4, radius: 3.2 },
+  sonic_leap:          { kind: 'thrust', color: 0x38bdf8, sub: 0x7dd3fc, len: 5.2, radius: 3.3 },
+  vertical_arc:        { kind: 'cross',  color: 0x60a5fa, sub: 0xe0f2fe, radius: 3.0 },
+  vorpal_strike:       { kind: 'thrust', color: 0xf43f5e, sub: 0xfde047, len: 6.2, radius: 3.6 },
+  nova_ascension:      { kind: 'multi',  color: 0x818cf8, sub: 0xfde047, hits: 4, radius: 3.8 },
+  linear:              { kind: 'thrust', color: 0xf472b6, sub: 0xffffff, len: 5.2, radius: 2.5 },
+  quadruple_pain:      { kind: 'thrust', color: 0xf472b6, sub: 0xfbcfe8, len: 4.8, hits: 3, radius: 2.8 },
+  flashing_penetrator: { kind: 'thrust', color: 0xfbbf24, sub: 0xf472b6, len: 6.4, radius: 3.2 },
+  luminous_sting:      { kind: 'thrust', color: 0xfde047, sub: 0xf472b6, len: 5.6, hits: 3, radius: 3.2 },
+  star_splash:         { kind: 'multi',  color: 0xf472b6, sub: 0xfef08a, hits: 5, radius: 3.6 },
+  rapid_bite:          { kind: 'multi',  color: 0xa855f7, sub: 0x34d399, hits: 3, radius: 2.6 },
+  shadow_stitch:       { kind: 'thrust', color: 0x8b5cf6, sub: 0x34d399, len: 4.8, radius: 2.9 },
+  venom_fang:          { kind: 'cross',  color: 0x10b981, sub: 0xa855f7, radius: 2.8 },
+  phantom_rush:        { kind: 'thrust', color: 0x34d399, sub: 0xc084fc, len: 5.6, hits: 2, radius: 3.2 },
+  phantom_assassinate: { kind: 'multi',  color: 0xc084fc, sub: 0x34d399, hits: 4, radius: 3.6 },
+  sunlight_slant:      { kind: 'cross',  color: 0xf97316, sub: 0xfde047, radius: 3.6 },
+  avalanche_cleave:    { kind: 'heavy',  color: 0xf97316, sub: 0xfef08a, radius: 4.2 },
+  cascade:             { kind: 'heavy',  color: 0x38bdf8, sub: 0xfde047, radius: 4.2 },
+  earth_shatter:       { kind: 'heavy',  color: 0xf59e0b, sub: 0xef4444, radius: 4.6 },
+  crimson_execution:   { kind: 'heavy',  color: 0xe11d48, sub: 0xfde047, radius: 4.8 },
+  cyclone_blade:       { kind: 'spin',   color: 0x38bdf8, sub: 0xa855f7, hits: 3, radius: 3.6 },
+  double_circular:     { kind: 'spin',   color: 0x06b6d4, sub: 0x818cf8, hits: 3, radius: 3.6 },
+  crimson_dance:       { kind: 'spin',   color: 0xf43f5e, sub: 0x38bdf8, hits: 4, radius: 3.8 },
+  starburst_stream:    { kind: 'multi',  color: 0x38bdf8, sub: 0x06b6d4, hits: 5, radius: 4.2 },
+  the_eclipse:         { kind: 'multi',  color: 0xf43f5e, sub: 0x38bdf8, hits: 5, radius: 4.5 },
+  end_revolver:        { kind: 'spin',   color: 0xfbbf24, sub: 0x38bdf8, hits: 4, radius: 4.0 }
+};
+
+function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
+  if (!peer || state.mode !== 'combat') return;
+  const px = Number(peer.tx ?? peer.x ?? 0);
+  const pz = Number(peer.tz ?? peer.z ?? 0);
+  const rotY = Number(peer.tRotY ?? peer.rotY ?? 0);
+  const fx = Math.sin(rotY);
+  const fz = Math.cos(rotY);
+  const rx = fz;
+  const rz = -fx;
+  const wepGlow = AI_ALLY_WEAPON_GLOW[peer.weaponTypeId] || 0x38bdf8;
+
+  if (actionType === 'dodge') {
+    combatVfx.spawnSkillWave({ x: px, z: pz, color: 0x34d399, maxRadius: 1.25, duration: 0.24 });
+    return;
+  }
+  if (actionType === 'guard') {
+    combatVfx.spawnSkillWave({ x: px, z: pz, color: 0x7dd3fc, maxRadius: 1.35, duration: 0.28 });
+    return;
+  }
+  if (actionType === 'parry') {
+    combatVfx.spawnSkillWave({ x: px, z: pz, color: 0xfde047, maxRadius: 2.6, duration: 0.32 });
+    combatVfx.spawnHitSparks({ x: px + fx * 0.7, y: 1.15, z: pz + fz * 0.7, color: 0xfde047, count: 14 });
+    spawnFloatingText('⚡ PARRY!', px, pz, '#fde047');
+    return;
+  }
+  if (actionType === 'attack') {
+    const step = typeof actionVal === 'number' ? actionVal : 0;
+    const isHeavy = peer.weaponTypeId === 'greatsword';
+    const isDual = peer.weaponTypeId === 'dual_blades';
+    combatVfx.spawnSlashArc({
+      x: px + fx * 0.5,
+      z: pz + fz * 0.5,
+      rotY,
+      color: wepGlow,
+      secondaryColor: isDual ? 0x06b6d4 : null,
+      radius: isHeavy ? 2.25 : 1.75,
+      tilt: step % 2 === 0 ? 0.22 : -0.26,
+      duration: 0.24,
+      doubleCross: isDual
+    });
+    combatVfx.spawnSaoSwordTrail({
+      startX: px - rx * 0.95 + fx * 0.6,
+      startZ: pz - rz * 0.95 + fz * 0.6,
+      endX: px + rx * 0.95 + fx * 1.45,
+      endZ: pz + rz * 0.95 + fz * 1.45,
+      y: 1.08,
+      glowColor: wepGlow,
+      width: isHeavy ? 0.52 : 0.34,
+      ringCount: 3,
+      ringRadius: 0.58,
+      duration: 0.26
+    });
+    return;
+  }
+
+  if (actionType !== 'skill1' && actionType !== 'skill2') return;
+
+  const sid = typeof actionVal === 'string' && actionVal ? actionVal : null;
+  const skDef = sid && SKILLS[sid] ? SKILLS[sid] : null;
+  const st = (sid && REMOTE_SKILL_VFX_STYLE[sid]) || {
+    kind: actionType === 'skill2' ? 'multi' : 'cross',
+    color: wepGlow,
+    sub: 0xfef08a,
+    hits: actionType === 'skill2' ? 3 : 2,
+    radius: actionType === 'skill2' ? 3.5 : 2.8
+  };
+
+  if (skDef?.name) {
+    spawnFloatingText(`⚡ ${skDef.name}`, px, pz, '#7dd3fc');
+  }
+
+  const getCurPeerPos = () => ({
+    x: Number(peer.x ?? px),
+    z: Number(peer.z ?? pz),
+    r: Number(peer.rotY ?? rotY)
+  });
+
+  if (st.kind === 'shield') {
+    combatVfx.spawnShieldBurst({ x: px, z: pz, rotY, color: st.color, coreColor: 0xffffff, radius: 2.1, travelDist: 2.4, duration: 0.42 });
+    combatVfx.spawnSkillWave({ x: px + fx * 1.5, z: pz + fz * 1.5, color: st.color, maxRadius: st.radius || 3.2, duration: 0.38 });
+    combatVfx.spawnHitSparks({ x: px + fx * 1.6, y: 1.1, z: pz + fz * 1.6, color: st.sub || 0xffffff, count: 14 });
+    return;
+  }
+
+  if (st.kind === 'dome') {
+    combatVfx.spawnSacredDome({ x: px, z: pz, radius: Math.min(3.8, (st.radius || 4.2) * 0.72), color: st.color, ringColor: st.sub || 0x7dd3fc, opacity: 0.44, duration: 0.85 });
+    combatVfx.spawnSkillWave({ x: px, z: pz, color: st.color, maxRadius: st.radius || 4.4, duration: 0.46 });
+    combatVfx.spawnHitSparks({ x: px, y: 1.35, z: pz, color: st.sub || 0xfde047, count: 16 });
+    return;
+  }
+
+  if (st.kind === 'thrust') {
+    const hitCount = st.hits || 1;
+    const beamLen = st.len || 5.0;
+    for (let i = 0; i < hitCount; i++) {
+      const delay = i * 0.11;
+      const runThrust = () => {
+        if (state.mode !== 'combat') return;
+        const cp = getCurPeerPos();
+        const cfx = Math.sin(cp.r), cfz = Math.cos(cp.r);
+        const crx = cfz, crz = -cfx;
+        const lat = (i - (hitCount - 1) * 0.5) * 0.38;
+        combatVfx.spawnSaoSwordTrail({
+          startX: cp.x + crx * lat,
+          startZ: cp.z + crz * lat,
+          endX: cp.x + cfx * beamLen + crx * lat,
+          endZ: cp.z + cfz * beamLen + crz * lat,
+          y: 1.12 + (i % 2) * 0.12,
+          glowColor: i % 2 === 0 ? st.color : (st.sub || st.color),
+          width: 0.58,
+          ringCount: 6,
+          ringRadius: 0.85,
+          duration: 0.40,
+          drawDuration: 0.08
+        });
+        combatVfx.spawnSkillWave({ x: cp.x + cfx * (beamLen * 0.55), z: cp.z + cfz * (beamLen * 0.55), color: st.color, maxRadius: st.radius || 2.8, duration: 0.34 });
+        combatVfx.spawnHitSparks({ x: cp.x + cfx * (beamLen * 0.65), y: 1.15, z: cp.z + cfz * (beamLen * 0.65), color: st.sub || 0xffffff, count: 12 });
+      };
+      if (delay <= 0) runThrust();
+      else state.pendingSkillEvents.push({ delay, fn: runThrust });
+    }
+    return;
+  }
+
+  if (st.kind === 'heavy') {
+    combatVfx.spawnSlashArc({ x: px + fx * 0.8, z: pz + fz * 0.8, rotY, color: st.color, secondaryColor: st.sub, radius: 2.85, tilt: 0.12, duration: 0.38, doubleCross: true });
+    combatVfx.spawnSaoSwordTrail({
+      startX: px - fx * 0.2, startZ: pz - fz * 0.2, startY: 2.35,
+      endX: px + fx * 3.4, endZ: pz + fz * 3.4, endY: 0.25,
+      glowColor: st.color, width: 0.86, ringCount: 7, ringRadius: 1.15, duration: 0.48
+    });
+    combatVfx.spawnSkillWave({ x: px + fx * 1.9, z: pz + fz * 1.9, color: st.color, maxRadius: st.radius || 4.4, duration: 0.44 });
+    combatVfx.spawnHitSparks({ x: px + fx * 2.1, y: 0.85, z: pz + fz * 2.1, color: st.sub || 0xfde047, count: 18 });
+    return;
+  }
+
+  if (st.kind === 'spin') {
+    const spins = st.hits || 3;
+    for (let i = 0; i < spins; i++) {
+      const delay = i * 0.12;
+      const runSpin = () => {
+        if (state.mode !== 'combat') return;
+        const cp = getCurPeerPos();
+        combatVfx.spawnSlashArc({
+          x: cp.x, z: cp.z, rotY: cp.r + i * 1.4,
+          color: i % 2 === 0 ? st.color : (st.sub || st.color),
+          secondaryColor: st.sub || st.color,
+          radius: 2.45 + i * 0.18,
+          tilt: i % 2 === 0 ? 0.18 : -0.18,
+          duration: 0.34,
+          spinArc: 4.8,
+          doubleCross: true
+        });
+        combatVfx.spawnSkillWave({ x: cp.x, z: cp.z, color: i % 2 === 0 ? st.color : (st.sub || st.color), maxRadius: (st.radius || 3.6) * (0.85 + i * 0.08), duration: 0.34 });
+        combatVfx.spawnHitSparks({ x: cp.x, y: 1.1, z: cp.z, color: st.sub || 0xffffff, count: 10 });
+      };
+      if (delay <= 0) runSpin();
+      else state.pendingSkillEvents.push({ delay, fn: runSpin });
+    }
+    return;
+  }
+
+  const bursts = st.hits || 2;
+  for (let i = 0; i < bursts; i++) {
+    const delay = i * 0.11;
+    const isFinal = i === bursts - 1;
+    const runBurst = () => {
+      if (state.mode !== 'combat') return;
+      const cp = getCurPeerPos();
+      const cfx = Math.sin(cp.r), cfz = Math.cos(cp.r);
+      const crx = cfz, crz = -cfx;
+      const col = i % 2 === 0 ? st.color : (st.sub || st.color);
+      const sign = i % 2 === 0 ? 1 : -1;
+      combatVfx.spawnSlashArc({
+        x: cp.x + cfx * 0.8,
+        z: cp.z + cfz * 0.8,
+        rotY: cp.r + sign * 0.35,
+        color: col,
+        secondaryColor: isFinal ? (st.sub || 0xffffff) : null,
+        radius: isFinal ? 2.65 : 2.15,
+        tilt: sign * 0.32,
+        duration: isFinal ? 0.38 : 0.28,
+        doubleCross: isFinal || bursts >= 4
+      });
+      combatVfx.spawnSaoSwordTrail({
+        startX: cp.x - crx * 1.45 * sign + cfx * 0.5,
+        startZ: cp.z - crz * 1.45 * sign + cfz * 0.5,
+        startY: 0.85 + (i % 3) * 0.28,
+        endX: cp.x + crx * 1.45 * sign + cfx * 2.55,
+        endZ: cp.z + crz * 1.45 * sign + cfz * 2.55,
+        endY: 1.35 - (i % 2) * 0.35,
+        glowColor: col,
+        width: isFinal ? 0.72 : 0.48,
+        ringCount: isFinal ? 6 : 4,
+        ringRadius: isFinal ? 1.0 : 0.72,
+        duration: isFinal ? 0.44 : 0.30
+      });
+      if (i === 0 || isFinal) {
+        combatVfx.spawnSkillWave({ x: cp.x + cfx * 1.35, z: cp.z + cfz * 1.35, color: col, maxRadius: isFinal ? (st.radius || 3.8) : 2.6, duration: 0.36 });
+        combatVfx.spawnHitSparks({ x: cp.x + cfx * 1.5, y: 1.15, z: cp.z + cfz * 1.5, color: st.sub || 0xffffff, count: isFinal ? 16 : 9 });
+      }
+    };
+    if (delay <= 0) runBurst();
+    else state.pendingSkillEvents.push({ delay, fn: runBurst });
+  }
+}
 
 // === v21.74 PARTY MEMBER FLOOR PROGRESS SYNC & PREREQUISITE FLOOR GATE ===
 const peerFloorProgressMap = {};
@@ -3271,12 +3542,16 @@ initPartyBoardUI({
         peer.parryWindowUntil = nowTs + 680;
       }
       const rCtrl = peer.mesh?.userData?.animCtrl;
+      const skillIdArg = typeof remote.aV === 'string' && remote.aV ? remote.aV : null;
       if (rCtrl) {
-        if (remote.aT === 'attack') rCtrl.triggerAttack(remote.aV || 0);
-        else if (remote.aT === 'skill1') rCtrl.triggerSkill(1);
-        else if (remote.aT === 'skill2') rCtrl.triggerSkill(2);
+        if (remote.aT === 'attack') rCtrl.triggerAttack(typeof remote.aV === 'number' ? remote.aV : 0);
+        else if (remote.aT === 'skill1') rCtrl.triggerSkill(1, skillIdArg);
+        else if (remote.aT === 'skill2') rCtrl.triggerSkill(2, skillIdArg);
         else if (remote.aT === 'dodge') rCtrl.triggerDodge();
         else if (remote.aT === 'guard' && typeof rCtrl.triggerGuard === 'function') rCtrl.triggerGuard(1.0);
+      }
+      if (state.mode === 'combat' && typeof spawnRemotePeerActionVfx === 'function') {
+        spawnRemotePeerActionVfx(peer, remote.aT, remote.aV);
       }
     }
   },
@@ -7875,7 +8150,8 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
   }
 
   if (!fromRemote && isOnlineClient(save)) {
-    mob.hp = Math.max(1, mob.hp - finalDmg);
+    const predictedHp = mob.hp - finalDmg;
+    mob._lastLocalHitAt = Date.now();
     sendOnlineHitEvent({
       target: 'mob',
       mobId: mob.id,
@@ -7884,6 +8160,26 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
       stagger: staggerGain,
       dmgType
     });
+    if (predictedHp <= 0 && !mob._predictedDead) {
+      mob.hp = 0;
+      mob._predictedDead = true;
+      mob._predictedDeadAt = Date.now();
+      removeMobHpBar(mob);
+      if (mob.mesh) mob.mesh.visible = false;
+      combatVfx.spawnPolygonShatter({
+        x: mob.x,
+        y: mob.isMidBoss ? 1.25 : 0.85,
+        z: mob.z,
+        radius: mob.isMidBoss ? 0.95 : 0.62,
+        height: mob.isMidBoss ? 1.6 : 1.1,
+        solidCount: mob.isMidBoss ? 48 : 30,
+        glowCount: mob.isMidBoss ? 30 : 18,
+        waveRadius: mob.isMidBoss ? 3.2 : 2.1
+      });
+      if (mob.isMidBoss) state.shakeTimer = 0.22;
+    } else {
+      mob.hp = Math.max(1, predictedHp);
+    }
     return;
   }
 
@@ -7906,6 +8202,10 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
     const idx = state.mobs.indexOf(mob);
     if (idx !== -1) state.mobs.splice(idx, 1);
 
+    if (isOnlineHost(save)) {
+      broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+    }
+
     if (mob.isBossSummon || state.combatType !== 'dungeon') {
       showToast(`💥 소환된 [${mob.name}] 격파!`);
       return;
@@ -7917,15 +8217,21 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
     if (!dg) return;
     if (state.mobs.length === 0) {
       if (state.dungeonWave < dg.waves.length) {
-        state.dungeonWaveDelay = 1.65;
+        state.dungeonWaveDelay = 1.15;
         showToast(`✅ WAVE ${state.dungeonWave} 클리어! 다음 웨이브 접근 중...`);
       } else if (!state.victoryPending) {
         clearAllTelegraphs();
         setMechanicBanner('');
         if (isOnlineHost(save)) broadcastOnlineOutcome('dungeon_victory');
         state.victoryPending = 'dungeon';
-        state.victoryDelay = 1.80;
+        state.victoryDelay = 1.65;
       }
+    }
+  } else if (isOnlineHost(save)) {
+    const nowHitSync = Date.now();
+    if (nowHitSync - (state._lastHostHitSyncMs || 0) >= 85) {
+      state._lastHostHitSyncMs = nowHitSync;
+      broadcastOnlineWorld(buildHostWorldSnapshot(), true);
     }
   }
 }
@@ -8057,7 +8363,13 @@ function performAttack(skillObj = null) {
     recordMyDuelAction(skillObj ? (isSk2 ? 'skill2' : 'skill1') : 'attack', pCtrl ? pCtrl.comboIndex : 0);
     notifyDuelAiPlayerAttack(Boolean(skillObj));
   } else {
-    broadcastOnlineAction(skillObj ? (isSk2 ? 'skill2' : 'skill1') : 'attack', pCtrl ? pCtrl.comboIndex : 0);
+    broadcastOnlineAction(
+      skillObj ? (isSk2 ? 'skill2' : 'skill1') : 'attack',
+      skillObj ? skillObj.id : (pCtrl ? pCtrl.comboIndex : 0)
+    );
+    if (isOnlineMultiParty(save)) {
+      syncOnlinePartyFrame(save, state.player, 'combat', 0, 0, true);
+    }
   }
 
   if (skillObj?.healParty) { grantPartyHeal(skillObj.healParty); }
@@ -11216,7 +11528,8 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     spawnFloatingText(`${prefix}${dmg}${isCrit ? '!' : ''}`, state.boss.x + (Math.random() - 0.5), state.boss.z, color);
 
     if (isOnlineClient(save)) {
-      state.boss.hp = Math.max(1, state.boss.hp - dmg);
+      state.boss._lastLocalHitAt = Date.now();
+      state.boss.hp = Math.max(0, state.boss.hp - dmg);
       sendOnlineHitEvent({ target: 'boss', dmg, crit: isCrit, stagger: staggerGain, dmgType });
       return;
     }
@@ -11412,9 +11725,18 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       state.boss.mesh = null;
     }
     state.shakeTimer = 0.38;
-    if (isOnlineHost(save)) broadcastOnlineOutcome('boss_victory');
+    if (isOnlineHost(save)) {
+      broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+      broadcastOnlineOutcome('boss_victory');
+    }
     state.victoryPending = 'boss';
-    state.victoryDelay = 2.35;
+    state.victoryDelay = 2.15;
+  } else if (isOnlineHost(save)) {
+    const nowBossSync = Date.now();
+    if (nowBossSync - (state._lastHostHitSyncMs || 0) >= 85) {
+      state._lastHostHitSyncMs = nowBossSync;
+      broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+    }
   }
 }
 
@@ -15577,7 +15899,10 @@ function startGuardHold() {
   const pCtrl = state.player.mesh?.userData?.animCtrl;
   if (pCtrl && typeof pCtrl.triggerGuard === 'function') pCtrl.triggerGuard(2.0);
   document.getElementById('btn-guard')?.classList.add('guarding');
-  if (state.combatType !== 'duel') broadcastOnlineAction('guard', 0);
+  if (state.combatType !== 'duel') {
+    broadcastOnlineAction('guard', 0);
+    if (isOnlineMultiParty(save)) syncOnlinePartyFrame(save, state.player, 'combat', 0, 0, true);
+  }
 }
 
 function releaseGuardHold() {
@@ -16003,7 +16328,10 @@ function triggerDodge() {
   if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerDodge(0.32);
   combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x34d399, maxRadius: 1.1, duration: 0.22 });
   if (state.combatType === 'duel') recordMyDuelAction('dodge', 0);
-  else broadcastOnlineAction('dodge', 0);
+  else {
+    broadcastOnlineAction('dodge', 0);
+    if (isOnlineMultiParty(save)) syncOnlinePartyFrame(save, state.player, 'combat', 0, 0, true);
+  }
 }
 
 function triggerSkill1() {
@@ -17020,8 +17348,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_92Note = {
+    version: 'v2.1.92 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[멀티플레이 파티 팀원 스킬·공격 이펙트 실시간 표시] 파티원이 사용한 30종 무기 스킬 ID와 공격/회피/가드/패링 액션을 즉시 전송·수신하도록 개선 — 팀원 캐릭터에서 실제 SAO 검기 궤적·참격 아크·방패 충격파·성역 돔·스파크 및 스킬명이 실시간으로 표시됨',
+      '[멀티플레이 적 처치·피해 동기화 고속화] 호스트가 적 처치 및 타격 시 즉시 월드 스냅샷을 강제 전송하고, 클라이언트도 막타 시 1HP 멈춤 현상 없이 즉시 파편 소멸 연출(낙관적 처치 예측 + 950ms 안전 보정)을 적용해 처치 체감 속도를 대폭 개선',
+      '[마을 폰 뒤로가기 종료 확인 SAO UI 전면 리뉴얼] 크롬/삼성 인터넷 모바일 브라우저에서 뒤로가기가 씹히지 않도록 사용자 제스처 기반 히스토리 가드를 보강하고, 퀵메뉴·모달 닫기 후 마을에서 뒤로가기 시 캐릭터·저장 상태 배지가 포함된 고급 SAO [정말 종료하시겠습니까?] 팝업 출력'
+    ]
+  };
   const v2_1_91Note = {
-    version: 'v2.1.91 (현재 버전)',
+    version: 'v2.1.91',
     date: '2026-12-08',
     items: [
       '[AI 파티 사망 시 즉시 종료 & 멀티 파티 관전 모드 추가] 솔로·AI 동료 파티에서는 플레이어가 쓰러지면 즉시 전투가 종료되도록 일원화하고, 사전 멀티플레이 파티에서는 본인이 쓰러져도 생존 파티원을 따라가는 관전 모드(#spectate-bar)로 자동 전환 — [◀ 이전 / 다음 ▶] 버튼 및 좌측 파티원 목록 터치로 시점 전환, 전원 전멸 시 동기화 패배, 파티원 클리어 시 보상 함께 획득 지원',
@@ -18419,7 +18756,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -19148,7 +19485,21 @@ function renderPartyModal() {
   });
   document.getElementById('btn-sao-open-exit')?.addEventListener('click', () => {
     closeAllModals();
+    const pill = document.getElementById('exit-confirm-char-pill');
+    const txt = document.getElementById('exit-confirm-char-text');
+    const syncB = document.getElementById('exit-confirm-sync-badge');
+    if (pill && txt && save) {
+      const eqWep = save.equipped?.weapon;
+      const wt = WEAPON_TYPES[eqWep?.weaponTypeId || 'sword_shield'] || WEAPON_TYPES.sword_shield;
+      txt.textContent = `${wt.icon || '⚔️'} ${save.name} · Lv.${save.level || 1} · ${save.unlockedFloor || 1}F`;
+      if (syncB) {
+        const csNow = getCloudStatus();
+        syncB.textContent = csNow.isRegistered ? `☁️ ${csNow.username || '계정'} 동기화` : '☁️ 클라우드 저장';
+      }
+      pill.classList.remove('hidden');
+    }
     document.getElementById('modal-exit-confirm')?.classList.remove('hidden');
+    if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
   });
 }
 
@@ -21035,101 +21386,149 @@ function startSocialSystems() {
 // Apply thermal-optimized graphics preset right on startup
 applyGraphicsPreset(perfConfig.presetId, false);
 
-// === V18.2 MOBILE BACK-BUTTON "게임을 종료하시겠습니까?" GUARD ===
+// === V21.92 MOBILE BACK-BUTTON "정말 종료하시겠습니까?" SAO GUARD (Chrome / Samsung Internet User-Gesture Safe) ===
 (function initMobileBackExitGuard() {
   const exitModal = document.getElementById('modal-exit-confirm');
   const btnCancel = document.getElementById('btn-exit-cancel');
   const btnOk = document.getElementById('btn-exit-ok');
   if (!exitModal) return;
 
-  let guardArmed = false;
+  let gestureGuardArmed = false;
+  let guardSeq = 1;
   let allowingExit = false;
 
-  const armHistoryGuard = () => {
+  const pushGuardEntry = (forceNew = false) => {
     if (allowingExit) return;
     try {
-      if (!history.state || !history.state.aincradGuard) {
-        history.pushState({ aincradGuard: true }, '', window.location.href);
+      if (forceNew || !history.state || !history.state.aincradGuard) {
+        guardSeq += 1;
+        history.pushState({ aincradGuard: true, seq: guardSeq }, '', window.location.href);
       }
-      guardArmed = true;
     } catch {}
   };
 
-  // Arm immediately and re-verify on first user gesture (required by some mobile browsers)
-  armHistoryGuard();
-  const armOnGesture = () => {
-    if (!guardArmed) armHistoryGuard();
+  pushGuardEntry(false);
+  const armOnUserGesture = () => {
+    if (allowingExit) return;
+    if (!gestureGuardArmed) {
+      gestureGuardArmed = true;
+      pushGuardEntry(true);
+    }
   };
-  window.addEventListener('pointerdown', armOnGesture, { passive: true });
-  window.addEventListener('touchstart', armOnGesture, { passive: true });
+  window.addEventListener('pointerdown', armOnUserGesture, { passive: true });
+  window.addEventListener('touchstart', armOnUserGesture, { passive: true });
+  window.addEventListener('click', armOnUserGesture, { passive: true });
+
+  const openExitConfirmUi = () => {
+    const pill = document.getElementById('exit-confirm-char-pill');
+    const txt = document.getElementById('exit-confirm-char-text');
+    const syncB = document.getElementById('exit-confirm-sync-badge');
+    if (pill && txt) {
+      if (save) {
+        const eqWep = save.equipped?.weapon;
+        const wt = WEAPON_TYPES[eqWep?.weaponTypeId || 'sword_shield'] || WEAPON_TYPES.sword_shield;
+        txt.textContent = `${wt.icon || '⚔️'} ${save.name} · Lv.${save.level || 1} · ${save.unlockedFloor || 1}F`;
+        if (syncB) {
+          const cs = getCloudStatus();
+          syncB.textContent = cs.isRegistered
+            ? `☁️ ${cs.username || '계정'} 동기화`
+            : (cs.status === 'online' ? '☁️ 클라우드 저장' : '💾 로컬 저장');
+        }
+        pill.classList.remove('hidden');
+      } else {
+        pill.classList.add('hidden');
+      }
+    }
+    resetMovementInput();
+    exitModal.classList.remove('hidden');
+    if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+  };
+
+  const closeExitConfirmUi = () => {
+    exitModal.classList.add('hidden');
+    if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+  };
 
   window.addEventListener('popstate', () => {
     if (allowingExit) return;
+    pushGuardEntry(true);
 
-    // Re-push guard state so subsequent back presses are also caught cleanly
-    try { history.pushState({ aincradGuard: true }, '', window.location.href); } catch {}
-
-    // 1) If Exit Confirm modal is already open, close it
     if (!exitModal.classList.contains('hidden')) {
-      exitModal.classList.add('hidden');
+      closeExitConfirmUi();
       return;
     }
 
-    // 1.2) Close Solo AI Confirm Popup first (keeps Tower Modal open behind it)
+    const qDrawerEl = document.getElementById('quick-drawer');
+    if (qDrawerEl && qDrawerEl.classList.contains('open')) {
+      qDrawerEl.classList.remove('open');
+      if (typeof setQuickToggleArrowState === 'function') setQuickToggleArrowState(false);
+      if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+      return;
+    }
+
     const aiConfirmModal = document.getElementById('modal-ai-confirm');
     if (aiConfirmModal && !aiConfirmModal.classList.contains('hidden')) {
       closeSoloAiConfirmModal();
       return;
     }
 
-    // 1.5) Close custom SAO Select Picker or Batch Salvage Confirm popup first
-    const customPopup = document.getElementById('sao-select-overlay') || document.getElementById('inv-salvage-confirm-overlay');
+    const customPopup = document.getElementById('sao-select-overlay') || document.getElementById('inv-salvage-confirm-overlay') || document.getElementById('sao-party-floor-alert');
     if (customPopup) {
       customPopup.remove();
       return;
     }
 
-    // 2) If a Pet Gacha result/rates overlay is open, close it first
     const petClose = document.getElementById('pet-res-close-x') || document.getElementById('pet-rate-close');
     if (petClose) {
       petClose.click();
       return;
     }
 
-    // 3) If any in-game modal (Inventory/Shop/Guild/Party/Tower/Menu) is open, close it first
     if (isAnyModalOpen()) {
       closeAllModals();
       return;
     }
 
-    // 4) On main screen (Town / Combat / Character Select) -> Ask "게임을 종료하시겠습니까?"
-    resetMovementInput();
-    exitModal.classList.remove('hidden');
+    if (state.mode === 'combat') {
+      document.getElementById('btn-open-menu')?.click();
+      return;
+    }
+
+    openExitConfirmUi();
   });
 
   if (btnCancel) {
     btnCancel.addEventListener('click', () => {
-      exitModal.classList.add('hidden');
+      closeExitConfirmUi();
     });
   }
 
   exitModal.addEventListener('click', (e) => {
-    if (e.target === exitModal) exitModal.classList.add('hidden');
+    if (e.target === exitModal) closeExitConfirmUi();
   });
 
   if (btnOk) {
     btnOk.addEventListener('click', async () => {
       allowingExit = true;
-      exitModal.classList.add('hidden');
+      btnOk.disabled = true;
+      const origHtml = btnOk.innerHTML;
+      btnOk.innerHTML = '<span>💾 저장 중...</span>';
       try {
         persistAccount();
+        if (typeof markMyPresenceOffline === 'function') {
+          markMyPresenceOffline().catch(() => {});
+        }
         if (getCloudStatus().status === 'online') {
           await Promise.race([
             saveCloudAccountNow(account),
-            new Promise((r) => setTimeout(r, 600))
+            new Promise((r) => setTimeout(r, 700))
           ]);
         }
       } catch {}
+
+      closeExitConfirmUi();
+      btnOk.disabled = false;
+      btnOk.innerHTML = origHtml;
 
       try { window.close(); } catch {}
       try {
@@ -21137,7 +21536,6 @@ applyGraphicsPreset(perfConfig.presetId, false);
       } catch {
         history.back();
       }
-      // Fallback hint if mobile browser tab was opened directly without prior history
       setTimeout(() => {
         if (!document.hidden && typeof showToast === 'function') {
           showToast('💾 저장 완료! 브라우저 탭을 닫거나 뒤로가기를 한 번 더 눌러 종료해 주세요.');
@@ -27052,6 +27450,169 @@ function ensureResponsivePcLandscapeUI() {
         box-shadow: 0 0 12px rgba(251, 191, 36, 0.65) !important;
         animation: saoStatGoldPulse 1.5s ease-in-out infinite !important;
       }
+
+      /* =====================================================================
+         V21.92 POLISHED SAO EXIT CONFIRMATION MODAL (#modal-exit-confirm)
+         ===================================================================== */
+      @keyframes saoExitPopIn {
+        from { opacity: 0; transform: scale(0.92) translateY(8px); }
+        to   { opacity: 1; transform: scale(1) translateY(0); }
+      }
+      #modal-exit-confirm.sao-exit-backdrop {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 99950 !important;
+        background: radial-gradient(circle at 50% 42%, rgba(15, 23, 42, 0.72), rgba(2, 6, 23, 0.88)) !important;
+        backdrop-filter: blur(8px) !important;
+        -webkit-backdrop-filter: blur(8px) !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 16px !important;
+        box-sizing: border-box !important;
+        pointer-events: auto !important;
+      }
+      #modal-exit-confirm.hidden {
+        display: none !important;
+      }
+      #modal-exit-confirm .sao-exit-card {
+        width: min(92vw, 370px) !important;
+        padding: 18px 18px 16px !important;
+        border-radius: 18px !important;
+        background: linear-gradient(175deg, rgba(16, 28, 52, 0.97), rgba(7, 13, 28, 0.98)) !important;
+        border: 1.5px solid rgba(56, 189, 248, 0.56) !important;
+        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72), 0 0 28px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+        text-align: center !important;
+        color: #f8fafc !important;
+        animation: saoExitPopIn 0.20s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+        box-sizing: border-box !important;
+      }
+      .sao-exit-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .sao-exit-line {
+        flex: 1 1 auto;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.55), transparent);
+      }
+      .sao-exit-tag {
+        font-size: 9.5px;
+        font-weight: 900;
+        letter-spacing: 0.16em;
+        color: #7dd3fc;
+        white-space: nowrap;
+      }
+      .sao-exit-emblem {
+        position: relative;
+        width: 62px;
+        height: 62px;
+        margin: 0 auto 12px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.22), rgba(15, 23, 42, 0.9));
+        border: 1.5px solid rgba(125, 211, 252, 0.55);
+        box-shadow: 0 0 20px rgba(56, 189, 248, 0.32);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .sao-exit-ring-outer {
+        position: absolute;
+        inset: -5px;
+        border-radius: 50%;
+        border: 1.5px dashed rgba(253, 224, 71, 0.42);
+        pointer-events: none;
+      }
+      .sao-exit-title {
+        margin: 0 0 6px !important;
+        font-size: 18px !important;
+        font-weight: 900 !important;
+        color: #ffffff !important;
+        letter-spacing: -0.01em !important;
+        text-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+      }
+      .sao-exit-sub {
+        margin: 0 0 12px !important;
+        font-size: 12px !important;
+        line-height: 1.5 !important;
+        color: #cbd5e1 !important;
+      }
+      .sao-exit-char-pill {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 7px 11px;
+        margin: 0 0 14px;
+        border-radius: 10px;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #f8fafc;
+      }
+      .sao-exit-char-pill.hidden { display: none !important; }
+      .sao-exit-sync-badge {
+        font-size: 10px;
+        font-weight: 800;
+        color: #6ee7b7;
+        background: rgba(16, 185, 129, 0.16);
+        border: 1px solid rgba(52, 211, 153, 0.36);
+        padding: 2px 7px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .sao-exit-actions {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 9px !important;
+      }
+      .sao-exit-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 11px 12px;
+        border-radius: 11px;
+        font-size: 13px;
+        font-weight: 900;
+        cursor: pointer;
+        border: 1.5px solid transparent;
+        transition: transform 0.12s ease, filter 0.12s ease;
+        white-space: nowrap;
+      }
+      .sao-exit-btn:active { transform: scale(0.96); }
+      .sao-exit-btn.stay {
+        background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        border-color: rgba(186, 230, 253, 0.7);
+        color: #ffffff;
+        box-shadow: 0 6px 16px rgba(14, 165, 233, 0.34);
+      }
+      .sao-exit-btn.quit {
+        background: linear-gradient(135deg, rgba(239, 68, 68, 0.28), rgba(185, 28, 28, 0.42));
+        border-color: rgba(248, 113, 113, 0.65);
+        color: #fecaca;
+        box-shadow: 0 4px 14px rgba(239, 68, 68, 0.22);
+      }
+      .sao-exit-btn-ico {
+        font-size: 13px;
+        line-height: 1;
+      }
+      body.sao-vp-mobile-landscape #modal-exit-confirm .sao-exit-card {
+        width: min(72vw, 370px) !important;
+        padding: 12px 16px !important;
+      }
+      body.sao-vp-mobile-landscape .sao-exit-emblem {
+        width: 46px !important;
+        height: 46px !important;
+        margin-bottom: 8px !important;
+      }
+      body.sao-vp-mobile-landscape .sao-exit-title { font-size: 16px !important; }
+      body.sao-vp-mobile-landscape .sao-exit-sub { margin-bottom: 8px !important; font-size: 11px !important; }
+      body.sao-vp-mobile-landscape .sao-exit-char-pill { margin-bottom: 10px !important; padding: 5px 9px !important; }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
