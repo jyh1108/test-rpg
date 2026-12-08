@@ -181,7 +181,84 @@
       <span class="sao-ld-pct" id="sao-ld-pct">5%</span>
     </div>
     <div class="sao-ld-tip" id="sao-ld-tip">💡 TIP: 아이디로 로그인하면 다른 PC·브라우저에서도 캐릭터를 바로 이어할 수 있습니다.</div>
+    <div id="sao-ld-audio-hint" style="margin-top:12px;font-size:11px;font-weight:800;color:#7dd3fc;opacity:0.85;letter-spacing:0.03em;transition:opacity 0.3s ease;">🔊 화면을 터치하면 로비 브금이 서서히 시작됩니다</div>
   </div>
+  <script>
+    // V21.109: Start Lobby BGM smooth fade-in immediately from the Loading Screen!
+    (function bootEarlyLobbyBgm() {
+      try {
+        var raw = localStorage.getItem('aincrad_bgm_prefs_v21110');
+        var enabled = true;
+        var bgmPct = 50;
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (p && typeof p === 'object') {
+            enabled = p.enabled !== false;
+            if (typeof p.bgmPct === 'number') bgmPct = Math.max(0, Math.min(100, Math.round(p.bgmPct)));
+          }
+        } else {
+          var oldRaw = localStorage.getItem('aincrad_bgm_prefs_v21104');
+          if (oldRaw) {
+            var op = JSON.parse(oldRaw);
+            if (op && typeof op === 'object') enabled = op.enabled !== false;
+          }
+        }
+        var a = new Audio('./assets/audio/bgm_lobby.mp3');
+        a.loop = true;
+        a.preload = 'auto';
+        a.volume = 0;
+        a.playsInline = true;
+        a.muted = !enabled;
+        window.__saoBootLobbyBgm = a;
+        window.__saoBootBgmState = { unlocked: false, progress: 0, handedOff: false };
+
+        var hideHint = function() {
+          var h = document.getElementById('sao-ld-audio-hint');
+          if (h) h.style.opacity = '0';
+        };
+        if (!enabled || bgmPct <= 0) {
+          hideHint();
+          return;
+        }
+        var maxGain = Math.max(0, Math.min(0.074, Math.pow(bgmPct / 100, 1.5) * 0.074));
+        var fadeTimer = null;
+        var startFade = function() {
+          if (fadeTimer || window.__saoBootBgmState.handedOff) return;
+          fadeTimer = setInterval(function() {
+            if (window.__saoBootBgmState.handedOff || a.paused || a.muted) {
+              clearInterval(fadeTimer); fadeTimer = null; return;
+            }
+            window.__saoBootBgmState.progress = Math.min(1, window.__saoBootBgmState.progress + (40 / 2600));
+            a.volume = Math.max(0, Math.min(1, maxGain * Math.pow(window.__saoBootBgmState.progress, 1.5)));
+            if (window.__saoBootBgmState.progress >= 1) {
+              clearInterval(fadeTimer); fadeTimer = null;
+            }
+          }, 40);
+        };
+        var tryPlayEarly = function(ev) {
+          if (window.__saoBootBgmState.handedOff || window.__saoBootBgmState.unlocked) return;
+          if (ev && ev.target && ev.target.closest && ev.target.closest('#btn-lobby-bgm-toggle, #btn-hud-bgm-toggle, #btn-sao-bgm-master')) return;
+          a.volume = 0;
+          var pr = a.play();
+          if (pr && typeof pr.then === 'function') {
+            pr.then(function() {
+              if (window.__saoBootBgmState.handedOff) return;
+              window.__saoBootBgmState.unlocked = true;
+              hideHint();
+              startFade();
+            }).catch(function() {});
+          }
+        };
+        // Attempt immediate autoplay right on the loading screen
+        tryPlayEarly();
+        // If mobile browser blocks autoplay until gesture, unlock immediately on ANY touch/click during loading
+        window.addEventListener('pointerdown', tryPlayEarly, { passive: true, capture: true });
+        window.addEventListener('touchstart', tryPlayEarly, { passive: true, capture: true });
+        window.addEventListener('touchend', tryPlayEarly, { passive: true, capture: true });
+        window.addEventListener('click', tryPlayEarly, { passive: true, capture: true });
+      } catch (e) {}
+    })();
+  </script>
 
   <div id="game-container"></div>
   <div id="low-hp-vignette" class="low-hp-vignette" aria-hidden="true"></div>
