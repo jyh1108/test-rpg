@@ -151,6 +151,221 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
     });
   }
 })();
+
+// ==============================================================================
+// V21.94 3-SLOT SKILL SYSTEM + 6 WEAPON Lv.3 NEW SKILLS + LEVEL UNLOCK ROADMAP
+// Unlock Roadmap: Lv.1 (기본) → Lv.3 (신규) → Lv.8 (3슬롯 완성) → Lv.16 → Lv.26 → Lv.38
+// ==============================================================================
+const SKILL_UNLOCK_LEVELS_V2194 = [1, 3, 8, 16, 26, 38];
+const WEAPON_SKILL_ROADMAP_V2194 = {
+  sword_shield:   ['shield_bash', 'iron_guard_slash', 'howl', 'sunlight_slant', 'guardian_sanctuary', 'aegis_counter'],
+  one_hand_sword: ['sonic_leap', 'rage_spike', 'vertical_arc', 'horizontal_square', 'vorpal_strike', 'nova_ascension'],
+  rapier:         ['linear', 'parallel_sting', 'quadruple_pain', 'flashing_penetrator', 'luminous_sting', 'star_splash'],
+  dagger:         ['shadow_stitch', 'fade_edge', 'venom_fang', 'rapid_bite', 'crimson_dance', 'phantom_assassinate'],
+  greatsword:     ['avalanche_cleave', 'heavy_breaker', 'cyclone_blade', 'cascade', 'earth_shatter', 'crimson_execution'],
+  dual_blades:    ['double_circular', 'twin_fang', 'end_revolver', 'phantom_rush', 'starburst_stream', 'the_eclipse']
+};
+
+const NEW_LV3_SKILL_DEFS_V2194 = {
+  iron_guard_slash: {
+    id: 'iron_guard_slash',
+    name: '아이언 가드 슬래시',
+    weaponTypeId: 'sword_shield',
+    icon: '🛡️',
+    reqLevel: 3,
+    cd: 6.5,
+    mpCost: 22,
+    range: 3.1,
+    dmgType: 'phys',
+    scale: { phys: 1.18, mag: 0 },
+    stagger: 16,
+    isNewLv3: true,
+    desc: '방패 충격과 함께 3.5초간 보호막(최대 HP 14%)을 두르고 전방 적을 가로벱니다.'
+  },
+  rage_spike: {
+    id: 'rage_spike',
+    name: '레이지 스파이크',
+    weaponTypeId: 'one_hand_sword',
+    icon: '🔥',
+    reqLevel: 3,
+    cd: 6.0,
+    mpCost: 22,
+    range: 4.1,
+    dmgType: 'phys',
+    scale: { phys: 1.32, mag: 0 },
+    stagger: 13,
+    isNewLv3: true,
+    desc: '전방으로 빠르게 파고들며 치명타 확률 +20% 보정의 강렬한 일직선 찌르기를 날립니다.'
+  },
+  parallel_sting: {
+    id: 'parallel_sting',
+    name: '패럴렐 스팅',
+    weaponTypeId: 'rapier',
+    icon: '✨',
+    reqLevel: 3,
+    cd: 5.5,
+    mpCost: 20,
+    range: 4.2,
+    dmgType: 'phys',
+    scale: { phys: 1.28, mag: 0 },
+    stagger: 11,
+    isNewLv3: true,
+    desc: '정밀한 2연속 평행 찌르기로 전방 적의 빈틈을 빠르게 꿰뚫습니다.'
+  },
+  fade_edge: {
+    id: 'fade_edge',
+    name: '페이드 엣지',
+    weaponTypeId: 'dagger',
+    icon: '🌙',
+    reqLevel: 3,
+    cd: 5.5,
+    mpCost: 20,
+    range: 3.2,
+    dmgType: 'phys',
+    scale: { phys: 1.24, mag: 0 },
+    stagger: 10,
+    isNewLv3: true,
+    desc: '짧은 회피 무적(0.35초)과 함께 잔상을 남기며 전방에 2연속 암습 베기를 펼칩니다.'
+  },
+  heavy_breaker: {
+    id: 'heavy_breaker',
+    name: '헤비 브레이커',
+    weaponTypeId: 'greatsword',
+    icon: '💥',
+    reqLevel: 3,
+    cd: 7.5,
+    mpCost: 26,
+    range: 3.8,
+    dmgType: 'phys',
+    scale: { phys: 1.48, mag: 0 },
+    stagger: 26,
+    isNewLv3: true,
+    desc: '대검을 힘껏 내려찍어 전방 지면에 충격파를 일으키고 높은 무력화 피해를 줍니다.'
+  },
+  twin_fang: {
+    id: 'twin_fang',
+    name: '트윈 팽',
+    weaponTypeId: 'dual_blades',
+    icon: '⚡',
+    reqLevel: 3,
+    cd: 6.0,
+    mpCost: 24,
+    range: 3.4,
+    dmgType: 'phys',
+    scale: { phys: 1.34, mag: 0 },
+    stagger: 14,
+    isNewLv3: true,
+    desc: '양손 검으로 X자 교차 2연격을 동시에 휘둘러 전방 적을 베어냅니다.'
+  }
+};
+
+(function applyV2194ThreeSlotSkillSystem() {
+  if (!SKILLS || typeof SKILLS !== 'object') return;
+  Object.entries(NEW_LV3_SKILL_DEFS_V2194).forEach(([sid, def]) => {
+    SKILLS[sid] = { ...def };
+  });
+
+  Object.entries(WEAPON_SKILL_ROADMAP_V2194).forEach(([wTypeId, list]) => {
+    list.forEach((sid, idx) => {
+      const sk = SKILLS[sid];
+      if (!sk) return;
+      const reqLv = SKILL_UNLOCK_LEVELS_V2194[idx] || 1;
+      sk.reqLevel = reqLv;
+      sk.unlockLevel = reqLv;
+      sk.unlockLv = reqLv;
+      sk.reqStat = null;
+      sk.reqStats = null;
+      sk.weaponTypeId = wTypeId;
+      sk.roadmapIdx = idx;
+    });
+    if (WEAPON_TYPES && WEAPON_TYPES[wTypeId]) {
+      WEAPON_TYPES[wTypeId].skillPool = [...list];
+      WEAPON_TYPES[wTypeId].skills = [...list];
+    }
+  });
+})();
+
+function checkSkillUnlockV2194(skillObj, charObj) {
+  if (!skillObj) return { unlocked: false, reqLevel: 99 };
+  const reqLv = Math.max(1, Number(skillObj.reqLevel ?? skillObj.unlockLevel ?? 1));
+  const curLv = Math.max(1, Number(charObj?.level || 1));
+  return {
+    unlocked: curLv >= reqLv,
+    reqLevel: reqLv,
+    reason: curLv >= reqLv ? '' : `Lv.${reqLv} 달성 시 해금`
+  };
+}
+
+function getAllVisibleSkillIdsV2194(charObj) {
+  const eqWep = charObj?.equipped?.weapon;
+  const wTypeId = eqWep?.weaponTypeId || 'sword_shield';
+  return [...(WEAPON_SKILL_ROADMAP_V2194[wTypeId] || WEAPON_SKILL_ROADMAP_V2194.sword_shield)];
+}
+
+function getThreeSlotLoadoutIds(charObj, wTypeId) {
+  const roadmap = WEAPON_SKILL_ROADMAP_V2194[wTypeId] || WEAPON_SKILL_ROADMAP_V2194.sword_shield;
+  if (!charObj) return [roadmap[0] || null, null, null];
+  if (!charObj.weaponSkillLoadout || typeof charObj.weaponSkillLoadout !== 'object') {
+    charObj.weaponSkillLoadout = {};
+  }
+  const unlockedIds = roadmap.filter((sid) => SKILLS[sid] && checkSkillUnlockV2194(SKILLS[sid], charObj).unlocked);
+  const existing = Array.isArray(charObj.weaponSkillLoadout[wTypeId]) ? [...charObj.weaponSkillLoadout[wTypeId]] : [];
+
+  // Normalize to 3 slots (preserving user choices while auto-upgrading old 2-slot saves!)
+  const slots = [null, null, null];
+  const used = new Set();
+  for (let i = 0; i < 3; i++) {
+    const sid = existing[i];
+    if (sid && SKILLS[sid] && roadmap.includes(sid) && unlockedIds.includes(sid) && !used.has(sid)) {
+      slots[i] = sid;
+      used.add(sid);
+    }
+  }
+  // Ensure Slot 1 always has a skill
+  if (!slots[0] && unlockedIds.length > 0) {
+    const pick = unlockedIds.find((sid) => !used.has(sid)) || unlockedIds[0];
+    slots[0] = pick;
+    used.add(pick);
+  }
+  // Auto-fill Slot 2 & Slot 3 on first migration to 3-slot (when existing array length < 3)
+  if (existing.length < 3) {
+    for (let i = 1; i < 3; i++) {
+      if (!slots[i]) {
+        const nextPick = unlockedIds.find((sid) => !used.has(sid));
+        if (nextPick) {
+          slots[i] = nextPick;
+          used.add(nextPick);
+        }
+      }
+    }
+  }
+  charObj.weaponSkillLoadout[wTypeId] = slots;
+  return slots;
+}
+
+function setThreeSlotLoadoutSkill(charObj, wTypeId, slotIdx, skillId) {
+  if (!charObj || slotIdx < 0 || slotIdx > 2) return false;
+  const slots = getThreeSlotLoadoutIds(charObj, wTypeId);
+  if (!skillId) {
+    if (slotIdx === 0) return false; // Keep slot 1 always occupied
+    slots[slotIdx] = null;
+    charObj.weaponSkillLoadout[wTypeId] = slots;
+    return true;
+  }
+  const sk = SKILLS[skillId];
+  if (!sk || !checkSkillUnlockV2194(sk, charObj).unlocked) return false;
+  const prevIdx = slots.indexOf(skillId);
+  if (prevIdx !== -1 && prevIdx !== slotIdx) {
+    // Swap smoothly so user never loses a skill
+    const tmp = slots[slotIdx];
+    slots[slotIdx] = skillId;
+    slots[prevIdx] = tmp || null;
+  } else {
+    slots[slotIdx] = skillId;
+  }
+  charObj.weaponSkillLoadout[wTypeId] = slots;
+  return true;
+}
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
 import {
   preloadGlbAssets,
@@ -1108,6 +1323,18 @@ function grantExp(amount) {
     save.skillPoints = (save.skillPoints || 0) + SKILL_POINTS_PER_LEVEL;
     gainedLevels += 1;
   }
+  if (gainedLevels > 0 && save) {
+    const curWep = save.equipped?.weapon?.weaponTypeId || 'sword_shield';
+    const slots = getThreeSlotLoadoutIds(save, curWep);
+    const roadmap = WEAPON_SKILL_ROADMAP_V2194[curWep] || [];
+    for (let si = 0; si < 3; si++) {
+      if (!slots[si]) {
+        const pick = roadmap.find((sid) => SKILLS[sid] && checkSkillUnlockV2194(SKILLS[sid], save).unlocked && !slots.includes(sid));
+        if (pick) slots[si] = pick;
+      }
+    }
+    save.weaponSkillLoadout[curWep] = slots;
+  }
   return {
     startLv, endLv: save.level, gainedLevels,
     gainedPts: gainedLevels * STAT_PTS_PER_LV,
@@ -1116,10 +1343,10 @@ function grantExp(amount) {
 }
 
 function getEquippedWeaponSkills() {
-  if (!save) return [scaleWeaponSkill(SKILLS.shield_bash, 1), null];
+  if (!save) return [scaleWeaponSkill(SKILLS.shield_bash, 1), null, null];
   const eqWep = save.equipped.weapon;
   const wTypeId = eqWep ? eqWep.weaponTypeId : 'sword_shield';
-  const ids = getWeaponLoadoutIds(save, wTypeId);
+  const ids = getThreeSlotLoadoutIds(save, wTypeId);
   return ids.map((sid) => (sid && SKILLS[sid] ? scaleWeaponSkill(SKILLS[sid], (save.skillLevels && save.skillLevels[sid]) || 1) : null));
 }
 
@@ -1229,7 +1456,7 @@ function getPlayerStats() {
   const effectiveAtkCd = Math.max(0.38, wt.atkCd / (1 + atkSpeedPct));
   const cdr = Math.min(0.40, totalStats.res * 0.0028 + setCdrPct);
   const crit = Math.min(0.65, 0.06 + (wt.critBonus || 0) + Math.max(0, Number(eqWep?.plus || 0)) * 0.010 + setCritFlat);
-  const [sk1, sk2] = getEquippedWeaponSkills();
+  const [sk1, sk2, sk3] = getEquippedWeaponSkills();
 
   const weaponElement = eqWep?.element || 'none';
   const petElement = petB.pet?.element || 'none';
@@ -1239,7 +1466,7 @@ function getPlayerStats() {
     patk, matk, maxHp, maxMp, mpRegen, def, crit,
     moveSpeed, moveSpeedPct, atkSpeedPct, effectiveAtkCd, cdr,
     weaponElement, petElement, elementPowers, resonanceElem,
-    wepType: wt, wepItem: eqWep, wepGlow: rar.glow, sk1, sk2
+    wepType: wt, wepItem: eqWep, wepGlow: rar.glow, sk1, sk2, sk3
   };
   result.combatPower = calcCombatPower(result, save);
   save.lastCp = result.combatPower;
@@ -2318,7 +2545,7 @@ const state = {
     hp: 1000, maxHp: 1000,
     mp: 120, maxMp: 120,
     shield: 0, shieldTimer: 0, downed: false,
-    invulnTimer: 0, dodgeCd: 0, guardCd: 0, guardTimer: 0, guardElapsed: 0, parryWindowTimer: 0, sk1Cd: 0, sk2Cd: 0, atkCd: 0, potionCd: 0,
+    invulnTimer: 0, dodgeCd: 0, guardCd: 0, guardTimer: 0, guardElapsed: 0, parryWindowTimer: 0, sk1Cd: 0, sk2Cd: 0, sk3Cd: 0, atkCd: 0, potionCd: 0,
     dashTimer: 0, dashDuration: 0.24, dashDist: 2.35, dashDirX: 0, dashDirZ: 0, dashSparkDone: false,
     faceLockTimer: 0,
     activeBuffs: {},
@@ -3099,7 +3326,13 @@ const REMOTE_SKILL_VFX_STYLE = {
   crimson_dance:       { kind: 'spin',   color: 0xf43f5e, sub: 0x38bdf8, hits: 4, radius: 3.8 },
   starburst_stream:    { kind: 'multi',  color: 0x38bdf8, sub: 0x06b6d4, hits: 5, radius: 4.2 },
   the_eclipse:         { kind: 'multi',  color: 0xf43f5e, sub: 0x38bdf8, hits: 5, radius: 4.5 },
-  end_revolver:        { kind: 'spin',   color: 0xfbbf24, sub: 0x38bdf8, hits: 4, radius: 4.0 }
+  end_revolver:        { kind: 'spin',   color: 0xfbbf24, sub: 0x38bdf8, hits: 4, radius: 4.0 },
+  iron_guard_slash:    { kind: 'shield', color: 0x38bdf8, sub: 0xfbbf24, radius: 3.3 },
+  rage_spike:          { kind: 'thrust', color: 0xf43f5e, sub: 0xfde047, len: 4.6, radius: 3.0 },
+  parallel_sting:      { kind: 'thrust', color: 0xf472b6, sub: 0xfde047, len: 4.5, hits: 2, radius: 2.7 },
+  fade_edge:           { kind: 'cross',  color: 0x10b981, sub: 0xa855f7, hits: 2, radius: 2.9 },
+  heavy_breaker:       { kind: 'heavy',  color: 0xf97316, sub: 0xfde047, radius: 4.2 },
+  twin_fang:           { kind: 'cross',  color: 0x38bdf8, sub: 0xa855f7, hits: 2, radius: 3.3 }
 };
 
 function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
@@ -3157,7 +3390,7 @@ function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
     return;
   }
 
-  if (actionType !== 'skill1' && actionType !== 'skill2') return;
+  if (actionType !== 'skill1' && actionType !== 'skill2' && actionType !== 'skill3') return;
 
   const sid = typeof actionVal === 'string' && actionVal ? actionVal : null;
   const skDef = sid && SKILLS[sid] ? SKILLS[sid] : null;
@@ -3627,6 +3860,7 @@ initPartyBoardUI({
         if (remote.aT === 'attack') rCtrl.triggerAttack(typeof remote.aV === 'number' ? remote.aV : 0);
         else if (remote.aT === 'skill1') rCtrl.triggerSkill(1, skillIdArg);
         else if (remote.aT === 'skill2') rCtrl.triggerSkill(2, skillIdArg);
+        else if (remote.aT === 'skill3') rCtrl.triggerSkill(3, skillIdArg);
         else if (remote.aT === 'dodge') rCtrl.triggerDodge();
         else if (remote.aT === 'guard' && typeof rCtrl.triggerGuard === 'function') rCtrl.triggerGuard(1.0);
       }
@@ -6301,6 +6535,20 @@ function syncCombatActionButtonIcons(stats) {
     if (sk2Lbl) sk2Lbl.textContent = '미장착';
     if (sk2Mp) sk2Mp.textContent = '-';
   }
+  const sk3Btn = document.getElementById('btn-skill3');
+  const sk3Lbl = document.getElementById('sk3-label');
+  const sk3Mp = document.getElementById('sk3-mp');
+  if (stats.sk3?.id) {
+    setActionBtnImg('sk3-icon', `./assets/skills/${stats.sk3.id}.png`, stats.sk3.icon || '🌟', false);
+    if (sk3Btn) sk3Btn.classList.remove('empty-skill-slot');
+    if (sk3Lbl) sk3Lbl.textContent = stats.sk3.name.slice(0, 4).trim();
+    if (sk3Mp) sk3Mp.textContent = getSkillMpCost(stats.sk3);
+  } else {
+    setActionBtnImg('sk3-icon', null, '🔒', false);
+    if (sk3Btn) sk3Btn.classList.add('empty-skill-slot');
+    if (sk3Lbl) sk3Lbl.textContent = '미장착';
+    if (sk3Mp) sk3Mp.textContent = '-';
+  }
   setActionBtnImg('dodge-icon', './assets/skills/dodge.png', '💨', false);
 
   const sk1Lbl = document.getElementById('sk1-label');
@@ -6507,6 +6755,7 @@ function startDuelCombat(cfg) {
   state.player.parryWindowTimer = 0;
   state.player.sk1Cd = 0;
   state.player.sk2Cd = 0;
+  state.player.sk3Cd = 0;
   state.player.atkCd = 0;
   state.player.potionCd = 0;
   state.player.dashTimer = 0;
@@ -6651,8 +6900,9 @@ function handleDuelRemotePeerState(remote) {
     const oCtrl = opp.mesh?.userData?.animCtrl;
     if (oCtrl) {
       if (remote.aT === 'attack') oCtrl.triggerAttack(remote.aV || 0, opp.wep?.atkCd || 0.72);
-      else if (remote.aT === 'skill1') oCtrl.triggerSkill(1);
-      else if (remote.aT === 'skill2') oCtrl.triggerSkill(2);
+      else if (remote.aT === 'skill1') oCtrl.triggerSkill(1, typeof remote.aV === 'string' ? remote.aV : null);
+      else if (remote.aT === 'skill2') oCtrl.triggerSkill(2, typeof remote.aV === 'string' ? remote.aV : null);
+      else if (remote.aT === 'skill3') oCtrl.triggerSkill(3, typeof remote.aV === 'string' ? remote.aV : null);
       else if (remote.aT === 'dodge') oCtrl.triggerDodge(0.32);
     }
   }
@@ -7366,7 +7616,7 @@ function startDungeonCombat(dungeonId, opts = {}) {
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
   state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false;
-  state.player.dodgeCd = 0; state.player.guardCd = 0; state.player.guardTimer = 0; state.player.guardElapsed = 0; state.player.parryWindowTimer = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.potionCd = 0;
+  state.player.dodgeCd = 0; state.player.guardCd = 0; state.player.guardTimer = 0; state.player.guardElapsed = 0; state.player.parryWindowTimer = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.sk3Cd = 0; state.player.potionCd = 0;
   rebuildPlayerMesh();
 
   floorMesh.material.color.setHex(floorData.floorColor);
@@ -7588,7 +7838,7 @@ function startFloorCombat(floorNum, opts = {}) {
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
   state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false;
-  state.player.dodgeCd = 0; state.player.guardCd = 0; state.player.guardTimer = 0; state.player.guardElapsed = 0; state.player.parryWindowTimer = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.potionCd = 0;
+  state.player.dodgeCd = 0; state.player.guardCd = 0; state.player.guardTimer = 0; state.player.guardElapsed = 0; state.player.parryWindowTimer = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.sk3Cd = 0; state.player.potionCd = 0;
   rebuildPlayerMesh();
 
   floorMesh.material.color.setHex(floorData.floorColor);
@@ -8322,9 +8572,9 @@ function handleDungeonVictory() {
   const dg = state.currentDungeon;
   if (!dg) return;
   const statsBefore = getPlayerStats();
-  const jobSkillIds = getAllVisibleSkillIds(save);
+  const jobSkillIds = getAllVisibleSkillIdsV2194(save);
   const unlockedBefore = new Set(
-    jobSkillIds.filter((sid) => checkWeaponSkillUnlock(SKILLS[sid], save, statsBefore.totalStats).unlocked)
+    jobSkillIds.filter((sid) => checkSkillUnlockV2194(SKILLS[sid], save).unlocked)
   );
 
   const expBoostActive = (save.boosters?.expBattles || 0) > 0;
@@ -8355,7 +8605,7 @@ function handleDungeonVictory() {
   const lvRes = grantExp(totalExp);
   const statsAfter = getPlayerStats();
   const newlyUnlocked = jobSkillIds.filter(
-    (sid) => !unlockedBefore.has(sid) && checkWeaponSkillUnlock(SKILLS[sid], save, statsAfter.totalStats).unlocked
+    (sid) => !unlockedBefore.has(sid) && checkSkillUnlockV2194(SKILLS[sid], save).unlocked
   );
   persistSave();
 
@@ -8436,17 +8686,20 @@ function performAttack(skillObj = null) {
   }
   const pCtrl = state.player.mesh?.userData?.animCtrl;
   const isSk2 = Boolean(skillObj && stats.sk2 && skillObj.id === stats.sk2.id);
+  const isSk3 = Boolean(skillObj && stats.sk3 && skillObj.id === stats.sk3.id);
+  const skSlotNum = isSk3 ? 3 : (isSk2 ? 2 : 1);
+  const skActionKey = isSk3 ? 'skill3' : (isSk2 ? 'skill2' : 'skill1');
   if (pCtrl) {
     pCtrl.setLocomotion('idle', 1.0);
-    if (skillObj) pCtrl.triggerSkill(isSk2 ? 2 : 1, skillObj.id);
+    if (skillObj) pCtrl.triggerSkill(skSlotNum, skillObj.id);
     else pCtrl.triggerAttack(null, stats.effectiveAtkCd);
   }
   if (state.combatType === 'duel') {
-    recordMyDuelAction(skillObj ? (isSk2 ? 'skill2' : 'skill1') : 'attack', pCtrl ? pCtrl.comboIndex : 0);
+    recordMyDuelAction(skillObj ? skActionKey : 'attack', skillObj ? skillObj.id : (pCtrl ? pCtrl.comboIndex : 0));
     notifyDuelAiPlayerAttack(Boolean(skillObj));
   } else {
     broadcastOnlineAction(
-      skillObj ? (isSk2 ? 'skill2' : 'skill1') : 'attack',
+      skillObj ? skActionKey : 'attack',
       skillObj ? skillObj.id : (pCtrl ? pCtrl.comboIndex : 0)
     );
     if (isOnlineMultiParty(save)) {
@@ -8627,7 +8880,141 @@ function performAttack(skillObj = null) {
     }
   };
 
-  if (sid === 'shield_bash') {
+  if (sid === 'iron_guard_slash') {
+    // v21.94 Sword & Shield Lv.3: Iron Guard Slash (Shield burst + 14% personal shield + sweeping cyan-gold cleave!)
+    const shAmt = Math.max(40, Math.round(state.player.maxHp * 0.14));
+    state.player.shield = Math.max(state.player.shield || 0, shAmt);
+    state.player.shieldTimer = Math.max(state.player.shieldTimer || 0, 3.5);
+    spawnFloatingText(`🛡️ 철벽 보호막 +${shAmt}`, px0, pz0, '#7dd3fc');
+    combatVfx.spawnShieldBurst({ x: px0, z: pz0, rotY, color: 0x38bdf8, coreColor: 0xfef08a, radius: 1.95, travelDist: 2.1, duration: 0.36 });
+    combatVfx.spawnSlashArc({ x: px0 + aimX * 0.7, z: pz0 + aimZ * 0.7, rotY, color: 0x38bdf8, secondaryColor: 0xfbbf24, radius: 2.45, tilt: 0.12, duration: 0.36, doubleCross: false });
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 - rightX * 1.45 + aimX * 0.65, startZ: pz0 - rightZ * 1.45 + aimZ * 0.65,
+      endX: px0 + rightX * 1.45 + aimX * 1.85, endZ: pz0 + rightZ * 1.45 + aimZ * 1.85,
+      y: 1.05, glowColor: 0x38bdf8, width: 0.56, ringCount: 5, ringRadius: 0.85, duration: 0.38
+    });
+    if (state.combatType === 'duel') {
+      applyDuelStrike({ ratio: 1.0, shake: 0.14, hitRange: 3.3, minDot: 0.05 });
+    } else {
+      dealSkillAreaStrike({ ratio: 1.0, shake: 0.14, hitRange: 3.3, minDot: 0.05 });
+    }
+    return;
+  } else if (sid === 'rage_spike') {
+    // v21.94 One-Hand Sword Lv.3: Rage Spike (Quick crimson lunge + high-crit piercing lance!)
+    startSkillLunge(2.2, 0.16, 0.28);
+    state.pendingSkillEvents.push({
+      delay: 0.09,
+      fn: () => {
+        const sx = state.player.x, sz = state.player.z;
+        combatVfx.spawnSaoSwordTrail({
+          startX: sx, startZ: sz,
+          endX: sx + aimX * 4.5, endZ: sz + aimZ * 4.5,
+          y: 1.10, glowColor: 0xf43f5e, coreColor: 0xfde047,
+          width: 0.62, ringCount: 6, ringRadius: 0.88, duration: 0.38, drawDuration: 0.06
+        });
+        combatVfx.spawnSkillWave({ x: sx + aimX * 2.1, z: sz + aimZ * 2.1, color: 0xf43f5e, maxRadius: 2.8, duration: 0.34 });
+        combatVfx.spawnHitSparks({ x: sx + aimX * 2.3, y: 1.12, z: sz + aimZ * 2.3, color: 0xfde047, count: 14 });
+        if (state.combatType === 'duel') {
+          applyDuelStrike({ ratio: 1.0, shake: 0.16, hitRange: 4.3, minDot: 0.25, critBonus: 0.20 });
+        } else {
+          dealSkillAreaStrike({ ratio: 1.0, shake: 0.16, hitRange: 4.3, minDot: 0.25, critBonus: 0.20 });
+        }
+      }
+    });
+    return;
+  } else if (sid === 'parallel_sting') {
+    // v21.94 Rapier Lv.3: Parallel Sting (2-hit rapid parallel rose-pink & gold thrusts!)
+    const fireParallelHit = (latSign, colHex, hitRatio) => {
+      const sx = state.player.x, sz = state.player.z;
+      const ox = rightX * 0.34 * latSign, oz = rightZ * 0.34 * latSign;
+      combatVfx.spawnSaoSwordTrail({
+        startX: sx + ox, startZ: sz + oz,
+        endX: sx + aimX * 4.4 + ox, endZ: sz + aimZ * 4.4 + oz,
+        y: 1.12 + (latSign > 0 ? 0.08 : -0.06), glowColor: colHex, coreColor: 0xffffff,
+        width: 0.44, ringCount: 5, ringRadius: 0.65, duration: 0.32, drawDuration: 0.05
+      });
+      combatVfx.spawnHitSparks({ x: sx + aimX * 2.2 + ox, y: 1.12, z: sz + aimZ * 2.2 + oz, color: 0xfde047, count: 10 });
+      if (state.combatType === 'duel') {
+        applyDuelStrike({ ratio: hitRatio, shake: 0.10, hitRange: 4.4, minDot: 0.30, critBonus: 0.10 });
+      } else {
+        dealSkillAreaStrike({ ratio: hitRatio, shake: 0.10, hitRange: 4.4, minDot: 0.30, critBonus: 0.10 });
+      }
+    };
+    fireParallelHit(-1, 0xf472b6, 0.48);
+    state.pendingSkillEvents.push({ delay: 0.14, fn: () => fireParallelHit(1, 0xfde047, 0.56) });
+    return;
+  } else if (sid === 'fade_edge') {
+    // v21.94 Dagger Lv.3: Fade Edge (0.35s evasion iframe + swift twin emerald-violet crescent slashes!)
+    state.player.invulnTimer = Math.max(state.player.invulnTimer || 0, 0.35);
+    const fireFadeSlash = (step) => {
+      const sx = state.player.x, sz = state.player.z;
+      const col = step === 0 ? 0x10b981 : 0xa855f7;
+      combatVfx.spawnSlashArc({
+        x: sx + aimX * 0.7, z: sz + aimZ * 0.7, rotY: rotY + (step === 0 ? 0.25 : -0.25),
+        color: col, secondaryColor: step === 0 ? 0xa7f3d0 : 0x34d399,
+        radius: 2.35, tilt: step === 0 ? 0.30 : -0.30, duration: 0.30, doubleCross: step === 1
+      });
+      combatVfx.spawnHitSparks({ x: sx + aimX * 1.4, y: 1.05, z: sz + aimZ * 1.4, color: col, count: 11 });
+      if (state.combatType === 'duel') {
+        applyDuelStrike({ ratio: step === 0 ? 0.46 : 0.58, shake: 0.11, hitRange: 3.4, minDot: 0.05, critBonus: 0.12 });
+      } else {
+        dealSkillAreaStrike({ ratio: step === 0 ? 0.46 : 0.58, shake: 0.11, hitRange: 3.4, minDot: 0.05, critBonus: 0.12 });
+      }
+    };
+    combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x34d399, maxRadius: 1.6, duration: 0.24 });
+    fireFadeSlash(0);
+    state.pendingSkillEvents.push({ delay: 0.16, fn: () => fireFadeSlash(1) });
+    return;
+  } else if (sid === 'heavy_breaker') {
+    // v21.94 Greatsword Lv.3: Heavy Breaker (Molten overhead slam + ground shockwave + high stagger!)
+    state.pendingSkillEvents.push({
+      delay: 0.18,
+      fn: () => {
+        const sx = state.player.x, sz = state.player.z;
+        const ix = sx + aimX * 1.85, iz = sz + aimZ * 1.85;
+        combatVfx.spawnSaoSwordTrail({
+          startX: sx - aimX * 0.15, startZ: sz - aimZ * 0.15, startY: 2.45,
+          endX: ix + aimX * 1.2, endZ: iz + aimZ * 1.2, endY: 0.18,
+          glowColor: 0xf97316, coreColor: 0xfef08a, width: 0.88, ringCount: 6, ringRadius: 1.12, duration: 0.46
+        });
+        combatVfx.spawnSkillWave({ x: ix, z: iz, color: 0xf97316, maxRadius: 4.1, duration: 0.42 });
+        combatVfx.spawnSkillWave({ x: ix, z: iz, color: 0xfde047, maxRadius: 2.6, duration: 0.30 });
+        combatVfx.spawnHitSparks({ x: ix, y: 0.7, z: iz, color: 0xfde047, count: 20 });
+        if (state.combatType === 'duel') {
+          applyDuelStrike({ ratio: 1.0, shake: 0.22, centerX: ix, centerZ: iz, circleRadius: 3.2 });
+        } else {
+          dealSkillAreaStrike({ ratio: 1.0, shake: 0.22, centerX: ix, centerZ: iz, circleRadius: 3.3 });
+        }
+      }
+    });
+    return;
+  } else if (sid === 'twin_fang') {
+    // v21.94 Dual Blades Lv.3: Twin Fang (Simultaneous Cyan & Violet X-cross 2-hit fang slashes!)
+    const fireFang = (step) => {
+      const sx = state.player.x, sz = state.player.z;
+      const sign = step === 0 ? 1 : -1;
+      const col = step === 0 ? 0x38bdf8 : 0xa855f7;
+      combatVfx.spawnSlashArc({
+        x: sx + aimX * 0.8, z: sz + aimZ * 0.8, rotY,
+        color: col, secondaryColor: step === 0 ? 0xa855f7 : 0x38bdf8,
+        radius: 2.45, tilt: 0.38 * sign, duration: 0.34, doubleCross: true
+      });
+      combatVfx.spawnSaoSwordTrail({
+        startX: sx - rightX * 1.35 * sign + aimX * 0.55, startZ: sz - rightZ * 1.35 * sign + aimZ * 0.55, startY: 1.45,
+        endX: sx + rightX * 1.35 * sign + aimX * 2.45, endZ: sz + rightZ * 1.35 * sign + aimZ * 2.45, endY: 0.72,
+        glowColor: col, coreColor: 0xffffff, width: 0.58, ringCount: 5, ringRadius: 0.82, duration: 0.34
+      });
+      combatVfx.spawnHitSparks({ x: sx + aimX * 1.65, y: 1.12, z: sz + aimZ * 1.65, color: 0x7dd3fc, count: 14 });
+      if (state.combatType === 'duel') {
+        applyDuelStrike({ ratio: step === 0 ? 0.48 : 0.58, shake: 0.13, hitRange: 3.55, minDot: 0.08, critBonus: 0.08 });
+      } else {
+        dealSkillAreaStrike({ ratio: step === 0 ? 0.48 : 0.58, shake: 0.13, hitRange: 3.55, minDot: 0.08, critBonus: 0.08 });
+      }
+    };
+    fireFang(0);
+    state.pendingSkillEvents.push({ delay: 0.14, fn: () => fireFang(1) });
+    return;
+  } else if (sid === 'shield_bash') {
     // 검방패 1번 [실드 배시 (Shield Bash)] v21.44:
     // 왼손 방패 응축 -> 전방 강타 돌진 + 대형 푸른 방패 충격파 벽 + 가벼운 넉백 & 막대한 무력화(52)!
     state.player.swingTimer = 0.68;
@@ -12082,9 +12469,9 @@ function onPlayerDowned(customToast = null) {
 function handleVictory() {
   const f = state.boss.data;
   const statsBefore = getPlayerStats();
-  const jobSkillIds = getAllVisibleSkillIds(save);
+  const jobSkillIds = getAllVisibleSkillIdsV2194(save);
   const unlockedBefore = new Set(
-    jobSkillIds.filter((sid) => checkWeaponSkillUnlock(SKILLS[sid], save, statsBefore.totalStats).unlocked)
+    jobSkillIds.filter((sid) => checkSkillUnlockV2194(SKILLS[sid], save).unlocked)
   );
 
   clearCombatEntities();
@@ -12112,7 +12499,7 @@ function handleVictory() {
 
   const statsAfter = getPlayerStats();
   const newlyUnlocked = jobSkillIds.filter(
-    (sid) => !unlockedBefore.has(sid) && checkWeaponSkillUnlock(SKILLS[sid], save, statsAfter.totalStats).unlocked
+    (sid) => !unlockedBefore.has(sid) && checkSkillUnlockV2194(SKILLS[sid], save).unlocked
   );
 
   const gearSlots = ['head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
@@ -15747,7 +16134,7 @@ window.addEventListener('keydown', (e) => {
       else if (e.code === 'KeyJ') { e.preventDefault(); openTownMenuAction('quest'); }
       else if (e.code === 'KeyV') { e.preventDefault(); openTownMenuAction('shop'); }
       else if (e.code === 'KeyU') { e.preventDefault(); openTownMenuAction('arena'); }
-      else if (e.code === 'KeyR') { e.preventDefault(); openTownMenuAction('friends'); }
+      else if (e.code === 'KeyH') { e.preventDefault(); openTownMenuAction('friends'); }
       else if (e.code === 'Enter') { e.preventDefault(); if (typeof openTownChatModal === 'function') openTownChatModal(); }
     }
   } else if (state.mode === 'combat') {
@@ -15756,6 +16143,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); triggerDodge(); }
     if (e.code === 'KeyQ') triggerSkill1();
     if (e.code === 'KeyE') triggerSkill2();
+    if (e.code === 'KeyR') triggerSkill3();
     if (e.code === 'KeyF' && !e.repeat) { e.preventDefault(); startGuardHold(); }
     if (e.code === 'Digit1') triggerQuickSlot(0);
   }
@@ -16236,9 +16624,42 @@ function layoutGuardButton() {
 
   const sk1 = document.getElementById('btn-skill1');
   const sk2 = document.getElementById('btn-skill2');
+  const sk3 = document.getElementById('btn-skill3');
   const dg = document.getElementById('btn-dodge');
   const gBtn = document.getElementById('btn-guard');
   const qsBar = document.getElementById('quickslot-bar');
+
+  // 0) V21.94 Position Skill 3 dynamically in Portrait (strictly left of Skill 2, zero overlap!), CSS handles Landscape & PC!
+  if (sk3) {
+    if (!vp.isMobileLandscape && !vp.isPc && sk2) {
+      const r2p = sk2.getBoundingClientRect();
+      if (r2p.width >= 20) {
+        const s3Size = Math.round(r2p.width);
+        let s3OffX = 0, s3OffY = 0;
+        const s3Op = sk3.offsetParent;
+        if (s3Op && s3Op !== document.body && s3Op !== document.documentElement) {
+          const ro3 = s3Op.getBoundingClientRect();
+          s3OffX = ro3.left;
+          s3OffY = ro3.top;
+        }
+        const s3Left = Math.max(12, Math.round(r2p.left - s3Size - 10));
+        const s3Top = Math.max(68, Math.round(r2p.top + 8));
+        sk3.style.width = `${s3Size}px`;
+        sk3.style.height = `${s3Size}px`;
+        sk3.style.left = `${s3Left - Math.round(s3OffX)}px`;
+        sk3.style.top = `${s3Top - Math.round(s3OffY)}px`;
+        sk3.style.right = 'auto';
+        sk3.style.bottom = 'auto';
+      }
+    } else {
+      sk3.style.left = '';
+      sk3.style.top = '';
+      sk3.style.right = '';
+      sk3.style.bottom = '';
+      sk3.style.width = '';
+      sk3.style.height = '';
+    }
+  }
 
   // 1) Dynamically align Potion Quickslot strictly to the LEFT of Skill 1 in Landscape & PC (ZERO overlap!)
   if (qsBar) {
@@ -16249,7 +16670,7 @@ function layoutGuardButton() {
         const rq = qBtn ? qBtn.getBoundingClientRect() : qsBar.getBoundingClientRect();
         const qW = rq.width >= 20 ? rq.width : (vp.isMobileLandscape ? 46 : 54);
         const qH = rq.height >= 20 ? rq.height : (vp.isMobileLandscape ? 46 : 54);
-        const gap = vp.isMobileLandscape ? 12 : 16;
+        const gap = vp.isMobileLandscape ? 10 : 14;
         let qLeft = r1.left - qW - gap;
         let qTop = r1.top + (r1.height - qH) * 0.5;
         let qOffX = 0, qOffY = 0;
@@ -16274,6 +16695,7 @@ function layoutGuardButton() {
 
   if (!gBtn || !sk2) return;
   const r2 = sk2.getBoundingClientRect();
+  const r3 = sk3 ? sk3.getBoundingClientRect() : null;
   if (r2.width < 20) return;
   const minG = vp.isMobileLandscape ? 42 : 44;
   const maxG = vp.isMobileLandscape ? 46 : (vp.isPc ? 58 : 54);
@@ -16281,14 +16703,15 @@ function layoutGuardButton() {
   gBtn.style.width = `${gSize}px`;
   gBtn.style.height = `${gSize}px`;
 
+  const anchorLeftRect = (r3 && r3.width >= 20) ? r3 : r2;
   let targetLeft = r2.left + (r2.width - gSize) * 0.45;
   let targetTop = r2.top - gSize - 10;
   const minTopBound = vp.isMobileLandscape ? 48 : 68;
 
-  // In Mobile Landscape (short screen height), tuck Guard neatly to the LEFT of Skill 2 (above Potion slot, zero overlap!)
-  if (vp.isMobileLandscape || targetTop < minTopBound) {
-    targetLeft = r2.left - gSize - 12;
-    targetTop = r2.top + (r2.height - gSize) * 0.5;
+  // In Mobile Landscape or PC (when Skill 3 sits to the left of Skill 2), tuck Guard neatly to the LEFT of Skill 3!
+  if (vp.isMobileLandscape || vp.isPc || targetTop < minTopBound) {
+    targetLeft = anchorLeftRect.left - gSize - (vp.isMobileLandscape ? 10 : 14);
+    targetTop = anchorLeftRect.top + (anchorLeftRect.height - gSize) * 0.5;
     if (qsBar) {
       const rqBar = qsBar.getBoundingClientRect();
       if (rqBar.width > 0 && targetTop + gSize > rqBar.top - 8 && targetLeft < rqBar.right + 4 && targetLeft + gSize > rqBar.left - 4) {
@@ -16460,6 +16883,26 @@ function triggerSkill2() {
   performAttack(s.sk2);
 }
 
+function triggerSkill3() {
+  if (isBossCutinBlocking()) return;
+  if ((state.player.sk3Cd || 0) > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
+  if ((state.player.skillLockTimer || 0) > 0) return;
+  if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
+  cancelPlayerGuard(0.6);
+  const s = getPlayerStats();
+  if (!s.sk3) return;
+  if (MP_SYSTEM_ENABLED) {
+    const mpCost = getSkillMpCost(s.sk3);
+    if (state.player.mp < mpCost) {
+      showToast(`💧 마나(MP)가 부족합니다! (필요 MP: ${mpCost})`);
+      return;
+    }
+    state.player.mp -= mpCost;
+  }
+  state.player.sk3Cd = Math.max(3.5, s.sk3.cd * (1 - s.cdr));
+  performAttack(s.sk3);
+}
+
 function triggerQuickSlot(idx) {
   if (idx !== 0) return;
   if (isBossCutinBlocking()) return;
@@ -16538,6 +16981,7 @@ bindCombatActionBtn(document.getElementById('btn-attack'), triggerAttack, { hold
 bindCombatActionBtn(document.getElementById('btn-dodge'), triggerDodge);
 bindCombatActionBtn(document.getElementById('btn-skill1'), triggerSkill1);
 bindCombatActionBtn(document.getElementById('btn-skill2'), triggerSkill2);
+bindCombatActionBtn(document.getElementById('btn-skill3'), triggerSkill3);
 document.querySelectorAll('.qslot-btn').forEach((btn) => {
   bindCombatActionBtn(btn, () => triggerQuickSlot(Number(btn.dataset.qidx)));
 });
@@ -16762,11 +17206,14 @@ function updateHud() {
     if (MP_SYSTEM_ENABLED) {
       const sk1Cost = stats.sk1 ? getSkillMpCost(stats.sk1) : 9999;
       const sk2Cost = stats.sk2 ? getSkillMpCost(stats.sk2) : 9999;
+      const sk3Cost = stats.sk3 ? getSkillMpCost(stats.sk3) : 9999;
       document.getElementById('btn-skill1').classList.toggle('no-mp', !stats.sk1 || state.player.mp < sk1Cost);
       document.getElementById('btn-skill2').classList.toggle('no-mp', !stats.sk2 || state.player.mp < sk2Cost);
+      document.getElementById('btn-skill3')?.classList.toggle('no-mp', !stats.sk3 || state.player.mp < sk3Cost);
     } else {
       document.getElementById('btn-skill1')?.classList.remove('no-mp');
       document.getElementById('btn-skill2')?.classList.remove('no-mp');
+      document.getElementById('btn-skill3')?.classList.remove('no-mp');
     }
 
     if (save.quickSlots && (save.quickSlots[1] || save.quickSlots[2] || isRemovedConsumableId(save.quickSlots[0]))) {
@@ -16977,9 +17424,11 @@ function updateHud() {
   updateCdOverlay('cd-guard', (state.player.guardTimer || 0) > 0 ? 0 : (state.player.guardCd || 0));
   updateCdOverlay('cd-skill1', state.player.sk1Cd);
   updateCdOverlay('cd-skill2', state.player.sk2Cd);
+  updateCdOverlay('cd-skill3', state.player.sk3Cd || 0);
   const isSkLocked = (state.player.skillLockTimer || 0) > 0.02;
   document.getElementById('btn-skill1')?.classList.toggle('skill-locked', isSkLocked);
   document.getElementById('btn-skill2')?.classList.toggle('skill-locked', isSkLocked);
+  document.getElementById('btn-skill3')?.classList.toggle('skill-locked', isSkLocked);
   const guardBtnHud = document.getElementById('btn-guard');
   if (guardBtnHud) {
     const showGuard = state.mode === 'combat' && !state.spectateMode;
@@ -17015,7 +17464,7 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.modal;
     if (target === 'modal-inventory') { openInventoryModal('bag'); requestAnimationFrame(refreshWeaponIcons); return; }
-    if (target === 'modal-skills') { openSkillsModal(); return; }
+    if (target === 'modal-skills') { openThreeSlotSkillsModal(); return; }
     if (target === 'modal-forge') { window.dispatchEvent(new Event('sao-forge-reset-dismantle')); openForgeModal(null); requestAnimationFrame(refreshWeaponIcons); return; }
     if (target === 'modal-quest') { openQuestModal(); return; }
     if (target === 'modal-tower') renderTowerModal();
@@ -17360,6 +17809,201 @@ if (quickToggleBtn && quickDrawerEl) {
   });
 }
 
+// ==============================================================================
+// V21.94 SAO 3-SLOT SKILLS MODAL (6 WEAPONS × 6 SKILLS · Lv.1/3/8/16/26/38)
+// ==============================================================================
+let _skillsModalWeaponTab = null;
+
+function openThreeSlotSkillsModal(initialWeaponId = null) {
+  if (!save) return;
+  closeAllModals();
+  const eqWepId = save.equipped?.weapon?.weaponTypeId || 'sword_shield';
+  _skillsModalWeaponTab = (initialWeaponId && WEAPON_SKILL_ROADMAP_V2194[initialWeaponId])
+    ? initialWeaponId
+    : eqWepId;
+  renderThreeSlotSkillsModal();
+  document.getElementById('modal-skills')?.classList.remove('hidden');
+  if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+}
+
+function renderThreeSlotSkillsModal() {
+  const root = document.getElementById('skills-root');
+  if (!root || !save) return;
+
+  const eqWepId = save.equipped?.weapon?.weaponTypeId || 'sword_shield';
+  const activeWepId = WEAPON_SKILL_ROADMAP_V2194[_skillsModalWeaponTab] ? _skillsModalWeaponTab : eqWepId;
+  const roadmap = WEAPON_SKILL_ROADMAP_V2194[activeWepId] || WEAPON_SKILL_ROADMAP_V2194.sword_shield;
+  const slots = getThreeSlotLoadoutIds(save, activeWepId);
+  const spNow = Math.max(0, Math.floor(Number(save.skillPoints || 0)));
+  const stats = getPlayerStats();
+  const cdrVal = stats?.cdr || 0;
+  const wepOrder = ['sword_shield', 'one_hand_sword', 'rapier', 'dagger', 'greatsword', 'dual_blades'];
+
+  const wepTabsHtml = wepOrder.map((wid) => {
+    const wt = WEAPON_TYPES[wid];
+    if (!wt) return '';
+    const isAct = wid === activeWepId;
+    const isEq = wid === eqWepId;
+    return `
+      <button type="button" class="sao-sk3-wep-tab${isAct ? ' active' : ''}${isEq ? ' equipped' : ''}" data-skwep="${wid}">
+        <span>${wt.icon || '⚔️'} ${wt.shortName || wt.name}</span>
+        ${isEq ? '<em class="sao-sk3-eq-tag">장착</em>' : ''}
+      </button>
+    `;
+  }).join('');
+
+  const slotKeyLabels = ['Q', 'E', 'R'];
+  const loadoutBarHtml = [0, 1, 2].map((sIdx) => {
+    const sid = slots[sIdx];
+    const baseSk = sid ? SKILLS[sid] : null;
+    const skLv = sid ? ((save.skillLevels && save.skillLevels[sid]) || 1) : 1;
+    const scaled = baseSk ? scaleWeaponSkill(baseSk, skLv) : null;
+    if (!scaled) {
+      const hintLv = sIdx === 1 ? 'Lv.3' : (sIdx === 2 ? 'Lv.8' : 'Lv.1');
+      return `
+        <div class="sao-sk3-slot empty">
+          <div class="sao-sk3-slot-hd"><span>슬롯 ${sIdx + 1}</span><kbd>${slotKeyLabels[sIdx]}</kbd></div>
+          <div class="sao-sk3-slot-empty">🔒 빈 슬롯<small>${hintLv}+ 장착</small></div>
+        </div>
+      `;
+    }
+    const minCd = sIdx === 0 ? 3.0 : 3.5;
+    const effCd = Math.max(minCd, (scaled.cd || 6) * (1 - cdrVal));
+    return `
+      <div class="sao-sk3-slot filled">
+        <div class="sao-sk3-slot-hd">
+          <span>슬롯 ${sIdx + 1}</span>
+          <kbd>${slotKeyLabels[sIdx]}</kbd>
+          ${sIdx > 0 ? `<button type="button" class="sao-sk3-unequip" data-unequip-slot="${sIdx}" title="해제">✕</button>` : ''}
+        </div>
+        <div class="sao-sk3-slot-body">
+          <img class="sao-sk3-slot-img" src="./assets/skills/${sid}.png" alt="${escapeSocialHtml(scaled.name)}" onerror="this.style.display='none'" />
+          <div class="sao-sk3-slot-meta">
+            <strong>${escapeSocialHtml(scaled.name)}</strong>
+            <small>Lv.${skLv} · ${effCd.toFixed(1)}s</small>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const cardsHtml = roadmap.map((sid, idx) => {
+    const baseSk = SKILLS[sid];
+    if (!baseSk) return '';
+    const unl = checkSkillUnlockV2194(baseSk, save);
+    const skLv = (save.skillLevels && save.skillLevels[sid]) || 1;
+    const scaled = scaleWeaponSkill(baseSk, skLv);
+    const equippedSlotIdx = slots.indexOf(sid);
+    const dmgPct = Math.round(((scaled.scale?.phys || 0) + (scaled.scale?.mag || 0)) * 100);
+    const effCd = Math.max(3.0, (scaled.cd || 6) * (1 - cdrVal));
+    const canUpgrade = unl.unlocked && spNow > 0 && skLv < 10;
+
+    const slotBtnsHtml = unl.unlocked
+      ? [0, 1, 2].map((sIdx) => {
+          const isHere = equippedSlotIdx === sIdx;
+          return `<button type="button" class="sao-sk3-eq-btn${isHere ? ' on' : ''}" data-eq-sid="${sid}" data-eq-slot="${sIdx}">${isHere ? `✓ 슬롯${sIdx + 1}` : `슬롯${sIdx + 1}`}</button>`;
+        }).join('')
+      : `<span class="sao-sk3-lock-pill">🔒 Lv.${unl.reqLevel} 달성 시 자동 해금 (현재 Lv.${save.level || 1})</span>`;
+
+    return `
+      <div class="sao-sk3-card${unl.unlocked ? '' : ' locked'}${equippedSlotIdx >= 0 ? ' is-equipped' : ''}">
+        <div class="sao-sk3-card-top">
+          <div class="sao-sk3-icon-box">
+            <img src="./assets/skills/${sid}.png" alt="${escapeSocialHtml(baseSk.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+            <span class="sao-sk3-ico-fb" style="display:none">${baseSk.icon || '⚡'}</span>
+            <span class="sao-sk3-req-lv ${unl.unlocked ? 'ok' : 'lock'}">Lv.${unl.reqLevel}</span>
+          </div>
+          <div class="sao-sk3-info">
+            <div class="sao-sk3-title-row">
+              <strong>${escapeSocialHtml(baseSk.name)}</strong>
+              ${baseSk.isNewLv3 ? '<span class="sao-sk3-new-tag">NEW Lv.3</span>' : ''}
+              ${unl.unlocked ? `<span class="sao-sk3-lv-tag">Lv.${skLv}/10</span>` : ''}
+            </div>
+            <p class="sao-sk3-desc">${escapeSocialHtml(baseSk.desc || '')}</p>
+            <div class="sao-sk3-metrics">
+              <span>⚔️ ${dmgPct}%</span>
+              <span>⏱️ ${effCd.toFixed(1)}s</span>
+              <span>💥 무력화 ${Math.round(scaled.stagger || 0)}</span>
+            </div>
+          </div>
+          ${unl.unlocked ? `<button type="button" class="sao-sk3-up-btn${canUpgrade ? ' ready' : ''}" data-up-sid="${sid}" ${canUpgrade ? '' : 'disabled'}>${skLv >= 10 ? 'MAX' : '▲ 강화'}</button>` : ''}
+        </div>
+        <div class="sao-sk3-card-actions">${slotBtnsHtml}</div>
+      </div>
+    `;
+  }).join('');
+
+  root.innerHTML = `
+    <div class="sao-sk3-panel">
+      <div class="sao-sk3-head">
+        <div>
+          <div class="sao-sk3-en">AINCRAD SWORD SKILLS // 3-SLOT LOADOUT</div>
+          <h3>⚡ 무기 스킬 &amp; 3칸 슬롯 편성</h3>
+        </div>
+        <div class="sao-sk3-head-right">
+          <span class="sao-sk3-sp-pill${spNow > 0 ? ' has-sp' : ''}">보유 SP: <strong>${spNow}</strong></span>
+          <button type="button" class="sao-circle-close" id="btn-close-sk3-modal" title="닫기">✕</button>
+        </div>
+      </div>
+      <div class="sao-sk3-wep-bar">${wepTabsHtml}</div>
+      <div class="sao-sk3-roadmap-strip">
+        <span>🔓 스킬 해금 로드맵:</span>
+        <strong>Lv.1</strong> · <strong class="lv3">Lv.3(신규)</strong> · <strong>Lv.8</strong> · <strong>Lv.16</strong> · <strong>Lv.26</strong> · <strong>Lv.38</strong>
+      </div>
+      <div class="sao-sk3-loadout-grid">${loadoutBarHtml}</div>
+      <div class="sao-sk3-list">${cardsHtml}</div>
+    </div>
+  `;
+
+  document.getElementById('btn-close-sk3-modal')?.addEventListener('click', closeAllModals);
+
+  root.querySelectorAll('[data-skwep]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      _skillsModalWeaponTab = btn.dataset.skwep;
+      renderThreeSlotSkillsModal();
+    });
+  });
+
+  root.querySelectorAll('[data-unequip-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sIdx = Number(btn.dataset.unequipSlot);
+      if (setThreeSlotLoadoutSkill(save, activeWepId, sIdx, null)) {
+        persistSave();
+        updateHud();
+        renderThreeSlotSkillsModal();
+      }
+    });
+  });
+
+  root.querySelectorAll('[data-eq-sid]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sid = btn.dataset.eqSid;
+      const sIdx = Number(btn.dataset.eqSlot);
+      if (setThreeSlotLoadoutSkill(save, activeWepId, sIdx, sid)) {
+        persistSave();
+        updateHud();
+        showToast(`⚡ [${SKILLS[sid]?.name || sid}] → 슬롯 ${sIdx + 1} 장착 완료!`);
+        renderThreeSlotSkillsModal();
+      }
+    });
+  });
+
+  root.querySelectorAll('[data-up-sid]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sid = btn.dataset.upSid;
+      const curLv = (save.skillLevels && save.skillLevels[sid]) || 1;
+      if ((save.skillPoints || 0) <= 0 || curLv >= 10) return;
+      if (!save.skillLevels) save.skillLevels = {};
+      save.skillLevels[sid] = curLv + 1;
+      save.skillPoints = Math.max(0, (save.skillPoints || 0) - 1);
+      persistSave();
+      updateHud();
+      showToast(`✨ [${SKILLS[sid]?.name || sid}] Lv.${curLv + 1} 강화 완료!`);
+      renderThreeSlotSkillsModal();
+    });
+  });
+}
+
 function openTownMenuAction(actionId) {
   if (quickDrawerEl) {
     quickDrawerEl.classList.remove('open');
@@ -17376,7 +18020,7 @@ function openTownMenuAction(actionId) {
   } else if (actionId === 'inventory') {
     openInventoryModal('bag'); requestAnimationFrame(refreshWeaponIcons);
   } else if (actionId === 'skills') {
-    openSkillsModal();
+    openThreeSlotSkillsModal();
   } else if (actionId === 'forge') {
     window.dispatchEvent(new Event('sao-forge-reset-dismantle')); openForgeModal(null); requestAnimationFrame(refreshWeaponIcons);
   } else if (actionId === 'shop') {
@@ -17434,8 +18078,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_94Note = {
+    version: 'v2.1.94 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[스킬 슬롯 3칸 전면 확장 (Q / E / R)] 전투 화면에 3번째 스킬 버튼(#btn-skill3, PC R키)을 추가하고 세로·모바일 가로·PC 모든 해상도에서 가드·포션과 겹치지 않게 자동 배치 / 3슬롯 스킬 편성·SP 강화 전용 SAO UI 적용 및 멀티플레이 skill3 실시간 동기화 완료',
+      '[6개 무기군 Lv.3 신규 스킬 & 전용 아이콘 6종 추가] 검&방패(아이언 가드 슬래시), 한손검(레이지 스파이크), 레이피어(패럴렐 스팅), 단검(페이드 엣지), 대검(헤비 브레이커), 이도류(트윈 팽) 신규 스킬 6종과 전용 256px 아이콘·3D 모션·SAO 전투 이펙트 적용',
+      '[전체 스킬 해금 레벨 로드맵 재정비] 모든 무기군 6개 스킬의 해금 레벨을 Lv.1(기본) → Lv.3(신규) → Lv.8(3슬롯 완성) → Lv.16 → Lv.26 → Lv.38 단계로 통일 적용하고 레벨업 시 빈 슬롯 자동 장착 지원'
+    ]
+  };
   const v2_1_93Note = {
-    version: 'v2.1.93 (현재 버전)',
+    version: 'v2.1.93',
     date: '2026-12-08',
     items: [
       '[SAO 전용 친구 신청·삭제 확인 UI 도입] 마을 채팅에서 모험가 닉네임을 눌렀을 때 뜨던 기본 브라우저 알림창(confirm)을 제거하고, 상대방 무기·레벨·접속 상태 카드가 포함된 SAO 전용 친구 신청 확인 팝업(#modal-friend-confirm)으로 전면 교체',
@@ -18852,7 +19505,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -19716,6 +20369,7 @@ function animate(now) {
   }
   state.player.sk1Cd = Math.max(0, state.player.sk1Cd - dt);
   state.player.sk2Cd = Math.max(0, state.player.sk2Cd - dt);
+  state.player.sk3Cd = Math.max(0, (state.player.sk3Cd || 0) - dt);
   state.player.atkCd = Math.max(0, state.player.atkCd - dt);
   state.player.potionCd = Math.max(0, state.player.potionCd - dt);
   state.player.invulnTimer = Math.max(0, state.player.invulnTimer - dt);
@@ -25746,6 +26400,7 @@ function collectActiveCombatIconUrls() {
       if (wepSrc) urls.push(wepSrc);
       if (stats?.sk1?.id) urls.push(`./assets/skills/${stats.sk1.id}.png`);
       if (stats?.sk2?.id) urls.push(`./assets/skills/${stats.sk2.id}.png`);
+      if (stats?.sk3?.id) urls.push(`./assets/skills/${stats.sk3.id}.png`);
     }
   } catch {}
   return Array.from(new Set(urls));
@@ -26337,6 +26992,12 @@ function ensureResponsivePcLandscapeUI() {
         right: calc(max(16px, env(safe-area-inset-right)) + 68px) !important;
         bottom: calc(max(12px, env(safe-area-inset-bottom)) + 66px) !important;
       }
+      body.sao-vp-mobile-landscape #btn-skill3 {
+        width: 48px !important;
+        height: 48px !important;
+        right: calc(max(16px, env(safe-area-inset-right)) + 126px) !important;
+        bottom: calc(max(12px, env(safe-area-inset-bottom)) + 66px) !important;
+      }
       body.sao-vp-mobile-landscape #btn-dodge {
         width: 48px !important;
         height: 48px !important;
@@ -26474,6 +27135,10 @@ function ensureResponsivePcLandscapeUI() {
       }
       body.sao-vp-pc #btn-skill2 {
         right: 108px !important;
+        bottom: 102px !important;
+      }
+      body.sao-vp-pc #btn-skill3 {
+        right: 184px !important;
         bottom: 102px !important;
       }
       body.sao-vp-pc #btn-dodge {
@@ -27993,6 +28658,398 @@ function ensureResponsivePcLandscapeUI() {
         font-size: 19px !important;
         margin-bottom: 6px !important;
       }
+
+      /* =====================================================================
+         V21.94 3RD SKILL BUTTON (#btn-skill3) & 3-SLOT SKILLS MODAL UI
+         ===================================================================== */
+      #btn-skill3.act-btn.skill3 {
+        position: absolute;
+        width: 56px;
+        height: 56px;
+        border-color: rgba(192, 132, 252, 0.72);
+        box-shadow: 0 0 14px rgba(168, 85, 247, 0.35), inset 0 0 10px rgba(192, 132, 252, 0.22);
+      }
+      #btn-skill3.empty-skill-slot {
+        opacity: 0.55;
+        filter: grayscale(0.45);
+      }
+      #modal-skills #skills-root.skill-modal-shell {
+        width: min(94vw, 520px) !important;
+        max-width: min(94vw, 520px) !important;
+        height: min(84dvh, 660px) !important;
+        max-height: 88dvh !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+        padding: 0 !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      body.sao-vp-mobile-landscape #modal-skills #skills-root.skill-modal-shell {
+        width: min(86vw, 600px) !important;
+        height: min(90dvh, 390px) !important;
+      }
+      .sao-sk3-panel {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: linear-gradient(178deg, rgba(14, 24, 46, 0.97), rgba(7, 13, 27, 0.98));
+        border: 1.5px solid rgba(56, 189, 248, 0.48);
+        border-radius: 16px;
+        padding: 13px 13px 12px;
+        box-shadow: 0 18px 46px rgba(0, 0, 0, 0.68);
+        color: #f8fafc;
+        box-sizing: border-box;
+      }
+      .sao-sk3-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 9px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+        flex-shrink: 0;
+      }
+      .sao-sk3-en {
+        font-size: 9.5px;
+        font-weight: 900;
+        letter-spacing: 0.14em;
+        color: #38bdf8;
+      }
+      .sao-sk3-head h3 {
+        margin: 2px 0 0;
+        font-size: 15px;
+        font-weight: 900;
+        color: #ffffff;
+      }
+      .sao-sk3-head-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+      .sao-sk3-sp-pill {
+        font-size: 11px;
+        font-weight: 800;
+        color: #cbd5e1;
+        background: rgba(30, 41, 59, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        padding: 4px 9px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .sao-sk3-sp-pill.has-sp {
+        color: #fef08a;
+        border-color: rgba(251, 191, 36, 0.72);
+        background: rgba(245, 158, 11, 0.22);
+        box-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
+      }
+      .sao-sk3-wep-bar {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 5px;
+        margin: 8px 0 6px;
+        flex-shrink: 0;
+      }
+      body.sao-vp-wide .sao-sk3-wep-bar {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+      .sao-sk3-wep-tab {
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        background: rgba(30, 41, 59, 0.65);
+        color: #cbd5e1;
+        border-radius: 8px;
+        padding: 5px 4px;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        white-space: nowrap;
+        min-width: 0;
+      }
+      .sao-sk3-wep-tab.active {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.9), rgba(2, 132, 199, 0.92));
+        border-color: #7dd3fc;
+        color: #ffffff;
+      }
+      .sao-sk3-eq-tag {
+        font-style: normal;
+        font-size: 9px;
+        font-weight: 900;
+        padding: 1px 4px;
+        border-radius: 5px;
+        background: #fbbf24;
+        color: #0f172a;
+      }
+      .sao-sk3-roadmap-strip {
+        font-size: 10.5px;
+        color: #94a3b8;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(56, 189, 248, 0.22);
+        border-radius: 8px;
+        padding: 4px 8px;
+        margin-bottom: 7px;
+        text-align: center;
+        flex-shrink: 0;
+      }
+      .sao-sk3-roadmap-strip strong { color: #e2e8f0; }
+      .sao-sk3-roadmap-strip strong.lv3 { color: #fde047; }
+      .sao-sk3-loadout-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 8px;
+        flex-shrink: 0;
+      }
+      .sao-sk3-slot {
+        background: rgba(15, 23, 42, 0.88);
+        border: 1px solid rgba(56, 189, 248, 0.38);
+        border-radius: 10px;
+        padding: 6px 7px;
+        min-width: 0;
+      }
+      .sao-sk3-slot.empty {
+        border-style: dashed;
+        border-color: rgba(148, 163, 184, 0.35);
+      }
+      .sao-sk3-slot-hd {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 10px;
+        font-weight: 900;
+        color: #7dd3fc;
+        margin-bottom: 4px;
+      }
+      .sao-sk3-slot-hd kbd {
+        font-family: inherit;
+        font-size: 9px;
+        padding: 0 4px;
+        border-radius: 4px;
+        background: rgba(51, 65, 85, 0.9);
+        color: #fde047;
+        border: 1px solid rgba(148, 163, 184, 0.45);
+      }
+      .sao-sk3-unequip {
+        margin-left: auto;
+        border: none;
+        background: rgba(239, 68, 68, 0.24);
+        color: #fca5a5;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        font-size: 10px;
+        line-height: 1;
+        cursor: pointer;
+        padding: 0;
+      }
+      .sao-sk3-slot-body {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .sao-sk3-slot-img {
+        width: 30px;
+        height: 30px;
+        border-radius: 7px;
+        object-fit: cover;
+        border: 1px solid rgba(125, 211, 252, 0.55);
+        flex-shrink: 0;
+      }
+      .sao-sk3-slot-meta {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .sao-sk3-slot-meta strong {
+        font-size: 11px;
+        color: #ffffff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .sao-sk3-slot-meta small {
+        font-size: 9.5px;
+        color: #94a3b8;
+      }
+      .sao-sk3-slot-empty {
+        font-size: 10.5px;
+        color: #94a3b8;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 30px;
+        text-align: center;
+      }
+      .sao-sk3-slot-empty small { font-size: 9px; color: #64748b; }
+      .sao-sk3-list {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        padding-right: 2px;
+      }
+      .sao-sk3-card {
+        background: rgba(20, 32, 58, 0.82);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        border-radius: 11px;
+        padding: 9px 10px;
+      }
+      .sao-sk3-card.is-equipped {
+        border-color: rgba(56, 189, 248, 0.62);
+        background: rgba(14, 38, 66, 0.85);
+      }
+      .sao-sk3-card.locked {
+        opacity: 0.62;
+        background: rgba(15, 23, 42, 0.72);
+      }
+      .sao-sk3-card-top {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+      }
+      .sao-sk3-icon-box {
+        position: relative;
+        width: 48px;
+        height: 48px;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1.5px solid rgba(125, 211, 252, 0.52);
+        background: rgba(15, 23, 42, 0.9);
+        flex-shrink: 0;
+      }
+      .sao-sk3-icon-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .sao-sk3-ico-fb {
+        width: 100%;
+        height: 100%;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+      }
+      .sao-sk3-req-lv {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 9px;
+        font-weight: 900;
+        padding: 1px 0;
+        background: rgba(2, 6, 23, 0.82);
+        color: #7dd3fc;
+      }
+      .sao-sk3-req-lv.lock { color: #fca5a5; }
+      .sao-sk3-info {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .sao-sk3-title-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px;
+        font-size: 13px;
+        color: #ffffff;
+      }
+      .sao-sk3-new-tag {
+        font-size: 9.5px;
+        font-weight: 900;
+        padding: 1px 5px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #f59e0b, #fbbf24);
+        color: #0f172a;
+      }
+      .sao-sk3-lv-tag {
+        font-size: 10px;
+        font-weight: 800;
+        color: #7dd3fc;
+        background: rgba(14, 165, 233, 0.18);
+        padding: 1px 6px;
+        border-radius: 6px;
+      }
+      .sao-sk3-desc {
+        margin: 3px 0 4px;
+        font-size: 11px;
+        line-height: 1.38;
+        color: #cbd5e1;
+      }
+      .sao-sk3-metrics {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 10.5px;
+        font-weight: 800;
+        color: #fde047;
+      }
+      .sao-sk3-up-btn {
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(51, 65, 85, 0.72);
+        color: #94a3b8;
+        border-radius: 8px;
+        padding: 6px 9px;
+        font-size: 11px;
+        font-weight: 900;
+        cursor: default;
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+      .sao-sk3-up-btn.ready {
+        background: linear-gradient(135deg, #f59e0b, #d97706);
+        border-color: #fef08a;
+        color: #ffffff;
+        cursor: pointer;
+        box-shadow: 0 0 12px rgba(245, 158, 11, 0.42);
+      }
+      .sao-sk3-card-actions {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .sao-sk3-eq-btn {
+        border: 1px solid rgba(125, 211, 252, 0.38);
+        background: rgba(15, 23, 42, 0.75);
+        color: #cbd5e1;
+        border-radius: 8px;
+        padding: 6px 6px;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .sao-sk3-eq-btn.on {
+        background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        border-color: #bae6fd;
+        color: #ffffff;
+      }
+      .sao-sk3-lock-pill {
+        grid-column: 1 / -1;
+        text-align: center;
+        font-size: 11px;
+        font-weight: 800;
+        color: #fca5a5;
+        background: rgba(239, 68, 68, 0.14);
+        border: 1px solid rgba(248, 113, 113, 0.35);
+        border-radius: 8px;
+        padding: 5px 8px;
+      }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
@@ -28002,6 +29059,7 @@ function ensureResponsivePcLandscapeUI() {
     ['btn-attack', 'SPC'],
     ['btn-skill1', 'Q'],
     ['btn-skill2', 'E'],
+    ['btn-skill3', 'R'],
     ['btn-dodge', 'SHF'],
     ['btn-guard', 'F'],
     ['qslot-0', '1']
@@ -28034,7 +29092,7 @@ function updatePcKeyHintBar() {
     hintEl.innerHTML = `<kbd>WASD</kbd> 이동 · <kbd>마우스 드래그</kbd> 시점 · <kbd>E</kbd> 상호작용 · <kbd>M</kbd> 메뉴 · <kbd>T</kbd> 층공략 · <kbd>I</kbd> 가방 · <kbd>B</kbd> 대장간`;
   } else if (state.mode === 'combat' && !isAnyModalOpen()) {
     hintEl.classList.add('visible');
-    hintEl.innerHTML = `<kbd>WASD</kbd> 이동 · <kbd>좌클릭</kbd>/<kbd>Space</kbd> 공격 · <kbd>우클릭</kbd>/<kbd>F</kbd> 가드·패링 · <kbd>Q</kbd><kbd>E</kbd> 스킬 · <kbd>Shift</kbd> 회피 · <kbd>1</kbd> 포션`;
+    hintEl.innerHTML = `<kbd>WASD</kbd> 이동 · <kbd>좌클릭</kbd>/<kbd>Space</kbd> 공격 · <kbd>우클릭</kbd>/<kbd>F</kbd> 가드·패링 · <kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd> 스킬 · <kbd>Shift</kbd> 회피 · <kbd>1</kbd> 포션`;
   } else {
     hintEl.classList.remove('visible');
   }
