@@ -777,8 +777,10 @@ function isMpConsumableId(id) {
 }
 function isTempBuffConsumableId(id) {
   if (typeof id !== 'string') return false;
-  if (id.startsWith('buff_')) return true;
   const def = CONSUMABLE_ITEMS?.[id];
+  const nm = `${id} ${def?.name || ''} ${def?.shortName || ''}`;
+  if (/경험치|행운|exp_?pot|luck_?pot/i.test(nm)) return false;
+  if (id.startsWith('buff_')) return true;
   if (!def) return false;
   return def.type === 'buff' || def.category === 'buff' || Boolean(def.buffStat || def.statKey || (def.duration && def.stat));
 }
@@ -17598,9 +17600,15 @@ function safeOpenShopModal(tab) {
     if (save) {
       ensureShopSave(save);
       ensureWeaponSystemSave(save);
+      ensureExtendedMaterials(save);
     }
+    const wantTab = tab === 'pets' ? 'pets' : (tab || 'consumables');
+    window.dispatchEvent(new CustomEvent('sao-shop-set-tab', { detail: { tab: wantTab } }));
     openShopModal(tab);
-    requestAnimationFrame(refreshWeaponIcons);
+    requestAnimationFrame(() => {
+      refreshWeaponIcons();
+      window.dispatchEvent(new Event('sao-shop-sync-now'));
+    });
   } catch (err) {
     console.error('openShopModal err:', err);
     showToast('⚠️ 상점을 여는 중 오류가 발생해 자동 복구를 시도했습니다.');
@@ -18197,8 +18205,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_97Note = {
+    version: 'v2.1.97 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[상점 편의·교환 10:1 비율 변경 & 1~10층 전체 확장] 기존 5:1·5층까지 지원하던 재료 상위 변환을 [하위 재료 10개 → 상위 재료 1개] 비율로 개편하고 6층~10층(세계수 핵 → 유골 핵 → 고목 꽃핵 → 유령 나침반 → 해골 왕관)까지 전 층 교환 추가 (1회/최대 일괄 교환 지원)',
+      '[상점 구매·교환 시 화면 맨위 튕김 완전 해결] 상점 4개 탭 전용 렌더링에 동기식 스크롤 고정 및 #modal-shop 스크롤 복원 트래커를 적용해 아래쪽 상품 구매·교환 시에도 현재 화면 위치가 그대로 유지됨',
+      '[상점 미사용 포션·장비·상자 판매 전면 제거] 소모품 탭에서 마나·임시 버프 등 미사용 포션을 제거해 체력 포션 4종만 남기고, 성장·버프 탭의 보급/선물 상자와 특가 탭의 장비 판매를 완전히 제거',
+      '[상점 가격 전면 현실화 상향] 골드(Col) 수급량에 맞춰 체력 포션(150~3,200 Col), 경험치/행운 포션(1,800/2,400 Col), 강화 보조 주문서(1,500 Col), 강화석 묶음(2,500 Col), 1~10층 재료 특가 및 창고 확장 가격을 현실적으로 대폭 상향'
+    ]
+  };
   const v2_1_96_3Note = {
-    version: 'v2.1.96.3 (현재 버전)',
+    version: 'v2.1.96.3',
     date: '2026-12-08',
     items: [
       '[전투 화면 3번째 스킬 버튼 미표시 버그 완전 해결] 가드 버튼(#btn-guard)과 동일한 동적 생성·직접 마운트 방식(ensureSkill3ButtonUI)을 적용해 index.html 캐시나 .action-cluster 영역 잘림과 무관하게 전투 진입 시 #btn-skill3이 항상 생성·표시되도록 수정하고, 세로모드에서 2번 스킬 좌측(조이스틱 간섭 방지)·가로모드·PC 전 해상도에 정확히 배치'
@@ -19681,7 +19699,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -24135,7 +24153,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   let _lastSelectedFloorBoxId = null;
   const _modalScrollSnap = {
     'modal-forge': { entries: [], winY: 0, lockUntil: 0 },
-    'modal-inventory': { entries: [], winY: 0, lockUntil: 0, detailOpenSnap: null }
+    'modal-inventory': { entries: [], winY: 0, lockUntil: 0, detailOpenSnap: null },
+    'modal-shop': { entries: [], winY: 0, lockUntil: 0 }
   };
 
   function captureModalScrollEntries(modalId) {
@@ -24228,7 +24247,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   document.addEventListener('scroll', (e) => {
     const t = e.target;
     if (!t || t.nodeType !== 1) return;
-    const modal = t.closest?.('#modal-forge, #modal-inventory');
+    const modal = t.closest?.('#modal-forge, #modal-inventory, #modal-shop');
     if (!modal) return;
     const mid = modal.id;
     const st = _modalScrollSnap[mid];
@@ -24285,6 +24304,26 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           }
         }
       }
+    }
+
+    // --- [0C] #modal-shop Scroll Preservation (never jump to top on buy / exchange!) ---
+    const shopModalHit = target.closest('#modal-shop');
+    if (shopModalHit && !shopModalHit.classList.contains('hidden')) {
+      const btn = target.closest('button');
+      const bTxt = (btn?.textContent || '').replace(/\s+/g, ' ').trim();
+      const isShopClose = Boolean(btn && (btn.classList.contains('modal-close') || btn.id?.includes('close') || /^[×✕X]$/.test(bTxt)));
+      const isShopTopTab = Boolean(btn && /^(소모품|성장·버프|특가|펫\s*뽑기|편의·교환)$/.test(bTxt.replace(/[^\uAC00-\uD7A3·\s]/g, '').trim()));
+      if (isShopClose || isShopTopTab) {
+        _modalScrollSnap['modal-shop'].entries = [];
+        _modalScrollSnap['modal-shop'].winY = 0;
+        _modalScrollSnap['modal-shop'].lockUntil = 0;
+      } else if (btn) {
+        const snap = captureModalScrollEntries('modal-shop');
+        if (snap && (snap.entries.length > 0 || snap.winY > 0)) {
+          scheduleModalScrollRestore('modal-shop', snap);
+        }
+      }
+      return;
     }
 
     // --- A) #modal-forge Scroll Preservation ---
@@ -26508,6 +26547,706 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     closeForgeDismantlePane(document.getElementById('modal-forge'));
   });
 
+  // ============================================================================
+  // V21.97 SHOP OVERHAUL:
+  // [1] Material Exchange 10:1 & Full 1F->10F (9 Tiers!)
+  // [2] Zero Scroll Jump on Purchase / Exchange
+  // [3] Remove Unused Potions (HP Potions only in 소모품!)
+  // [4] NO Equipment & NO Boxes Sold Anywhere in Shop!
+  // [5] Realistic Higher Col Prices Calibrated to 1F~10F Col Economy!
+  // ============================================================================
+  const _saoShopState = {
+    mode: 'consumables'
+  };
+
+  const SHOP_MAT_BASE_PRICE_V2197 = {
+    1: 800,
+    2: 1200,
+    3: 1700,
+    4: 2300,
+    5: 3000,
+    6: 3900,
+    7: 4900,
+    8: 6100,
+    9: 7500,
+    10: 9200
+  };
+  const SHOP_EXCHANGE_RATIO_V2197 = 10;
+  const SHOP_DEAL_REFRESH_COST_V2197 = 3000;
+
+  function findActiveConsumableIdByPred(pred) {
+    const entries = Object.entries(CONSUMABLE_ITEMS || {});
+    const hit = entries.find(([cid, def]) => def && !isRemovedConsumableId(cid) && pred(cid, def));
+    return hit ? hit[0] : null;
+  }
+
+  function getShopCatalogIdsV2197() {
+    const idHpLow = findActiveConsumableIdByPred((id, d) => /하급/.test(d.name || d.shortName || '') && /hp|체력/i.test(`${id} ${d.name} ${d.shortName}`));
+    const idHpMid = findActiveConsumableIdByPred((id, d) => /중급/.test(d.name || d.shortName || '') && /hp|체력/i.test(`${id} ${d.name} ${d.shortName}`));
+    const idHpHigh = findActiveConsumableIdByPred((id, d) => /상급/.test(d.name || d.shortName || '') && !/최상급/.test(d.name || d.shortName || '') && /hp|체력/i.test(`${id} ${d.name} ${d.shortName}`));
+    const idHpTop = findActiveConsumableIdByPred((id, d) => /최상급/.test(d.name || d.shortName || '') && /hp|체력/i.test(`${id} ${d.name} ${d.shortName}`));
+    const idExp = findActiveConsumableIdByPred((id, d) => /경험치/.test(d.name || d.shortName || '') || /exp/i.test(id));
+    const idLuck = findActiveConsumableIdByPred((id, d) => /행운/.test(d.name || d.shortName || '') || /luck/i.test(id));
+    return { idHpLow, idHpMid, idHpHigh, idHpTop, idExp, idLuck };
+  }
+
+  function getTodayDateKeyV2197() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function buildDailyShopDealsV2197(charObj) {
+    const maxFl = Math.max(1, Math.min(10, Number(charObj?.unlockedFloor || 1)));
+    const prevFl = Math.max(1, maxFl > 1 ? maxFl - 1 : 1);
+    const ids = getShopCatalogIdsV2197();
+
+    const matHiId = `mat_f${maxFl}`;
+    const matHiDef = CRAFT_MATERIALS?.[matHiId] || { name: `${maxFl}층 전용 재료`, shortName: `${maxFl}층 재료`, icon: '💎' };
+    const matHiOrig = (SHOP_MAT_BASE_PRICE_V2197[maxFl] || 3000) * 2;
+    const matHiPrice = Math.round(matHiOrig * 0.78);
+
+    const matLoId = `mat_f${prevFl}`;
+    const matLoDef = CRAFT_MATERIALS?.[matLoId] || { name: `${prevFl}층 전용 재료`, shortName: `${prevFl}층 재료`, icon: '💎' };
+    const matLoOrig = (SHOP_MAT_BASE_PRICE_V2197[prevFl] || 1200) * 3;
+    const matLoPrice = Math.round(matLoOrig * 0.75);
+
+    const useTopHp = maxFl >= 5 && Boolean(ids.idHpTop);
+    const hpDealCid = useTopHp ? ids.idHpTop : (ids.idHpHigh || ids.idHpMid || ids.idHpLow);
+    const hpDealName = useTopHp ? '최상급 체력 포션' : '상급 체력 포션';
+    const hpDealOrig = (useTopHp ? 3200 : 1200) * 5;
+    const hpDealPrice = Math.round(hpDealOrig * 0.75);
+
+    return [
+      {
+        id: `deal_mat_hi_f${maxFl}`,
+        kind: 'material',
+        matId: matHiId,
+        qty: 2,
+        title: `${matHiDef.name} x2`,
+        desc: `${maxFl}층 대장간 구간 장비 제작에 쓰이는 전용 재료 2개 특가`,
+        icon: matHiDef.icon || '💎',
+        discountPct: 22,
+        origPrice: matHiOrig,
+        price: matHiPrice,
+        bought: false
+      },
+      {
+        id: `deal_mat_lo_f${prevFl}`,
+        kind: 'material',
+        matId: matLoId,
+        qty: 3,
+        title: `${matLoDef.name} x3`,
+        desc: `${prevFl}층 전용 재료 3개 묶음 (10:1 상위 재료 변환에도 활용 가능)`,
+        icon: matLoDef.icon || '💎',
+        discountPct: 25,
+        origPrice: matLoOrig,
+        price: matLoPrice,
+        bought: false
+      },
+      {
+        id: 'deal_enhance_scrolls_3',
+        kind: 'scroll',
+        qty: 3,
+        title: '강화 보조 주문서 x3',
+        desc: '대장간 장비 강화 성공률 +10% 보조 주문서 특가 3장 세트',
+        icon: '📜',
+        discountPct: 25,
+        origPrice: 4500,
+        price: 3375,
+        bought: false
+      },
+      {
+        id: 'deal_stone_20',
+        kind: 'stone',
+        qty: 20,
+        title: '장비 강화석 x20',
+        desc: '대장간 장비 강화에 필수적인 강화석 20개 할인 묶음',
+        icon: '💎',
+        discountPct: 24,
+        origPrice: 5000,
+        price: 3800,
+        bought: false
+      },
+      {
+        id: `deal_hp_bundle_${useTopHp ? 'top' : 'high'}`,
+        kind: 'consumable',
+        cid: hpDealCid,
+        qty: 5,
+        title: `${hpDealName} x5`,
+        desc: `고난도 던전·보스전 생존용 ${hpDealName} 5개 특가 묶음`,
+        icon: '🧪',
+        discountPct: 25,
+        origPrice: hpDealOrig,
+        price: hpDealPrice,
+        bought: false
+      },
+      {
+        id: 'deal_boost_combo',
+        kind: 'boost_combo',
+        expCid: ids.idExp,
+        luckCid: ids.idLuck,
+        qty: 1,
+        title: '경험치 + 행운 포션 각 1개',
+        desc: '경험치 포션(3판) 1개 + 행운 포션(3판) 1개 동시 할인 패키지',
+        icon: '✨',
+        discountPct: 25,
+        origPrice: 4200,
+        price: 3150,
+        bought: false
+      }
+    ];
+  }
+
+  function ensureDailyShopDealsV2197(charObj, forceReset = false) {
+    if (!charObj) return [];
+    const today = getTodayDateKeyV2197();
+    const curFl = Math.max(1, Math.min(10, Number(charObj.unlockedFloor || 1)));
+    const cur = charObj.saoDailyShopV2;
+    if (forceReset || !cur || cur.dateKey !== today || !Array.isArray(cur.deals) || cur.deals.length === 0) {
+      charObj.saoDailyShopV2 = {
+        dateKey: today,
+        floorSnap: curFl,
+        deals: buildDailyShopDealsV2197(charObj)
+      };
+    }
+    return charObj.saoDailyShopV2.deals;
+  }
+
+  function syncShopHeaderCurrencyDom(shopModal) {
+    if (!shopModal || !save) return;
+    const sr = shopModal.querySelector('#shop-root') || shopModal.firstElementChild;
+    const hdr = sr?.firstElementChild;
+    if (!hdr) return;
+    hdr.querySelectorAll('span, div, strong').forEach((el) => {
+      if (el.children.length > 2) return;
+      const t = (el.textContent || '').trim();
+      if (/^COL\s+[\d,]+$/i.test(t)) {
+        const want = `COL ${(save.col || 0).toLocaleString()}`;
+        if (el.textContent !== want) el.textContent = want;
+      } else if (el.querySelector?.('.sao-ico-ruby') || /^♦️?\s*[\d,]+$/.test(t)) {
+        const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let tn;
+        while ((tn = tw.nextNode())) {
+          if (/^\s*[\d,]+\s*$/.test(tn.nodeValue || '')) {
+            const want = ` ${(save.ruby || 0).toLocaleString()}`;
+            if (tn.nodeValue !== want) tn.nodeValue = want;
+          }
+        }
+      } else if (el.querySelector?.('.sao-ico-stone') || /^💎\s*[\d,]+$/.test(t)) {
+        const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let tn;
+        while ((tn = tw.nextNode())) {
+          if (/^\s*[\d,]+\s*$/.test(tn.nodeValue || '')) {
+            const want = ` ${(save.stone || 0).toLocaleString()}`;
+            if (tn.nodeValue !== want) tn.nodeValue = want;
+          }
+        }
+      }
+    });
+  }
+
+  function findShopTabButtons(shopModal) {
+    if (!shopModal) return null;
+    const sr = shopModal.querySelector('#shop-root') || shopModal;
+    const btns = Array.from(sr.querySelectorAll('button'));
+    const cleanKr = (b) => (b.textContent || '').replace(/[^가-힣·]/g, '').trim();
+    const consBtn = btns.find((b) => cleanKr(b) === '소모품');
+    const growthBtn = btns.find((b) => cleanKr(b) === '성장·버프' || cleanKr(b) === '성장버프');
+    const dealsBtn = btns.find((b) => cleanKr(b) === '특가');
+    const petsBtn = btns.find((b) => cleanKr(b) === '펫뽑기');
+    const utilBtn = btns.find((b) => cleanKr(b) === '편의·교환' || cleanKr(b) === '편의교환');
+    const tabBar = consBtn?.parentElement && (consBtn.parentElement === growthBtn?.parentElement || consBtn.parentElement === utilBtn?.parentElement)
+      ? consBtn.parentElement
+      : null;
+    if (!tabBar) return null;
+    return { tabBar, consBtn, growthBtn, dealsBtn, petsBtn, utilBtn };
+  }
+
+  function hideNativeShopBodySiblings(tabBar) {
+    const parentBox = tabBar?.parentElement;
+    if (!parentBox) return;
+    let afterTabBar = false;
+    Array.from(parentBox.children).forEach((ch) => {
+      if (ch === tabBar) { afterTabBar = true; return; }
+      if (!afterTabBar) return;
+      if (ch.id === 'sao-shop-custom-pane' || ch.classList.contains('pet-res-overlay') || ch.classList.contains('inv-confirm-overlay')) return;
+      if (ch.dataset.saoShopHidden !== '1') {
+        ch.dataset.saoShopOrigDisp = ch.style.display || '';
+        ch.dataset.saoShopHidden = '1';
+      }
+      ch.style.display = 'none';
+    });
+  }
+
+  function restoreNativeShopBodySiblings(shopModal) {
+    if (!shopModal) return;
+    shopModal.querySelector('#sao-shop-custom-pane')?.remove();
+    shopModal.querySelectorAll('[data-sao-shop-hidden="1"]').forEach((el) => {
+      el.style.display = el.dataset.saoShopOrigDisp || '';
+      delete el.dataset.saoShopHidden;
+      delete el.dataset.saoShopOrigDisp;
+    });
+  }
+
+  function renderCustomShopPane(shopModal, { preserveScroll = true } = {}) {
+    if (!shopModal || !save) return;
+    if (_saoShopState.mode === 'pets') {
+      restoreNativeShopBodySiblings(shopModal);
+      return;
+    }
+    const found = findShopTabButtons(shopModal);
+    if (!found) return;
+    const { tabBar, consBtn, growthBtn, dealsBtn, petsBtn, utilBtn } = found;
+    ensureExtendedMaterials(save);
+    ensureConsumablesSave(save);
+
+    const modeBtnMap = {
+      consumables: consBtn,
+      growth: growthBtn,
+      deals: dealsBtn,
+      pets: petsBtn,
+      utility: utilBtn
+    };
+    [consBtn, growthBtn, dealsBtn, petsBtn, utilBtn].forEach((b) => {
+      if (!b) return;
+      b.classList.toggle('active', b === modeBtnMap[_saoShopState.mode]);
+    });
+
+    hideNativeShopBodySiblings(tabBar);
+
+    let pane = shopModal.querySelector('#sao-shop-custom-pane');
+    if (!pane) {
+      pane = document.createElement('div');
+      pane.id = 'sao-shop-custom-pane';
+      pane.className = 'sao-shop-pane';
+      tabBar.insertAdjacentElement('afterend', pane);
+    }
+
+    const prevScrollTop = preserveScroll ? pane.scrollTop : 0;
+    const curCol = Math.max(0, Number(save.col || 0));
+    const ids = getShopCatalogIdsV2197();
+    let htmlBody = '';
+
+    if (_saoShopState.mode === 'consumables') {
+      const hpList = [
+        { cid: ids.idHpLow,  name: '하급 체력 포션',   desc: '전투 중 사용 시 최대 체력의 30%를 즉시 회복합니다.',   price: 150,  accent: '#4ade80' },
+        { cid: ids.idHpMid,  name: '중급 체력 포션',   desc: '전투 중 사용 시 최대 체력의 50%를 즉시 회복합니다.',   price: 450,  accent: '#38bdf8' },
+        { cid: ids.idHpHigh, name: '상급 체력 포션',   desc: '전투 중 사용 시 최대 체력의 75%를 즉시 회복합니다.',   price: 1200, accent: '#c084fc' },
+        { cid: ids.idHpTop,  name: '최상급 체력 포션', desc: '전투 중 사용 시 최대 체력의 100%를 완전 회복합니다.', price: 3200, accent: '#fbbf24' }
+      ].filter((p) => Boolean(p.cid));
+
+      htmlBody = `
+        <div class="sao-sh-banner">🧪 전투용 체력 포션 전용 (미사용 마나·임시 버프 포션 제거)</div>
+        ${hpList.map((p) => {
+          const def = CONSUMABLE_ITEMS?.[p.cid];
+          const owned = getConsumableCount(save, p.cid);
+          const imgPath = getHpPotionIconPath(p.cid);
+          const can1 = curCol >= p.price;
+          const can10 = curCol >= p.price * 10;
+          return `
+            <div class="sao-sh-card">
+              <div class="sao-sh-ico" style="border-color:${p.accent};">
+                ${imgPath ? `<img src="${imgPath}" alt="" />` : '<span>🧪</span>'}
+              </div>
+              <div class="sao-sh-info">
+                <div class="sao-sh-title-row">
+                  <strong style="color:${p.accent};">${escapeSocialHtml(def?.name || p.name)}</strong>
+                  <span class="sao-sh-pill">보유 ${owned.toLocaleString()}</span>
+                </div>
+                <p class="sao-sh-desc">${escapeSocialHtml(p.desc)}</p>
+                <div class="sao-sh-price">🪙 ${p.price.toLocaleString()} Col <small>(10개 ${(p.price * 10).toLocaleString()} Col)</small></div>
+              </div>
+              <div class="sao-sh-acts">
+                <button type="button" class="sao-sh-btn buy" data-sh-buy="hp" data-cid="${escapeSocialHtml(p.cid)}" data-qty="1" data-price="${p.price}" ${can1 ? '' : 'disabled'}>구매</button>
+                <button type="button" class="sao-sh-btn bulk" data-sh-buy="hp" data-cid="${escapeSocialHtml(p.cid)}" data-qty="10" data-price="${p.price * 10}" ${can10 ? '' : 'disabled'}>×10</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    } else if (_saoShopState.mode === 'growth') {
+      const ownedExp = ids.idExp ? getConsumableCount(save, ids.idExp) : 0;
+      const ownedLuck = ids.idLuck ? getConsumableCount(save, ids.idLuck) : 0;
+      const ownedScrolls = Math.max(0, Number(save.enhanceScrolls || 0));
+      const ownedStones = Math.max(0, Number(save.stone || 0));
+
+      const growthItems = [
+        {
+          key: 'exp_pot',
+          cid: ids.idExp,
+          icon: '✨',
+          accent: '#38bdf8',
+          title: '경험치 포션 (3판)',
+          ownedText: `보유 ${ownedExp}`,
+          desc: ids.idExp
+            ? '인벤토리 [소모품]에서 사용 시 3판 동안 획득 경험치(EXP) +30% 증가!'
+            : '구매 즉시 3판 동안 획득 경험치(EXP) +30% 효과가 누적됩니다.',
+          price: 1800,
+          bulkQty: 5
+        },
+        {
+          key: 'luck_pot',
+          cid: ids.idLuck,
+          icon: '🍀',
+          accent: '#4ade80',
+          title: '행운 포션 (3판)',
+          ownedText: `보유 ${ownedLuck}`,
+          desc: ids.idLuck
+            ? '인벤토리 [소모품]에서 사용 시 3판 동안 장비·재료 드랍률 1.5배 상승!'
+            : '구매 즉시 3판 동안 장비·재료 드랍률 1.5배 효과가 누적됩니다.',
+          price: 2400,
+          bulkQty: 5
+        },
+        {
+          key: 'scroll',
+          icon: '📜',
+          accent: '#c084fc',
+          title: '강화 보조 주문서 (+10%)',
+          ownedText: `보유 ${ownedScrolls}`,
+          desc: '대장간 장비 강화 시 사용하면 강화 성공 확률이 +10% 상승합니다.',
+          price: 1500,
+          bulkQty: 5
+        },
+        {
+          key: 'stone10',
+          icon: '💎',
+          accent: '#60a5fa',
+          title: '장비 강화석 x10 묶음',
+          ownedText: `보유 ${ownedStones.toLocaleString()}`,
+          desc: '대장간 장비 강화에 사용되는 강화석 10개를 즉시 획득합니다.',
+          price: 2500,
+          bulkQty: 5
+        }
+      ];
+
+      htmlBody = `
+        <div class="sao-sh-banner">💎 성장 버프 &amp; 강화 지원품 (장비·상자 판매 제외)</div>
+        ${growthItems.map((g) => {
+          const can1 = curCol >= g.price;
+          const canBulk = curCol >= g.price * g.bulkQty;
+          return `
+            <div class="sao-sh-card">
+              <div class="sao-sh-ico" style="border-color:${g.accent};"><span>${g.icon}</span></div>
+              <div class="sao-sh-info">
+                <div class="sao-sh-title-row">
+                  <strong style="color:${g.accent};">${g.title}</strong>
+                  <span class="sao-sh-pill">${g.ownedText}</span>
+                </div>
+                <p class="sao-sh-desc">${g.desc}</p>
+                <div class="sao-sh-price">🪙 ${g.price.toLocaleString()} Col <small>(×${g.bulkQty} ${(g.price * g.bulkQty).toLocaleString()} Col)</small></div>
+              </div>
+              <div class="sao-sh-acts">
+                <button type="button" class="sao-sh-btn buy" data-sh-growth="${g.key}" data-cid="${escapeSocialHtml(g.cid || '')}" data-qty="1" data-price="${g.price}" ${can1 ? '' : 'disabled'}>구매</button>
+                <button type="button" class="sao-sh-btn bulk" data-sh-growth="${g.key}" data-cid="${escapeSocialHtml(g.cid || '')}" data-qty="${g.bulkQty}" data-price="${g.price * g.bulkQty}" ${canBulk ? '' : 'disabled'}>×${g.bulkQty}</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    } else if (_saoShopState.mode === 'deals') {
+      const deals = ensureDailyShopDealsV2197(save, false);
+      const canRefresh = curCol >= SHOP_DEAL_REFRESH_COST_V2197;
+
+      htmlBody = `
+        <div class="sao-sh-deals-head">
+          <span>⭐ 일일 특가 (장비·상자 미판매 · 매일 자동 갱신)</span>
+          <button type="button" class="sao-sh-refresh-btn" id="btn-sao-shop-refresh-deals" ${canRefresh ? '' : 'disabled'}>🔄 갱신 (${SHOP_DEAL_REFRESH_COST_V2197.toLocaleString()} Col)</button>
+        </div>
+        ${deals.map((d) => {
+          const canBuy = !d.bought && curCol >= d.price;
+          const hpImg = d.kind === 'consumable' && d.cid ? getHpPotionIconPath(d.cid) : null;
+          return `
+            <div class="sao-sh-card${d.bought ? ' sold' : ''}">
+              <div class="sao-sh-ico deal">
+                <span class="sao-sh-disc">-${d.discountPct}%</span>
+                ${hpImg ? `<img src="${hpImg}" alt="" />` : `<span>${d.icon || '⭐'}</span>`}
+              </div>
+              <div class="sao-sh-info">
+                <div class="sao-sh-title-row">
+                  <strong style="color:#fde047;">${escapeSocialHtml(d.title)}</strong>
+                  <span class="sao-sh-pill">${d.bought ? '구매 완료' : '1일 1회'}</span>
+                </div>
+                <p class="sao-sh-desc">${escapeSocialHtml(d.desc)}</p>
+                <div class="sao-sh-price">
+                  <s class="sao-sh-orig">${d.origPrice.toLocaleString()}</s>
+                  <span>🪙 ${d.price.toLocaleString()} Col</span>
+                </div>
+              </div>
+              <div class="sao-sh-acts single">
+                <button type="button" class="sao-sh-btn buy" data-sh-deal="${escapeSocialHtml(d.id)}" ${canBuy ? '' : 'disabled'}>${d.bought ? '품절' : '특가 구매'}</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    } else if (_saoShopState.mode === 'utility') {
+      const curStoCap = Math.max(60, Number(save.storageCapacity || 60));
+      const maxStoCap = 200;
+      const stoSteps = Math.max(0, Math.floor((curStoCap - 60) / 10));
+      const stoPrice = 5000 + stoSteps * 3000;
+      const canExpandSto = curStoCap < maxStoCap && curCol >= stoPrice;
+
+      const exchangeRows = [];
+      for (let targetFl = 2; targetFl <= 10; targetFl++) {
+        const srcFl = targetFl - 1;
+        const srcId = `mat_f${srcFl}`;
+        const dstId = `mat_f${targetFl}`;
+        const srcDef = CRAFT_MATERIALS?.[srcId] || { name: `${srcFl}층 재료`, shortName: `${srcFl}층 재료`, icon: '💎' };
+        const dstDef = CRAFT_MATERIALS?.[dstId] || { name: `${targetFl}층 재료`, shortName: `${targetFl}층 재료`, icon: '💎' };
+        const srcOwned = Math.max(0, Number(save.materials?.[srcId] || 0));
+        const dstOwned = Math.max(0, Number(save.materials?.[dstId] || 0));
+        const maxCraftable = Math.floor(srcOwned / SHOP_EXCHANGE_RATIO_V2197);
+
+        exchangeRows.push(`
+          <div class="sao-sh-card">
+            <div class="sao-sh-ico exch"><span>${dstDef.icon || '💎'}</span></div>
+            <div class="sao-sh-info">
+              <div class="sao-sh-title-row">
+                <strong style="color:#7dd3fc;">${targetFl}F ${escapeSocialHtml(dstDef.name)} 교환</strong>
+                <span class="sao-sh-pill">보유 ${dstOwned}</span>
+              </div>
+              <p class="sao-sh-desc">${escapeSocialHtml(srcDef.name)} ${SHOP_EXCHANGE_RATIO_V2197}개 → ${escapeSocialHtml(dstDef.name)} 1개로 상위 변환</p>
+              <div class="sao-sh-mat-req ${maxCraftable > 0 ? 'ok' : 'lack'}">재료: ${srcDef.icon || '💎'} ${escapeSocialHtml(srcDef.shortName || srcDef.name)} ${srcOwned} / ${SHOP_EXCHANGE_RATIO_V2197}개</div>
+            </div>
+            <div class="sao-sh-acts">
+              <button type="button" class="sao-sh-btn buy" data-sh-exch-src="${srcId}" data-sh-exch-dst="${dstId}" data-sh-exch-cnt="1" ${maxCraftable >= 1 ? '' : 'disabled'}>교환</button>
+              ${maxCraftable >= 2 ? `<button type="button" class="sao-sh-btn bulk" data-sh-exch-src="${srcId}" data-sh-exch-dst="${dstId}" data-sh-exch-cnt="${maxCraftable}">×${maxCraftable}</button>` : ''}
+            </div>
+          </div>
+        `);
+      }
+
+      htmlBody = `
+        <div class="sao-sh-banner">📦 편의 기능 &amp; 1~10층 상위 재료 변환 (교환 비율 10개 → 1개)</div>
+        <div class="sao-sh-card">
+          <div class="sao-sh-ico" style="border-color:#fbbf24;"><span>📦</span></div>
+          <div class="sao-sh-info">
+            <div class="sao-sh-title-row">
+              <strong style="color:#fbbf24;">창고 슬롯 확장 (+10칸)</strong>
+              <span class="sao-sh-pill">${curStoCap} / ${maxStoCap}칸</span>
+            </div>
+            <p class="sao-sh-desc">인벤토리 창고 최대 보관 칸수를 10칸 확장합니다.</p>
+            <div class="sao-sh-price">${curStoCap >= maxStoCap ? '<span style="color:#4ade80;">최대 확장 완료</span>' : `🪙 ${stoPrice.toLocaleString()} Col`}</div>
+          </div>
+          <div class="sao-sh-acts single">
+            <button type="button" class="sao-sh-btn buy" id="btn-sao-shop-expand-sto" data-price="${stoPrice}" ${canExpandSto ? '' : 'disabled'}>${curStoCap >= maxStoCap ? 'MAX' : '확장'}</button>
+          </div>
+        </div>
+        <div class="sao-sh-sec-label">🔁 층별 전용 재료 상위 교환 (10:1 · 2F ~ 10F)</div>
+        ${exchangeRows.join('')}
+      `;
+    }
+
+    pane.innerHTML = htmlBody;
+    try { upgradeSaoIconsInRoot(pane); } catch {}
+
+    if (preserveScroll) {
+      pane.scrollTop = prevScrollTop;
+      requestAnimationFrame(() => {
+        if (pane.isConnected) pane.scrollTop = prevScrollTop;
+      });
+    } else {
+      pane.scrollTop = 0;
+    }
+
+    const commitShopUpdate = (toastMsg) => {
+      persistSave();
+      updateHud();
+      syncShopHeaderCurrencyDom(shopModal);
+      renderCustomShopPane(shopModal, { preserveScroll: true });
+      if (toastMsg) showToast(toastMsg);
+    };
+
+    pane.querySelectorAll('[data-sh-buy="hp"]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const cid = btn.dataset.cid;
+        const qty = Math.max(1, Number(btn.dataset.qty || 1));
+        const price = Math.max(1, Number(btn.dataset.price || 0));
+        if (!cid || (save.col || 0) < price) {
+          showToast('⚠️ Col이 부족합니다!');
+          return;
+        }
+        save.col -= price;
+        addConsumable(save, cid, qty);
+        const nm = CONSUMABLE_ITEMS?.[cid]?.name || '체력 포션';
+        commitShopUpdate(`🧪 [${nm} x${qty}] 구매 완료! (-${price.toLocaleString()} Col)`);
+      });
+    });
+
+    pane.querySelectorAll('[data-sh-growth]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const gKey = btn.dataset.shGrowth;
+        const cid = btn.dataset.cid;
+        const qty = Math.max(1, Number(btn.dataset.qty || 1));
+        const price = Math.max(1, Number(btn.dataset.price || 0));
+        if ((save.col || 0) < price) {
+          showToast('⚠️ Col이 부족합니다!');
+          return;
+        }
+        save.col -= price;
+        if (gKey === 'exp_pot') {
+          if (cid && CONSUMABLE_ITEMS?.[cid]) addConsumable(save, cid, qty);
+          else {
+            if (!save.boosters) save.boosters = { expBattles: 0, luckBattles: 0 };
+            save.boosters.expBattles = (save.boosters.expBattles || 0) + qty * 3;
+          }
+          commitShopUpdate(`✨ 경험치 포션 x${qty} 구매 완료! (-${price.toLocaleString()} Col)`);
+        } else if (gKey === 'luck_pot') {
+          if (cid && CONSUMABLE_ITEMS?.[cid]) addConsumable(save, cid, qty);
+          else {
+            if (!save.boosters) save.boosters = { expBattles: 0, luckBattles: 0 };
+            save.boosters.luckBattles = (save.boosters.luckBattles || 0) + qty * 3;
+          }
+          commitShopUpdate(`🍀 행운 포션 x${qty} 구매 완료! (-${price.toLocaleString()} Col)`);
+        } else if (gKey === 'scroll') {
+          save.enhanceScrolls = (save.enhanceScrolls || 0) + qty;
+          commitShopUpdate(`📜 강화 보조 주문서 x${qty} 구매 완료! (-${price.toLocaleString()} Col)`);
+        } else if (gKey === 'stone10') {
+          const totalStones = qty * 10;
+          save.stone = (save.stone || 0) + totalStones;
+          commitShopUpdate(`💎 장비 강화석 +${totalStones}개 구매 완료! (-${price.toLocaleString()} Col)`);
+        }
+      });
+    });
+
+    pane.querySelector('#btn-sao-shop-refresh-deals')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if ((save.col || 0) < SHOP_DEAL_REFRESH_COST_V2197) {
+        showToast(`⚠️ Col이 부족합니다! (필요: ${SHOP_DEAL_REFRESH_COST_V2197.toLocaleString()} Col)`);
+        return;
+      }
+      save.col -= SHOP_DEAL_REFRESH_COST_V2197;
+      ensureDailyShopDealsV2197(save, true);
+      commitShopUpdate(`🔄 일일 특가 상품을 새로 입고했습니다! (-${SHOP_DEAL_REFRESH_COST_V2197.toLocaleString()} Col)`);
+    });
+
+    pane.querySelectorAll('[data-sh-deal]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const did = btn.dataset.shDeal;
+        const deals = ensureDailyShopDealsV2197(save, false);
+        const deal = deals.find((x) => x.id === did);
+        if (!deal || deal.bought) return;
+        if ((save.col || 0) < deal.price) {
+          showToast('⚠️ Col이 부족합니다!');
+          return;
+        }
+        save.col -= deal.price;
+        deal.bought = true;
+        if (deal.kind === 'material' && deal.matId) {
+          addMaterial(save, deal.matId, deal.qty || 1);
+        } else if (deal.kind === 'scroll') {
+          save.enhanceScrolls = (save.enhanceScrolls || 0) + (deal.qty || 1);
+        } else if (deal.kind === 'stone') {
+          save.stone = (save.stone || 0) + (deal.qty || 10);
+        } else if (deal.kind === 'consumable' && deal.cid) {
+          addConsumable(save, deal.cid, deal.qty || 1);
+        } else if (deal.kind === 'boost_combo') {
+          if (deal.expCid && CONSUMABLE_ITEMS?.[deal.expCid]) addConsumable(save, deal.expCid, 1);
+          else {
+            if (!save.boosters) save.boosters = { expBattles: 0, luckBattles: 0 };
+            save.boosters.expBattles = (save.boosters.expBattles || 0) + 3;
+          }
+          if (deal.luckCid && CONSUMABLE_ITEMS?.[deal.luckCid]) addConsumable(save, deal.luckCid, 1);
+          else {
+            if (!save.boosters) save.boosters = { expBattles: 0, luckBattles: 0 };
+            save.boosters.luckBattles = (save.boosters.luckBattles || 0) + 3;
+          }
+        }
+        commitShopUpdate(`⭐ 특가 [${deal.title}] 구매 완료! (-${deal.price.toLocaleString()} Col)`);
+      });
+    });
+
+    pane.querySelector('#btn-sao-shop-expand-sto')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const curCap = Math.max(60, Number(save.storageCapacity || 60));
+      const price = Math.max(1, Number(ev.currentTarget.dataset.price || 5000));
+      if (curCap >= 200) return;
+      if ((save.col || 0) < price) {
+        showToast('⚠️ Col이 부족합니다!');
+        return;
+      }
+      save.col -= price;
+      save.storageCapacity = Math.min(200, curCap + 10);
+      commitShopUpdate(`📦 창고 용량이 ${save.storageCapacity}칸으로 확장되었습니다! (-${price.toLocaleString()} Col)`);
+    });
+
+    pane.querySelectorAll('[data-sh-exch-src]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const srcId = btn.dataset.shExchSrc;
+        const dstId = btn.dataset.shExchDst;
+        const cnt = Math.max(1, Number(btn.dataset.shExchCnt || 1));
+        const need = cnt * SHOP_EXCHANGE_RATIO_V2197;
+        const curSrc = Math.max(0, Number(save.materials?.[srcId] || 0));
+        if (curSrc < need) {
+          showToast(`⚠️ 하위 재료가 부족합니다! (${curSrc}/${need}개)`);
+          return;
+        }
+        save.materials[srcId] = curSrc - need;
+        save.materials[dstId] = Math.max(0, Number(save.materials?.[dstId] || 0)) + cnt;
+        const dstName = CRAFT_MATERIALS?.[dstId]?.shortName || CRAFT_MATERIALS?.[dstId]?.name || dstId;
+        commitShopUpdate(`🔁 [${dstName} x${cnt}] 상위 재료 변환 완료! (하위 재료 -${need}개)`);
+      });
+    });
+  }
+
+  function ensureShopOverhaulV2197(shopModal) {
+    if (!shopModal || !save || shopModal.classList.contains('hidden')) return;
+    const found = findShopTabButtons(shopModal);
+    if (!found) return;
+    const { consBtn, growthBtn, dealsBtn, petsBtn, utilBtn } = found;
+
+    const bindCustomTab = (btn, modeKey) => {
+      if (!btn || btn.dataset.saoShBound === '1') return;
+      btn.dataset.saoShBound = '1';
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        _saoShopState.mode = modeKey;
+        renderCustomShopPane(shopModal, { preserveScroll: false });
+      }, true);
+    };
+
+    bindCustomTab(consBtn, 'consumables');
+    bindCustomTab(growthBtn, 'growth');
+    bindCustomTab(dealsBtn, 'deals');
+    bindCustomTab(utilBtn, 'utility');
+
+    if (petsBtn && petsBtn.dataset.saoShPetsBound !== '1') {
+      petsBtn.dataset.saoShPetsBound = '1';
+      petsBtn.addEventListener('click', () => {
+        _saoShopState.mode = 'pets';
+        restoreNativeShopBodySiblings(shopModal);
+      }, true);
+    }
+
+    if (_saoShopState.mode === 'pets') {
+      if (shopModal.querySelector('#sao-shop-custom-pane')) {
+        restoreNativeShopBodySiblings(shopModal);
+      }
+      return;
+    }
+
+    if (!shopModal.querySelector('#sao-shop-custom-pane')) {
+      renderCustomShopPane(shopModal, { preserveScroll: false });
+    }
+  }
+
+  window.addEventListener('sao-shop-set-tab', (ev) => {
+    const t = ev?.detail?.tab;
+    if (t === 'pets') _saoShopState.mode = 'pets';
+    else if (t === 'growth' || t === 'deals' || t === 'utility') _saoShopState.mode = t;
+    else _saoShopState.mode = 'consumables';
+  });
+  window.addEventListener('sao-shop-sync-now', () => {
+    const sm = document.getElementById('modal-shop');
+    if (sm && !sm.classList.contains('hidden')) ensureShopOverhaulV2197(sm);
+  });
+
   let _obsBurstCount = 0;
   let _obsBurstWinStart = 0;
   let _obsDeferredRaf = false;
@@ -26521,8 +27260,9 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         try { if (isGuildModalElement(elRoot)) stabilizeGuildModalLayout(elRoot); } catch (err) { console.error('[SAO Guild Size]', err); }
         try { if (isPartyBoardModalElement(elRoot)) stabilizePartyBoardModalLayout(elRoot); } catch (err) { console.error('[SAO PartyBoard Size]', err); }
         try { if (elRoot?.id === 'modal-forge') ensureForgeDismantleTab(elRoot); } catch (err) { console.error('[SAO Forge Dismantle]', err); }
+        try { if (elRoot?.id === 'modal-shop') ensureShopOverhaulV2197(elRoot); } catch (err) { console.error('[SAO Shop Overhaul]', err); }
         const mid = elRoot?.id;
-        if ((mid === 'modal-forge' || mid === 'modal-inventory') && _modalScrollSnap[mid] && performance.now() < _modalScrollSnap[mid].lockUntil) {
+        if ((mid === 'modal-forge' || mid === 'modal-inventory' || mid === 'modal-shop') && _modalScrollSnap[mid] && performance.now() < _modalScrollSnap[mid].lockUntil) {
           restoreModalScrollEntries(mid, _modalScrollSnap[mid]);
         }
       });
@@ -29577,6 +30317,213 @@ function ensureResponsivePcLandscapeUI() {
         border: 1px solid rgba(248, 113, 113, 0.35);
         border-radius: 8px;
         padding: 5px 8px;
+      }
+
+      /* =====================================================================
+         V21.97 SHOP OVERHAUL CUSTOM PANE (Zero Scroll Jump · 10:1 Exchange 1~10F)
+         ===================================================================== */
+      #sao-shop-custom-pane.sao-shop-pane {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
+        overflow-anchor: none !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 8px !important;
+        padding: 8px 2px 10px !important;
+        box-sizing: border-box !important;
+      }
+      .sao-sh-banner {
+        font-size: 11px;
+        font-weight: 800;
+        color: #7dd3fc;
+        background: rgba(14, 165, 233, 0.12);
+        border: 1px solid rgba(56, 189, 248, 0.32);
+        border-radius: 9px;
+        padding: 6px 10px;
+        text-align: center;
+        flex-shrink: 0;
+      }
+      .sao-sh-deals-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 800;
+        color: #fde047;
+        background: rgba(245, 158, 11, 0.12);
+        border: 1px solid rgba(251, 191, 36, 0.36);
+        border-radius: 9px;
+        padding: 6px 8px;
+        flex-shrink: 0;
+      }
+      .sao-sh-refresh-btn {
+        border: 1px solid rgba(251, 191, 36, 0.6);
+        background: rgba(245, 158, 11, 0.24);
+        color: #fef08a;
+        border-radius: 7px;
+        padding: 4px 8px;
+        font-size: 10.5px;
+        font-weight: 900;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .sao-sh-refresh-btn:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+      }
+      .sao-sh-sec-label {
+        font-size: 11.5px;
+        font-weight: 900;
+        color: #cbd5e1;
+        padding: 4px 2px 0;
+        flex-shrink: 0;
+      }
+      .sao-sh-card {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px;
+        border-radius: 12px;
+        background: linear-gradient(160deg, rgba(22, 30, 56, 0.90), rgba(14, 20, 40, 0.92));
+        border: 1px solid rgba(139, 92, 246, 0.34);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+        flex-shrink: 0;
+      }
+      .sao-sh-card.sold {
+        opacity: 0.56;
+      }
+      .sao-sh-ico {
+        position: relative;
+        width: 46px;
+        height: 46px;
+        border-radius: 11px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1.5px solid rgba(56, 189, 248, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        flex-shrink: 0;
+        overflow: visible;
+      }
+      .sao-sh-ico.deal {
+        border-color: rgba(251, 191, 36, 0.65);
+      }
+      .sao-sh-ico.exch {
+        border-color: rgba(56, 189, 248, 0.58);
+      }
+      .sao-sh-ico img {
+        width: 34px;
+        height: 34px;
+        object-fit: contain;
+        display: block;
+      }
+      .sao-sh-disc {
+        position: absolute;
+        top: -7px;
+        left: -6px;
+        padding: 1px 5px;
+        border-radius: 6px;
+        background: #ef4444;
+        color: #ffffff;
+        font-size: 9.5px;
+        font-weight: 900;
+        box-shadow: 0 2px 6px rgba(239, 68, 68, 0.6);
+      }
+      .sao-sh-info {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .sao-sh-title-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 13px;
+        line-height: 1.25;
+      }
+      .sao-sh-pill {
+        font-size: 10px;
+        font-weight: 800;
+        color: #7dd3fc;
+        background: rgba(14, 165, 233, 0.16);
+        border: 1px solid rgba(56, 189, 248, 0.32);
+        border-radius: 6px;
+        padding: 1px 6px;
+        white-space: nowrap;
+      }
+      .sao-sh-desc {
+        margin: 3px 0 4px;
+        font-size: 11px;
+        line-height: 1.38;
+        color: #cbd5e1;
+      }
+      .sao-sh-price {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 900;
+        color: #fde047;
+      }
+      .sao-sh-price small {
+        font-size: 10px;
+        font-weight: 700;
+        color: #94a3b8;
+      }
+      .sao-sh-orig {
+        color: #94a3b8;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .sao-sh-mat-req {
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .sao-sh-mat-req.ok { color: #fde047; }
+      .sao-sh-mat-req.lack { color: #f87171; }
+      .sao-sh-acts {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        flex-shrink: 0;
+      }
+      .sao-sh-acts.single {
+        justify-content: center;
+      }
+      .sao-sh-btn {
+        border: none;
+        border-radius: 8px;
+        padding: 7px 11px;
+        font-size: 11.5px;
+        font-weight: 900;
+        cursor: pointer;
+        white-space: nowrap;
+        min-width: 58px;
+        transition: transform 0.1s ease;
+      }
+      .sao-sh-btn:active { transform: scale(0.96); }
+      .sao-sh-btn.buy {
+        background: linear-gradient(135deg, #f59e0b, #d97706);
+        color: #111827;
+        box-shadow: 0 3px 10px rgba(245, 158, 11, 0.3);
+      }
+      .sao-sh-btn.bulk {
+        background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        color: #ffffff;
+        padding: 5px 10px;
+        font-size: 10.5px;
+      }
+      .sao-sh-btn:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+        transform: none;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
