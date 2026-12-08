@@ -172,7 +172,7 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
 const SKILL_UNLOCK_LEVELS_V2194 = [1, 3, 8, 16, 26, 38];
 const WEAPON_SKILL_ROADMAP_V2194 = {
   sword_shield:   ['shield_bash', 'iron_guard_slash', 'howl', 'sunlight_slant', 'guardian_sanctuary', 'aegis_counter'],
-  one_hand_sword: ['sonic_leap', 'rage_spike', 'vertical_arc', 'horizontal_square', 'vorpal_strike', 'nova_ascension'],
+  one_hand_sword: ['sonic_leap', 'crescent_slash', 'vertical_arc', 'horizontal_square', 'vorpal_strike', 'nova_ascension'],
   rapier:         ['linear', 'parallel_sting', 'quadruple_pain', 'flashing_penetrator', 'luminous_sting', 'star_splash'],
   dagger:         ['shadow_stitch', 'fade_edge', 'venom_fang', 'rapid_bite', 'crimson_dance', 'phantom_assassinate'],
   greatsword:     ['avalanche_cleave', 'heavy_breaker', 'cyclone_blade', 'cascade', 'earth_shatter', 'crimson_execution'],
@@ -195,20 +195,20 @@ const NEW_LV3_SKILL_DEFS_V2194 = {
     isNewLv3: true,
     desc: '방패 충격과 함께 3.5초간 보호막(최대 HP 14%)을 두르고 전방 적을 가로벱니다.'
   },
-  rage_spike: {
-    id: 'rage_spike',
-    name: '레이지 스파이크',
+  crescent_slash: {
+    id: 'crescent_slash',
+    name: '크레센트 슬래시',
     weaponTypeId: 'one_hand_sword',
-    icon: '🔥',
+    icon: '🌙',
     reqLevel: 3,
     cd: 6.0,
     mpCost: 22,
-    range: 4.1,
+    range: 4.6,
     dmgType: 'phys',
-    scale: { phys: 1.52, mag: 0 },
-    stagger: 13,
+    scale: { phys: 1.54, mag: 0 },
+    stagger: 15,
     isNewLv3: true,
-    desc: '전방으로 빠르게 파고들며 치명타 확률 +20% 보정의 강렬한 일직선 찌르기를 날립니다.'
+    desc: '검을 크게 올려벤 뒤 전방으로 날카로운 초승달 검기 파동을 2연속으로 날려 다수의 적을 베어냅니다.'
   },
   parallel_sting: {
     id: 'parallel_sting',
@@ -322,7 +322,13 @@ function getThreeSlotLoadoutIds(charObj, wTypeId) {
     charObj.weaponSkillLoadout = {};
   }
   const unlockedIds = roadmap.filter((sid) => SKILLS[sid] && checkSkillUnlockV2194(SKILLS[sid], charObj).unlocked);
-  const existing = Array.isArray(charObj.weaponSkillLoadout[wTypeId]) ? [...charObj.weaponSkillLoadout[wTypeId]] : [];
+  if (charObj.skillLevels && charObj.skillLevels.rage_spike && !charObj.skillLevels.crescent_slash) {
+    charObj.skillLevels.crescent_slash = charObj.skillLevels.rage_spike;
+    delete charObj.skillLevels.rage_spike;
+  }
+  const existing = Array.isArray(charObj.weaponSkillLoadout[wTypeId])
+    ? charObj.weaponSkillLoadout[wTypeId].map((x) => (x === 'rage_spike' ? 'crescent_slash' : x))
+    : [];
 
   // Normalize to 3 slots (preserving user choices while auto-upgrading old 2-slot saves!)
   const slots = [null, null, null];
@@ -3354,7 +3360,7 @@ const REMOTE_SKILL_VFX_STYLE = {
   the_eclipse:         { kind: 'multi',  color: 0xf43f5e, sub: 0x38bdf8, hits: 5, radius: 4.5 },
   end_revolver:        { kind: 'spin',   color: 0xfbbf24, sub: 0x38bdf8, hits: 4, radius: 4.0 },
   iron_guard_slash:    { kind: 'shield', color: 0x38bdf8, sub: 0xfbbf24, radius: 3.3 },
-  rage_spike:          { kind: 'thrust', color: 0xf43f5e, sub: 0xfde047, len: 4.6, radius: 3.0 },
+  crescent_slash:      { kind: 'cross',  color: 0xf59e0b, sub: 0x14b8a6, hits: 2, radius: 3.8 },
   parallel_sting:      { kind: 'thrust', color: 0xf472b6, sub: 0xfde047, len: 4.5, hits: 2, radius: 2.7 },
   fade_edge:           { kind: 'cross',  color: 0x10b981, sub: 0xa855f7, hits: 2, radius: 2.9 },
   heavy_breaker:       { kind: 'heavy',  color: 0xf97316, sub: 0xfde047, radius: 4.2 },
@@ -8925,25 +8931,44 @@ function performAttack(skillObj = null) {
       dealSkillAreaStrike({ ratio: 1.0, shake: 0.14, hitRange: 3.3, minDot: 0.05 });
     }
     return;
-  } else if (sid === 'rage_spike') {
-    // v21.94 One-Hand Sword Lv.3: Rage Spike (Quick crimson lunge + high-crit piercing lance!)
-    startSkillLunge(2.2, 0.16, 0.28);
+  } else if (sid === 'crescent_slash') {
+    // v21.96 One-Hand Sword Lv.3: Crescent Slash (Diagonal Rising Slash + Wide Forward Golden-Emerald Crescent Wave!)
+    combatVfx.spawnSlashArc({
+      x: px0 + aimX * 0.75, z: pz0 + aimZ * 0.75, rotY,
+      color: 0x14b8a6, secondaryColor: 0xfde047,
+      radius: 2.45, tilt: 0.42, duration: 0.32, doubleCross: false
+    });
+    combatVfx.spawnSaoSwordTrail({
+      startX: px0 - rightX * 1.15 + aimX * 0.5, startZ: pz0 - rightZ * 1.15 + aimZ * 0.5, startY: 0.55,
+      endX: px0 + rightX * 1.15 + aimX * 2.15, endZ: pz0 + rightZ * 1.15 + aimZ * 2.15, endY: 1.75,
+      glowColor: 0x14b8a6, coreColor: 0xffffff, width: 0.56, ringCount: 4, ringRadius: 0.75, duration: 0.32
+    });
+    if (state.combatType === 'duel') {
+      applyDuelStrike({ ratio: 0.45, shake: 0.11, hitRange: 3.4, minDot: 0.05 });
+    } else {
+      dealSkillAreaStrike({ ratio: 0.45, shake: 0.11, hitRange: 3.4, minDot: 0.05 });
+    }
     state.pendingSkillEvents.push({
-      delay: 0.09,
+      delay: 0.18,
       fn: () => {
         const sx = state.player.x, sz = state.player.z;
-        combatVfx.spawnSaoSwordTrail({
-          startX: sx, startZ: sz,
-          endX: sx + aimX * 4.5, endZ: sz + aimZ * 4.5,
-          y: 1.10, glowColor: 0xf43f5e, coreColor: 0xfde047,
-          width: 0.62, ringCount: 6, ringRadius: 0.88, duration: 0.38, drawDuration: 0.06
+        const wx = sx + aimX * 2.35, wz = sz + aimZ * 2.35;
+        combatVfx.spawnSlashArc({
+          x: wx, z: wz, rotY,
+          color: 0xf59e0b, secondaryColor: 0x14b8a6,
+          radius: 3.15, tilt: -0.14, duration: 0.40, doubleCross: true
         });
-        combatVfx.spawnSkillWave({ x: sx + aimX * 2.1, z: sz + aimZ * 2.1, color: 0xf43f5e, maxRadius: 2.8, duration: 0.34 });
-        combatVfx.spawnHitSparks({ x: sx + aimX * 2.3, y: 1.12, z: sz + aimZ * 2.3, color: 0xfde047, count: 14 });
+        combatVfx.spawnSaoSwordTrail({
+          startX: wx - rightX * 2.05, startZ: wz - rightZ * 2.05, startY: 1.12,
+          endX: wx + rightX * 2.05 + aimX * 1.1, endZ: wz + rightZ * 2.05 + aimZ * 1.1, endY: 1.12,
+          glowColor: 0xf59e0b, coreColor: 0xfef08a, width: 0.78, ringCount: 6, ringRadius: 1.05, duration: 0.42
+        });
+        combatVfx.spawnSkillWave({ x: wx, z: wz, color: 0xf59e0b, maxRadius: 3.8, duration: 0.38 });
+        combatVfx.spawnHitSparks({ x: wx, y: 1.15, z: wz, color: 0xfde047, count: 16 });
         if (state.combatType === 'duel') {
-          applyDuelStrike({ ratio: 1.0, shake: 0.16, hitRange: 4.3, minDot: 0.25, critBonus: 0.20 });
+          applyDuelStrike({ ratio: 0.59, shake: 0.16, hitRange: 4.8, minDot: 0.12, critBonus: 0.12 });
         } else {
-          dealSkillAreaStrike({ ratio: 1.0, shake: 0.16, hitRange: 4.3, minDot: 0.25, critBonus: 0.20 });
+          dealSkillAreaStrike({ ratio: 0.59, shake: 0.16, hitRange: 4.8, minDot: 0.12, critBonus: 0.12 });
         }
       }
     });
@@ -17964,7 +17989,7 @@ function renderThreeSlotSkillsModal() {
       <div class="sao-sk3-head">
         <div>
           <div class="sao-sk3-en">AINCRAD SWORD SKILLS // 3-SLOT LOADOUT</div>
-          <h3>⚡ 무기 스킬 &amp; 3칸 슬롯 편성</h3>
+          <h3 style="white-space:nowrap;font-size:14px">⚡ 무기 스킬 &amp; 3칸 편성</h3>
         </div>
         <div class="sao-sk3-head-right">
           <span class="sao-sk3-sp-pill${spNow > 0 ? ' has-sp' : ''}">보유 SP: <strong>${spNow}</strong></span>
@@ -18104,8 +18129,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_96Note = {
+    version: 'v2.1.96 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[한손검 Lv.3 신규 스킬 전면 교체: 크레센트 슬래시] 1번 스킬과 이름·찌르기 연출이 겹치던 기존 Lv.3 스킬을 [🌙 크레센트 슬래시]로 완전 교체 — 올려베기 후 전방 광역 초승달 검기 파동 2연타 발사 + 전용 256px 아이콘·3D 모션·멀티플레이 VFX 및 기존 저장 슬롯/레벨 자동 이관 적용',
+      '[대장간 제작 확률 표기 한글 수정 & 7~10층 대폭 상향 제거] 제작 확률창에 영어로 뜨던 uncommon을 정상 한글 [일반]으로 교정하고, 7~10층 특수 확률 대폭 상향을 제거해 4~10층 전부 동일한 확률(일반 18% · 희귀 38% · 영웅 28% · 전설 13% · 유일한 3%)로 통일',
+      '[대장간 장비 제작 재료 수량 상향] 구간별 제작 필요 전용 재료 수량을 대폭 상향(1~3층 6/7/9개 · 4~6층 8/9/12개 · 7~10층 10/12/15개)해 보스·던전 파밍 가치를 강화'
+    ]
+  };
   const v2_1_95_1Note = {
-    version: 'v2.1.95.1 (현재 버전)',
+    version: 'v2.1.95.1',
     date: '2026-12-08',
     items: [
       '[고레벨 미착용 장비 아이콘 겹침·모서리 축소 버그 완전 해결] 기존 [data-uid] 단일 속성만 탐색해 가방 타일이 누락되던 원인을 제거하고, 모든 data-* UID 속성 탐색 + 모서리 배지 내 오배치 PNG 직접 추적의 이중 감지를 도입 / 중앙 아이콘 래퍼를 첫 번째 자식으로 고정하고 🔒 배지를 뒤로 이동시켜 weaponIcons 재실행 시에도 다시 깨지지 않도록 영구 수정'
@@ -19558,7 +19592,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -25730,9 +25764,16 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   };
 
   function getCraftRarityRatesForFloor(fl) {
-    if (fl >= 7) return { shabby: 0, common: 0, uncommon: 0,  rare: 34, epic: 36, legendary: 23, unique: 7 };
-    if (fl >= 4) return { shabby: 0, common: 0, uncommon: 18, rare: 38, epic: 28, legendary: 13, unique: 3 };
-    return         { shabby: 0, common: 0, uncommon: 28, rare: 40, epic: 22, legendary: 8.5, unique: 1.5 };
+    // v21.96: Fixed 'uncommon' -> 'common' (일반) & removed 7~10F special boost (4~10F identical!)
+    if (fl >= 4) return { shabby: 0, common: 18, rare: 38, epic: 28, legendary: 13, unique: 3 };
+    return         { shabby: 0, common: 28, rare: 40, epic: 22, legendary: 8.5, unique: 1.5 };
+  }
+
+  function getCraftMatNeedForFloor(fl) {
+    // v21.96: Increased crafting material requirements per floor tier
+    if (fl >= 7) return { random: 10, armor: 12, weapon: 15 };
+    if (fl >= 4) return { random: 8,  armor: 9,  weapon: 12 };
+    return         { random: 6,  armor: 7,  weapon: 9  };
   }
 
   function syncForgeHeaderCurrencyDom(forgeModal) {
@@ -25814,14 +25855,18 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   function showForgeCraftRatesModal(forgeModal, fl) {
     document.getElementById('sao-forge-rates-overlay')?.remove();
     const rates = getCraftRarityRatesForFloor(fl);
-    const rows = ['uncommon', 'rare', 'epic', 'legendary', 'unique'].map((rid) => {
-      const rObj = RARITIES[rid] || { name: rid };
+    const krRarityFallback = {
+      shabby: '초라한', common: '일반', uncommon: '고급',
+      rare: '희귀', epic: '영웅', legendary: '전설', unique: '유일한'
+    };
+    const rows = ['shabby', 'common', 'rare', 'epic', 'legendary', 'unique'].map((rid) => {
+      const rName = RARITIES[rid]?.name || krRarityFallback[rid] || rid;
       const rVis = getRarityVisualStyle(rid);
       const pct = rates[rid] || 0;
       if (pct <= 0) return '';
       return `
         <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-radius:8px;background:rgba(15,23,42,0.72);border:1px solid ${rVis.border};margin-bottom:5px;">
-          <span style="font-weight:900;color:${rVis.text};font-size:12.5px;">${rObj.name}</span>
+          <span style="font-weight:900;color:${rVis.text};font-size:12.5px;">${rName}</span>
           <strong style="color:#f8fafc;font-size:12.5px;">${pct.toFixed(1)}%</strong>
         </div>
       `;
@@ -25835,7 +25880,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         <div class="inv-confirm-title">📊 ${fl}층 제작 등급 확률</div>
         <div class="inv-confirm-body" style="padding-top:6px;text-align:left;">
           ${rows}
-          <p class="inv-confirm-sub" style="margin-top:8px;">※ 7~10층 고급 재료 제작은 희귀 이상 등급이 확정 등장하며 전설·유일한 확률이 대폭 상승합니다.</p>
+          <p class="inv-confirm-sub" style="margin-top:8px;">※ 4~10층 구간 제작은 모두 동일한 등급 확률이 적용됩니다.</p>
         </div>
         <div class="inv-confirm-actions">
           <button type="button" class="inv-confirm-btn ok" id="sao-fc-rates-ok" style="width:100%">확인</button>
@@ -25919,12 +25964,13 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       `;
     }
 
+    const matNeeds = getCraftMatNeedForFloor(selFl);
     const recipes = [
       {
         key: 'random',
         title: `🎲 ${selFl}층 구간 랜덤 장비 제작`,
         desc: `Lv.${minLv}~${maxLv} ${TIER_SET_DEFS[getTierSetIdForFloor(selFl)].displayName}(무기·방어구·악세 전체 중 랜덤)를 제작합니다.`,
-        matNeed: 3,
+        matNeed: matNeeds.random,
         colNeed: costs.gear,
         btnCls: 'orange'
       },
@@ -25932,7 +25978,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         key: 'weapon',
         title: `⚔️ ${selFl}층 구간 전용 무기 제작`,
         desc: `Lv.${minLv}~${maxLv} 장착 가능한 ${TIER_SET_DEFS[getTierSetIdForFloor(selFl)].displayName} 무기를 랜덤 제작합니다.`,
-        matNeed: 4,
+        matNeed: matNeeds.weapon,
         colNeed: costs.weapon,
         btnCls: 'blue'
       },
@@ -25940,7 +25986,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         key: 'armor',
         title: `🛡️ ${selFl}층 구간 방어구/악세 제작`,
         desc: `Lv.${minLv}~${maxLv} 머리·몸통·다리·신발·망토·목걸이·반지 중 랜덤 제작합니다.`,
-        matNeed: 3,
+        matNeed: matNeeds.armor,
         colNeed: costs.gear,
         btnCls: 'blue'
       }

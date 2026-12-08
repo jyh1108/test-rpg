@@ -1627,7 +1627,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
     the_eclipse:         { clips: ['idle_sword', 'idle_a'], dur: 2.28, hand: 'both', color: 0xf59e0b, leftColor: 0xa855f7, glowDur: 2.65, proceduralPose: true },
     // v21.94 Lv.3 New Skills (All 6 Melee Weapon Types)
     iron_guard_slash:    { clips: ['shield_oneshot', 'sword_regular_a'],         dur: 0.64, hand: 'both',  color: 0x38bdf8, leftColor: 0xfbbf24, glowDur: 0.84 },
-    rage_spike:          { clips: ['spear_thrust', 'sword_attack'],              dur: 0.48, hand: 'right', color: 0xf43f5e, glowDur: 0.66 },
+    crescent_slash:      { clips: ['one_hand_slash_combo', 'sword_regular_c'],   dur: 0.62, hand: 'right', color: 0xf59e0b, glowDur: 0.84 },
     parallel_sting:      { clips: ['spear_thrust', 'sword_attack'],              dur: 0.44, repeatCount: 2, maxSpeed: 22.0, hand: 'right', color: 0xf472b6, glowDur: 0.68 },
     fade_edge:           { clips: ['dual_wield_cross_slash', 'dagger_stab'],     dur: 0.56, hand: 'right', color: 0x10b981, glowDur: 0.74 },
     heavy_breaker:       { clips: ['two_handed_overhead_slam', 'attack_ground_pound'], dur: 0.76, hand: 'right', color: 0xf97316, glowDur: 0.96 },
@@ -2690,7 +2690,7 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
           cloned.position.x = sideTargets[idx] * (0.35 + 0.65 * pulse);
           cloned.position.y = -0.05 * pulse;
           cloned.rotation.y = yawTargets[idx] * pulse;
-        } else if (activeSkillId === 'sonic_leap' || activeSkillId === 'linear' || activeSkillId === 'flashing_penetrator' || activeSkillId === 'rage_spike' || activeSkillId === 'parallel_sting') {
+        } else if (activeSkillId === 'sonic_leap' || activeSkillId === 'linear' || activeSkillId === 'flashing_penetrator' || activeSkillId === 'parallel_sting') {
           const env = sp < 0.16 ? (sp / 0.16) : (sp > 0.76 ? Math.max(0, (1 - sp) / 0.24) : 1.0);
           cloned.position.y = -0.06 * env;
           cloned.position.z = 0.25 * env;
