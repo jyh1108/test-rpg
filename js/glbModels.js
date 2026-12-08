@@ -32,21 +32,29 @@ export const GLB_PATHS = {
   villager_klein: './assets/models/villager_klein.glb',
   villager_knight: './assets/models/villager_knight.glb',
   villager_rogue: './assets/models/villager_rogue.glb',
-  // v21.84: Tiered 3D Weapon & Shield GLBs (matches assets/weapons/ directly with automatic fallback paths)
+  // v21.85: Tiered 3D Weapon & Shield GLBs (one_hand_sword, sword_shield, greatsword)
   wep_one_hand_sword_t1: './assets/weapons/one_hand_sword_t1.glb',
   wep_one_hand_sword_t2: './assets/weapons/one_hand_sword_t2.glb',
   wep_one_hand_sword_t3: './assets/weapons/one_hand_sword_t3.glb',
-  wep_shield_t3: './assets/weapons/shield_t3.glb'
+  wep_sword_shield_t2: './assets/weapons/sword_shield_t2.glb',
+  wep_shield_t3: './assets/weapons/shield_t3.glb',
+  wep_greatsword_t1: './assets/weapons/greatsword_t1.glb',
+  wep_greatsword_t2: './assets/weapons/greatsword_t2.glb',
+  wep_greatsword_t3: './assets/weapons/greatsword_t3.glb'
 };
 
 const GLB_FALLBACK_URLS = {
   wep_one_hand_sword_t1: ['./assets/models/weapons/one_hand_sword_t1.glb', './assets/models/one_hand_sword_t1.glb', './assets/weapons/steel_sword.glb'],
   wep_one_hand_sword_t2: ['./assets/models/weapons/one_hand_sword_t2.glb', './assets/models/one_hand_sword_t2.glb', './assets/weapons/sapphire_sword.glb'],
   wep_one_hand_sword_t3: ['./assets/models/weapons/one_hand_sword_t3.glb', './assets/models/one_hand_sword_t3.glb', './assets/weapons/sao_kirito_sword_2.glb'],
-  wep_shield_t3: ['./assets/models/weapons/shield_t3.glb', './assets/models/shield_t3.glb', './assets/weapons/방패3.glb']
+  wep_sword_shield_t2: ['./assets/models/weapons/sword_shield_t2.glb', './assets/models/sword_shield_t2.glb', './assets/weapons/stylized_sword_and_shield_lowpoly.glb'],
+  wep_shield_t3: ['./assets/models/weapons/shield_t3.glb', './assets/models/shield_t3.glb', './assets/weapons/방패3.glb'],
+  wep_greatsword_t1: ['./assets/models/weapons/greatsword_t1.glb', './assets/models/greatsword_t1.glb', './assets/weapons/대검1.glb'],
+  wep_greatsword_t2: ['./assets/models/weapons/greatsword_t2.glb', './assets/models/greatsword_t2.glb', './assets/weapons/대검2.glb'],
+  wep_greatsword_t3: ['./assets/models/weapons/greatsword_t3.glb', './assets/models/greatsword_t3.glb', './assets/weapons/대검3.glb']
 };
 
-// v21.84: Scalable Weapon-by-Tier GLB Registry (add future rapier/greatsword/dagger/dual_blades GLBs right here!)
+// v21.85: Scalable Weapon-by-Tier GLB Registry (one_hand_sword, sword_shield, greatsword — ready for future rapier/dagger/dual_blades!)
 export const WEAPON_GLB_REGISTRY = {
   one_hand_sword: {
     1: 'wep_one_hand_sword_t1',
@@ -55,15 +63,20 @@ export const WEAPON_GLB_REGISTRY = {
   },
   sword_shield: {
     1: 'wep_one_hand_sword_t1',
-    2: 'wep_one_hand_sword_t2',
+    2: 'wep_sword_shield_t2',
     3: 'wep_one_hand_sword_t3'
+  },
+  greatsword: {
+    1: 'wep_greatsword_t1',
+    2: 'wep_greatsword_t2',
+    3: 'wep_greatsword_t3'
   }
 };
 
-// v21.84: Shield-by-Tier GLB Registry (Tier 1 keeps classic round shield; Tier 2 slot ready for real Shield 2 GLB; Tier 3 uses shield_t3.glb!)
+// v21.85: Shield-by-Tier GLB Registry (Tier 1 keeps classic round shield; Tier 2 uses Escudo from sword_shield_t2.glb; Tier 3 uses shield_t3.glb!)
 export const SHIELD_GLB_REGISTRY = {
   1: null,
-  2: null,
+  2: 'wep_shield_t2',
   3: 'wep_shield_t3'
 };
 
@@ -86,7 +99,7 @@ const WEAPON_GLB_SPECS = {
     baseEmissiveInt: 0.16
   },
   wep_one_hand_sword_t3: {
-    // SAO Kirito Sword 2 (Lv.26~45, Tier 3) — v21.84: 100% original black/silver texture color (no purple rarity tint at rest!)
+    // SAO Kirito Sword 2 (Lv.26~45, Tier 3) — 100% original black/silver texture color (no purple rarity tint at rest!)
     scale: 1.12201,
     pos: [-0.21747, 0.45275, -0.24126],
     quat: [0.773005, 0.231138, -0.252467, 0.534134],
@@ -97,6 +110,37 @@ const WEAPON_GLB_SPECS = {
     maxMetalness: 0.24,
     minRoughness: 0.34,
     maxRoughness: 0.54
+  },
+  wep_sword_shield_t2: {
+    // Stylized Sword And Shield Tier 2 (Lv.11~25) — Espada (Sword mesh only)
+    sourceKey: 'wep_sword_shield_t2',
+    includeNode: 'Espada',
+    scale: 0.010801,
+    pos: [0.26541, 0.25688, -0.04284],
+    quat: [0.123917, -0.235567, -0.199626, 0.943028],
+    glowW: 0.18, glowH: 1.24, glowD: 0.09, glowY: 0.72,
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.24,
+    minRoughness: 0.36,
+    maxRoughness: 0.58,
+    colorBoost: [1.32, 1.32, 1.32]
+  },
+  wep_shield_t2: {
+    // Stylized Sword And Shield Tier 2 (Lv.11~25) — Escudo (Shield mesh only, upright +X & convex front +Z in shieldGrp)
+    sourceKey: 'wep_sword_shield_t2',
+    includeNode: 'Escudo',
+    scale: 0.010139,
+    pos: [-0.13294, 0.36534, -0.09420],
+    quat: [0.074788, -0.108731, -0.526952, 0.839587],
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.22,
+    minRoughness: 0.38,
+    maxRoughness: 0.58,
+    colorBoost: [1.32, 1.32, 1.32]
   },
   wep_shield_t3: {
     // Tier 3 Fantasy Kite Shield (Lv.26~45, Shield 3) — Rz(-90°) aligns shield +Y top upright along fist thumb (+Z of hand_l) & +Z face outward!
@@ -110,8 +154,55 @@ const WEAPON_GLB_SPECS = {
     minRoughness: 0.38,
     maxRoughness: 0.56,
     colorBoost: [1.55, 1.62, 1.75]
+  },
+  wep_greatsword_t1: {
+    // Greatsword Tier 1 (Lv.1~10)
+    scale: 0.044155,
+    pos: [0.0, 0.63715, 0.04018],
+    quat: [0.5, -0.5, 0.5, -0.5],
+    glowW: 0.28, glowH: 1.82, glowD: 0.10, glowY: 1.08,
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.28,
+    minRoughness: 0.32,
+    maxRoughness: 0.54,
+    colorBoost: [1.22, 1.22, 1.24]
+  },
+  wep_greatsword_t2: {
+    // Kirito Black Greatsword Tier 2 (Lv.11~25)
+    scale: 0.148769,
+    pos: [0.0, 0.86286, 0.0],
+    quat: [0.5, -0.5, 0.5, 0.5],
+    glowW: 0.36, glowH: 1.86, glowD: 0.11, glowY: 1.08,
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.26,
+    minRoughness: 0.34,
+    maxRoughness: 0.54,
+    colorBoost: [1.35, 1.35, 1.45]
+  },
+  wep_greatsword_t3: {
+    // Favonius Greatsword Free Tier 3 (Lv.26~45) — keeps glowing crystal & glass intact
+    scale: 13.908553,
+    pos: [0.0, 0.88319, 0.0],
+    quat: [0.0, 0.0, -0.853245, 0.521511],
+    glowW: 0.38, glowH: 1.88, glowD: 0.12, glowY: 1.10,
+    preserveOriginalColor: true,
+    preserveEmissiveAndGlass: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.26,
+    minRoughness: 0.30,
+    maxRoughness: 0.52,
+    colorBoost: [1.30, 1.32, 1.35]
   }
 };
+
+function resolveGlbCacheKey(key) {
+  return WEAPON_GLB_SPECS[key]?.sourceKey || key;
+}
 
 export function getWeaponGlbKey(weaponTypeId, weaponTier = 1) {
   const t = Math.max(1, Math.min(3, Math.round(Number(weaponTier) || 1)));
@@ -125,26 +216,42 @@ export function getShieldGlbKey(weaponTier = 1) {
 
 export function getPriorityWeaponGlbKeys() {
   const out = [];
+  const pushKey = (k) => {
+    const resolved = resolveGlbCacheKey(k);
+    if (resolved && GLB_PATHS[resolved] && !out.includes(resolved)) out.push(resolved);
+  };
   Object.values(WEAPON_GLB_REGISTRY).forEach((tiers) => {
-    Object.values(tiers || {}).forEach((k) => {
-      if (k && GLB_PATHS[k] && !out.includes(k)) out.push(k);
-    });
+    Object.values(tiers || {}).forEach(pushKey);
   });
-  Object.values(SHIELD_GLB_REGISTRY).forEach((k) => {
-    if (k && GLB_PATHS[k] && !out.includes(k)) out.push(k);
-  });
+  Object.values(SHIELD_GLB_REGISTRY).forEach(pushKey);
   return out;
 }
 
 function buildGlbWeaponInstance(glbKey, glowColor = 0x38bdf8) {
-  const asset = cache[glbKey];
   const spec = WEAPON_GLB_SPECS[glbKey];
-  if (!asset || !spec) return null;
+  if (!spec) return null;
+  const asset = cache[resolveGlbCacheKey(glbKey)];
+  if (!asset) return null;
   const cloned = asset.scene.clone(true);
   const mats = [];
   const matMap = new Map();
+
+  const matchesNodeFilter = (obj, token) => {
+    if (!token) return true;
+    let cur = obj;
+    while (cur) {
+      if (cur.name && cur.name.includes(token)) return true;
+      cur = cur.parent;
+    }
+    return false;
+  };
+
   cloned.traverse((obj) => {
     if (!obj.isMesh) return;
+    if (spec.includeNode && !matchesNodeFilter(obj, spec.includeNode)) {
+      obj.visible = false;
+      return;
+    }
     obj.castShadow = realShadowsEnabled;
     obj.receiveShadow = false;
     obj.frustumCulled = false;
@@ -153,34 +260,43 @@ function buildGlbWeaponInstance(glbKey, glowColor = 0x38bdf8) {
       let m = matMap.get(orig);
       if (!m) {
         m = orig.clone();
-        // Tune PBR for Hemisphere+Directional scene lighting so metallic weapons/shields stay bright & crisp!
-        const maxMet = spec.maxMetalness ?? 0.32;
-        const minRgh = spec.minRoughness ?? 0.26;
-        const maxRgh = spec.maxRoughness ?? 0.62;
-        if (typeof m.metalness === 'number') m.metalness = Math.min(maxMet, m.metalness);
-        else m.metalness = Math.min(maxMet, 0.28);
-        if (typeof m.roughness === 'number') m.roughness = Math.max(minRgh, Math.min(maxRgh, m.roughness));
-        else m.roughness = 0.42;
-        if (Array.isArray(spec.colorBoost) && m.color) {
-          m.color.setRGB(
-            (m.color.r ?? 1) * spec.colorBoost[0],
-            (m.color.g ?? 1) * spec.colorBoost[1],
-            (m.color.b ?? 1) * spec.colorBoost[2]
-          );
-        }
-        // Clear black placeholder emissive maps (e.g. kirito_sw_2_txtr_emissive) so SAO skill glow illuminates cleanly!
-        if (m.emissiveMap) m.emissiveMap = null;
-        if (m.emissive) {
-          const restHex = spec.preserveOriginalColor
-            ? (spec.baseEmissiveHex ?? 0x000000)
-            : (glowColor || 0x38bdf8);
-          m.emissive.setHex(restHex);
-          m.emissiveIntensity = spec.preserveOriginalColor ? (spec.baseEmissiveInt ?? 0.0) : (spec.baseEmissiveInt ?? 0.12);
+        const isGlassOrCore = Boolean(
+          spec.preserveEmissiveAndGlass && (
+            m.transparent ||
+            (typeof m.transmission === 'number' && m.transmission > 0.05) ||
+            (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.1)
+          )
+        );
+        if (!isGlassOrCore) {
+          // Tune PBR for Hemisphere+Directional scene lighting so metallic weapons/shields stay bright & crisp!
+          const maxMet = spec.maxMetalness ?? 0.32;
+          const minRgh = spec.minRoughness ?? 0.26;
+          const maxRgh = spec.maxRoughness ?? 0.62;
+          if (typeof m.metalness === 'number') m.metalness = Math.min(maxMet, m.metalness);
+          else m.metalness = Math.min(maxMet, 0.28);
+          if (typeof m.roughness === 'number') m.roughness = Math.max(minRgh, Math.min(maxRgh, m.roughness));
+          else m.roughness = 0.42;
+          if (Array.isArray(spec.colorBoost) && m.color) {
+            m.color.setRGB(
+              (m.color.r ?? 1) * spec.colorBoost[0],
+              (m.color.g ?? 1) * spec.colorBoost[1],
+              (m.color.b ?? 1) * spec.colorBoost[2]
+            );
+          }
+          // Clear black placeholder emissive maps (e.g. kirito_sw_2_txtr_emissive) so SAO skill glow illuminates cleanly!
+          if (m.emissiveMap) m.emissiveMap = null;
+          if (m.emissive) {
+            const restHex = spec.preserveOriginalColor
+              ? (spec.baseEmissiveHex ?? 0x000000)
+              : (glowColor || 0x38bdf8);
+            m.emissive.setHex(restHex);
+            m.emissiveIntensity = spec.preserveOriginalColor ? (spec.baseEmissiveInt ?? 0.0) : (spec.baseEmissiveInt ?? 0.12);
+          }
+          mats.push(m);
         }
         m.side = THREE.DoubleSide;
         m.needsUpdate = true;
         matMap.set(orig, m);
-        mats.push(m);
       }
       obj.material = m;
     }
@@ -249,7 +365,8 @@ export function setGlbEnabled(_flag) {
 }
 
 export function isGlbReady(key) {
-  return isGlbEnabled() && Boolean(cache[key]);
+  const resolved = resolveGlbCacheKey(key);
+  return isGlbEnabled() && Boolean(cache[resolved]);
 }
 
 
@@ -557,9 +674,10 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8, weaponTi
       gRef.targetMats = glbInst.mats;
       rMount.userData._rightGlow = gRef;
     } else {
-      if (glbWepKey && GLB_PATHS[glbWepKey]) {
+      const resolvedWepKey = glbWepKey ? resolveGlbCacheKey(glbWepKey) : null;
+      if (resolvedWepKey && GLB_PATHS[resolvedWepKey]) {
         // Trigger async load so onLoaded refreshes hero mesh with the real 3D GLB sword immediately!
-        loadSingleGlb(glbWepKey, GLB_PATHS[glbWepKey]);
+        loadSingleGlb(resolvedWepKey, GLB_PATHS[resolvedWepKey]);
       }
       const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.24, 6), handleMat);
       const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), goldMat);
@@ -623,8 +741,9 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8, weaponTi
           scaleAmp: [0.42, 0.42, 0.1]
         };
       } else {
-        if (shGlbKey && GLB_PATHS[shGlbKey]) {
-          loadSingleGlb(shGlbKey, GLB_PATHS[shGlbKey]);
+        const resolvedShKey = shGlbKey ? resolveGlbCacheKey(shGlbKey) : null;
+        if (resolvedShKey && GLB_PATHS[resolvedShKey]) {
+          loadSingleGlb(resolvedShKey, GLB_PATHS[resolvedShKey]);
         }
         const shieldDiscMat = new THREE.MeshStandardMaterial({
           color: 0x1e3a5f,
@@ -685,16 +804,38 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8, weaponTi
     rMount.userData._rightGlow = attachBoxGlow(rMount, 0.13, 0.68, 0.07, 0.42, bladeMat, 0.28);
     rightHand.add(rMount);
   } else if (weaponTypeId === 'greatsword') {
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.36, 6), handleMat);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.09), handleMat);
-    guard.position.y = 0.18;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.55, 0.045), darkBladeMat);
-    blade.position.y = 0.98;
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.155, 0.28, 4), darkBladeMat);
-    tip.rotation.y = Math.PI / 4;
-    tip.position.y = 1.89;
-    rMount.add(grip, guard, blade, tip);
-    rMount.userData._rightGlow = attachBoxGlow(rMount, 0.34, 1.88, 0.12, 1.10, darkBladeMat, 0.35);
+    const glbWepKey = getWeaponGlbKey('greatsword', weaponTier);
+    const glbInst = glbWepKey ? buildGlbWeaponInstance(glbWepKey, glowColor) : null;
+    if (glbInst) {
+      rMount.add(glbInst.holder);
+      const sp = glbInst.spec;
+      const gRef = attachBoxGlow(
+        rMount,
+        sp.glowW, sp.glowH, sp.glowD, sp.glowY,
+        glbInst.mats[0] || null,
+        sp.preserveOriginalColor ? (sp.baseEmissiveInt ?? 0.0) : (sp.baseEmissiveInt ?? 0.12)
+      );
+      if (sp.preserveOriginalColor) {
+        gRef.baseEmissive = new THREE.Color(sp.baseEmissiveHex ?? 0x000000);
+      }
+      gRef.targetMats = glbInst.mats;
+      rMount.userData._rightGlow = gRef;
+    } else {
+      const resolvedGsKey = glbWepKey ? resolveGlbCacheKey(glbWepKey) : null;
+      if (resolvedGsKey && GLB_PATHS[resolvedGsKey]) {
+        loadSingleGlb(resolvedGsKey, GLB_PATHS[resolvedGsKey]);
+      }
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.36, 6), handleMat);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.09), handleMat);
+      guard.position.y = 0.18;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.55, 0.045), darkBladeMat);
+      blade.position.y = 0.98;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.155, 0.28, 4), darkBladeMat);
+      tip.rotation.y = Math.PI / 4;
+      tip.position.y = 1.89;
+      rMount.add(grip, guard, blade, tip);
+      rMount.userData._rightGlow = attachBoxGlow(rMount, 0.34, 1.88, 0.12, 1.10, darkBladeMat, 0.35);
+    }
     rightHand.add(rMount);
   } else if (weaponTypeId === 'dual_blades') {
     const makeBlade = (mat, keyName, baseInt) => {
