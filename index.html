@@ -34,6 +34,14 @@
     <div class="char-header">
       <div class="game-logo" id="char-screen-title">AINCRAD RAID</div>
       <div class="game-subtitle" id="char-screen-subtitle">캐릭터 선택 (최대 3슬롯)</div>
+      <div id="char-account-bar" class="sao-account-bar">
+        <span id="char-account-status" class="sao-acc-status">👤 게스트 (이 기기 전용)</span>
+        <div class="sao-acc-actions">
+          <button id="btn-open-auth-login" type="button" class="sao-acc-btn cyan">🔑 로그인</button>
+          <button id="btn-open-auth-register" type="button" class="sao-acc-btn gold">✨ 회원가입</button>
+          <button id="btn-char-account-logout" type="button" class="sao-acc-btn muted hidden">로그아웃</button>
+        </div>
+      </div>
     </div>
 
     <div id="char-select-view" class="char-bottom-sheet">
@@ -48,10 +56,15 @@
         <button id="btn-back-select" class="mini-pill-btn">← 목록으로</button>
       </div>
       <div id="create-class-grid" class="create-class-grid"></div>
-      <div class="create-footer">
-        <input id="input-char-name" type="text" maxlength="6" autocomplete="off" spellcheck="false" placeholder="닉네임 (최대 6자, 특수문자 제외)" />
-        <button id="btn-confirm-create" class="sao-btn orange">생성</button>
+      <div class="create-footer sao-nick-footer">
+        <div class="sao-nick-input-wrap">
+          <input id="input-char-name" type="text" maxlength="6" autocomplete="off" spellcheck="false" placeholder="닉네임 (최대 6자, 특수문자 제외)" />
+          <span id="create-nick-badge" class="sao-nick-badge hidden" aria-live="polite"></span>
+        </div>
+        <button id="btn-check-char-name" type="button" class="sao-btn cyan sao-nick-check-btn">중복확인</button>
+        <button id="btn-confirm-create" type="button" class="sao-btn orange">생성</button>
       </div>
+      <div id="create-name-status" class="create-name-status hidden" aria-live="polite"></div>
       <div id="create-name-error" class="create-name-error hidden"></div>
     </div>
   </div>
@@ -498,6 +511,65 @@
         <div id="result-loot-list" class="loot-drop-list"></div>
         <button id="btn-return-town" class="sao-btn cyan full">거점 마을로 귀환</button>
       </div>
+    </div>
+  </div>
+
+  <!-- V21.89 ACCOUNT LOGIN / REGISTER MODAL (Accessible from Lobby & In-Game System Menu) -->
+  <div id="modal-auth" class="modal sao-auth-backdrop hidden">
+    <div class="sao-auth-card" role="dialog" aria-modal="true" aria-label="아인크라드 계정 로그인 및 회원가입">
+      <div class="sao-auth-head">
+        <div>
+          <div class="sao-auth-en">AINCRAD ACCOUNT SYNC</div>
+          <h3 id="auth-modal-title">🔑 계정 로그인 / 이어하기</h3>
+        </div>
+        <button type="button" id="btn-close-auth" class="sao-circle-close close-modal" title="닫기">✕</button>
+      </div>
+
+      <div class="sao-auth-tabs" role="tablist">
+        <button type="button" class="sao-auth-tab active" data-authtab="login">🔑 로그인</button>
+        <button type="button" class="sao-auth-tab" data-authtab="register">✨ 회원가입</button>
+      </div>
+
+      <!-- TAB 1: LOGIN -->
+      <form id="auth-login-pane" class="sao-auth-pane" autocomplete="on">
+        <p class="sao-auth-desc">가입한 아이디와 비밀번호로 로그인하면 다른 PC·브라우저에서도 캐릭터를 바로 이어서 플레이할 수 있습니다.</p>
+        <label class="sao-auth-field">
+          <span>아이디</span>
+          <input id="auth-login-id" type="text" maxlength="16" autocomplete="username" spellcheck="false" placeholder="영문/숫자/_ (4~16자)" />
+        </label>
+        <label class="sao-auth-field">
+          <span>비밀번호</span>
+          <input id="auth-login-pw" type="password" maxlength="32" autocomplete="current-password" placeholder="비밀번호 6자 이상" />
+        </label>
+        <div id="auth-login-msg" class="sao-auth-msg hidden" aria-live="polite"></div>
+        <button type="submit" id="btn-auth-login-submit" class="sao-btn cyan full-lg">🔑 로그인하고 이어하기</button>
+      </form>
+
+      <!-- TAB 2: REGISTER -->
+      <form id="auth-register-pane" class="sao-auth-pane hidden" autocomplete="off">
+        <div id="auth-guest-migrate-banner" class="sao-auth-migrate hidden"></div>
+        <div class="sao-auth-field">
+          <span>아이디 (중복 불가)</span>
+          <div class="sao-auth-id-row">
+            <div class="sao-nick-input-wrap">
+              <input id="auth-reg-id" type="text" maxlength="16" autocomplete="username" spellcheck="false" placeholder="영문/숫자/_ (4~16자)" />
+              <span id="auth-reg-id-badge" class="sao-nick-badge hidden" aria-live="polite"></span>
+            </div>
+            <button type="button" id="btn-auth-check-id" class="sao-btn cyan sao-nick-check-btn">중복확인</button>
+          </div>
+          <div id="auth-reg-id-status" class="sao-auth-inline-status hidden" aria-live="polite"></div>
+        </div>
+        <label class="sao-auth-field">
+          <span>비밀번호</span>
+          <input id="auth-reg-pw" type="password" maxlength="32" autocomplete="new-password" placeholder="비밀번호 6자 이상" />
+        </label>
+        <label class="sao-auth-field">
+          <span>비밀번호 확인</span>
+          <input id="auth-reg-pw2" type="password" maxlength="32" autocomplete="new-password" placeholder="비밀번호를 한 번 더 입력" />
+        </label>
+        <div id="auth-reg-msg" class="sao-auth-msg hidden" aria-live="polite"></div>
+        <button type="submit" id="btn-auth-register-submit" class="sao-btn orange full-lg">✨ 회원가입 완료</button>
+      </form>
     </div>
   </div>
 
