@@ -655,6 +655,69 @@ const NEW_WEAPON_TYPES = {
   }
 };
 
+// === v21.81: 3-TIER UNIFIED GEAR SETS (Method B Independent Stacking — Balanced 2 / 4 / 6 / 8pc) ===
+export const TIER_SET_IDS = ['tier1_pioneer', 'tier2_vanguard', 'tier3_immortal'];
+
+export function getTierSetIdForLevel(itemLevel = 1) {
+  const lv = Math.max(1, Number(itemLevel) || 1);
+  if (lv <= 10) return 'tier1_pioneer';
+  if (lv <= 25) return 'tier2_vanguard';
+  return 'tier3_immortal';
+}
+
+export function getTierSetIdForFloor(floorNum = 1) {
+  const fl = Math.max(1, Number(floorNum) || 1);
+  if (fl <= 3) return 'tier1_pioneer';
+  if (fl <= 6) return 'tier2_vanguard';
+  return 'tier3_immortal';
+}
+
+export const TIER_SET_DEFS = {
+  tier1_pioneer: {
+    id: 'tier1_pioneer',
+    tier: 1,
+    name: '개척자',
+    displayName: '1단계 개척자 세트',
+    tag: '1~3층 (Lv.1~10) · 1단계 세트',
+    statBias: ['str', 'vit', 'agi'],
+    bonuses: [
+      { req: 2, stats: { str: 5, vit: 5, agi: 5, dex: 5, res: 5 }, desc: '모든 능력치 +5' },
+      { req: 4, patkPct: 0.06, hpFlat: 120, defFlat: 15, desc: '공격력 +6%, 최대 HP +120, 방어력 +15' },
+      { req: 6, patkPct: 0.10, aspdPct: 0.08, critFlat: 0.08, cdrPct: 0.06, desc: '공격력 +10%, 공속 +8%, 치명타 +8%, 쿨감 +6%' },
+      { req: 8, patkPct: 0.06, hpFlat: 100, defFlat: 15, critFlat: 0.04, desc: '공격력 +6%, 최대 HP +100, 방어력 +15, 치명타 +4%' }
+    ]
+  },
+  tier2_vanguard: {
+    id: 'tier2_vanguard',
+    tier: 2,
+    name: '공략조',
+    displayName: '2단계 공략조 세트',
+    tag: '4~6층 (Lv.11~25) · 2단계 세트',
+    statBias: ['str', 'vit', 'dex'],
+    bonuses: [
+      { req: 2, stats: { str: 10, vit: 10, agi: 10, dex: 10, res: 10 }, hpFlat: 140, desc: '모든 능력치 +10, 최대 HP +140' },
+      { req: 4, patkPct: 0.11, hpFlat: 220, defFlat: 30, desc: '공격력 +11%, 최대 HP +220, 방어력 +30' },
+      { req: 6, patkPct: 0.18, aspdPct: 0.14, critFlat: 0.14, cdrPct: 0.12, desc: '공격력 +18%, 공속 +14%, 치명타 +14%, 쿨감 +12%' },
+      { req: 8, patkPct: 0.10, hpFlat: 200, defFlat: 30, critFlat: 0.06, desc: '공격력 +10%, 최대 HP +200, 방어력 +30, 치명타 +6%' }
+    ]
+  },
+  tier3_immortal: {
+    id: 'tier3_immortal',
+    tier: 3,
+    name: '불멸 정복자',
+    displayName: '3단계 불멸 정복자 세트',
+    tag: '7~10층 (Lv.26~45) · 3단계 세트',
+    statBias: ['str', 'vit', 'dex'],
+    bonuses: [
+      { req: 2, stats: { str: 16, vit: 16, agi: 16, dex: 16, res: 16 }, hpFlat: 240, desc: '모든 능력치 +16, 최대 HP +240' },
+      { req: 4, patkPct: 0.16, hpFlat: 400, defFlat: 60, desc: '공격력 +16%, 최대 HP +400, 방어력 +60' },
+      { req: 6, patkPct: 0.28, aspdPct: 0.22, critFlat: 0.24, cdrPct: 0.18, desc: '공격력 +28%, 공속 +22%, 치명타 +24%, 쿨감 +18%' },
+      { req: 8, patkPct: 0.14, hpFlat: 360, defFlat: 55, critFlat: 0.08, desc: '공격력 +14%, 최대 HP +360, 방어력 +55, 치명타 +8%' }
+    ]
+  }
+};
+
+
 let installed = false;
 
 /**
@@ -1219,68 +1282,6 @@ export function installWeaponSystem() {
   }
 }
 
-
-// === v21.81: 3-TIER UNIFIED GEAR SETS (Method B Independent Stacking — Balanced 2 / 4 / 6 / 8pc) ===
-export const TIER_SET_IDS = ['tier1_pioneer', 'tier2_vanguard', 'tier3_immortal'];
-
-export function getTierSetIdForLevel(itemLevel = 1) {
-  const lv = Math.max(1, Number(itemLevel) || 1);
-  if (lv <= 10) return 'tier1_pioneer';
-  if (lv <= 25) return 'tier2_vanguard';
-  return 'tier3_immortal';
-}
-
-export function getTierSetIdForFloor(floorNum = 1) {
-  const fl = Math.max(1, Number(floorNum) || 1);
-  if (fl <= 3) return 'tier1_pioneer';
-  if (fl <= 6) return 'tier2_vanguard';
-  return 'tier3_immortal';
-}
-
-export const TIER_SET_DEFS = {
-  tier1_pioneer: {
-    id: 'tier1_pioneer',
-    tier: 1,
-    name: '개척자',
-    displayName: '1단계 개척자 세트',
-    tag: '1~3층 (Lv.1~10) · 1단계 세트',
-    statBias: ['str', 'vit', 'agi'],
-    bonuses: [
-      { req: 2, stats: { str: 5, vit: 5, agi: 5, dex: 5, res: 5 }, desc: '모든 능력치 +5' },
-      { req: 4, patkPct: 0.06, hpFlat: 120, defFlat: 15, desc: '공격력 +6%, 최대 HP +120, 방어력 +15' },
-      { req: 6, patkPct: 0.10, aspdPct: 0.08, critFlat: 0.08, cdrPct: 0.06, desc: '공격력 +10%, 공속 +8%, 치명타 +8%, 쿨감 +6%' },
-      { req: 8, patkPct: 0.06, hpFlat: 100, defFlat: 15, critFlat: 0.04, desc: '공격력 +6%, 최대 HP +100, 방어력 +15, 치명타 +4%' }
-    ]
-  },
-  tier2_vanguard: {
-    id: 'tier2_vanguard',
-    tier: 2,
-    name: '공략조',
-    displayName: '2단계 공략조 세트',
-    tag: '4~6층 (Lv.11~25) · 2단계 세트',
-    statBias: ['str', 'vit', 'dex'],
-    bonuses: [
-      { req: 2, stats: { str: 10, vit: 10, agi: 10, dex: 10, res: 10 }, hpFlat: 140, desc: '모든 능력치 +10, 최대 HP +140' },
-      { req: 4, patkPct: 0.11, hpFlat: 220, defFlat: 30, desc: '공격력 +11%, 최대 HP +220, 방어력 +30' },
-      { req: 6, patkPct: 0.18, aspdPct: 0.14, critFlat: 0.14, cdrPct: 0.12, desc: '공격력 +18%, 공속 +14%, 치명타 +14%, 쿨감 +12%' },
-      { req: 8, patkPct: 0.10, hpFlat: 200, defFlat: 30, critFlat: 0.06, desc: '공격력 +10%, 최대 HP +200, 방어력 +30, 치명타 +6%' }
-    ]
-  },
-  tier3_immortal: {
-    id: 'tier3_immortal',
-    tier: 3,
-    name: '불멸 정복자',
-    displayName: '3단계 불멸 정복자 세트',
-    tag: '7~10층 (Lv.26~45) · 3단계 세트',
-    statBias: ['str', 'vit', 'dex'],
-    bonuses: [
-      { req: 2, stats: { str: 16, vit: 16, agi: 16, dex: 16, res: 16 }, hpFlat: 240, desc: '모든 능력치 +16, 최대 HP +240' },
-      { req: 4, patkPct: 0.16, hpFlat: 400, defFlat: 60, desc: '공격력 +16%, 최대 HP +400, 방어력 +60' },
-      { req: 6, patkPct: 0.28, aspdPct: 0.22, critFlat: 0.24, cdrPct: 0.18, desc: '공격력 +28%, 공속 +22%, 치명타 +24%, 쿨감 +18%' },
-      { req: 8, patkPct: 0.14, hpFlat: 360, defFlat: 55, critFlat: 0.08, desc: '공격력 +14%, 최대 HP +360, 방어력 +55, 치명타 +8%' }
-    ]
-  }
-};
 
 // === v21.80: 3-TIER APPEARANCE FLOOR DROP LEVELS (1~3F = t0 Lv.1~10, 4~6F = t1 Lv.11~25, 7~10F = t2 Lv.26~45) ===
 export const FLOOR_DROP_LEVEL_RANGES = {
