@@ -750,7 +750,11 @@ if (!MP_SYSTEM_ENABLED && typeof document !== 'undefined' && document.body) {
   document.body.classList.add('no-mp-mode');
 }
 function isMpConsumableId(id) {
-  return typeof id === 'string' && id.startsWith('mp_');
+  if (typeof id !== 'string') return false;
+  if (id.startsWith('mp_') || id.includes('mana')) return true;
+  const def = CONSUMABLE_ITEMS?.[id];
+  if (!def) return false;
+  return def.type === 'mp' || def.category === 'mp' || Boolean(def.restoreMp) || /마나/.test(def.name || def.shortName || '');
 }
 function isTempBuffConsumableId(id) {
   if (typeof id !== 'string') return false;
@@ -1306,8 +1310,11 @@ function persistAccount() {
   scheduleCloudAccountSave(account);
 }
 function persistSave() {
-  if (save && Array.isArray(save.bag) && save.bag.length > MAX_BAG_CAPACITY) {
-    enforceBagCapacityToStorage(save, { notify: true });
+  if (save) {
+    purgeRemovedConsumablesFromSave(save);
+    if (Array.isArray(save.bag) && save.bag.length > MAX_BAG_CAPACITY) {
+      enforceBagCapacityToStorage(save, { notify: true });
+    }
   }
   persistAccount();
 }
@@ -1801,8 +1808,8 @@ const invAvatarScene = new THREE.Scene();
 invAvatarScene.background = new THREE.Color(0x130e24);
 
 const invAvatarCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
-invAvatarCamera.position.set(0, 1.24, 3.65);
-invAvatarCamera.lookAt(0, 0.94, 0);
+invAvatarCamera.position.set(0, 1.32, 4.24);
+invAvatarCamera.lookAt(0, 1.08, 0);
 
 invAvatarScene.add(new THREE.HemisphereLight(0xf0f9ff, 0x3b2a66, 1.38));
 const invKeyLight = new THREE.DirectionalLight(0xffffff, 1.45);
@@ -1849,7 +1856,11 @@ function ensureInvAvatarMesh() {
   const glbFlag = isGlbEnabled() ? 1 : 0;
   const nextKey = `${gender}|${wTypeId}|t${wepTier}|w${wepGlbReady}|s${shGlbReady}|${glow}|${glbFlag}`;
 
-  setInvAvatarWeaponLabel(`${stats.wepType?.icon || '⚔️'} ${stats.wepType?.shortName || '무기'}`);
+  const nextWepLabel = `${stats.wepType?.icon || '⚔️'} ${stats.wepType?.shortName || '무기'}`;
+  if (invAvatarState.lastLabel !== nextWepLabel || invAvatarState.key !== nextKey) {
+    invAvatarState.lastLabel = nextWepLabel;
+    setInvAvatarWeaponLabel(nextWepLabel);
+  }
 
   if (invAvatarState.key === nextKey && invAvatarState.mesh) return;
   if (invAvatarState.mesh) {
@@ -2585,12 +2596,14 @@ initInventoryUI({
     if (CONSUMABLE_ITEMS?.[itemId]?.isFloorGearBox) {
       return openFloorGearGiftBox(save, itemId);
     }
-    return useConsumableItem(save, state.player, itemId, {
+    const res = useConsumableItem(save, state.player, itemId, {
       onStatChange: () => { syncPlayerMaxHp(); updateHud(); },
       spawnText: spawnFloatingText,
       showToast,
       persistSave
     });
+    purgeRemovedConsumablesFromSave(save);
+    return res;
   },
   persistSave,
   rebuildPlayerMesh,
@@ -3744,7 +3757,7 @@ initPartyBoardUI({
       }
     }
     if (!document.getElementById('modal-tower')?.classList.contains('hidden')) {
-      renderTowerModal();
+      renderTowerModal({ preserveScroll: true });
     }
   },
   onLaunchPartyCombat: (room) => {
@@ -17463,7 +17476,7 @@ document.getElementById('btn-return-town').addEventListener('click', () => { clo
 document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.modal;
-    if (target === 'modal-inventory') { openInventoryModal('bag'); requestAnimationFrame(refreshWeaponIcons); return; }
+    if (target === 'modal-inventory') { invAvatarState.lastLabel = ''; openInventoryModal('bag'); requestAnimationFrame(refreshWeaponIcons); return; }
     if (target === 'modal-skills') { openThreeSlotSkillsModal(); return; }
     if (target === 'modal-forge') { window.dispatchEvent(new Event('sao-forge-reset-dismantle')); openForgeModal(null); requestAnimationFrame(refreshWeaponIcons); return; }
     if (target === 'modal-quest') { openQuestModal(); return; }
@@ -18014,11 +18027,11 @@ function openTownMenuAction(actionId) {
     document.getElementById('modal-tower').classList.remove('hidden');
     if (save && (save.partyId || (save.pendingPartyIds && save.pendingPartyIds.length > 0))) {
       syncMyOnlineParty(save).then(() => {
-        if (!document.getElementById('modal-tower')?.classList.contains('hidden')) renderTowerModal();
+        if (!document.getElementById('modal-tower')?.classList.contains('hidden')) renderTowerModal({ preserveScroll: true });
       });
     }
   } else if (actionId === 'inventory') {
-    openInventoryModal('bag'); requestAnimationFrame(refreshWeaponIcons);
+    invAvatarState.lastLabel = ''; openInventoryModal('bag'); requestAnimationFrame(refreshWeaponIcons);
   } else if (actionId === 'skills') {
     openThreeSlotSkillsModal();
   } else if (actionId === 'forge') {
@@ -18078,8 +18091,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_94_1Note = {
+    version: 'v2.1.94.1 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[고레벨 미착용 장비 아이콘 깨짐 완전 수정] 내 레벨보다 높은 장비(빨간 Lv 표기)에서 실제 장비 PNG가 좌측 상단 잠금 배지에 들어가고 중앙에 기본 SVG 아이콘이 남던 문제를 position:absolute 배지 판별로 완벽 분리해 중앙에 정상 장비 PNG·좌상단에 🔒 배지만 표시되도록 수정',
+      '[모험가 보급 상자 마나 포션 제거] 마나 시스템 비활성화 환경에서 모험가 보급 상자 개봉 시 나오던 하급 마나 포션 항목과 저장 데이터를 자동 제거',
+      '[인벤토리 3D 아바타 전투력 가림 & 공격·생존 UI 정리] 3D 아바타 카메라 구도를 조정하고 상단 전투력 배지를 슬림 1줄 필로 정리해 캐릭터 얼굴 가림을 해소했으며, 붙어 있던 [공격 / 생존] 수치를 구분선과 색상 배지로 깔끔하게 분리',
+      '[인벤토리·층 공략 스크롤 위로 튕김 버그 해결] 아바타 무기 라벨의 매 프레임 DOM 갱신 루프를 차단하고, 온라인 파티 상태에서 층 공략 창 갱신 시 현재 스크롤 위치를 유지하도록 수정하며 터치 드래그 시 잔여 스크롤 복원 타이머를 즉시 취소하도록 개선'
+    ]
+  };
   const v2_1_94Note = {
-    version: 'v2.1.94 (현재 버전)',
+    version: 'v2.1.94',
     date: '2026-12-08',
     items: [
       '[스킬 슬롯 3칸 전면 확장 (Q / E / R)] 전투 화면에 3번째 스킬 버튼(#btn-skill3, PC R키)을 추가하고 세로·모바일 가로·PC 모든 해상도에서 가드·포션과 겹치지 않게 자동 배치 / 3슬롯 스킬 편성·SP 강화 전용 SAO UI 적용 및 멀티플레이 skill3 실시간 동기화 완료',
@@ -19505,7 +19528,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -19540,8 +19563,14 @@ function renderPatchModal() {
 }
 
 // --- TOWER MODAL ---
-function renderTowerModal() {
+function renderTowerModal(opts = {}) {
+  const preserveScroll = Boolean(opts && opts.preserveScroll);
   const list = document.getElementById('floor-list');
+  const prevScrollSnap = preserveScroll
+    ? [list, list?.parentElement, document.querySelector('#modal-tower .modal-panel'), document.querySelector('#modal-tower .modal-body'), document.querySelector('#modal-tower > div')]
+        .filter(Boolean)
+        .map((el) => ({ el, top: el.scrollTop }))
+    : [];
   const shortcutBox = document.getElementById('tower-party-shortcut');
   const ptStatusEl = document.getElementById('tower-party-status-text');
   const openPartyBtn = document.getElementById('btn-tower-open-party');
@@ -19699,7 +19728,19 @@ function renderTowerModal() {
     btn.addEventListener('click', () => startFloorCombat(Number(btn.dataset.floor)));
   });
 
-  // Auto-scroll to the bottom (1F) / current frontier floor so player climbs UP from Floor 1!
+  // v21.94.1: If refreshing while already open (e.g. online party heartbeat), preserve user's exact scroll position!
+  if (preserveScroll) {
+    requestAnimationFrame(() => {
+      prevScrollSnap.forEach(({ el, top }) => {
+        if (el && el.isConnected && el.scrollHeight > el.clientHeight + 2) {
+          el.scrollTop = top;
+        }
+      });
+    });
+    return;
+  }
+
+  // Initial open: auto-scroll to 1F or current frontier floor
   const scrollTowerToBottom = () => {
     const scrollers = [list, list?.parentElement, document.querySelector('#modal-tower .modal-body'), document.querySelector('#modal-tower > div')].filter(Boolean);
     const frontierEl = list.querySelector('.floor-current-frontier');
@@ -22605,7 +22646,7 @@ function upgradeSaoIconsInRoot(root) {
     if (p.closest('.sao-ico, .sao-qd-svg, svg')) continue;
     // Never touch elements that already render custom PNG/WebP icon images or weapon/skill/gear icon containers!
     if (p.querySelector?.('img, canvas')) continue;
-    if (p.closest('.wsk-sk-ico, .wsk-wep-ico, .qslot-icon, .act-btn, .inv-slot-ico, .inv-eq-ico, .has-wep-img, .sao-clean-gear-tile, .sao-forge-hero-box, .fg-tile, .fg-tile-icon, [data-uid]')) continue;
+    if (p.closest('.wsk-sk-ico, .wsk-wep-ico, .qslot-icon, .act-btn, .inv-slot-ico, .inv-eq-ico, .has-wep-img, .sao-clean-gear-tile, .sao-forge-hero-box, .fg-tile, .fg-tile-icon, .sao-inv-av-wepbadge, .sao-inv-av-stats, .sao-inv-av-cp, [data-uid]')) continue;
     targets.push(node);
   }
   targets.forEach((txtNode) => {
@@ -23146,11 +23187,11 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         }
       }
 
-      // 3) v21.82.1: Geometry-verified fix for 3D Avatar weapon badge overlapping 공격/생존 bar in Portrait & Landscape
+      // 3) v21.94.1: Clean 3D Avatar CP Pill (no head overlap) + Crisp Separated 공격 | 생존 Bar!
       const avCanvas = root.querySelector('canvas');
       if (avCanvas) {
         let avCard = avCanvas.parentElement;
-        if (avCard?.parentElement && !avCard.parentElement.querySelector('[data-uid]') && /공격\s*\d+/.test(avCard.parentElement.textContent || '')) {
+        if (avCard?.parentElement && !avCard.parentElement.querySelector('[data-uid]') && /공격\s*\d+|전투력/.test(avCard.parentElement.textContent || '')) {
           avCard = avCard.parentElement;
         }
         if (avCard) {
@@ -23158,37 +23199,53 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           const fixAvatarBadgeOverlap = () => {
             if (!avCard.isConnected) return;
             const allEls = Array.from(avCard.querySelectorAll('div, span, p, small'));
-            // Innermost element matching "공격 NNN ... 생존 NNN"
+            const cpMatches = allEls.filter((el) => {
+              const t = (el.textContent || '').trim();
+              return t.length <= 28 && /전투력\s*[\d,]+/.test(t) && !/공격|생존/.test(t);
+            });
+            const cpEl = cpMatches.length > 0 ? cpMatches[0] : null;
+            if (cpEl) {
+              cpEl.classList.add('sao-inv-av-cp');
+            }
             const statsMatches = allEls.filter((el) => {
               const t = (el.textContent || '').trim();
-              return t.length <= 42 && /공격\s*\d+/.test(t) && /생존\s*\d+/.test(t);
+              return t.length <= 48 && /공격\s*[\d,]+/.test(t) && /생존\s*[\d,]+/.test(t);
             });
             const statsEl = statsMatches.length > 0 ? statsMatches[statsMatches.length - 1] : null;
-            // Innermost element matching weapon label ("⚔️ 이도류" etc.)
+            if (statsEl) {
+              statsEl.classList.add('sao-inv-av-stats');
+              const rawSt = (statsEl.textContent || '').trim();
+              const mAtk = rawSt.match(/공격\s*([\d,]+)/);
+              const mSur = rawSt.match(/생존\s*([\d,]+)/);
+              if (mAtk && mSur) {
+                const statSig = `${mAtk[1]}|${mSur[1]}`;
+                if (statsEl.dataset.saoStatSig !== statSig) {
+                  statsEl.dataset.saoStatSig = statSig;
+                  statsEl.innerHTML = `<span class="sao-av-st-item atk"><em>공격</em><strong>${mAtk[1]}</strong></span><span class="sao-av-st-sep" aria-hidden="true"></span><span class="sao-av-st-item sur"><em>생존</em><strong>${mSur[1]}</strong></span>`;
+                }
+              }
+            }
             const wepMatches = allEls.filter((el) => {
               if (el === statsEl || (statsEl && statsEl.contains(el))) return false;
+              if (el === cpEl || (cpEl && cpEl.contains(el))) return false;
               const t = (el.textContent || '').trim();
               if (!t || t.length > 22 || /전투력|공격|생존|Lv\./i.test(t)) return false;
               return /(?:이도류|쌍검|한손검|대검|레이피어|단검|검방|검과\s*방패)/.test(t);
             });
             const wepEl = wepMatches.length > 0 ? wepMatches[wepMatches.length - 1] : null;
-            if (statsEl) statsEl.classList.add('sao-inv-av-stats');
             if (wepEl) {
               wepEl.classList.add('sao-inv-av-wepbadge');
               if (statsEl) {
-                // Reset transform temporarily to measure true natural overlap
-                wepEl.style.removeProperty('transform');
                 const wr = wepEl.getBoundingClientRect();
                 const sr = statsEl.getBoundingClientRect();
                 if (wr.height > 2 && sr.height > 2 && wr.bottom > sr.top - 4) {
-                  const lift = Math.min(44, Math.max(12, Math.ceil(wr.bottom - sr.top + 6)));
+                  const lift = Math.min(34, Math.max(10, Math.ceil(wr.bottom - sr.top + 6)));
                   wepEl.style.setProperty('transform', `translateY(-${lift}px)`, 'important');
                 }
               }
             }
           };
           fixAvatarBadgeOverlap();
-          requestAnimationFrame(fixAvatarBadgeOverlap);
         }
       }
 
@@ -23524,44 +23581,58 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           const isOverLv = (Number(item.itemLevel || 1)) > playerLv;
           const isLockedItem = Boolean(item.locked);
           const children = Array.from(tile.children || []);
+          const tileRect = tile.getBoundingClientRect ? tile.getBoundingClientRect() : null;
+          const isExplicitIconClass = (el) => Boolean(el && el.matches?.('.inv-slot-ico, .inv-eq-ico, .inv-item-ico, .inv-ico, .item-icon, .slot-ico, .sao-inv-center-ico'));
           const isBadgeEl = (el) => {
-            if (!el) return false;
+            if (!el || isExplicitIconClass(el)) return false;
             const cls = String(el.className || '');
             const txt = (el.textContent || '').trim();
-            if (/lock|req|lv|plus|tag|badge|elem|chk|check|loc/i.test(cls)) return true;
+            if (/lock|req|lv|plus|tag|badge|elem|chk|check|loc|over|unusable|cant|block|warn|ban|dim/i.test(cls)) return true;
             if (/^(Lv\.?\s*\d+|\+\d+|🔒|🔐|✓|✔|착용|가방|창고)$/i.test(txt)) return true;
+            try {
+              const cs = window.getComputedStyle(el);
+              if (cs.position === 'absolute') return true;
+            } catch {}
             const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-            if (r && r.width > 0 && r.width < 26 && r.height > 0 && r.height < 26) return true;
+            if (r && r.width > 0 && r.height > 0) {
+              if (r.width < 28 && r.height < 28) return true;
+              if (tileRect && tileRect.width >= 40 && r.width < tileRect.width * 0.44 && r.height < tileRect.height * 0.44) return true;
+            }
             return false;
           };
 
-          // 1) Pull any erroneously placed gear <img> OUT of tiny corner lock/level badges and restore 🔒
+          // 1) Pull ANY erroneously placed gear <img> OUT of corner badges (especially over-level lock badge) & restore 🔒
           children.forEach((ch) => {
             if (!isBadgeEl(ch)) return;
-            const wrongImg = ch.querySelector('img.wep-icon-img, img[src*="/assets/gear/"], img[src*="/assets/weapons/"]');
-            if (wrongImg) {
-              wrongImg.remove();
+            const wrongImgs = ch.querySelectorAll('img');
+            if (wrongImgs.length > 0) {
+              wrongImgs.forEach((im) => im.remove());
               const cls = String(ch.className || '');
-              if (/lock|req/i.test(cls) || isOverLv || isLockedItem) {
+              const remTxt = (ch.textContent || '').trim();
+              if (!remTxt && (/lock|req|over|unusable|cant|block/i.test(cls) || isOverLv || isLockedItem)) {
                 ch.textContent = '🔒';
                 ch.classList.add('sao-inv-lock-badge');
               }
             }
           });
 
-          // 2) Find the real center icon holder (explicit class first, otherwise non-badge span/div)
-          let iconHolder = tile.querySelector('.inv-slot-ico, .inv-eq-ico, .inv-item-ico, .inv-ico, .item-icon, .slot-ico');
+          // 2) Find the TRUE center icon holder (explicit class first, otherwise non-absolute / non-badge element)
+          let iconHolder = tile.querySelector('.inv-slot-ico, .inv-eq-ico, .inv-item-ico, .inv-ico, .item-icon, .slot-ico, .sao-inv-center-ico');
           if (!iconHolder) {
-            iconHolder = children.find((ch) => ch.tagName !== 'IMG' && !isBadgeEl(ch));
+            const nonBadges = children.filter((ch) => ch.tagName !== 'IMG' && !isBadgeEl(ch));
+            if (nonBadges.length > 0) {
+              iconHolder = nonBadges.find((ch) => ch.querySelector('svg, .sao-ico')) || nonBadges[0];
+            }
           }
 
           if (iconHolder) {
+            iconHolder.classList.add('sao-inv-center-ico');
             const curImg = iconHolder.querySelector('img');
             const curSrc = curImg?.getAttribute('src') || '';
-            const hasStrayEmoji = Array.from(iconHolder.childNodes).some(
+            const hasStraySvgOrText = Boolean(iconHolder.querySelector('svg, .sao-ico')) || Array.from(iconHolder.childNodes).some(
               (cn) => cn.nodeType === 3 && (cn.nodeValue || '').trim().length > 0
             );
-            if (!curImg || curSrc !== iconPath || hasStrayEmoji) {
+            if (!curImg || curSrc !== iconPath || hasStraySvgOrText) {
               iconHolder.innerHTML = `<img class="wep-icon-img sao-inv-fixed-img" src="${iconPath}" alt="" draggable="false" />`;
             } else {
               curImg.classList.add('sao-inv-fixed-img');
@@ -23708,6 +23779,22 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           }
         }
       }
+
+      // v21.94.1: Strip any removed Mana Potions from Adventurer Supply Box popups & save
+      let purgedAnyManaPopup = false;
+      root.querySelectorAll('div, li, p').forEach((el) => {
+        if (el.children.length > 3) return;
+        const txt = (el.textContent || '').trim();
+        if (!txt || txt.length > 42) return;
+        if (/마나\s*포션/i.test(txt)) {
+          el.remove();
+          purgedAnyManaPopup = true;
+        }
+      });
+      if (purgedAnyManaPopup) {
+        purgeRemovedConsumablesFromSave(save);
+        persistSave();
+      }
     }
     // v21.49: Upgrade all raw emojis in this modal/HUD into crisp SAO vector SVG icons!
     upgradeSaoIconsInRoot(root);
@@ -23824,22 +23911,35 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     }
   }
 
+  let _scrollRestoreGen = 0;
+  function cancelPendingModalScrollRestore() {
+    _scrollRestoreGen += 1;
+    Object.values(_modalScrollSnap).forEach((st) => {
+      if (st) st.lockUntil = 0;
+    });
+  }
+  document.addEventListener('touchmove', cancelPendingModalScrollRestore, { passive: true, capture: true });
+  document.addEventListener('wheel', cancelPendingModalScrollRestore, { passive: true, capture: true });
+
   function scheduleModalScrollRestore(modalId, snap) {
     if (!snap || ((!snap.entries || snap.entries.length === 0) && !(snap.winY > 0))) return;
+    const myGen = ++_scrollRestoreGen;
     const st = _modalScrollSnap[modalId];
     if (st) {
       st.entries = snap.entries;
       st.winY = snap.winY;
-      st.lockUntil = performance.now() + 420;
+      st.lockUntil = performance.now() + 260;
     }
-    const run = () => restoreModalScrollEntries(modalId, snap);
+    const run = () => {
+      if (myGen !== _scrollRestoreGen) return;
+      restoreModalScrollEntries(modalId, snap);
+    };
     Promise.resolve().then(run);
     requestAnimationFrame(() => {
       run();
       requestAnimationFrame(run);
     });
     setTimeout(run, 40);
-    setTimeout(run, 100);
   }
 
   // Track live scroll inside Forge & Inventory (ignoring abrupt resets to 0 during a locked restore window)
@@ -23993,11 +24093,14 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           scheduleModalScrollRestore('modal-inventory', snapToUse);
         }
       } else {
-        // Clicking an equipment/consumable tile in the list: capture current scroll & preserve it!
-        const snapNow = captureModalScrollEntries('modal-inventory');
-        if (snapNow && (snapNow.entries.length > 0 || snapNow.winY > 0)) {
-          _modalScrollSnap['modal-inventory'].detailOpenSnap = snapNow;
-          scheduleModalScrollRestore('modal-inventory', snapNow);
+        // Only capture/restore scroll when tapping an actual tile or interactive button (never on blank scroll release!)
+        const hitActionable = target.closest('[data-uid], [data-cid], [data-cons-id], [data-item-id], button');
+        if (hitActionable) {
+          const snapNow = captureModalScrollEntries('modal-inventory');
+          if (snapNow && (snapNow.entries.length > 0 || snapNow.winY > 0)) {
+            _modalScrollSnap['modal-inventory'].detailOpenSnap = snapNow;
+            scheduleModalScrollRestore('modal-inventory', snapNow);
+          }
         }
       }
     }
@@ -24458,7 +24561,30 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       }
 
 
-      /* v21.82.1: Crisp 3D Avatar bottom weapon pill above 공격/생존 stat bar */
+      /* v21.94.1: Crisp 3D Avatar CP Pill (top) + Clean Separated 공격 | 생존 Bar (bottom) + Scroll Anchor Fix */
+      #modal-inventory .sao-inv-modal-card,
+      #modal-inventory .inv-right-body,
+      #modal-tower #floor-list,
+      #modal-tower .modal-panel {
+        overflow-anchor: none !important;
+      }
+      #modal-inventory .sao-inv-av-stage {
+        position: relative !important;
+      }
+      #modal-inventory .sao-inv-av-stage .sao-inv-av-cp {
+        padding: 2px 10px !important;
+        margin: 0 auto !important;
+        min-height: 0 !important;
+        line-height: 1.25 !important;
+        font-size: 11px !important;
+        font-weight: 900 !important;
+        border-radius: 999px !important;
+        background: rgba(18, 22, 42, 0.78) !important;
+        border: 1px solid rgba(251, 191, 36, 0.62) !important;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45) !important;
+        z-index: 6 !important;
+        pointer-events: none !important;
+      }
       #modal-inventory .sao-inv-av-stage .sao-inv-av-wepbadge {
         position: relative !important;
         z-index: 6 !important;
@@ -24466,13 +24592,53 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         border: 1px solid rgba(168, 85, 247, 0.42) !important;
         border-radius: 999px !important;
         padding: 1px 8px !important;
+        font-size: 10.5px !important;
         color: #f1f5f9 !important;
         text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9) !important;
         pointer-events: none !important;
       }
       #modal-inventory .sao-inv-av-stage .sao-inv-av-stats {
         position: relative !important;
-        z-index: 4 !important;
+        z-index: 5 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 9px !important;
+        padding: 4px 11px !important;
+        border-radius: 999px !important;
+        background: rgba(10, 16, 34, 0.88) !important;
+        border: 1px solid rgba(148, 163, 184, 0.36) !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45) !important;
+        white-space: nowrap !important;
+        line-height: 1.2 !important;
+      }
+      .sao-av-st-item {
+        display: inline-flex !important;
+        align-items: baseline !important;
+        gap: 4px !important;
+        font-size: 11px !important;
+      }
+      .sao-av-st-item em {
+        font-style: normal !important;
+        font-weight: 700 !important;
+        color: #94a3b8 !important;
+        font-size: 10.5px !important;
+      }
+      .sao-av-st-item.atk strong {
+        color: #fde047 !important;
+        font-weight: 900 !important;
+        font-size: 11.5px !important;
+      }
+      .sao-av-st-item.sur strong {
+        color: #4ade80 !important;
+        font-weight: 900 !important;
+        font-size: 11.5px !important;
+      }
+      .sao-av-st-sep {
+        width: 1px !important;
+        height: 11px !important;
+        background: rgba(148, 163, 184, 0.38) !important;
+        flex-shrink: 0 !important;
       }
 
       /* v21.82.1: Multi-Tier Active Set Bonus Display + Portrait Non-Overlap + Landscape Full Scroll */
