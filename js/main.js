@@ -3270,6 +3270,7 @@ function applyClientWorldSnapshot(ws) {
         if (lm._predictedDead) {
           if (lm.mesh) scene.remove(lm.mesh);
         } else {
+          if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('mob_shatter', { isMidBoss: Boolean(lm.isMidBoss) });
           combatVfx.addDyingMesh(lm.mesh, { isMidBoss: Boolean(lm.isMidBoss), x: lm.x, z: lm.z });
         }
         grantPersonalMobKillReward(lm);
@@ -4051,6 +4052,7 @@ initPartyBoardUI({
       }
     } else if (out.type === 'boss_victory' && state.combatType === 'boss') {
       if (!state.victoryPending) {
+        if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('boss_shatter');
         if (state.boss && state.boss.mesh) {
           removeBossWorldHud(state.boss);
           combatVfx.addDyingMesh(state.boss.mesh, { isBoss: true, x: state.boss.x, z: state.boss.z });
@@ -4109,6 +4111,7 @@ const SaoAudioManager = (() => {
     enabled: true,
     bgmVol: 0.56,
     ambVol: 0.44,
+    sfxVol: 0.78,
     sfxEnabled: true
   };
   let prefs = { ...defaultPrefs };
@@ -4121,6 +4124,7 @@ const SaoAudioManager = (() => {
           enabled: parsed.enabled !== false,
           bgmVol: Math.max(0, Math.min(1, Number(parsed.bgmVol ?? defaultPrefs.bgmVol))),
           ambVol: Math.max(0, Math.min(1, Number(parsed.ambVol ?? defaultPrefs.ambVol))),
+          sfxVol: Math.max(0, Math.min(1, Number(parsed.sfxVol ?? defaultPrefs.sfxVol))),
           sfxEnabled: parsed.sfxEnabled !== false
         };
       }
@@ -4143,15 +4147,21 @@ const SaoAudioManager = (() => {
   const tracks = {
     title: makeLoopAudio('./assets/audio/title_bgm.wav'),
     town: makeLoopAudio('./assets/audio/town_bgm.wav'),
-    ambience: makeLoopAudio('./assets/audio/town_ambience.wav')
+    ambience: makeLoopAudio('./assets/audio/town_ambience.wav'),
+    dungeon: makeLoopAudio('./assets/audio/dungeon_bgm.wav'),
+    boss: makeLoopAudio('./assets/audio/boss_bgm.wav')
   };
 
-  const targetVol = { title: 0, town: 0, ambience: 0 };
-  let desiredScene = 'title'; // 'title' | 'town' | 'combat' | 'silent'
+  const targetVol = { title: 0, town: 0, ambience: 0, dungeon: 0, boss: 0 };
+  let desiredScene = 'title';
   let previewTrackKey = null;
   let previewUntilMs = 0;
   let audioUnlocked = false;
   let webAudioCtx = null;
+  let cachedNoiseBuf = null;
+  const sfxBuffers = { mob_shatter: null, boss_shatter: null };
+  let sfxBuffersLoading = false;
+  const lastSfxTs = {};
 
   const ensureWebAudio = () => {
     if (!webAudioCtx && typeof window !== 'undefined') {
@@ -4163,33 +4173,94 @@ const SaoAudioManager = (() => {
     if (webAudioCtx && webAudioCtx.state === 'suspended') {
       try { webAudioCtx.resume().catch(() => {}); } catch {}
     }
+    if (webAudioCtx && !sfxBuffersLoading && (!sfxBuffers.mob_shatter || !sfxBuffers.boss_shatter)) {
+      preloadShatterBuffers();
+    }
     return webAudioCtx;
+  };
+
+  const preloadShatterBuffers = () => {
+    if (!webAudioCtx || sfxBuffersLoading) return;
+    sfxBuffersLoading = true;
+    const loadOne = (key, url) => {
+      if (sfxBuffers[key]) return Promise.resolve();
+      return fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((ab) => (ab && webAudioCtx ? webAudioCtx.decodeAudioData(ab) : null))
+        .then((buf) => { if (buf) sfxBuffers[key] = buf; })
+        .catch(() => {});
+    };
+    Promise.all([
+      loadOne('mob_shatter', './assets/audio/sao_mob_shatter.wav'),
+      loadOne('boss_shatter', './assets/audio/sao_boss_shatter.wav')
+    ]).finally(() => { sfxBuffersLoading = false; });
+  };
+
+  const getNoiseBuffer = (ctx) => {
+    if (cachedNoiseBuf && cachedNoiseBuf.sampleRate === ctx.sampleRate) return cachedNoiseBuf;
+    const len = Math.floor(ctx.sampleRate * 0.65);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    cachedNoiseBuf = buf;
+    return buf;
+  };
+
+  const playWavSfx = (key, fallbackUrl, volMult = 1.0, pitchRate = 1.0) => {
+    const v = Math.max(0.05, Math.min(1.0, (prefs.sfxVol || 0.75) * volMult));
+    const ctx = ensureWebAudio();
+    if (ctx && sfxBuffers[key]) {
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = sfxBuffers[key];
+        src.playbackRate.setValueAtTime(pitchRate, ctx.currentTime);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(v, ctx.currentTime);
+        src.connect(g);
+        g.connect(ctx.destination);
+        src.start(ctx.currentTime);
+        return;
+      } catch {}
+    }
+    try {
+      const a = new Audio(fallbackUrl);
+      a.volume = v;
+      a.playbackRate = pitchRate;
+      a.playsInline = true;
+      a.play().catch(() => {});
+    } catch {}
+  };
+
+  const canFireRateLimited = (key, minGapMs) => {
+    const now = performance.now();
+    if (now - (lastSfxTs[key] || 0) < minGapMs) return false;
+    lastSfxTs[key] = now;
+    return true;
   };
 
   const playSfx = (kind = 'tap') => {
     if (!prefs.enabled || !prefs.sfxEnabled) return;
     const ctx = ensureWebAudio();
     if (!ctx) return;
+    const sv = Math.max(0.05, prefs.sfxVol ?? 0.78);
     try {
       const now = ctx.currentTime;
       if (kind === 'fanfare') {
-        // Crystalline SAO unlock / level-up arpeggio chime
         [587.33, 739.99, 880.0, 1174.66].forEach((freq, idx) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(freq, now + idx * 0.065);
           gain.gain.setValueAtTime(0.0001, now + idx * 0.065);
-          gain.gain.linearRampToValueAtTime(0.085, now + idx * 0.065 + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.065 + 0.42);
+          gain.gain.linearRampToValueAtTime(0.10 * sv, now + idx * 0.065 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.065 + 0.45);
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(now + idx * 0.065);
-          osc.stop(now + idx * 0.065 + 0.45);
+          osc.stop(now + idx * 0.065 + 0.48);
         });
         return;
       }
-      // Crisp SAO metallic-glass UI chime
       const baseFreq = kind === 'open' ? 1046.5 : (kind === 'confirm' ? 1318.5 : 880.0);
       const osc = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
@@ -4200,7 +4271,7 @@ const SaoAudioManager = (() => {
       osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.055);
       osc2.frequency.setValueAtTime(baseFreq * 1.5, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.045, now + 0.008);
+      gain.gain.linearRampToValueAtTime(0.055 * sv, now + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
       osc.connect(gain);
       osc2.connect(gain);
@@ -4209,6 +4280,283 @@ const SaoAudioManager = (() => {
       osc2.start(now);
       osc.stop(now + 0.12);
       osc2.stop(now + 0.12);
+    } catch {}
+  };
+
+  // === V21.101 SAO COMBAT, HIT, SKILL, PARRY & POLYGON SHATTER SFX ENGINE ===
+  const playCombatSfx = (type, opts = {}) => {
+    if (!prefs.enabled || !prefs.sfxEnabled) return;
+    const sv = Math.max(0.05, prefs.sfxVol ?? 0.78);
+
+    if (type === 'mob_shatter') {
+      if (!canFireRateLimited('mob_shatter', 75)) return;
+      const isMid = Boolean(opts.isMidBoss);
+      const rate = isMid ? 0.86 : (0.96 + Math.random() * 0.12);
+      playWavSfx('mob_shatter', './assets/audio/sao_mob_shatter.wav', isMid ? 1.05 : 0.88, rate);
+      return;
+    }
+    if (type === 'boss_shatter') {
+      if (!canFireRateLimited('boss_shatter', 250)) return;
+      playWavSfx('boss_shatter', './assets/audio/sao_boss_shatter.wav', 1.10, 1.0);
+      return;
+    }
+
+    const ctx = ensureWebAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const noiseBuf = getNoiseBuffer(ctx);
+
+    try {
+      if (type === 'swing') {
+        if (!canFireRateLimited('swing', 55)) return;
+        const wid = opts.weaponTypeId || 'one_hand_sword';
+        const isHeavy = wid === 'greatsword';
+        const isFast = wid === 'dagger' || wid === 'rapier' || wid === 'dual_blades';
+        const dur = isHeavy ? 0.22 : (isFast ? 0.11 : 0.15);
+
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.setValueAtTime(isHeavy ? 1.8 : 2.6, now);
+        const fStart = isHeavy ? 950 : (isFast ? 3200 : 2100);
+        const fEnd = isHeavy ? 260 : (isFast ? 980 : 620);
+        bp.frequency.setValueAtTime(fStart * (0.94 + Math.random() * 0.12), now);
+        bp.frequency.exponentialRampToValueAtTime(fEnd, now + dur);
+
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime((isHeavy ? 0.28 : 0.18) * sv, now + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+        src.start(now); src.stop(now + dur + 0.02);
+
+        const osc = ctx.createOscillator();
+        const og = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(isHeavy ? 340 : (isFast ? 1480 : 920), now);
+        osc.frequency.exponentialRampToValueAtTime(isHeavy ? 130 : 420, now + dur * 0.85);
+        og.gain.setValueAtTime(0.0001, now);
+        og.gain.linearRampToValueAtTime(0.05 * sv, now + 0.012);
+        og.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.9);
+        osc.connect(og); og.connect(ctx.destination);
+        osc.start(now); osc.stop(now + dur);
+        return;
+      }
+
+      if (type === 'skill_activate') {
+        if (!canFireRateLimited('skill_activate', 95)) return;
+        const sid = String(opts.skillId || '');
+        const wid = opts.weaponTypeId || 'one_hand_sword';
+        const isShield = sid.includes('shield') || sid.includes('aegis') || sid.includes('sanctuary') || sid === 'howl' || sid === 'iron_guard_slash';
+        const isHeavy = wid === 'greatsword' || sid === 'heavy_breaker' || sid === 'earth_shatter';
+        const isDual = wid === 'dual_blades';
+
+        const baseF = isHeavy ? 587.33 : (isShield ? 659.25 : (isDual ? 987.77 : 783.99));
+        [1.0, 1.5, 2.0].forEach((mult, idx) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+          const flt = ctx.createBiquadFilter();
+          flt.type = 'lowpass';
+          flt.frequency.setValueAtTime(3800, now);
+          osc.frequency.setValueAtTime(baseF * mult * 0.82, now);
+          osc.frequency.exponentialRampToValueAtTime(baseF * mult * 1.18, now + 0.14);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime((idx === 0 ? 0.065 : 0.05) * sv, now + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+          osc.connect(flt); flt.connect(g); g.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.36);
+        });
+
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.setValueAtTime(2.2, now);
+        bp.frequency.setValueAtTime(isHeavy ? 600 : 1400, now);
+        bp.frequency.exponentialRampToValueAtTime(isHeavy ? 2600 : 4800, now + 0.11);
+        bp.frequency.exponentialRampToValueAtTime(520, now + 0.30);
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.0001, now);
+        ng.gain.linearRampToValueAtTime(0.24 * sv, now + 0.03);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+        src.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
+        src.start(now); src.stop(now + 0.34);
+
+        if (isHeavy || isShield) {
+          const sub = ctx.createOscillator();
+          const sg = ctx.createGain();
+          sub.type = 'sine';
+          sub.frequency.setValueAtTime(isHeavy ? 145 : 185, now);
+          sub.frequency.exponentialRampToValueAtTime(48, now + 0.24);
+          sg.gain.setValueAtTime(0.22 * sv, now);
+          sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+          sub.connect(sg); sg.connect(ctx.destination);
+          sub.start(now); sub.stop(now + 0.28);
+        }
+        return;
+      }
+
+      if (type === 'hit') {
+        if (!canFireRateLimited('hit', 42)) return;
+        const isCrit = Boolean(opts.crit);
+        const isWeak = Boolean(opts.weak);
+
+        const thud = ctx.createOscillator();
+        const tg = ctx.createGain();
+        thud.type = 'sine';
+        thud.frequency.setValueAtTime(isCrit ? 190 : 150, now);
+        thud.frequency.exponentialRampToValueAtTime(46, now + 0.095);
+        tg.gain.setValueAtTime((isCrit ? 0.26 : 0.18) * sv, now);
+        tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.105);
+        thud.connect(tg); tg.connect(ctx.destination);
+        thud.start(now); thud.stop(now + 0.115);
+
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.setValueAtTime((isCrit ? 3400 : 2500) * (0.9 + Math.random() * 0.2), now);
+        hp.Q.setValueAtTime(1.6, now);
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime((isCrit ? 0.26 : 0.17) * sv, now);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+        src.connect(hp); hp.connect(ng); ng.connect(ctx.destination);
+        src.start(now); src.stop(now + 0.095);
+
+        if (isCrit || isWeak) {
+          const ring = ctx.createOscillator();
+          const rg = ctx.createGain();
+          ring.type = 'triangle';
+          ring.frequency.setValueAtTime(isCrit ? 2217.46 : 1760.0, now);
+          ring.frequency.exponentialRampToValueAtTime(isCrit ? 3135.96 : 2349.32, now + 0.09);
+          rg.gain.setValueAtTime(0.0001, now);
+          rg.gain.linearRampToValueAtTime(0.11 * sv, now + 0.008);
+          rg.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+          ring.connect(rg); rg.connect(ctx.destination);
+          ring.start(now); ring.stop(now + 0.18);
+        }
+        return;
+      }
+
+      if (type === 'guard') {
+        if (!canFireRateLimited('guard', 80)) return;
+        [520, 815, 1340].forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = idx === 0 ? 'square' : 'triangle';
+          osc.frequency.setValueAtTime(f, now);
+          osc.frequency.exponentialRampToValueAtTime(f * 0.88, now + 0.16);
+          g.gain.setValueAtTime((idx === 0 ? 0.12 : 0.09) * sv, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+          osc.connect(g); g.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.20);
+        });
+        return;
+      }
+
+      if (type === 'parry') {
+        if (!canFireRateLimited('parry', 100)) return;
+        [1046.5, 1567.98, 2489.02, 3520.0].forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(f, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime((0.14 - idx * 0.022) * sv, now + 0.006);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42 - idx * 0.05);
+          osc.connect(g); g.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.45);
+        });
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass'; hp.frequency.setValueAtTime(3000, now);
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.22 * sv, now);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+        src.connect(hp); hp.connect(ng); ng.connect(ctx.destination);
+        src.start(now); src.stop(now + 0.09);
+        return;
+      }
+
+      if (type === 'dodge') {
+        if (!canFireRateLimited('dodge', 120)) return;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.setValueAtTime(1.4, now);
+        bp.frequency.setValueAtTime(750, now);
+        bp.frequency.exponentialRampToValueAtTime(2400, now + 0.07);
+        bp.frequency.exponentialRampToValueAtTime(480, now + 0.20);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.18 * sv, now + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.21);
+        src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+        src.start(now); src.stop(now + 0.23);
+        return;
+      }
+
+      if (type === 'player_hit') {
+        if (!canFireRateLimited('player_hit', 110)) return;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(opts.unblockable ? 135 : 115, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.16);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.setValueAtTime(460, now);
+        g.gain.setValueAtTime(0.24 * sv, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        osc.connect(lp); lp.connect(g); g.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.20);
+        return;
+      }
+
+      if (type === 'stagger_break') {
+        if (!canFireRateLimited('stagger_break', 180)) return;
+        const boom = ctx.createOscillator();
+        const bg = ctx.createGain();
+        boom.type = 'sine';
+        boom.frequency.setValueAtTime(150, now);
+        boom.frequency.exponentialRampToValueAtTime(40, now + 0.36);
+        bg.gain.setValueAtTime(0.32 * sv, now);
+        bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.40);
+        boom.connect(bg); bg.connect(ctx.destination);
+        boom.start(now); boom.stop(now + 0.42);
+
+        [880, 1318.5, 1975.5].forEach((f, idx) => {
+          const c = ctx.createOscillator();
+          const cg = ctx.createGain();
+          c.type = 'triangle';
+          c.frequency.setValueAtTime(f, now + idx * 0.025);
+          cg.gain.setValueAtTime(0.11 * sv, now + idx * 0.025);
+          cg.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.025 + 0.34);
+          c.connect(cg); cg.connect(ctx.destination);
+          c.start(now + idx * 0.025); c.stop(now + idx * 0.025 + 0.36);
+        });
+        return;
+      }
+
+      if (type === 'victory') {
+        if (!canFireRateLimited('victory', 500)) return;
+        [587.33, 739.99, 880.0, 1174.66, 1479.98].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          const st = now + idx * 0.075;
+          osc.frequency.setValueAtTime(freq, st);
+          g.gain.setValueAtTime(0.0001, st);
+          g.gain.linearRampToValueAtTime(0.11 * sv, st + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, st + 0.72);
+          osc.connect(g); g.connect(ctx.destination);
+          osc.start(st); osc.stop(st + 0.76);
+        });
+        return;
+      }
     } catch {}
   };
 
@@ -4231,37 +4579,38 @@ const SaoAudioManager = (() => {
     }
     const sysSfxBtn = document.getElementById('btn-sao-audio-sfx');
     if (sysSfxBtn) {
-      sysSfxBtn.textContent = (on && prefs.sfxEnabled) ? '✨ UI 효과음 ON' : '🔕 UI 효과음 OFF';
+      sysSfxBtn.textContent = (on && prefs.sfxEnabled) ? '⚔️ 전투·UI 효과음 ON' : '🔕 전투·UI 효과음 OFF';
       sysSfxBtn.classList.toggle('active', on && prefs.sfxEnabled);
     }
   };
 
   const recomputeTargets = () => {
-    if (!prefs.enabled || document.hidden) {
-      targetVol.title = 0;
-      targetVol.town = 0;
-      targetVol.ambience = 0;
-      return;
-    }
+    targetVol.title = 0;
+    targetVol.town = 0;
+    targetVol.ambience = 0;
+    targetVol.dungeon = 0;
+    targetVol.boss = 0;
+
+    if (!prefs.enabled || document.hidden) return;
+
     if (previewTrackKey && Date.now() < previewUntilMs) {
-      targetVol.title = previewTrackKey === 'title' ? prefs.bgmVol : 0;
-      targetVol.town = previewTrackKey === 'town' ? prefs.bgmVol : 0;
-      targetVol.ambience = previewTrackKey === 'town' ? prefs.ambVol : 0;
+      if (previewTrackKey === 'title') targetVol.title = prefs.bgmVol;
+      else if (previewTrackKey === 'town') { targetVol.town = prefs.bgmVol; targetVol.ambience = prefs.ambVol; }
+      else if (previewTrackKey === 'dungeon') targetVol.dungeon = prefs.bgmVol;
+      else if (previewTrackKey === 'boss') targetVol.boss = prefs.bgmVol;
       return;
     }
     previewTrackKey = null;
+
     if (desiredScene === 'title') {
       targetVol.title = prefs.bgmVol;
-      targetVol.town = 0;
-      targetVol.ambience = 0;
     } else if (desiredScene === 'town') {
-      targetVol.title = 0;
       targetVol.town = prefs.bgmVol;
       targetVol.ambience = prefs.ambVol;
-    } else {
-      targetVol.title = 0;
-      targetVol.town = 0;
-      targetVol.ambience = 0;
+    } else if (desiredScene === 'dungeon' || desiredScene === 'combat') {
+      targetVol.dungeon = prefs.bgmVol;
+    } else if (desiredScene === 'boss') {
+      targetVol.boss = prefs.bgmVol;
     }
   };
 
@@ -4280,7 +4629,6 @@ const SaoAudioManager = (() => {
     });
   };
 
-  // Smooth 60ms crossfade ticker
   setInterval(() => {
     recomputeTargets();
     Object.keys(tracks).forEach((k) => {
@@ -4293,7 +4641,7 @@ const SaoAudioManager = (() => {
           try { a.pause(); } catch {}
         }
       } else {
-        const step = tv > cur ? 0.045 : 0.06;
+        const step = tv > cur ? 0.048 : 0.065;
         a.volume = Math.max(0, Math.min(1, cur + (tv > cur ? step : -step)));
         if (tv > 0.001 && a.paused) {
           try { a.play().catch(() => {}); } catch {}
@@ -4302,7 +4650,6 @@ const SaoAudioManager = (() => {
     });
   }, 60);
 
-  // Unlock browser audio on first trusted user gesture anywhere on screen
   const onFirstUserGesture = () => {
     ensureWebAudio();
     if (!audioUnlocked) {
@@ -4373,10 +4720,15 @@ const SaoAudioManager = (() => {
       savePrefs();
       kickActiveTracks();
     },
+    setSfxVolume(val01) {
+      prefs.sfxVol = Math.max(0, Math.min(1, Number(val01)));
+      savePrefs();
+    },
     getPrefs() {
       return { ...prefs };
     },
     playSfx,
+    playCombatSfx,
     syncButtonsUi
   };
 })();
@@ -6930,7 +7282,7 @@ function syncCombatActionButtonIcons(stats) {
 }
 
 function setupCommonCombatHud(stats, floorData, portraitKey = null) {
-  if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.setScene('combat');
+  if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.setScene(state.combatType === 'boss' ? 'boss' : 'dungeon');
   resetMovementInput();
   setTownEnvironment(false);
   document.getElementById('town-dock').classList.add('hidden');
@@ -7301,11 +7653,13 @@ function handleDuelIncomingHit(hit) {
       state.hitstopTimer = 0.06;
       state.shakeTimer = 0.12;
       combatVfx.spawnHitSparks({ x: state.player.x, y: 1.12, z: state.player.z, color: 0xfde047, count: 14 });
+      if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('parry');
       spawnFloatingText('⚡ PARRY!', state.player.x, state.player.z, '#fde047');
       applyParryStunToEnemy(state.duel.opp);
       return;
     }
     hit = { ...hit, dmg: Math.max(1, Math.round(hit.dmg * 0.25)), crit: false };
+    if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('guard');
     combatVfx.spawnHitSparks({ x: state.player.x, y: 1.08, z: state.player.z, color: 0x7dd3fc, count: 8 });
     spawnFloatingText('🛡️ GUARD!', state.player.x, state.player.z, '#7dd3fc');
   }
@@ -8844,6 +9198,9 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
   if (fromRemote) {
     spawnFloatingText(`👥 ${finalDmg}`, mob.x + (Math.random() - 0.5) * 0.7, mob.z, '#38bdf8');
   } else {
+    if (typeof SaoAudioManager !== 'undefined') {
+      SaoAudioManager.playCombatSfx('hit', { crit: isCrit, weak: elemInfo?.relation === 'advantage' || elemInfo?.relation === 'assist' });
+    }
     let prefix = isCrit ? 'CRIT ' : '';
     let color = isCrit ? '#fbbf24' : dmgType === 'mag' ? '#c084fc' : '#ffffff';
     if (elemInfo) {
@@ -8872,6 +9229,7 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
       mob._predictedDeadAt = Date.now();
       removeMobHpBar(mob);
       if (mob.mesh) mob.mesh.visible = false;
+      if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('mob_shatter', { isMidBoss: Boolean(mob.isMidBoss) });
       combatVfx.spawnPolygonShatter({
         x: mob.x,
         y: mob.isMidBoss ? 1.25 : 0.85,
@@ -8899,12 +9257,14 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
     if (mob.stagger >= 100) {
       mob.stagger = 0; mob.staggeredTimer = 2.6;
       mob.staggerBreakCount = (mob.staggerBreakCount || 0) + 1;
+      if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('stagger_break');
       showToast('💥 중간보스 무력화(STAGGER BREAK)!');
     }
   }
 
   if (mob.hp <= 0) {
     removeMobHpBar(mob);
+    if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('mob_shatter', { isMidBoss: Boolean(mob.isMidBoss) });
     combatVfx.addDyingMesh(mob.mesh, { isMidBoss: Boolean(mob.isMidBoss), x: mob.x, z: mob.z });
     if (mob.isMidBoss) state.shakeTimer = 0.25;
     const idx = state.mobs.indexOf(mob);
@@ -8947,6 +9307,7 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
 function handleDungeonVictory() {
   const dg = state.currentDungeon;
   if (!dg) return;
+  if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('victory');
   const statsBefore = getPlayerStats();
   const jobSkillIds = getAllVisibleSkillIdsV2194(save);
   const unlockedBefore = new Set(
@@ -9070,6 +9431,10 @@ function performAttack(skillObj = null) {
     if (skillObj) pCtrl.triggerSkill(skSlotNum, skillObj.id);
     else pCtrl.triggerAttack(null, stats.effectiveAtkCd);
   }
+  if (typeof SaoAudioManager !== 'undefined') {
+    if (skillObj) SaoAudioManager.playCombatSfx('skill_activate', { skillId: skillObj.id, weaponTypeId: wt.id });
+    else SaoAudioManager.playCombatSfx('swing', { weaponTypeId: wt.id });
+  }
   if (state.combatType === 'duel') {
     recordMyDuelAction(skillObj ? skActionKey : 'attack', skillObj ? skillObj.id : (pCtrl ? pCtrl.comboIndex : 0));
     notifyDuelAiPlayerAttack(Boolean(skillObj));
@@ -9159,6 +9524,7 @@ function performAttack(skillObj = null) {
         spawnFloatingText('💨 넉백!', opp.x, opp.z, '#7dd3fc');
       }
       if (opp.mesh?.userData?.animCtrl) opp.mesh.userData.animCtrl.triggerHit();
+      if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('hit', { crit: isCritHit });
       combatVfx.spawnHitSparks({ x: opp.x, y: 1.05, z: opp.z, color: isCritHit ? 0xfbbf24 : 0x38bdf8, count: isCritHit ? 10 : 6 });
       spawnFloatingText(`${isCritHit ? '💥' : ''}${finalDmg}`, opp.x, opp.z, isCritHit ? '#fbbf24' : '#38bdf8');
       if (shake > 0) state.shakeTimer = Math.max(state.shakeTimer || 0, shake);
@@ -12389,6 +12755,9 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       else if (elemInfo.relation === 'disadvantage') { prefix = '▼저항 '; color = '#94a3b8'; }
       else if (elemInfo.resonance) { prefix = '✨공명 ' + prefix; }
     }
+    if (typeof SaoAudioManager !== 'undefined') {
+      SaoAudioManager.playCombatSfx('hit', { crit: isCrit, weak: elemInfo?.relation === 'advantage' || elemInfo?.relation === 'assist' });
+    }
     spawnFloatingText(`${prefix}${dmg}${isCrit ? '!' : ''}`, state.boss.x + (Math.random() - 0.5), state.boss.z, color);
 
     if (isOnlineClient(save)) {
@@ -12439,6 +12808,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       state.boss.stagger = 0; state.boss.staggeredTimer = 3.0; state.boss.staggerBreakCount = (state.boss.staggerBreakCount || 0) + 1;
       state.boss.castingSpecial = false; state.boss.regenTimer = 0; state.boss.shield = 0; state.boss.maxShield = 0; state.boss.shieldTimer = 0; state.boss.healTimer = 0; state.boss.boneFrenzyTimer = 0; removeBossShieldDome(state.boss);
       setMechanicBanner('⚡ 무력화(BREAK) 성공! 3초간 피해량 130%!');
+      if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('stagger_break');
       showToast('💥 보스 무력화(STAGGER BREAK)!');
     }
   }
@@ -12586,6 +12956,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     });
     state.mobs = [];
     setMechanicBanner('');
+    if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('boss_shatter');
     if (state.boss.mesh) {
       combatVfx.addDyingMesh(state.boss.mesh, { isBoss: true, x: state.boss.x, z: state.boss.z });
       state.boss.mesh = null;
@@ -12678,6 +13049,7 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
       state.hitstopTimer = 0.06;
       state.shakeTimer = 0.12;
       combatVfx.spawnHitSparks({ x: state.player.x, y: 1.12, z: state.player.z, color: 0xfde047, count: 14 });
+      if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('parry');
       spawnFloatingText('⚡ PARRY!', state.player.x, state.player.z, '#fde047');
       applyParryStunToEnemy(attacker);
       if (opts && typeof opts.onParry === 'function') opts.onParry();
@@ -12688,6 +13060,7 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
     const incG = calcIncomingElementMult(attackerElem, statsG.weaponElement, statsG.petElement);
     let guardedDmg = Math.max(Math.round(rawDmg * 0.06), Math.round(((rawDmg * incG.mult) - statsG.def * 0.48) * 0.26));
     state.shakeTimer = 0.07;
+    if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('guard');
     combatVfx.spawnHitSparks({ x: state.player.x, y: 1.08, z: state.player.z, color: 0x7dd3fc, count: 8 });
     if (state.player.shield > 0) {
       const absorbed = Math.min(state.player.shield, guardedDmg);
@@ -12724,6 +13097,7 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
   if (actual > 0) {
     state.player.hp = Math.max(0, state.player.hp - actual);
     if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerHit();
+    if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('player_hit', { unblockable });
     combatVfx.spawnHitSparks({ x: state.player.x, y: 1.05, z: state.player.z, color: (unblockable && wasGuarding) ? 0xf97316 : 0xf87171, count: (unblockable && wasGuarding) ? 10 : 6 });
     spawnFloatingText((unblockable && wasGuarding) ? `💥 가드 불가 -${actual}` : `-${actual}`, state.player.x, state.player.z, (unblockable && wasGuarding) ? '#fb923c' : '#f87171');
   }
@@ -12867,6 +13241,7 @@ function onPlayerDowned(customToast = null) {
 }
 
 function handleVictory() {
+  if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('victory');
   const f = state.boss.data;
   const statsBefore = getPlayerStats();
   const jobSkillIds = getAllVisibleSkillIdsV2194(save);
@@ -17282,6 +17657,7 @@ function triggerDodge() {
   state.player.skillLockTimer = 0;
   state.pendingSkillEvents = [];
   if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerDodge(0.32);
+  if (typeof SaoAudioManager !== 'undefined') SaoAudioManager.playCombatSfx('dodge');
   combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x34d399, maxRadius: 1.1, duration: 0.22 });
   if (state.combatType === 'duel') recordMyDuelAction('dodge', 0);
   else {
@@ -18648,8 +19024,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_101Note = {
+    version: 'v2.1.101 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[SAO 감성 던전 & 보스 레이드 전용 오케스트라 BGM 추가] 던전·결투장 전용 고속 켈틱 바이올린·브라스 전투 테마 [Swordland Vanguard](146 BPM 심리스 루프)와 층 보스 레이드 전용 오페라 합창·전쟁 북·바이올린 솔로 [Crimson Choir](156 BPM 심리스 루프) 탑재 및 전투 진입 시 자동 전환',
+      '[SAO 몬스터·보스 사망 폴리곤 소멸음 추가] 몬스터 및 보스 처치 시 유리 결정 파편이 산산조각 나며 디지털 잔향으로 흩어지는 SAO 스타일 폴리곤 샤터 사운드(sao_mob_shatter.wav / sao_boss_shatter.wav)를 솔로·멀티 파티 전원 화면에 실시간 적용',
+      '[실시간 전투·타격·스킬·패링 효과음 풀세트 구축] 무기별 휘두르기(경량/일반/대검), 소드 스킬 발동 크리스탈 공명음, 일반/치명타/약점 타격음, 가드 금속음, 퍼펙트 패링 종소리, 회피 대시음, 무력화 브레이크 및 클리어 팡파레 추가 (설정 탭 전투 효과음 볼륨 슬라이더 & 미리듣기 지원)'
+    ]
+  };
   const v2_1_100Note = {
-    version: 'v2.1.100 (현재 버전)',
+    version: 'v2.1.100',
     date: '2026-12-09',
     items: [
       '[SAO 감성 오리지널 오케스트라 BGM & 마을 환경음 추가] 시작화면 BGM [Skyward Castle of Steel](켈틱 하프·플루트·현악·북 오케스트라 15.5s 심리스 루프), 시작의 마을 BGM [Town of Beginnings — Breeze & Bells](20.9s 심리스 루프), 마을 광장 환경음(분수 물소리·하늘 바람·풍경 종소리·아침 새소리 16.0s 레이어) 및 SAO 크리스탈 메뉴 효과음 탑재',
@@ -20173,7 +20558,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_100Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_101Note, v2_1_100Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -20702,15 +21087,15 @@ function renderPartyModal() {
 
       <div class="sao-section-box">
         <div class="sao-sec-head">
-          <span>🎵 사운드 · 시작화면 &amp; 마을 BGM</span>
-          <small>오케스트라 &amp; 마을 환경음</small>
+          <span>🎵 SAO 사운드 · 전투/보스 BGM &amp; 효과음</span>
+          <small>전투·타격·스킬·소멸음</small>
         </div>
         <div class="sao-test-row" style="margin-bottom:8px">
           <button type="button" class="sao-test-btn ruby" id="btn-sao-audio-master">
             ${SaoAudioManager.getPrefs().enabled ? '🔊 전체 사운드 켜짐 (ON)' : '🔇 전체 사운드 꺼짐 (OFF)'}
           </button>
           <button type="button" class="sao-test-btn wep" id="btn-sao-audio-sfx">
-            ${(SaoAudioManager.getPrefs().enabled && SaoAudioManager.getPrefs().sfxEnabled) ? '✨ UI 효과음 ON' : '🔕 UI 효과음 OFF'}
+            ${(SaoAudioManager.getPrefs().enabled && SaoAudioManager.getPrefs().sfxEnabled) ? '⚔️ 전투·UI 효과음 ON' : '🔕 전투·UI 효과음 OFF'}
           </button>
         </div>
         <div class="sao-audio-sliders">
@@ -20720,17 +21105,25 @@ function renderPartyModal() {
             <strong id="val-sao-bgm-vol">${Math.round((SaoAudioManager.getPrefs().bgmVol || 0) * 100)}%</strong>
           </label>
           <label class="sao-audio-row">
+            <span>⚔️ 전투 효과음</span>
+            <input type="range" id="rng-sao-sfx-vol" min="0" max="100" value="${Math.round((SaoAudioManager.getPrefs().sfxVol ?? 0.78) * 100)}" />
+            <strong id="val-sao-sfx-vol">${Math.round((SaoAudioManager.getPrefs().sfxVol ?? 0.78) * 100)}%</strong>
+          </label>
+          <label class="sao-audio-row">
             <span>⛲ 마을 환경음</span>
             <input type="range" id="rng-sao-amb-vol" min="0" max="100" value="${Math.round((SaoAudioManager.getPrefs().ambVol || 0) * 100)}" />
             <strong id="val-sao-amb-vol">${Math.round((SaoAudioManager.getPrefs().ambVol || 0) * 100)}%</strong>
           </label>
         </div>
         <div class="sao-test-row" style="margin-top:8px">
-          <button type="button" class="sao-test-btn" id="btn-preview-title-bgm">
-            ▶ 시작화면 브금 미리듣기
-          </button>
-          <button type="button" class="sao-test-btn" id="btn-preview-town-bgm">
-            ▶ 시작의 마을 브금 미리듣기
+          <button type="button" class="sao-test-btn" id="btn-preview-title-bgm">▶ 시작화면 브금</button>
+          <button type="button" class="sao-test-btn" id="btn-preview-town-bgm">▶ 마을 브금</button>
+          <button type="button" class="sao-test-btn" id="btn-preview-dungeon-bgm">⚔️ 던전 브금</button>
+          <button type="button" class="sao-test-btn" id="btn-preview-boss-bgm">💀 보스 브금</button>
+        </div>
+        <div class="sao-test-row" style="margin-top:6px">
+          <button type="button" class="sao-test-btn restore" id="btn-preview-shatter-sfx" style="grid-column:1 / -1">
+            💎 SAO 몬스터 소멸음(폴리곤 샤터) 미리듣기
           </button>
         </div>
       </div>
@@ -20814,9 +21207,28 @@ function renderPartyModal() {
       SaoAudioManager.preview('title', 16);
       showToast('🎼 시작화면 브금 [Skyward Castle of Steel] 미리듣기 중...');
     });
+    document.getElementById('rng-sao-sfx-vol')?.addEventListener('input', (ev) => {
+      const pct = Math.max(0, Math.min(100, Number(ev.target.value || 0)));
+      const lbl = document.getElementById('val-sao-sfx-vol');
+      if (lbl) lbl.textContent = `${pct}%`;
+      SaoAudioManager.setSfxVolume(pct / 100);
+    });
     document.getElementById('btn-preview-town-bgm')?.addEventListener('click', () => {
       SaoAudioManager.preview('town', 20);
       showToast('🌿 시작의 마을 브금 & 분수·바람 환경음 미리듣기 중...');
+    });
+    document.getElementById('btn-preview-dungeon-bgm')?.addEventListener('click', () => {
+      SaoAudioManager.preview('dungeon', 16);
+      showToast('⚔️ 던전 전투 브금 [Swordland Vanguard] 미리듣기 중...');
+    });
+    document.getElementById('btn-preview-boss-bgm')?.addEventListener('click', () => {
+      SaoAudioManager.preview('boss', 16);
+      showToast('💀 층 보스 레이드 브금 [Crimson Choir] 미리듣기 중...');
+    });
+    document.getElementById('btn-preview-shatter-sfx')?.addEventListener('click', () => {
+      SaoAudioManager.playCombatSfx('mob_shatter', { isMidBoss: false });
+      setTimeout(() => SaoAudioManager.playCombatSfx('boss_shatter'), 850);
+      showToast('💎 SAO 몬스터 & 보스 폴리곤 소멸음 재생 중!');
     });
 
     document.getElementById('btn-sao-toggle-fullscreen')?.addEventListener('click', () => {
