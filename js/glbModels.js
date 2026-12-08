@@ -31,8 +31,114 @@ export const GLB_PATHS = {
   skeleton_king_boss: './assets/models/skeleton_king_boss.glb',
   villager_klein: './assets/models/villager_klein.glb',
   villager_knight: './assets/models/villager_knight.glb',
-  villager_rogue: './assets/models/villager_rogue.glb'
+  villager_rogue: './assets/models/villager_rogue.glb',
+  // v21.82: Tiered 3D Weapon GLBs (Tier 1: Lv.1~10, Tier 2: Lv.11~25, Tier 3: Lv.26~45)
+  wep_one_hand_sword_t1: './assets/models/weapons/one_hand_sword_t1.glb',
+  wep_one_hand_sword_t2: './assets/models/weapons/one_hand_sword_t2.glb',
+  wep_one_hand_sword_t3: './assets/models/weapons/one_hand_sword_t3.glb'
 };
+
+// v21.82: Scalable Weapon-by-Tier GLB Registry (add future rapier/greatsword/dagger/dual_blades/shield GLBs right here!)
+export const WEAPON_GLB_REGISTRY = {
+  one_hand_sword: {
+    1: 'wep_one_hand_sword_t1',
+    2: 'wep_one_hand_sword_t2',
+    3: 'wep_one_hand_sword_t3'
+  },
+  sword_shield: {
+    1: 'wep_one_hand_sword_t1',
+    2: 'wep_one_hand_sword_t2',
+    3: 'wep_one_hand_sword_t3'
+  }
+};
+
+// Precomputed grip-aligned transforms into Kirito/Yuuki rMount space (+Y blade, +X guard width, +Z thickness, (0,0,0) fist grip)
+const WEAPON_GLB_SPECS = {
+  wep_one_hand_sword_t1: {
+    // Steel Sword (Lv.1~10, Tier 1)
+    scale: 3.11111,
+    pos: [0.0, 0.46044, 0.0],
+    quat: [0.5, -0.5, 0.5, -0.5],
+    glowW: 0.16, glowH: 1.24, glowD: 0.085, glowY: 0.70,
+    baseEmissiveInt: 0.08
+  },
+  wep_one_hand_sword_t2: {
+    // Sapphire Sword (Lv.11~25, Tier 2)
+    scale: 0.03559,
+    pos: [0.03132, 1.34517, 0.0],
+    quat: [0.798503, 0.601991, 0.0, 0.0],
+    glowW: 0.16, glowH: 1.32, glowD: 0.085, glowY: 0.74,
+    baseEmissiveInt: 0.16
+  },
+  wep_one_hand_sword_t3: {
+    // SAO Kirito Sword 2 (Lv.26~45, Tier 3)
+    scale: 1.12201,
+    pos: [-0.21747, 0.45275, -0.24126],
+    quat: [0.773005, 0.231138, -0.252467, 0.534134],
+    glowW: 0.17, glowH: 1.34, glowD: 0.088, glowY: 0.76,
+    baseEmissiveInt: 0.13
+  }
+};
+
+export function getWeaponGlbKey(weaponTypeId, weaponTier = 1) {
+  const t = Math.max(1, Math.min(3, Math.round(Number(weaponTier) || 1)));
+  return WEAPON_GLB_REGISTRY[weaponTypeId]?.[t] || null;
+}
+
+export function getPriorityWeaponGlbKeys() {
+  const out = [];
+  Object.values(WEAPON_GLB_REGISTRY).forEach((tiers) => {
+    Object.values(tiers || {}).forEach((k) => {
+      if (k && GLB_PATHS[k] && !out.includes(k)) out.push(k);
+    });
+  });
+  return out;
+}
+
+function buildGlbWeaponInstance(glbKey, glowColor = 0x38bdf8) {
+  const asset = cache[glbKey];
+  const spec = WEAPON_GLB_SPECS[glbKey];
+  if (!asset || !spec) return null;
+  const cloned = asset.scene.clone(true);
+  const mats = [];
+  const matMap = new Map();
+  cloned.traverse((obj) => {
+    if (!obj.isMesh) return;
+    obj.castShadow = realShadowsEnabled;
+    obj.receiveShadow = false;
+    obj.frustumCulled = false;
+    const orig = obj.material;
+    if (orig && !Array.isArray(orig)) {
+      let m = matMap.get(orig);
+      if (!m) {
+        m = orig.clone();
+        // Tune PBR for Hemisphere+Directional scene lighting so metallic swords stay bright & crisp!
+        if (typeof m.metalness === 'number') m.metalness = Math.min(0.32, m.metalness);
+        else m.metalness = 0.28;
+        if (typeof m.roughness === 'number') m.roughness = Math.max(0.26, Math.min(0.62, m.roughness));
+        else m.roughness = 0.42;
+        // Clear black placeholder emissive maps (e.g. kirito_sw_2_txtr_emissive) so SAO skill glow illuminates blade!
+        if (m.emissiveMap) m.emissiveMap = null;
+        if (m.emissive) {
+          m.emissive.setHex(glowColor || 0x38bdf8);
+          m.emissiveIntensity = spec.baseEmissiveInt ?? 0.12;
+        }
+        m.side = THREE.DoubleSide;
+        m.needsUpdate = true;
+        matMap.set(orig, m);
+        mats.push(m);
+      }
+      obj.material = m;
+    }
+  });
+  const holder = new THREE.Group();
+  holder.name = '__glbWeaponHolder_' + glbKey;
+  cloned.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+  cloned.quaternion.set(spec.quat[0], spec.quat[1], spec.quat[2], spec.quat[3]);
+  cloned.scale.setScalar(spec.scale);
+  holder.add(cloned);
+  return { holder, mats, spec };
+}
 
 const loader = new GLTFLoader();
 const cache = {}; // key -> { scene, animations }
@@ -268,7 +374,7 @@ export function ensureGlbKeysLoaded(keys = [], { onProgress = null, timeoutMs = 
 export function preloadGlbAssets({ onLoaded, onProgress } = {}) {
   if (onLoaded) loadListeners.push(onLoaded);
   if (!preloadPromise) {
-    const heroKeys = ['kirito', 'yuuki', 'warrior_sword_shield'].filter((k) => Boolean(GLB_PATHS[k]));
+    const heroKeys = ['kirito', 'yuuki', 'warrior_sword_shield', ...getPriorityWeaponGlbKeys()].filter((k) => Boolean(GLB_PATHS[k]));
     const bgKeys = Object.keys(GLB_PATHS).filter((k) => !heroKeys.includes(k));
 
     preloadPromise = (async () => {
@@ -290,7 +396,7 @@ export function preloadGlbAssets({ onLoaded, onProgress } = {}) {
 }
 
 // === KIRITO HAND-ATTACHED 3D WEAPONS (Aligned to Kirito's hand_r / hand_l +Z forward fist axis) ===
-function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
+function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8, weaponTier = 1) {
   const rightHand = bones.hand_r;
   const leftHand = bones.hand_l;
   if (!rightHand) return;
@@ -371,18 +477,37 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
 
   if (weaponTypeId === 'sword_shield' || weaponTypeId === 'one_hand_sword') {
     const isOneHand = weaponTypeId === 'one_hand_sword';
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.24, 6), handleMat);
-    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), goldMat);
-    pommel.position.y = -0.13;
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.06), isOneHand ? handleMat : goldMat);
-    guard.position.y = 0.12;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.085, 1.05, 0.026), isOneHand ? darkBladeMat : bladeMat);
-    blade.position.y = 0.66;
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 4), isOneHand ? darkBladeMat : bladeMat);
-    tip.rotation.y = Math.PI / 4;
-    tip.position.y = 1.26;
-    rMount.add(grip, pommel, guard, blade, tip);
-    rMount.userData._rightGlow = attachBoxGlow(rMount, 0.16, 1.32, 0.085, 0.76, isOneHand ? darkBladeMat : bladeMat, isOneHand ? 0.35 : 0.28);
+    const glbWepKey = getWeaponGlbKey(weaponTypeId, weaponTier);
+    const glbInst = glbWepKey ? buildGlbWeaponInstance(glbWepKey, glowColor) : null;
+    if (glbInst) {
+      rMount.add(glbInst.holder);
+      const sp = glbInst.spec;
+      const gRef = attachBoxGlow(
+        rMount,
+        sp.glowW, sp.glowH, sp.glowD, sp.glowY,
+        glbInst.mats[0] || null,
+        sp.baseEmissiveInt ?? 0.12
+      );
+      gRef.targetMats = glbInst.mats;
+      rMount.userData._rightGlow = gRef;
+    } else {
+      if (glbWepKey && GLB_PATHS[glbWepKey]) {
+        // Trigger async load so onLoaded refreshes hero mesh with the real 3D GLB sword immediately!
+        loadSingleGlb(glbWepKey, GLB_PATHS[glbWepKey]);
+      }
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.24, 6), handleMat);
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), goldMat);
+      pommel.position.y = -0.13;
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.06), isOneHand ? handleMat : goldMat);
+      guard.position.y = 0.12;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.085, 1.05, 0.026), isOneHand ? darkBladeMat : bladeMat);
+      blade.position.y = 0.66;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 4), isOneHand ? darkBladeMat : bladeMat);
+      tip.rotation.y = Math.PI / 4;
+      tip.position.y = 1.26;
+      rMount.add(grip, pommel, guard, blade, tip);
+      rMount.userData._rightGlow = attachBoxGlow(rMount, 0.16, 1.32, 0.085, 0.76, isOneHand ? darkBladeMat : bladeMat, isOneHand ? 0.35 : 0.28);
+    }
     rightHand.add(rMount);
 
     if (weaponTypeId === 'sword_shield' && leftHand) {
@@ -480,16 +605,16 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8) {
   } else if (weaponTypeId === 'dual_blades') {
     const makeBlade = (mat, keyName, baseInt) => {
       const m = makeHandMount();
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.24, 6), handleMat);
-      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.06), handleMat);
-      guard.position.y = 0.12;
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.085, 1.06, 0.026), mat);
-      blade.position.y = 0.66;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 4), mat);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.023, 0.22, 6), handleMat);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.038, 0.056), handleMat);
+      guard.position.y = 0.11;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.84, 0.026), mat);
+      blade.position.y = 0.54;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.14, 4), mat);
       tip.rotation.y = Math.PI / 4;
-      tip.position.y = 1.26;
+      tip.position.y = 1.03;
       m.add(grip, guard, blade, tip);
-      m.userData[keyName] = attachBoxGlow(m, 0.16, 1.32, 0.085, 0.76, mat, baseInt);
+      m.userData[keyName] = attachBoxGlow(m, 0.15, 1.06, 0.082, 0.62, mat, baseInt);
       return m;
     };
     rightHand.add(makeBlade(darkBladeMat, '_rightGlow', 0.35));
@@ -515,9 +640,9 @@ function makeFilteredClip(clip, keepLower) {
 }
 
 function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, opts) {
-  const { weaponTypeId = 'sword_shield', glowColor = 0x38bdf8 } = opts;
+  const { weaponTypeId = 'sword_shield', glowColor = 0x38bdf8, weaponTier = 1 } = opts;
 
-  attachKiritoWeapons(bones, weaponTypeId, glowColor);
+  attachKiritoWeapons(bones, weaponTypeId, glowColor, weaponTier);
   let rightGlowRef = null;
   let leftGlowRef = null;
   if (bones.hand_r) {
@@ -822,20 +947,30 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       const [ax, ay, az] = ref.scaleAmp || [0.55, 0.16, 0.55];
       ref.auraMesh.scale.set(1 + intens * ax, 1 + intens * ay, 1 + intens * az);
       ref.coreMesh.scale.set(1 + intens * ax * 0.55, 1 + intens * ay * 0.55, 1 + intens * az * 0.55);
-      if (ref.targetMat && ref.targetMat.emissive) {
-        ref.targetMat.emissive.copy(color);
-        ref.targetMat.emissiveIntensity = 0.45 + intens * 2.5;
-      }
+      const glowMats = Array.isArray(ref.targetMats) && ref.targetMats.length > 0
+        ? ref.targetMats
+        : (ref.targetMat ? [ref.targetMat] : []);
+      glowMats.forEach((tm) => {
+        if (tm && tm.emissive) {
+          tm.emissive.copy(color);
+          tm.emissiveIntensity = 0.45 + intens * 2.1;
+        }
+      });
       if (ref.bossMat && ref.bossMat.color) {
         ref.bossMat.color.copy(color);
       }
     } else if (ref.auraMesh.visible) {
       ref.auraMesh.visible = false;
       ref.coreMesh.visible = false;
-      if (ref.targetMat && ref.targetMat.emissive) {
-        ref.targetMat.emissive.copy(ref.baseEmissive);
-        ref.targetMat.emissiveIntensity = ref.baseEmissiveInt;
-      }
+      const glowMats = Array.isArray(ref.targetMats) && ref.targetMats.length > 0
+        ? ref.targetMats
+        : (ref.targetMat ? [ref.targetMat] : []);
+      glowMats.forEach((tm) => {
+        if (tm && tm.emissive) {
+          tm.emissive.copy(ref.baseEmissive);
+          tm.emissiveIntensity = ref.baseEmissiveInt;
+        }
+      });
       if (ref.bossMat && ref.bossMat.color) {
         ref.bossMat.color.setHex(glowColor || 0x38bdf8);
       }

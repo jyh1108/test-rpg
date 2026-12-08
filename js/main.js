@@ -80,6 +80,8 @@ import {
   setGlbEnabled,
   setGlbShadowMode,
   createAnimatedGlbModel,
+  getWeaponGlbKey,
+  getPriorityWeaponGlbKeys,
   createCombatVfxManager
 } from './glbModels.js';
 import {
@@ -1406,14 +1408,25 @@ function resolveActiveBladeWeaponId(rawId, seedName = '') {
   return 'one_hand_sword';
 }
 
-function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gender = 'male', ringColor = null) {
+function getWeaponModelTier(weaponItemOrLevel) {
+  const lv = typeof weaponItemOrLevel === 'object' && weaponItemOrLevel !== null
+    ? Number(weaponItemOrLevel.itemLevel || 1)
+    : Number(weaponItemOrLevel || 1);
+  if (lv <= 10) return 1;
+  if (lv <= 25) return 2;
+  return 3;
+}
+
+function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gender = 'male', ringColor = null, weaponTier = 1) {
   weaponTypeId = resolveActiveBladeWeaponId(weaponTypeId);
+  const cleanTier = Math.max(1, Math.min(3, Math.round(Number(weaponTier) || 1)));
   if (isGlbEnabled()) {
     const isFemale = gender === 'female';
     const heroKey = isFemale ? 'yuuki' : 'kirito';
     const hero = createAnimatedGlbModel(heroKey, {
       scale: isFemale ? 0.90 : 0.92,
       weaponTypeId,
+      weaponTier: cleanTier,
       isAlly,
       glowColor,
       ringColor
@@ -1423,6 +1436,7 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gende
       const fallbackMale = createAnimatedGlbModel('kirito', {
         scale: 0.92,
         weaponTypeId,
+        weaponTier: cleanTier,
         isAlly,
         glowColor,
         ringColor
@@ -1491,10 +1505,13 @@ function ensureInvAvatarMesh() {
   if (!save) return;
   const stats = getPlayerStats();
   const wTypeId = stats.wepType?.id || 'sword_shield';
+  const wepTier = getWeaponModelTier(save.equipped?.weapon);
+  const wepGlbKey = getWeaponGlbKey(wTypeId, wepTier);
+  const wepGlbReady = wepGlbKey && isGlbReady(wepGlbKey) ? 1 : 0;
   const glow = stats.wepGlow || 0x38bdf8;
   const gender = save.gender === 'female' ? 'female' : 'male';
   const glbFlag = isGlbEnabled() ? 1 : 0;
-  const nextKey = `${gender}|${wTypeId}|${glow}|${glbFlag}`;
+  const nextKey = `${gender}|${wTypeId}|t${wepTier}|w${wepGlbReady}|${glow}|${glbFlag}`;
 
   setInvAvatarWeaponLabel(`${stats.wepType?.icon || '⚔️'} ${stats.wepType?.shortName || '무기'}`);
 
@@ -1504,7 +1521,7 @@ function ensureInvAvatarMesh() {
     invAvatarState.mesh = null;
   }
   invAvatarState.key = nextKey;
-  const hero = buildHeroMesh(wTypeId, glow, false, gender);
+  const hero = buildHeroMesh(wTypeId, glow, false, gender, null, wepTier);
   hero.position.set(0, 0, 0);
   hero.traverse((obj) => {
     if (obj.name === '__blobShadow') obj.visible = false;
@@ -3361,14 +3378,16 @@ initDuelUI({
 });
 
 // === CHARACTER SELECT & CREATION ===
-function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8, gender = 'male') {
+function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8, gender = 'male', weaponTier = 1) {
   const cleanGender = gender === 'female' ? 'female' : 'male';
+  const cleanTier = Math.max(1, Math.min(3, Math.round(Number(weaponTier) || 1)));
   if (state.previewMesh) scene.remove(state.previewMesh);
   if (state.player.mesh) { scene.remove(state.player.mesh); state.player.mesh = null; }
-  state.previewMesh = buildHeroMesh(weaponTypeId, glowColor, false, cleanGender);
+  state.previewMesh = buildHeroMesh(weaponTypeId, glowColor, false, cleanGender, null, cleanTier);
   state.previewMesh.userData.previewWep = weaponTypeId;
   state.previewMesh.userData.previewGlow = glowColor;
   state.previewMesh.userData.previewGender = cleanGender;
+  state.previewMesh.userData.previewTier = cleanTier;
   state.previewMesh.position.set(0, 0, 0);
   scene.add(state.previewMesh);
 }
@@ -3464,7 +3483,7 @@ function showCharSelectView() {
   if (selectedChar) {
     const wep = selectedChar.equipped?.weapon;
     const rar = RARITIES[wep?.rarityId] || RARITIES.common;
-    setPreviewMesh(wep?.weaponTypeId || JOB_CLASSES[selectedChar.jobId].starterWeapon, rar.glow, selectedChar.gender || 'male');
+    setPreviewMesh(wep?.weaponTypeId || JOB_CLASSES[selectedChar.jobId].starterWeapon, rar.glow, selectedChar.gender || 'male', getWeaponModelTier(wep));
   }
 }
 
@@ -3660,7 +3679,8 @@ function rebuildPlayerMesh() {
   if (!save) return;
   if (state.player.mesh) scene.remove(state.player.mesh);
   const stats = getPlayerStats();
-  state.player.mesh = buildHeroMesh(stats.wepType.id, stats.wepGlow, false, save.gender || 'male');
+  const wepTier = getWeaponModelTier(save.equipped?.weapon);
+  state.player.mesh = buildHeroMesh(stats.wepType.id, stats.wepGlow, false, save.gender || 'male', null, wepTier);
   state.player.mesh.position.set(state.player.x, 0, state.player.z);
   scene.add(state.player.mesh);
 }
@@ -5337,7 +5357,8 @@ function buildDistinctAiAllyMesh(weaponTypeId, memberName = '', slotIdx = 0) {
     : (slotIdx === 1 ? 'female' : 'male');
   const glowColor = AI_ALLY_WEAPON_GLOW[wid] || 0x38bdf8;
   // Ground ring stays emerald green (0x22c55e) so AI allies are clearly distinguished from enemies
-  return buildHeroMesh(wid, glowColor, true, gender, 0x22c55e);
+  const allyTier = getWeaponModelTier(save?.equipped?.weapon || save?.level || 1);
+  return buildHeroMesh(wid, glowColor, true, gender, 0x22c55e, allyTier);
 }
 
 // v21.79: Unified AI Ally Damage Helper (applies AI's DEF = 70% player DEF + Shield absorption + hit anim)
@@ -5940,7 +5961,8 @@ function startDuelCombat(cfg) {
   const oppWepId = resolveActiveBladeWeaponId(oppInfo.weaponTypeId, oppInfo.name);
   const oppGender = oppInfo.gender === 'female' ? 'female' : 'male';
   // Keep authentic weapon colors (e.g. Dual Blades dark+cyan) while keeping red enemy ground ring!
-  const oppMesh = buildHeroMesh(oppWepId, 0x38bdf8, true, oppGender, 0xf43f5e);
+  const oppTier = getWeaponModelTier(oppInfo.level || save?.level || 1);
+  const oppMesh = buildHeroMesh(oppWepId, 0x38bdf8, true, oppGender, 0xf43f5e, oppTier);
   oppMesh.position.set(oppStartX, 0, 0);
   oppMesh.rotation.y = oppStartRot;
   scene.add(oppMesh);
@@ -16479,8 +16501,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_82Note = {
+    version: 'v2.1.82 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[한손검 & 검방 1~3단계 전용 3D 무기 GLB 적용] 장착 무기의 단계(레벨)에 맞춰 캐릭터 3D 손 모델과 인벤토리 3D 아바타·캐릭터 선택창 외형이 실시간 변경되도록 확장 (1단계 Lv.1~10: Steel Sword / 2단계 Lv.11~25: Sapphire Sword / 3단계 Lv.26~45: SAO Kirito Sword 2 · 스킬 발광 오라 연동)',
+      '[무기별·단계별 3D GLB 레지스트리 구축] 추후 레이피어·대검·단검·이도류·방패 GLB도 단계별로 즉시 연결할 수 있는 통합 무기 GLB 시스템 반영',
+      '[가로모드 인벤토리 하단 세트 보너스 스크롤 수정] 가로모드에서 좌측 장비·프리셋 하단의 적용 중인 세트 보너스 카드가 잘려 스크롤되지 않던 높이 제한을 해제해 맨 아래 총 합산 바까지 부드럽게 스크롤되도록 개선'
+    ]
+  };
   const v2_1_81_1Note = {
-    version: 'v2.1.81.1 (현재 버전)',
+    version: 'v2.1.81.1',
     date: '2026-12-08',
     items: [
       '[인벤토리 세트 보너스 빈 박스 & 화면 밀림 버그 긴급 수정] v21.81 세트 표시 영역이 옵저버 재호출 시 헤더 내부에 중복 중첩되며 세트 내용이 사라지고 거대한 빈 박스가 생기던 오류를 완전 수정해, 현재 적용 중인 1·2·3단계 전체 세트와 총 합산 보너스가 깔끔하게 표시되도록 복구',
@@ -17765,7 +17796,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -18506,7 +18537,8 @@ preloadGlbAssets({
     if (loadedKey === 'magma_goblin' || loadedKey === 'goblin_mage' || loadedKey === 'orc_warrior' || loadedKey === 'orc_archer' || loadedKey === 'orc_berserker' || loadedKey === 'ghoul' || loadedKey === 'ashen_troll' || loadedKey === 'tree_golem' || loadedKey === 'boss_tree_golem' || loadedKey === 'magma_golem' || loadedKey === 'bone_golem_boss' || loadedKey === 'bog_golem' || loadedKey === 'flower_tree_golem_boss' || loadedKey === 'sea_occultist' || loadedKey === 'undead_pirate_boss' || loadedKey === 'skeleton_warrior' || loadedKey === 'skeleton_king_boss') {
       refreshCustom3dPortraitElements();
     }
-    if (loadedKey && loadedKey !== 'kirito' && loadedKey !== 'yuuki' && loadedKey !== 'warrior_sword_shield') {
+    const isWeaponGlb = Boolean(loadedKey && loadedKey.startsWith('wep_'));
+    if (loadedKey && loadedKey !== 'kirito' && loadedKey !== 'yuuki' && loadedKey !== 'warrior_sword_shield' && !isWeaponGlb) {
       return;
     }
     if (state.mode === 'char_select' || state.mode === 'char_create') {
@@ -18514,11 +18546,13 @@ preloadGlbAssets({
         setPreviewMesh(
           state.previewMesh.userData.previewWep,
           state.previewMesh.userData.previewGlow,
-          state.previewMesh.userData.previewGender || 'male'
+          state.previewMesh.userData.previewGender || 'male',
+          state.previewMesh.userData.previewTier || 1
         );
       }
     } else if (save) {
       rebuildPlayerMesh();
+      if (isWeaponGlb) invAvatarState.key = '';
     }
   }
 });
@@ -20034,6 +20068,20 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             if (bodyWrap) bodyWrap.innerHTML = `<div class="sao-allsets-list">${listHtml}</div>${sumHtml}`;
           }
         }
+
+        // 5) v21.82: Guarantee Landscape / PC Inventory Left-Column & Outer Scroller NEVER clip the Active Set Bonus Card!
+        let anc = setBox.parentElement;
+        while (anc && anc !== root) {
+          const hasRightHdr = Boolean(anc.querySelector('.inv-right-header'));
+          if (!hasRightHdr) {
+            // Ancestor strictly inside the Left Equipment/Presets/Set-Bonus column -> must expand & scroll freely!
+            anc.classList.add('sao-inv-left-col');
+          } else {
+            // Outer split wrapper or modal body holding both Left Equipment column & Right Bag grid
+            anc.classList.add('sao-inv-scroll-container');
+          }
+          anc = anc.parentElement;
+        }
       }
     }
 
@@ -21084,15 +21132,49 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         z-index: 2 !important;
       }
 
-      /* v21.81.1: Multi-Tier Active Set Bonus Display (Safe width, height:auto, zero overflow!) */
+      /* v21.82: Multi-Tier Active Set Bonus Display + Landscape Left-Column Scroll Guarantee */
       .sao-allsets-card {
         padding: 9px 10px !important;
         height: auto !important;
+        max-height: none !important;
         min-height: 0 !important;
+        flex: 0 0 auto !important;
         width: 100% !important;
         max-width: 100% !important;
         box-sizing: border-box !important;
-        overflow: hidden !important;
+        overflow: visible !important;
+      }
+      #modal-inventory .sao-inv-left-col {
+        height: auto !important;
+        max-height: none !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        padding-bottom: 18px !important;
+      }
+      body.sao-vp-wide #modal-inventory .sao-allsets-list {
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      body.sao-vp-wide #modal-inventory .sao-inv-scroll-container {
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
+        touch-action: pan-y !important;
+        min-height: 0 !important;
+        align-items: start !important;
+      }
+      body.sao-vp-wide #modal-inventory .sao-inv-left-col {
+        overflow-y: visible !important;
+        padding-bottom: 28px !important;
+      }
+      body.sao-vp-mobile-landscape #modal-inventory > .modal-card,
+      body.sao-vp-mobile-landscape #modal-inventory > .modal-content,
+      body.sao-vp-mobile-landscape #modal-inventory > div:not(.inv-confirm-overlay) {
+        max-height: 92dvh !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
+        touch-action: pan-y !important;
       }
       .sao-allsets-shell {
         display: flex !important;
@@ -22897,7 +22979,7 @@ async function ensureFloorCombatAssetsReady(floorNum, labelText = '전투 구역
 async function runInitialBootPreload() {
   showSaoLoadingScreen('LINK START // SYSTEM INITIALIZING', '캐릭터 3D 모델 & 스킬 아이콘 불러오는 중...', 10);
 
-  const heroGlbKeys = isGlbEnabled() ? ['kirito', 'yuuki', 'warrior_sword_shield'] : [];
+  const heroGlbKeys = isGlbEnabled() ? ['kirito', 'yuuki', 'warrior_sword_shield', ...getPriorityWeaponGlbKeys()] : [];
   const iconUrls = collectEssentialSkillAndWeaponIconUrls();
   const totalWeight = heroGlbKeys.length * 4 + iconUrls.length;
   let glbDone = 0;
@@ -22940,7 +23022,8 @@ async function runInitialBootPreload() {
     setPreviewMesh(
       state.previewMesh.userData.previewWep,
       state.previewMesh.userData.previewGlow,
-      state.previewMesh.userData.previewGender || 'male'
+      state.previewMesh.userData.previewGender || 'male',
+      state.previewMesh.userData.previewTier || 1
     );
   } else if (save) {
     rebuildPlayerMesh();
