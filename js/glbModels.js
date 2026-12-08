@@ -32,7 +32,7 @@ export const GLB_PATHS = {
   villager_klein: './assets/models/villager_klein.glb',
   villager_knight: './assets/models/villager_knight.glb',
   villager_rogue: './assets/models/villager_rogue.glb',
-  // v21.87: Tiered 3D Weapon & Shield GLBs (one_hand_sword, sword_shield, greatsword, rapier)
+  // v21.88: Tiered 3D Weapon & Shield GLBs (one_hand_sword, sword_shield, greatsword, rapier, dagger, dual_blades)
   wep_one_hand_sword_t1: './assets/weapons/one_hand_sword_t1.glb',
   wep_one_hand_sword_t2: './assets/weapons/one_hand_sword_t2.glb',
   wep_one_hand_sword_t3: './assets/weapons/one_hand_sword_t3.glb',
@@ -44,7 +44,11 @@ export const GLB_PATHS = {
   wep_greatsword_t3: './assets/weapons/greatsword_t3.glb',
   wep_rapier_t1: './assets/weapons/rapier_t1.glb',
   wep_rapier_t2: './assets/weapons/rapier_t2.glb',
-  wep_rapier_t3: './assets/weapons/rapier_t3.glb'
+  wep_rapier_t3: './assets/weapons/rapier_t3.glb',
+  wep_dagger_t1: './assets/weapons/dagger_t1.glb',
+  wep_dagger_t2: './assets/weapons/dagger_t2.glb',
+  wep_dagger_t3: './assets/weapons/dagger_t3.glb',
+  wep_dual_blades: './assets/weapons/dual_blades.glb'
 };
 
 const GLB_FALLBACK_URLS = {
@@ -59,10 +63,14 @@ const GLB_FALLBACK_URLS = {
   wep_greatsword_t3: ['./assets/models/weapons/greatsword_t3.glb', './assets/models/greatsword_t3.glb', './assets/weapons/대검3.glb'],
   wep_rapier_t1: ['./assets/models/weapons/rapier_t1.glb', './assets/models/rapier_t1.glb', './assets/weapons/레피1.glb'],
   wep_rapier_t2: ['./assets/models/weapons/rapier_t2.glb', './assets/models/rapier_t2.glb', './assets/weapons/레피2.glb'],
-  wep_rapier_t3: ['./assets/models/weapons/rapier_t3.glb', './assets/models/rapier_t3.glb', './assets/weapons/레피3.glb']
+  wep_rapier_t3: ['./assets/models/weapons/rapier_t3.glb', './assets/models/rapier_t3.glb', './assets/weapons/레피3.glb'],
+  wep_dagger_t1: ['./assets/models/weapons/dagger_t1.glb', './assets/models/dagger_t1.glb', './assets/weapons/단검1.glb'],
+  wep_dagger_t2: ['./assets/models/weapons/dagger_t2.glb', './assets/models/dagger_t2.glb', './assets/weapons/단검2.glb'],
+  wep_dagger_t3: ['./assets/models/weapons/dagger_t3.glb', './assets/models/dagger_t3.glb', './assets/weapons/단검3.glb'],
+  wep_dual_blades: ['./assets/models/weapons/dual_blades.glb', './assets/models/dual_blades.glb', './assets/weapons/이도류-v1.glb']
 };
 
-// v21.87: Scalable Weapon-by-Tier GLB Registry (one_hand_sword, sword_shield, greatsword, rapier — ready for dagger/dual_blades!)
+// v21.88: Scalable Weapon-by-Tier GLB Registry (ALL 6 melee weapon types: one_hand_sword, sword_shield, greatsword, rapier, dagger, dual_blades!)
 export const WEAPON_GLB_REGISTRY = {
   one_hand_sword: {
     1: 'wep_one_hand_sword_t1',
@@ -83,6 +91,16 @@ export const WEAPON_GLB_REGISTRY = {
     1: 'wep_rapier_t1',
     2: 'wep_rapier_t2',
     3: 'wep_rapier_t3'
+  },
+  dagger: {
+    1: 'wep_dagger_t1',
+    2: 'wep_dagger_t2',
+    3: 'wep_dagger_t3'
+  },
+  dual_blades: {
+    1: 'wep_dual_blades_r',
+    2: 'wep_dual_blades_r',
+    3: 'wep_dual_blades_r'
   }
 };
 
@@ -253,6 +271,82 @@ const WEAPON_GLB_SPECS = {
     minRoughness: 0.28,
     maxRoughness: 0.48,
     colorBoost: [1.34, 1.32, 1.32]
+  },
+  wep_dagger_t1: {
+    // Dagger - 01 — Dagger Tier 1 (Lv.1~10)
+    scale: 1.52739,
+    pos: [-0.14321, -0.39839, 0.0762],
+    quat: [0.6371, 0.717164, -0.179815, -0.217822],
+    glowW: 0.12, glowH: 0.76, glowD: 0.068, glowY: 0.44,
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.28,
+    minRoughness: 0.30,
+    maxRoughness: 0.54,
+    colorBoost: [1.28, 1.28, 1.28]
+  },
+  wep_dagger_t2: {
+    // Stylized Assassin Dagger — Dagger Tier 2 (Lv.11~25, KHR_materials_unlit safe)
+    scale: 0.011125,
+    pos: [-0.15888, 0.06349, -0.00022],
+    quat: [0.291532, 0.956561, 0.000256, 0.000686],
+    glowW: 0.14, glowH: 0.80, glowD: 0.075, glowY: 0.46,
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.24,
+    minRoughness: 0.34,
+    maxRoughness: 0.56,
+    colorBoost: [1.18, 1.18, 1.18]
+  },
+  wep_dagger_t3: {
+    // Chinese Style Jade/Bronze Dagger — Dagger Tier 3 (Lv.26~45)
+    scale: 0.424186,
+    pos: [0.00649, 0.74214, 0.0],
+    quat: [0.707107, 0.0, 0.707107, 0.0],
+    glowW: 0.14, glowH: 0.78, glowD: 0.078, glowY: 0.44,
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.26,
+    minRoughness: 0.30,
+    maxRoughness: 0.52,
+    colorBoost: [1.32, 1.32, 1.30]
+  },
+  wep_dual_blades_r: {
+    // v21.88 SAO Elucidator (Right Hand — Unified Tier 1~3, split node #0 of assets/weapons/dual_blades.glb)
+    sourceKey: 'wep_dual_blades',
+    includeNode: 'Elucidator',
+    includeMeshIndex: 0,
+    scale: 1.0,
+    pos: [0.0, 0.0, 0.0],
+    quat: [0.0, 0.0, 0.0, 1.0],
+    glowW: 0.16, glowH: 1.30, glowD: 0.082, glowY: 0.70,
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.26,
+    minRoughness: 0.32,
+    maxRoughness: 0.52,
+    colorBoost: [1.35, 1.35, 1.40]
+  },
+  wep_dual_blades_l: {
+    // v21.88 SAO Dark Repulser (Left Hand — Unified Tier 1~3, split node #1 of assets/weapons/dual_blades.glb)
+    sourceKey: 'wep_dual_blades',
+    includeNode: 'DarkRepulser',
+    includeMeshIndex: 1,
+    scale: 1.0,
+    pos: [0.0, 0.0, 0.0],
+    quat: [0.0, 0.0, 0.0, 1.0],
+    glowW: 0.16, glowH: 1.32, glowD: 0.082, glowY: 0.72,
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.24,
+    minRoughness: 0.28,
+    maxRoughness: 0.48,
+    colorBoost: [1.26, 1.30, 1.30]
   }
 };
 
@@ -1009,14 +1103,36 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8, weaponTi
     }
     rightHand.add(rMount);
   } else if (weaponTypeId === 'dagger') {
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 6), handleMat);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.05), handleMat);
-    guard.position.y = 0.10;
-    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.58, 4), bladeMat);
-    blade.scale.set(1, 1, 0.45);
-    blade.position.y = 0.40;
-    rMount.add(grip, guard, blade);
-    rMount.userData._rightGlow = attachBoxGlow(rMount, 0.13, 0.68, 0.07, 0.42, bladeMat, 0.28);
+    const glbWepKey = getWeaponGlbKey('dagger', weaponTier);
+    const glbInst = glbWepKey ? buildGlbWeaponInstance(glbWepKey, glowColor) : null;
+    if (glbInst) {
+      rMount.add(glbInst.holder);
+      const sp = glbInst.spec;
+      const gRef = attachBoxGlow(
+        rMount,
+        sp.glowW, sp.glowH, sp.glowD, sp.glowY,
+        glbInst.mats[0] || null,
+        sp.preserveOriginalColor ? (sp.baseEmissiveInt ?? 0.0) : (sp.baseEmissiveInt ?? 0.12)
+      );
+      if (sp.preserveOriginalColor) {
+        gRef.baseEmissive = new THREE.Color(sp.baseEmissiveHex ?? 0x000000);
+      }
+      gRef.targetMats = glbInst.mats;
+      rMount.userData._rightGlow = gRef;
+    } else {
+      const resolvedDagKey = glbWepKey ? resolveGlbCacheKey(glbWepKey) : null;
+      if (resolvedDagKey && GLB_PATHS[resolvedDagKey]) {
+        loadSingleGlb(resolvedDagKey, GLB_PATHS[resolvedDagKey]);
+      }
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 6), handleMat);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.05), handleMat);
+      guard.position.y = 0.10;
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.58, 4), bladeMat);
+      blade.scale.set(1, 1, 0.45);
+      blade.position.y = 0.40;
+      rMount.add(grip, guard, blade);
+      rMount.userData._rightGlow = attachBoxGlow(rMount, 0.13, 0.68, 0.07, 0.42, bladeMat, 0.28);
+    }
     rightHand.add(rMount);
   } else if (weaponTypeId === 'greatsword') {
     const glbWepKey = getWeaponGlbKey('greatsword', weaponTier);
@@ -1053,22 +1169,63 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8, weaponTi
     }
     rightHand.add(rMount);
   } else if (weaponTypeId === 'dual_blades') {
-    const makeBlade = (mat, keyName, baseInt) => {
-      const m = makeHandMount();
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.023, 0.22, 6), handleMat);
-      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.038, 0.056), handleMat);
-      guard.position.y = 0.11;
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.84, 0.026), mat);
-      blade.position.y = 0.54;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.14, 4), mat);
-      tip.rotation.y = Math.PI / 4;
-      tip.position.y = 1.03;
-      m.add(grip, guard, blade, tip);
-      m.userData[keyName] = attachBoxGlow(m, 0.15, 1.06, 0.082, 0.62, mat, baseInt);
-      return m;
-    };
-    rightHand.add(makeBlade(darkBladeMat, '_rightGlow', 0.35));
-    if (leftHand) leftHand.add(makeBlade(cyanBladeMat, '_leftGlow', 0.45));
+    const glbRightInst = buildGlbWeaponInstance('wep_dual_blades_r', glowColor);
+    const glbLeftInst = leftHand ? buildGlbWeaponInstance('wep_dual_blades_l', 0x06b6d4) : null;
+    if (glbRightInst) {
+      rMount.add(glbRightInst.holder);
+      const spR = glbRightInst.spec;
+      const gRefR = attachBoxGlow(
+        rMount,
+        spR.glowW, spR.glowH, spR.glowD, spR.glowY,
+        glbRightInst.mats[0] || null,
+        spR.preserveOriginalColor ? (spR.baseEmissiveInt ?? 0.0) : (spR.baseEmissiveInt ?? 0.12)
+      );
+      if (spR.preserveOriginalColor) {
+        gRefR.baseEmissive = new THREE.Color(spR.baseEmissiveHex ?? 0x000000);
+      }
+      gRefR.targetMats = glbRightInst.mats;
+      rMount.userData._rightGlow = gRefR;
+      rightHand.add(rMount);
+
+      if (leftHand && glbLeftInst) {
+        const lMount = makeHandMount();
+        lMount.add(glbLeftInst.holder);
+        const spL = glbLeftInst.spec;
+        const gRefL = attachBoxGlow(
+          lMount,
+          spL.glowW, spL.glowH, spL.glowD, spL.glowY,
+          glbLeftInst.mats[0] || null,
+          spL.preserveOriginalColor ? (spL.baseEmissiveInt ?? 0.0) : (spL.baseEmissiveInt ?? 0.12)
+        );
+        if (spL.preserveOriginalColor) {
+          gRefL.baseEmissive = new THREE.Color(spL.baseEmissiveHex ?? 0x000000);
+        }
+        gRefL.targetMats = glbLeftInst.mats;
+        lMount.userData._leftGlow = gRefL;
+        leftHand.add(lMount);
+      }
+    } else {
+      const resolvedDualKey = resolveGlbCacheKey('wep_dual_blades_r');
+      if (resolvedDualKey && GLB_PATHS[resolvedDualKey]) {
+        loadSingleGlb(resolvedDualKey, GLB_PATHS[resolvedDualKey]);
+      }
+      const makeBlade = (mat, keyName, baseInt) => {
+        const m = makeHandMount();
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.023, 0.22, 6), handleMat);
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.038, 0.056), handleMat);
+        guard.position.y = 0.11;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.84, 0.026), mat);
+        blade.position.y = 0.54;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.14, 4), mat);
+        tip.rotation.y = Math.PI / 4;
+        tip.position.y = 1.03;
+        m.add(grip, guard, blade, tip);
+        m.userData[keyName] = attachBoxGlow(m, 0.15, 1.06, 0.082, 0.62, mat, baseInt);
+        return m;
+      };
+      rightHand.add(makeBlade(darkBladeMat, '_rightGlow', 0.35));
+      if (leftHand) leftHand.add(makeBlade(cyanBladeMat, '_leftGlow', 0.45));
+    }
   }
 }
 
