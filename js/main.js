@@ -18129,8 +18129,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_96_2Note = {
+    version: 'v2.1.96.2 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[인벤토리 장비 이미지가 하단 Lv 표기를 가리던 현상 수정] 가방·창고 장비 아이콘 크기를 타일 상단 영역(34×34px, 하단 15px 여백 확보)에 맞춰 깔끔하게 배치하고, Lv 표기(.sao-inv-lv-badge)와 +강화 표기를 최상단 레이어(z-index: 6 + 선명한 텍스트 그림자)로 고정해 절대 가려지지 않도록 수정'
+    ]
+  };
   const v2_1_96_1Note = {
-    version: 'v2.1.96.1 (현재 버전)',
+    version: 'v2.1.96.1',
     date: '2026-12-08',
     items: [
       '[인벤토리 착용 슬롯 밀림·아이콘 중복 버그 긴급 수정] v2.1.95.1의 고레벨 타일 수리 로직(Pass B)이 착용 장비 열/행 컨테이너를 단일 타일로 오인해 빈 머리 슬롯에 바지 이미지를 덮어쓰고, 하단 특성 버튼을 무기 이미지로 바꿔 왼쪽으로 밀어내던 버그를 단일 타일 엄격 판별(isSingleGearTile)과 착용 영역(.sao-inv-left-col) 제외 가드로 완전 수정'
@@ -19599,7 +19606,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -23753,8 +23760,17 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
           let lockBadgeEl = null;
 
-          // Step 1: Clean any misplaced <img> out of corner lock badges & restore crisp 🔒
+          // Step 1: Tag Lv.N / +N badges (keep strictly on top of gear PNG) & clean any misplaced <img> out of corner lock badges
           children.forEach((ch) => {
+            const chTxt = (ch.textContent || '').trim();
+            if (/^Lv\.?\s*\d+$/i.test(chTxt)) {
+              ch.classList.add('sao-inv-lv-badge');
+              return;
+            }
+            if (/^\+\d+$/.test(chTxt)) {
+              ch.classList.add('sao-inv-plus-badge');
+              return;
+            }
             if (!isCornerLockBadge(ch)) return;
             lockBadgeEl = ch;
             const wrongImgs = ch.querySelectorAll('img');
@@ -27018,29 +27034,64 @@ function ensureResponsivePcLandscapeUI() {
         padding: 0 !important;
         line-height: 1 !important;
       }
-      /* v21.95.1: Clean Inventory fixed gear icon & top-left corner lock badge */
+      /* v21.96.2: Clean Inventory gear icon positioned strictly ABOVE bottom Lv.N label (zero overlap!) */
       #modal-inventory .sao-inv-fixed-tile {
         position: relative !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        padding: 4px 2px 15px !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
       }
       #modal-inventory .sao-inv-center-ico {
+        position: relative !important;
+        z-index: 1 !important;
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
-        width: 100% !important;
-        height: 100% !important;
-        max-width: 46px !important;
-        max-height: 46px !important;
-        margin: 0 auto !important;
+        width: 34px !important;
+        height: 34px !important;
+        max-width: 36px !important;
+        max-height: 36px !important;
+        margin: auto !important;
+        flex: 0 0 auto !important;
         pointer-events: none !important;
+      }
+      #modal-inventory .sao-inv-left-col .sao-inv-center-ico {
+        width: 38px !important;
+        height: 38px !important;
+        max-width: 40px !important;
+        max-height: 40px !important;
       }
       .sao-inv-fixed-img {
         width: 100% !important;
         height: 100% !important;
-        max-width: 44px !important;
-        max-height: 44px !important;
+        max-width: 34px !important;
+        max-height: 34px !important;
         object-fit: contain !important;
         display: block !important;
         margin: 0 auto !important;
+        pointer-events: none !important;
+      }
+      #modal-inventory .sao-inv-left-col .sao-inv-fixed-img {
+        max-width: 38px !important;
+        max-height: 38px !important;
+      }
+      #modal-inventory .sao-inv-lv-badge {
+        position: absolute !important;
+        bottom: 2px !important;
+        left: 0 !important;
+        right: 0 !important;
+        text-align: center !important;
+        line-height: 1.15 !important;
+        z-index: 6 !important;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96), 0 0 4px rgba(0, 0, 0, 0.85) !important;
+        pointer-events: none !important;
+      }
+      #modal-inventory .sao-inv-plus-badge {
+        z-index: 6 !important;
         pointer-events: none !important;
       }
       #modal-inventory .sao-inv-lock-badge {
@@ -27051,7 +27102,7 @@ function ensureResponsivePcLandscapeUI() {
         height: auto !important;
         font-size: 11px !important;
         line-height: 1 !important;
-        z-index: 5 !important;
+        z-index: 6 !important;
         pointer-events: none !important;
       }
 
