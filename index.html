@@ -598,7 +598,7 @@
     <div id="modal-tower" class="modal hidden">
       <div class="modal-panel">
         <div class="modal-head">
-          <h3>🏰 아인크라드 1~100층 (1~5층 오픈)</h3>
+          <h3>🏰 아인크라드</h3>
           <div class="head-actions">
             <button id="btn-unlock-demo" class="mini-pill-btn">1~5층 체험해금</button>
             <button class="close-modal">✕</button>
@@ -813,6 +813,26 @@
         <div id="auth-reg-msg" class="sao-auth-msg hidden" aria-live="polite"></div>
         <button type="submit" id="btn-auth-register-submit" class="sao-btn orange full-lg">✨ 회원가입 완료</button>
       </form>
+    </div>
+  </div>
+
+  <!-- V21.108 SAO UNIVERSAL ACTION CONFIRMATION MODAL (Town Return / Party Disband / Dismantle) -->
+  <div id="modal-sao-confirm" class="sao-action-confirm-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sao-ac-title">
+    <div id="sao-ac-card" class="sao-action-confirm-card tone-cyan">
+      <div class="sao-ac-topbar" aria-hidden="true">
+        <span class="sao-ac-line"></span>
+        <span id="sao-ac-tag" class="sao-ac-tag">SYSTEM // CONFIRM</span>
+        <span class="sao-ac-line"></span>
+      </div>
+      <div id="sao-ac-emblem" class="sao-ac-emblem" aria-hidden="true">⚔️</div>
+      <h3 id="sao-ac-title" class="sao-ac-title">확인</h3>
+      <div id="sao-ac-badge" class="sao-ac-badge hidden"></div>
+      <p id="sao-ac-desc" class="sao-ac-desc"></p>
+      <p id="sao-ac-sub" class="sao-ac-sub hidden"></p>
+      <div class="sao-ac-actions">
+        <button type="button" id="btn-sao-ac-cancel" class="sao-ac-btn cancel">취소</button>
+        <button type="button" id="btn-sao-ac-ok" class="sao-ac-btn ok">확인</button>
+      </div>
     </div>
   </div>
 
