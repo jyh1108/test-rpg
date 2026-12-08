@@ -32,11 +32,12 @@ export const GLB_PATHS = {
   villager_klein: './assets/models/villager_klein.glb',
   villager_knight: './assets/models/villager_knight.glb',
   villager_rogue: './assets/models/villager_rogue.glb',
-  // v21.85: Tiered 3D Weapon & Shield GLBs (one_hand_sword, sword_shield, greatsword)
+  // v21.86: Tiered 3D Weapon & Shield GLBs (dedicated shield_t2.glb + radiant greatsword_t3)
   wep_one_hand_sword_t1: './assets/weapons/one_hand_sword_t1.glb',
   wep_one_hand_sword_t2: './assets/weapons/one_hand_sword_t2.glb',
   wep_one_hand_sword_t3: './assets/weapons/one_hand_sword_t3.glb',
   wep_sword_shield_t2: './assets/weapons/sword_shield_t2.glb',
+  wep_shield_t2: './assets/weapons/shield_t2.glb',
   wep_shield_t3: './assets/weapons/shield_t3.glb',
   wep_greatsword_t1: './assets/weapons/greatsword_t1.glb',
   wep_greatsword_t2: './assets/weapons/greatsword_t2.glb',
@@ -48,6 +49,7 @@ const GLB_FALLBACK_URLS = {
   wep_one_hand_sword_t2: ['./assets/models/weapons/one_hand_sword_t2.glb', './assets/models/one_hand_sword_t2.glb', './assets/weapons/sapphire_sword.glb'],
   wep_one_hand_sword_t3: ['./assets/models/weapons/one_hand_sword_t3.glb', './assets/models/one_hand_sword_t3.glb', './assets/weapons/sao_kirito_sword_2.glb'],
   wep_sword_shield_t2: ['./assets/models/weapons/sword_shield_t2.glb', './assets/models/sword_shield_t2.glb', './assets/weapons/stylized_sword_and_shield_lowpoly.glb'],
+  wep_shield_t2: ['./assets/models/weapons/shield_t2.glb', './assets/weapons/sword_shield_t2.glb', './assets/weapons/stylized_sword_and_shield_lowpoly.glb'],
   wep_shield_t3: ['./assets/models/weapons/shield_t3.glb', './assets/models/shield_t3.glb', './assets/weapons/방패3.glb'],
   wep_greatsword_t1: ['./assets/models/weapons/greatsword_t1.glb', './assets/models/greatsword_t1.glb', './assets/weapons/대검1.glb'],
   wep_greatsword_t2: ['./assets/models/weapons/greatsword_t2.glb', './assets/models/greatsword_t2.glb', './assets/weapons/대검2.glb'],
@@ -112,9 +114,9 @@ const WEAPON_GLB_SPECS = {
     maxRoughness: 0.54
   },
   wep_sword_shield_t2: {
-    // Stylized Sword And Shield Tier 2 (Lv.11~25) — Espada (Sword mesh only)
-    sourceKey: 'wep_sword_shield_t2',
+    // Stylized Sword And Shield Tier 2 (Lv.11~25) — Espada (Sword mesh #1)
     includeNode: 'Espada',
+    includeMeshIndex: 1,
     scale: 0.010801,
     pos: [0.26541, 0.25688, -0.04284],
     quat: [0.123917, -0.235567, -0.199626, 0.943028],
@@ -125,22 +127,22 @@ const WEAPON_GLB_SPECS = {
     maxMetalness: 0.24,
     minRoughness: 0.36,
     maxRoughness: 0.58,
-    colorBoost: [1.32, 1.32, 1.32]
+    colorBoost: [1.42, 1.42, 1.45]
   },
   wep_shield_t2: {
-    // Stylized Sword And Shield Tier 2 (Lv.11~25) — Escudo (Shield mesh only, upright +X & convex front +Z in shieldGrp)
-    sourceKey: 'wep_sword_shield_t2',
+    // v21.86 Dedicated Tier 2 Shield (assets/weapons/shield_t2.glb, Escudo mesh #0 — bold size & bright wood/steel contrast)
     includeNode: 'Escudo',
-    scale: 0.010139,
-    pos: [-0.13294, 0.36534, -0.09420],
+    includeMeshIndex: 0,
+    scale: 0.0112,
+    pos: [-0.1468, 0.4036, -0.088],
     quat: [0.074788, -0.108731, -0.526952, 0.839587],
     preserveOriginalColor: true,
     baseEmissiveHex: 0x000000,
     baseEmissiveInt: 0.0,
-    maxMetalness: 0.22,
-    minRoughness: 0.38,
-    maxRoughness: 0.58,
-    colorBoost: [1.32, 1.32, 1.32]
+    maxMetalness: 0.20,
+    minRoughness: 0.36,
+    maxRoughness: 0.56,
+    colorBoost: [1.55, 1.52, 1.48]
   },
   wep_shield_t3: {
     // Tier 3 Fantasy Kite Shield (Lv.26~45, Shield 3) — Rz(-90°) aligns shield +Y top upright along fist thumb (+Z of hand_l) & +Z face outward!
@@ -184,19 +186,20 @@ const WEAPON_GLB_SPECS = {
     colorBoost: [1.35, 1.35, 1.45]
   },
   wep_greatsword_t3: {
-    // Favonius Greatsword Free Tier 3 (Lv.26~45) — keeps glowing crystal & glass intact
-    scale: 13.908553,
-    pos: [0.0, 0.88319, 0.0],
+    // v21.86 Favonius Greatsword Tier 3 (Lv.26~45) — Radiant Legendary Edition (glowing crystal, holy cyan-gold aura, animated runes & starflare!)
+    scale: 15.05,
+    pos: [0.0, 0.9557, 0.0],
     quat: [0.0, 0.0, -0.853245, 0.521511],
-    glowW: 0.38, glowH: 1.88, glowD: 0.12, glowY: 1.10,
+    glowW: 0.46, glowH: 2.08, glowD: 0.14, glowY: 1.20,
     preserveOriginalColor: true,
     preserveEmissiveAndGlass: true,
-    baseEmissiveHex: 0x000000,
-    baseEmissiveInt: 0.0,
-    maxMetalness: 0.26,
-    minRoughness: 0.30,
-    maxRoughness: 0.52,
-    colorBoost: [1.30, 1.32, 1.35]
+    radiantT3Greatsword: true,
+    baseEmissiveHex: 0x38bdf8,
+    baseEmissiveInt: 0.24,
+    maxMetalness: 0.22,
+    minRoughness: 0.22,
+    maxRoughness: 0.42,
+    colorBoost: [1.62, 1.64, 1.72]
   }
 };
 
@@ -238,20 +241,33 @@ function buildGlbWeaponInstance(glbKey, glowColor = 0x38bdf8) {
 
   const matchesNodeFilter = (obj, token) => {
     if (!token) return true;
+    const low = token.toLowerCase();
     let cur = obj;
     while (cur) {
-      if (cur.name && cur.name.includes(token)) return true;
+      if (cur.name && cur.name.toLowerCase().includes(low)) return true;
       cur = cur.parent;
     }
     return false;
   };
 
+  let meshOrder = 0;
+  let visibleMeshCount = 0;
+  const allMeshes = [];
+
   cloned.traverse((obj) => {
     if (!obj.isMesh) return;
-    if (spec.includeNode && !matchesNodeFilter(obj, spec.includeNode)) {
-      obj.visible = false;
-      return;
+    const curMeshIdx = meshOrder++;
+    allMeshes.push(obj);
+    if (spec.includeNode) {
+      const hitByName = matchesNodeFilter(obj, spec.includeNode);
+      const hitByIdx = typeof spec.includeMeshIndex === 'number' && curMeshIdx === spec.includeMeshIndex;
+      if (!hitByName && !hitByIdx) {
+        obj.visible = false;
+        return;
+      }
     }
+    obj.visible = true;
+    visibleMeshCount++;
     obj.castShadow = realShadowsEnabled;
     obj.receiveShadow = false;
     obj.frustumCulled = false;
@@ -267,7 +283,24 @@ function buildGlbWeaponInstance(glbKey, glowColor = 0x38bdf8) {
             (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.1)
           )
         );
-        if (!isGlassOrCore) {
+        if (isGlassOrCore) {
+          // Make Tier 3 Greatsword crystal & inner core blaze brightly even without an environment cubemap
+          if (spec.radiantT3Greatsword) {
+            if (typeof m.transmission === 'number') m.transmission = 0;
+            if (m.transparent) {
+              m.color?.setHex(0x7dd3fc);
+              m.emissive?.setHex(0x38bdf8);
+              m.emissiveIntensity = 1.95;
+              m.opacity = 0.90;
+              m.roughness = 0.06;
+              m.metalness = 0.08;
+            } else {
+              m.color?.setHex(0xf0f9ff);
+              m.emissive?.setHex(0x7dd3fc);
+              m.emissiveIntensity = 2.85;
+            }
+          }
+        } else {
           // Tune PBR for Hemisphere+Directional scene lighting so metallic weapons/shields stay bright & crisp!
           const maxMet = spec.maxMetalness ?? 0.32;
           const minRgh = spec.minRoughness ?? 0.26;
@@ -301,12 +334,127 @@ function buildGlbWeaponInstance(glbKey, glowColor = 0x38bdf8) {
       obj.material = m;
     }
   });
+
+  // Safety fallback: if a standalone single-mesh GLB didn't match filter name, never leave weapon/shield invisible!
+  if (visibleMeshCount === 0 && allMeshes.length > 0) {
+    allMeshes[0].visible = true;
+  }
+
   const holder = new THREE.Group();
   holder.name = '__glbWeaponHolder_' + glbKey;
   cloned.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
   cloned.quaternion.set(spec.quat[0], spec.quat[1], spec.quat[2], spec.quat[3]);
   cloned.scale.setScalar(spec.scale);
   holder.add(cloned);
+
+  // v21.86 Tier 3 Greatsword Legendary Holy/Ice-Blue Radiant Aura & Animated Runes
+  if (spec.radiantT3Greatsword) {
+    const fxGrp = new THREE.Group();
+    fxGrp.name = '__gsT3RadiantFx';
+
+    const edgeCyanMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.26,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const edgeCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.36,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const goldRuneMat = new THREE.MeshBasicMaterial({
+      color: 0xfde047,
+      transparent: true,
+      opacity: 0.68,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const goldSoftMat = new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    // 1) Luminous Holy Blade Aura (cyan outer sheen + crisp ice-white central ridge + golden tip crown)
+    const outerEdge = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.78, 0.056), edgeCyanMat);
+    outerEdge.position.set(0, 1.18, 0);
+    const innerEdge = new THREE.Mesh(new THREE.BoxGeometry(0.115, 1.72, 0.072), edgeCoreMat);
+    innerEdge.position.set(0, 1.18, 0);
+    const tipPrism = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.38, 4), edgeCyanMat);
+    tipPrism.rotation.y = Math.PI / 4;
+    tipPrism.position.set(0, 2.12, 0);
+
+    // 2) Crossguard Celestial Rune Rings (dual counter-rotating halos around the central jewel)
+    const guardRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.017, 8, 28), goldRuneMat);
+    guardRing.position.set(0, 0.27, 0);
+    const guardHalo = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.013, 8, 32), edgeCyanMat);
+    guardHalo.position.set(0, 0.27, 0);
+    const guardTicks = new THREE.Group();
+    guardTicks.position.set(0, 0.27, 0);
+    const tickGeo = new THREE.OctahedronGeometry(0.032, 0);
+    for (let ti = 0; ti < 4; ti++) {
+      const a = (ti * Math.PI) / 2;
+      const tk = new THREE.Mesh(tickGeo, goldRuneMat);
+      tk.position.set(Math.cos(a) * 0.285, Math.sin(a) * 0.285, 0);
+      tk.scale.set(0.8, 1.4, 0.8);
+      guardTicks.add(tk);
+    }
+
+    // 3) Crossguard 4-Point Holy Starflare (front & back jewel glare)
+    const starGrp = new THREE.Group();
+    starGrp.position.set(0, 0.27, 0);
+    const flareH = new THREE.Mesh(new THREE.OctahedronGeometry(0.058, 0), edgeCoreMat);
+    flareH.scale.set(5.4, 0.42, 0.42);
+    const flareV = new THREE.Mesh(new THREE.OctahedronGeometry(0.058, 0), edgeCoreMat);
+    flareV.scale.set(0.42, 5.4, 0.42);
+    const flareD1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.045, 0), goldSoftMat);
+    flareD1.scale.set(3.4, 0.36, 0.36);
+    flareD1.rotation.z = Math.PI / 4;
+    const flareD2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.045, 0), goldSoftMat);
+    flareD2.scale.set(3.4, 0.36, 0.36);
+    flareD2.rotation.z = -Math.PI / 4;
+    starGrp.add(flareH, flareV, flareD1, flareD2);
+
+    // 4) Pommel Wing Crystal Glow + Floating Blade Light Motes (6 shimmering diamonds along edge)
+    const pommelOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.078, 0), edgeCoreMat);
+    pommelOrb.position.set(0, -0.26, 0);
+    const sparkGeo = new THREE.OctahedronGeometry(0.044, 0);
+    const sparks = [];
+    [
+      [-0.22, 0.56,  0.04, 0.0],
+      [ 0.22, 0.82, -0.04, 1.1],
+      [-0.20, 1.14,  0.04, 2.2],
+      [ 0.20, 1.46, -0.04, 3.3],
+      [-0.14, 1.78,  0.03, 4.4],
+      [ 0.00, 2.16,  0.00, 5.2]
+    ].forEach(([sx, sy, sz, phase], idx) => {
+      const sp = new THREE.Mesh(sparkGeo, idx % 2 === 1 ? goldRuneMat : edgeCoreMat);
+      sp.position.set(sx, sy, sz);
+      sp.scale.set(0.72, 1.55, 0.72);
+      sp.userData._baseY = sy;
+      sp.userData._phase = phase;
+      sparks.push(sp);
+      fxGrp.add(sp);
+    });
+
+    fxGrp.add(outerEdge, innerEdge, tipPrism, guardRing, guardHalo, guardTicks, starGrp, pommelOrb);
+    fxGrp.userData._radiantParts = {
+      outerEdge, innerEdge, tipPrism, guardRing, guardHalo, guardTicks, starGrp, pommelOrb, sparks,
+      edgeCyanMat, edgeCoreMat, goldRuneMat
+    };
+    holder.add(fxGrp);
+  }
+
   return { holder, mats, spec };
 }
 
@@ -880,9 +1028,12 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
   attachKiritoWeapons(bones, weaponTypeId, glowColor, weaponTier);
   let rightGlowRef = null;
   let leftGlowRef = null;
+  let radiantFxNode = null;
+  let radiantClock = 0;
   if (bones.hand_r) {
     bones.hand_r.traverse((ch) => {
       if (ch.userData && ch.userData._rightGlow) rightGlowRef = ch.userData._rightGlow;
+      if (ch.name === '__gsT3RadiantFx' && ch.userData?._radiantParts) radiantFxNode = ch;
     });
   }
   if (bones.hand_l) {
@@ -1544,6 +1695,31 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       if (leftGlowTimer > 0) leftGlowTimer = Math.max(0, leftGlowTimer - dt);
       updateGlowRef(rightGlowRef, rightGlowTimer, rightGlowDur, rightGlowColor);
       updateGlowRef(leftGlowRef, leftGlowTimer, leftGlowDur, leftGlowColor);
+
+      // v21.86 Live Celestial Animation for Tier 3 Greatsword Radiant FX
+      if (radiantFxNode && radiantFxNode.userData?._radiantParts) {
+        radiantClock += dt;
+        const rp = radiantFxNode.userData._radiantParts;
+        const pulse = 0.5 + 0.5 * Math.sin(radiantClock * 3.4);
+        rp.guardRing.rotation.z = radiantClock * 1.15;
+        rp.guardHalo.rotation.z = -radiantClock * 0.85;
+        rp.guardTicks.rotation.z = radiantClock * 1.15;
+        const sScale = 0.88 + pulse * 0.28;
+        rp.starGrp.scale.setScalar(sScale);
+        rp.starGrp.rotation.z = Math.sin(radiantClock * 1.6) * 0.22;
+        rp.edgeCyanMat.opacity = 0.20 + pulse * 0.14;
+        rp.edgeCoreMat.opacity = 0.28 + pulse * 0.18;
+        rp.goldRuneMat.opacity = 0.56 + pulse * 0.26;
+        rp.pommelOrb.rotation.y = radiantClock * 2.2;
+        for (let si = 0; si < rp.sparks.length; si++) {
+          const sp = rp.sparks[si];
+          const ph = (sp.userData._phase || 0) + radiantClock * 2.8;
+          sp.position.y = (sp.userData._baseY || 1.0) + Math.sin(ph) * 0.055;
+          sp.rotation.y = ph * 1.4;
+          const sc = 0.65 + 0.45 * (0.5 + 0.5 * Math.sin(ph * 1.7));
+          sp.scale.set(0.72 * sc, 1.55 * sc, 0.72 * sc);
+        }
+      }
 
       if (this.actionTimer > 0) {
         this.actionTimer = Math.max(0, this.actionTimer - dt);
