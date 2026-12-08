@@ -2497,6 +2497,7 @@ function resetMovementInput() {
     state.player.guardTimer = 0;
     state.player.guardElapsed = 0;
     state.player.parryWindowTimer = 0;
+    if (typeof cancelActiveSkillCharge === 'function') cancelActiveSkillCharge({ clearAnim: true });
     const gCtrlRst = state.player.mesh?.userData?.animCtrl;
     if (gCtrlRst && typeof gCtrlRst.cancelGuard === 'function') gCtrlRst.cancelGuard();
     state.pendingSkillEvents = [];
@@ -2623,7 +2624,7 @@ const state = {
     dashTimer: 0, dashDuration: 0.24, dashDist: 2.35, dashDirX: 0, dashDirZ: 0, dashSparkDone: false,
     faceLockTimer: 0,
     activeBuffs: {},
-    swingTimer: 0, reviveProgress: 0, mesh: null
+    swingTimer: 0, skillCharge: null, reviveProgress: 0, mesh: null
   },
   allies: [],
   remotePeers: {},
@@ -3430,6 +3431,13 @@ function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
     combatVfx.spawnSkillWave({ x: px, z: pz, color: 0x7dd3fc, maxRadius: 1.35, duration: 0.28 });
     return;
   }
+  if (actionType === 'skill_charge') {
+    const cSid = typeof actionVal === 'string' && actionVal ? actionVal : null;
+    const cCol = (cSid && REMOTE_SKILL_VFX_STYLE[cSid]?.color) || wepGlow;
+    combatVfx.spawnSkillWave({ x: px, z: pz, color: cCol, maxRadius: 1.65, duration: 0.42 });
+    combatVfx.spawnHitSparks({ x: px, y: 1.15, z: pz, color: cCol, count: 9 });
+    return;
+  }
   if (actionType === 'parry') {
     combatVfx.spawnSkillWave({ x: px, z: pz, color: 0xfde047, maxRadius: 2.6, duration: 0.32 });
     combatVfx.spawnHitSparks({ x: px + fx * 0.7, y: 1.15, z: pz + fz * 0.7, color: 0xfde047, count: 14 });
@@ -3939,6 +3947,7 @@ initPartyBoardUI({
         else if (remote.aT === 'skill3') rCtrl.triggerSkill(3, skillIdArg);
         else if (remote.aT === 'dodge') rCtrl.triggerDodge();
         else if (remote.aT === 'guard' && typeof rCtrl.triggerGuard === 'function') rCtrl.triggerGuard(1.0);
+        else if (remote.aT === 'skill_charge' && typeof rCtrl.triggerSkillCharge === 'function') rCtrl.triggerSkillCharge(skillIdArg, 1.24);
       }
       if (state.mode === 'combat' && typeof spawnRemotePeerActionVfx === 'function') {
         spawnRemotePeerActionVfx(peer, remote.aT, remote.aV);
@@ -6148,6 +6157,7 @@ function clearBossCutinState() {
 }
 
 function clearCombatEntities() {
+  if (typeof cancelActiveSkillCharge === 'function') cancelActiveSkillCharge({ clearAnim: true });
   clearBossCutinState();
   state.allies.forEach((a) => scene.remove(a.mesh)); state.allies = [];
   clearAllRemotePeers();
@@ -6986,6 +6996,7 @@ function handleDuelRemotePeerState(remote) {
       else if (remote.aT === 'skill2') oCtrl.triggerSkill(2, typeof remote.aV === 'string' ? remote.aV : null);
       else if (remote.aT === 'skill3') oCtrl.triggerSkill(3, typeof remote.aV === 'string' ? remote.aV : null);
       else if (remote.aT === 'dodge') oCtrl.triggerDodge(0.32);
+      else if (remote.aT === 'skill_charge' && typeof oCtrl.triggerSkillCharge === 'function') oCtrl.triggerSkillCharge(typeof remote.aV === 'string' ? remote.aV : null, 1.24);
     }
   }
 
@@ -16467,7 +16478,7 @@ function startGuardHold() {
   if (isBossCutinBlocking()) return;
   if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
-  if ((state.player.skillLockTimer || 0) > 0) return;
+  if ((state.player.skillLockTimer || 0) > 0 || state.player.skillCharge) return;
   if ((state.player.guardCd || 0) > 0) return;
   if ((state.player.guardTimer || 0) > 0) {
     guardHoldActive = true;
@@ -16929,7 +16940,7 @@ window.addEventListener('orientationchange', () => {
 function triggerAttack() {
   if (isBossCutinBlocking()) return;
   if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
-  if ((state.player.skillLockTimer || 0) > 0) return;
+  if ((state.player.skillLockTimer || 0) > 0 || state.player.skillCharge) return;
   if ((state.player.guardTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   if (state.player.atkCd > 0) return;
@@ -16974,6 +16985,7 @@ function triggerDodge() {
     spawnFloatingText(wasRoot ? '💨 속박 탈출!' : '💨 둔화 탈출!', state.player.x, state.player.z, wasRoot ? '#86efac' : '#e7e5e4');
   }
   state.player.faceLockTimer = 0;
+  if (typeof cancelActiveSkillCharge === 'function') cancelActiveSkillCharge({ clearAnim: true });
   cancelPlayerGuard(0.6);
   state.player.swingTimer = 0;
   state.player.skillLockTimer = 0;
@@ -16987,64 +16999,274 @@ function triggerDodge() {
   }
 }
 
-function triggerSkill1() {
+// ==============================================================================
+// V21.103 SAO SWORD SKILL PRE-CAST CHARGE (GLOWING SWORD + CHARGE SOUND -> CAST!)
+// ==============================================================================
+const SKILL_CHARGE_SOUND_URL = './assets/audio/sword_skill_charge.mp3';
+const SKILL_CHARGE_FALLBACK_SEC = 1.224;
+
+const saoSkillChargeAudio = (() => {
+  let ctx = null;
+  let decodedBuffer = null;
+  let decoding = false;
+  let activeSource = null;
+  let activeHtmlAudio = null;
+
+  const ensureCtx = () => {
+    if (!ctx && typeof window !== 'undefined') {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        try { ctx = new Ctx(); } catch {}
+      }
+    }
+    if (ctx && ctx.state === 'suspended') {
+      try { ctx.resume().catch(() => {}); } catch {}
+    }
+    return ctx;
+  };
+
+  const preload = () => {
+    const c = ensureCtx();
+    if (!c || decodedBuffer || decoding) return;
+    decoding = true;
+    fetch(SKILL_CHARGE_SOUND_URL)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((ab) => (ab && c ? c.decodeAudioData(ab) : null))
+      .then((buf) => { if (buf) decodedBuffer = buf; })
+      .catch(() => {})
+      .finally(() => { decoding = false; });
+  };
+
+  if (typeof window !== 'undefined') {
+    const warmOnce = () => { preload(); };
+    window.addEventListener('pointerdown', warmOnce, { passive: true, once: true, capture: true });
+    window.addEventListener('touchstart', warmOnce, { passive: true, once: true, capture: true });
+    window.addEventListener('keydown', warmOnce, { passive: true, once: true, capture: true });
+  }
+
+  const stopActive = () => {
+    if (activeSource) {
+      try { activeSource.onended = null; activeSource.stop(); } catch {}
+      activeSource = null;
+    }
+    if (activeHtmlAudio) {
+      try {
+        activeHtmlAudio.onended = null;
+        activeHtmlAudio.pause();
+        activeHtmlAudio.currentTime = 0;
+      } catch {}
+      activeHtmlAudio = null;
+    }
+  };
+
+  const getExpectedDurationSec = () => {
+    if (decodedBuffer && decodedBuffer.duration > 0.15) return decodedBuffer.duration;
+    return SKILL_CHARGE_FALLBACK_SEC;
+  };
+
+  const playAndThen = (onEndedCallback) => {
+    stopActive();
+    let fired = false;
+    let safetyTimerId = null;
+
+    const finishOnce = () => {
+      if (fired) return;
+      fired = true;
+      if (safetyTimerId) { clearTimeout(safetyTimerId); safetyTimerId = null; }
+      activeSource = null;
+      activeHtmlAudio = null;
+      if (typeof onEndedCallback === 'function') onEndedCallback();
+    };
+
+    const durSec = getExpectedDurationSec();
+    const cancelHandle = () => {
+      fired = true;
+      if (safetyTimerId) { clearTimeout(safetyTimerId); safetyTimerId = null; }
+      stopActive();
+    };
+
+    const c = ensureCtx();
+    if (c && decodedBuffer) {
+      try {
+        const src = c.createBufferSource();
+        src.buffer = decodedBuffer;
+        const gain = c.createGain();
+        gain.gain.setValueAtTime(0.92, c.currentTime);
+        src.connect(gain);
+        gain.connect(c.destination);
+        activeSource = src;
+        src.onended = finishOnce;
+        src.start(c.currentTime);
+        safetyTimerId = setTimeout(finishOnce, Math.round(durSec * 1000) + 55);
+        return { durationSec: durSec, cancel: cancelHandle };
+      } catch {}
+    }
+
+    preload();
+    try {
+      const el = new Audio(SKILL_CHARGE_SOUND_URL);
+      el.volume = 0.92;
+      el.playsInline = true;
+      activeHtmlAudio = el;
+      el.onended = finishOnce;
+      el.onerror = () => {
+        if (!fired) {
+          if (safetyTimerId) clearTimeout(safetyTimerId);
+          safetyTimerId = setTimeout(finishOnce, Math.round(SKILL_CHARGE_FALLBACK_SEC * 1000));
+        }
+      };
+      const p = el.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {});
+      }
+      safetyTimerId = setTimeout(finishOnce, Math.round(durSec * 1000) + 120);
+    } catch {
+      safetyTimerId = setTimeout(finishOnce, Math.round(durSec * 1000));
+    }
+    return { durationSec: durSec, cancel: cancelHandle };
+  };
+
+  return { preload, playAndThen, stopActive, getExpectedDurationSec };
+})();
+
+let _skillChargeTokenSeq = 0;
+
+function syncSkillChargeButtonUi() {
+  const activeSlot = state?.player?.skillCharge?.slotIdx || 0;
+  [1, 2, 3].forEach((idx) => {
+    const btn = document.getElementById(`btn-skill${idx}`);
+    if (btn) btn.classList.toggle('skill-charging', activeSlot === idx);
+  });
+}
+
+function cancelActiveSkillCharge({ clearAnim = true } = {}) {
+  const ch = state?.player?.skillCharge;
+  if (!ch) {
+    syncSkillChargeButtonUi();
+    return;
+  }
+  state.player.skillCharge = null;
+  if (ch.cancelAudio) {
+    try { ch.cancelAudio(); } catch {}
+  }
+  if (clearAnim) {
+    const pCtrl = state.player.mesh?.userData?.animCtrl;
+    if (pCtrl && typeof pCtrl.cancelSkillCharge === 'function') {
+      pCtrl.cancelSkillCharge();
+    }
+  }
+  syncSkillChargeButtonUi();
+}
+
+function startSkillChargeCast(slotIdx, skillObj) {
+  if (!skillObj || !save) return;
   if (isBossCutinBlocking()) return;
-  if (state.player.sk1Cd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
-  if ((state.player.skillLockTimer || 0) > 0) return;
+  if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
+  if ((state.player.skillLockTimer || 0) > 0 || state.player.skillCharge) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
-  cancelPlayerGuard(0.6);
-  const s = getPlayerStats();
-  if (!s.sk1) return;
+
+  const cdKey = slotIdx === 3 ? 'sk3Cd' : (slotIdx === 2 ? 'sk2Cd' : 'sk1Cd');
+  if ((state.player[cdKey] || 0) > 0) return;
+
   if (MP_SYSTEM_ENABLED) {
-    const mpCost = getSkillMpCost(s.sk1);
+    const mpCost = getSkillMpCost(skillObj);
     if (state.player.mp < mpCost) {
       showToast(`💧 마나(MP)가 부족합니다! (필요 MP: ${mpCost})`);
       return;
     }
-    state.player.mp -= mpCost;
   }
-  state.player.sk1Cd = Math.max(2.6, s.sk1.cd * (1 - s.cdr));
-  performAttack(s.sk1);
+
+  engageCombatOnPlayerAction();
+  cancelPlayerGuard(0.4);
+  state.player.swingTimer = 0;
+
+  const moveIn = getCurrentMoveInputVec();
+  if (moveIn.len > 0.12) {
+    state.player.rotY = Math.atan2(moveIn.mx / moveIn.len, moveIn.mz / moveIn.len);
+  }
+  if (state.player.mesh) {
+    state.player.mesh.rotation.y = state.player.rotY;
+  }
+
+  const chargeDurSec = saoSkillChargeAudio.getExpectedDurationSec();
+  const token = ++_skillChargeTokenSeq;
+
+  const pCtrl = state.player.mesh?.userData?.animCtrl;
+  let glowColorHex = (REMOTE_SKILL_VFX_STYLE[skillObj.id]?.color) || 0x38bdf8;
+  if (pCtrl && typeof pCtrl.triggerSkillCharge === 'function') {
+    const info = pCtrl.triggerSkillCharge(skillObj.id, chargeDurSec);
+    if (info?.color) glowColorHex = info.color;
+  }
+
+  combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: glowColorHex, maxRadius: 1.75, duration: 0.42 });
+  combatVfx.spawnHitSparks({ x: state.player.x, y: 1.15, z: state.player.z, color: glowColorHex, count: 10 });
+
+  if (state.combatType === 'duel') {
+    recordMyDuelAction('skill_charge', skillObj.id);
+  } else {
+    broadcastOnlineAction('skill_charge', skillObj.id);
+    if (isOnlineMultiParty(save)) syncOnlinePartyFrame(save, state.player, 'combat', 0, 0, true);
+  }
+
+  const chargeRec = {
+    token,
+    slotIdx,
+    skillObj,
+    color: glowColorHex,
+    sparkAccum: 0,
+    cancelAudio: null
+  };
+  state.player.skillCharge = chargeRec;
+  state.player.skillLockTimer = chargeDurSec + 0.12;
+  syncSkillChargeButtonUi();
+
+  const handle = saoSkillChargeAudio.playAndThen(() => {
+    if (!state.player.skillCharge || state.player.skillCharge.token !== token) return;
+    state.player.skillCharge = null;
+    state.player.skillLockTimer = 0;
+    syncSkillChargeButtonUi();
+
+    if (state.mode !== 'combat' || state.player.downed || isBossCutinBlocking()) return;
+    if ((state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
+    if (state.combatType === 'duel' && (state.duel?.phase !== 'fight' || state.duel?.settled)) return;
+
+    const sNow = getPlayerStats();
+    const liveSkill = slotIdx === 3 ? sNow.sk3 : (slotIdx === 2 ? sNow.sk2 : sNow.sk1);
+    const castSkill = liveSkill && liveSkill.id === skillObj.id ? liveSkill : skillObj;
+
+    if (MP_SYSTEM_ENABLED) {
+      const mpCost = getSkillMpCost(castSkill);
+      if (state.player.mp < mpCost) {
+        showToast(`💧 마나(MP)가 부족합니다! (필요 MP: ${mpCost})`);
+        return;
+      }
+      state.player.mp -= mpCost;
+    }
+
+    const minCd = slotIdx === 1 ? 2.6 : 3.0;
+    state.player[cdKey] = Math.max(minCd, castSkill.cd * (1 - sNow.cdr));
+    performAttack(castSkill);
+  });
+
+  chargeRec.cancelAudio = handle.cancel;
+}
+
+function triggerSkill1() {
+  const s = getPlayerStats();
+  if (!s.sk1) return;
+  startSkillChargeCast(1, s.sk1);
 }
 
 function triggerSkill2() {
-  if (isBossCutinBlocking()) return;
-  if (state.player.sk2Cd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
-  if ((state.player.skillLockTimer || 0) > 0) return;
-  if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
-  cancelPlayerGuard(0.6);
   const s = getPlayerStats();
   if (!s.sk2) return;
-  if (MP_SYSTEM_ENABLED) {
-    const mpCost = getSkillMpCost(s.sk2);
-    if (state.player.mp < mpCost) {
-      showToast(`💧 마나(MP)가 부족합니다! (필요 MP: ${mpCost})`);
-      return;
-    }
-    state.player.mp -= mpCost;
-  }
-  state.player.sk2Cd = Math.max(3.0, s.sk2.cd * (1 - s.cdr));
-  performAttack(s.sk2);
+  startSkillChargeCast(2, s.sk2);
 }
 
 function triggerSkill3() {
-  if (isBossCutinBlocking()) return;
-  if ((state.player.sk3Cd || 0) > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
-  if ((state.player.skillLockTimer || 0) > 0) return;
-  if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
-  cancelPlayerGuard(0.6);
   const s = getPlayerStats();
   if (!s.sk3) return;
-  if (MP_SYSTEM_ENABLED) {
-    const mpCost = getSkillMpCost(s.sk3);
-    if (state.player.mp < mpCost) {
-      showToast(`💧 마나(MP)가 부족합니다! (필요 MP: ${mpCost})`);
-      return;
-    }
-    state.player.mp -= mpCost;
-  }
-  state.player.sk3Cd = Math.max(3.0, s.sk3.cd * (1 - s.cdr));
-  performAttack(s.sk3);
+  startSkillChargeCast(3, s.sk3);
 }
 
 function triggerQuickSlot(idx) {
@@ -18338,8 +18560,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_103Note = {
+    version: 'v2.1.103 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[SAO 소드 스킬 발광 선모션 & 발동 사운드 연동] 모든 무기 스킬(슬롯 1·2·3) 사용 시 즉시 시전되지 않고, 캐릭터가 소드 스킬 준비 자세를 취하며 무기가 고유 스킬 색상으로 먼저 빛나고 전용 소드 스킬 발동음(sword_skill_charge.mp3 · 1.22초)이 끝나는 순간 스킬이 시전되도록 개편',
+      '[충전 중 방향 조준 & 긴급 회피 캔슬 지원] 발광 충전 중 조이스틱/WASD로 보스 방향을 계속 조준할 수 있으며, 위험 패턴 시 회피(Shift/회피 버튼)로 즉시 충전 취소 가능(쿨타임 미소모) / 멀티플레이 파티원·결투장 상대 화면에도 발광 준비 자세 실시간 동기화'
+    ]
+  };
   const v2_1_102Note = {
-    version: 'v2.1.102 (현재 버전)',
+    version: 'v2.1.102',
     date: '2026-12-09',
     items: [
       '[오디오·BGM 시스템 전체 제거] 직접 사운드를 적용하실 수 있도록 추가되었던 BGM·환경음·전투 효과음 및 시작화면/상단바/설정 사운드 UI를 완전히 제거해 순정 상태로 복구',
@@ -19864,7 +20094,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -20919,6 +21149,24 @@ function animate(now) {
       if (!state.player.dashSparkDone && progress >= 0.4) {
         state.player.dashSparkDone = true;
         combatVfx.spawnHitSparks({ x: state.player.x, y: 0.45, z: state.player.z, color: 0x34d399, count: 5 });
+      }
+    } else if (state.player.skillCharge && !state.player.downed) {
+      // v21.103 Sword Skill Charging: stay planted in ready stance, allow smooth directional aiming, emit rising weapon sparks!
+      if ((state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) {
+        cancelActiveSkillCharge({ clearAnim: true });
+      } else {
+        cvx = 0;
+        cvz = 0;
+        if (len > 0.12) {
+          state.player.rotY = Math.atan2(mx / len, mz / len);
+        }
+        state.player.skillCharge.sparkAccum = (state.player.skillCharge.sparkAccum || 0) + dt;
+        if (state.player.skillCharge.sparkAccum >= 0.24) {
+          state.player.skillCharge.sparkAccum = 0;
+          const sx = state.player.x + Math.sin(state.player.rotY) * 0.35;
+          const sz = state.player.z + Math.cos(state.player.rotY) * 0.35;
+          combatVfx.spawnHitSparks({ x: sx, y: 1.15, z: sz, color: state.player.skillCharge.color || 0x38bdf8, count: 5 });
+        }
       }
     } else if (state.player.swingTimer > 0 && !state.player.downed) {
       // Attacking: stop completely in place until swing finishes (dodge cancels immediately)
@@ -30416,6 +30664,21 @@ function ensureResponsivePcLandscapeUI() {
       }
       .sync-mode-pill {
         display: none !important;
+      }
+      @keyframes saoSkillChargeBtnPulse {
+        0%, 100% {
+          box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.78), 0 0 18px rgba(56, 189, 248, 0.85), inset 0 0 12px rgba(254, 240, 138, 0.45);
+          filter: brightness(1.22);
+        }
+        50% {
+          box-shadow: 0 0 0 4px rgba(253, 224, 71, 0.92), 0 0 26px rgba(251, 191, 36, 0.92), inset 0 0 16px rgba(255, 255, 255, 0.65);
+          filter: brightness(1.42);
+        }
+      }
+      .act-btn.skill-charging {
+        opacity: 1 !important;
+        border-color: #fef08a !important;
+        animation: saoSkillChargeBtnPulse 0.42s ease-in-out infinite !important;
       }
       #modal-skills #skills-root.skill-modal-shell {
         width: min(94vw, 520px) !important;

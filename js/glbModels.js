@@ -1861,6 +1861,68 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
       playLoco(desiredLocoMode, desiredLocoSpeed);
     },
 
+    triggerSkillCharge(skillId = null, duration = 1.24) {
+      if (this.dead || this.downed) return null;
+      restoreProceduralBones();
+      cloned.position.set(0, 0, 0);
+      cloned.rotation.y = 0;
+      activeSkillId = '__skill_charge__';
+      isProceduralSkill = true;
+      starSplashPhase = 0;
+      luminousStingPhase = 0;
+      if (activeOneShot) {
+        activeOneShot.stop();
+        activeOneShot = null;
+        activeOneShotKey = null;
+        activeOneShotSplittable = false;
+        activeOneShotIsUpper = false;
+      }
+      stopLowerLoco(0);
+      if (activeLoco) {
+        activeLoco.stop();
+        activeLoco = null;
+      }
+      const idleKey = getIdleClipName();
+      const idleAct = getAction(idleKey) || getAction('idle_a') || getAction(Object.keys(clipsByKey)[0]);
+      if (idleAct) {
+        idleAct.stopFading();
+        idleAct.enabled = true;
+        idleAct.reset();
+        idleAct.setLoop(THREE.LoopRepeat, Infinity);
+        idleAct.timeScale = 0.04;
+        idleAct.setEffectiveWeight(1).play();
+        activeLoco = idleAct;
+      }
+      const prof = skillId ? SKILL_ANIM_PROFILES[skillId] : null;
+      const hand = prof?.hand || (weaponTypeId === 'dual_blades' ? 'both' : 'right');
+      const mainCol = prof?.color ?? 0x38bdf8;
+      const leftCol = prof?.leftColor ?? null;
+      igniteWeaponGlow(hand, mainCol, duration + 0.28, leftCol);
+      this.actionType = 'skill_charge';
+      this.actionDuration = duration;
+      this.actionTimer = duration;
+      this._chargeHand = hand;
+      return { hand, color: mainCol, leftColor: leftCol };
+    },
+
+    cancelSkillCharge() {
+      if (activeSkillId !== '__skill_charge__' && this.actionType !== 'skill_charge') return;
+      restoreProceduralBones();
+      cloned.position.set(0, 0, 0);
+      cloned.rotation.y = 0;
+      activeSkillId = null;
+      isProceduralSkill = false;
+      this.actionType = null;
+      this.actionTimer = 0;
+      this._chargeHand = null;
+      rightGlowTimer = 0;
+      leftGlowTimer = 0;
+      updateGlowRef(rightGlowRef, 0, rightGlowDur, rightGlowColor);
+      updateGlowRef(leftGlowRef, 0, leftGlowDur, leftGlowColor);
+      activeLoco = null;
+      playLoco(desiredLocoMode, desiredLocoSpeed);
+    },
+
     triggerWindup(duration = 0.85) {
       this.actionType = 'windup';
       this.actionDuration = duration;
@@ -2001,6 +2063,57 @@ function createAnimeHeroController(heroKey, cloned, asset, bones, uniqueMats, op
             applyProceduralBoneDelta(bones.lowerarm_r, -0.34 * env, -0.18 * env, 0.54 * env);
             applyProceduralBoneDelta(bones.hand_r, -0.42 * env, 0.28 * env, 0.24 * env);
             applyProceduralBoneDelta(bones.upperarm_l, 0.28 * env, -0.36 * env, 0.34 * env);
+          }
+        } else if (activeSkillId === '__skill_charge__') {
+          // v21.103 SAO Sword Skill System-Assist Charge Stance (Weapon glows & coils right before release!)
+          const el = sp * this.actionDuration;
+          const enter = Math.min(1, el / 0.16);
+          const env = Math.sin(enter * Math.PI * 0.5);
+          const ramp = Math.min(1, sp * 1.15);
+          const tremor = Math.sin(el * 32.0) * (0.008 + 0.014 * ramp) * env;
+
+          if (weaponTypeId === 'sword_shield' && this._chargeHand === 'left') {
+            // 검방패(방패 스킬): 왼손 방패에 빛을 응축하며 몸을 낮춰 돌진 준비
+            cloned.position.set(0, (-0.08 - 0.03 * ramp) * env, -0.09 * env);
+            cloned.rotation.y = -0.36 * env;
+            applyProceduralBoneDelta(bones.spine_01, (0.20 + tremor) * env, -0.32 * env, -0.05 * env);
+            applyProceduralBoneDelta(bones.spine_02, 0.14 * env, -0.28 * env, 0);
+            applyProceduralBoneDelta(bones.head, -0.18 * env, 0.36 * env, 0);
+            applyProceduralBoneDelta(bones.upperarm_l, (-0.86 + tremor) * env, 0.82 * env, 0.48 * env);
+            applyProceduralBoneDelta(bones.lowerarm_l, -0.22 * env, 0.28 * env, 0.36 * env);
+            applyProceduralBoneDelta(bones.upperarm_r, 0.36 * env, -0.44 * env, -0.30 * env);
+          } else if (weaponTypeId === 'dual_blades') {
+            // 이도류: 양손 쌍검이 강렬하게 빛나며 낮게 웅크린 SAO 이도류 발도 자세
+            cloned.position.set(0, (-0.10 - 0.04 * ramp) * env, -0.08 * env);
+            cloned.rotation.y = 0;
+            applyProceduralBoneDelta(bones.spine_01, (0.24 + tremor) * env, 0, 0);
+            applyProceduralBoneDelta(bones.spine_02, 0.16 * env, 0, 0);
+            applyProceduralBoneDelta(bones.head, -0.24 * env, 0, 0);
+            applyProceduralBoneDelta(bones.upperarm_r, (-0.52 + tremor) * env, -0.58 * env, -0.68 * env);
+            applyProceduralBoneDelta(bones.lowerarm_r, -0.32 * env, 0.12 * env, -0.28 * env);
+            applyProceduralBoneDelta(bones.upperarm_l, (-0.52 - tremor) * env, 0.58 * env, 0.68 * env);
+            applyProceduralBoneDelta(bones.lowerarm_l, -0.32 * env, -0.12 * env, 0.28 * env);
+          } else if (weaponTypeId === 'greatsword') {
+            // 대검: 빛나는 대검을 우측 뒤로 힘껏 들어올려 에너지를 모으는 준비 자세
+            cloned.position.set(0, (-0.08 - 0.03 * ramp) * env, -0.10 * env);
+            cloned.rotation.y = 0.42 * env;
+            applyProceduralBoneDelta(bones.spine_01, (0.16 + tremor) * env, 0.36 * env, 0.08 * env);
+            applyProceduralBoneDelta(bones.spine_02, 0.12 * env, 0.34 * env, 0.06 * env);
+            applyProceduralBoneDelta(bones.head, -0.16 * env, -0.42 * env, 0);
+            applyProceduralBoneDelta(bones.upperarm_r, (-1.42 + tremor) * env, -0.35 * env, -0.45 * env);
+            applyProceduralBoneDelta(bones.lowerarm_r, -0.42 * env, 0.18 * env, -0.22 * env);
+            applyProceduralBoneDelta(bones.upperarm_l, -0.78 * env, 0.65 * env, 0.42 * env);
+          } else {
+            // 한손검 · 레이피어 · 단검 · 검방패(검 스킬): 오른손 검이 빛나며 SAO 소드 스킬 준비 자세
+            cloned.position.set(0, (-0.08 - 0.03 * ramp) * env, -0.09 * env);
+            cloned.rotation.y = 0.34 * env;
+            applyProceduralBoneDelta(bones.spine_01, (0.18 + tremor) * env, 0.30 * env, 0.06 * env);
+            applyProceduralBoneDelta(bones.spine_02, 0.12 * env, 0.28 * env, 0.04 * env);
+            applyProceduralBoneDelta(bones.head, -0.18 * env, -0.36 * env, 0);
+            applyProceduralBoneDelta(bones.upperarm_r, (-0.72 + tremor) * env, -0.52 * env, -0.58 * env);
+            applyProceduralBoneDelta(bones.lowerarm_r, -0.34 * env, 0.22 * env, 0.24 * env);
+            applyProceduralBoneDelta(bones.hand_r, -0.22 * env, 0.16 * env, 0.12 * env);
+            applyProceduralBoneDelta(bones.upperarm_l, -0.26 * env, 0.46 * env, 0.42 * env);
           }
         } else if (activeSkillId === 'vertical_arc') {
           // v21.29 Vertical Arc: Clean 2-Stroke V-Slash ONLY (0.82s total, zero extra fidget/accumulation!)
