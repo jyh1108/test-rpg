@@ -32,19 +32,21 @@ export const GLB_PATHS = {
   villager_klein: './assets/models/villager_klein.glb',
   villager_knight: './assets/models/villager_knight.glb',
   villager_rogue: './assets/models/villager_rogue.glb',
-  // v21.83: Tiered 3D Weapon GLBs (matches assets/weapons/ directly, with auto-fallback to assets/models/weapons/ & assets/models/)
+  // v21.84: Tiered 3D Weapon & Shield GLBs (matches assets/weapons/ directly with automatic fallback paths)
   wep_one_hand_sword_t1: './assets/weapons/one_hand_sword_t1.glb',
   wep_one_hand_sword_t2: './assets/weapons/one_hand_sword_t2.glb',
-  wep_one_hand_sword_t3: './assets/weapons/one_hand_sword_t3.glb'
+  wep_one_hand_sword_t3: './assets/weapons/one_hand_sword_t3.glb',
+  wep_shield_t3: './assets/weapons/shield_t3.glb'
 };
 
 const GLB_FALLBACK_URLS = {
   wep_one_hand_sword_t1: ['./assets/models/weapons/one_hand_sword_t1.glb', './assets/models/one_hand_sword_t1.glb', './assets/weapons/steel_sword.glb'],
   wep_one_hand_sword_t2: ['./assets/models/weapons/one_hand_sword_t2.glb', './assets/models/one_hand_sword_t2.glb', './assets/weapons/sapphire_sword.glb'],
-  wep_one_hand_sword_t3: ['./assets/models/weapons/one_hand_sword_t3.glb', './assets/models/one_hand_sword_t3.glb', './assets/weapons/sao_kirito_sword_2.glb']
+  wep_one_hand_sword_t3: ['./assets/models/weapons/one_hand_sword_t3.glb', './assets/models/one_hand_sword_t3.glb', './assets/weapons/sao_kirito_sword_2.glb'],
+  wep_shield_t3: ['./assets/models/weapons/shield_t3.glb', './assets/models/shield_t3.glb', './assets/weapons/방패3.glb']
 };
 
-// v21.82: Scalable Weapon-by-Tier GLB Registry (add future rapier/greatsword/dagger/dual_blades/shield GLBs right here!)
+// v21.84: Scalable Weapon-by-Tier GLB Registry (add future rapier/greatsword/dagger/dual_blades GLBs right here!)
 export const WEAPON_GLB_REGISTRY = {
   one_hand_sword: {
     1: 'wep_one_hand_sword_t1',
@@ -58,7 +60,14 @@ export const WEAPON_GLB_REGISTRY = {
   }
 };
 
-// Precomputed grip-aligned transforms into Kirito/Yuuki rMount space (+Y blade, +X guard width, +Z thickness, (0,0,0) fist grip)
+// v21.84: Shield-by-Tier GLB Registry (Tier 1 keeps classic round shield; Tier 2 slot ready for real Shield 2 GLB; Tier 3 uses shield_t3.glb!)
+export const SHIELD_GLB_REGISTRY = {
+  1: null,
+  2: null,
+  3: 'wep_shield_t3'
+};
+
+// Precomputed grip-aligned transforms into Kirito/Yuuki rMount (+Y blade, +X guard width, +Z thickness) & shieldGrp (+Z front, +X upright)
 const WEAPON_GLB_SPECS = {
   wep_one_hand_sword_t1: {
     // Steel Sword (Lv.1~10, Tier 1)
@@ -77,12 +86,30 @@ const WEAPON_GLB_SPECS = {
     baseEmissiveInt: 0.16
   },
   wep_one_hand_sword_t3: {
-    // SAO Kirito Sword 2 (Lv.26~45, Tier 3)
+    // SAO Kirito Sword 2 (Lv.26~45, Tier 3) — v21.84: 100% original black/silver texture color (no purple rarity tint at rest!)
     scale: 1.12201,
     pos: [-0.21747, 0.45275, -0.24126],
     quat: [0.773005, 0.231138, -0.252467, 0.534134],
     glowW: 0.17, glowH: 1.34, glowD: 0.088, glowY: 0.76,
-    baseEmissiveInt: 0.13
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.24,
+    minRoughness: 0.34,
+    maxRoughness: 0.54
+  },
+  wep_shield_t3: {
+    // Tier 3 Fantasy Kite Shield (Lv.26~45, Shield 3) — Rz(-90°) aligns shield +Y top upright along fist thumb (+Z of hand_l) & +Z face outward!
+    scale: 0.86,
+    pos: [0.02, 0.0, 0.085],
+    quat: [0.0, 0.0, -0.707107, 0.707107],
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.20,
+    minRoughness: 0.38,
+    maxRoughness: 0.56,
+    colorBoost: [1.55, 1.62, 1.75]
   }
 };
 
@@ -91,12 +118,20 @@ export function getWeaponGlbKey(weaponTypeId, weaponTier = 1) {
   return WEAPON_GLB_REGISTRY[weaponTypeId]?.[t] || null;
 }
 
+export function getShieldGlbKey(weaponTier = 1) {
+  const t = Math.max(1, Math.min(3, Math.round(Number(weaponTier) || 1)));
+  return SHIELD_GLB_REGISTRY[t] || null;
+}
+
 export function getPriorityWeaponGlbKeys() {
   const out = [];
   Object.values(WEAPON_GLB_REGISTRY).forEach((tiers) => {
     Object.values(tiers || {}).forEach((k) => {
       if (k && GLB_PATHS[k] && !out.includes(k)) out.push(k);
     });
+  });
+  Object.values(SHIELD_GLB_REGISTRY).forEach((k) => {
+    if (k && GLB_PATHS[k] && !out.includes(k)) out.push(k);
   });
   return out;
 }
@@ -118,16 +153,29 @@ function buildGlbWeaponInstance(glbKey, glowColor = 0x38bdf8) {
       let m = matMap.get(orig);
       if (!m) {
         m = orig.clone();
-        // Tune PBR for Hemisphere+Directional scene lighting so metallic swords stay bright & crisp!
-        if (typeof m.metalness === 'number') m.metalness = Math.min(0.32, m.metalness);
-        else m.metalness = 0.28;
-        if (typeof m.roughness === 'number') m.roughness = Math.max(0.26, Math.min(0.62, m.roughness));
+        // Tune PBR for Hemisphere+Directional scene lighting so metallic weapons/shields stay bright & crisp!
+        const maxMet = spec.maxMetalness ?? 0.32;
+        const minRgh = spec.minRoughness ?? 0.26;
+        const maxRgh = spec.maxRoughness ?? 0.62;
+        if (typeof m.metalness === 'number') m.metalness = Math.min(maxMet, m.metalness);
+        else m.metalness = Math.min(maxMet, 0.28);
+        if (typeof m.roughness === 'number') m.roughness = Math.max(minRgh, Math.min(maxRgh, m.roughness));
         else m.roughness = 0.42;
-        // Clear black placeholder emissive maps (e.g. kirito_sw_2_txtr_emissive) so SAO skill glow illuminates blade!
+        if (Array.isArray(spec.colorBoost) && m.color) {
+          m.color.setRGB(
+            (m.color.r ?? 1) * spec.colorBoost[0],
+            (m.color.g ?? 1) * spec.colorBoost[1],
+            (m.color.b ?? 1) * spec.colorBoost[2]
+          );
+        }
+        // Clear black placeholder emissive maps (e.g. kirito_sw_2_txtr_emissive) so SAO skill glow illuminates cleanly!
         if (m.emissiveMap) m.emissiveMap = null;
         if (m.emissive) {
-          m.emissive.setHex(glowColor || 0x38bdf8);
-          m.emissiveIntensity = spec.baseEmissiveInt ?? 0.12;
+          const restHex = spec.preserveOriginalColor
+            ? (spec.baseEmissiveHex ?? 0x000000)
+            : (glowColor || 0x38bdf8);
+          m.emissive.setHex(restHex);
+          m.emissiveIntensity = spec.preserveOriginalColor ? (spec.baseEmissiveInt ?? 0.0) : (spec.baseEmissiveInt ?? 0.12);
         }
         m.side = THREE.DoubleSide;
         m.needsUpdate = true;
@@ -501,8 +549,11 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8, weaponTi
         rMount,
         sp.glowW, sp.glowH, sp.glowD, sp.glowY,
         glbInst.mats[0] || null,
-        sp.baseEmissiveInt ?? 0.12
+        sp.preserveOriginalColor ? (sp.baseEmissiveInt ?? 0.0) : (sp.baseEmissiveInt ?? 0.12)
       );
+      if (sp.preserveOriginalColor) {
+        gRef.baseEmissive = new THREE.Color(sp.baseEmissiveHex ?? 0x000000);
+      }
       gRef.targetMats = glbInst.mats;
       rMount.userData._rightGlow = gRef;
     } else {
@@ -531,19 +582,6 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8, weaponTi
       shieldGrp.position.set(-0.065, 0.06, 0.02);
       shieldGrp.rotation.set(0, -Math.PI / 2, 0);
       shieldGrp.scale.setScalar(0.80);
-      const shieldDiscMat = new THREE.MeshStandardMaterial({
-        color: 0x1e3a5f,
-        emissive: 0x000000,
-        emissiveIntensity: 0,
-        metalness: 0.55,
-        roughness: 0.35
-      });
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.045, 16), shieldDiscMat);
-      disc.rotation.x = Math.PI / 2;
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.032, 8, 24), goldMat);
-      const bossMat = new THREE.MeshBasicMaterial({ color: glowColor });
-      const boss = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), bossMat);
-      boss.position.z = 0.02;
 
       // v21.26 Dedicated Left-Hand Shield Energy Aura (lights up on Shield Bash / Guardian Sanctuary / Aegis Counter!)
       const shAuraMat = new THREE.MeshBasicMaterial({
@@ -562,25 +600,66 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8, weaponTi
         depthWrite: false,
         side: THREE.DoubleSide
       });
-      const shAuraMesh = new THREE.Mesh(new THREE.CircleGeometry(0.46, 24), shAuraMat);
-      shAuraMesh.position.z = 0.055;
-      shAuraMesh.visible = false;
-      const shCoreMesh = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.055, 8, 26), shCoreMat);
-      shCoreMesh.position.z = 0.05;
-      shCoreMesh.visible = false;
 
-      shieldGrp.add(disc, rim, boss, shAuraMesh, shCoreMesh);
-      shieldGrp.userData._leftGlow = {
-        targetMat: shieldDiscMat,
-        bossMat,
-        baseEmissive: new THREE.Color(0x000000),
-        baseEmissiveInt: 0,
-        auraMesh: shAuraMesh,
-        auraMat: shAuraMat,
-        coreMesh: shCoreMesh,
-        coreMat: shCoreMat,
-        scaleAmp: [0.42, 0.42, 0.1]
-      };
+      const shGlbKey = getShieldGlbKey(weaponTier);
+      const shGlbInst = shGlbKey ? buildGlbWeaponInstance(shGlbKey, glowColor) : null;
+      if (shGlbInst) {
+        const shAuraMesh = new THREE.Mesh(new THREE.CircleGeometry(0.46, 24), shAuraMat);
+        shAuraMesh.position.z = 0.18;
+        shAuraMesh.visible = false;
+        const shCoreMesh = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.055, 8, 26), shCoreMat);
+        shCoreMesh.position.z = 0.175;
+        shCoreMesh.visible = false;
+        shieldGrp.add(shGlbInst.holder, shAuraMesh, shCoreMesh);
+        shieldGrp.userData._leftGlow = {
+          targetMat: shGlbInst.mats[0] || null,
+          targetMats: shGlbInst.mats,
+          baseEmissive: new THREE.Color(0x000000),
+          baseEmissiveInt: 0,
+          auraMesh: shAuraMesh,
+          auraMat: shAuraMat,
+          coreMesh: shCoreMesh,
+          coreMat: shCoreMat,
+          scaleAmp: [0.42, 0.42, 0.1]
+        };
+      } else {
+        if (shGlbKey && GLB_PATHS[shGlbKey]) {
+          loadSingleGlb(shGlbKey, GLB_PATHS[shGlbKey]);
+        }
+        const shieldDiscMat = new THREE.MeshStandardMaterial({
+          color: 0x1e3a5f,
+          emissive: 0x000000,
+          emissiveIntensity: 0,
+          metalness: 0.55,
+          roughness: 0.35
+        });
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.045, 16), shieldDiscMat);
+        disc.rotation.x = Math.PI / 2;
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.032, 8, 24), goldMat);
+        const bossMat = new THREE.MeshBasicMaterial({ color: glowColor });
+        const boss = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), bossMat);
+        boss.position.z = 0.02;
+
+        const shAuraMesh = new THREE.Mesh(new THREE.CircleGeometry(0.46, 24), shAuraMat);
+        shAuraMesh.position.z = 0.055;
+        shAuraMesh.visible = false;
+        const shCoreMesh = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.055, 8, 26), shCoreMat);
+        shCoreMesh.position.z = 0.05;
+        shCoreMesh.visible = false;
+
+        shieldGrp.add(disc, rim, boss, shAuraMesh, shCoreMesh);
+        shieldGrp.userData._leftGlow = {
+          targetMat: shieldDiscMat,
+          bossMat,
+          baseEmissive: new THREE.Color(0x000000),
+          baseEmissiveInt: 0,
+          auraMesh: shAuraMesh,
+          auraMat: shAuraMat,
+          coreMesh: shCoreMesh,
+          coreMat: shCoreMat,
+          scaleAmp: [0.42, 0.42, 0.1]
+        };
+      }
       leftHand.add(shieldGrp);
     }
   } else if (weaponTypeId === 'rapier') {

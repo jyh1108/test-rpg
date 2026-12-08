@@ -81,6 +81,7 @@ import {
   setGlbShadowMode,
   createAnimatedGlbModel,
   getWeaponGlbKey,
+  getShieldGlbKey,
   getPriorityWeaponGlbKeys,
   createCombatVfxManager
 } from './glbModels.js';
@@ -1508,10 +1509,12 @@ function ensureInvAvatarMesh() {
   const wepTier = getWeaponModelTier(save.equipped?.weapon);
   const wepGlbKey = getWeaponGlbKey(wTypeId, wepTier);
   const wepGlbReady = wepGlbKey && isGlbReady(wepGlbKey) ? 1 : 0;
+  const shGlbKey = wTypeId === 'sword_shield' ? getShieldGlbKey(wepTier) : null;
+  const shGlbReady = shGlbKey && isGlbReady(shGlbKey) ? 1 : 0;
   const glow = stats.wepGlow || 0x38bdf8;
   const gender = save.gender === 'female' ? 'female' : 'male';
   const glbFlag = isGlbEnabled() ? 1 : 0;
-  const nextKey = `${gender}|${wTypeId}|t${wepTier}|w${wepGlbReady}|${glow}|${glbFlag}`;
+  const nextKey = `${gender}|${wTypeId}|t${wepTier}|w${wepGlbReady}|s${shGlbReady}|${glow}|${glbFlag}`;
 
   setInvAvatarWeaponLabel(`${stats.wepType?.icon || '⚔️'} ${stats.wepType?.shortName || '무기'}`);
 
@@ -16501,8 +16504,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_84Note = {
+    version: 'v2.1.84 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[3단계 한손검·검방 원본 색상 복원] 3단계 검(SAO Kirito Sword 2)에 등급 색(보라빛 등)이 덧씌워지던 평시 발광을 제거해 고유 블랙/실버 원본 텍스처 색감이 그대로 유지되도록 개선 (스킬 시전 시에만 SAO 발광 오라 점등)',
+      '[검방 3단계 전용 3D 방패 GLB 적용] 3단계 검방(Lv.26~45) 장착 시 왼손에 전용 3D 방패(shield_t3.glb)가 수직 정방향으로 장착되며 실드 배시·가디언 생추어리·이지스 카운터 스킬 오라와 연동 (1·2단계 방패는 기존 외형 유지, 2단계 방패 슬롯 사전 구축)'
+    ]
+  };
   const v2_1_83Note = {
-    version: 'v2.1.83 (현재 버전)',
+    version: 'v2.1.83',
     date: '2026-12-08',
     items: [
       '[한손검 & 검방 3D 무기 GLB 경로 직결 + 다중 자동 탐색] 무기 3D 모델 기본 경로를 assets/weapons/one_hand_sword_t1~3.glb로 바로 연결하고, assets/models/weapons/ 및 assets/models/ 자동 폴백 탐색까지 지원해 파일 재이동 없이 즉시 1~3단계 검 외형이 적용되도록 수정',
@@ -17813,7 +17824,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
