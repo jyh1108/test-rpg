@@ -4375,7 +4375,10 @@ document.getElementById('btn-check-char-name')?.addEventListener('click', () => 
 document.getElementById('btn-back-select').addEventListener('click', showCharSelectView);
 document.getElementById('btn-enter-world').addEventListener('click', () => {
   const chosen = account.characters.find((c) => c.id === state.selectedCharId);
-  if (chosen) loginCharacter(chosen);
+  if (chosen) {
+    if (typeof onCharacterEnterFullscreenAndGuard === 'function') onCharacterEnterFullscreenAndGuard();
+    loginCharacter(chosen);
+  }
 });
 let _isCreatingChar = false;
 document.getElementById('btn-confirm-create').addEventListener('click', async () => {
@@ -4404,6 +4407,7 @@ document.getElementById('btn-confirm-create').addEventListener('click', async ()
   }
 
   setCreateNameError('');
+  if (typeof onCharacterEnterFullscreenAndGuard === 'function') onCharacterEnterFullscreenAndGuard();
   _isCreatingChar = true;
   if (createBtn) {
     createBtn.disabled = true;
@@ -18205,8 +18209,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_98Note = {
+    version: 'v2.1.98 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[캐릭터 입장 시 자동 전체화면 전환] 캐릭터 선택 후 [선택한 캐릭터로 입장] 또는 캐릭터 생성 시 자동으로 브라우저 전체화면(주소창·하단바 숨김)으로 전환되어 모바일 앱처럼 넓은 시야로 플레이 가능하며, [시스템 메뉴 → 설정]에서 언제든 전체화면 ON/OFF 전환 지원',
+      '[안드로이드 뒤로가기 이탈 3중 방어 개편] 전체화면 상태에서 뒤로가기 시 이전 웹페이지로 나가지 않고 창 닫기 또는 [정말 종료하시겠습니까?] 팝업이 뜨도록 연동([계속 플레이] 시 전체화면 자동 복귀), 비전체화면에서도 크롬·삼성 인터넷의 히스토리 정책에 맞춘 사용자 제스처 기반 해시 가드(#aincrad-play)와 이탈 방지 경고를 3중 적용'
+    ]
+  };
   const v2_1_97Note = {
-    version: 'v2.1.97 (현재 버전)',
+    version: 'v2.1.97',
     date: '2026-12-08',
     items: [
       '[상점 편의·교환 10:1 비율 변경 & 1~10층 전체 확장] 기존 5:1·5층까지 지원하던 재료 상위 변환을 [하위 재료 10개 → 상위 재료 1개] 비율로 개편하고 6층~10층(세계수 핵 → 유골 핵 → 고목 꽃핵 → 유령 나침반 → 해골 왕관)까지 전 층 교환 추가 (1회/최대 일괄 교환 지원)',
@@ -19699,7 +19711,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -20228,6 +20240,22 @@ function renderPartyModal() {
 
       <div class="sao-section-box">
         <div class="sao-sec-head">
+          <span>📺 전체화면 · 뒤로가기 보호</span>
+          <small id="sao-fs-status-txt">${(typeof isGameFullscreen === 'function' && isGameFullscreen()) ? '전체화면 적용 중' : '일반 화면'}</small>
+        </div>
+        <div class="sao-test-row" style="margin-bottom:6px">
+          <button type="button" class="sao-test-btn ruby" id="btn-sao-toggle-fullscreen" style="grid-column:1 / -1">
+            ${(typeof isGameFullscreen === 'function' && isGameFullscreen()) ? '🗗 전체화면 해제하기' : '⛶ 전체화면 전환하기 (주소창·하단바 숨김)'}
+          </button>
+        </div>
+        <div class="sao-info-note">
+          • 캐릭터 입장 시 자동으로 <strong>전체화면</strong>으로 전환되어 주소창·하단바와 실수 뒤로가기를 방지합니다.<br/>
+          • 전체화면에서 뒤로가기를 누르면 이전 페이지로 나가지 않고 <strong>창 닫기 / 종료 확인창</strong>이 먼저 표시됩니다.
+        </div>
+      </div>
+
+      <div class="sao-section-box">
+        <div class="sao-sec-head">
           <span>✨ 3D 리얼 모델 · AI 동행 안내</span>
           <small>상시 적용</small>
         </div>
@@ -20265,6 +20293,12 @@ function renderPartyModal() {
           b.classList.toggle('active', b.dataset.gfx === perfConfig.presetId);
         });
       });
+    });
+
+    document.getElementById('btn-sao-toggle-fullscreen')?.addEventListener('click', () => {
+      if (typeof toggleGameFullscreenUser === 'function') {
+        toggleGameFullscreenUser();
+      }
     });
 
     document.getElementById('btn-test-ruby-500')?.addEventListener('click', () => {
@@ -20442,6 +20476,7 @@ function renderPartyModal() {
   });
   document.getElementById('btn-goto-char-select')?.addEventListener('click', () => {
     persistAccount();
+    if (typeof exitGameFullscreen === 'function') exitGameFullscreen(true);
     openCharacterScreen(false);
   });
   document.getElementById('btn-sao-open-exit')?.addEventListener('click', () => {
@@ -22454,38 +22489,187 @@ function startSocialSystems() {
 // Apply thermal-optimized graphics preset right on startup
 applyGraphicsPreset(perfConfig.presetId, false);
 
-// === V21.92 MOBILE BACK-BUTTON "정말 종료하시겠습니까?" SAO GUARD (Chrome / Samsung Internet User-Gesture Safe) ===
+// === V21.98 CHARACTER-ENTER AUTO FULLSCREEN + DUAL-LAYER MOBILE BACK-BUTTON GUARD ===
+const FS_PREF_KEY = 'aincrad_auto_fs_v2198';
+let _fsWanted = false;
+let _fsWasActive = false;
+let _fsIntentionalExit = false;
+let _fsPendingReenter = false;
+let _fsLastBackHandledMs = 0;
+
+function isAutoFullscreenPrefOn() {
+  try {
+    return localStorage.getItem(FS_PREF_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function setAutoFullscreenPref(on) {
+  try {
+    localStorage.setItem(FS_PREF_KEY, on ? '1' : '0');
+  } catch {}
+}
+
+function isGameFullscreen() {
+  return Boolean(
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    document.msFullscreenElement
+  );
+}
+
+function syncFullscreenSettingsUi() {
+  const active = isGameFullscreen();
+  if (document.body) {
+    document.body.classList.toggle('sao-is-fullscreen', active);
+  }
+  const stEl = document.getElementById('sao-fs-status-txt');
+  if (stEl) stEl.textContent = active ? '전체화면 적용 중' : '일반 화면';
+  const btnEl = document.getElementById('btn-sao-toggle-fullscreen');
+  if (btnEl) {
+    btnEl.textContent = active
+      ? '🗗 전체화면 해제하기'
+      : '⛶ 전체화면 전환하기 (주소창·하단바 숨김)';
+  }
+}
+
+function requestGameFullscreen() {
+  _fsIntentionalExit = false;
+  _fsPendingReenter = false;
+  if (isGameFullscreen()) {
+    _fsWasActive = true;
+    syncFullscreenSettingsUi();
+    return true;
+  }
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+  if (!req) return false;
+  try {
+    let p;
+    if (el.requestFullscreen) {
+      p = el.requestFullscreen({ navigationUI: 'hide' });
+    } else {
+      p = req.call(el);
+    }
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        _fsWasActive = true;
+        syncFullscreenSettingsUi();
+        handleViewportResize();
+      }).catch(() => {
+        // Fallback without options object for older mobile browsers
+        try {
+          const p2 = req.call(el);
+          if (p2 && typeof p2.catch === 'function') p2.catch(() => {});
+        } catch {}
+      });
+    }
+    return true;
+  } catch {
+    try {
+      req.call(el);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+function exitGameFullscreen(intentional = true) {
+  if (intentional) {
+    _fsWanted = false;
+    _fsPendingReenter = false;
+    _fsIntentionalExit = true;
+  }
+  if (!isGameFullscreen()) {
+    _fsWasActive = false;
+    syncFullscreenSettingsUi();
+    return;
+  }
+  const ex = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+  if (!ex) return;
+  try {
+    const p = ex.call(document);
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch {}
+}
+
+function toggleGameFullscreenUser() {
+  if (isGameFullscreen()) {
+    setAutoFullscreenPref(false);
+    exitGameFullscreen(true);
+    showToast('🗗 전체화면 모드를 해제했습니다.');
+  } else {
+    setAutoFullscreenPref(true);
+    _fsWanted = true;
+    const ok = requestGameFullscreen();
+    if (!ok) {
+      showToast('ℹ️ 이 브라우저는 전체화면 API를 지원하지 않습니다. (홈 화면에 추가 시 전체화면 지원)');
+    }
+  }
+}
+
+let _armHistoryBackGuardFn = null;
+function onCharacterEnterFullscreenAndGuard() {
+  if (typeof _armHistoryBackGuardFn === 'function') {
+    _armHistoryBackGuardFn(true);
+  }
+  if (isAutoFullscreenPrefOn()) {
+    _fsWanted = true;
+    requestGameFullscreen();
+  }
+}
+
 (function initMobileBackExitGuard() {
   const exitModal = document.getElementById('modal-exit-confirm');
   const btnCancel = document.getElementById('btn-exit-cancel');
   const btnOk = document.getElementById('btn-exit-ok');
   if (!exitModal) return;
 
-  let gestureGuardArmed = false;
-  let guardSeq = 1;
+  let guardSeq = 0;
   let allowingExit = false;
+  let needsUserGestureRearm = true;
+  const basePathUrl = `${window.location.pathname}${window.location.search}`;
 
-  const pushGuardEntry = (forceNew = false) => {
+  // Set clean base state WITHOUT pushing an unactivated entry on page load (prevents Chromium History Intervention!)
+  try {
+    if (!history.state || (!history.state.aincradBase && !history.state.aincradGuard)) {
+      history.replaceState({ aincradBase: true }, '', basePathUrl);
+    }
+  } catch {}
+
+  const armHistoryBackGuardNow = (forcePush = false) => {
     if (allowingExit) return;
     try {
-      if (forceNew || !history.state || !history.state.aincradGuard) {
-        guardSeq += 1;
-        history.pushState({ aincradGuard: true, seq: guardSeq }, '', window.location.href);
-      }
+      const alreadyGuarded = Boolean(history.state && history.state.aincradGuard && !needsUserGestureRearm);
+      if (!forcePush && alreadyGuarded) return;
+      guardSeq += 1;
+      const hashUrl = `${basePathUrl}#aincrad-play`;
+      history.pushState({ aincradGuard: true, seq: guardSeq }, '', hashUrl);
+      needsUserGestureRearm = false;
     } catch {}
   };
+  _armHistoryBackGuardFn = armHistoryBackGuardNow;
 
-  pushGuardEntry(false);
-  const armOnUserGesture = () => {
+  // Re-arm history guard inside real trusted user gestures (click / touchend) AND seamlessly re-enter fullscreen if needed
+  const onTrustedUserGesture = (e) => {
     if (allowingExit) return;
-    if (!gestureGuardArmed) {
-      gestureGuardArmed = true;
-      pushGuardEntry(true);
+    if (needsUserGestureRearm) {
+      armHistoryBackGuardNow(true);
+    }
+    if (_fsPendingReenter && _fsWanted && !isGameFullscreen() && save && (state.mode === 'town' || state.mode === 'combat')) {
+      const tag = e?.target?.tagName || '';
+      const isFormInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      const insideExit = Boolean(e?.target?.closest?.('#modal-exit-confirm'));
+      if (!isFormInput && !insideExit) {
+        _fsPendingReenter = false;
+        requestGameFullscreen();
+      }
     }
   };
-  window.addEventListener('pointerdown', armOnUserGesture, { passive: true });
-  window.addEventListener('touchstart', armOnUserGesture, { passive: true });
-  window.addEventListener('click', armOnUserGesture, { passive: true });
+  window.addEventListener('click', onTrustedUserGesture, true);
+  window.addEventListener('touchend', onTrustedUserGesture, { passive: true, capture: true });
 
   const openExitConfirmUi = () => {
     const pill = document.getElementById('exit-confirm-char-pill');
@@ -22512,23 +22696,31 @@ applyGraphicsPreset(perfConfig.presetId, false);
     if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
   };
 
-  const closeExitConfirmUi = () => {
+  const closeExitConfirmUi = (reenterFs = false) => {
     exitModal.classList.add('hidden');
     if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+    if (reenterFs && _fsWanted && isAutoFullscreenPrefOn() && save && (state.mode === 'town' || state.mode === 'combat')) {
+      requestGameFullscreen();
+    }
   };
 
-  window.addEventListener('popstate', () => {
+  // Unified Back Action Handler (called by BOTH fullscreen-exit-on-Back AND popstate!)
+  const handleInGameBackAction = (source = 'popstate') => {
     if (allowingExit) return;
-    pushGuardEntry(true);
+    const now = Date.now();
+    if (now - _fsLastBackHandledMs < 240) return;
+    _fsLastBackHandledMs = now;
 
     const fcmBack = document.getElementById('modal-friend-confirm');
     if (fcmBack && !fcmBack.classList.contains('hidden')) {
       closeFriendConfirmModal();
+      if (source === 'fullscreen') _fsPendingReenter = true;
       return;
     }
 
     if (!exitModal.classList.contains('hidden')) {
-      closeExitConfirmUi();
+      closeExitConfirmUi(false);
+      if (source === 'fullscreen') _fsPendingReenter = true;
       return;
     }
 
@@ -22537,53 +22729,112 @@ applyGraphicsPreset(perfConfig.presetId, false);
       qDrawerEl.classList.remove('open');
       if (typeof setQuickToggleArrowState === 'function') setQuickToggleArrowState(false);
       if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+      if (source === 'fullscreen') _fsPendingReenter = true;
       return;
     }
 
     const aiConfirmModal = document.getElementById('modal-ai-confirm');
     if (aiConfirmModal && !aiConfirmModal.classList.contains('hidden')) {
       closeSoloAiConfirmModal();
+      if (source === 'fullscreen') _fsPendingReenter = true;
       return;
     }
 
-    const customPopup = document.getElementById('sao-select-overlay') || document.getElementById('inv-salvage-confirm-overlay') || document.getElementById('sao-party-floor-alert');
+    const customPopup = document.getElementById('sao-select-overlay') || document.getElementById('inv-salvage-confirm-overlay') || document.getElementById('sao-party-floor-alert') || document.getElementById('sao-forge-rates-overlay') || document.getElementById('sao-floor-box-result');
     if (customPopup) {
       customPopup.remove();
+      if (source === 'fullscreen') _fsPendingReenter = true;
       return;
     }
 
     const petClose = document.getElementById('pet-res-close-x') || document.getElementById('pet-rate-close');
     if (petClose) {
       petClose.click();
+      if (source === 'fullscreen') _fsPendingReenter = true;
       return;
     }
 
     if (isAnyModalOpen()) {
       closeAllModals();
+      if (source === 'fullscreen') _fsPendingReenter = true;
       return;
     }
 
     if (state.mode === 'combat') {
       document.getElementById('btn-open-menu')?.click();
+      if (source === 'fullscreen') _fsPendingReenter = true;
       return;
     }
 
     openExitConfirmUi();
+  };
+
+  // Layer 1: Fullscreen Change Listener (On Android, Back in fullscreen exits fullscreen FIRST — never leaves the page!)
+  const onFullscreenChange = () => {
+    const nowFs = isGameFullscreen();
+    syncFullscreenSettingsUi();
+    handleViewportResize();
+    setTimeout(handleViewportResize, 90);
+    setTimeout(handleViewportResize, 260);
+
+    if (nowFs) {
+      _fsWasActive = true;
+      _fsIntentionalExit = false;
+      _fsPendingReenter = false;
+      return;
+    }
+
+    const exitedUnexpectedly = _fsWasActive && !_fsIntentionalExit && !allowingExit;
+    _fsWasActive = false;
+    _fsIntentionalExit = false;
+    if (exitedUnexpectedly && save && (state.mode === 'town' || state.mode === 'combat')) {
+      handleInGameBackAction('fullscreen');
+    }
+  };
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+  // Layer 2: User-Activated Hash History Guard (for non-fullscreen state or browsers without Fullscreen API)
+  window.addEventListener('popstate', () => {
+    if (allowingExit) return;
+    needsUserGestureRearm = true;
+    // Push immediate backup state; next trusted tap will replace/upgrade with a user-activated guard entry
+    try {
+      guardSeq += 1;
+      history.pushState({ aincradGuard: true, seq: guardSeq, backup: true }, '', `${basePathUrl}#aincrad-play`);
+    } catch {}
+    handleInGameBackAction('popstate');
+  });
+
+  // Layer 3: Browser Unload Safety Net (last-resort protection if browser skips history while actively playing)
+  window.addEventListener('beforeunload', (e) => {
+    if (!allowingExit && save && (state.mode === 'town' || state.mode === 'combat')) {
+      try { persistAccount(); } catch {}
+      e.preventDefault();
+      e.returnValue = '';
+    }
   });
 
   if (btnCancel) {
     btnCancel.addEventListener('click', () => {
-      closeExitConfirmUi();
+      armHistoryBackGuardNow(true);
+      closeExitConfirmUi(true);
     });
   }
 
   exitModal.addEventListener('click', (e) => {
-    if (e.target === exitModal) closeExitConfirmUi();
+    if (e.target === exitModal) {
+      armHistoryBackGuardNow(true);
+      closeExitConfirmUi(true);
+    }
   });
 
   if (btnOk) {
     btnOk.addEventListener('click', async () => {
       allowingExit = true;
+      _fsWanted = false;
+      _fsPendingReenter = false;
+      _fsIntentionalExit = true;
       btnOk.disabled = true;
       const origHtml = btnOk.innerHTML;
       btnOk.innerHTML = '<span>💾 저장 중...</span>';
@@ -22600,7 +22851,8 @@ applyGraphicsPreset(perfConfig.presetId, false);
         }
       } catch {}
 
-      closeExitConfirmUi();
+      closeExitConfirmUi(false);
+      exitGameFullscreen(true);
       btnOk.disabled = false;
       btnOk.innerHTML = origHtml;
 
