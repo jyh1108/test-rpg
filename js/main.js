@@ -4162,10 +4162,7 @@ function triggerFloor8SeedDonut(targetRef) {
         const dA = Math.hypot(a.x - cx, a.z - cz);
         if (!a.downed && dA > innerSafeR && dA <= outerHitR) {
           const rawAlly = Math.round(cb.data.atk * 0.78);
-          const dmgA = Math.max(10, rawAlly - a.shield);
-          a.shield = Math.max(0, a.shield - rawAlly);
-          a.hp = Math.max(0, a.hp - dmgA);
-          if (a.hp <= 0) a.downed = true;
+          damageAiAlly(a, rawAlly, 10);
         }
       });
     }
@@ -4347,10 +4344,7 @@ function triggerFloor9BroadsideBarrage() {
         state.allies.forEach((a) => {
           if (!a.downed && hitOnLane(a.x, a.z)) {
             const rawAlly = Math.round(cb.data.atk * 0.80);
-            const dmgA = Math.max(10, rawAlly - a.shield);
-            a.shield = Math.max(0, a.shield - rawAlly);
-            a.hp = Math.max(0, a.hp - dmgA);
-            if (a.hp <= 0) a.downed = true;
+            damageAiAlly(a, rawAlly, 10);
           }
         });
       }
@@ -4527,10 +4521,7 @@ function triggerFloor9PhantomAnchorJudgment({ isHp25Burst = false } = {}) {
         state.allies.forEach((a) => {
           if (!a.downed && Math.hypot(a.x - pt.x, a.z - pt.z) <= dropR) {
             const rawAlly = Math.round(cb.data.atk * 0.84);
-            const dmgA = Math.max(10, rawAlly - a.shield);
-            a.shield = Math.max(0, a.shield - rawAlly);
-            a.hp = Math.max(0, a.hp - dmgA);
-            if (a.hp <= 0) a.downed = true;
+            damageAiAlly(a, rawAlly, 10);
           }
         });
       }
@@ -4721,10 +4712,7 @@ function spawnFloor10CrossOverlayWave(bx, bz, isDiagonal = false, castDur = 1.30
         state.allies.forEach((a) => {
           if (!a.downed && hitOnBlade(a.x, a.z)) {
             const rawAlly = Math.round(cb.data.atk * 0.76);
-            const dmgA = Math.max(10, rawAlly - a.shield);
-            a.shield = Math.max(0, a.shield - rawAlly);
-            a.hp = Math.max(0, a.hp - dmgA);
-            if (a.hp <= 0) a.downed = true;
+            damageAiAlly(a, rawAlly, 10);
           }
         });
       }
@@ -4940,10 +4928,7 @@ function triggerFloor10ReaperCross() {
           state.allies.forEach((a) => {
             if (!a.downed && hitOnBlade(a.x, a.z)) {
               const rawAlly = Math.round(cb.data.atk * 0.80);
-              const dmgA = Math.max(10, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 10);
             }
           });
         }
@@ -5149,10 +5134,7 @@ function triggerFloor10PhantomGuillotine() {
         state.allies.forEach((a) => {
           if (!a.downed && hitOnLine(a.x, a.z)) {
             const rawAlly = Math.round(bNow.data.atk * 0.82);
-            const dmgA = Math.max(10, rawAlly - a.shield);
-            a.shield = Math.max(0, a.shield - rawAlly);
-            a.hp = Math.max(0, a.hp - dmgA);
-            if (a.hp <= 0) a.downed = true;
+            damageAiAlly(a, rawAlly, 10);
           }
         });
       }
@@ -5324,43 +5306,58 @@ function clearCombatEntities() {
   }
 }
 
-function buildDistinctAiAllyMesh(preferredKeys, usedModelKeys, weaponTypeId) {
-  if (isGlbEnabled()) {
-    const scaleByKey = {
-      yuuki: 0.90,
-      kirito: 0.92,
-      villager_klein: 1.02,
-      villager_knight: 1.04,
-      villager_rogue: 1.02,
-      warrior_sword_shield: 1.04
-    };
-    for (const modelKey of preferredKeys) {
-      if (usedModelKeys.has(modelKey)) continue;
-      const glb = createAnimatedGlbModel(modelKey, {
-        scale: scaleByKey[modelKey] || 1.02,
-        weaponTypeId,
-        isAlly: true,
-        glowColor: 0x22c55e
-      });
-      if (glb) {
-        usedModelKeys.add(modelKey);
-        return glb;
-      }
-    }
-  }
-  return createWeaponHeroMesh(weaponTypeId, 0x22c55e, true, perfConfig.shadows);
+const AI_ALLY_FEMALE_NAMES = new Set(['레나', '하린', '세라', '유나', '미라', '소라', '레이나', '아리아', '유진']);
+const AI_ALLY_WEAPON_GLOW = {
+  sword_shield:   0xfbbf24,
+  one_hand_sword: 0x38bdf8,
+  greatsword:     0xf97316,
+  rapier:         0xf472b6,
+  dagger:         0x34d399,
+  dual_blades:    0x38bdf8
+};
+
+// v21.79: Always build weapon-matched 3D Hero model (Kirito / Yuuki with exact weapon mesh & weapon animation set!)
+function buildDistinctAiAllyMesh(weaponTypeId, memberName = '', slotIdx = 0) {
+  const wid = resolveActiveBladeWeaponId(weaponTypeId, memberName);
+  const gender = AI_ALLY_FEMALE_NAMES.has(memberName)
+    ? 'female'
+    : (slotIdx === 1 ? 'female' : 'male');
+  const glowColor = AI_ALLY_WEAPON_GLOW[wid] || 0x38bdf8;
+  // Ground ring stays emerald green (0x22c55e) so AI allies are clearly distinguished from enemies
+  return buildHeroMesh(wid, glowColor, true, gender, 0x22c55e);
 }
 
-// === v21.57 CUSTOMIZABLE AI ALLY ROSTER (Fresh Names + 6 Active Blade Weapons Only, Zero Staff!) ===
+// v21.79: Unified AI Ally Damage Helper (applies AI's DEF = 70% player DEF + Shield absorption + hit anim)
+function damageAiAlly(a, rawDmg, minDmg = 8) {
+  if (!a || a.downed) return 0;
+  const effDef = Math.max(0, Number(a.def || 0));
+  let actual = Math.max(minDmg, Math.round(rawDmg - effDef * 0.55));
+  if ((a.shield || 0) > 0) {
+    const absorbed = Math.min(a.shield, actual);
+    a.shield = Math.max(0, a.shield - absorbed);
+    if (a.shield <= 0) a.shieldTimer = 0;
+    actual -= absorbed;
+  }
+  if (actual > 0) {
+    a.hp = Math.max(0, a.hp - actual);
+    if (a.mesh?.userData?.animCtrl && typeof a.mesh.userData.animCtrl.triggerHit === 'function') {
+      a.mesh.userData.animCtrl.triggerHit();
+    }
+  }
+  if (a.hp <= 0) a.downed = true;
+  return actual;
+}
+
+// === v21.57 + v21.79 CUSTOMIZABLE AI ALLY ROSTER (Weapon-Matched 3D Models + 70% Stats / 40% ATK / Skill CD + 10~15s) ===
 const AI_ALLY_NAME_POOL = [
   '카이토', '레나', '시온', '하린', '진우', '세라',
   '리안', '유나', '테오', '미라', '카엔', '노아',
   '소라', '레이나', '아리아', '유진'
 ];
 const AI_ALLY_SLOT_CONFIGS = [
-  { x: -2.5, z: 7.5, modelPrefs: ['villager_klein', 'villager_knight', 'warrior_sword_shield', 'villager_rogue', 'kirito', 'yuuki'] },
-  { x:  2.5, z: 7.5, modelPrefs: ['yuuki', 'villager_rogue', 'villager_knight', 'villager_klein', 'warrior_sword_shield', 'kirito'] },
-  { x:  0.0, z: 9.8, modelPrefs: ['villager_rogue', 'villager_knight', 'warrior_sword_shield', 'villager_klein', 'yuuki', 'kirito'] }
+  { x: -2.5, z: 7.5 },
+  { x:  2.5, z: 7.5 },
+  { x:  0.0, z: 9.8 }
 ];
 
 function getAiSquadRoster(charObj = save) {
@@ -5420,16 +5417,24 @@ function randomizeAiSquadWeapons(charObj = save, alsoShuffleNames = false) {
 
 function spawnAiSquad(stats) {
   if (!save.aiSquad || isOnlineMultiParty(save)) return;
-  const refAtk = Math.max(stats.patk, stats.matk);
-  const playerModelKey = state.player.mesh?.userData?.glbKey || (save?.gender === 'female' ? 'yuuki' : 'kirito');
-  const usedModelKeys = new Set([playerModelKey]);
+  const AI_STAT_RATIO = 0.70; // 30% weaker than player across HP, DEF, Crit, CDR, AtkSpd, MoveSpd
+  const AI_ATK_RATIO  = 0.40; // Lowered ATK (40% of player ATK) so player remains the clear main carry
+  const refAtk = Math.max(10, stats.patk || 0, stats.matk || 0);
+  const allyMaxHp = Math.max(120, Math.round((stats.maxHp || 220) * AI_STAT_RATIO));
+  const allyDef   = Math.max(0, Math.round((stats.def || 0) * AI_STAT_RATIO));
+  const allyAtk   = Math.max(8, Math.round(refAtk * AI_ATK_RATIO));
+  const allyCrit  = Math.max(0.03, Math.min(0.63, (stats.crit || 0.08) * AI_STAT_RATIO));
+  const allyCdr   = Math.max(0, Math.min(0.49, (stats.cdr || 0) * AI_STAT_RATIO));
+  const allyMoveSpeed = Math.max(2.6, Number(((stats.moveSpeed || 3.75) * AI_STAT_RATIO).toFixed(2)));
   const roster = getAiSquadRoster(save);
 
   roster.forEach((member, idx) => {
     const slotCfg = AI_ALLY_SLOT_CONFIGS[idx] || AI_ALLY_SLOT_CONFIGS[0];
     const wid = resolveActiveBladeWeaponId(member.weaponTypeId, member.name);
     const wt = WEAPON_TYPES[wid] || WEAPON_TYPES.one_hand_sword;
-    const mesh = buildDistinctAiAllyMesh(slotCfg.modelPrefs, usedModelKeys, wid);
+    const baseWepCd = (wt.atkCd || 0.75) / (1 + Math.max(0, stats.atkSpeedPct || 0));
+    const allyAtkCd = Math.max(0.45, Number((baseWepCd / AI_STAT_RATIO).toFixed(2)));
+    const mesh = buildDistinctAiAllyMesh(wid, member.name, idx);
     mesh.position.set(slotCfg.x, 0, slotCfg.z);
     scene.add(mesh);
     state.allies.push({
@@ -5438,10 +5443,24 @@ function spawnAiSquad(stats) {
       wep: wt,
       isSupport: idx === 2,
       x: slotCfg.x, z: slotCfg.z,
-      hp: Math.round(stats.maxHp * (wid === 'sword_shield' ? 1.25 : 0.92)),
-      maxHp: Math.round(stats.maxHp * (wid === 'sword_shield' ? 1.25 : 0.92)),
-      shield: 0, shieldTimer: 0, atk: Math.round(refAtk * 0.45),
-      downed: false, atkTimer: Math.random(), skCd: 2.2 + Math.random() * 2.4, lastBotSkillId: null, pendingBotEvents: [], supportTimer: 4.5, mesh
+      hp: allyMaxHp,
+      maxHp: allyMaxHp,
+      def: allyDef,
+      crit: allyCrit,
+      cdr: allyCdr,
+      atkCd: allyAtkCd,
+      moveSpeed: allyMoveSpeed,
+      shield: 0, shieldTimer: 0,
+      atk: allyAtk,
+      downed: false,
+      atkTimer: 0.4 + Math.random() * 0.6,
+      // Wait 10~15s (+ slight per-bot stagger) before first skill cast
+      skCd: 10.0 + Math.random() * 5.0 + idx * 1.8,
+      lastCastSkillCd: 6.0,
+      lastBotSkillId: null,
+      pendingBotEvents: [],
+      supportTimer: 6.5,
+      mesh
     });
   });
 }
@@ -6197,6 +6216,7 @@ function castBotWeaponSkill(actor, targetX, targetZ, { isDuelOpp = false, onHit 
   const skillObj = SKILLS[sid];
   if (!skillObj) return false;
   actor.lastBotSkillId = sid;
+  actor.lastCastSkillCd = Math.max(2.0, Number(skillObj.cd || 6.0));
 
   const dx = targetX - actor.x;
   const dz = targetZ - actor.z;
@@ -11603,10 +11623,7 @@ function updateMobs(dt) {
           if (!a.downed && !m.chargeHitAllies.has(aIdx) && Math.hypot(a.x - m.x, a.z - m.z) <= hitR) {
             m.chargeHitAllies.add(aIdx);
             const rawAlly = Math.round(m.atk * (m.isMidBoss ? 0.76 : 0.68));
-            const dmg = Math.max(5, rawAlly - a.shield);
-            a.shield = Math.max(0, a.shield - rawAlly);
-            a.hp = Math.max(0, a.hp - dmg);
-            if (a.hp <= 0) a.downed = true;
+            damageAiAlly(a, rawAlly, 5);
           }
         });
       }
@@ -11632,10 +11649,7 @@ function updateMobs(dt) {
           if (!a.downed && !m.chargeHitAllies.has(aIdx) && Math.hypot(a.x - m.x, a.z - m.z) <= hitR) {
             m.chargeHitAllies.add(aIdx);
             const rawAlly = Math.round(m.atk * (m.isMidBoss ? 0.72 : 0.65));
-            const dmg = Math.max(5, rawAlly - a.shield);
-            a.shield = Math.max(0, a.shield - rawAlly);
-            a.hp = Math.max(0, a.hp - dmg);
-            if (a.hp <= 0) a.downed = true;
+            damageAiAlly(a, rawAlly, 5);
           }
         });
       }
@@ -11793,10 +11807,7 @@ function updateMobs(dt) {
         state.allies.forEach((a) => {
           if (!a.downed && Math.hypot(a.x - m.x, a.z - m.z) <= hitR) {
             const rawAlly = Math.round(strikeAtk * (m.isMidBoss ? 0.7 : 0.65));
-            const dmg = Math.max(5, rawAlly - a.shield);
-            a.shield = Math.max(0, a.shield - rawAlly);
-            a.hp = Math.max(0, a.hp - dmg);
-            if (a.hp <= 0) a.downed = true;
+            damageAiAlly(a, rawAlly, 5);
           }
         });
       }
@@ -12308,10 +12319,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && isHit(a.x, a.z)) {
               const rawAlly = Math.round(b.data.atk * 0.86);
-              const dmgA = Math.max(10, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 10);
             }
           });
         }
@@ -12463,10 +12471,7 @@ function updateBoss(dt) {
         if (!a.downed && (cb.allyHitCds[idx] || 0) <= 0 && checkHitBlade(a.x, a.z)) {
           cb.allyHitCds[idx] = 0.70;
           const rawAlly = Math.round(b.data.atk * 0.72);
-          const dmgA = Math.max(10, rawAlly - a.shield);
-          a.shield = Math.max(0, a.shield - rawAlly);
-          a.hp = Math.max(0, a.hp - dmgA);
-          if (a.hp <= 0) a.downed = true;
+          damageAiAlly(a, rawAlly, 10);
         }
       });
 
@@ -12566,10 +12571,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && isPointInCone(a.x, a.z, cb.x, cb.z, slashR, aimAng)) {
               const rawAlly = Math.round(cb.data.atk * 0.76);
-              const dmgA = Math.max(8, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 8);
             }
           });
         }
@@ -12666,10 +12668,7 @@ function updateBoss(dt) {
         state.allies.forEach((a) => {
           if (!a.downed && Math.hypot(a.x - mx, a.z - mz) <= cr) {
             const rawAlly = Math.round(b.data.atk * 0.85);
-            const dmgA = Math.max(10, rawAlly - a.shield);
-            a.shield = Math.max(0, a.shield - rawAlly);
-            a.hp = Math.max(0, a.hp - dmgA);
-            if (a.hp <= 0) a.downed = true;
+            damageAiAlly(a, rawAlly, 10);
           }
         });
       }
@@ -12777,10 +12776,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && isPointInCone(a.x, a.z, cb.x, cb.z, slashR, aimAng)) {
               const rawAlly = Math.round(cb.data.atk * 0.74);
-              const dmgA = Math.max(8, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 8);
             }
           });
         }
@@ -13020,10 +13016,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && isPointInCone(a.x, a.z, cb.x, cb.z, whipR, aimAng)) {
               const rawAlly = Math.round(cb.data.atk * 0.72);
-              const dmgA = Math.max(8, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 8);
             }
           });
         }
@@ -13115,10 +13108,7 @@ function updateBoss(dt) {
             state.allies.forEach((a) => {
               if (!a.downed && Math.hypot(a.x - pt.x, a.z - pt.z) <= spikeR) {
                 const rawAlly = Math.round(cb.data.atk * 0.80 * atkMult);
-                const dmgA = Math.max(10, rawAlly - a.shield);
-                a.shield = Math.max(0, a.shield - rawAlly);
-                a.hp = Math.max(0, a.hp - dmgA);
-                if (a.hp <= 0) a.downed = true;
+                damageAiAlly(a, rawAlly, 10);
               }
             });
           }
@@ -13207,10 +13197,7 @@ function updateBoss(dt) {
             state.allies.forEach((a) => {
               if (!a.downed && hitOnLine(a.x, a.z)) {
                 const rawAlly = Math.round(cb.data.atk * 0.88 * atkMult);
-                const dmgA = Math.max(10, rawAlly - a.shield);
-                a.shield = Math.max(0, a.shield - rawAlly);
-                a.hp = Math.max(0, a.hp - dmgA);
-                if (a.hp <= 0) a.downed = true;
+                damageAiAlly(a, rawAlly, 10);
               }
             });
           }
@@ -13249,10 +13236,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && isPointInCone(a.x, a.z, cb.x, cb.z, swipeR, aimAng)) {
               const rawAlly = Math.round(cb.data.atk * 0.74 * atkMult);
-              const dmgA = Math.max(8, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 8);
             }
           });
         }
@@ -13355,10 +13339,7 @@ function updateBoss(dt) {
             state.allies.forEach((a) => {
               if (!a.downed && Math.hypot(a.x - pt.x, a.z - pt.z) <= rootR) {
                 const rawAlly = Math.round(cb.data.atk * 0.80);
-                const dmgA = Math.max(10, rawAlly - a.shield);
-                a.shield = Math.max(0, a.shield - rawAlly);
-                a.hp = Math.max(0, a.hp - dmgA);
-                if (a.hp <= 0) a.downed = true;
+                damageAiAlly(a, rawAlly, 10);
               }
             });
           }
@@ -13450,10 +13431,7 @@ function updateBoss(dt) {
             state.allies.forEach((a) => {
               if (!a.downed && hitOnLine(a.x, a.z)) {
                 const rawAlly = Math.round(cb.data.atk * 0.86);
-                const dmgA = Math.max(10, rawAlly - a.shield);
-                a.shield = Math.max(0, a.shield - rawAlly);
-                a.hp = Math.max(0, a.hp - dmgA);
-                if (a.hp <= 0) a.downed = true;
+                damageAiAlly(a, rawAlly, 10);
               }
             });
           }
@@ -13493,10 +13471,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && isPointInCone(a.x, a.z, cb.x, cb.z, swipeR, aimAng)) {
               const rawAlly = Math.round(cb.data.atk * 0.72);
-              const dmgA = Math.max(8, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 8);
             }
           });
         }
@@ -13556,10 +13531,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && Math.hypot(a.x - cb.x, a.z - cb.z) <= innerR) {
               const rawAlly = Math.round(cb.data.atk * 0.82);
-              const dmgA = Math.max(10, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 10);
             }
           });
           if (isOnlineHost(save)) {
@@ -13584,10 +13556,7 @@ function updateBoss(dt) {
               state.allies.forEach((a) => {
                 if (!a.downed && Math.hypot(a.x - cb2.x, a.z - cb2.z) <= outerR) {
                   const rawAlly = Math.round(cb2.data.atk * 0.85);
-                  const dmgA = Math.max(10, rawAlly - a.shield);
-                  a.shield = Math.max(0, a.shield - rawAlly);
-                  a.hp = Math.max(0, a.hp - dmgA);
-                  if (a.hp <= 0) a.downed = true;
+                  damageAiAlly(a, rawAlly, 10);
                 }
               });
             }
@@ -13672,10 +13641,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && hitOnLine(a.x, a.z)) {
               const rawAlly = Math.round(cb.data.atk * 0.88);
-              const dmgA = Math.max(10, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 10);
             }
           });
         }
@@ -13723,10 +13689,7 @@ function updateBoss(dt) {
             state.allies.forEach((a) => {
               if (!a.downed && Math.hypot(a.x - pt.x, a.z - pt.z) <= rockR) {
                 const rawAlly = Math.round(b.data.atk * 0.78);
-                const dmgA = Math.max(10, rawAlly - a.shield);
-                a.shield = Math.max(0, a.shield - rawAlly);
-                a.hp = Math.max(0, a.hp - dmgA);
-                if (a.hp <= 0) a.downed = true;
+                damageAiAlly(a, rawAlly, 10);
               }
             });
           }
@@ -13765,10 +13728,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && isPointInCone(a.x, a.z, cb.x, cb.z, swipeR, aimAng)) {
               const rawAlly = Math.round(cb.data.atk * 0.72);
-              const dmgA = Math.max(8, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 8);
             }
           });
         }
@@ -13817,10 +13777,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && Math.hypot(a.x - cb.x, a.z - cb.z) <= slamR) {
               const rawAlly = Math.round(cb.data.atk * 0.85);
-              const dmgA = Math.max(10, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 10);
             }
           });
         }
@@ -13872,10 +13829,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && hitOnLine(a.x, a.z)) {
               const rawAlly = Math.round(cb.data.atk * 0.88);
-              const dmgA = Math.max(10, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 10);
             }
           });
         }
@@ -13926,10 +13880,7 @@ function updateBoss(dt) {
             state.allies.forEach((a) => {
               if (!a.downed && Math.hypot(a.x - zPt.x, a.z - zPt.z) <= blastR) {
                 const rawAlly = Math.round(b.data.atk * 0.80);
-                const dmgA = Math.max(10, rawAlly - a.shield);
-                a.shield = Math.max(0, a.shield - rawAlly);
-                a.hp = Math.max(0, a.hp - dmgA);
-                if (a.hp <= 0) a.downed = true;
+                damageAiAlly(a, rawAlly, 10);
               }
             });
           }
@@ -13969,10 +13920,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && isPointInCone(a.x, a.z, cb.x, cb.z, cleaveR, aimAng)) {
               const rawAlly = Math.round(cb.data.atk * 0.72);
-              const dmgA = Math.max(10, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 10);
             }
           });
         }
@@ -14039,10 +13987,7 @@ function updateBoss(dt) {
             state.allies.forEach((a) => {
               if (!a.downed && Math.hypot(a.x - zPt.x, a.z - zPt.z) <= blastR) {
                 const rawAlly = Math.round(b.data.atk * 0.78);
-                const dmgA = Math.max(10, rawAlly - a.shield);
-                a.shield = Math.max(0, a.shield - rawAlly);
-                a.hp = Math.max(0, a.hp - dmgA);
-                if (a.hp <= 0) a.downed = true;
+                damageAiAlly(a, rawAlly, 10);
               }
             });
           }
@@ -14092,10 +14037,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && hitOnLine(a.x, a.z)) {
               const rawAlly = Math.round(cb.data.atk * 0.88);
-              const dmgA = Math.max(10, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 10);
             }
           });
         }
@@ -14157,10 +14099,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && checkCone(a.x, a.z)) {
               const rawAlly = Math.round(cb.data.atk * 0.65);
-              const dmgA = Math.max(8, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 8);
             }
           });
         }
@@ -14323,10 +14262,7 @@ function updateBoss(dt) {
         state.allies.forEach((a) => {
           if (!a.downed && isPointInCone(a.x, a.z, b.x, b.z, st.radius, st.ang)) {
             const rawAlly = Math.round(b.data.atk * st.mult * 0.75);
-            const dmg = Math.max(8, rawAlly - a.shield);
-            a.shield = Math.max(0, a.shield - rawAlly);
-            a.hp = Math.max(0, a.hp - dmg);
-            if (a.hp <= 0) a.downed = true;
+            damageAiAlly(a, rawAlly, 8);
           }
         });
         if (st.isFinal) setMechanicBanner('');
@@ -14364,10 +14300,7 @@ function updateBoss(dt) {
       if (!a.downed && !b.chargeHitAllies.has(aIdx) && Math.hypot(a.x - b.x, a.z - b.z) <= hitR) {
         b.chargeHitAllies.add(aIdx);
         const rawAlly = Math.round(b.data.atk * (isAssassinThrust ? 0.85 : 0.9));
-        const dmg = Math.max(10, rawAlly - a.shield);
-        a.shield = Math.max(0, a.shield - rawAlly);
-        a.hp = Math.max(0, a.hp - dmg);
-        if (a.hp <= 0) a.downed = true;
+        damageAiAlly(a, rawAlly, 10);
       }
     });
     if (b.chargeTimer <= 0) {
@@ -14713,10 +14646,7 @@ function updateBoss(dt) {
           state.allies.forEach((a) => {
             if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= slamRadius) {
               const rawAlly = Math.round(b.data.atk * 0.8);
-              const dmg = Math.max(10, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmg);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 10);
             }
           });
         }
@@ -14738,7 +14668,7 @@ function updateBoss(dt) {
             if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= 8.5) {
               damagePlayer(b.data.atk * 1.6, b.element || 'none', b, { unblockable: true });
             }
-            state.allies.forEach((a) => { if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= 8.5) a.hp = Math.max(0, a.hp - b.data.atk * 1.1); });
+            state.allies.forEach((a) => { if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= 8.5) damageAiAlly(a, Math.round(b.data.atk * 1.1), 10); });
           }
         }
       });
@@ -14792,10 +14722,7 @@ function updateBoss(dt) {
           }
           state.allies.forEach((a) => {
             if (!a.downed && isPointInCone(a.x, a.z, b.x, b.z, coneRadius, coneAng)) {
-              const dmg = Math.max(10, Math.round(b.data.atk * 0.7) - a.shield);
-              a.shield = Math.max(0, a.shield - Math.round(b.data.atk * 0.7));
-              a.hp = Math.max(0, a.hp - dmg);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, Math.round(b.data.atk * 0.7), 10);
             }
           });
         }
@@ -14873,26 +14800,30 @@ function updateAllies(dt) {
         aMoving = false;
       } else if (a.atkTimer <= 0 && (a.skCd || 0) <= 0 && dist <= a.wep.range + 1.25) {
         aMoving = false;
-        a.atkTimer = Math.max(1.25, a.wep.atkCd * 1.6);
-        a.skCd = 5.4 + Math.random() * 2.4;
-        castBotWeaponSkill(a, targetMob.x, targetMob.z, {
+        const castOk = castBotWeaponSkill(a, targetMob.x, targetMob.z, {
           isDuelOpp: false,
           onHit: (ratio, isCritFlag, extraRange) => {
             if (state.mode !== 'combat' || state.combatType !== 'dungeon' || a.downed) return;
             const hitR = a.wep.range + (extraRange || 1.2);
             const hitMobs = state.mobs.filter((m) => m && m.hp > 0 && Math.hypot(m.x - a.x, m.z - a.z) <= hitR + 1.2);
-            const skDmg = Math.max(1, Math.round(a.atk * 1.75 * ratio));
-            const skStag = Math.max(1, Math.round((a.weaponTypeId === 'sword_shield' ? 22 : 12) * ratio));
-            hitMobs.forEach((m) => damageMob(m, skDmg, Boolean(isCritFlag), skStag, 'phys'));
+            const isCrit = Boolean(isCritFlag) || Math.random() < (a.crit || 0.06);
+            const skDmg = Math.max(1, Math.round(a.atk * 1.45 * ratio * (isCrit ? 1.45 : 1.0)));
+            const skStag = Math.max(1, Math.round((a.weaponTypeId === 'sword_shield' ? 18 : 10) * ratio));
+            hitMobs.forEach((m) => damageMob(m, skDmg, isCrit, skStag, 'phys'));
           }
         });
+        a.atkTimer = Math.max(a.atkCd || 1.05, (a.swingTimer || 0.65) + 0.25);
+        const effSkillCd = Math.max(1.5, Number(a.lastCastSkillCd || 6.0) * (1 - (a.cdr || 0)));
+        a.skCd = (castOk ? effSkillCd : 0) + 10.0 + Math.random() * 5.0;
       } else if (a.atkTimer <= 0 && dist <= a.wep.range + 0.45) {
         aMoving = false;
         a.mesh.rotation.y = Math.atan2(dx, dz);
-        a.atkTimer = Math.max(1.1, a.wep.atkCd * 1.45);
+        a.atkTimer = Math.max(0.45, a.atkCd || (a.wep.atkCd * 1.43));
         a.swingTimer = Math.max(0.34, Math.min(0.62, a.wep.atkCd * 0.65));
         if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.triggerAttack(null, a.wep.atkCd); }
-        damageMob(targetMob, a.atk, false, a.weaponTypeId === 'sword_shield' ? 14 : 6, a.wep.dmgType);
+        const isCrit = Math.random() < (a.crit || 0.06);
+        const hitDmg = Math.max(1, Math.round(a.atk * (isCrit ? 1.45 : 1.0)));
+        damageMob(targetMob, hitDmg, isCrit, a.weaponTypeId === 'sword_shield' ? 12 : 5, a.wep.dmgType);
       } else {
         const stopGoal = Math.max(1.2, a.wep.range - 0.12);
         const resumeDist = a.wep.range + 0.72;
@@ -14903,7 +14834,7 @@ function updateAllies(dt) {
         }
         if (a.isChasing && dist > stopGoal) {
           aMoving = true;
-          const step = Math.min(4.2 * dt, dist - stopGoal);
+          const step = Math.min((a.moveSpeed || 2.8) * dt, dist - stopGoal);
           a.x += (dx / dist) * step;
           a.z += (dz / dist) * step;
           if (dist - step <= stopGoal + 0.02) a.isChasing = false;
@@ -14954,37 +14885,41 @@ function updateAllies(dt) {
       aMoving = false;
     } else if (a.atkTimer <= 0 && (a.skCd || 0) <= 0 && dist <= desiredRange + 1.35 && !shareTg && !safeFlowerGoal && !targetTotem && !bossReflectActive) {
       aMoving = false;
-      a.atkTimer = Math.max(1.25, a.wep.atkCd * 1.6);
-      a.skCd = 5.6 + Math.random() * 2.4;
-      castBotWeaponSkill(a, state.boss.x, state.boss.z, {
+      const castOk = castBotWeaponSkill(a, state.boss.x, state.boss.z, {
         isDuelOpp: false,
         onHit: (ratio, isCritFlag) => {
           if (state.mode !== 'combat' || state.combatType !== 'boss' || !state.boss || state.boss.hp <= 0 || a.downed) return;
           if ((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) return;
-          const skDmg = Math.max(1, Math.round(a.atk * 1.75 * ratio));
-          const skStag = Math.max(1, Math.round((a.weaponTypeId === 'sword_shield' ? 24 : 12) * ratio));
-          applyBossDamage(skDmg, Boolean(isCritFlag), false, skStag, 'phys');
+          const isCrit = Boolean(isCritFlag) || Math.random() < (a.crit || 0.06);
+          const skDmg = Math.max(1, Math.round(a.atk * 1.45 * ratio * (isCrit ? 1.45 : 1.0)));
+          const skStag = Math.max(1, Math.round((a.weaponTypeId === 'sword_shield' ? 18 : 10) * ratio));
+          applyBossDamage(skDmg, isCrit, false, skStag, 'phys');
           if (state.mobs.length > 0) {
             state.mobs.filter((m) => m && m.hp > 0 && Math.hypot(m.x - a.x, m.z - a.z) <= a.wep.range + 2.5).forEach((m) => {
-              damageMob(m, skDmg, Boolean(isCritFlag), skStag, 'phys');
+              damageMob(m, skDmg, isCrit, skStag, 'phys');
             });
           }
         }
       });
+      a.atkTimer = Math.max(a.atkCd || 1.05, (a.swingTimer || 0.65) + 0.25);
+      const effSkillCd = Math.max(1.5, Number(a.lastCastSkillCd || 6.0) * (1 - (a.cdr || 0)));
+      a.skCd = (castOk ? effSkillCd : 0) + 10.0 + Math.random() * 5.0;
     } else if (a.atkTimer <= 0 && dist <= desiredRange + 0.55 && !shareTg && !safeFlowerGoal && (!bossReflectActive || targetTotem)) {
       aMoving = false;
       a.mesh.rotation.y = Math.atan2(dx, dz);
-      a.atkTimer = Math.max(1.1, a.wep.atkCd * 1.45);
+      a.atkTimer = Math.max(0.45, a.atkCd || (a.wep.atkCd * 1.43));
       a.swingTimer = Math.max(0.34, Math.min(0.62, a.wep.atkCd * 0.65));
       if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.triggerAttack(null, a.wep.atkCd); }
+      const isCrit = Math.random() < (a.crit || 0.06);
+      const hitDmg = Math.max(1, Math.round(a.atk * (isCrit ? 1.45 : 1.0)));
       if (targetTotem) {
-        targetTotem.hp -= a.atk;
+        targetTotem.hp -= hitDmg;
         if (targetTotem.hp <= 0) {
           const tIdx = state.totems.indexOf(targetTotem);
           if (tIdx !== -1) onTotemDestroyedAt(tIdx);
         }
       } else {
-        applyBossDamage(a.atk, false, false, a.weaponTypeId === 'sword_shield' ? 16 : 7, a.wep.dmgType);
+        applyBossDamage(hitDmg, isCrit, false, a.weaponTypeId === 'sword_shield' ? 12 : 5, a.wep.dmgType);
       }
     } else {
       const stopGoal = Math.max(0.7, desiredRange - 0.12);
@@ -14996,7 +14931,7 @@ function updateAllies(dt) {
       }
       if (a.isChasing && dist > stopGoal) {
         aMoving = true;
-        const step = Math.min(4.2 * dt, dist - stopGoal);
+        const step = Math.min((a.moveSpeed || 2.8) * dt, dist - stopGoal);
         a.x += (dx / dist) * step;
         a.z += (dz / dist) * step;
         if (dist - step <= stopGoal + 0.02) a.isChasing = false;
@@ -16531,8 +16466,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_79Note = {
+    version: 'v2.1.79 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[던전·보스 AI 동료 무기별 3D 모델 완전 적용] 기존 고정 NPC 모델 대신 각 동료가 장착한 무기(검방·한손검·대검·레이피어·단검·이도류)에 맞는 영웅 3D 모델과 무기별 오라·전용 모션을 그대로 장착하도록 개편',
+      '[AI 동료 능력치 밸런스 조정] 체력·방어력·치명타·쿨타임 감소·공격속도·이동속도를 내 능력치 대비 30% 낮게(70% 수준) 통일하고, 공격력은 내 공격력의 40%(스킬 계수 1.45배)로 추가 하향해 플레이어가 메인 딜러로 활약하도록 밸런싱 (아군 피격 39곳 전체에 방어력·보호막 공용 연산 적용)',
+      '[AI 동료 스킬 사용 주기 조정] 스킬을 난사하지 않고, 사용한 스킬의 쿨타임이 모두 돈 뒤 추가로 10~15초가 지난 시점에 한 번씩만 스킬을 사용하도록 개편'
+    ]
+  };
   const v2_1_78_2Note = {
-    version: 'v2.1.78.2 (현재 버전)',
+    version: 'v2.1.78.2',
     date: '2026-12-08',
     items: [
       '[가로모드 마을 퀘스트 바 우측 하단 고정] 가로모드에서 마을 하단 퀘스트 바(#town-quest-bar)가 기존 중앙 정렬 transform 영향으로 가운데 밑에 뜨던 문제를 수정해 깔끔하게 우측 하단에 고정 배치',
@@ -17777,7 +17721,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -18858,10 +18802,7 @@ function animate(now) {
               consumed = true;
               combatVfx.spawnHitSparks({ x: p.x, y: 1.2, z: p.z, color: p.color || 0xc084fc, count: 8 });
               const rawAlly = Math.round(p.dmg * 0.72);
-              const dmgA = Math.max(8, rawAlly - a.shield);
-              a.shield = Math.max(0, a.shield - rawAlly);
-              a.hp = Math.max(0, a.hp - dmgA);
-              if (a.hp <= 0) a.downed = true;
+              damageAiAlly(a, rawAlly, 8);
               break;
             }
           }
