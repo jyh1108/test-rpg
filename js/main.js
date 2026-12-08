@@ -3271,6 +3271,7 @@ function applyClientWorldSnapshot(ws) {
         if (lm._predictedDead) {
           if (lm.mesh) scene.remove(lm.mesh);
         } else {
+          if (typeof saoMonsterDeathAudio !== 'undefined') saoMonsterDeathAudio.play(lm.isMidBoss ? 'midboss' : 'mob');
           combatVfx.addDyingMesh(lm.mesh, { isMidBoss: Boolean(lm.isMidBoss), x: lm.x, z: lm.z });
         }
         grantPersonalMobKillReward(lm);
@@ -3363,6 +3364,7 @@ function applyClientWorldSnapshot(ws) {
           if (lm._predictedDead) {
             if (lm.mesh) scene.remove(lm.mesh);
           } else if (lm.mesh) {
+            if (typeof saoMonsterDeathAudio !== 'undefined') saoMonsterDeathAudio.play(lm.isMidBoss ? 'midboss' : 'mob');
             combatVfx.addDyingMesh(lm.mesh, { isMidBoss: Boolean(lm.isMidBoss), x: lm.x, z: lm.z });
           }
         }
@@ -4062,6 +4064,7 @@ initPartyBoardUI({
       if (!state.victoryPending) {
         if (state.boss && state.boss.mesh) {
           removeBossWorldHud(state.boss);
+          if (typeof saoMonsterDeathAudio !== 'undefined') saoMonsterDeathAudio.play('boss');
           combatVfx.addDyingMesh(state.boss.mesh, { isBoss: true, x: state.boss.x, z: state.boss.z });
           state.boss.mesh = null;
           state.boss.hp = 0;
@@ -8908,6 +8911,7 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
       mob._predictedDeadAt = Date.now();
       removeMobHpBar(mob);
       if (mob.mesh) mob.mesh.visible = false;
+      if (typeof saoMonsterDeathAudio !== 'undefined') saoMonsterDeathAudio.play(mob.isMidBoss ? 'instant_midboss' : 'instant_mob');
       combatVfx.spawnPolygonShatter({
         x: mob.x,
         y: mob.isMidBoss ? 1.25 : 0.85,
@@ -8941,6 +8945,7 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
 
   if (mob.hp <= 0) {
     removeMobHpBar(mob);
+    if (typeof saoMonsterDeathAudio !== 'undefined') saoMonsterDeathAudio.play(mob.isMidBoss ? 'midboss' : 'mob');
     combatVfx.addDyingMesh(mob.mesh, { isMidBoss: Boolean(mob.isMidBoss), x: mob.x, z: mob.z });
     if (mob.isMidBoss) state.shakeTimer = 0.25;
     const idx = state.mobs.indexOf(mob);
@@ -12318,6 +12323,7 @@ function onTotemDestroyedAt(idx) {
   const tx = t?.x || 0, tz = t?.z || 0;
   removeTotemAndCleanup(t);
   state.totems.splice(idx, 1);
+  if (typeof saoMonsterDeathAudio !== 'undefined') saoMonsterDeathAudio.play('totem');
   combatVfx.spawnPolygonShatter({ x: tx, y: 1.0, z: tz, radius: 0.55, height: 1.3, solidCount: 28, glowCount: 18, sizeMult: 0.92, flashScale: 2.8, waveRadius: 2.2 });
   if (wasF10) {
     combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0xc084fc, maxRadius: 4.5, duration: 0.42 });
@@ -12623,6 +12629,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     state.mobs = [];
     setMechanicBanner('');
     if (state.boss.mesh) {
+      if (typeof saoMonsterDeathAudio !== 'undefined') saoMonsterDeathAudio.play('boss');
       combatVfx.addDyingMesh(state.boss.mesh, { isBoss: true, x: state.boss.x, z: state.boss.z });
       state.boss.mesh = null;
     }
@@ -17449,6 +17456,124 @@ const saoSkillChargeAudio = (() => {
   return { preload, playAndThen, stopActive, getExpectedDurationSec };
 })();
 
+// ==============================================================================
+// V21.106 MONSTER / MID-BOSS / FLOOR BOSS DEATH SHATTER SOUND ENGINE
+// Synced to exact 3D addDyingMesh preDelay (mob 0.55s · midboss 0.78s · boss 1.15s)
+// Peak shatter boom in monster_death.mp3 (3.918s) occurs at ~2.18s:
+//   (2.18 - offset) / playbackRate === preDelay!
+// ==============================================================================
+const MONSTER_DEATH_SOUND_URL = './assets/audio/monster_death.mp3';
+
+const saoMonsterDeathAudio = (() => {
+  let ctx = null;
+  let decodedBuffer = null;
+  let decoding = false;
+  const lastPlayedAt = {};
+
+  // Exact acoustic sync profiles per monster vanish speed
+  const PROFILES = {
+    mob:             { offset: 1.48, rate: 1.28, volMult: 0.62, minGapMs: 70 },  // (2.18-1.48)/1.28 = 0.547s == 0.55s preDelay
+    midboss:         { offset: 1.34, rate: 1.08, volMult: 0.82, minGapMs: 120 }, // (2.18-1.34)/1.08 = 0.778s == 0.78s preDelay
+    boss:            { offset: 1.14, rate: 0.90, volMult: 1.00, minGapMs: 300 }, // (2.18-1.14)/0.90 = 1.156s == 1.15s preDelay
+    instant_mob:     { offset: 2.10, rate: 1.26, volMult: 0.60, minGapMs: 70 },  // Client predicted instant shatter
+    instant_midboss: { offset: 2.08, rate: 1.08, volMult: 0.80, minGapMs: 120 },
+    totem:           { offset: 2.12, rate: 1.36, volMult: 0.52, minGapMs: 70 }   // Totem / Soul Crystal shatter
+  };
+
+  const ensureCtx = () => {
+    if (!ctx && typeof window !== 'undefined') {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        try { ctx = new Ctx(); } catch {}
+      }
+    }
+    if (ctx && ctx.state === 'suspended') {
+      try { ctx.resume().catch(() => {}); } catch {}
+    }
+    return ctx;
+  };
+
+  const preload = () => {
+    const c = ensureCtx();
+    if (!c || decodedBuffer || decoding) return;
+    decoding = true;
+    fetch(MONSTER_DEATH_SOUND_URL)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((ab) => (ab && c ? c.decodeAudioData(ab) : null))
+      .then((buf) => { if (buf) decodedBuffer = buf; })
+      .catch(() => {})
+      .finally(() => { decoding = false; });
+  };
+
+  if (typeof window !== 'undefined') {
+    const warmOnce = () => { preload(); };
+    window.addEventListener('pointerdown', warmOnce, { passive: true, once: true, capture: true });
+    window.addEventListener('touchstart', warmOnce, { passive: true, once: true, capture: true });
+    window.addEventListener('keydown', warmOnce, { passive: true, once: true, capture: true });
+  }
+
+  const play = (tier = 'mob') => {
+    const baseSfxGain = typeof AincradBgmManager !== 'undefined' ? AincradBgmManager.getSfxGain() : 0.65;
+    if (baseSfxGain <= 0.001) return;
+
+    const prof = PROFILES[tier] || PROFILES.mob;
+    const nowMs = performance.now();
+    const gapKey = tier === 'boss' ? 'boss' : (tier.includes('midboss') ? 'midboss' : 'mob');
+    if (nowMs - (lastPlayedAt[gapKey] || 0) < prof.minGapMs) return;
+    lastPlayedAt[gapKey] = nowMs;
+
+    const targetVol = Math.max(0.02, Math.min(1.0, baseSfxGain * prof.volMult));
+    const jitterRate = tier === 'mob' || tier === 'instant_mob'
+      ? prof.rate * (0.97 + Math.random() * 0.06)
+      : prof.rate;
+
+    // Prefer decoded Web Audio Buffer (zero latency, exact offset, click-free 25ms fade-in!)
+    const c = ensureCtx();
+    if (c && decodedBuffer) {
+      try {
+        const safeOffset = Math.max(0, Math.min(decodedBuffer.duration - 0.15, prof.offset));
+        const src = c.createBufferSource();
+        src.buffer = decodedBuffer;
+        src.playbackRate.setValueAtTime(jitterRate, c.currentTime);
+
+        const g = c.createGain();
+        const t0 = c.currentTime;
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(targetVol, t0 + 0.028);
+
+        src.connect(g);
+        g.connect(c.destination);
+        src.start(t0, safeOffset);
+        return;
+      } catch {}
+    }
+
+    // Fallback: HTML5 Audio element (triggers preload for all future kills)
+    preload();
+    try {
+      const el = new Audio(MONSTER_DEATH_SOUND_URL);
+      el.volume = targetVol;
+      el.playbackRate = jitterRate;
+      el.playsInline = true;
+      const startPlay = () => {
+        try {
+          if (prof.offset > 0 && (!el.duration || prof.offset < el.duration - 0.15)) {
+            el.currentTime = prof.offset;
+          }
+        } catch {}
+        el.play().catch(() => {});
+      };
+      if (el.readyState >= 1) startPlay();
+      else {
+        el.addEventListener('loadedmetadata', startPlay, { once: true });
+        el.load();
+      }
+    } catch {}
+  };
+
+  return { preload, play };
+})();
+
 let _skillChargeTokenSeq = 0;
 
 function syncSkillChargeButtonUi() {
@@ -18880,8 +19005,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_106Note = {
+    version: 'v2.1.106 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[몬스터·중간보스·보스 소멸 속도별 전용 소멸음 동기화] 첨부된 소멸음(monster_death.mp3)의 파열 피크 시점을 3D 폴리곤 붕괴 타이밍에 정밀 맞춤 — 일반 몬스터(0.55초 · 1.28배속 경쾌한 파열), 중간보스(0.78초 · 1.08배속), 층 보스(1.15초 · 0.90배속 웅장한 대폭발) 및 토템·수정 파괴음까지 속도·무게감·볼륨 차별화 적용 (설정 [효과음] 슬라이더 연동)'
+    ]
+  };
   const v2_1_105Note = {
-    version: 'v2.1.105 (현재 버전)',
+    version: 'v2.1.105',
     date: '2026-12-09',
     items: [
       '[1~10층 보스방 전용 BGM 6종 완비] 1층 보스(bgm_boss_f1), 2층 보스(bgm_boss_f2), 3·5·7·9층 홀수 보스(bgm_boss_odd), 4·6·8층 나머지 보스 교대 배치(4·8층 나머지보스방1 / 6층 나머지보스방2), 10층 최종 보스(막바지 보스) 전용 BGM을 전체 적용',
@@ -20430,7 +20562,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -20974,7 +21106,7 @@ function renderPartyModal() {
             <strong id="val-sao-bgm-pct">${AincradBgmManager.getPrefs().bgmPct}%</strong>
           </label>
           <label class="sao-bgm-row">
-            <span>⚔️ 스킬음</span>
+            <span>⚔️ 효과음</span>
             <input type="range" id="rng-sao-sfx-pct" min="0" max="100" value="${AincradBgmManager.getPrefs().sfxPct}" />
             <strong id="val-sao-sfx-pct">${AincradBgmManager.getPrefs().sfxPct}%</strong>
           </label>
