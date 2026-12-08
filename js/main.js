@@ -16501,8 +16501,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_83Note = {
+    version: 'v2.1.83 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[한손검 & 검방 3D 무기 GLB 경로 직결 + 다중 자동 탐색] 무기 3D 모델 기본 경로를 assets/weapons/one_hand_sword_t1~3.glb로 바로 연결하고, assets/models/weapons/ 및 assets/models/ 자동 폴백 탐색까지 지원해 파일 재이동 없이 즉시 1~3단계 검 외형이 적용되도록 수정',
+      '[세트 보너스 단계별 접기/펼치기 아코디언] 1·2·3단계 세트를 기본 1줄 요약으로 컴팩트하게 접어 두고 각 단계 탭 시 개별 펼치기/접기 및 우측 상단 전체 펼치기/접기 토글을 지원 (총 적용 합산 바는 항상 표시)',
+      '[장비 상세창 현재 화면 중앙 고정] 가방 아래로 스크롤한 상태에서 장비를 눌러도 맨 위가 아니라 현재 보고 있는 화면 중앙에 바로 상세 팝업이 뜨도록 뷰포트 고정 처리'
+    ]
+  };
   const v2_1_82_1Note = {
-    version: 'v2.1.82.1 (현재 버전)',
+    version: 'v2.1.82.1',
     date: '2026-12-08',
     items: [
       '[세로모드 인벤토리 장비창·가방 겹침 긴급 수정] v21.82 가로모드 스크롤 보정 시 좌측 장비 컬럼에 min-height: 0이 세로모드에도 적용되어 장비·프리셋 하단과 가방 목록이 겹치던 문제를 세로/가로 전용 규칙으로 분리해 완전 해결',
@@ -17804,7 +17813,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -19495,6 +19504,7 @@ function upgradeSaoIconsInRoot(root) {
 
 if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
   let _sanitizingPureBladeUi = false;
+  const _saoExpandedSetIds = new Set(); // v21.83: per-tier fold/unfold state (default: all collapsed for compact UI)
   const sanitizePureBladeUiRoot = (root) => {
     if (!root || root.nodeType !== 1) return;
     const modalId = root.id || root.closest?.('.modal')?.id || '';
@@ -19915,6 +19925,22 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             }
           }
         }
+
+        // v21.83: Always pin Equipment Detail Popup to the user's CURRENT viewport (never stuck at scrollTop=0!)
+        const detOverlay = detCard.closest('.inv-detail-overlay, .inv-detail-backdrop') || (
+          detCard.parentElement &&
+          detCard.parentElement !== root &&
+          !detCard.parentElement.querySelector('[data-uid]:not(.inv-detail-card [data-uid]), .inv-right-header') &&
+          detCard.parentElement.children.length <= 2
+            ? detCard.parentElement
+            : null
+        );
+        if (detOverlay) {
+          detOverlay.classList.add('sao-inv-detail-fixed-overlay');
+          detCard.classList.add('sao-inv-detail-fixed-card');
+        } else {
+          detCard.classList.add('sao-inv-detail-floating-card');
+        }
       }
 
       // 3) v21.82.1: Geometry-verified fix for 3D Avatar weapon badge overlapping 공격/생존 bar in Portrait & Landscape
@@ -20002,6 +20028,25 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         const sig = activeSetsList.map((e) => `${e.setId}:${e.count}`).join('|') || 'none';
         let shell = setBox.querySelector(':scope > .sao-allsets-shell');
 
+        const syncAllSetsAccordionUi = (targetShell) => {
+          if (!targetShell) return;
+          const groups = Array.from(targetShell.querySelectorAll('.sao-as-group[data-set-id]'));
+          let openCount = 0;
+          groups.forEach((grp) => {
+            const sid = grp.dataset.setId;
+            const isOpen = _saoExpandedSetIds.has(sid);
+            if (isOpen) openCount++;
+            grp.classList.toggle('is-open', isOpen);
+            const chev = grp.querySelector('.sao-as-chev');
+            if (chev) chev.textContent = isOpen ? '▼' : '▶';
+          });
+          const toggleAllBtn = targetShell.querySelector('.sao-allsets-toggle-all');
+          if (toggleAllBtn) {
+            toggleAllBtn.style.display = groups.length > 0 ? '' : 'none';
+            toggleAllBtn.textContent = (groups.length > 0 && openCount === groups.length) ? '전체 접기' : '전체 펼치기';
+          }
+        };
+
         if (!shell || setBox.dataset.saoSetSig !== sig) {
           setBox.dataset.saoAllsetsHost = '1';
           setBox.dataset.saoSetSig = sig;
@@ -20009,8 +20054,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
           const activeCountSets = activeSetsList.filter((e) => e.count >= 2).length;
           const titleHtml = activeCountSets >= 2
-            ? `◆ 적용 중인 세트 <small class="sao-allsets-stack-pill">중첩 ${activeCountSets}종</small>`
-            : `◆ 적용 중인 세트 보너스`;
+            ? `◆ 세트 보너스 <small class="sao-allsets-stack-pill">중첩 ${activeCountSets}종</small>`
+            : `◆ 세트 보너스`;
 
           let totStat = 0, totPatk = 0, totHp = 0, totDef = 0, totAspd = 0, totCrit = 0, totCdr = 0;
           activeSetsList.forEach(({ set, count }) => {
@@ -20028,18 +20073,19 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           });
 
           const tierAccent = {
-            1: { col: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)', bd: 'rgba(56, 189, 248, 0.42)' },
-            2: { col: '#c084fc', bg: 'rgba(192, 132, 252, 0.15)', bd: 'rgba(192, 132, 252, 0.45)' },
-            3: { col: '#fbbf24', bg: 'rgba(251, 191, 36, 0.15)', bd: 'rgba(251, 191, 36, 0.48)' }
+            1: { col: '#38bdf8', bg: 'rgba(56, 189, 248, 0.13)', bd: 'rgba(56, 189, 248, 0.42)' },
+            2: { col: '#c084fc', bg: 'rgba(192, 132, 252, 0.14)', bd: 'rgba(192, 132, 252, 0.45)' },
+            3: { col: '#fbbf24', bg: 'rgba(251, 191, 36, 0.14)', bd: 'rgba(251, 191, 36, 0.48)' }
           };
 
           const listHtml = activeSetsList.length === 0
             ? `<div class="sao-allsets-empty">장착 중인 세트 장비가 없습니다. (같은 단계 장비 2·4·6·8개 장착 시 발동)</div>`
-            : activeSetsList.map(({ set, tier, count }) => {
+            : activeSetsList.map(({ setId, set, tier, count }) => {
                 const ac = tierAccent[tier] || tierAccent[1];
+                const isOpen = _saoExpandedSetIds.has(setId);
                 const activeReqs = (set.bonuses || []).filter((b) => count >= b.req).map((b) => b.req);
                 const statusBadge = activeReqs.length > 0
-                  ? `<span class="sao-as-state on">${activeReqs.join('·')}세트 적용</span>`
+                  ? `<span class="sao-as-state on">${activeReqs.join('·')}세트</span>`
                   : `<span class="sao-as-state off">미발동</span>`;
                 const rowsHtml = (set.bonuses || []).map((b) => {
                   const isOn = count >= b.req;
@@ -20051,11 +20097,11 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
                   `;
                 }).join('');
                 return `
-                  <div class="sao-as-group" style="border-color:${ac.bd};background:${ac.bg};">
-                    <div class="sao-as-ghead">
+                  <div class="sao-as-group${isOpen ? ' is-open' : ''}" data-set-id="${setId}" style="border-color:${ac.bd};background:${ac.bg};">
+                    <button type="button" class="sao-as-ghead" data-set-toggle="${setId}">
                       <span class="sao-as-gname" style="color:${ac.col};">◆ ${set.displayName} <strong>(${count}/8)</strong></span>
-                      ${statusBadge}
-                    </div>
+                      <span class="sao-as-gright">${statusBadge}<span class="sao-as-chev">${isOpen ? '▼' : '▶'}</span></span>
+                    </button>
                     <div class="sao-as-rows">${rowsHtml}</div>
                   </div>
                 `;
@@ -20082,11 +20128,40 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             titleSpan.className = 'sao-allsets-title';
             titleSpan.innerHTML = titleHtml;
             headerRow.appendChild(titleSpan);
-            if (statsBtn) headerRow.appendChild(statsBtn);
+
+            const hdrBtns = document.createElement('span');
+            hdrBtns.className = 'sao-allsets-hdr-btns';
+            const toggleAllBtn = document.createElement('button');
+            toggleAllBtn.type = 'button';
+            toggleAllBtn.className = 'sao-allsets-toggle-all';
+            toggleAllBtn.textContent = '전체 펼치기';
+            toggleAllBtn.addEventListener('click', (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              const ids = Array.from(shell.querySelectorAll('.sao-as-group[data-set-id]')).map((g) => g.dataset.setId);
+              const allOpen = ids.length > 0 && ids.every((id) => _saoExpandedSetIds.has(id));
+              if (allOpen) ids.forEach((id) => _saoExpandedSetIds.delete(id));
+              else ids.forEach((id) => _saoExpandedSetIds.add(id));
+              syncAllSetsAccordionUi(shell);
+            });
+            hdrBtns.appendChild(toggleAllBtn);
+            if (statsBtn) hdrBtns.appendChild(statsBtn);
+            headerRow.appendChild(hdrBtns);
 
             const bodyWrap = document.createElement('div');
             bodyWrap.className = 'sao-allsets-body';
             bodyWrap.innerHTML = `<div class="sao-allsets-list">${listHtml}</div>${sumHtml}`;
+            bodyWrap.addEventListener('click', (ev) => {
+              const btn = ev.target?.closest?.('.sao-as-ghead[data-set-toggle]');
+              if (!btn) return;
+              ev.preventDefault();
+              ev.stopPropagation();
+              const sid = btn.dataset.setToggle;
+              if (!sid) return;
+              if (_saoExpandedSetIds.has(sid)) _saoExpandedSetIds.delete(sid);
+              else _saoExpandedSetIds.add(sid);
+              syncAllSetsAccordionUi(shell);
+            });
 
             shell.appendChild(headerRow);
             shell.appendChild(bodyWrap);
@@ -20096,12 +20171,14 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               if (ch !== shell) ch.style.display = 'none';
             });
             setBox.appendChild(shell);
+            syncAllSetsAccordionUi(shell);
           } else {
             // In-place update ONLY — preserves statsBtn & prevents any nesting!
             const titleSpan = shell.querySelector(':scope > .sao-allsets-hdr > .sao-allsets-title');
             if (titleSpan) titleSpan.innerHTML = titleHtml;
             const bodyWrap = shell.querySelector(':scope > .sao-allsets-body');
             if (bodyWrap) bodyWrap.innerHTML = `<div class="sao-allsets-list">${listHtml}</div>${sumHtml}`;
+            syncAllSetsAccordionUi(shell);
           }
         }
 
@@ -20687,6 +20764,9 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       }
 
       // Preserve Inventory scroll when clicking items, opening detail card, or pressing X / backdrop to close detail card!
+      if (btn && (btn.classList.contains('sao-as-ghead') || btn.classList.contains('sao-allsets-toggle-all'))) {
+        return;
+      }
       const isMainInvTab = Boolean(btn && /^(장비|소모품|능력치|펫|분해|창고|프리셋|상세|특성)$/.test(bTxt));
       const isEntireModalClose = Boolean(btn && !btn.closest('.inv-detail-card') && (btn.classList.contains('modal-close') || btn.id?.includes('close') || btn.closest('.modal-header')));
       if (isMainInvTab || isEntireModalClose) {
@@ -21208,6 +21288,58 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         max-height: none !important;
         overflow: visible !important;
       }
+      /* v21.83: Viewport-Fixed Equipment Detail Popup (Always opens right where you are looking, never stuck at top!) */
+      #modal-inventory .sao-inv-modal-card,
+      #modal-inventory .sao-inv-mid-wrap,
+      #modal-inventory .sao-inv-split-box,
+      #modal-inventory .sao-inv-right-col {
+        transform: none !important;
+        filter: none !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+      #modal-inventory .sao-inv-detail-fixed-overlay {
+        position: fixed !important;
+        inset: 0 !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100vw !important;
+        height: 100dvh !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 14px !important;
+        box-sizing: border-box !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: rgba(2, 6, 23, 0.72) !important;
+        z-index: 9999 !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+      }
+      #modal-inventory .sao-inv-detail-fixed-card {
+        position: relative !important;
+        margin: auto !important;
+        width: min(360px, 92vw) !important;
+        max-height: 86dvh !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85) !important;
+      }
+      #modal-inventory .sao-inv-detail-floating-card {
+        position: fixed !important;
+        top: 50% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        width: min(360px, 92vw) !important;
+        max-height: 86dvh !important;
+        overflow-y: auto !important;
+        z-index: 9999 !important;
+        box-shadow: 0 0 0 100vmax rgba(2, 6, 23, 0.72), 0 20px 50px rgba(0, 0, 0, 0.85) !important;
+      }
+
       #modal-inventory .sao-inv-mid-wrap {
         height: auto !important;
         max-height: none !important;
@@ -21265,7 +21397,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       body.sao-vp-wide #modal-inventory .sao-inv-modal-card,
       body.sao-vp-wide #modal-inventory > .modal-card,
       body.sao-vp-wide #modal-inventory > .modal-content,
-      body.sao-vp-wide #modal-inventory > div:not(.inv-confirm-overlay) {
+      body.sao-vp-wide #modal-inventory > div:not(.inv-confirm-overlay):not(.sao-inv-detail-fixed-overlay) {
         max-height: 92dvh !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
@@ -21332,24 +21464,69 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         text-align: center;
         padding: 8px 4px;
       }
+      .sao-allsets-hdr-btns {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex-shrink: 0;
+      }
+      .sao-allsets-toggle-all {
+        padding: 3px 7px;
+        border-radius: 7px;
+        border: 1px solid rgba(148, 163, 184, 0.45);
+        background: rgba(30, 41, 59, 0.85);
+        color: #cbd5e1;
+        font-size: 10px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .sao-allsets-toggle-all:active {
+        transform: scale(0.96);
+      }
       .sao-as-group {
         border: 1px solid rgba(148, 163, 184, 0.35);
         border-radius: 9px;
-        padding: 7px 8px;
+        padding: 6px 8px;
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 0;
+      }
+      .sao-as-group.is-open {
+        gap: 5px;
       }
       .sao-as-ghead {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 6px;
-        flex-wrap: wrap;
+        width: 100%;
+        padding: 1px 0;
+        border: none;
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+        color: inherit;
       }
       .sao-as-gname {
         font-size: 11.5px;
         font-weight: 900;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sao-as-gright {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex-shrink: 0;
+      }
+      .sao-as-chev {
+        font-size: 9px;
+        color: #cbd5e1;
+        width: 12px;
+        text-align: center;
       }
       .sao-as-state {
         font-size: 9.5px;
@@ -21369,9 +21546,14 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         color: #94a3b8;
       }
       .sao-as-rows {
-        display: flex;
+        display: none;
         flex-direction: column;
         gap: 2.5px;
+        padding-top: 3px;
+        border-top: 1px dashed rgba(148, 163, 184, 0.22);
+      }
+      .sao-as-group.is-open .sao-as-rows {
+        display: flex;
       }
       .sao-as-row {
         display: flex;

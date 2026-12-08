@@ -32,10 +32,16 @@ export const GLB_PATHS = {
   villager_klein: './assets/models/villager_klein.glb',
   villager_knight: './assets/models/villager_knight.glb',
   villager_rogue: './assets/models/villager_rogue.glb',
-  // v21.82: Tiered 3D Weapon GLBs (Tier 1: Lv.1~10, Tier 2: Lv.11~25, Tier 3: Lv.26~45)
-  wep_one_hand_sword_t1: './assets/models/weapons/one_hand_sword_t1.glb',
-  wep_one_hand_sword_t2: './assets/models/weapons/one_hand_sword_t2.glb',
-  wep_one_hand_sword_t3: './assets/models/weapons/one_hand_sword_t3.glb'
+  // v21.83: Tiered 3D Weapon GLBs (matches assets/weapons/ directly, with auto-fallback to assets/models/weapons/ & assets/models/)
+  wep_one_hand_sword_t1: './assets/weapons/one_hand_sword_t1.glb',
+  wep_one_hand_sword_t2: './assets/weapons/one_hand_sword_t2.glb',
+  wep_one_hand_sword_t3: './assets/weapons/one_hand_sword_t3.glb'
+};
+
+const GLB_FALLBACK_URLS = {
+  wep_one_hand_sword_t1: ['./assets/models/weapons/one_hand_sword_t1.glb', './assets/models/one_hand_sword_t1.glb', './assets/weapons/steel_sword.glb'],
+  wep_one_hand_sword_t2: ['./assets/models/weapons/one_hand_sword_t2.glb', './assets/models/one_hand_sword_t2.glb', './assets/weapons/sapphire_sword.glb'],
+  wep_one_hand_sword_t3: ['./assets/models/weapons/one_hand_sword_t3.glb', './assets/models/one_hand_sword_t3.glb', './assets/weapons/sao_kirito_sword_2.glb']
 };
 
 // v21.82: Scalable Weapon-by-Tier GLB Registry (add future rapier/greatsword/dagger/dual_blades/shield GLBs right here!)
@@ -308,26 +314,35 @@ function loadSingleGlb(key, url) {
   if (!url) return Promise.resolve(false);
   if (inFlightLoads.has(key)) return inFlightLoads.get(key);
 
+  const candidates = [url, ...(GLB_FALLBACK_URLS[key] || [])].filter((u, idx, arr) => Boolean(u) && arr.indexOf(u) === idx);
   const p = new Promise((resolve) => {
-    loader.load(
-      url,
-      (gltf) => {
-        if (key === 'pig_base') recolorPigToBlackBoar(gltf.scene);
-        cache[key] = {
-          scene: gltf.scene,
-          animations: gltf.animations || []
-        };
-        inFlightLoads.delete(key);
-        loadListeners.forEach((fn) => { try { fn(key); } catch {} });
-        resolve(true);
-      },
-      undefined,
-      (err) => {
-        console.warn(`[GLB] Failed to load ${key} (${url}):`, err);
-        inFlightLoads.delete(key);
-        resolve(false);
-      }
-    );
+    const tryIdx = (idx) => {
+      const curUrl = candidates[idx];
+      loader.load(
+        curUrl,
+        (gltf) => {
+          if (key === 'pig_base') recolorPigToBlackBoar(gltf.scene);
+          cache[key] = {
+            scene: gltf.scene,
+            animations: gltf.animations || []
+          };
+          inFlightLoads.delete(key);
+          loadListeners.forEach((fn) => { try { fn(key); } catch {} });
+          resolve(true);
+        },
+        undefined,
+        (err) => {
+          if (idx + 1 < candidates.length) {
+            tryIdx(idx + 1);
+            return;
+          }
+          console.warn(`[GLB] Failed to load ${key} (${curUrl}):`, err);
+          inFlightLoads.delete(key);
+          resolve(false);
+        }
+      );
+    };
+    tryIdx(0);
   });
   inFlightLoads.set(key, p);
   return p;
