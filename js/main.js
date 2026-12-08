@@ -90,64 +90,77 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   });
 }
 
-(function applyV2193HardcoreBalance() {
-  // 1) Basic attack damage (-36%), attack interval (+15%), dodge CD (+35%)
+(function applyV2195BalancedDifficulty() {
+  // 1) Basic attack damage (-22%), attack interval (+8%), dodge CD (+25%)
   if (typeof WEAPON_TYPES === 'object' && WEAPON_TYPES) {
     Object.values(WEAPON_TYPES).forEach((wt) => {
-      if (!wt || wt._rebalV2193) return;
-      wt._rebalV2193 = true;
+      if (!wt || wt._rebalV2195) return;
+      wt._rebalV2195 = true;
       if (wt.scale && typeof wt.scale.phys === 'number') {
-        wt.scale.phys = Number((wt.scale.phys * 0.64).toFixed(3));
+        wt.scale.phys = Number((wt.scale.phys * 0.78).toFixed(3));
       }
       if (typeof wt.atkCd === 'number') {
-        wt.atkCd = Number((wt.atkCd * 1.15).toFixed(2));
+        wt.atkCd = Number((wt.atkCd * 1.08).toFixed(2));
       }
       if (typeof wt.dodgeCd === 'number') {
-        wt.dodgeCd = Number((wt.dodgeCd * 1.35).toFixed(2));
+        wt.dodgeCd = Number((wt.dodgeCd * 1.25).toFixed(2));
       }
     });
   }
 
-  // 2) All weapon skills: damage (-42%), stagger (-55%), cooldowns (+85%, min 5.5s!)
+  // 2) All weapon skills: damage (-28%), stagger (-48%), cooldowns (+60%, min 4.8s)
   if (typeof SKILLS === 'object' && SKILLS) {
     Object.values(SKILLS).forEach((sk) => {
-      if (!sk || sk._rebalV2193) return;
-      sk._rebalV2193 = true;
+      if (!sk || sk._rebalV2195) return;
+      sk._rebalV2195 = true;
       if (sk.scale && typeof sk.scale.phys === 'number') {
-        sk.scale.phys = Number((sk.scale.phys * 0.58).toFixed(3));
+        sk.scale.phys = Number((sk.scale.phys * 0.72).toFixed(3));
       }
       if (sk.scale && typeof sk.scale.mag === 'number' && sk.scale.mag > 0) {
-        sk.scale.mag = Number((sk.scale.mag * 0.58).toFixed(3));
+        sk.scale.mag = Number((sk.scale.mag * 0.72).toFixed(3));
       }
       if (typeof sk.stagger === 'number' && sk.stagger > 0) {
-        sk.stagger = Math.max(4, Math.round(sk.stagger * 0.45));
+        sk.stagger = Math.max(5, Math.round(sk.stagger * 0.52));
       }
       if (typeof sk.cd === 'number' && sk.cd > 0) {
-        const boostedCd = Math.round(sk.cd * 1.85 * 2) / 2;
-        sk.cd = Math.max(5.5, boostedCd);
+        const boostedCd = Math.round(sk.cd * 1.60 * 2) / 2;
+        sk.cd = Math.max(4.8, boostedCd);
       }
     });
   }
 
-  // 3) Dungeon difficulty boost: Mob HP +65% / ATK +35%, MidBoss HP +85% / ATK +40%
+  // 3) Floor-Progressive Dungeon Difficulty (1-1 approachable for Lv.1 solo -> scales smoothly up to 10F!) + EXP x0.78
+  const FLOOR_MOB_HP_MULT  = { 1: 1.05, 2: 1.18, 3: 1.26, 4: 1.34, 5: 1.40, 6: 1.45, 7: 1.50, 8: 1.55, 9: 1.58, 10: 1.62 };
+  const FLOOR_MOB_ATK_MULT = { 1: 0.92, 2: 1.04, 3: 1.10, 4: 1.16, 5: 1.20, 6: 1.24, 7: 1.26, 8: 1.28, 9: 1.30, 10: 1.32 };
+  const FLOOR_MB_HP_MULT   = { 1: 1.12, 2: 1.25, 3: 1.35, 4: 1.45, 5: 1.52, 6: 1.58, 7: 1.64, 8: 1.68, 9: 1.72, 10: 1.76 };
+  const FLOOR_MB_ATK_MULT  = { 1: 0.98, 2: 1.08, 3: 1.15, 4: 1.20, 5: 1.24, 6: 1.28, 7: 1.30, 8: 1.32, 9: 1.35, 10: 1.38 };
+  const EXP_GAIN_MULT = 0.78; // ~28% slower level-up ("아주 조금 힘들게")
+
   if (typeof DUNGEONS === 'object' && DUNGEONS) {
     Object.values(DUNGEONS).forEach((dg) => {
-      if (!dg || dg._rebalV2193) return;
-      dg._rebalV2193 = true;
-      if (typeof dg.mobHp === 'number') dg.mobHp = Math.round(dg.mobHp * 1.65);
-      if (typeof dg.mobAtk === 'number') dg.mobAtk = Math.round(dg.mobAtk * 1.35);
-      if (typeof dg.midBossHp === 'number') dg.midBossHp = Math.round(dg.midBossHp * 1.85);
-      if (typeof dg.midBossAtk === 'number') dg.midBossAtk = Math.round(dg.midBossAtk * 1.40);
+      if (!dg || dg._rebalV2195) return;
+      dg._rebalV2195 = true;
+      const fl = Math.max(1, Math.min(10, Number(dg.floor || 1)));
+      if (typeof dg.mobHp === 'number') dg.mobHp = Math.round(dg.mobHp * (FLOOR_MOB_HP_MULT[fl] || 1.35));
+      if (typeof dg.mobAtk === 'number') dg.mobAtk = Math.round(dg.mobAtk * (FLOOR_MOB_ATK_MULT[fl] || 1.16));
+      if (typeof dg.midBossHp === 'number') dg.midBossHp = Math.round(dg.midBossHp * (FLOOR_MB_HP_MULT[fl] || 1.45));
+      if (typeof dg.midBossAtk === 'number') dg.midBossAtk = Math.round(dg.midBossAtk * (FLOOR_MB_ATK_MULT[fl] || 1.20));
+      if (typeof dg.mobExp === 'number') dg.mobExp = Math.max(4, Math.round(dg.mobExp * EXP_GAIN_MULT));
+      if (typeof dg.clearExp === 'number') dg.clearExp = Math.max(12, Math.round(dg.clearExp * EXP_GAIN_MULT));
     });
   }
 
-  // 4) Floor Boss difficulty boost: Boss HP +75% / ATK +35%
+  // 4) Floor-Progressive Boss Difficulty + EXP x0.78
+  const FLOOR_BOSS_HP_MULT  = { 1: 1.15, 2: 1.26, 3: 1.36, 4: 1.46, 5: 1.54, 6: 1.60, 7: 1.65, 8: 1.70, 9: 1.74, 10: 1.78 };
+  const FLOOR_BOSS_ATK_MULT = { 1: 1.00, 2: 1.08, 3: 1.14, 4: 1.20, 5: 1.24, 6: 1.27, 7: 1.30, 8: 1.32, 9: 1.35, 10: 1.38 };
   if (Array.isArray(FLOORS)) {
     FLOORS.forEach((fl) => {
-      if (!fl || fl._rebalV2193) return;
-      fl._rebalV2193 = true;
-      if (typeof fl.maxHp === 'number') fl.maxHp = Math.round(fl.maxHp * 1.75);
-      if (typeof fl.atk === 'number') fl.atk = Math.round(fl.atk * 1.35);
+      if (!fl || fl._rebalV2195) return;
+      fl._rebalV2195 = true;
+      const fNum = Math.max(1, Math.min(10, Number(fl.floor || 1)));
+      if (typeof fl.maxHp === 'number') fl.maxHp = Math.round(fl.maxHp * (FLOOR_BOSS_HP_MULT[fNum] || 1.45));
+      if (typeof fl.atk === 'number') fl.atk = Math.round(fl.atk * (FLOOR_BOSS_ATK_MULT[fNum] || 1.20));
+      if (typeof fl.rewardExp === 'number') fl.rewardExp = Math.max(25, Math.round(fl.rewardExp * EXP_GAIN_MULT));
     });
   }
 })();
@@ -177,7 +190,7 @@ const NEW_LV3_SKILL_DEFS_V2194 = {
     mpCost: 22,
     range: 3.1,
     dmgType: 'phys',
-    scale: { phys: 1.18, mag: 0 },
+    scale: { phys: 1.35, mag: 0 },
     stagger: 16,
     isNewLv3: true,
     desc: '방패 충격과 함께 3.5초간 보호막(최대 HP 14%)을 두르고 전방 적을 가로벱니다.'
@@ -192,7 +205,7 @@ const NEW_LV3_SKILL_DEFS_V2194 = {
     mpCost: 22,
     range: 4.1,
     dmgType: 'phys',
-    scale: { phys: 1.32, mag: 0 },
+    scale: { phys: 1.52, mag: 0 },
     stagger: 13,
     isNewLv3: true,
     desc: '전방으로 빠르게 파고들며 치명타 확률 +20% 보정의 강렬한 일직선 찌르기를 날립니다.'
@@ -207,7 +220,7 @@ const NEW_LV3_SKILL_DEFS_V2194 = {
     mpCost: 20,
     range: 4.2,
     dmgType: 'phys',
-    scale: { phys: 1.28, mag: 0 },
+    scale: { phys: 1.46, mag: 0 },
     stagger: 11,
     isNewLv3: true,
     desc: '정밀한 2연속 평행 찌르기로 전방 적의 빈틈을 빠르게 꿰뚫습니다.'
@@ -222,7 +235,7 @@ const NEW_LV3_SKILL_DEFS_V2194 = {
     mpCost: 20,
     range: 3.2,
     dmgType: 'phys',
-    scale: { phys: 1.24, mag: 0 },
+    scale: { phys: 1.42, mag: 0 },
     stagger: 10,
     isNewLv3: true,
     desc: '짧은 회피 무적(0.35초)과 함께 잔상을 남기며 전방에 2연속 암습 베기를 펼칩니다.'
@@ -237,7 +250,7 @@ const NEW_LV3_SKILL_DEFS_V2194 = {
     mpCost: 26,
     range: 3.8,
     dmgType: 'phys',
-    scale: { phys: 1.48, mag: 0 },
+    scale: { phys: 1.68, mag: 0 },
     stagger: 26,
     isNewLv3: true,
     desc: '대검을 힘껏 내려찍어 전방 지면에 충격파를 일으키고 높은 무력화 피해를 줍니다.'
@@ -252,7 +265,7 @@ const NEW_LV3_SKILL_DEFS_V2194 = {
     mpCost: 24,
     range: 3.4,
     dmgType: 'phys',
-    scale: { phys: 1.34, mag: 0 },
+    scale: { phys: 1.54, mag: 0 },
     stagger: 14,
     isNewLv3: true,
     desc: '양손 검으로 X자 교차 2연격을 동시에 휘둘러 전방 적을 베어냅니다.'
@@ -1444,25 +1457,25 @@ function getPlayerStats() {
   setHpFlat += guildB.hpFlat || 0;
   setDefFlat += guildB.defFlat || 0;
 
-  // v21.93: Hardcore Stat Balance (controlled PATK/ASPD/CRIT/CDR caps so dungeons stay challenging!)
-  const patk = Math.round(rawPatk * (1 + totalStats.str * 0.0028 + setPatkPct));
+  // v21.95: Balanced 5-Stat System (STR = Flat ATK +1.6, VIT = HP +5 & DEF +0.5, AGI = MSPD + ASPD, DEX = CRIT + ASPD, RES = CDR)
+  const patk = Math.round((rawPatk + totalStats.str * 1.6) * (1 + setPatkPct));
   const matk = 0;
-  const maxHp = Math.round(210 + gearHp + totalStats.str * 0.8 + totalStats.vit * 2.2 + tierSetHpFlat + setHpFlat * 0.45);
+  const maxHp = Math.round(230 + gearHp + totalStats.vit * 5.0 + tierSetHpFlat + setHpFlat * 0.50);
   const maxMp = MP_SYSTEM_ENABLED
     ? Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 1 + totalStats.res * 1 + (petB.mpFlat || 0))
     : 0;
   const mpRegen = MP_SYSTEM_ENABLED
     ? (5.5 + totalStats.res * 0.075 + totalStats.wil * 0.04)
     : 0;
-  const def = Math.round(gearDef + tierSetDefFlat + setDefFlat * 0.45);
+  const def = Math.round(gearDef + totalStats.vit * 0.5 + tierSetDefFlat + setDefFlat * 0.50);
 
-  const moveSpeedPct = Math.min(0.42, totalStats.agi * 0.0022 + setMspdPct);
+  const moveSpeedPct = Math.min(0.45, totalStats.agi * 0.0025 + setMspdPct);
   const moveSpeed = 3.75 * (1 + moveSpeedPct);
-  const wepEnhanceAspd = Math.max(0, Number(eqWep?.plus || 0)) * 0.018;
-  const atkSpeedPct = Math.min(0.55, totalStats.agi * 0.0012 + totalStats.dex * 0.0022 + wepEnhanceAspd + setAspdPct);
-  const effectiveAtkCd = Math.max(0.38, wt.atkCd / (1 + atkSpeedPct));
-  const cdr = Math.min(0.40, totalStats.res * 0.0028 + setCdrPct);
-  const crit = Math.min(0.65, 0.06 + (wt.critBonus || 0) + Math.max(0, Number(eqWep?.plus || 0)) * 0.010 + setCritFlat);
+  const wepEnhanceAspd = Math.max(0, Number(eqWep?.plus || 0)) * 0.020;
+  const atkSpeedPct = Math.min(0.65, totalStats.agi * 0.0025 + totalStats.dex * 0.0018 + wepEnhanceAspd + setAspdPct);
+  const effectiveAtkCd = Math.max(0.34, wt.atkCd / (1 + atkSpeedPct));
+  const cdr = Math.min(0.42, totalStats.res * 0.0032 + setCdrPct);
+  const crit = Math.min(0.70, 0.06 + (wt.critBonus || 0) + totalStats.dex * 0.0022 + Math.max(0, Number(eqWep?.plus || 0)) * 0.010 + setCritFlat);
   const [sk1, sk2, sk3] = getEquippedWeaponSkills();
 
   const weaponElement = eqWep?.element || 'none';
@@ -8531,7 +8544,7 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
   if (mob.isMidBoss && mob.staggeredTimer <= 0 && staggerGain > 0) {
     const extraPeers = Object.values(state.remotePeers).filter((p) => p && !p.downed && p.mode === 'combat').length;
     const breakRes = 1 + (mob.staggerBreakCount || 0) * 0.45;
-    const midMaxStagger = (460 + extraPeers * 130) * breakRes;
+    const midMaxStagger = (380 + extraPeers * 110) * breakRes;
     mob.stagger = Math.min(100, mob.stagger + (staggerGain / midMaxStagger) * 100);
     if (mob.stagger >= 100) {
       mob.stagger = 0; mob.staggeredTimer = 2.6;
@@ -8750,7 +8763,7 @@ function performAttack(skillObj = null) {
     const isCritHit = Math.random() < Math.min(0.96, stats.crit + critBonus);
     const rawScaled = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
     const minHit = ratio >= 0.8 ? 18 : 4;
-    const pvpDmg = Math.max(minHit, Math.round(rawScaled * (isCritHit ? 1.45 : 1.0) * 0.56));
+    const pvpDmg = Math.max(minHit, Math.round(rawScaled * (isCritHit ? 1.50 : 1.0) * 0.56));
 
     if (state.duel.isAi) {
       if (opp.invulnTimer > 0) {
@@ -8848,7 +8861,7 @@ function performAttack(skillObj = null) {
     if (state.mode !== 'combat' || state.player.downed) return;
     const isCritHit = Math.random() < Math.min(0.96, stats.crit + critBonus);
     const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-    const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
+    const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
     const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
     state.shakeTimer = Math.max(state.shakeTimer || 0, shake);
 
@@ -9077,7 +9090,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const shoutDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
+      const shoutDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.20);
       spawnFloatingText('📣 하울! 어그로 집중', state.player.x, state.player.z, '#fb923c');
 
@@ -9210,7 +9223,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.22);
 
       if (state.combatType === 'dungeon') {
@@ -9315,7 +9328,7 @@ function performAttack(skillObj = null) {
       const sz = state.player.z;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const blastDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
+      const blastDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.22);
 
       // Radiant Sanctuary Dome + Expanding Golden/Cyan Knockback Shockwaves
@@ -9441,7 +9454,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -9637,7 +9650,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -9780,7 +9793,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -9926,7 +9939,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -10108,7 +10121,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.12) : stats.crit);
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -10231,7 +10244,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -10378,7 +10391,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.45 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -11378,7 +11391,7 @@ function performAttack(skillObj = null) {
 
   const isCrit = Math.random() < stats.crit;
   const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-  const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.45 : 1.0)));
+  const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.50 : 1.0)));
 
   if (state.combatType === 'dungeon') {
     if (wt.isRanged) {
@@ -12051,7 +12064,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   if (state.boss.staggeredTimer <= 0 && staggerGain > 0) {
     const extraPeers = Object.values(state.remotePeers).filter((p) => p && !p.downed && p.mode === 'combat').length;
     const bossBreakRes = 1 + (state.boss.staggerBreakCount || 0) * 0.50;
-    const bossMaxStagger = (680 + extraPeers * 180) * bossBreakRes;
+    const bossMaxStagger = (540 + extraPeers * 150) * bossBreakRes;
     state.boss.stagger = Math.min(100, state.boss.stagger + (staggerGain / bossMaxStagger) * 100);
     if (state.boss.stagger >= 100) {
       state.boss.stagger = 0; state.boss.staggeredTimer = 3.0; state.boss.staggerBreakCount = (state.boss.staggerBreakCount || 0) + 1;
@@ -12304,7 +12317,7 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
     // Standard Guard Block: 75% damage reduction, metallic spark, no hit flinch!
     const statsG = getPlayerStats();
     const incG = calcIncomingElementMult(attackerElem, statsG.weaponElement, statsG.petElement);
-    let guardedDmg = Math.max(Math.round(rawDmg * 0.08), Math.round(((rawDmg * incG.mult) - statsG.def * 0.42) * 0.28));
+    let guardedDmg = Math.max(Math.round(rawDmg * 0.06), Math.round(((rawDmg * incG.mult) - statsG.def * 0.48) * 0.26));
     state.shakeTimer = 0.07;
     combatVfx.spawnHitSparks({ x: state.player.x, y: 1.08, z: state.player.z, color: 0x7dd3fc, count: 8 });
     if (state.player.shield > 0) {
@@ -12327,7 +12340,7 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
 
   const stats = getPlayerStats();
   const inc = calcIncomingElementMult(attackerElem, stats.weaponElement, stats.petElement);
-  let actual = Math.max(Math.max(18, Math.round(rawDmg * 0.25)), Math.round((rawDmg * inc.mult) - stats.def * 0.42));
+  let actual = Math.max(Math.max(10, Math.round(rawDmg * 0.18)), Math.round((rawDmg * inc.mult) - stats.def * 0.48));
   state.shakeTimer = 0.14;
   if (state.player.shield > 0) {
     const absorbed = Math.min(state.player.shield, actual);
@@ -15963,7 +15976,7 @@ function updateAllies(dt) {
             const hitR = a.wep.range + (extraRange || 1.2);
             const hitMobs = state.mobs.filter((m) => m && m.hp > 0 && Math.hypot(m.x - a.x, m.z - a.z) <= hitR + 1.2);
             const isCrit = Boolean(isCritFlag) || Math.random() < (a.crit || 0.06);
-            const skDmg = Math.max(1, Math.round(a.atk * 1.45 * ratio * (isCrit ? 1.45 : 1.0)));
+            const skDmg = Math.max(1, Math.round(a.atk * 1.45 * ratio * (isCrit ? 1.50 : 1.0)));
             const skStag = Math.max(1, Math.round((a.weaponTypeId === 'sword_shield' ? 18 : 10) * ratio));
             hitMobs.forEach((m) => damageMob(m, skDmg, isCrit, skStag, 'phys'));
           }
@@ -15978,7 +15991,7 @@ function updateAllies(dt) {
         a.swingTimer = Math.max(0.34, Math.min(0.62, a.wep.atkCd * 0.65));
         if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.triggerAttack(null, a.wep.atkCd); }
         const isCrit = Math.random() < (a.crit || 0.06);
-        const hitDmg = Math.max(1, Math.round(a.atk * (isCrit ? 1.45 : 1.0)));
+        const hitDmg = Math.max(1, Math.round(a.atk * (isCrit ? 1.50 : 1.0)));
         damageMob(targetMob, hitDmg, isCrit, a.weaponTypeId === 'sword_shield' ? 12 : 5, a.wep.dmgType);
       } else {
         const stopGoal = Math.max(1.2, a.wep.range - 0.12);
@@ -16047,7 +16060,7 @@ function updateAllies(dt) {
           if (state.mode !== 'combat' || state.combatType !== 'boss' || !state.boss || state.boss.hp <= 0 || a.downed) return;
           if ((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) return;
           const isCrit = Boolean(isCritFlag) || Math.random() < (a.crit || 0.06);
-          const skDmg = Math.max(1, Math.round(a.atk * 1.45 * ratio * (isCrit ? 1.45 : 1.0)));
+          const skDmg = Math.max(1, Math.round(a.atk * 1.45 * ratio * (isCrit ? 1.50 : 1.0)));
           const skStag = Math.max(1, Math.round((a.weaponTypeId === 'sword_shield' ? 18 : 10) * ratio));
           applyBossDamage(skDmg, isCrit, false, skStag, 'phys');
           if (state.mobs.length > 0) {
@@ -16067,7 +16080,7 @@ function updateAllies(dt) {
       a.swingTimer = Math.max(0.34, Math.min(0.62, a.wep.atkCd * 0.65));
       if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.triggerAttack(null, a.wep.atkCd); }
       const isCrit = Math.random() < (a.crit || 0.06);
-      const hitDmg = Math.max(1, Math.round(a.atk * (isCrit ? 1.45 : 1.0)));
+      const hitDmg = Math.max(1, Math.round(a.atk * (isCrit ? 1.50 : 1.0)));
       if (targetTotem) {
         targetTotem.hp -= hitDmg;
         if (targetTotem.hp <= 0) {
@@ -16828,7 +16841,7 @@ function triggerDodge() {
     dirZ = mz / len;
     state.player.rotY = Math.atan2(dirX, dirZ);
   }
-  state.player.dodgeCd = Math.max(1.1, stats.wepType.dodgeCd * (1 - stats.cdr));
+  state.player.dodgeCd = Math.max(0.95, stats.wepType.dodgeCd * (1 - stats.cdr));
   state.player.invulnTimer = 0.38;
   state.player.dashDuration = 0.24;
   state.player.dashTimer = 0.24;
@@ -16872,7 +16885,7 @@ function triggerSkill1() {
     }
     state.player.mp -= mpCost;
   }
-  state.player.sk1Cd = Math.max(3.0, s.sk1.cd * (1 - s.cdr));
+  state.player.sk1Cd = Math.max(2.6, s.sk1.cd * (1 - s.cdr));
   performAttack(s.sk1);
 }
 
@@ -16892,7 +16905,7 @@ function triggerSkill2() {
     }
     state.player.mp -= mpCost;
   }
-  state.player.sk2Cd = Math.max(3.5, s.sk2.cd * (1 - s.cdr));
+  state.player.sk2Cd = Math.max(3.0, s.sk2.cd * (1 - s.cdr));
   performAttack(s.sk2);
 }
 
@@ -16912,7 +16925,7 @@ function triggerSkill3() {
     }
     state.player.mp -= mpCost;
   }
-  state.player.sk3Cd = Math.max(3.5, s.sk3.cd * (1 - s.cdr));
+  state.player.sk3Cd = Math.max(3.0, s.sk3.cd * (1 - s.cdr));
   performAttack(s.sk3);
 }
 
@@ -18091,8 +18104,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_95Note = {
+    version: 'v2.1.95 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[층별 단계적 난이도 조정 (1-1 입문 솔로 가능)] 1층(1-1 던전·1층 보스)은 Lv.1 솔로 캐릭터도 회피·가드·포션으로 쾌적하게 공략할 수 있도록 낮추고, 2층~10층으로 올라갈수록 단계적으로 강해지도록 재조정 / 평타(-22%)·스킬(-28%)·피격 최소 피해(18%)·무력화 저항 완화',
+      '[5대 스탯 전면 밸런스 개편 & 힘(STR) 고정 공격력 전환] 힘(STR)을 % 증가에서 포인트당 고정 공격력 +1.6 증가로 변경, 활력(VIT)은 최대 체력 +5 & 방어력 +0.5, 민첩(AGI)은 이속+공속, 재주(DEX)는 치명타+공속, 수완(RES)은 스킬 쿨타임 감소로 5대 스탯 역할을 균형 있게 재정립',
+      '[스탯 상세 설명 심플화 & 초기화 버튼 정리] 능력치 투자창의 복잡한 소수점 수치 설명을 직관적인 한 줄 설명(공격력 증가 / 최대 체력 · 방어력 증가 / 이동속도 · 공격속도 증가 / 치명타 확률 · 공격속도 증가 / 스킬 쿨타임 감소)으로 정리하고 [초기화] 버튼 줄바꿈 수정',
+      '[경험치 레벨업 속도 미세 조정] 던전·보스 획득 경험치를 0.78배(필요 사냥량 약 +28%)로 조정해 레벨업이 아주 조금 더 묵직하고 성취감 있게 느껴지도록 개선'
+    ]
+  };
   const v2_1_94_1Note = {
-    version: 'v2.1.94.1 (현재 버전)',
+    version: 'v2.1.94.1',
     date: '2026-12-08',
     items: [
       '[고레벨 미착용 장비 아이콘 깨짐 완전 수정] 내 레벨보다 높은 장비(빨간 Lv 표기)에서 실제 장비 PNG가 좌측 상단 잠금 배지에 들어가고 중앙에 기본 SVG 아이콘이 남던 문제를 position:absolute 배지 판별로 완벽 분리해 중앙에 정상 장비 PNG·좌상단에 🔒 배지만 표시되도록 수정',
@@ -19528,7 +19551,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -23067,11 +23090,12 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         let nv = v;
         if (nv.includes('특성 +3')) nv = nv.replace(/특성\s*\+3/g, `특성 +${STAT_PTS_PER_LV}`);
         if (/총\s*\d+pt/.test(nv)) nv = nv.replace(/총\s*\d+pt/g, `총 ${curLvNum * STAT_PTS_PER_LV}pt`);
-        if (nv.includes('공격력 +0.43%')) nv = nv.replace('공격력 +0.43%', '공격력 +0.28%').replace('최대 HP +1', '최대 HP +0.8');
-        if (nv.includes('최대 HP +2.5')) nv = nv.replace('최대 HP +2.5', '최대 HP +2.2');
-        if (nv.includes('이동속도 +0.25%')) nv = nv.replace('이동속도 +0.25%', '이동속도 +0.22%').replace('공격속도 +0.15%', '공격속도 +0.12%');
-        if (nv.includes('공격속도 +0.3%')) nv = nv.replace('공격속도 +0.3%', '공격속도 +0.22%');
-        if (nv.includes('스킬 쿨감 +0.5%')) nv = nv.replace('스킬 쿨감 +0.5%', '스킬 쿨감 +0.28%');
+        // v21.95: Ultra-clean, human-friendly stat descriptions (no noisy decimals!)
+        if (/공격력\s*\+\d+(?:\.\d+)?%.*최대\s*HP/i.test(nv) || /공격력\s*\+0\.\d+%/.test(nv)) nv = '공격력 증가';
+        else if (/^최대\s*HP\s*\+\d+(?:\.\d+)?$/i.test(nv.trim())) nv = '최대 체력 · 방어력 증가';
+        else if (/이동속도\s*\+\d+(?:\.\d+)?%.*공격속도/i.test(nv)) nv = '이동속도 · 공격속도 증가';
+        else if (/^공격속도\s*\+\d+(?:\.\d+)?%$/i.test(nv.trim())) nv = '치명타 확률 · 공격속도 증가';
+        else if (/^스킬\s*쿨감\s*\+\d+(?:\.\d+)?%$/i.test(nv.trim())) nv = '스킬 쿨타임 감소';
         if (nv !== v) invTn.nodeValue = nv;
       }
 
@@ -28476,6 +28500,13 @@ function ensureResponsivePcLandscapeUI() {
         background: linear-gradient(90deg, rgba(245, 158, 11, 0.24), rgba(251, 191, 36, 0.14), rgba(245, 158, 11, 0.24)) !important;
         box-shadow: 0 0 16px rgba(251, 191, 36, 0.38), inset 0 0 12px rgba(251, 191, 36, 0.16) !important;
         animation: saoStatGoldPulse 1.8s ease-in-out infinite !important;
+      }
+      .sao-rem-stat-box-glow button,
+      #modal-inventory button[class*="reset"],
+      #modal-inventory .sao-rem-stat-box-glow > button {
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        padding: 6px 10px !important;
       }
       .sao-rem-stat-tag {
         display: inline-flex;
