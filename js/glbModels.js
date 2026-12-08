@@ -32,7 +32,7 @@ export const GLB_PATHS = {
   villager_klein: './assets/models/villager_klein.glb',
   villager_knight: './assets/models/villager_knight.glb',
   villager_rogue: './assets/models/villager_rogue.glb',
-  // v21.86: Tiered 3D Weapon & Shield GLBs (dedicated shield_t2.glb + radiant greatsword_t3)
+  // v21.87: Tiered 3D Weapon & Shield GLBs (one_hand_sword, sword_shield, greatsword, rapier)
   wep_one_hand_sword_t1: './assets/weapons/one_hand_sword_t1.glb',
   wep_one_hand_sword_t2: './assets/weapons/one_hand_sword_t2.glb',
   wep_one_hand_sword_t3: './assets/weapons/one_hand_sword_t3.glb',
@@ -41,7 +41,10 @@ export const GLB_PATHS = {
   wep_shield_t3: './assets/weapons/shield_t3.glb',
   wep_greatsword_t1: './assets/weapons/greatsword_t1.glb',
   wep_greatsword_t2: './assets/weapons/greatsword_t2.glb',
-  wep_greatsword_t3: './assets/weapons/greatsword_t3.glb'
+  wep_greatsword_t3: './assets/weapons/greatsword_t3.glb',
+  wep_rapier_t1: './assets/weapons/rapier_t1.glb',
+  wep_rapier_t2: './assets/weapons/rapier_t2.glb',
+  wep_rapier_t3: './assets/weapons/rapier_t3.glb'
 };
 
 const GLB_FALLBACK_URLS = {
@@ -53,10 +56,13 @@ const GLB_FALLBACK_URLS = {
   wep_shield_t3: ['./assets/models/weapons/shield_t3.glb', './assets/models/shield_t3.glb', './assets/weapons/방패3.glb'],
   wep_greatsword_t1: ['./assets/models/weapons/greatsword_t1.glb', './assets/models/greatsword_t1.glb', './assets/weapons/대검1.glb'],
   wep_greatsword_t2: ['./assets/models/weapons/greatsword_t2.glb', './assets/models/greatsword_t2.glb', './assets/weapons/대검2.glb'],
-  wep_greatsword_t3: ['./assets/models/weapons/greatsword_t3.glb', './assets/models/greatsword_t3.glb', './assets/weapons/대검3.glb']
+  wep_greatsword_t3: ['./assets/models/weapons/greatsword_t3.glb', './assets/models/greatsword_t3.glb', './assets/weapons/대검3.glb'],
+  wep_rapier_t1: ['./assets/models/weapons/rapier_t1.glb', './assets/models/rapier_t1.glb', './assets/weapons/레피1.glb'],
+  wep_rapier_t2: ['./assets/models/weapons/rapier_t2.glb', './assets/models/rapier_t2.glb', './assets/weapons/레피2.glb'],
+  wep_rapier_t3: ['./assets/models/weapons/rapier_t3.glb', './assets/models/rapier_t3.glb', './assets/weapons/레피3.glb']
 };
 
-// v21.85: Scalable Weapon-by-Tier GLB Registry (one_hand_sword, sword_shield, greatsword — ready for future rapier/dagger/dual_blades!)
+// v21.87: Scalable Weapon-by-Tier GLB Registry (one_hand_sword, sword_shield, greatsword, rapier — ready for dagger/dual_blades!)
 export const WEAPON_GLB_REGISTRY = {
   one_hand_sword: {
     1: 'wep_one_hand_sword_t1',
@@ -72,6 +78,11 @@ export const WEAPON_GLB_REGISTRY = {
     1: 'wep_greatsword_t1',
     2: 'wep_greatsword_t2',
     3: 'wep_greatsword_t3'
+  },
+  rapier: {
+    1: 'wep_rapier_t1',
+    2: 'wep_rapier_t2',
+    3: 'wep_rapier_t3'
   }
 };
 
@@ -200,6 +211,48 @@ const WEAPON_GLB_SPECS = {
     minRoughness: 0.22,
     maxRoughness: 0.42,
     colorBoost: [1.62, 1.64, 1.72]
+  },
+  wep_rapier_t1: {
+    // Miraz Sword — Rapier Tier 1 (Lv.1~10)
+    scale: 1.019881,
+    pos: [-0.00029, 0.46437, 0.0],
+    quat: [0.0, 0.0, 0.562538, 0.826772],
+    glowW: 0.11, glowH: 1.38, glowD: 0.072, glowY: 0.78,
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.26,
+    minRoughness: 0.32,
+    maxRoughness: 0.54,
+    colorBoost: [1.28, 1.28, 1.28]
+  },
+  wep_rapier_t2: {
+    // SAO Lambent Light Rapier — Rapier Tier 2 (Lv.11~25)
+    scale: 0.533568,
+    pos: [0.04181, 0.48086, 0.1374],
+    quat: [0.071844, -0.033143, -0.83434, 0.545543],
+    glowW: 0.12, glowH: 1.42, glowD: 0.075, glowY: 0.82,
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.28,
+    minRoughness: 0.28,
+    maxRoughness: 0.50,
+    colorBoost: [1.24, 1.28, 1.32]
+  },
+  wep_rapier_t3: {
+    // Rose Rapier — Rapier Tier 3 (Lv.26~45)
+    scale: 0.016376,
+    pos: [0.00025, -0.28658, 0.0],
+    quat: [0.0, 0.707107, 0.0, 0.707107],
+    glowW: 0.13, glowH: 1.44, glowD: 0.08, glowY: 0.84,
+    preserveOriginalColor: true,
+    baseEmissiveHex: 0x000000,
+    baseEmissiveInt: 0.0,
+    maxMetalness: 0.26,
+    minRoughness: 0.28,
+    maxRoughness: 0.48,
+    colorBoost: [1.34, 1.32, 1.32]
   }
 };
 
@@ -385,16 +438,8 @@ function buildGlbWeaponInstance(glbKey, glowColor = 0x38bdf8) {
       side: THREE.DoubleSide
     });
 
-    // 1) Luminous Holy Blade Aura (cyan outer sheen + crisp ice-white central ridge + golden tip crown)
-    const outerEdge = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.78, 0.056), edgeCyanMat);
-    outerEdge.position.set(0, 1.18, 0);
-    const innerEdge = new THREE.Mesh(new THREE.BoxGeometry(0.115, 1.72, 0.072), edgeCoreMat);
-    innerEdge.position.set(0, 1.18, 0);
-    const tipPrism = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.38, 4), edgeCyanMat);
-    tipPrism.rotation.y = Math.PI / 4;
-    tipPrism.position.set(0, 2.12, 0);
-
-    // 2) Crossguard Celestial Rune Rings (dual counter-rotating halos around the central jewel)
+    // v21.87: Removed boxy outer blue blade blur (outerEdge/innerEdge/tipPrism) — keeps the crisp glowing blue sword blade + jewel runes & sparkles!
+    // 1) Crossguard Celestial Rune Rings (dual counter-rotating halos around the central jewel)
     const guardRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.017, 8, 28), goldRuneMat);
     guardRing.position.set(0, 0.27, 0);
     const guardHalo = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.013, 8, 32), edgeCyanMat);
@@ -447,9 +492,9 @@ function buildGlbWeaponInstance(glbKey, glowColor = 0x38bdf8) {
       fxGrp.add(sp);
     });
 
-    fxGrp.add(outerEdge, innerEdge, tipPrism, guardRing, guardHalo, guardTicks, starGrp, pommelOrb);
+    fxGrp.add(guardRing, guardHalo, guardTicks, starGrp, pommelOrb);
     fxGrp.userData._radiantParts = {
-      outerEdge, innerEdge, tipPrism, guardRing, guardHalo, guardTicks, starGrp, pommelOrb, sparks,
+      guardRing, guardHalo, guardTicks, starGrp, pommelOrb, sparks,
       edgeCyanMat, edgeCoreMat, goldRuneMat
     };
     holder.add(fxGrp);
@@ -930,16 +975,38 @@ function attachKiritoWeapons(bones, weaponTypeId, glowColor = 0x38bdf8, weaponTi
       leftHand.add(shieldGrp);
     }
   } else if (weaponTypeId === 'rapier') {
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.22, 6), handleMat);
-    const cup = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), bladeMat);
-    cup.rotation.x = Math.PI;
-    cup.position.y = 0.15;
-    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.026, 0.03), goldMat);
-    cross.position.y = 0.12;
-    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.032, 1.28, 6), bladeMat);
-    blade.position.y = 0.78;
-    rMount.add(grip, cup, cross, blade);
-    rMount.userData._rightGlow = attachBoxGlow(rMount, 0.10, 1.38, 0.07, 0.80, bladeMat, 0.28);
+    const glbWepKey = getWeaponGlbKey('rapier', weaponTier);
+    const glbInst = glbWepKey ? buildGlbWeaponInstance(glbWepKey, glowColor) : null;
+    if (glbInst) {
+      rMount.add(glbInst.holder);
+      const sp = glbInst.spec;
+      const gRef = attachBoxGlow(
+        rMount,
+        sp.glowW, sp.glowH, sp.glowD, sp.glowY,
+        glbInst.mats[0] || null,
+        sp.preserveOriginalColor ? (sp.baseEmissiveInt ?? 0.0) : (sp.baseEmissiveInt ?? 0.12)
+      );
+      if (sp.preserveOriginalColor) {
+        gRef.baseEmissive = new THREE.Color(sp.baseEmissiveHex ?? 0x000000);
+      }
+      gRef.targetMats = glbInst.mats;
+      rMount.userData._rightGlow = gRef;
+    } else {
+      const resolvedRapKey = glbWepKey ? resolveGlbCacheKey(glbWepKey) : null;
+      if (resolvedRapKey && GLB_PATHS[resolvedRapKey]) {
+        loadSingleGlb(resolvedRapKey, GLB_PATHS[resolvedRapKey]);
+      }
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.22, 6), handleMat);
+      const cup = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), bladeMat);
+      cup.rotation.x = Math.PI;
+      cup.position.y = 0.15;
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.026, 0.03), goldMat);
+      cross.position.y = 0.12;
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.032, 1.28, 6), bladeMat);
+      blade.position.y = 0.78;
+      rMount.add(grip, cup, cross, blade);
+      rMount.userData._rightGlow = attachBoxGlow(rMount, 0.10, 1.38, 0.07, 0.80, bladeMat, 0.28);
+    }
     rightHand.add(rMount);
   } else if (weaponTypeId === 'dagger') {
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 6), handleMat);
