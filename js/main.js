@@ -3438,6 +3438,7 @@ function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
     const cCol = (cSid && REMOTE_SKILL_VFX_STYLE[cSid]?.color) || wepGlow;
     combatVfx.spawnSkillWave({ x: px, z: pz, color: cCol, maxRadius: 1.65, duration: 0.42 });
     combatVfx.spawnHitSparks({ x: px, y: 1.15, z: pz, color: cCol, count: 9 });
+    if (typeof saoSkillChargeAudio !== 'undefined') saoSkillChargeAudio.playTeammateSfx(0.82);
     return;
   }
   if (actionType === 'parry') {
@@ -4108,6 +4109,7 @@ function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8, gender = 'male', wea
   state.previewMesh.userData.previewGender = cleanGender;
   state.previewMesh.userData.previewTier = cleanTier;
   state.previewMesh.position.set(0, 0, 0);
+  state.previewMesh.rotation.y = 0;
   scene.add(state.previewMesh);
 }
 
@@ -4115,11 +4117,15 @@ function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8, gender = 'male', wea
 // V21.104 ZONE BGM MANAGER (GENTLE LOW DEFAULT VOLUME + 2.4s SMOOTH FADE-IN)
 // Lobby · Town · Duel · Odd-Floor Dungeon (1,3,5,7,9F) · Even-Floor Dungeon (2,4,6,8,10F)
 // ==============================================================================
-const AINCRAD_BGM_PREF_KEY = 'aincrad_bgm_prefs_v21104';
+const AINCRAD_BGM_PREF_KEY = 'aincrad_bgm_prefs_v21110';
+const AINCRAD_BGM_LEGACY_KEY = 'aincrad_bgm_prefs_v21104';
 
 const AincradBgmManager = (() => {
-  // v21.108: Lowered overall BGM ceiling by 40% (0.48 -> 0.29) for ultra-calm background listening
-  const MAX_BGM_GAIN = 0.29;
+  // v21.110: Recalibrated perceptual curve so 50% (center default) == previous 9% loudness!
+  // BGM: (0.50^1.5) * 0.074 = 0.02616 (previous 9% of 0.29 = 0.0261)
+  // SFX: (0.50^1.5) * 0.234 = 0.08273 (previous 9% of 0.92 = 0.0828)
+  const MAX_BGM_GAIN = 0.074;
+  const MAX_SFX_GAIN = 0.234;
   const FADE_IN_MS = 2400;
   const BOSS_FADE_DELAY_MS = 500;
   const BOSS_FADE_IN_MS = 4200;
@@ -4128,8 +4134,8 @@ const AincradBgmManager = (() => {
 
   const defaultPrefs = {
     enabled: true,
-    bgmPct: 35,     // Gentle quiet default!
-    sfxPct: 65      // Sword Skill charge sound volume
+    bgmPct: 50,
+    sfxPct: 50
   };
   let prefs = { ...defaultPrefs };
   try {
@@ -4143,6 +4149,16 @@ const AincradBgmManager = (() => {
           sfxPct: Math.max(0, Math.min(100, Math.round(Number(parsed.sfxPct ?? defaultPrefs.sfxPct))))
         };
       }
+    } else {
+      // One-time migration: preserve mute state from v21.104..109 while resetting sliders to calibrated 50% center!
+      const oldRaw = localStorage.getItem(AINCRAD_BGM_LEGACY_KEY);
+      if (oldRaw) {
+        const oldParsed = JSON.parse(oldRaw);
+        if (oldParsed && typeof oldParsed === 'object') {
+          prefs.enabled = oldParsed.enabled !== false;
+        }
+      }
+      localStorage.setItem(AINCRAD_BGM_PREF_KEY, JSON.stringify(prefs));
     }
   } catch {}
 
@@ -4166,9 +4182,35 @@ const AincradBgmManager = (() => {
 
   const isBossTrackKey = (key) => typeof key === 'string' && key.startsWith('boss_');
 
-  // Lazily created Audio elements so mobile startup only fetches the active track
+  // Lazily created Audio elements (adopt early loading-screen lobby audio seamlessly!)
   const tracks = {};
   const trackStates = {}; // key -> { progress: 0..1, active: bool, startAfterMs: number }
+
+  let desiredKey = 'lobby';
+  let audioUnlocked = false;
+
+  if (typeof window !== 'undefined' && window.__saoBootLobbyBgm) {
+    const bootAudio = window.__saoBootLobbyBgm;
+    const bootSt = window.__saoBootBgmState || { unlocked: false, progress: 0, handedOff: false };
+    bootSt.handedOff = true;
+    tracks.lobby = bootAudio;
+    trackStates.lobby = {
+      progress: Math.max(0, Math.min(1, Number(bootSt.progress || 0))),
+      active: !bootAudio.paused,
+      startAfterMs: 0
+    };
+    if (bootSt.unlocked || !bootAudio.paused) audioUnlocked = true;
+    if (!prefs.enabled) {
+      try { bootAudio.muted = true; bootAudio.volume = 0; bootAudio.pause(); } catch {}
+      trackStates.lobby.progress = 0;
+      trackStates.lobby.active = false;
+    }
+  }
+
+  const hideLoadingAudioHint = () => {
+    const h = document.getElementById('sao-ld-audio-hint');
+    if (h) h.style.opacity = '0';
+  };
 
   const getTrack = (key) => {
     if (!key || !TRACK_URLS[key]) return null;
@@ -4178,23 +4220,21 @@ const AincradBgmManager = (() => {
       a.preload = 'auto';
       a.volume = 0;
       a.playsInline = true;
+      a.muted = !prefs.enabled;
       tracks[key] = a;
       trackStates[key] = { progress: 0, active: false, startAfterMs: 0 };
     }
     return tracks[key];
   };
 
-  let desiredKey = null; // 'lobby' | 'town' | 'duel' | 'dungeon_odd' | 'dungeon_even' | null (boss/silent)
-  let audioUnlocked = false;
-
   const getTargetGain = () => {
-    if (!prefs.enabled || document.hidden) return 0;
-    return Math.max(0, Math.min(MAX_BGM_GAIN, (prefs.bgmPct / 100) * MAX_BGM_GAIN));
+    if (!prefs.enabled || document.hidden || prefs.bgmPct <= 0) return 0;
+    return Math.max(0, Math.min(MAX_BGM_GAIN, Math.pow(prefs.bgmPct / 100, 1.5) * MAX_BGM_GAIN));
   };
 
   const getSfxGain = () => {
-    if (!prefs.enabled) return 0;
-    return Math.max(0, Math.min(1.0, (prefs.sfxPct / 100) * 0.92));
+    if (!prefs.enabled || prefs.sfxPct <= 0) return 0;
+    return Math.max(0, Math.min(MAX_SFX_GAIN, Math.pow(prefs.sfxPct / 100, 1.5) * MAX_SFX_GAIN));
   };
 
   const syncUi = () => {
@@ -4224,11 +4264,27 @@ const AincradBgmManager = (() => {
     if (lblSfx) lblSfx.textContent = `${prefs.sfxPct}%`;
   };
 
+  const stopAllTracksHard = () => {
+    Object.keys(tracks).forEach((k) => {
+      try {
+        tracks[k].muted = true;
+        tracks[k].volume = 0;
+        tracks[k].pause();
+        if (trackStates[k]) {
+          trackStates[k].progress = 0;
+          trackStates[k].active = false;
+        }
+      } catch {}
+    });
+  };
+
   const tryStartDesiredFromZero = (resetTime = false, delayMs = 0) => {
     if (!prefs.enabled || document.hidden || !desiredKey || prefs.bgmPct <= 0) return;
-    const a = getTrack(desiredKey);
+    const keySnap = desiredKey;
+    const a = getTrack(keySnap);
     if (!a) return;
-    const st = trackStates[desiredKey];
+    const st = trackStates[keySnap];
+    a.muted = false;
     if (resetTime || a.paused) {
       st.progress = 0;
       st.startAfterMs = delayMs > 0 ? (Date.now() + delayMs) : 0;
@@ -4239,8 +4295,15 @@ const AincradBgmManager = (() => {
       const p = a.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
+          if (!prefs.enabled || desiredKey !== keySnap || document.hidden) {
+            try { a.muted = true; a.volume = 0; a.pause(); } catch {}
+            st.progress = 0;
+            st.active = false;
+            return;
+          }
           audioUnlocked = true;
           st.active = true;
+          hideLoadingAudioHint();
         }).catch(() => {});
       }
     }
@@ -4259,15 +4322,24 @@ const AincradBgmManager = (() => {
       const st = trackStates[k];
       if (!a || !st) return;
 
-      const isWanted = (k === desiredKey) && maxGain > 0.001;
+      const isWanted = prefs.enabled && (k === desiredKey) && maxGain > 0.0001;
       if (isWanted) {
-        if (a.paused) {
+        a.muted = false;
+        if (a.paused && audioUnlocked) {
           st.progress = 0;
           a.volume = 0;
           try {
             const p = a.play();
             if (p && typeof p.then === 'function') {
-              p.then(() => { audioUnlocked = true; st.active = true; }).catch(() => {});
+              p.then(() => {
+                if (!prefs.enabled || desiredKey !== k || document.hidden) {
+                  try { a.muted = true; a.volume = 0; a.pause(); } catch {}
+                  return;
+                }
+                audioUnlocked = true;
+                st.active = true;
+                hideLoadingAudioHint();
+              }).catch(() => {});
             }
           } catch {}
         }
@@ -4278,17 +4350,22 @@ const AincradBgmManager = (() => {
             const isBoss = isBossTrackKey(k);
             const step = isBoss ? bossFadeInStep : fadeInStep;
             st.progress = Math.min(1, st.progress + step);
-            // Smooth ease-in curve (Boss: t^1.85 ultra-gradual swell; Others: t^1.5)
             const curved = Math.pow(st.progress, isBoss ? 1.85 : 1.5);
             a.volume = Math.max(0, Math.min(1, maxGain * curved));
           }
         }
       } else {
-        if (st.progress > 0 || a.volume > 0.001) {
+        if (!prefs.enabled) {
+          a.muted = true;
+          a.volume = 0;
+          st.progress = 0;
+          st.active = false;
+          if (!a.paused) { try { a.pause(); } catch {} }
+        } else if (st.progress > 0 || a.volume > 0.0001) {
           st.progress = Math.max(0, st.progress - fadeOutStep);
-          const nextVol = Math.max(0, a.volume - Math.max(0.015, maxGain * fadeOutStep));
-          a.volume = st.progress <= 0 ? 0 : Math.min(nextVol, Math.max(0.001, MAX_BGM_GAIN * st.progress));
-          if (a.volume <= 0.002 || st.progress <= 0) {
+          const nextVol = Math.max(0, a.volume - Math.max(0.0015, Math.max(maxGain, 0.025) * fadeOutStep));
+          a.volume = st.progress <= 0 ? 0 : Math.min(nextVol, Math.max(0.0001, MAX_BGM_GAIN * st.progress));
+          if (a.volume <= 0.0002 || st.progress <= 0) {
             a.volume = 0;
             st.progress = 0;
             st.active = false;
@@ -4304,16 +4381,25 @@ const AincradBgmManager = (() => {
     });
   }, TICK_MS);
 
-  // Unlock browser audio on first user gesture (starts strictly from volume 0 and fades in!)
-  const onFirstGesture = () => {
-    if (!audioUnlocked && desiredKey && prefs.enabled) {
+  // Unlock browser audio on ANY first user gesture (includes touchend & click for Samsung Internet / iOS Safari!)
+  const onFirstGesture = (ev) => {
+    if (!prefs.enabled || !desiredKey) return;
+    if (ev?.target?.closest?.('#btn-lobby-bgm-toggle, #btn-hud-bgm-toggle, #btn-sao-bgm-master')) return;
+    const curTr = tracks[desiredKey];
+    if (!audioUnlocked || (curTr && curTr.paused)) {
       tryStartDesiredFromZero(false);
     }
   };
   if (typeof window !== 'undefined') {
     window.addEventListener('pointerdown', onFirstGesture, { passive: true, capture: true });
     window.addEventListener('touchstart', onFirstGesture, { passive: true, capture: true });
+    window.addEventListener('touchend', onFirstGesture, { passive: true, capture: true });
+    window.addEventListener('click', onFirstGesture, { passive: true, capture: true });
     window.addEventListener('keydown', onFirstGesture, { passive: true, capture: true });
+  }
+  // Attempt immediate lobby fade-in if browser allows autoplay right on boot
+  if (prefs.enabled && desiredKey) {
+    tryStartDesiredFromZero(false);
   }
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
@@ -4373,16 +4459,11 @@ const AincradBgmManager = (() => {
       prefs.enabled = !prefs.enabled;
       savePrefs();
       if (prefs.enabled) {
+        audioUnlocked = true;
         if (desiredKey) tryStartDesiredFromZero(false);
         showToast('🔊 배경음악을 켰습니다. (서서히 재생됩니다)');
       } else {
-        Object.keys(tracks).forEach((k) => {
-          try {
-            tracks[k].volume = 0;
-            tracks[k].pause();
-            if (trackStates[k]) trackStates[k].progress = 0;
-          } catch {}
-        });
+        stopAllTracksHard();
         showToast('🔇 배경음악을 껐습니다.');
       }
       syncUi();
@@ -4426,7 +4507,7 @@ document.getElementById('btn-hud-bgm-toggle')?.addEventListener('click', (ev) =>
 });
 
 function openCharacterScreen(forceCreate = false) {
-  if (typeof AincradBgmManager !== 'undefined') AincradBgmManager.setScene('lobby', { restart: true });
+  if (typeof AincradBgmManager !== 'undefined') AincradBgmManager.setScene('lobby', { restart: false });
   if (typeof stopSocialPresenceLoop === 'function') stopSocialPresenceLoop(true);
   detachOnlinePartyOnLogout();
   leaveOnlineDuelRoom(false);
@@ -4477,7 +4558,7 @@ function showCharSelectView() {
               <span class="gender-badge ${c.gender === 'female' ? 'female' : 'male'}">${c.gender === 'female' ? '♀ 여' : '♂ 남'}</span>
               <span class="class-badge">Lv.${c.level || 1} ${wt.shortName}</span>
             </h4>
-            <p>${c.lastCp ? `⚔️ 전투력 ${c.lastCp.toLocaleString()} | ` : ''}최고 도달: ${c.unlockedFloor}F | 무기: ${wep ? wep.name : wt.name}</p>
+            <p>${c.lastCp ? `⚔️ 전투력 ${c.lastCp.toLocaleString()} | ` : ''}최고 도달: ${c.unlockedFloor}F | 무기: ${wt.shortName || wt.name}</p>
           </div>
           <button class="char-del-btn" data-delid="${c.id}">삭제</button>
         </div>`;
@@ -7490,6 +7571,9 @@ function castBotWeaponSkill(actor, targetX, targetZ, { isDuelOpp = false, onHit 
   if (ctrl) {
     ctrl.setLocomotion('idle', 1.0);
     ctrl.triggerSkill(slotIdx, sid);
+  }
+  if (!isDuelOpp && typeof saoSkillChargeAudio !== 'undefined') {
+    saoSkillChargeAudio.playTeammateSfx(0.76);
   }
   // v21.61: Respect full skill animation duration (up to 2.45s for Starburst Stream / The Eclipse!) so VFX & swings never cut off early
   const animDur = Math.max(0.58, Math.min(2.45, ctrl?.actionDuration || 0.72));
@@ -17419,6 +17503,13 @@ const saoSkillChargeAudio = (() => {
       stopActive();
     };
 
+    const sfxVol = typeof AincradBgmManager !== 'undefined' ? AincradBgmManager.getSfxGain() : 0.083;
+    if (sfxVol <= 0.0001) {
+      // Muted / 0% SFX: keep the exact visual sword-glow charge timing without emitting audio
+      safetyTimerId = setTimeout(finishOnce, Math.round(durSec * 1000));
+      return { durationSec: durSec, cancel: cancelHandle };
+    }
+
     const c = ensureCtx();
     if (c && decodedBuffer) {
       try {
@@ -17427,10 +17518,9 @@ const saoSkillChargeAudio = (() => {
         src.buffer = decodedBuffer;
         src.playbackRate.setValueAtTime(SKILL_CHARGE_RATE, c.currentTime);
         const gain = c.createGain();
-        const sfxVol = typeof AincradBgmManager !== 'undefined' ? AincradBgmManager.getSfxGain() : 0.65;
         const t0 = c.currentTime;
-        gain.gain.setValueAtTime(0.001, t0);
-        gain.gain.linearRampToValueAtTime(Math.max(0.001, sfxVol), t0 + 0.024);
+        gain.gain.setValueAtTime(0.0005, t0);
+        gain.gain.linearRampToValueAtTime(sfxVol, t0 + 0.024);
         src.connect(gain);
         gain.connect(c.destination);
         activeSource = src;
@@ -17444,7 +17534,7 @@ const saoSkillChargeAudio = (() => {
     preload();
     try {
       const el = new Audio(SKILL_CHARGE_SOUND_URL);
-      el.volume = typeof AincradBgmManager !== 'undefined' ? AincradBgmManager.getSfxGain() : 0.65;
+      el.volume = Math.max(0, Math.min(1, sfxVol));
       el.playbackRate = SKILL_CHARGE_RATE;
       el.playsInline = true;
       activeHtmlAudio = el;
@@ -17476,7 +17566,58 @@ const saoSkillChargeAudio = (() => {
     return { durationSec: durSec, cancel: cancelHandle };
   };
 
-  return { preload, playAndThen, stopActive, getExpectedDurationSec };
+  // V21.110: Independent polyphonic Sword Skill sound for Teammates (Online Party & AI Allies)
+  let lastTeammateSfxMs = 0;
+  const playTeammateSfx = (volScale = 0.80) => {
+    const baseVol = typeof AincradBgmManager !== 'undefined' ? AincradBgmManager.getSfxGain() : 0.083;
+    const playVol = baseVol * Math.max(0.1, Math.min(1.0, volScale));
+    if (playVol <= 0.0001) return;
+    const nowMs = performance.now();
+    if (nowMs - lastTeammateSfxMs < 160) return;
+    lastTeammateSfxMs = nowMs;
+
+    const rateJitter = SKILL_CHARGE_RATE * (0.98 + Math.random() * 0.05);
+    const c = ensureCtx();
+    if (c && decodedBuffer) {
+      try {
+        const safeOff = Math.min(SKILL_CHARGE_OFFSET_SEC, Math.max(0, decodedBuffer.duration - 0.35));
+        const src = c.createBufferSource();
+        src.buffer = decodedBuffer;
+        src.playbackRate.setValueAtTime(rateJitter, c.currentTime);
+        const gain = c.createGain();
+        const t0 = c.currentTime;
+        gain.gain.setValueAtTime(0.0005, t0);
+        gain.gain.linearRampToValueAtTime(playVol, t0 + 0.024);
+        src.connect(gain);
+        gain.connect(c.destination);
+        src.start(t0, safeOff);
+        return;
+      } catch {}
+    }
+
+    preload();
+    try {
+      const el = new Audio(SKILL_CHARGE_SOUND_URL);
+      el.volume = Math.max(0, Math.min(1, playVol));
+      el.playbackRate = rateJitter;
+      el.playsInline = true;
+      const startPlay = () => {
+        try {
+          if (SKILL_CHARGE_OFFSET_SEC > 0 && (!el.duration || SKILL_CHARGE_OFFSET_SEC < el.duration - 0.25)) {
+            el.currentTime = SKILL_CHARGE_OFFSET_SEC;
+          }
+        } catch {}
+        el.play().catch(() => {});
+      };
+      if (el.readyState >= 1) startPlay();
+      else {
+        el.addEventListener('loadedmetadata', startPlay, { once: true });
+        el.load();
+      }
+    } catch {}
+  };
+
+  return { preload, playAndThen, playTeammateSfx, stopActive, getExpectedDurationSec };
 })();
 
 // ==============================================================================
@@ -17536,8 +17677,8 @@ const saoMonsterDeathAudio = (() => {
   }
 
   const play = (tier = 'mob') => {
-    const baseSfxGain = typeof AincradBgmManager !== 'undefined' ? AincradBgmManager.getSfxGain() : 0.65;
-    if (baseSfxGain <= 0.001) return;
+    const baseSfxGain = typeof AincradBgmManager !== 'undefined' ? AincradBgmManager.getSfxGain() : 0.083;
+    if (baseSfxGain <= 0.0001) return;
 
     const prof = PROFILES[tier] || PROFILES.mob;
     const nowMs = performance.now();
@@ -17545,7 +17686,7 @@ const saoMonsterDeathAudio = (() => {
     if (nowMs - (lastPlayedAt[gapKey] || 0) < prof.minGapMs) return;
     lastPlayedAt[gapKey] = nowMs;
 
-    const targetVol = Math.max(0.02, Math.min(1.0, baseSfxGain * prof.volMult));
+    const targetVol = Math.max(0.001, Math.min(1.0, baseSfxGain * prof.volMult));
     const jitterRate = tier === 'mob' || tier === 'instant_mob'
       ? prof.rate * (0.97 + Math.random() * 0.06)
       : prof.rate;
@@ -19173,8 +19314,25 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_110Note = {
+    version: 'v2.1.110 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[배경음·효과음 볼륨 곡선 전면 재보정 (50% = 기존 9% 음량)] 휴대폰 35% 볼륨 기준에서 기존 9%가 가장 편안했던 체감 음량을 기본 중간값(50%)으로 정확히 매핑하고 자연스러운 체감 곡선(t^1.5)을 적용 (배경음 50% = 0.026 · 효과음 50% = 0.083, 기존 사용자 슬라이더도 자동으로 50% 기준 재정렬 및 1~100% 세밀 조절 지원)',
+      '[팀원 소드 스킬 발동 사운드 연동] 온라인 멀티 파티 팀원이 스킬을 준비(발광)할 때와 AI 동료가 소드 스킬을 시전할 때 플레이어 본인의 스킬 시전을 방해하지 않는 독립 채널로 소드 스킬 사운드가 함께 울리도록 추가'
+    ]
+  };
+  const v2_1_109Note = {
+    version: 'v2.1.109',
+    date: '2026-12-09',
+    items: [
+      '[로비 브금 로딩창 즉시 페이드인 연동] 로딩 화면(#sao-loading-overlay)부터 로비 브금을 바로 준비·재생해 입장 직후 서서히 울려 퍼지도록 개선하고, 모바일 브라우저 자동재생 제한 시에도 로딩창 어디든 가볍게 터치하면 즉시 서서히 시작되도록 개선',
+      '[로비 우측 상단 BGM 버튼 클릭 불가 & 로고 겹침 수정] #char-screen의 pointer-events 상속으로 눌리지 않던 우측 상단 [🔊 BGM] 버튼에 독립 터치 레이어(pointer-events: auto, z-index: 9992)와 강제 음소거 가드를 적용하고, 헤더 상단 여백을 조정해 로고와 겹치지 않도록 교정',
+      '[캐릭터 선택창 3D 시야 개선 & 무기 종류 간결 표기] 세로모드 3D 카메라 각도와 하단 선택 패널 높이를 최적화해 캐릭터 전신과 무기가 가려지지 않고 또렷하게 보이도록 개선 / 카드 하단 무기 설명을 접두어 없이 무기 종류명(한손검·이도류·검방·레이피어·단검·대검)만 깔끔하게 표시하고 [삭제] 버튼 세로 줄바꿈 수정'
+    ]
+  };
   const v2_1_108Note = {
-    version: 'v2.1.108 (현재 버전)',
+    version: 'v2.1.108',
     date: '2026-12-09',
     items: [
       '[전체 BGM 소리 40% 추가 하향] 전체 배경음악 출력 상한을 40% 더 낮춰(0.48 → 0.29) 장시간 플레이에도 부담 없는 차분한 배경음 밸런스로 조정',
@@ -20750,7 +20908,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -21670,13 +21828,14 @@ function animate(now) {
     const vpC = getViewportModeInfo();
     const splitShiftX = (vpC.isLandscape && vpC.w >= 600) ? (vpC.isPc ? 1.18 : 0.95) : 0;
     if (state.mode === 'char_create') {
-      _camGoalVec.set(splitShiftX, vpC.isLandscape ? 1.52 : 1.85, vpC.isLandscape ? 4.35 : 4.45);
+      _camGoalVec.set(splitShiftX, vpC.isLandscape ? 1.52 : 1.52, vpC.isLandscape ? 4.35 : 5.55);
       camera.position.lerp(_camGoalVec, 0.12);
-      camera.lookAt(splitShiftX, vpC.isLandscape ? 0.92 : 0.72, 0);
+      camera.lookAt(splitShiftX, vpC.isLandscape ? 0.92 : 0.28, 0);
     } else {
-      _camGoalVec.set(splitShiftX, vpC.isLandscape ? 1.68 : 2.4, vpC.isLandscape ? 4.85 : 5.2);
+      // V21.109 Portrait framing: place full hero (head~feet) cleanly inside the open showcase window ABOVE the card sheet!
+      _camGoalVec.set(splitShiftX, vpC.isLandscape ? 1.68 : 1.56, vpC.isLandscape ? 4.85 : 6.35);
       camera.position.lerp(_camGoalVec, 0.1);
-      camera.lookAt(splitShiftX, vpC.isLandscape ? 0.95 : 0.9, 0);
+      camera.lookAt(splitShiftX, vpC.isLandscape ? 0.95 : 0.16, 0);
     }
     renderer.render(scene, camera);
     return;
@@ -32218,25 +32377,77 @@ function ensureResponsivePcLandscapeUI() {
          V21.104 ZONE BGM QUICK TOGGLE & SETTINGS VOLUME SLIDERS
          ===================================================================== */
       .sao-lobby-bgm-btn {
-        position: fixed;
-        top: max(12px, env(safe-area-inset-top));
-        right: max(12px, env(safe-area-inset-right));
-        z-index: 40;
-        padding: 6px 12px;
-        border-radius: 999px;
-        background: rgba(15, 23, 42, 0.84);
-        border: 1.5px solid rgba(56, 189, 248, 0.56);
-        color: #7dd3fc;
-        font-size: 11.5px;
-        font-weight: 900;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
-        cursor: pointer;
-        backdrop-filter: blur(6px);
+        position: fixed !important;
+        top: max(8px, env(safe-area-inset-top)) !important;
+        right: max(10px, env(safe-area-inset-right)) !important;
+        z-index: 9992 !important;
+        pointer-events: auto !important;
+        touch-action: manipulation !important;
+        padding: 5px 11px !important;
+        border-radius: 999px !important;
+        background: rgba(15, 23, 42, 0.88) !important;
+        border: 1.5px solid rgba(56, 189, 248, 0.62) !important;
+        color: #7dd3fc !important;
+        font-size: 11px !important;
+        font-weight: 900 !important;
+        line-height: 1.2 !important;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48) !important;
+        cursor: pointer !important;
+        backdrop-filter: blur(6px) !important;
+        -webkit-backdrop-filter: blur(6px) !important;
       }
       .sao-lobby-bgm-btn.muted {
-        border-color: rgba(148, 163, 184, 0.4);
-        color: #94a3b8;
-        box-shadow: none;
+        border-color: rgba(148, 163, 184, 0.45) !important;
+        color: #94a3b8 !important;
+        background: rgba(15, 23, 42, 0.72) !important;
+        box-shadow: none !important;
+      }
+
+      /* V21.109 Portrait Character Select Layout: Clear Header + Wide Open 3D Character Window + Compact Cards */
+      body:not(.sao-vp-wide) #char-screen .char-header {
+        padding-top: max(36px, calc(env(safe-area-inset-top) + 28px)) !important;
+        margin-top: 0 !important;
+        gap: 3px !important;
+      }
+      body:not(.sao-vp-wide) #char-screen .game-logo {
+        font-size: 24px !important;
+        line-height: 1.12 !important;
+        margin-bottom: 2px !important;
+      }
+      body:not(.sao-vp-wide) #char-screen .game-subtitle {
+        font-size: 12px !important;
+        margin-bottom: 4px !important;
+      }
+      body:not(.sao-vp-wide) #char-screen .sao-account-bar {
+        padding: 4px 10px !important;
+        margin-top: 2px !important;
+      }
+      body:not(.sao-vp-wide) #char-select-view {
+        padding: 10px 10px 10px !important;
+        margin-bottom: max(6px, env(safe-area-inset-bottom)) !important;
+      }
+      body:not(.sao-vp-wide) #char-select-view .char-slot-card {
+        padding: 8px 10px !important;
+        margin-bottom: 6px !important;
+        gap: 8px !important;
+      }
+      body:not(.sao-vp-wide) #char-select-view .char-slot-info h4 {
+        font-size: 13.5px !important;
+        margin-bottom: 3px !important;
+      }
+      body:not(.sao-vp-wide) #char-select-view .char-slot-info p {
+        font-size: 11px !important;
+        line-height: 1.3 !important;
+      }
+      #char-screen .char-del-btn {
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        min-width: 46px !important;
+        padding: 6px 8px !important;
+      }
+      body:not(.sao-vp-wide) #char-select-view #btn-enter-world {
+        padding: 10px 12px !important;
+        font-size: 14px !important;
       }
       #btn-hud-bgm-toggle.bgm-btn {
         border-color: rgba(56, 189, 248, 0.48);
