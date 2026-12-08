@@ -133,7 +133,17 @@ import {
   getCloudStatus,
   saveCloudAccountNow,
   scheduleCloudAccountSave,
-  fetchCpLeaderboard
+  fetchCpLeaderboard,
+  checkUsernameAvailable,
+  registerWithUsernamePassword,
+  loginWithUsernamePassword,
+  logoutToGuest,
+  checkNicknameAvailable,
+  reserveCharacterNickname,
+  releaseCharacterNickname,
+  syncAccountNicknames,
+  validateUsernameFormat,
+  validateNicknameFormat
 } from './cloud.js';
 import {
   initGuildUI,
@@ -959,6 +969,7 @@ let account = loadAccount();
 let save = null;
 
 const ACCOUNT_BACKUP_KEY = 'aincrad_raid_account_v5_safety_backup';
+const ACCOUNT_OWNER_KEY = 'aincrad_raid_account_owner_uid_v1';
 
 function scoreAccountProgress(acc) {
   if (!acc || !Array.isArray(acc.characters)) return 0;
@@ -969,8 +980,8 @@ function scoreAccountProgress(acc) {
 }
 
 function persistAccount() {
+  account.updatedAt = Date.now();
   try {
-    // Keep highest-progress snapshot in a dedicated safety backup key before overwriting
     const prevRaw = localStorage.getItem(ACCOUNT_KEY);
     if (prevRaw) {
       const prevAcc = JSON.parse(prevRaw);
@@ -981,6 +992,8 @@ function persistAccount() {
       }
     }
     localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+    const cs = getCloudStatus();
+    if (cs?.uid) localStorage.setItem(ACCOUNT_OWNER_KEY, cs.uid);
   } catch {}
   scheduleCloudAccountSave(account);
 }
@@ -3408,6 +3421,7 @@ function openCharacterScreen(forceCreate = false) {
   applyTownCameraFov(false);
   floorMesh.material.color.setHex(0x131d33);
   gridHelper.material.color.setHex(0x38bdf8);
+  updateCharScreenAccountBar();
   if (forceCreate || account.characters.length === 0) showCharCreateView();
   else showCharSelectView();
 }
@@ -3472,6 +3486,7 @@ function showCharSelectView() {
       if (confirm(`[${target.name}] 캐릭터를 삭제할까요? (복구 불가)`)) {
         account.characters = account.characters.filter((c) => c.id !== target.id);
         persistAccount();
+        releaseCharacterNickname(target.name, target.id).catch(() => {});
         if (account.characters.length === 0) showCharCreateView();
         else showCharSelectView();
       }
@@ -3490,6 +3505,12 @@ function showCharSelectView() {
   }
 }
 
+const charNickCheck = {
+  checkedName: '',
+  available: false,
+  checking: false
+};
+
 function setCreateNameError(msg) {
   const errEl = document.getElementById('create-name-error');
   if (!errEl) return;
@@ -3499,6 +3520,102 @@ function setCreateNameError(msg) {
   } else {
     errEl.textContent = msg;
     errEl.classList.remove('hidden');
+  }
+}
+
+function setCreateNickStatus(kind, msg = '') {
+  const badgeEl = document.getElementById('create-nick-badge');
+  const statusEl = document.getElementById('create-name-status');
+  if (badgeEl) {
+    badgeEl.classList.remove('ok', 'err', 'wait', 'hidden');
+    if (kind === 'ok') {
+      badgeEl.textContent = '✓';
+      badgeEl.classList.add('ok');
+    } else if (kind === 'err') {
+      badgeEl.textContent = '✕';
+      badgeEl.classList.add('err');
+    } else if (kind === 'wait') {
+      badgeEl.textContent = '…';
+      badgeEl.classList.add('wait');
+    } else {
+      badgeEl.textContent = '';
+      badgeEl.classList.add('hidden');
+    }
+  }
+  if (statusEl) {
+    statusEl.classList.remove('ok', 'err', 'info', 'hidden');
+    if (!msg) {
+      statusEl.textContent = '';
+      statusEl.classList.add('hidden');
+    } else {
+      statusEl.textContent = msg;
+      statusEl.classList.add(kind === 'ok' ? 'ok' : (kind === 'err' ? 'err' : 'info'));
+    }
+  }
+}
+
+function resetCharNickCheck(showHint = false) {
+  charNickCheck.checkedName = '';
+  charNickCheck.available = false;
+  charNickCheck.checking = false;
+  if (showHint) {
+    setCreateNickStatus('info', 'ℹ️ [중복확인]을 눌러 닉네임 사용 가능 여부를 확인해 주세요.');
+  } else {
+    setCreateNickStatus('', '');
+  }
+}
+
+async function runCharNicknameCheck() {
+  if (charNickCheck.checking) return false;
+  const inputEl = document.getElementById('input-char-name');
+  const checkBtn = document.getElementById('btn-check-char-name');
+  const rawName = (inputEl?.value || '').trim();
+  const fmt = validateNicknameFormat(rawName);
+  if (!fmt.ok) {
+    charNickCheck.checkedName = '';
+    charNickCheck.available = false;
+    setCreateNickStatus('err', '');
+    setCreateNameError(fmt.error);
+    inputEl?.focus();
+    return false;
+  }
+
+  setCreateNameError('');
+  charNickCheck.checking = true;
+  if (checkBtn) {
+    checkBtn.disabled = true;
+    checkBtn.textContent = '확인중';
+  }
+  setCreateNickStatus('wait', '⏳ 닉네임 중복 여부를 확인하고 있습니다...');
+
+  try {
+    const res = await checkNicknameAvailable(fmt.display, account.characters);
+    if (((inputEl?.value || '').trim()) !== fmt.display) {
+      resetCharNickCheck(true);
+      return false;
+    }
+    if (!res.ok) {
+      charNickCheck.checkedName = '';
+      charNickCheck.available = false;
+      setCreateNickStatus('err', `⚠️ ${res.error || '중복확인에 실패했습니다.'}`);
+      return false;
+    }
+    if (res.available) {
+      charNickCheck.checkedName = fmt.display;
+      charNickCheck.available = true;
+      setCreateNickStatus('ok', `✅ [${fmt.display}] 사용 가능한 닉네임입니다.`);
+      return true;
+    }
+    charNickCheck.checkedName = fmt.display;
+    charNickCheck.available = false;
+    setCreateNickStatus('err', `❌ [${fmt.display}] 이미 사용 중인 닉네임입니다.`);
+    return false;
+  } finally {
+    charNickCheck.checking = false;
+    if (checkBtn) {
+      checkBtn.disabled = false;
+      checkBtn.textContent = '중복확인';
+    }
   }
 }
 
@@ -3523,6 +3640,8 @@ function showCharCreateView() {
   const inputEl = document.getElementById('input-char-name');
   if (inputEl) inputEl.value = '';
   setCreateNameError('');
+  resetCharNickCheck(false);
+  updateCharScreenAccountBar();
   renderCreateClassUI();
 }
 
@@ -3566,6 +3685,9 @@ if (charNameInputEl) {
     } else {
       setCreateNameError('');
     }
+    if (charNickCheck.checkedName !== filtered.trim()) {
+      resetCharNickCheck(Boolean(filtered.trim()));
+    }
   };
   charNameInputEl.addEventListener('compositionstart', () => { isComposingName = true; });
   charNameInputEl.addEventListener('compositionend', () => {
@@ -3577,42 +3699,80 @@ if (charNameInputEl) {
   });
   charNameInputEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !isComposingName) {
-      document.getElementById('btn-confirm-create')?.click();
+      const curVal = (charNameInputEl.value || '').trim();
+      if (charNickCheck.checkedName === curVal && charNickCheck.available) {
+        document.getElementById('btn-confirm-create')?.click();
+      } else {
+        runCharNicknameCheck();
+      }
     }
   });
 }
 
+document.getElementById('btn-check-char-name')?.addEventListener('click', () => {
+  runCharNicknameCheck();
+});
 document.getElementById('btn-back-select').addEventListener('click', showCharSelectView);
 document.getElementById('btn-enter-world').addEventListener('click', () => {
   const chosen = account.characters.find((c) => c.id === state.selectedCharId);
   if (chosen) loginCharacter(chosen);
 });
-document.getElementById('btn-confirm-create').addEventListener('click', () => {
+let _isCreatingChar = false;
+document.getElementById('btn-confirm-create').addEventListener('click', async () => {
+  if (_isCreatingChar) return;
   if (account.characters.length >= 3) return setCreateNameError('캐릭터 슬롯(최대 3개)이 가득 찼습니다.');
   const inputEl = document.getElementById('input-char-name');
+  const createBtn = document.getElementById('btn-confirm-create');
   const rawName = (inputEl?.value || '').trim();
-  if (!rawName) {
-    setCreateNameError('닉네임을 입력해 주세요. (1~6자, 특수문자 제외)');
+  const fmt = validateNicknameFormat(rawName);
+  if (!fmt.ok) {
+    setCreateNameError(fmt.error);
     inputEl?.focus();
     return;
   }
-  if (rawName.length > 6) {
-    setCreateNameError('닉네임은 6글자 이내로 입력해 주세요.');
+
+  if (charNickCheck.checkedName !== fmt.display) {
+    setCreateNameError('먼저 [중복확인] 버튼을 눌러 닉네임 중복 여부를 확인해 주세요.');
+    setCreateNickStatus('info', 'ℹ️ [중복확인] 통과 후 캐릭터를 생성할 수 있습니다.');
+    document.getElementById('btn-check-char-name')?.focus();
+    return;
+  }
+  if (!charNickCheck.available) {
+    setCreateNameError('이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.');
     inputEl?.focus();
     return;
   }
-  if (!/^[가-힣a-zA-Z0-9]{1,6}$/.test(rawName)) {
-    setCreateNameError('특수문자·공백·초성 없이 한글·영문·숫자만 입력해 주세요.');
-    inputEl?.focus();
-    return;
-  }
+
   setCreateNameError('');
-  const newChar = createCharacterData(rawName, 'adventurer', state.createGender || 'male');
-  account.characters.push(newChar);
-  account.lastCharId = newChar.id;
-  persistAccount();
-  if (inputEl) inputEl.value = '';
-  loginCharacter(newChar);
+  _isCreatingChar = true;
+  if (createBtn) {
+    createBtn.disabled = true;
+    createBtn.textContent = '생성중...';
+  }
+  try {
+    const newChar = createCharacterData(fmt.display, 'adventurer', state.createGender || 'male');
+    const reserveRes = await reserveCharacterNickname(fmt.display, newChar.id);
+    if (!reserveRes.ok) {
+      charNickCheck.checkedName = fmt.display;
+      charNickCheck.available = false;
+      setCreateNickStatus('err', `❌ ${reserveRes.error || '이미 사용 중인 닉네임입니다.'}`);
+      setCreateNameError(reserveRes.error || '닉네임 등록에 실패했습니다.');
+      return;
+    }
+    account.characters.push(newChar);
+    account.lastCharId = newChar.id;
+    persistAccount();
+    saveCloudAccountNow(account).catch(() => {});
+    if (inputEl) inputEl.value = '';
+    resetCharNickCheck(false);
+    loginCharacter(newChar);
+  } finally {
+    _isCreatingChar = false;
+    if (createBtn) {
+      createBtn.disabled = false;
+      createBtn.textContent = '생성';
+    }
+  }
 });
 
 function loginCharacter(charObj) {
@@ -16658,8 +16818,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_89Note = {
+    version: 'v2.1.89 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[아이디/비밀번호 로그인 & 다른 기기 즉시 이어하기 오픈] 캐릭터 화면 상단 계정 바 및 시스템 메뉴(로그아웃 탭)에서 아이디·비밀번호로 회원가입/로그인 지원 — 다른 PC·브라우저에서 로그인하면 클라우드 저장 캐릭터를 바로 이어서 플레이 가능',
+      '[게스트 캐릭터 무손실 연동] 기존 게스트 플레이어가 회원가입 시 보유 중인 캐릭터·장비·재화·길드 데이터가 새 계정에 자동으로 그대로 승계 저장되도록 연동',
+      '[아이디 & 캐릭터 닉네임 중복 방지 체크 표시] 회원가입 아이디와 캐릭터 생성 닉네임 모두 [중복확인] 버튼 + 실시간 체크 배지(✓ 사용 가능 / ✕ 중복) 및 Firestore 원자적 중복 방지 적용 (캐릭터 삭제 시 닉네임 자동 해제)'
+    ]
+  };
   const v2_1_88_1Note = {
-    version: 'v2.1.88.1 (현재 버전)',
+    version: 'v2.1.88.1',
     date: '2026-12-08',
     items: [
       '[가로모드 결투장 체력바 상단 슬림화] 모바일 가로모드에서 중앙 시야를 가리던 1:1 결투장 체력바(#duel-hud)를 보스 체력바와 동일하게 상단 좌·우 HUD 사이 빈 공간(top: 4px)으로 자동 배치하고, 컴팩트 타이머·슬림 HP바(6px)·내기 문구 숨김 처리로 전투 시야를 대폭 확보 (PC 와이드스크린 상단 정렬 및 세로모드 원본 유지)'
@@ -18017,7 +18186,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -18421,6 +18590,12 @@ function renderPartyModal() {
         <div class="sao-kv-row"><span>소속 길드</span><strong>${guildText}</strong></div>
         <div class="sao-kv-row"><span>현재 파티</span><strong>${partyText}</strong></div>
         <div class="sao-kv-row">
+          <span>로그인 계정</span>
+          <strong class="${cs.isRegistered ? 'sao-txt-ok' : 'sao-txt-warn'}">
+            ${cs.isRegistered ? `🔑 ${cs.username || '로그인됨'}` : '👤 게스트 (미연동)'}
+          </strong>
+        </div>
+        <div class="sao-kv-row">
           <span>클라우드 동기화</span>
           <strong class="${cs.status === 'online' ? 'sao-txt-ok' : 'sao-txt-warn'}">
             ${cs.status === 'online' ? '☁️ 온라인 연결됨' : '💾 로컬 저장 모드'}
@@ -18693,14 +18868,27 @@ function renderPartyModal() {
     return;
   }
 
-  // tab === 'system' (Logout / Character Select)
+  // tab === 'system' (Account Sync / Logout / Character Select)
+  const accBtnHtml = cs.isRegistered
+    ? `<button type="button" class="sao-list-btn" id="btn-sao-account-logout">
+         <span class="sao-list-ico">🔓</span>
+         <span class="sao-list-txt"><strong>계정 로그아웃 (${cs.username || '계정'})</strong><small>클라우드 저장 후 로그인/계정 전환 화면으로 이동</small></span>
+         <span class="sao-list-arr">›</span>
+       </button>`
+    : `<button type="button" class="sao-list-btn accent-cyan" id="btn-sao-account-auth">
+         <span class="sao-list-ico">🔑</span>
+         <span class="sao-list-txt"><strong>계정 로그인 / 회원가입 (다른 기기 이어하기)</strong><small>현재 캐릭터 데이터를 아이디에 안전하게 연동 저장</small></span>
+         <span class="sao-list-arr">›</span>
+       </button>`;
+
   bodyEl.innerHTML = `
     <div class="sao-logout-hero">
       <div class="sao-logout-ring" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28" fill="none"><path d="M16 6V16" stroke="#fde047" stroke-width="2.8" stroke-linecap="round"/><path d="M10.5 9.5C7.9 11.4 6.5 14.4 6.8 17.8C7.2 22.4 11.2 26 16 26C20.8 26 24.8 22.4 25.2 17.8C25.5 14.4 24.1 11.4 21.5 9.5" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round"/></svg></div>
       <h4>AINCRAD SYSTEM LOGOUT</h4>
-      <p>이동 전 현재 캐릭터 진행 상태와 장비가 자동으로 안전하게 저장됩니다.</p>
+      <p>${cs.isRegistered ? `현재 로그인 계정: <strong>${cs.username || '계정'}</strong> · 다른 PC/브라우저에서 동일 아이디로 바로 이어할 수 있습니다.` : '현재 게스트 상태입니다. 회원가입으로 아이디를 연동하면 다른 기기에서도 이어할 수 있습니다.'}</p>
     </div>
     <div class="sao-quick-list">
+      ${accBtnHtml}
       <button type="button" class="sao-list-btn accent-orange" id="btn-goto-char-select">
         <span class="sao-list-ico">👤</span>
         <span class="sao-list-txt"><strong>캐릭터 선택 / 새 모험가 생성</strong><small>로비 캐릭터 슬롯 화면으로 이동</small></span>
@@ -18714,6 +18902,13 @@ function renderPartyModal() {
     </div>
   `;
 
+  document.getElementById('btn-sao-account-auth')?.addEventListener('click', () => {
+    closeAllModals();
+    openAuthModal(account.characters.length > 0 ? 'register' : 'login');
+  });
+  document.getElementById('btn-sao-account-logout')?.addEventListener('click', async () => {
+    await handleAccountLogoutFlow();
+  });
   document.getElementById('btn-goto-char-select')?.addEventListener('click', () => {
     persistAccount();
     openCharacterScreen(false);
@@ -19319,18 +19514,477 @@ window.addEventListener('orientationchange', () => {
   setTimeout(handleViewportResize, 280);
 });
 
+// ==============================================================================
+// V21.89 ACCOUNT LOGIN / REGISTER / MULTI-DEVICE SYNC CONTROLLER
+// ==============================================================================
+const authRegIdCheck = {
+  checkedId: '',
+  available: false,
+  checking: false
+};
+
+function updateCharScreenAccountBar() {
+  const statusEl = document.getElementById('char-account-status');
+  const btnLogin = document.getElementById('btn-open-auth-login');
+  const btnReg = document.getElementById('btn-open-auth-register');
+  const btnLogout = document.getElementById('btn-char-account-logout');
+  if (!statusEl) return;
+
+  const cs = getCloudStatus();
+  if (cs.isRegistered) {
+    statusEl.textContent = `☁️ 로그인됨: ${cs.username || '계정'}`;
+    statusEl.classList.add('logged-in');
+    btnLogin?.classList.add('hidden');
+    btnReg?.classList.add('hidden');
+    btnLogout?.classList.remove('hidden');
+  } else {
+    statusEl.textContent = cs.status === 'offline' ? '💾 오프라인 게스트' : '👤 게스트 (이 기기 전용)';
+    statusEl.classList.remove('logged-in');
+    btnLogin?.classList.remove('hidden');
+    btnReg?.classList.remove('hidden');
+    btnLogout?.classList.add('hidden');
+  }
+}
+
+function setAuthRegIdStatus(kind, msg = '') {
+  const badgeEl = document.getElementById('auth-reg-id-badge');
+  const statusEl = document.getElementById('auth-reg-id-status');
+  if (badgeEl) {
+    badgeEl.classList.remove('ok', 'err', 'wait', 'hidden');
+    if (kind === 'ok') {
+      badgeEl.textContent = '✓';
+      badgeEl.classList.add('ok');
+    } else if (kind === 'err') {
+      badgeEl.textContent = '✕';
+      badgeEl.classList.add('err');
+    } else if (kind === 'wait') {
+      badgeEl.textContent = '…';
+      badgeEl.classList.add('wait');
+    } else {
+      badgeEl.textContent = '';
+      badgeEl.classList.add('hidden');
+    }
+  }
+  if (statusEl) {
+    statusEl.classList.remove('ok', 'err', 'info', 'hidden');
+    if (!msg) {
+      statusEl.textContent = '';
+      statusEl.classList.add('hidden');
+    } else {
+      statusEl.textContent = msg;
+      statusEl.classList.add(kind === 'ok' ? 'ok' : (kind === 'err' ? 'err' : 'info'));
+    }
+  }
+}
+
+function setAuthFormMessage(elId, kind, msg = '') {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.classList.remove('ok', 'err', 'info', 'hidden');
+  if (!msg) {
+    el.textContent = '';
+    el.classList.add('hidden');
+  } else {
+    el.textContent = msg;
+    el.classList.add(kind || 'info');
+  }
+}
+
+function resetAuthRegIdCheck(showHint = false) {
+  authRegIdCheck.checkedId = '';
+  authRegIdCheck.available = false;
+  authRegIdCheck.checking = false;
+  if (showHint) {
+    setAuthRegIdStatus('info', 'ℹ️ [중복확인]을 눌러 아이디 사용 가능 여부를 확인해 주세요.');
+  } else {
+    setAuthRegIdStatus('', '');
+  }
+}
+
+function switchAuthModalTab(tab = 'login') {
+  const isReg = tab === 'register';
+  document.querySelectorAll('.sao-auth-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.authtab === (isReg ? 'register' : 'login'));
+  });
+  document.getElementById('auth-login-pane')?.classList.toggle('hidden', isReg);
+  document.getElementById('auth-register-pane')?.classList.toggle('hidden', !isReg);
+  const titleEl = document.getElementById('auth-modal-title');
+  if (titleEl) {
+    titleEl.textContent = isReg ? '✨ 새 계정 회원가입' : '🔑 계정 로그인 / 이어하기';
+  }
+  setAuthFormMessage('auth-login-msg', '', '');
+  setAuthFormMessage('auth-reg-msg', '', '');
+
+  const migrateEl = document.getElementById('auth-guest-migrate-banner');
+  if (migrateEl) {
+    const cs = getCloudStatus();
+    const guestChars = !cs.isRegistered ? (account.characters || []) : [];
+    if (isReg && guestChars.length > 0) {
+      const names = guestChars.map((c) => c.name).slice(0, 3).join(', ');
+      migrateEl.textContent = `💾 현재 게스트 캐릭터 ${guestChars.length}개(${names})가 가입 계정에 그대로 연동 저장됩니다!`;
+      migrateEl.classList.remove('hidden');
+    } else {
+      migrateEl.classList.add('hidden');
+    }
+  }
+}
+
+function openAuthModal(defaultTab = 'login') {
+  const modal = document.getElementById('modal-auth');
+  if (!modal) return;
+  switchAuthModalTab(defaultTab);
+  modal.classList.remove('hidden');
+  const focusId = defaultTab === 'register' ? 'auth-reg-id' : 'auth-login-id';
+  setTimeout(() => document.getElementById(focusId)?.focus(), 40);
+}
+
+function closeAuthModal() {
+  document.getElementById('modal-auth')?.classList.add('hidden');
+}
+
+function applyLoadedAccountState(nextAcc, ownerUid = null) {
+  const cleanAcc = {
+    characters: Array.isArray(nextAcc?.characters) ? nextAcc.characters : [],
+    lastCharId: nextAcc?.lastCharId || null,
+    updatedAt: nextAcc?.updatedAt || Date.now()
+  };
+  cleanAcc.characters.forEach((ch) => {
+    try { hydrateCharacter(ch); } catch (err) { console.error('hydrateCharacter err:', err); }
+  });
+  account = cleanAcc;
+  state.selectedCharId =
+    account.characters.find((c) => c.id === account.lastCharId)?.id ||
+    account.characters[0]?.id ||
+    null;
+  try {
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+    if (ownerUid) localStorage.setItem(ACCOUNT_OWNER_KEY, ownerUid);
+    else localStorage.removeItem(ACCOUNT_OWNER_KEY);
+  } catch {}
+}
+
+async function handleAccountLogoutFlow() {
+  if (!confirm('현재 계정에서 로그아웃할까요?\n(현재 진행 상태는 클라우드에 먼저 안전하게 저장됩니다.)')) {
+    return;
+  }
+  try {
+    persistAccount();
+    if (getCloudStatus().status === 'online') {
+      await Promise.race([
+        saveCloudAccountNow(account),
+        new Promise((r) => setTimeout(r, 1500))
+      ]);
+    }
+  } catch {}
+
+  await logoutToGuest();
+  save = null;
+  account = { characters: [], lastCharId: null, updatedAt: Date.now() };
+  state.selectedCharId = null;
+  try {
+    localStorage.removeItem(ACCOUNT_KEY);
+    localStorage.removeItem(ACCOUNT_OWNER_KEY);
+  } catch {}
+  closeAllModals();
+  openCharacterScreen(false);
+  updateCharScreenAccountBar();
+  openAuthModal('login');
+}
+
+async function runAuthRegIdCheck() {
+  if (authRegIdCheck.checking) return false;
+  const inputEl = document.getElementById('auth-reg-id');
+  const checkBtn = document.getElementById('btn-auth-check-id');
+  const rawId = (inputEl?.value || '').trim();
+  const fmt = validateUsernameFormat(rawId);
+  if (!fmt.ok) {
+    authRegIdCheck.checkedId = '';
+    authRegIdCheck.available = false;
+    setAuthRegIdStatus('err', `❌ ${fmt.error}`);
+    inputEl?.focus();
+    return false;
+  }
+
+  authRegIdCheck.checking = true;
+  if (checkBtn) {
+    checkBtn.disabled = true;
+    checkBtn.textContent = '확인중';
+  }
+  setAuthRegIdStatus('wait', '⏳ 아이디 중복 여부를 확인하고 있습니다...');
+
+  try {
+    const res = await checkUsernameAvailable(fmt.display);
+    if (((inputEl?.value || '').trim().toLowerCase()) !== fmt.normalized) {
+      resetAuthRegIdCheck(true);
+      return false;
+    }
+    if (!res.ok) {
+      authRegIdCheck.checkedId = '';
+      authRegIdCheck.available = false;
+      setAuthRegIdStatus('err', `⚠️ ${res.error || '중복확인에 실패했습니다.'}`);
+      return false;
+    }
+    if (res.available) {
+      authRegIdCheck.checkedId = fmt.normalized;
+      authRegIdCheck.available = true;
+      setAuthRegIdStatus('ok', `✅ [${fmt.display}] 사용 가능한 아이디입니다.`);
+      return true;
+    }
+    authRegIdCheck.checkedId = fmt.normalized;
+    authRegIdCheck.available = false;
+    setAuthRegIdStatus('err', `❌ [${fmt.display}] 이미 사용 중인 아이디입니다.`);
+    return false;
+  } finally {
+    authRegIdCheck.checking = false;
+    if (checkBtn) {
+      checkBtn.disabled = false;
+      checkBtn.textContent = '중복확인';
+    }
+  }
+}
+
+(function bindAccountAuthUI() {
+  document.getElementById('btn-open-auth-login')?.addEventListener('click', () => openAuthModal('login'));
+  document.getElementById('btn-open-auth-register')?.addEventListener('click', () => openAuthModal('register'));
+  document.getElementById('btn-char-account-logout')?.addEventListener('click', () => handleAccountLogoutFlow());
+  document.getElementById('btn-close-auth')?.addEventListener('click', closeAuthModal);
+
+  document.querySelectorAll('.sao-auth-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchAuthModalTab(btn.dataset.authtab));
+  });
+
+  const regIdInput = document.getElementById('auth-reg-id');
+  if (regIdInput) {
+    regIdInput.addEventListener('input', () => {
+      const cleaned = regIdInput.value.replace(/[^a-zA-Z0-9_]/g, '').slice(0, 16);
+      if (cleaned !== regIdInput.value) regIdInput.value = cleaned;
+      if (authRegIdCheck.checkedId !== cleaned.toLowerCase()) {
+        resetAuthRegIdCheck(Boolean(cleaned));
+      }
+    });
+  }
+  const loginIdInput = document.getElementById('auth-login-id');
+  if (loginIdInput) {
+    loginIdInput.addEventListener('input', () => {
+      const cleaned = loginIdInput.value.replace(/[^a-zA-Z0-9_]/g, '').slice(0, 16);
+      if (cleaned !== loginIdInput.value) loginIdInput.value = cleaned;
+    });
+  }
+
+  document.getElementById('btn-auth-check-id')?.addEventListener('click', () => {
+    runAuthRegIdCheck();
+  });
+
+  let loginBusy = false;
+  document.getElementById('auth-login-pane')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (loginBusy) return;
+    const rawId = (document.getElementById('auth-login-id')?.value || '').trim();
+    const pw = document.getElementById('auth-login-pw')?.value || '';
+    const fmt = validateUsernameFormat(rawId);
+    if (!fmt.ok) {
+      setAuthFormMessage('auth-login-msg', 'err', fmt.error);
+      return;
+    }
+    if (pw.length < 6) {
+      setAuthFormMessage('auth-login-msg', 'err', '비밀번호는 6자 이상 입력해 주세요.');
+      return;
+    }
+
+    const submitBtn = document.getElementById('btn-auth-login-submit');
+    loginBusy = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '⏳ 로그인 중...';
+    }
+    setAuthFormMessage('auth-login-msg', 'info', '☁️ 서버에서 계정 데이터를 불러오고 있습니다...');
+
+    try {
+      const res = await loginWithUsernamePassword(fmt.display, pw);
+      if (!res.ok) {
+        setAuthFormMessage('auth-login-msg', 'err', `❌ ${res.error}`);
+        return;
+      }
+
+      try {
+        const prevRaw = localStorage.getItem(ACCOUNT_KEY);
+        if (prevRaw) {
+          const prevAcc = JSON.parse(prevRaw);
+          const bkRaw = localStorage.getItem(ACCOUNT_BACKUP_KEY);
+          const bkAcc = bkRaw ? JSON.parse(bkRaw) : null;
+          if (scoreAccountProgress(prevAcc) >= scoreAccountProgress(bkAcc)) {
+            localStorage.setItem(ACCOUNT_BACKUP_KEY, prevRaw);
+          }
+        }
+      } catch {}
+
+      applyLoadedAccountState(res.remoteAccount, res.uid);
+      save = null;
+      const pwEl = document.getElementById('auth-login-pw');
+      if (pwEl) pwEl.value = '';
+      closeAuthModal();
+      openCharacterScreen(false);
+      updateCharScreenAccountBar();
+    } finally {
+      loginBusy = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '🔑 로그인하고 이어하기';
+      }
+    }
+  });
+
+  let regBusy = false;
+  document.getElementById('auth-register-pane')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (regBusy) return;
+    const rawId = (document.getElementById('auth-reg-id')?.value || '').trim();
+    const pw = document.getElementById('auth-reg-pw')?.value || '';
+    const pw2 = document.getElementById('auth-reg-pw2')?.value || '';
+
+    const fmt = validateUsernameFormat(rawId);
+    if (!fmt.ok) {
+      setAuthFormMessage('auth-reg-msg', 'err', fmt.error);
+      return;
+    }
+    if (authRegIdCheck.checkedId !== fmt.normalized) {
+      setAuthFormMessage('auth-reg-msg', 'err', '먼저 아이디 옆의 [중복확인] 버튼을 눌러 주세요.');
+      document.getElementById('btn-auth-check-id')?.focus();
+      return;
+    }
+    if (!authRegIdCheck.available) {
+      setAuthFormMessage('auth-reg-msg', 'err', '이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.');
+      return;
+    }
+    if (pw.length < 6) {
+      setAuthFormMessage('auth-reg-msg', 'err', '비밀번호는 6자 이상으로 입력해 주세요.');
+      return;
+    }
+    if (pw !== pw2) {
+      setAuthFormMessage('auth-reg-msg', 'err', '비밀번호와 비밀번호 확인이 일치하지 않습니다.');
+      return;
+    }
+
+    const submitBtn = document.getElementById('btn-auth-register-submit');
+    regBusy = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '⏳ 가입 처리 중...';
+    }
+    setAuthFormMessage('auth-reg-msg', 'info', '☁️ 계정을 생성하고 데이터를 안전하게 동기화 중입니다...');
+
+    try {
+      const res = await registerWithUsernamePassword(fmt.display, pw, account);
+      if (!res.ok) {
+        if (res.code === 'username-taken' || res.code === 'auth/email-already-in-use' || res.code === 'auth/credential-already-in-use') {
+          authRegIdCheck.checkedId = fmt.normalized;
+          authRegIdCheck.available = false;
+          setAuthRegIdStatus('err', `❌ [${fmt.display}] 이미 사용 중인 아이디입니다.`);
+        }
+        setAuthFormMessage('auth-reg-msg', 'err', `❌ ${res.error}`);
+        return;
+      }
+
+      try {
+        localStorage.setItem(ACCOUNT_OWNER_KEY, res.uid);
+        localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+      } catch {}
+
+      ['auth-reg-id', 'auth-reg-pw', 'auth-reg-pw2'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      resetAuthRegIdCheck(false);
+      closeAuthModal();
+      updateCharScreenAccountBar();
+      if (save) {
+        updateHud();
+        showToast(`✨ [${res.username}] 회원가입 및 캐릭터 연동 완료!`);
+      } else {
+        openCharacterScreen(false);
+      }
+    } finally {
+      regBusy = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '✨ 회원가입 완료';
+      }
+    }
+  });
+})();
+
 initFirebaseCloud({
+  onAuthUpdated: () => {
+    updateCharScreenAccountBar();
+    if (save) updateHud();
+  },
   onReady: () => {
+    updateCharScreenAccountBar();
     if (save) {
       updateHud();
       syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
-  syncMyOnlineParty(save).then(() => updateHud());
+      syncMyOnlineParty(save).then(() => updateHud());
     }
   },
-  onCloudAccountLoaded: (remoteAcc) => {
-    if (!remoteAcc || !Array.isArray(remoteAcc.characters)) return;
+  onCloudAccountLoaded: (remoteAcc, meta = {}) => {
+    updateCharScreenAccountBar();
+    const savedOwnerUid = (() => {
+      try { return localStorage.getItem(ACCOUNT_OWNER_KEY); } catch { return null; }
+    })();
+
+    if (meta.isRegistered) {
+      const switchedAccount = Boolean(savedOwnerUid && savedOwnerUid !== meta.uid);
+      if (switchedAccount) {
+        applyLoadedAccountState(remoteAcc || { characters: [], lastCharId: null }, meta.uid);
+        save = null;
+      } else if (remoteAcc && Array.isArray(remoteAcc.characters)) {
+        const remoteTs = Number(remoteAcc.updatedAt || 0);
+        const localTs = Number(account.updatedAt || 0);
+        const localEmpty = (account.characters || []).length === 0;
+        if (localEmpty || remoteTs > localTs + 1500) {
+          applyLoadedAccountState(remoteAcc, meta.uid);
+        } else {
+          remoteAcc.characters.forEach(hydrateCharacter);
+          const localMap = new Map((account.characters || []).map((c) => [c.id, c]));
+          remoteAcc.characters.forEach((rc) => {
+            const lc = localMap.get(rc.id);
+            if (!lc) {
+              account.characters.push(rc);
+            } else if (scoreAccountProgress({ characters: [rc] }) > scoreAccountProgress({ characters: [lc] })) {
+              const idx = account.characters.findIndex((x) => x.id === rc.id);
+              if (idx >= 0) account.characters[idx] = rc;
+            }
+          });
+          if (!account.lastCharId && remoteAcc.lastCharId) account.lastCharId = remoteAcc.lastCharId;
+          try {
+            localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+            localStorage.setItem(ACCOUNT_OWNER_KEY, meta.uid);
+          } catch {}
+        }
+      } else {
+        try { localStorage.setItem(ACCOUNT_OWNER_KEY, meta.uid); } catch {}
+      }
+
+      syncAccountNicknames(account).catch(() => {});
+      if (state.mode === 'char_select' || state.mode === 'char_create') {
+        if (account.characters.length > 0 && state.mode === 'char_create') {
+          showCharSelectView();
+        } else if (state.mode === 'char_select') {
+          showCharSelectView();
+        }
+      }
+      if (save) updateHud();
+      return;
+    }
+
+    if (!remoteAcc || !Array.isArray(remoteAcc.characters)) {
+      if (meta.uid) {
+        try { localStorage.setItem(ACCOUNT_OWNER_KEY, meta.uid); } catch {}
+      }
+      syncAccountNicknames(account).catch(() => {});
+      return;
+    }
     remoteAcc.characters.forEach(hydrateCharacter);
-    // Merge remote characters by id (keep newer if both exist)
     const localMap = new Map((account.characters || []).map((c) => [c.id, c]));
     remoteAcc.characters.forEach((rc) => {
       if (!localMap.has(rc.id)) {
@@ -19340,7 +19994,11 @@ initFirebaseCloud({
     if (!account.lastCharId && remoteAcc.lastCharId) {
       account.lastCharId = remoteAcc.lastCharId;
     }
-    try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch {}
+    try {
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+      if (meta.uid) localStorage.setItem(ACCOUNT_OWNER_KEY, meta.uid);
+    } catch {}
+    syncAccountNicknames(account).catch(() => {});
     if (state.mode === 'char_select') showCharSelectView();
     if (save) updateHud();
   }
@@ -24268,6 +24926,306 @@ function ensureResponsivePcLandscapeUI() {
       body.sao-vp-pc.sao-input-pc #sao-pc-keyhint.visible {
         display: block;
       }
+
+      /* =====================================================================
+         V21.89 ACCOUNT BAR, LOGIN/REGISTER MODAL & NICKNAME CHECK INDICATOR
+         ===================================================================== */
+      .sao-account-bar {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+        padding: 6px 10px;
+        border-radius: 12px;
+        background: rgba(8, 15, 32, 0.78);
+        border: 1px solid rgba(56, 189, 248, 0.36);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+        backdrop-filter: blur(8px);
+        pointer-events: auto;
+        max-width: min(92vw, 440px);
+      }
+      .sao-acc-status {
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #cbd5e1;
+        white-space: nowrap;
+      }
+      .sao-acc-status.logged-in {
+        color: #7dd3fc;
+      }
+      .sao-acc-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .sao-acc-btn {
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        border-radius: 8px;
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        color: #f8fafc;
+        background: rgba(30, 41, 59, 0.9);
+        transition: transform 0.12s ease, filter 0.12s ease;
+        white-space: nowrap;
+      }
+      .sao-acc-btn:active { transform: scale(0.96); }
+      .sao-acc-btn.cyan {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(2, 132, 199, 0.92));
+        border-color: rgba(125, 211, 252, 0.65);
+      }
+      .sao-acc-btn.gold {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.92), rgba(217, 119, 6, 0.92));
+        border-color: rgba(253, 224, 71, 0.65);
+      }
+      .sao-acc-btn.muted {
+        background: rgba(51, 65, 85, 0.85);
+        color: #e2e8f0;
+      }
+      .sao-acc-btn.hidden { display: none !important; }
+
+      body.sao-vp-wide #char-account-bar {
+        position: fixed !important;
+        left: max(24px, env(safe-area-inset-left)) !important;
+        top: calc(max(14px, env(safe-area-inset-top)) + 54px) !important;
+        margin: 0 !important;
+        z-index: 12 !important;
+        max-width: min(46vw, 390px) !important;
+      }
+      body.sao-vp-mobile-landscape #char-account-bar {
+        top: calc(max(10px, env(safe-area-inset-top)) + 48px) !important;
+        padding: 4px 8px !important;
+        gap: 6px !important;
+      }
+      body.sao-vp-mobile-landscape .sao-acc-status { font-size: 10.5px !important; }
+      body.sao-vp-mobile-landscape .sao-acc-btn { padding: 3px 8px !important; font-size: 10.5px !important; }
+
+      .sao-nick-footer {
+        display: flex !important;
+        align-items: stretch !important;
+        gap: 6px !important;
+      }
+      .sao-nick-input-wrap {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+      }
+      .sao-nick-input-wrap input {
+        width: 100% !important;
+        padding-right: 30px !important;
+        box-sizing: border-box !important;
+      }
+      .sao-nick-badge {
+        position: absolute;
+        right: 7px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 20px;
+        height: 20px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 900;
+        pointer-events: none;
+      }
+      .sao-nick-badge.ok {
+        background: rgba(16, 185, 129, 0.92);
+        color: #ffffff;
+        box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
+      }
+      .sao-nick-badge.err {
+        background: rgba(239, 68, 68, 0.92);
+        color: #ffffff;
+        box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+      }
+      .sao-nick-badge.wait {
+        background: rgba(56, 189, 248, 0.85);
+        color: #0f172a;
+      }
+      .sao-nick-badge.hidden { display: none !important; }
+      .sao-nick-check-btn {
+        flex-shrink: 0 !important;
+        white-space: nowrap !important;
+        padding: 0 10px !important;
+        font-size: 12px !important;
+        min-height: 38px;
+      }
+      .create-name-status,
+      .sao-auth-inline-status {
+        margin-top: 5px;
+        font-size: 11.5px;
+        font-weight: 700;
+        line-height: 1.3;
+        text-align: left;
+      }
+      .create-name-status.ok,
+      .sao-auth-inline-status.ok { color: #34d399; }
+      .create-name-status.err,
+      .sao-auth-inline-status.err { color: #f87171; }
+      .create-name-status.info,
+      .sao-auth-inline-status.info { color: #7dd3fc; }
+      .create-name-status.hidden,
+      .sao-auth-inline-status.hidden { display: none !important; }
+
+      #modal-auth.sao-auth-backdrop {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 420 !important;
+        background: rgba(2, 6, 23, 0.78) !important;
+        backdrop-filter: blur(6px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+        box-sizing: border-box;
+      }
+      #modal-auth.hidden { display: none !important; }
+      .sao-auth-card {
+        width: min(94vw, 410px);
+        max-height: 90dvh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        background: linear-gradient(180deg, rgba(15, 23, 42, 0.97), rgba(8, 15, 30, 0.98));
+        border: 1px solid rgba(56, 189, 248, 0.48);
+        border-radius: 16px;
+        padding: 16px;
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+        color: #f8fafc;
+        box-sizing: border-box;
+      }
+      .sao-auth-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .sao-auth-en {
+        font-size: 10px;
+        font-weight: 900;
+        letter-spacing: 0.14em;
+        color: #38bdf8;
+      }
+      .sao-auth-head h3 {
+        margin: 2px 0 0;
+        font-size: 16px;
+        font-weight: 900;
+        color: #f8fafc;
+      }
+      .sao-auth-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        margin-bottom: 12px;
+        background: rgba(30, 41, 59, 0.65);
+        padding: 4px;
+        border-radius: 10px;
+      }
+      .sao-auth-tab {
+        border: none;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #94a3b8;
+        background: transparent;
+        cursor: pointer;
+      }
+      .sao-auth-tab.active {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(2, 132, 199, 0.92));
+        color: #ffffff;
+        box-shadow: 0 3px 10px rgba(14, 165, 233, 0.35);
+      }
+      .sao-auth-pane {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .sao-auth-pane.hidden { display: none !important; }
+      .sao-auth-desc {
+        margin: 0;
+        font-size: 11.5px;
+        line-height: 1.45;
+        color: #cbd5e1;
+      }
+      .sao-auth-migrate {
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: rgba(16, 185, 129, 0.15);
+        border: 1px solid rgba(52, 211, 153, 0.45);
+        color: #a7f3d0;
+        font-size: 11.5px;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+      .sao-auth-migrate.hidden { display: none !important; }
+      .sao-auth-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .sao-auth-field > span {
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #cbd5e1;
+      }
+      .sao-auth-field input {
+        width: 100%;
+        padding: 9px 12px;
+        border-radius: 9px;
+        border: 1px solid rgba(148, 163, 184, 0.38);
+        background: rgba(15, 23, 42, 0.92);
+        color: #f8fafc;
+        font-size: 13.5px;
+        font-weight: 700;
+        outline: none;
+        box-sizing: border-box;
+      }
+      .sao-auth-field input:focus {
+        border-color: #38bdf8;
+        box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+      }
+      .sao-auth-id-row {
+        display: flex;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .sao-auth-msg {
+        padding: 8px 10px;
+        border-radius: 9px;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+      .sao-auth-msg.ok {
+        background: rgba(16, 185, 129, 0.16);
+        border: 1px solid rgba(52, 211, 153, 0.45);
+        color: #6ee7b7;
+      }
+      .sao-auth-msg.err {
+        background: rgba(239, 68, 68, 0.16);
+        border: 1px solid rgba(248, 113, 113, 0.45);
+        color: #fca5a5;
+      }
+      .sao-auth-msg.info {
+        background: rgba(14, 165, 233, 0.16);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        color: #bae6fd;
+      }
+      .sao-auth-msg.hidden { display: none !important; }
+      body.sao-vp-mobile-landscape .sao-auth-card {
+        padding: 12px 14px !important;
+        max-height: 92dvh !important;
+      }
+      body.sao-vp-mobile-landscape .sao-auth-pane { gap: 7px !important; }
+      body.sao-vp-mobile-landscape .sao-auth-field input { padding: 7px 10px !important; font-size: 12.5px !important; }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
