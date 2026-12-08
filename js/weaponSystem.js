@@ -906,7 +906,7 @@ export function installWeaponSystem() {
         theme: '고대 세계수의 숲 (나무 골렘)',
         name: '고대 뿌리 거신',
         mechanicType: 'root_colossus',
-        minLv: 19,
+        minLv: 21,
         maxLv: 25,
         maxHp: Math.round((f5.maxHp || 38000) * 1.42),
         atk: Math.round((f5.atk || 295) * 1.24),
@@ -937,7 +937,7 @@ export function installWeaponSystem() {
         theme: '용암 화로 단층 (마그마 골렘)',
         name: '백골 심연 거신',
         mechanicType: 'bone_colossus',
-        minLv: 24,
+        minLv: 26,
         maxLv: 30,
         maxHp: Math.round((f6.maxHp || 54000) * 1.40),
         atk: Math.round((f6.atk || 365) * 1.22),
@@ -968,7 +968,7 @@ export function installWeaponSystem() {
         theme: '고대 늪이끼 습지 (늪이끼 골렘)',
         name: '만개의 수호자 꽃 나무골렘',
         mechanicType: 'flower_tree_golem',
-        minLv: 29,
+        minLv: 31,
         maxLv: 35,
         maxHp: Math.round((f7.maxHp || 75600) * 1.38),
         atk: Math.round((f7.atk || 445) * 1.20),
@@ -999,7 +999,7 @@ export function installWeaponSystem() {
         theme: '침몰한 유령선 부두 (심해 문어 교단)',
         name: '저주받은 유령 선장',
         mechanicType: 'undead_pirate_boss',
-        minLv: 34,
+        minLv: 36,
         maxLv: 40,
         maxHp: Math.round((f8.maxHp || 104328) * 1.38),
         atk: Math.round((f8.atk || 534) * 1.20),
@@ -1030,7 +1030,7 @@ export function installWeaponSystem() {
         theme: '망자의 고대 지하 납골당 (불멸 해골 군단)',
         name: '불멸의 스켈레톤 군주',
         mechanicType: 'skeleton_king_boss',
-        minLv: 39,
+        minLv: 41,
         maxLv: 45,
         maxHp: Math.round((f9.maxHp || 143973) * 1.42),
         atk: Math.round((f9.atk || 641) * 1.22),
@@ -1217,18 +1217,18 @@ export function installWeaponSystem() {
   }
 }
 
-// === v21.0: FLOOR DROP LEVELS (1F 1~3, 2F 2~6, 3F 5~10, 4F 9~15, 5F 14~20) & WEAPON TIER SYSTEM ===
+// === v21.80: 3-TIER APPEARANCE FLOOR DROP LEVELS (1~3F = t0 Lv.1~10, 4~6F = t1 Lv.11~25, 7~10F = t2 Lv.26~45) ===
 export const FLOOR_DROP_LEVEL_RANGES = {
-  1: { minLv: 1, maxLv: 3 },
-  2: { minLv: 2, maxLv: 6 },
-  3: { minLv: 5, maxLv: 10 },
-  4: { minLv: 9, maxLv: 15 },
-  5: { minLv: 14, maxLv: 20 },
-  6: { minLv: 19, maxLv: 25 },
-  7: { minLv: 24, maxLv: 30 },
-  8: { minLv: 29, maxLv: 35 },
-  9: { minLv: 34, maxLv: 40 },
-  10: { minLv: 39, maxLv: 45 }
+  1: { minLv: 1,  maxLv: 3  },
+  2: { minLv: 4,  maxLv: 6  },
+  3: { minLv: 7,  maxLv: 10 },
+  4: { minLv: 11, maxLv: 15 },
+  5: { minLv: 16, maxLv: 20 },
+  6: { minLv: 21, maxLv: 25 },
+  7: { minLv: 26, maxLv: 30 },
+  8: { minLv: 31, maxLv: 35 },
+  9: { minLv: 36, maxLv: 40 },
+  10: { minLv: 41, maxLv: 45 }
 };
 
 const WEAPON_DISPLAY_BASE_NAMES = {
@@ -1248,16 +1248,16 @@ export function isStarterWeaponItem(item) {
 }
 
 /**
- * Returns visual appearance tier (v21.2):
- *   0 (t0, 1st image) = Lv.1 ~ 10
- *   1 (t1, 2nd image) = Lv.11 ~ 20
- *   2 (t2, 3rd image) = Lv.21 ~ 30+
+ * Returns visual appearance tier (v21.80 — 3-tier system merged for 1~10F Beta):
+ *   0 (t0, 1단계 외형) = Lv.1 ~ 10  (1~3층)
+ *   1 (t1, 2단계 외형) = Lv.11 ~ 25 (4~6층)
+ *   2 (t2, 3단계 외형) = Lv.26 ~ 45+ (7~10층, 4단계 통합)
  */
 export function getWeaponIconTier(item) {
   if (!item || item.slot !== 'weapon') return 0;
   const lv = Math.max(1, Number(item.itemLevel) || 1);
   if (lv <= 10) return 0;
-  if (lv <= 20) return 1;
+  if (lv <= 25) return 1;
   return 2;
 }
 
@@ -1276,7 +1276,7 @@ export function getGearIconTier(item) {
   if (!item) return 0;
   const lv = Math.max(1, Number(item.itemLevel) || 1);
   if (lv <= 10) return 0;
-  if (lv <= 20) return 1;
+  if (lv <= 25) return 1;
   return 2;
 }
 
@@ -1312,26 +1312,32 @@ export function getItemIconPath(item) {
 }
 
 /**
- * 5-level interval naming aligned with 10-level visual tiers:
+ * 5-level interval naming aligned with 3-tier visual system (1~10F Beta):
  *   Starter:   수련용  (t0)
- *   Lv.1~5:    철제    (t0, 1st image)
- *   Lv.6~10:   강철    (t0, 1st image)
- *   Lv.11~15:  정예    (t1, 2nd image)
- *   Lv.16~20:  미스릴  (t1, 2nd image)
- *   Lv.21~25:  흑요석  (t2, 3rd image)
- *   Lv.26~30+: 성광    (t2, 3rd image)
+ *   Lv.1~5:    철제    (t0, 1단계 · 1~2층)
+ *   Lv.6~10:   강철    (t0, 1단계 · 2~3층)
+ *   Lv.11~15:  정예    (t1, 2단계 · 4층)
+ *   Lv.16~20:  미스릴  (t1, 2단계 · 5층)
+ *   Lv.21~25:  흑요석  (t1, 2단계 · 6층)
+ *   Lv.26~30:  성광    (t2, 3단계 · 7층)
+ *   Lv.31~35:  성역    (t2, 3단계 · 8층)
+ *   Lv.36~40:  심연    (t2, 3단계 · 9층)
+ *   Lv.41~45+: 불멸    (t2, 3단계 · 10층)
  */
 export function getWeaponTierName(weaponTypeId, itemLevel = 1, isStarter = false) {
   const wId = LEGACY_WEAPON_MIGRATION[weaponTypeId] || weaponTypeId || 'sword_shield';
   const base = WEAPON_DISPLAY_BASE_NAMES[wId] || WEAPON_TYPES[wId]?.shortName || '무기';
   if (isStarter) return `수련용 ${base}`;
   const lv = Math.max(1, Number(itemLevel) || 1);
-  if (lv <= 5) return `철제 ${base}`;
+  if (lv <= 5)  return `철제 ${base}`;
   if (lv <= 10) return `강철 ${base}`;
   if (lv <= 15) return `정예 ${base}`;
   if (lv <= 20) return `미스릴 ${base}`;
   if (lv <= 25) return `흑요석 ${base}`;
-  return `성광 ${base}`;
+  if (lv <= 30) return `성광 ${base}`;
+  if (lv <= 35) return `성역 ${base}`;
+  if (lv <= 40) return `심연 ${base}`;
+  return `불멸 ${base}`;
 }
 
 
@@ -1873,24 +1879,24 @@ export function createWeaponHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly 
     weaponPivot.add(grip, guard, blade, tip);
     weaponPivot.rotation.x = 0.55;
   } else if (weaponTypeId === 'dual_blades') {
-    // Right blade (Elucidator dark-steel vibe)
+    // Right blade (Elucidator dark-steel vibe — sleek shortened proportion)
     const rBlade = new THREE.Mesh(
-      new THREE.BoxGeometry(0.11, 1.28, 0.04),
+      new THREE.BoxGeometry(0.10, 1.04, 0.04),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x38bdf8, emissiveIntensity: 0.45, metalness: 0.85, roughness: 0.2 })
     );
-    rBlade.position.y = 0.72;
+    rBlade.position.y = 0.60;
     weaponPivot.add(rBlade);
     weaponPivot.rotation.x = 0.7;
 
-    // Left blade (Dark Repulser cyan crystal vibe)
+    // Left blade (Dark Repulser cyan crystal vibe — sleek shortened proportion)
     const leftPivot = new THREE.Group();
     leftPivot.position.set(0.42, 1.05, 0.12);
     leftPivot.scale.setScalar(0.78);
     const lBlade = new THREE.Mesh(
-      new THREE.BoxGeometry(0.11, 1.28, 0.04),
+      new THREE.BoxGeometry(0.10, 1.04, 0.04),
       new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 0.55, metalness: 0.5, roughness: 0.2 })
     );
-    lBlade.position.y = 0.72;
+    lBlade.position.y = 0.60;
     leftPivot.add(lBlade);
     leftPivot.rotation.x = 0.55;
     g.add(leftPivot);

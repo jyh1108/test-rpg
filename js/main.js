@@ -227,35 +227,35 @@ if (CRAFT_MATERIALS && typeof CRAFT_MATERIALS === 'object') {
   const f5Base = CRAFT_MATERIALS.mat_f5 || {};
   const floorMatPatchMap = {
     mat_f1: {
-      floor: 1,
+      floor: 1, minLv: 1, maxLv: 3,
       name: '폭군 보어의 상아',
       shortName: '보어 상아',
       icon: '🐗',
       desc: '1층 성난 들멧돼지와 자이언트 보어에게서 얻는 날카로운 야수의 상아'
     },
     mat_f2: {
-      floor: 2,
+      floor: 2, minLv: 4, maxLv: 6,
       name: '암살자의 그림자 독침',
       shortName: '그림자 독침',
       icon: '🗡️',
       desc: '2층 고블린 약탈단과 그림자 고블린 암살자의 독이 서린 단검 파편'
     },
     mat_f3: {
-      floor: 3,
+      floor: 3, minLv: 7, maxLv: 10,
       name: '마그마 비전 보주',
       shortName: '비전 보주',
       icon: '🔮',
       desc: '3층 마그마 고블린과 고블린 대마법사의 지팡이에서 추출한 용암 마력 보주'
     },
     mat_f4: {
-      floor: 4,
+      floor: 4, minLv: 11, maxLv: 15,
       name: '오크 군주의 강철 파편',
       shortName: '강철 파편',
       icon: '🪓',
       desc: '4층 오크 전사단과 철퇴 오크 군주의 무쇠 철퇴에서 떨어져 나온 강철 조각'
     },
     mat_f5: {
-      floor: 5,
+      floor: 5, minLv: 16, maxLv: 20,
       name: '잿빛 트롤의 심장석',
       shortName: '트롤 심장',
       icon: '🪨',
@@ -277,7 +277,7 @@ if (CRAFT_MATERIALS && typeof CRAFT_MATERIALS === 'object') {
     shortName: '세계수 핵',
     icon: '🌿',
     rarityId: 'legendary',
-    minLv: 19,
+    minLv: 21,
     maxLv: 25,
     ...(typeof f5Base.colCost === 'number' ? { colCost: Math.round(f5Base.colCost * 1.35) } : {}),
     ...(typeof f5Base.costCol === 'number' ? { costCol: Math.round(f5Base.costCol * 1.35) } : {}),
@@ -291,7 +291,7 @@ if (CRAFT_MATERIALS && typeof CRAFT_MATERIALS === 'object') {
     shortName: '유골 핵',
     icon: '💀',
     rarityId: 'legendary',
-    minLv: 24,
+    minLv: 26,
     maxLv: 30,
     ...(typeof f5Base.colCost === 'number' ? { colCost: Math.round(f5Base.colCost * 1.75) } : {}),
     ...(typeof f5Base.costCol === 'number' ? { costCol: Math.round(f5Base.costCol * 1.75) } : {}),
@@ -305,7 +305,7 @@ if (CRAFT_MATERIALS && typeof CRAFT_MATERIALS === 'object') {
     shortName: '고목 꽃핵',
     icon: '🌸',
     rarityId: 'legendary',
-    minLv: 29,
+    minLv: 31,
     maxLv: 35,
     ...(typeof f5Base.colCost === 'number' ? { colCost: Math.round(f5Base.colCost * 2.15) } : {}),
     ...(typeof f5Base.costCol === 'number' ? { costCol: Math.round(f5Base.costCol * 2.15) } : {}),
@@ -319,7 +319,7 @@ if (CRAFT_MATERIALS && typeof CRAFT_MATERIALS === 'object') {
     shortName: '유령 나침반',
     icon: '⚓',
     rarityId: 'legendary',
-    minLv: 34,
+    minLv: 36,
     maxLv: 40,
     ...(typeof f5Base.colCost === 'number' ? { colCost: Math.round(f5Base.colCost * 2.55) } : {}),
     ...(typeof f5Base.costCol === 'number' ? { costCol: Math.round(f5Base.costCol * 2.55) } : {}),
@@ -333,7 +333,7 @@ if (CRAFT_MATERIALS && typeof CRAFT_MATERIALS === 'object') {
     shortName: '해골 왕관',
     icon: '☠️',
     rarityId: 'legendary',
-    minLv: 39,
+    minLv: 41,
     maxLv: 45,
     ...(typeof f5Base.colCost === 'number' ? { colCost: Math.round(f5Base.colCost * 3.0) } : {}),
     ...(typeof f5Base.costCol === 'number' ? { costCol: Math.round(f5Base.costCol * 3.0) } : {}),
@@ -850,6 +850,7 @@ function sortGearListByRarity(list) {
 function ensureItemLevel(it) {
   if (!it) return;
   if (!it.itemLevel) it.itemLevel = Math.max(1, ((it.floor || 1) - 1) * 5 + 1);
+  if (it.slot === 'weapon') it.iconTier = getWeaponIconTier(it);
   ensureWeaponElement(it);
   ensureItemTradeAndLock(it, false);
   if ((it._balVer || 0) < ITEM_BALANCE_VER) {
@@ -16466,8 +16467,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_80Note = {
+    version: 'v2.1.80 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[장비 외형 3단계(t0·t1·t2) 1~10층 완전 통합 정렬] 4단계 외형이 없는 1차 베타 구성에 맞춰 1~3층(1단계 외형 · Lv.1~10), 4~6층(2단계 외형 · Lv.11~25), 7~10층(3단계 외형 · Lv.26~45, 4단계 통합)으로 무기·방어구 외형 구간을 깔끔하게 재편',
+      '[층별 드랍·선물상자·대장간 제작 레벨 경계 통일] 경계 층(4층·7층)에서 하위 외형이 섞여 나오지 않도록 1~10층 드랍·제작 레벨을 비겹침 구간(1F 1~3 · 2F 4~6 · 3F 7~10 · 4F 11~15 · 5F 16~20 · 6F 21~25 · 7F 26~30 · 8F 31~35 · 9F 36~40 · 10F 41~45)으로 통일하고, 7~10층 무기 접두사(성광·성역·심연·불멸)를 세분화'
+    ]
+  };
   const v2_1_79_1Note = {
-    version: 'v2.1.79.1 (현재 버전)',
+    version: 'v2.1.79.1',
     date: '2026-12-08',
     items: [
       '[대장간 장비 분해 빠른 선택 한 단계 밀림 버그 수정] [일반/고급/희귀/영웅 이하] 버튼이 RARITY_ORDER 배열 인덱스 차이로 한 등급 위 장비(예: 희귀 이하 → 영웅 포함, 영웅 이하 → 전설 포함)까지 선택되던 오류를 명시적 등급 랭크 매핑으로 수정하고, 더 낮은 등급 버튼을 누르면 상위 등급 선택이 즉시 해제되도록 안전성 강화'
@@ -17728,7 +17737,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -17901,7 +17910,7 @@ function renderTowerModal() {
             <h4 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
               <span>${f.floor}층 · ${f.theme}</span>${frontierBadge}
             </h4>
-            <p>보스: ${f.name} (Lv.${f.minLv}~${f.maxLv} · ${fMat ? `${fMat.icon}${fMat.shortName}` : '재료'})</p>
+            <p>보스: ${f.name} (Lv.${f.minLv}~${f.maxLv} · ${f.floor <= 3 ? '1단계' : (f.floor <= 6 ? '2단계' : '3단계')} 외형 · ${fMat ? `${fMat.icon}${fMat.shortName}` : '재료'})</p>
           </div>
         </div>
         <div class="floor-v6-actions">
@@ -21723,7 +21732,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
     pane.innerHTML = `
       <div class="sao-fc-topbar">
-        <span class="sao-fc-range-pill">전용 재료 제작 (Lv.${minLv}~${maxLv} 구간)</span>
+        <span class="sao-fc-range-pill">전용 재료 제작 (Lv.${minLv}~${maxLv} · ${selFl <= 3 ? '1단계' : (selFl <= 6 ? '2단계' : '3단계')} 외형)</span>
         <button type="button" class="sao-fc-rate-btn" id="btn-sao-fc-rates">% 제작 확률</button>
       </div>
       <div class="sao-fc-floor-grid">${floorCardsHtml}</div>
