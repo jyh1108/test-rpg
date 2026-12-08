@@ -24,13 +24,167 @@
       }
     }
   </script>
+  <style id="sao-loading-screen-css">
+    html, body {
+      background: #030712;
+      margin: 0;
+    }
+    #sao-loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: radial-gradient(circle at 50% 38%, #0f213d 0%, #071020 58%, #030712 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px;
+      box-sizing: border-box;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans KR', sans-serif;
+      opacity: 1;
+      transition: opacity 0.36s ease;
+      user-select: none;
+      touch-action: none;
+    }
+    #sao-loading-overlay.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #sao-loading-overlay.hidden {
+      display: none !important;
+    }
+    .sao-ld-rings {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      margin-bottom: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sao-ld-ring-outer {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 3px solid rgba(56, 189, 248, 0.16);
+      border-top-color: #38bdf8;
+      border-right-color: #7dd3fc;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.35);
+      animation: saoLdSpin 1.35s linear infinite;
+    }
+    .sao-ld-ring-inner {
+      position: absolute;
+      inset: 14px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(251, 191, 36, 0.16);
+      border-bottom-color: #fbbf24;
+      border-left-color: #fde047;
+      animation: saoLdSpinRev 1.85s linear infinite;
+    }
+    .sao-ld-core {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.30), rgba(15, 23, 42, 0.90));
+      border: 1.5px solid rgba(125, 211, 252, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.42);
+    }
+    .sao-ld-title {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 0.22em;
+      color: #f8fafc;
+      text-shadow: 0 0 18px rgba(56, 189, 248, 0.65);
+      margin: 0 0 6px 0;
+      text-align: center;
+    }
+    .sao-ld-sub {
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.24em;
+      color: #38bdf8;
+      margin-bottom: 24px;
+      text-align: center;
+    }
+    .sao-ld-bar-wrap {
+      width: min(82vw, 320px);
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      border-radius: 999px;
+      padding: 3px;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 16px rgba(14, 165, 233, 0.22);
+      margin-bottom: 10px;
+    }
+    .sao-ld-bar-fill {
+      height: 10px;
+      width: 5%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7, #38bdf8, #fde047);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.72);
+      transition: width 0.22s ease;
+    }
+    .sao-ld-status-row {
+      width: min(82vw, 320px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 26px;
+    }
+    .sao-ld-pct {
+      color: #fde047;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+    .sao-ld-tip {
+      max-width: min(88vw, 360px);
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      font-size: 11.5px;
+      line-height: 1.48;
+      color: #94a3b8;
+      text-align: center;
+    }
+    @keyframes saoLdSpin { to { transform: rotate(360deg); } }
+    @keyframes saoLdSpinRev { to { transform: rotate(-360deg); } }
+  </style>
 </head>
 <body>
+  <!-- V21.89.1 INSTANT BOOT LOADING OVERLAY (Zero pre-load FOUC!) -->
+  <div id="sao-loading-overlay">
+    <div class="sao-ld-rings" aria-hidden="true">
+      <div class="sao-ld-ring-outer"></div>
+      <div class="sao-ld-ring-inner"></div>
+      <div class="sao-ld-core">
+        <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+          <path d="M16 4L25 11.5V20.5L16 28L7 20.5V11.5L16 4Z" stroke="#7dd3fc" stroke-width="1.8" fill="rgba(56,189,248,0.18)"/>
+          <path d="M10.5 21.5L21.5 10.5M21.5 21.5L10.5 10.5" stroke="#fde047" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+    <div class="sao-ld-title">AINCRAD RAID</div>
+    <div class="sao-ld-sub" id="sao-ld-sub">LINK START // SYSTEM INITIALIZING</div>
+    <div class="sao-ld-bar-wrap"><div class="sao-ld-bar-fill" id="sao-ld-fill"></div></div>
+    <div class="sao-ld-status-row">
+      <span id="sao-ld-msg">게임 엔진 불러오는 중...</span>
+      <span class="sao-ld-pct" id="sao-ld-pct">5%</span>
+    </div>
+    <div class="sao-ld-tip" id="sao-ld-tip">💡 TIP: 아이디로 로그인하면 다른 PC·브라우저에서도 캐릭터를 바로 이어할 수 있습니다.</div>
+  </div>
+
   <div id="game-container"></div>
   <div id="low-hp-vignette" class="low-hp-vignette" aria-hidden="true"></div>
 
   <!-- SCREEN 1: CHARACTER SELECT & CREATION OVERLAY -->
-  <div id="char-screen" class="char-screen">
+  <div id="char-screen" class="char-screen hidden">
     <div class="char-header">
       <div class="game-logo" id="char-screen-title">AINCRAD RAID</div>
       <div class="game-subtitle" id="char-screen-subtitle">캐릭터 선택 (최대 3슬롯)</div>
