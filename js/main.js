@@ -16447,6 +16447,10 @@ if (quickToggleBtn && quickDrawerEl) {
     e.stopPropagation();
     const isOpen = quickDrawerEl.classList.toggle('open');
     setQuickToggleArrowState(isOpen);
+    if (isOpen) {
+      const qPanel = quickDrawerEl.querySelector('.sao-qd-panel');
+      if (qPanel) { qPanel.scrollTop = 0; qPanel.scrollLeft = 0; }
+    }
   });
   // Close SAO Quick Menu smoothly when tapping outside
   document.addEventListener('pointerdown', (e) => {
@@ -16527,8 +16531,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_78_2Note = {
+    version: 'v2.1.78.2 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[가로모드 마을 퀘스트 바 우측 하단 고정] 가로모드에서 마을 하단 퀘스트 바(#town-quest-bar)가 기존 중앙 정렬 transform 영향으로 가운데 밑에 뜨던 문제를 수정해 깔끔하게 우측 하단에 고정 배치',
+      '[가로모드 퀵메뉴 세로(아래) 스크롤 전환] 가로모드에서 퀵메뉴(#quick-drawer)가 옆으로 넘쳐 가로 스크롤되던 문제를 3열 고정 폭 + 세로 스크롤(overflow-y: auto / overflow-x: hidden)로 교정해 아래 방향으로 깔끔하게 펼쳐지고 스크롤되도록 수정'
+    ]
+  };
   const v2_1_78_1Note = {
-    version: 'v2.1.78.1 (현재 버전)',
+    version: 'v2.1.78.1',
     date: '2026-12-08',
     items: [
       '[대장간 장비 강화·분해 아이콘 크기 컴팩트 통일] 장비 분해 타일과 가로모드/PC 장비 강화 타일을 세로 강화 화면처럼 한눈에 들어오는 컴팩트 크기(약 58×60px · 아이콘 30px)로 통일해 가로모드에서도 여러 장비가 시원하게 한 줄에 표시되도록 개선',
@@ -17765,7 +17777,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -22833,18 +22845,27 @@ function ensureResponsivePcLandscapeUI() {
         -webkit-overflow-scrolling: touch !important;
       }
 
-      /* Town Quest Bar & Proximity Action Button */
+      /* Town Quest Bar & Proximity Action Button: strictly bottom-right (reset base translateX(-50%)!) */
       body.sao-vp-wide #town-quest-bar {
-        right: max(16px, env(safe-area-inset-right)) !important;
+        position: fixed !important;
+        right: max(14px, env(safe-area-inset-right)) !important;
         left: auto !important;
+        top: auto !important;
         bottom: max(12px, env(safe-area-inset-bottom)) !important;
+        transform: none !important;
+        margin: 0 !important;
         width: auto !important;
-        min-width: 220px !important;
-        max-width: min(40vw, 340px) !important;
+        min-width: 210px !important;
+        max-width: min(44vw, 340px) !important;
       }
       body.sao-vp-wide #btn-town-interact {
-        bottom: max(58px, calc(env(safe-area-inset-bottom) + 52px)) !important;
-        right: max(16px, env(safe-area-inset-right)) !important;
+        position: fixed !important;
+        bottom: max(56px, calc(env(safe-area-inset-bottom) + 50px)) !important;
+        right: max(14px, env(safe-area-inset-right)) !important;
+        left: auto !important;
+        top: auto !important;
+        transform: none !important;
+        margin: 0 !important;
       }
 
       /* Modals: Fit every screen ratio smoothly with guaranteed internal scroll */
@@ -23012,23 +23033,47 @@ function ensureResponsivePcLandscapeUI() {
         margin: 0 !important;
       }
 
-      /* Quick Menu in Mobile Landscape: 5-column horizontal compact grid (2 neat rows, zero scroll!) */
+      /* Quick Menu in Mobile Landscape: Clean 3-column vertical scroll downwards (ZERO horizontal scroll!) */
       body.sao-vp-mobile-landscape #quick-drawer {
-        top: 46px !important;
+        top: 44px !important;
         right: max(10px, env(safe-area-inset-right)) !important;
+        align-items: flex-start !important;
       }
       body.sao-vp-mobile-landscape #quick-drawer .sao-qd-panel {
-        max-height: 76dvh !important;
+        width: min(246px, calc(100vw - 80px)) !important;
+        max-width: min(246px, calc(100vw - 80px)) !important;
+        max-height: calc(100dvh - 102px) !important;
         overflow-y: auto !important;
-        padding: 8px 10px !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
+        touch-action: pan-y !important;
+        padding: 8px 9px 10px !important;
+        box-sizing: border-box !important;
+      }
+      body.sao-vp-mobile-landscape #quick-drawer .sao-qd-panel::before,
+      body.sao-vp-mobile-landscape #quick-drawer .sao-qd-panel::after {
+        display: none !important;
+      }
+      body.sao-vp-mobile-landscape #quick-drawer .sao-qd-header {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-bottom: 6px !important;
+        box-sizing: border-box !important;
       }
       body.sao-vp-mobile-landscape #quick-drawer .sao-qd-grid {
-        grid-template-columns: repeat(5, minmax(56px, 1fr)) !important;
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
         gap: 6px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
       }
       body.sao-vp-mobile-landscape #quick-drawer .sao-qd-tile {
-        padding: 5px 3px !important;
-        min-height: 54px !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        padding: 6px 3px !important;
+        min-height: 58px !important;
+        box-sizing: border-box !important;
       }
 
       /* Mobile Landscape Boss Cut-in: Compact centered card (safe for any DOM wrapper structure!) */
@@ -23115,6 +23160,11 @@ function ensureResponsivePcLandscapeUI() {
       body.sao-vp-pc #quick-drawer {
         right: 22px !important;
         top: 72px !important;
+      }
+      body.sao-vp-pc #quick-drawer .sao-qd-panel {
+        max-height: calc(100dvh - 132px) !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
       }
       body.sao-vp-pc #quick-drawer .sao-qd-tile:hover {
         transform: translateY(-2px);
