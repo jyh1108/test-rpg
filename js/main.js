@@ -16501,8 +16501,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_82_1Note = {
+    version: 'v2.1.82.1 (현재 버전)',
+    date: '2026-12-08',
+    items: [
+      '[세로모드 인벤토리 장비창·가방 겹침 긴급 수정] v21.82 가로모드 스크롤 보정 시 좌측 장비 컬럼에 min-height: 0이 세로모드에도 적용되어 장비·프리셋 하단과 가방 목록이 겹치던 문제를 세로/가로 전용 규칙으로 분리해 완전 해결',
+      '[인벤토리 3D 아바타 무기 라벨 겹침 실측 보정] 아바타 하단 무기명(이도류 등)이 공격·생존 수치 바 뒤로 겹칠 때 실제 화면 좌표를 계산해 깔끔하게 위로 띄우고 가독성 배지를 적용'
+    ]
+  };
   const v2_1_82Note = {
-    version: 'v2.1.82 (현재 버전)',
+    version: 'v2.1.82',
     date: '2026-12-08',
     items: [
       '[한손검 & 검방 1~3단계 전용 3D 무기 GLB 적용] 장착 무기의 단계(레벨)에 맞춰 캐릭터 3D 손 모델과 인벤토리 3D 아바타·캐릭터 선택창 외형이 실시간 변경되도록 확장 (1단계 Lv.1~10: Steel Sword / 2단계 Lv.11~25: Sapphire Sword / 3단계 Lv.26~45: SAO Kirito Sword 2 · 스킬 발광 오라 연동)',
@@ -17796,7 +17804,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -19909,21 +19917,49 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         }
       }
 
-      // 3) v21.81.1: Fix 3D Avatar bottom weapon label vs 공격/생존 stat row overlap inside #modal-inventory
+      // 3) v21.82.1: Geometry-verified fix for 3D Avatar weapon badge overlapping 공격/생존 bar in Portrait & Landscape
       const avCanvas = root.querySelector('canvas');
       if (avCanvas) {
-        const avStage = avCanvas.parentElement;
-        if (avStage && !avStage.classList.contains('sao-inv-av-stage')) {
-          avStage.classList.add('sao-inv-av-stage');
-          Array.from(avStage.children).forEach((ch) => {
-            if (ch === avCanvas) return;
-            const ct = (ch.textContent || '').trim();
-            if (/공격\s*\d+/.test(ct) && /생존\s*\d+/.test(ct)) {
-              ch.classList.add('sao-inv-av-stats');
-            } else if (/(?:이도류|쌍검|한손검|대검|레이피어|단검|검방)/.test(ct) && ct.length <= 20) {
-              ch.classList.add('sao-inv-av-wepbadge');
+        let avCard = avCanvas.parentElement;
+        if (avCard?.parentElement && !avCard.parentElement.querySelector('[data-uid]') && /공격\s*\d+/.test(avCard.parentElement.textContent || '')) {
+          avCard = avCard.parentElement;
+        }
+        if (avCard) {
+          avCard.classList.add('sao-inv-av-stage');
+          const fixAvatarBadgeOverlap = () => {
+            if (!avCard.isConnected) return;
+            const allEls = Array.from(avCard.querySelectorAll('div, span, p, small'));
+            // Innermost element matching "공격 NNN ... 생존 NNN"
+            const statsMatches = allEls.filter((el) => {
+              const t = (el.textContent || '').trim();
+              return t.length <= 42 && /공격\s*\d+/.test(t) && /생존\s*\d+/.test(t);
+            });
+            const statsEl = statsMatches.length > 0 ? statsMatches[statsMatches.length - 1] : null;
+            // Innermost element matching weapon label ("⚔️ 이도류" etc.)
+            const wepMatches = allEls.filter((el) => {
+              if (el === statsEl || (statsEl && statsEl.contains(el))) return false;
+              const t = (el.textContent || '').trim();
+              if (!t || t.length > 22 || /전투력|공격|생존|Lv\./i.test(t)) return false;
+              return /(?:이도류|쌍검|한손검|대검|레이피어|단검|검방|검과\s*방패)/.test(t);
+            });
+            const wepEl = wepMatches.length > 0 ? wepMatches[wepMatches.length - 1] : null;
+            if (statsEl) statsEl.classList.add('sao-inv-av-stats');
+            if (wepEl) {
+              wepEl.classList.add('sao-inv-av-wepbadge');
+              if (statsEl) {
+                // Reset transform temporarily to measure true natural overlap
+                wepEl.style.removeProperty('transform');
+                const wr = wepEl.getBoundingClientRect();
+                const sr = statsEl.getBoundingClientRect();
+                if (wr.height > 2 && sr.height > 2 && wr.bottom > sr.top - 4) {
+                  const lift = Math.min(44, Math.max(12, Math.ceil(wr.bottom - sr.top + 6)));
+                  wepEl.style.setProperty('transform', `translateY(-${lift}px)`, 'important');
+                }
+              }
             }
-          });
+          };
+          fixAvatarBadgeOverlap();
+          requestAnimationFrame(fixAvatarBadgeOverlap);
         }
       }
 
@@ -20069,18 +20105,37 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           }
         }
 
-        // 5) v21.82: Guarantee Landscape / PC Inventory Left-Column & Outer Scroller NEVER clip the Active Set Bonus Card!
-        let anc = setBox.parentElement;
-        while (anc && anc !== root) {
-          const hasRightHdr = Boolean(anc.querySelector('.inv-right-header'));
-          if (!hasRightHdr) {
-            // Ancestor strictly inside the Left Equipment/Presets/Set-Bonus column -> must expand & scroll freely!
-            anc.classList.add('sao-inv-left-col');
-          } else {
-            // Outer split wrapper or modal body holding both Left Equipment column & Right Bag grid
-            anc.classList.add('sao-inv-scroll-container');
+        // 5) v21.82.1: Surgical Portrait + Landscape Inventory Layout Guard (ZERO overlap in Portrait, FULL scroll in Landscape!)
+        let leftCol = setBox;
+        while (leftCol && leftCol.parentElement && leftCol.parentElement !== root) {
+          if (leftCol.parentElement.querySelector('.inv-right-header')) {
+            break;
           }
-          anc = anc.parentElement;
+          leftCol = leftCol.parentElement;
+        }
+        const splitBox = (leftCol && leftCol !== setBox && leftCol.parentElement && leftCol.parentElement !== root)
+          ? leftCol.parentElement
+          : null;
+        const modalCard = root.firstElementChild;
+
+        if (leftCol && leftCol !== setBox) {
+          leftCol.classList.add('sao-inv-left-col');
+        }
+        if (splitBox) {
+          splitBox.classList.add('sao-inv-split-box');
+          Array.from(splitBox.children).forEach((sib) => {
+            if (sib !== leftCol && sib.querySelector('.inv-right-header')) {
+              sib.classList.add('sao-inv-right-col');
+            }
+          });
+          let mid = splitBox.parentElement;
+          while (mid && mid !== root && mid !== modalCard) {
+            mid.classList.add('sao-inv-mid-wrap');
+            mid = mid.parentElement;
+          }
+        }
+        if (modalCard && modalCard !== root) {
+          modalCard.classList.add('sao-inv-modal-card');
         }
       }
     }
@@ -21120,19 +21175,24 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       }
 
 
-      /* v21.81.1: Fix 3D Avatar bottom weapon pill overlapping 공격/생존 stat bar */
+      /* v21.82.1: Crisp 3D Avatar bottom weapon pill above 공격/생존 stat bar */
       #modal-inventory .sao-inv-av-stage .sao-inv-av-wepbadge {
-        margin-bottom: 4px !important;
-        transform: translateY(-6px) !important;
-        z-index: 3 !important;
+        position: relative !important;
+        z-index: 6 !important;
+        background: rgba(15, 23, 42, 0.82) !important;
+        border: 1px solid rgba(168, 85, 247, 0.42) !important;
+        border-radius: 999px !important;
+        padding: 1px 8px !important;
+        color: #f1f5f9 !important;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9) !important;
+        pointer-events: none !important;
       }
       #modal-inventory .sao-inv-av-stage .sao-inv-av-stats {
-        margin-top: 2px !important;
-        padding-top: 2px !important;
-        z-index: 2 !important;
+        position: relative !important;
+        z-index: 4 !important;
       }
 
-      /* v21.82: Multi-Tier Active Set Bonus Display + Landscape Left-Column Scroll Guarantee */
+      /* v21.82.1: Multi-Tier Active Set Bonus Display + Portrait Non-Overlap + Landscape Full Scroll */
       .sao-allsets-card {
         padding: 9px 10px !important;
         height: auto !important;
@@ -21144,32 +21204,68 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         box-sizing: border-box !important;
         overflow: visible !important;
       }
-      #modal-inventory .sao-inv-left-col {
+      #modal-inventory .sao-allsets-list {
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      #modal-inventory .sao-inv-mid-wrap {
         height: auto !important;
         max-height: none !important;
-        min-height: 0 !important;
         overflow: visible !important;
-        padding-bottom: 18px !important;
       }
-      body.sao-vp-wide #modal-inventory .sao-allsets-list {
+
+      /* Portrait Mode: NEVER shrink left equipment column below its full content -> ZERO overlap with Bag panel! */
+      body:not(.sao-vp-wide) #modal-inventory .sao-inv-left-col {
+        flex: 0 0 auto !important;
+        height: auto !important;
         max-height: none !important;
+        min-height: max-content !important;
+        overflow: visible !important;
+        position: relative !important;
+        z-index: 1 !important;
+        padding-bottom: 10px !important;
+      }
+      body:not(.sao-vp-wide) #modal-inventory .sao-inv-right-col {
+        flex: 0 0 auto !important;
+        height: auto !important;
+        max-height: none !important;
+        min-height: auto !important;
+        margin-top: 8px !important;
+        position: relative !important;
+        z-index: 2 !important;
+      }
+      body:not(.sao-vp-wide) #modal-inventory .sao-inv-split-box {
+        height: auto !important;
+        max-height: none !important;
+        grid-template-rows: auto !important;
+        grid-auto-rows: auto !important;
         overflow: visible !important;
       }
-      body.sao-vp-wide #modal-inventory .sao-inv-scroll-container {
+      body:not(.sao-vp-wide) #modal-inventory .sao-inv-modal-card {
         overflow-y: auto !important;
         overflow-x: hidden !important;
         -webkit-overflow-scrolling: touch !important;
         touch-action: pan-y !important;
-        min-height: 0 !important;
-        align-items: start !important;
       }
+
+      /* Landscape & PC Widescreen: Left column expands to full height & outer modal card scrolls smoothly to bottom! */
       body.sao-vp-wide #modal-inventory .sao-inv-left-col {
-        overflow-y: visible !important;
-        padding-bottom: 28px !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        align-self: flex-start !important;
+        padding-bottom: 26px !important;
       }
-      body.sao-vp-mobile-landscape #modal-inventory > .modal-card,
-      body.sao-vp-mobile-landscape #modal-inventory > .modal-content,
-      body.sao-vp-mobile-landscape #modal-inventory > div:not(.inv-confirm-overlay) {
+      body.sao-vp-wide #modal-inventory .sao-inv-split-box {
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        align-items: flex-start !important;
+      }
+      body.sao-vp-wide #modal-inventory .sao-inv-modal-card,
+      body.sao-vp-wide #modal-inventory > .modal-card,
+      body.sao-vp-wide #modal-inventory > .modal-content,
+      body.sao-vp-wide #modal-inventory > div:not(.inv-confirm-overlay) {
         max-height: 92dvh !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
