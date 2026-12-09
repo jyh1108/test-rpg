@@ -44,7 +44,7 @@ const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{1,6}$/;
 // V21.144 BETA TEST SEASON 1 CLEAN EPOCH:
 // Automatically isolates & resets all pre-beta characters, chat, rankings, guilds, friends, and nicknames!
 export const BETA_TEST_EPOCH = 'beta_s1_20261209';
-export const CLIENT_APP_VERSION = '2.1.167';
+export const CLIENT_APP_VERSION = '2.1.168';
 
 export function compareClientVersions(a, b) {
   const parse = (v) => String(v || '')
