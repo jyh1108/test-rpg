@@ -1473,11 +1473,34 @@ function loadAccount() {
   return { characters: [], lastCharId: null };
 }
 
-let account = loadAccount();
-let save = null;
-
 const ACCOUNT_BACKUP_KEY = 'aincrad_raid_account_v5_safety_backup';
 const ACCOUNT_OWNER_KEY = 'aincrad_raid_account_owner_uid_v1';
+const BETA_TEST_EPOCH_KEY = 'aincrad_beta_epoch_v1';
+const BETA_TEST_EPOCH_ID = _saoCloudModule?.BETA_TEST_EPOCH || 'beta_s1_20261209';
+
+let _didBetaLocalResetThisBoot = false;
+(function applyBetaTestCleanResetOnce() {
+  try {
+    if (localStorage.getItem(BETA_TEST_EPOCH_KEY) !== BETA_TEST_EPOCH_ID) {
+      localStorage.removeItem(ACCOUNT_KEY);
+      localStorage.removeItem(ACCOUNT_BACKUP_KEY);
+      localStorage.removeItem(ACCOUNT_OWNER_KEY);
+      const keepPrefixes = ['aincrad_gfx', 'aincrad_bgm', 'aincrad_sfx', 'aincrad_test_combat_tps', 'aincrad_beta_epoch'];
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith('aincrad_')) continue;
+        if (keepPrefixes.some((p) => k.startsWith(p))) continue;
+        localStorage.removeItem(k);
+      }
+      localStorage.setItem(BETA_TEST_EPOCH_KEY, BETA_TEST_EPOCH_ID);
+      _didBetaLocalResetThisBoot = true;
+    }
+  } catch {}
+})();
+
+let account = loadAccount();
+account.betaEpoch = BETA_TEST_EPOCH_ID;
+let save = null;
 
 function scoreAccountProgress(acc) {
   if (!acc || !Array.isArray(acc.characters)) return 0;
@@ -2802,7 +2825,16 @@ const saoTownBeginningsDecor = (() => {
         const gt = ch.geometry.type || '';
         const mat = Array.isArray(ch.material) ? ch.material[0] : ch.material;
 
-        // Detect and HIDE all legacy standalone white wall slabs AND old mismatched grey/white outer walls in `town.js`!
+        const isNearAnyStation = Array.isArray(townWorld?.stations) && townWorld.stations.some((st) => {
+          if (!st) return false;
+          const d1 = (typeof st.x === 'number' && typeof st.z === 'number') ? Math.hypot(_c.x - st.x, _c.z - st.z) : 999;
+          const d2 = (typeof st.labelX === 'number' && typeof st.labelZ === 'number') ? Math.hypot(_c.x - st.labelX, _c.z - st.labelZ) : 999;
+          return Math.min(d1, d2) < 4.8;
+        });
+        const isNorthGateArch = _c.z < -16 && Math.abs(_c.x) < 10.5 && _b.max.y > 4.0;
+        const isPlainNeutral = Boolean(mat && mat.color && !mat.map && isNeutralLightColor(mat.color));
+
+        // [1] Hide legacy standalone white wall slabs AND old mismatched grey/white outer walls in `town.js`!
         const isBoxWallGeo = gt === 'BoxGeometry' || gt === 'BoxBufferGeometry';
         if (isBoxWallGeo && _b.min.y <= 0.75 && _s.y >= 0.85 && _s.y <= 6.8 && distFromCenter >= 9.0) {
           ch.getWorldScale(_ws);
@@ -2813,26 +2845,128 @@ const saoTownBeginningsDecor = (() => {
           const locMin = Math.min(locW, locD);
           const aspectRatio = locMax / Math.max(0.05, locMin);
           const isThinWallShape = locMin <= 2.25 && locMax >= 3.2 && aspectRatio >= 2.2;
-          const isPlainNeutral = Boolean(mat && mat.color && !mat.map && isNeutralLightColor(mat.color));
-
-          // Protect North Tower Gate arch lintel & real multi-part houses (which have Cone roofs / >=6 child meshes)
-          const isNorthGateArch = _c.z < -16 && Math.abs(_c.x) < 8.5 && _b.max.y > 4.2;
-          if (isThinWallShape && isPlainNeutral && !isNorthGateArch && !parentHasBuildingFeatures(ch)) {
+          if (isThinWallShape && isPlainNeutral && !isNorthGateArch && !isNearAnyStation && !parentHasBuildingFeatures(ch)) {
             ch.visible = false;
             return;
           }
         }
 
-        // Also hide any hollow cylindrical/ring outer perimeter wall from `town.js` (e.g. old r~56m ring wall)
+        // [2] V21.144: Hide stray plaza-edge white classical colonnades/arches (3 pillars + top lintel beam)
+        // that clip straight through our unified white low wall & overlap nearby decorative houses!
+        if (isPlainNeutral && !isNorthGateArch && !isNearAnyStation && !parentHasBuildingFeatures(ch) && distFromCenter >= 11.0 && distFromCenter <= 42.0) {
+          const isElevatedLintel = isBoxWallGeo && _b.min.y >= 1.8 && _b.min.y <= 6.8 && _s.y <= 2.4 && horizMax >= 2.6;
+          const isColonnadePillar = (isBoxWallGeo || gt === 'CylinderGeometry' || gt === 'CylinderBufferGeometry')
+            && _b.min.y <= 1.2 && _s.y >= 2.1 && _s.y <= 8.5 && horizMax <= 2.2;
+          if (isElevatedLintel || isColonnadePillar) {
+            ch.visible = false;
+            return;
+          }
+        }
+
+        // [3] Hide any hollow cylindrical/ring outer perimeter wall from `town.js`
         if ((gt === 'CylinderGeometry' || gt === 'CylinderBufferGeometry') && _b.min.y <= 0.75 && _s.y >= 0.9 && _s.y <= 8.5 && horizMax >= 36) {
-          const isPlainNeutral = Boolean(mat && mat.color && !mat.map && isNeutralLightColor(mat.color));
           if (isPlainNeutral) {
             ch.visible = false;
             return;
           }
         }
+      });
+    });
+  })();
 
-        // Record actual 3D footprint of every remaining visible building / booth / structure in `town.js`
+  // Compute exact white low wall rectangle coordinates right now so we can cleanly relocate any overlapping decorative house behind it!
+  const wallEastX  = floorBox ? Math.max(clampMaxX + 1.0, Math.min(clampMaxX + 6.0, floorBox.maxX - 0.35)) : (clampMaxX + 1.8);
+  const wallWestX  = floorBox ? Math.min(clampMinX - 1.0, Math.max(clampMinX - 6.0, floorBox.minX + 0.35)) : (clampMinX - 1.8);
+  const wallSouthZ = floorBox ? Math.max(clampMaxZ + 1.0, Math.min(clampMaxZ + 6.0, floorBox.maxZ - 0.35)) : (clampMaxZ + 1.8);
+  const wallNorthZ = floorBox ? Math.min(clampMinZ - 1.0, Math.max(clampMinZ - 6.0, floorBox.minZ + 0.35)) : (clampMinZ - 1.8);
+
+  // [4] V21.144: Push any decorative (non-NPC) `town.js` house that overlaps the white low wall cleanly BACKWARD behind the wall!
+  (() => {
+    const _b = new THREE.Box3();
+    const _s = new THREE.Vector3();
+    const _c = new THREE.Vector3();
+    const isNearStationPt = (x, z, rad = 5.6) => Array.isArray(townWorld?.stations) && townWorld.stations.some((st) => {
+      if (!st) return false;
+      const d1 = (typeof st.x === 'number' && typeof st.z === 'number') ? Math.hypot(x - st.x, z - st.z) : 999;
+      const d2 = (typeof st.labelX === 'number' && typeof st.labelZ === 'number') ? Math.hypot(x - st.labelX, z - st.labelZ) : 999;
+      return Math.min(d1, d2) < rad;
+    });
+
+    const wallPad = 2.0;
+    const targetClear = 3.2;
+    const processed = new Set();
+
+    const inspectHouseGroup = (obj) => {
+      if (!obj || processed.has(obj) || !obj.visible) return;
+      if (obj.isGroup || (!obj.isMesh && obj.children && obj.children.length >= 2)) {
+        let hasRoof = false;
+        let meshCount = 0;
+        let hasDeepSubGroup = false;
+        obj.children.forEach((c) => {
+          if (!c || !c.visible) return;
+          if (c.isMesh && c.geometry) {
+            meshCount++;
+            const gt = c.geometry.type || '';
+            if (gt === 'ConeGeometry' || gt === 'ConeBufferGeometry') hasRoof = true;
+          } else if (c.children && c.children.length > 0) {
+            hasDeepSubGroup = true;
+          }
+        });
+
+        if (hasRoof && meshCount >= 2) {
+          processed.add(obj);
+          obj.updateMatrixWorld(true);
+          _b.setFromObject(obj);
+          if (_b.isEmpty()) return;
+          _b.getSize(_s);
+          _b.getCenter(_c);
+          const distC = Math.hypot(_c.x, _c.z);
+          if (distC < 10.5 || distC > 48.0 || _s.y > 18.0 || Math.max(_s.x, _s.z) > 16.0) return;
+          if (isNearStationPt(_c.x, _c.z, 5.8)) return;
+          if (_c.z < -16 && Math.abs(_c.x) < 10.5) return;
+
+          const hitsEast  = _b.max.x > (wallEastX - wallPad)  && _b.min.x < (wallEastX + wallPad)  && _b.max.z > (wallNorthZ - wallPad) && _b.min.z < (wallSouthZ + wallPad);
+          const hitsWest  = _b.max.x > (wallWestX - wallPad)  && _b.min.x < (wallWestX + wallPad)  && _b.max.z > (wallNorthZ - wallPad) && _b.min.z < (wallSouthZ + wallPad);
+          const hitsSouth = _b.max.z > (wallSouthZ - wallPad) && _b.min.z < (wallSouthZ + wallPad) && _b.max.x > (wallWestX - wallPad)  && _b.min.x < (wallEastX + wallPad);
+          const hitsNorth = _b.max.z > (wallNorthZ - wallPad) && _b.min.z < (wallNorthZ + wallPad) && _b.max.x > (wallWestX - wallPad)  && _b.min.x < (wallEastX + wallPad);
+
+          if (hitsEast || hitsWest || hitsSouth || hitsNorth) {
+            let shiftX = 0;
+            let shiftZ = 0;
+            if (hitsEast)  shiftX = Math.max(shiftX, (wallEastX + targetClear) - _b.min.x);
+            if (hitsWest)  shiftX = Math.min(shiftX, (wallWestX - targetClear) - _b.max.x);
+            if (hitsSouth) shiftZ = Math.max(shiftZ, (wallSouthZ + targetClear) - _b.min.z);
+            if (hitsNorth) shiftZ = Math.min(shiftZ, (wallNorthZ - targetClear) - _b.max.z);
+            obj.position.x += shiftX;
+            obj.position.z += shiftZ;
+            obj.updateMatrixWorld(true);
+          }
+          return;
+        }
+        if (hasDeepSubGroup) {
+          obj.children.forEach(inspectHouseGroup);
+        }
+      }
+    };
+    _townRootObjs.forEach(inspectHouseGroup);
+
+    // Final pass: record all remaining visible building footprints AFTER cleanup & relocation!
+    _townRootObjs.forEach((rObj) => {
+      if (!rObj) return;
+      rObj.updateMatrixWorld(true);
+      rObj.traverse((ch) => {
+        if (!ch || !ch.isMesh || !ch.geometry || !ch.visible) return;
+        let cur = ch.parent;
+        while (cur) {
+          if (!cur.visible) return;
+          cur = cur.parent;
+        }
+        _b.setFromObject(ch);
+        if (_b.isEmpty()) return;
+        _b.getSize(_s);
+        _b.getCenter(_c);
+        const distFromCenter = Math.hypot(_c.x, _c.z);
+        const horizMax = Math.max(_s.x, _s.z);
         if (_s.y >= 1.2 && _b.min.y <= 4.0 && horizMax >= 1.5 && horizMax <= 34 && distFromCenter >= 7.0 && distFromCenter <= 56) {
           if (_s.y > 24 && distFromCenter > 22) return;
           existingBuildingBoxes.push({
@@ -2879,10 +3013,6 @@ const saoTownBeginningsDecor = (() => {
   };
 
   // --- Step 2: Build ONE Clean, Continuous, Unified Low White Perimeter Wall Around the Plaza Edge! ---
-  const wallEastX  = floorBox ? Math.max(clampMaxX + 1.0, Math.min(clampMaxX + 6.0, floorBox.maxX - 0.35)) : (clampMaxX + 1.8);
-  const wallWestX  = floorBox ? Math.min(clampMinX - 1.0, Math.max(clampMinX - 6.0, floorBox.minX + 0.35)) : (clampMinX - 1.8);
-  const wallSouthZ = floorBox ? Math.max(clampMaxZ + 1.0, Math.min(clampMaxZ + 6.0, floorBox.maxZ - 0.35)) : (clampMaxZ + 1.8);
-  const wallNorthZ = floorBox ? Math.min(clampMinZ - 1.0, Math.max(clampMinZ - 6.0, floorBox.minZ + 0.35)) : (clampMinZ - 1.8);
 
   const WALL_H = 1.88;
   const WALL_T = 0.84;
@@ -5910,9 +6040,9 @@ const REMOTE_SKILL_VFX_STYLE = {
 
 function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
   if (!peer || state.mode !== 'combat') return;
-  const px = Number(peer.tx ?? peer.x ?? 0);
-  const pz = Number(peer.tz ?? peer.z ?? 0);
-  const rotY = Number(peer.tRotY ?? peer.rotY ?? 0);
+  const px = Number(peer.x ?? peer.tx ?? 0);
+  const pz = Number(peer.z ?? peer.tz ?? 0);
+  const rotY = Number(peer.rotY ?? peer.tRotY ?? 0);
   const fx = Math.sin(rotY);
   const fz = Math.cos(rotY);
   const rx = fz;
@@ -5920,26 +6050,38 @@ function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
   const wepGlow = AI_ALLY_WEAPON_GLOW[peer.weaponTypeId] || 0x38bdf8;
 
   if (actionType === 'dodge') {
-    combatVfx.spawnSkillWave({ x: px, z: pz, color: 0x34d399, maxRadius: 1.25, duration: 0.24 });
+    combatVfx.spawnSkillWave({ x: px, z: pz, color: 0x34d399, maxRadius: 1.30, duration: 0.24 });
+    combatVfx.spawnHitSparks({ x: px, y: 0.6, z: pz, color: 0x34d399, count: 6 });
     return;
   }
   if (actionType === 'guard') {
-    combatVfx.spawnSkillWave({ x: px, z: pz, color: 0x7dd3fc, maxRadius: 1.35, duration: 0.28 });
+    combatVfx.spawnShieldBurst({ x: px, z: pz, rotY, color: 0x38bdf8, coreColor: 0xe0f2fe, radius: 1.50, travelDist: 0.65, duration: 0.32 });
+    combatVfx.spawnSkillWave({ x: px, z: pz, color: 0x7dd3fc, maxRadius: 1.55, duration: 0.30 });
+    return;
+  }
+  if (actionType === 'guard_block') {
+    combatVfx.spawnShieldBurst({ x: px, z: pz, rotY, color: 0x38bdf8, coreColor: 0xffffff, radius: 1.85, travelDist: 0.95, duration: 0.36 });
+    combatVfx.spawnSkillWave({ x: px, z: pz, color: 0x7dd3fc, maxRadius: 2.15, duration: 0.32 });
+    combatVfx.spawnHitSparks({ x: px + fx * 0.65, y: 1.12, z: pz + fz * 0.65, color: 0x7dd3fc, count: 14 });
+    spawnFloatingText('🛡️ GUARD!', px, pz, '#7dd3fc');
     return;
   }
   if (actionType === 'skill_charge') {
     const cSid = typeof actionVal === 'string' && actionVal ? actionVal : null;
     const cCol = (cSid && REMOTE_SKILL_VFX_STYLE[cSid]?.color) || wepGlow;
-    combatVfx.spawnSkillWave({ x: px, z: pz, color: cCol, maxRadius: 1.65, duration: 0.42 });
-    combatVfx.spawnHitSparks({ x: px, y: 1.15, z: pz, color: cCol, count: 9 });
-    if (typeof saoSkillChargeAudio !== 'undefined') saoSkillChargeAudio.playTeammateSfx(0.82);
+    combatVfx.spawnSkillWave({ x: px, z: pz, color: cCol, maxRadius: 1.75, duration: 0.44 });
+    combatVfx.spawnHitSparks({ x: px, y: 1.15, z: pz, color: cCol, count: 10 });
+    if (typeof saoSkillChargeAudio !== 'undefined') saoSkillChargeAudio.playTeammateSfx(0.85);
     return;
   }
   if (actionType === 'parry') {
-    combatVfx.spawnSkillWave({ x: px, z: pz, color: 0xfde047, maxRadius: 2.6, duration: 0.32 });
-    combatVfx.spawnHitSparks({ x: px + fx * 0.7, y: 1.15, z: pz + fz * 0.7, color: 0xfde047, count: 14 });
+    if (typeof triggerParryImpactVfx === 'function') {
+      triggerParryImpactVfx(px, pz, rotY, false);
+    }
+    combatVfx.spawnSkillWave({ x: px, z: pz, color: 0xfde047, maxRadius: 2.8, duration: 0.34 });
+    combatVfx.spawnHitSparks({ x: px + fx * 0.7, y: 1.15, z: pz + fz * 0.7, color: 0xfde047, count: 16 });
     spawnFloatingText('⚡ PARRY!', px, pz, '#fde047');
-    if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(0.75);
+    if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(0.92);
     return;
   }
   if (actionType === 'attack') {
@@ -7395,12 +7537,6 @@ function loginCharacter(charObj) {
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
   state.player.activeBuffs = {};
-  let grantedTestRuby = false;
-  if (!save.v181TestRubyGranted) {
-    save.ruby = (save.ruby || 0) + 1000;
-    save.v181TestRubyGranted = true;
-    grantedTestRuby = true;
-  }
   persistAccount();
   if (state.previewMesh) { scene.remove(state.previewMesh); state.previewMesh = null; }
   document.getElementById('char-screen').classList.add('hidden');
@@ -7409,9 +7545,7 @@ function loginCharacter(charObj) {
   syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
   syncMyOnlineParty(save).then(() => updateHud());
   if (typeof startSocialSystems === 'function') startSocialSystems();
-  showToast(grantedTestRuby
-    ? `🎁 테스트 지원 ♦️ 루비 +1,000 지급! (보유: ${(save.ruby || 0).toLocaleString()} 루비)`
-    : `⚔️ [Lv.${save.level} ${JOB_CLASSES[save.jobId].name}] ${save.name} 접속!`);
+  showToast(`⚔️ [Lv.${save.level} ${JOB_CLASSES[save.jobId].name}] ${save.name} 접속!`);
 }
 
 // --- BroadcastChannel Realtime Sync ---
@@ -10029,13 +10163,34 @@ function handleDuelRemotePeerState(remote) {
   if ((remote.aSeq || 0) > (opp.lastActSeq || 0)) {
     opp.lastActSeq = remote.aSeq;
     const oCtrl = opp.mesh?.userData?.animCtrl;
+    const skillIdArg = typeof remote.aV === 'string' && remote.aV ? remote.aV : null;
     if (oCtrl) {
-      if (remote.aT === 'attack') oCtrl.triggerAttack(remote.aV || 0, opp.wep?.atkCd || 0.72);
-      else if (remote.aT === 'skill1') oCtrl.triggerSkill(1, typeof remote.aV === 'string' ? remote.aV : null);
-      else if (remote.aT === 'skill2') oCtrl.triggerSkill(2, typeof remote.aV === 'string' ? remote.aV : null);
-      else if (remote.aT === 'skill3') oCtrl.triggerSkill(3, typeof remote.aV === 'string' ? remote.aV : null);
+      if (remote.aT === 'attack') oCtrl.triggerAttack(typeof remote.aV === 'number' ? remote.aV : 0, opp.wep?.atkCd || 0.72);
+      else if (remote.aT === 'skill1') oCtrl.triggerSkill(1, skillIdArg);
+      else if (remote.aT === 'skill2') oCtrl.triggerSkill(2, skillIdArg);
+      else if (remote.aT === 'skill3') oCtrl.triggerSkill(3, skillIdArg);
       else if (remote.aT === 'dodge') oCtrl.triggerDodge(0.32);
-      else if (remote.aT === 'skill_charge' && typeof oCtrl.triggerSkillCharge === 'function') oCtrl.triggerSkillCharge(typeof remote.aV === 'string' ? remote.aV : null, 0.57);
+      else if (remote.aT === 'guard' && typeof oCtrl.triggerGuard === 'function') oCtrl.triggerGuard(1.4);
+      else if (remote.aT === 'guard_block' && typeof oCtrl.triggerGuard === 'function') oCtrl.triggerGuard(0.55);
+      else if (remote.aT === 'parry' && typeof oCtrl.triggerGuard === 'function') oCtrl.triggerGuard(0.35);
+      else if (remote.aT === 'skill_charge' && typeof oCtrl.triggerSkillCharge === 'function') oCtrl.triggerSkillCharge(skillIdArg, 0.57);
+    }
+    // V21.144: Spawn full SAO Sword Skill VFX, Guard Shield Barrier, Guard Block & Parry Impact for Online Duel Opponent!
+    if (typeof spawnRemotePeerActionVfx === 'function') {
+      spawnRemotePeerActionVfx(opp, remote.aT, remote.aV);
+    }
+    if (remote.aT === 'parry') {
+      state.hitstopTimer = Math.max(state.hitstopTimer || 0, 0.085);
+      state.shakeTimer = Math.max(state.shakeTimer || 0, 0.16);
+      if (Math.hypot((opp.x || 0) - state.player.x, (opp.z || 0) - state.player.z) <= 4.4) {
+        state.player.parryStunTimer = Math.max(state.player.parryStunTimer || 0, 0.36);
+        state.player.swingTimer = 0;
+        state.player.skillLockTimer = 0;
+        state.pendingSkillEvents = [];
+        if (typeof cancelActiveSkillCharge === 'function') cancelActiveSkillCharge({ clearAnim: true });
+        if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerHit();
+        spawnFloatingText('⚡ 경직!', state.player.x, state.player.z, '#f87171');
+      }
     }
   }
 
@@ -10060,11 +10215,21 @@ function handleDuelIncomingHit(hit) {
       triggerParryImpactVfx(state.player.x, state.player.z, state.player.rotY || 0, true);
       spawnFloatingText('⚡ PARRY!', state.player.x, state.player.z, '#fde047');
       applyParryStunToEnemy(state.duel.opp);
+      if (!state.duel.isAi) {
+        recordMyDuelAction('parry', 0);
+        syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+      }
       return;
     }
     hit = { ...hit, dmg: Math.max(1, Math.round(hit.dmg * 0.25)), crit: false };
-    combatVfx.spawnHitSparks({ x: state.player.x, y: 1.08, z: state.player.z, color: 0x7dd3fc, count: 8 });
+    combatVfx.spawnShieldBurst({ x: state.player.x, z: state.player.z, rotY: state.player.rotY || 0, color: 0x38bdf8, coreColor: 0xffffff, radius: 1.75, travelDist: 0.85, duration: 0.34 });
+    combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x7dd3fc, maxRadius: 2.0, duration: 0.30 });
+    combatVfx.spawnHitSparks({ x: state.player.x, y: 1.08, z: state.player.z, color: 0x7dd3fc, count: 12 });
     spawnFloatingText('🛡️ GUARD!', state.player.x, state.player.z, '#7dd3fc');
+    if (!state.duel.isAi) {
+      recordMyDuelAction('guard_block', 0);
+      syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+    }
   }
   const stats = getPlayerStats();
   const inc = calcIncomingElementMult(hit.elem || 'none', stats.weaponElement, stats.petElement);
@@ -12074,6 +12239,7 @@ function performAttack(skillObj = null) {
   }
   if (state.combatType === 'duel') {
     recordMyDuelAction(skillObj ? skActionKey : 'attack', skillObj ? skillObj.id : (pCtrl ? pCtrl.comboIndex : 0));
+    if (!state.duel?.isAi) syncDuelFramePacket(save, state.player, 0, 0, {}, true);
     notifyDuelAiPlayerAttack(Boolean(skillObj));
   } else {
     broadcastOnlineAction(
@@ -19898,8 +20064,14 @@ function startGuardHold() {
   state.player.parryWindowTimer = 0.30;
   const pCtrl = state.player.mesh?.userData?.animCtrl;
   if (pCtrl && typeof pCtrl.triggerGuard === 'function') pCtrl.triggerGuard(2.0);
+  combatVfx.spawnShieldBurst({ x: state.player.x, z: state.player.z, rotY: state.player.rotY || 0, color: 0x38bdf8, coreColor: 0xe0f2fe, radius: 1.42, travelDist: 0.55, duration: 0.28 });
   document.getElementById('btn-guard')?.classList.add('guarding');
-  if (state.combatType !== 'duel') {
+  if (state.combatType === 'duel') {
+    if (!state.duel?.isAi) {
+      recordMyDuelAction('guard', 0);
+      syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+    }
+  } else {
     broadcastOnlineAction('guard', 0);
     if (isOnlineMultiParty(save)) syncOnlinePartyFrame(save, state.player, 'combat', 0, 0, true);
   }
@@ -20407,7 +20579,10 @@ function triggerDodge() {
   state.pendingSkillEvents = [];
   if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerDodge(0.32);
   combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x34d399, maxRadius: 1.1, duration: 0.22 });
-  if (state.combatType === 'duel') recordMyDuelAction('dodge', 0);
+  if (state.combatType === 'duel') {
+    recordMyDuelAction('dodge', 0);
+    if (!state.duel?.isAi) syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+  }
   else {
     broadcastOnlineAction('dodge', 0);
     if (isOnlineMultiParty(save)) syncOnlinePartyFrame(save, state.player, 'combat', 0, 0, true);
@@ -20936,6 +21111,7 @@ function startSkillChargeCast(slotIdx, skillObj) {
 
   if (state.combatType === 'duel') {
     recordMyDuelAction('skill_charge', skillObj.id);
+    if (!state.duel?.isAi) syncDuelFramePacket(save, state.player, 0, 0, {}, true);
   } else {
     broadcastOnlineAction('skill_charge', skillObj.id);
     if (isOnlineMultiParty(save)) syncOnlinePartyFrame(save, state.player, 'combat', 0, 0, true);
@@ -22499,8 +22675,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_144Note = {
+    version: 'v2.1.144 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[온라인 1:1 결투장 상대 스킬 이펙트 · 가드 · 패링 임팩트 완전 구현] 결투장에서 보이지 않던 상대방 소드 스킬 이펙트·발광 충전·가드 방어막·가드 방어 충돌(🛡️ GUARD!)·퍼펙트 패링 충격파(⚡ PARRY!)와 경직을 실시간 동기화해 양쪽 화면 모두에서 선명하게 보이도록 수정',
+      '[마을 외곽 겹치는 기둥 회랑 제거 & 겹치는 건물 벽 바깥으로 자동 이동] 하얀 낮은벽과 겹쳐 서 있던 흰색 기둥 회랑을 정리하고, 벽에 걸리는 기존 장식 가옥은 벽 바깥쪽(3.2m 여유 공간)으로 자동 이동시켜 겹침 없이 깔끔하게 배치',
+      '[베타테스트 시즌 1 전체 데이터 초기화 (BETA_TEST_EPOCH)] 기존 테스트 캐릭터·마을 채팅 기록·전투력/결투장 랭킹·길드·친구·기존 닉네임 점유 및 구형 테스트 루비 +1,000 자동 지급을 전면 초기화해 모든 유저가 깨끗한 상태에서 베타테스트를 시작할 수 있도록 적용 (js/cloud.js + js/main.js 동시 연동)'
+    ]
+  };
   const v2_1_143Note = {
-    version: 'v2.1.143 (현재 버전)',
+    version: 'v2.1.143',
     date: '2026-12-09',
     items: [
       '[마을 3중 벽 완전 정리 — 깔끔한 하얀 낮은벽 단일 통일] 광장 안에 겹쳐 있던 3종류 벽(갈색 벽돌 성벽·아치 성문·감시탑 + 광장 내부 독립 흰색 칸막이 벽 + 높낮이가 들쭉날쭉하던 외곽 회색 벽)을 전부 제거하고, 광장 외곽 테두리를 따라 깔끔한 1.9m 하얀 낮은벽 하나로 단일 통일',
@@ -24380,7 +24565,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -26496,12 +26681,23 @@ initFirebaseCloud({
         try { localStorage.setItem(ACCOUNT_OWNER_KEY, meta.uid); } catch {}
       }
 
-      syncAccountNicknames(account).catch(() => {});
-      if (state.mode === 'char_select' || state.mode === 'char_create') {
-        if (account.characters.length > 0 && state.mode === 'char_create') {
-          showCharSelectView();
-        } else if (state.mode === 'char_select') {
-          showCharSelectView();
+      if (remoteAcc && remoteAcc._wasBetaReset) {
+        applyLoadedAccountState({ characters: [], lastCharId: null, betaEpoch: BETA_TEST_EPOCH_ID }, meta.uid);
+        save = null;
+        if (state.mode === 'char_select' || state.mode === 'char_create') showCharCreateView();
+        showToast('🚀 베타테스트 초기화 완료! 새 모험가를 생성해 시작하세요.');
+      } else {
+        if (_didBetaLocalResetThisBoot) {
+          _didBetaLocalResetThisBoot = false;
+          showToast('🚀 베타테스트 시즌 1 시작! 새 모험가를 생성해 주세요.');
+        }
+        syncAccountNicknames(account).catch(() => {});
+        if (state.mode === 'char_select' || state.mode === 'char_create') {
+          if (account.characters.length > 0 && state.mode === 'char_create') {
+            showCharSelectView();
+          } else if (state.mode === 'char_select') {
+            showCharSelectView();
+          }
         }
       }
       if (save) updateHud();

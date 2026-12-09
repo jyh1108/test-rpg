@@ -41,6 +41,13 @@ const SYNTHETIC_EMAIL_DOMAIN = 'aincrad.local';
 const USERNAME_REGEX = /^[a-zA-Z0-9_]{4,16}$/;
 const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{1,6}$/;
 
+// V21.144 BETA TEST SEASON 1 CLEAN EPOCH:
+// Automatically isolates & resets all pre-beta characters, chat, rankings, guilds, friends, and nicknames!
+export const BETA_TEST_EPOCH = 'beta_s1_20261209';
+function isCurrentBetaDoc(data) {
+  return Boolean(data && data.betaEpoch === BETA_TEST_EPOCH);
+}
+
 const app = initializeApp(FIREBASE_CONFIG);
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -456,7 +463,7 @@ export async function checkNicknameAvailable(rawName, localCharacters = []) {
 
   try {
     const nSnap = await getDoc(doc(db, 'nicknames', fmt.normalized));
-    if (nSnap.exists()) {
+    if (nSnap.exists() && isCurrentBetaDoc(nSnap.data())) {
       return {
         ok: true,
         available: false,
@@ -467,9 +474,10 @@ export async function checkNicknameAvailable(rawName, localCharacters = []) {
     }
 
     try {
-      const lbQ = query(collection(db, 'leaderboard'), where('name', '==', fmt.display), limit(1));
+      const lbQ = query(collection(db, 'leaderboard'), where('name', '==', fmt.display), limit(5));
       const lbSnap = await getDocs(lbQ);
-      if (!lbSnap.empty) {
+      const activeHit = lbSnap.docs.some((d) => isCurrentBetaDoc(d.data()));
+      if (activeHit) {
         return {
           ok: true,
           available: false,
@@ -505,20 +513,21 @@ export async function reserveCharacterNickname(rawName, charId) {
 
   try {
     try {
-      const lbQ = query(collection(db, 'leaderboard'), where('name', '==', fmt.display), limit(1));
+      const lbQ = query(collection(db, 'leaderboard'), where('name', '==', fmt.display), limit(5));
       const lbSnap = await getDocs(lbQ);
-      if (!lbSnap.empty) {
-        const hit = lbSnap.docs[0].data();
-        if (hit?.charId !== charId) {
-          return { ok: false, code: 'nickname-taken', error: '이미 사용 중인 닉네임입니다.' };
-        }
+      const conflict = lbSnap.docs.some((d) => {
+        const hit = d.data();
+        return isCurrentBetaDoc(hit) && hit?.charId !== charId;
+      });
+      if (conflict) {
+        return { ok: false, code: 'nickname-taken', error: '이미 사용 중인 닉네임입니다.' };
       }
     } catch {}
 
     await runTransaction(db, async (tx) => {
       const nRef = doc(db, 'nicknames', fmt.normalized);
       const nSnap = await tx.get(nRef);
-      if (nSnap.exists() && nSnap.data()?.charId !== charId) {
+      if (nSnap.exists() && isCurrentBetaDoc(nSnap.data()) && nSnap.data()?.charId !== charId) {
         const err = new Error('NICKNAME_TAKEN');
         err.code = 'nickname-taken';
         throw err;
@@ -528,6 +537,7 @@ export async function reserveCharacterNickname(rawName, charId) {
         normalized: fmt.normalized,
         charId: charId || null,
         ownerUid: uid,
+        betaEpoch: BETA_TEST_EPOCH,
         createdAt: Date.now()
       });
     });
@@ -574,12 +584,13 @@ export async function syncAccountNicknames(accountObj) {
     try {
       const nRef = doc(db, 'nicknames', normalized);
       const nSnap = await getDoc(nRef);
-      if (!nSnap.exists()) {
+      if (!nSnap.exists() || !isCurrentBetaDoc(nSnap.data())) {
         await setDoc(nRef, {
           name: String(ch.name).trim(),
           normalized,
           charId: ch.id || null,
           ownerUid: cloudState.uid,
+          betaEpoch: BETA_TEST_EPOCH,
           createdAt: Date.now()
         });
       }
@@ -594,10 +605,54 @@ export async function loadCloudAccount(uid) {
   if (!snap.exists()) return null;
   const data = snap.data();
   if (!data || !Array.isArray(data.characters)) return null;
+
+  // V21.144 Beta Test Clean Wipe: reset pre-beta characters & free old leaderboard/nickname entries!
+  if (!isCurrentBetaDoc(data)) {
+    const oldChars = Array.isArray(data.characters) ? data.characters : [];
+    for (const oc of oldChars) {
+      if (!oc) continue;
+      if (oc.id) {
+        try { await deleteDoc(doc(db, 'leaderboard', oc.id)); } catch {}
+      }
+      if (oc.name) {
+        const norm = normalizeNickname(oc.name);
+        if (norm) {
+          try {
+            const ns = await getDoc(doc(db, 'nicknames', norm));
+            if (ns.exists() && !isCurrentBetaDoc(ns.data())) {
+              await deleteDoc(doc(db, 'nicknames', norm));
+            }
+          } catch {}
+        }
+      }
+    }
+    const cleanNow = Date.now();
+    try {
+      await setDoc(ref, {
+        uid,
+        characters: [],
+        lastCharId: null,
+        username: data.username || null,
+        betaEpoch: BETA_TEST_EPOCH,
+        updatedAt: cleanNow,
+        serverUpdatedAt: serverTimestamp()
+      }, { merge: true });
+    } catch {}
+    return {
+      characters: [],
+      lastCharId: null,
+      username: data.username || null,
+      betaEpoch: BETA_TEST_EPOCH,
+      updatedAt: cleanNow,
+      _wasBetaReset: true
+    };
+  }
+
   return {
     characters: data.characters,
     lastCharId: data.lastCharId || null,
     username: data.username || null,
+    betaEpoch: data.betaEpoch,
     updatedAt: data.updatedAt || null
   };
 }
@@ -610,6 +665,7 @@ export async function saveCloudAccountNow(accountObj) {
     uid,
     characters: accountObj.characters || [],
     lastCharId: accountObj.lastCharId || null,
+    betaEpoch: BETA_TEST_EPOCH,
     updatedAt: nowTs,
     serverUpdatedAt: serverTimestamp()
   };
@@ -651,6 +707,7 @@ export async function saveCloudAccountNow(accountObj) {
         cp: activeChar.lastCp || 100,
         weaponElem: activeChar.equipped?.weapon?.element || 'none',
         petId: activeChar.equippedPetId || null,
+        betaEpoch: BETA_TEST_EPOCH,
         updatedAt: nowTs
       },
       { merge: true }
@@ -673,11 +730,14 @@ export function scheduleCloudAccountSave(accountObj, delayMs = 900) {
 }
 
 export async function fetchCpLeaderboard(maxCount = 20) {
-  const q = query(collection(db, 'leaderboard'), orderBy('cp', 'desc'), limit(maxCount));
+  const q = query(collection(db, 'leaderboard'), orderBy('cp', 'desc'), limit(Math.max(80, maxCount * 4)));
   const snap = await getDocs(q);
   const rows = [];
-  snap.forEach((d) => rows.push(d.data()));
-  return rows;
+  snap.forEach((d) => {
+    const data = d.data();
+    if (isCurrentBetaDoc(data)) rows.push(data);
+  });
+  return rows.slice(0, maxCount);
 }
 
 export async function fetchPvpDuelLeaderboard(maxCount = 20) {
@@ -693,7 +753,7 @@ export async function fetchPvpDuelLeaderboard(maxCount = 20) {
     snapFb.forEach((d) => rows.push(d.data()));
   }
   const filtered = rows.filter((r) => {
-    if (!r) return false;
+    if (!isCurrentBetaDoc(r)) return false;
     const w = Math.max(0, Math.floor(Number(r.pvpDuelWins || 0)));
     const l = Math.max(0, Math.floor(Number(r.pvpDuelLosses || 0)));
     const d = Math.max(0, Math.floor(Number(r.pvpDuelDraws || 0)));
@@ -718,24 +778,30 @@ export async function fetchPvpDuelLeaderboard(maxCount = 20) {
 
 // === V14 GUILD FIRESTORE APIS ===
 export async function listGuilds(maxCount = 30) {
-  const q = query(collection(db, 'guilds'), orderBy('exp', 'desc'), limit(maxCount));
+  const q = query(collection(db, 'guilds'), orderBy('exp', 'desc'), limit(Math.max(60, maxCount * 2)));
   const snap = await getDocs(q);
   const list = [];
-  snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
-  return list;
+  snap.forEach((d) => {
+    const data = d.data();
+    if (isCurrentBetaDoc(data)) list.push({ id: d.id, ...data });
+  });
+  return list.slice(0, maxCount);
 }
 
 export async function fetchGuild(guildId) {
   if (!guildId) return null;
   const snap = await getDoc(doc(db, 'guilds', guildId));
   if (!snap.exists()) return null;
-  return { id: snap.id, ...snap.data() };
+  const data = snap.data();
+  if (!isCurrentBetaDoc(data)) return null;
+  return { id: snap.id, ...data };
 }
 
 export async function createGuildDoc(guildId, guildData) {
   if (!cloudState.uid || !guildId || !guildData) return false;
   await setDoc(doc(db, 'guilds', guildId), {
     ...guildData,
+    betaEpoch: BETA_TEST_EPOCH,
     updatedAt: Date.now()
   });
   return true;
@@ -760,6 +826,7 @@ export async function saveGuildDoc(guildId, guildData) {
     doc(db, 'guilds', guildId),
     {
       ...guildData,
+      betaEpoch: BETA_TEST_EPOCH,
       updatedAt: Date.now()
     },
     { merge: true }
@@ -775,24 +842,30 @@ export async function deleteGuildDoc(guildId) {
 
 // === V16 PARTY RECRUITMENT & REALTIME CO-OP FIRESTORE APIS ===
 export async function listPartyRooms(maxCount = 30) {
-  const q = query(collection(db, 'parties'), orderBy('updatedAt', 'desc'), limit(maxCount));
+  const q = query(collection(db, 'parties'), orderBy('updatedAt', 'desc'), limit(Math.max(60, maxCount * 2)));
   const snap = await getDocs(q);
   const list = [];
-  snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
-  return list;
+  snap.forEach((d) => {
+    const data = d.data();
+    if (isCurrentBetaDoc(data)) list.push({ id: d.id, ...data });
+  });
+  return list.slice(0, maxCount);
 }
 
 export async function fetchPartyRoom(partyId) {
   if (!partyId) return null;
   const snap = await getDoc(doc(db, 'parties', partyId));
   if (!snap.exists()) return null;
-  return { id: snap.id, ...snap.data() };
+  const data = snap.data();
+  if (!isCurrentBetaDoc(data)) return null;
+  return { id: snap.id, ...data };
 }
 
 export async function createPartyRoom(partyId, partyData) {
   if (!cloudState.uid || !partyId || !partyData) return false;
   await setDoc(doc(db, 'parties', partyId), {
     ...partyData,
+    betaEpoch: BETA_TEST_EPOCH,
     createdAt: partyData.createdAt || Date.now(),
     updatedAt: Date.now()
   });
@@ -882,6 +955,7 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
   const payload = {
     uid,
     online: Boolean(isOnline),
+    betaEpoch: BETA_TEST_EPOCH,
     lastSeenAt: nowTs
   };
   if (profile && profile.name) {
@@ -949,6 +1023,7 @@ export async function updateMyTownPoseFast(pose = {}) {
     rotY: Number.isFinite(Number(pose.rotY)) ? Number(Number(pose.rotY).toFixed(3)) : Math.PI,
     vx: Number.isFinite(Number(pose.vx)) ? Number(Number(pose.vx).toFixed(2)) : 0,
     vz: Number.isFinite(Number(pose.vz)) ? Number(Number(pose.vz).toFixed(2)) : 0,
+    betaEpoch: BETA_TEST_EPOCH,
     poseAt: nowTs,
     lastSeenAt: nowTs
   };
@@ -985,7 +1060,10 @@ export function subscribePresenceList(onList, onError, maxCount = 80) {
     q,
     (snap) => {
       const list = [];
-      snap.forEach((d) => list.push({ uid: d.id, ...d.data() }));
+      snap.forEach((d) => {
+        const data = d.data();
+        if (isCurrentBetaDoc(data)) list.push({ uid: d.id, ...data });
+      });
       if (onList) onList(list);
     },
     (err) => {
@@ -1002,7 +1080,7 @@ export async function fetchPresenceByUids(uids = []) {
     unique.map(async (targetUid) => {
       try {
         const snap = await getDoc(doc(db, 'presence', targetUid));
-        if (snap.exists()) {
+        if (snap.exists() && isCurrentBetaDoc(snap.data())) {
           result[targetUid] = { uid: snap.id, ...snap.data() };
         }
       } catch {}
@@ -1017,7 +1095,10 @@ export function subscribeTownChat(onMessages, onError, maxCount = 60) {
     q,
     (snap) => {
       const rows = [];
-      snap.forEach((d) => rows.push({ id: d.id, ...d.data() }));
+      snap.forEach((d) => {
+        const data = d.data();
+        if (isCurrentBetaDoc(data)) rows.push({ id: d.id, ...data });
+      });
       rows.reverse();
       if (onMessages) onMessages(rows);
     },
@@ -1044,6 +1125,7 @@ export async function sendTownChatMessage(payload = {}) {
       level: Number(payload.level || 1),
       weaponTypeId: payload.weaponTypeId || 'sword_shield',
       text: cleanText,
+      betaEpoch: BETA_TEST_EPOCH,
       createdAt: nowTs,
       serverCreatedAt: serverTimestamp()
     });
@@ -1069,7 +1151,9 @@ export function subscribeMyFriendLinks(onLinks, onError) {
       const incoming = [];
       const outgoing = [];
       snap.forEach((d) => {
-        const data = { id: d.id, ...d.data() };
+        const rawD = d.data();
+        if (!isCurrentBetaDoc(rawD)) return;
+        const data = { id: d.id, ...rawD };
         const otherUid = (data.uids || []).find((x) => x !== uid) || null;
         if (!otherUid) return;
         const otherProfile = (data.profiles && data.profiles[otherUid]) || { uid: otherUid, name: '모험가', level: 1 };
@@ -1110,7 +1194,7 @@ export async function searchPlayerByNickname(rawName) {
 
     try {
       const nSnap = await getDoc(doc(db, 'nicknames', normalized));
-      if (nSnap.exists()) {
+      if (nSnap.exists() && isCurrentBetaDoc(nSnap.data())) {
         const nd = nSnap.data();
         if (nd?.ownerUid) {
           found = {
@@ -1129,16 +1213,17 @@ export async function searchPlayerByNickname(rawName) {
       try {
         const pQ = query(collection(db, 'presence'), where('normalizedName', '==', normalized), limit(1));
         const pSnap = await getDocs(pQ);
-        if (!pSnap.empty) {
-          const pd = pSnap.docs[0].data();
+        const pHitDoc = pSnap.docs.find((d) => isCurrentBetaDoc(d.data()));
+        if (pHitDoc) {
+          const pd = pHitDoc.data();
           found = {
-            uid: pSnap.docs[0].id,
+            uid: pHitDoc.id,
             charId: pd.charId || null,
             name: pd.name || trimmed,
             level: Number(pd.level || 1),
             cp: Number(pd.cp || 0),
             weaponTypeId: pd.weaponTypeId || 'sword_shield',
-            presence: { uid: pSnap.docs[0].id, ...pd }
+            presence: { uid: pHitDoc.id, ...pd }
           };
         }
       } catch {}
@@ -1148,8 +1233,9 @@ export async function searchPlayerByNickname(rawName) {
       try {
         const lbQ = query(collection(db, 'leaderboard'), where('name', '==', trimmed), limit(1));
         const lbSnap = await getDocs(lbQ);
-        if (!lbSnap.empty) {
-          const ld = lbSnap.docs[0].data();
+        const lbHitDoc = lbSnap.docs.find((d) => isCurrentBetaDoc(d.data()));
+        if (lbHitDoc) {
+          const ld = lbHitDoc.data();
           if (ld?.ownerUid) {
             found = {
               uid: ld.ownerUid,
@@ -1219,7 +1305,7 @@ export async function sendFriendRequest(myProfile, targetProfile) {
 
   try {
     const snap = await getDoc(ref);
-    if (snap.exists()) {
+    if (snap.exists() && isCurrentBetaDoc(snap.data())) {
       const existing = snap.data();
       if (existing.status === 'accepted') {
         return { ok: false, error: '이미 친구로 등록된 모험가입니다.' };
@@ -1245,6 +1331,7 @@ export async function sendFriendRequest(myProfile, targetProfile) {
         [myUid]: cleanMe,
         [targetUid]: cleanTarget
       },
+      betaEpoch: BETA_TEST_EPOCH,
       createdAt: nowTs,
       updatedAt: nowTs
     });
