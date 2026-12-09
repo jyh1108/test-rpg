@@ -44,7 +44,7 @@ const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{1,6}$/;
 // V21.144 BETA TEST SEASON 1 CLEAN EPOCH:
 // Automatically isolates & resets all pre-beta characters, chat, rankings, guilds, friends, and nicknames!
 export const BETA_TEST_EPOCH = 'beta_s1_20261209';
-export const CLIENT_APP_VERSION = '2.1.162';
+export const CLIENT_APP_VERSION = '2.1.163';
 
 export function compareClientVersions(a, b) {
   const parse = (v) => String(v || '')
@@ -738,15 +738,20 @@ export async function saveCloudAccountNow(accountObj) {
   return true;
 }
 
-export function scheduleCloudAccountSave(accountObj, delayMs = 900) {
+export function scheduleCloudAccountSave(accountObj, delayMs = 2500) {
   if (!cloudState.uid || !accountObj) return;
   if (cloudState.syncTimer) clearTimeout(cloudState.syncTimer);
   cloudState.syncTimer = setTimeout(async () => {
     try {
       await saveCloudAccountNow(accountObj);
+      cloudState.quotaLimited = false;
     } catch (err) {
       console.warn('Cloud sync error:', err);
-      cloudState.status = 'offline';
+      if (err && (err.code === 'resource-exhausted' || /quota|resource-exhausted/i.test(String(err.message || '')))) {
+        cloudState.quotaLimited = true;
+      } else if (!cloudState.uid) {
+        cloudState.status = 'offline';
+      }
     }
   }, delayMs);
 }
@@ -922,14 +927,34 @@ export function subscribePartyRoom(partyId, onData, onError) {
     }
   );
 }
-// === V21.90 TOWN GLOBAL CHAT, ONLINE PRESENCE & FRIENDS FIRESTORE APIS ===
-export const ONLINE_PRESENCE_TTL_MS = 110000;
+// === V21.90 + V21.163 TOWN GLOBAL CHAT, ONLINE PRESENCE & FRIENDS FIRESTORE APIS ===
+export const ONLINE_PRESENCE_TTL_MS = 180000;
+
+function extractPresenceSeenMs(p) {
+  if (!p) return 0;
+  let srvMs = 0;
+  try {
+    if (p.serverLastSeenAt && typeof p.serverLastSeenAt.toMillis === 'function') {
+      srvMs = Number(p.serverLastSeenAt.toMillis() || 0);
+    } else if (p.serverLastSeenAt && typeof p.serverLastSeenAt.seconds === 'number') {
+      srvMs = Number(p.serverLastSeenAt.seconds) * 1000;
+    }
+  } catch {}
+  const clientMs = Number(p.lastSeenAt || 0);
+  return srvMs > 0 ? srvMs : clientMs;
+}
 
 export function isPresenceOnline(p, now = Date.now()) {
   if (!p || p.online === false) return false;
-  const ts = Number(p.lastSeenAt || 0);
+  const liveAt = Number(p._liveUpdatedAt || 0);
+  if (liveAt > 0 && (now - liveAt) < ONLINE_PRESENCE_TTL_MS) {
+    return true;
+  }
+  const ts = extractPresenceSeenMs(p);
   if (!ts) return false;
-  return (now - ts) < ONLINE_PRESENCE_TTL_MS;
+  const diff = now - ts;
+  // Allow slight future clock skew (up to 10 min) and 3-min online TTL
+  return diff > -600000 && diff < ONLINE_PRESENCE_TTL_MS;
 }
 
 export function formatLastSeenInfo(p, now = Date.now()) {
@@ -979,7 +1004,8 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
     online: Boolean(isOnline),
     betaEpoch: BETA_TEST_EPOCH,
     clientVersion: CLIENT_APP_VERSION,
-    lastSeenAt: nowTs
+    lastSeenAt: nowTs,
+    serverLastSeenAt: serverTimestamp()
   };
   if (profile && profile.name) {
     payload.charId = profile.charId || null;
@@ -1048,12 +1074,17 @@ export async function updateMyTownPoseFast(pose = {}) {
     vz: Number.isFinite(Number(pose.vz)) ? Number(Number(pose.vz).toFixed(2)) : 0,
     betaEpoch: BETA_TEST_EPOCH,
     poseAt: nowTs,
-    lastSeenAt: nowTs
+    lastSeenAt: nowTs,
+    serverLastSeenAt: serverTimestamp()
   };
   try {
     await setDoc(doc(db, 'presence', uid), payload, { merge: true });
+    cloudState.quotaLimited = false;
     return true;
-  } catch {
+  } catch (err) {
+    if (err && (err.code === 'resource-exhausted' || /quota|resource-exhausted/i.test(String(err.message || '')))) {
+      cloudState.quotaLimited = true;
+    }
     return false;
   }
 }
@@ -1077,19 +1108,47 @@ export async function markMyPresenceOffline() {
   }
 }
 
-export function subscribePresenceList(onList, onError, maxCount = 80) {
+export function subscribePresenceList(onList, onError, maxCount = 40) {
   const q = query(collection(db, 'presence'), orderBy('lastSeenAt', 'desc'), limit(maxCount));
+  let hydrated = false;
+  const liveSeenMap = new Map();
   return onSnapshot(
     q,
     (snap) => {
+      cloudState.quotaLimited = false;
+      const nowLocal = Date.now();
+      if (hydrated && typeof snap.docChanges === 'function') {
+        snap.docChanges().forEach((chg) => {
+          if (chg.type === 'added' || chg.type === 'modified') {
+            const d = chg.doc.data();
+            if (d && d.online !== false) {
+              liveSeenMap.set(chg.doc.id, nowLocal);
+            } else {
+              liveSeenMap.delete(chg.doc.id);
+            }
+          }
+        });
+      }
+      hydrated = true;
       const list = [];
       snap.forEach((d) => {
         const data = d.data();
-        if (isCurrentBetaDoc(data)) list.push({ uid: d.id, ...data });
+        if (!isCurrentBetaDoc(data)) return;
+        const srvMs = extractPresenceSeenMs(data);
+        const liveAt = data.online === false ? 0 : (liveSeenMap.get(d.id) || 0);
+        list.push({
+          uid: d.id,
+          ...data,
+          lastSeenAt: srvMs || Number(data.lastSeenAt || 0),
+          _liveUpdatedAt: liveAt
+        });
       });
       if (onList) onList(list);
     },
     (err) => {
+      if (err && (err.code === 'resource-exhausted' || /quota|resource-exhausted/i.test(String(err.message || '')))) {
+        cloudState.quotaLimited = true;
+      }
       console.warn('subscribePresenceList error:', err);
       if (onError) onError(err);
     }

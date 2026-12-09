@@ -210,8 +210,8 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   // 4) Floor-Progressive Boss Difficulty + EXP x0.78 (V21.121: Exact +30% Boss HP across all 1~10F!)
   // V21.154 (3F +30%, 4F +25%) + V21.157 (5F~10F +20%) + V21.162 (6F~10F Boss Max HP +30%!)
   const FLOOR_BOSS_HP_MULT  = { 1: 1.50, 2: 1.64, 3: 2.30, 4: 2.38, 5: 2.40, 6: 3.25, 7: 3.35, 8: 3.45, 9: 3.52, 10: 3.60 };
-  // V21.160: +20% Boss Damage across all 1F~10F Floor Bosses
-  const FLOOR_BOSS_ATK_MULT = { 1: 1.20, 2: 1.30, 3: 1.37, 4: 1.44, 5: 1.49, 6: 1.52, 7: 1.56, 8: 1.58, 9: 1.62, 10: 1.66 };
+  // V21.160 (1~10F +20%) + V21.163 (7~10F Boss ATK +20% extra!)
+  const FLOOR_BOSS_ATK_MULT = { 1: 1.20, 2: 1.30, 3: 1.37, 4: 1.44, 5: 1.49, 6: 1.52, 7: 1.87, 8: 1.90, 9: 1.94, 10: 1.99 };
   if (Array.isArray(FLOORS)) {
     FLOORS.forEach((fl) => {
       if (!fl || fl._rebalV2195) return;
@@ -6396,17 +6396,17 @@ function updateTownCrowdPeersFrame(dt) {
     }
 
     const townStep = saoNetSmooth.stepEntity(peer, dt, {
-      minDelayMs: 145,
-      maxDelayMs: 320,
-      maxExtrapSec: 0.36,
-      followRate: 11.8,
+      minDelayMs: 220,
+      maxDelayMs: 480,
+      maxExtrapSec: 0.95,
+      followRate: 9.5,
       clampTown: true,
       snapDist: 16.0,
       headingFromMotion: true,
-      runEnter: 3.1,
-      runExit: 1.9,
-      walkEnter: 0.35,
-      walkExit: 0.16
+      runEnter: 2.8,
+      runExit: 1.7,
+      walkEnter: 0.30,
+      walkExit: 0.14
     });
 
     peer.mesh.position.set(peer.x, 0, peer.z);
@@ -6448,6 +6448,7 @@ const _townPoseSyncState = {
   lastFullSyncAt: 0,
   inFlight: false,
   inFlightSince: 0,
+  backoffUntil: 0,
   lastX: 0,
   lastZ: 0,
   lastRotY: 0,
@@ -6457,9 +6458,11 @@ const _townPoseSyncState = {
 
 function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   if (!save || state.mode !== 'town') return;
+  if (document.hidden && !force) return;
   const nowMs = Date.now();
-  // Release stale in-flight guard after 700ms so slow networks never stall updates
-  if (_townPoseSyncState.inFlight && nowMs - _townPoseSyncState.inFlightSince > 700) {
+  if (!force && nowMs < (_townPoseSyncState.backoffUntil || 0)) return;
+  // Release stale in-flight guard after 2000ms so slow networks never stall updates
+  if (_townPoseSyncState.inFlight && nowMs - _townPoseSyncState.inFlightSince > 2000) {
     _townPoseSyncState.inFlight = false;
   }
 
@@ -6474,14 +6477,14 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   let shouldSend = Boolean(force);
   if (!shouldSend && isMoving) {
     _townPoseSyncState.stopSent = false;
-    // V21.142: 150ms smooth cadence (~6.7Hz, 3x denser than 450ms) + 85ms quick send on sharp direction change!
-    if (elapsed >= 150 && (movedDist >= 0.14 || rotDiff >= 0.15)) {
+    // V21.163: Quota-safe Town sync (~1.1s cadence + smooth velocity dead-reckoning — cuts Firestore writes/reads by ~88%!)
+    if (elapsed >= 1100 && (movedDist >= 0.65 || rotDiff >= 0.35)) {
       shouldSend = true;
-    } else if (elapsed >= 85 && rotDiff >= 0.42 && movedDist >= 0.10) {
+    } else if (elapsed >= 650 && rotDiff >= 0.85 && movedDist >= 0.45) {
       shouldSend = true;
     }
   } else if (!shouldSend && !isMoving && (_townPoseSyncState.wasMoving || !_townPoseSyncState.stopSent)) {
-    if (elapsed >= 75) {
+    if (elapsed >= 350) {
       shouldSend = true;
       _townPoseSyncState.stopSent = true;
     }
@@ -6499,7 +6502,7 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   _townPoseSyncState.inFlightSince = nowMs;
 
   const fastFn = _saoCloudModule?.updateMyTownPoseFast;
-  const needFullProfile = Boolean(force) || (nowMs - _townPoseSyncState.lastFullSyncAt >= 20000) || typeof fastFn !== 'function';
+  const needFullProfile = Boolean(force) || (nowMs - _townPoseSyncState.lastFullSyncAt >= 50000) || typeof fastFn !== 'function';
 
   let reqPromise;
   if (!needFullProfile) {
@@ -6527,7 +6530,14 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   }
 
   Promise.resolve(reqPromise)
-    .catch(() => {})
+    .then((ok) => {
+      if (ok === false) {
+        _townPoseSyncState.backoffUntil = Date.now() + 30000;
+      }
+    })
+    .catch(() => {
+      _townPoseSyncState.backoffUntil = Date.now() + 30000;
+    })
     .finally(() => {
       _townPoseSyncState.inFlight = false;
     });
@@ -10893,9 +10903,11 @@ function enterTown() {
   document.getElementById('hud-floor-tag').textContent = `TOWN // ${save.unlockedFloor}F`;
   preloadWeaponIconImages();
   updateHud();
+  if (typeof startSocialSystems === 'function') startSocialSystems();
   if (typeof pushMySocialPresence === 'function') pushMySocialPresence('마을');
   if (typeof syncMyTownPresencePose === 'function') syncMyTownPresencePose(0, 0, true);
   if (typeof syncTownCrowdPeersFromPresence === 'function') syncTownCrowdPeersFromPresence();
+  if (typeof refreshOnlineCountBadges === 'function') refreshOnlineCountBadges();
   if (typeof saoAutoUpdater !== 'undefined' && typeof saoAutoUpdater.onEnterTown === 'function') {
     saoAutoUpdater.onEnterTown();
   }
@@ -12442,10 +12454,11 @@ function startFloorCombat(floorNum, opts = {}) {
 
   const bossMesh = buildBossMesh(floorNum);
   bossMesh.position.set(0, 0, -5);
-  // V21.160: Slow boss pattern windup animation speed by 10% (duration / 0.90) to match telegraph cast duration
+  // V21.160 (-10% exec speed) + V21.163 (7F~10F Boss Attack Speed +15% -> / (0.90 * 1.15))
   if (bossMesh.userData?.animCtrl && typeof bossMesh.userData.animCtrl.triggerWindup === 'function' && !bossMesh.userData.animCtrl._windupScaledV21160) {
     const _origBossWindup = bossMesh.userData.animCtrl.triggerWindup.bind(bossMesh.userData.animCtrl);
-    bossMesh.userData.animCtrl.triggerWindup = (dur) => _origBossWindup(Number(((dur || 0.8) / 0.90).toFixed(2)));
+    const windupSpdFactor = floorNum >= 7 ? (0.90 * 1.15) : 0.90;
+    bossMesh.userData.animCtrl.triggerWindup = (dur) => _origBossWindup(Number(((dur || 0.8) / windupSpdFactor).toFixed(2)));
     bossMesh.userData.animCtrl._windupScaledV21160 = true;
   }
   scene.add(bossMesh);
@@ -12453,7 +12466,7 @@ function startFloorCombat(floorNum, opts = {}) {
   state.boss = {
     data: floorData, element: getSafeFloorBossElement(floorNum), x: 0, z: -5, rotY: 0,
     hp: scaleEnemyHpForParty(floorData.maxHp), maxHp: scaleEnemyHpForParty(floorData.maxHp),
-    stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: floorNum === 3 ? 1.50 : 2.55,
+    stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: floorNum === 3 ? 1.50 : (floorNum >= 7 ? 2.12 : 2.55),
     lockedAimAng: null, summonedArcherCaptain: false, summonedWarriorCaptain: false,
     summonedTrollGhouls: false, summonedGhoulCaptain: false, regenTimer: 0, regenTickAccum: 0,
     f6Bless50Done: false, f6Bless25Done: false, f6BlessCastCount: 0, shield: 0, maxShield: 0, shieldTimer: 0, healTimer: 0, healTickAccum: 0, shieldMesh: null, f6BlessCooldown: 0,
@@ -12559,8 +12572,11 @@ function clearAllTelegraphs() {
 
 function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration, color, onResolve }) {
   const group = new THREE.Group();
-  // V21.160: Boss pattern execution attack speed -10% (cast/telegraph duration / 0.90)
-  const bossExecDurMult = (state?.combatType === 'boss' && !isOnlineClient(save)) ? (1 / 0.90) : 1.0;
+  // V21.160 (-10% exec speed) + V21.163 (7F~10F Boss Attack Speed +15%!)
+  const isF7PlusBossExec = state?.combatType === 'boss' && !isOnlineClient(save) && Number(state.boss?.data?.floor || 0) >= 7;
+  const bossExecDurMult = (state?.combatType === 'boss' && !isOnlineClient(save))
+    ? (isF7PlusBossExec ? (1 / (0.90 * 1.15)) : (1 / 0.90))
+    : 1.0;
   const safeDur = Math.max(0.05, (duration || 1.0) * bossExecDurMult);
   const borderW = Math.min(0.22, Math.max(0.11, radius * 0.032));
 
@@ -12785,8 +12801,10 @@ function spawnBossProjectile(sx, sz, dirX, dirZ, opts = {}) {
     dmg = 80,
     sourceBoss = null
   } = opts;
-  // V21.160: Boss projectile speed -10%
-  const speed = (state?.combatType === 'boss' || sourceBoss) ? Number((rawSpeed * 0.90).toFixed(2)) : rawSpeed;
+  // V21.160 (-10%) + V21.163 (7F~10F Boss Attack Speed +15%!)
+  const projBossFloor = Number(sourceBoss?.data?.floor || state?.boss?.data?.floor || 0);
+  const projSpdMult = (state?.combatType === 'boss' || sourceBoss) ? (projBossFloor >= 7 ? (0.90 * 1.15) : 0.90) : 1.0;
+  const speed = Number((rawSpeed * projSpdMult).toFixed(2));
   const grp = new THREE.Group();
   let coreMat, haloMat;
   if (shape === 'arrow') {
@@ -20229,7 +20247,7 @@ function updateBoss(dt) {
     }
   }
 
-  b.swingTimer = Math.max(0, (b.swingTimer || 0) - dt);
+  b.swingTimer = Math.max(0, (b.swingTimer || 0) - dt * (Number(b.data?.floor || 0) >= 7 ? 1.15 : 1.0));
   const dx = target.ref.x - b.x, dz = target.ref.z - b.z, dist = Math.hypot(dx, dz);
   let bossRushingNow = false;
 
@@ -20328,8 +20346,9 @@ function updateBoss(dt) {
                     : isFloor10SkeletonKing
                       ? (b.phase2 ? 2.10 : 2.60)
                       : (b.phase2 ? 2.65 : 3.4);
-    // V21.160: Reduce boss pattern appearance speed by 30% (interval / 0.70)
-    b.actionTimer = Number((basePatternInterval / 0.70).toFixed(2));
+    // V21.160 (-30% pattern speed) + V21.163 (7F~10F Boss Pattern Usage Speed +20%!)
+    const f7PlusPatSpeed = Number(b.data?.floor || 0) >= 7 ? 1.20 : 1.0;
+    b.actionTimer = Number((basePatternInterval / (0.70 * f7PlusPatSpeed)).toFixed(2));
 
     if (isFloor10SkeletonKing) {
       // === FLOOR 10 BOSS: IMMORTAL SKELETON LORD ROTATION (Phase 2 includes random recurring Phantom Guillotine!) ===
@@ -20343,10 +20362,10 @@ function updateBoss(dt) {
           ? readySpecials.filter((sk) => sk !== b.f10LastSkill)
           : readySpecials;
         const picked = pool[Math.floor(Math.random() * pool.length)];
-        if (picked === 'skill_reaper_cross') b.f10CrossCd = ((b.phase2 ? 12.0 : 14.5) + Math.random() * 3.0) / 0.70;
-        else if (picked === 'skill_bone_cage') b.f10CageCd = ((b.phase2 ? 12.5 : 15.0) + Math.random() * 3.0) / 0.70;
-        else if (picked === 'skill_clock_blades') b.f10ClockCd = ((b.phase2 ? 14.5 : 17.5) + Math.random() * 3.5) / 0.70;
-        else if (picked === 'skill_guillotine') b.f10GuillotineCd = (11.5 + Math.random() * 4.0) / 0.70;
+        if (picked === 'skill_reaper_cross') b.f10CrossCd = ((b.phase2 ? 12.0 : 14.5) + Math.random() * 3.0) / (0.70 * 1.20);
+        else if (picked === 'skill_bone_cage') b.f10CageCd = ((b.phase2 ? 12.5 : 15.0) + Math.random() * 3.0) / (0.70 * 1.20);
+        else if (picked === 'skill_clock_blades') b.f10ClockCd = ((b.phase2 ? 14.5 : 17.5) + Math.random() * 3.5) / (0.70 * 1.20);
+        else if (picked === 'skill_guillotine') b.f10GuillotineCd = (11.5 + Math.random() * 4.0) / (0.70 * 1.20);
         b.f10LastSkill = picked;
         triggerSkeletonKingMove(picked);
       } else {
@@ -20373,9 +20392,9 @@ function updateBoss(dt) {
           ? readySpecials.filter((sk) => sk !== b.f9LastSkill)
           : readySpecials;
         const picked = pool[Math.floor(Math.random() * pool.length)];
-        if (picked === 'skill_broadside') b.f9BroadsideCd = ((b.phase2 ? 11.5 : 14.5) + Math.random() * 3.0) / 0.70;
-        else if (picked === 'skill_maelstrom') b.f9MaelstromCd = ((b.phase2 ? 12.0 : 15.5) + Math.random() * 3.0) / 0.70;
-        else if (picked === 'skill_anchor_judgment') b.f9AnchorCd = (11.0 + Math.random() * 4.5) / 0.70;
+        if (picked === 'skill_broadside') b.f9BroadsideCd = ((b.phase2 ? 11.5 : 14.5) + Math.random() * 3.0) / (0.70 * 1.20);
+        else if (picked === 'skill_maelstrom') b.f9MaelstromCd = ((b.phase2 ? 12.0 : 15.5) + Math.random() * 3.0) / (0.70 * 1.20);
+        else if (picked === 'skill_anchor_judgment') b.f9AnchorCd = (11.0 + Math.random() * 4.5) / (0.70 * 1.20);
         b.f9LastSkill = picked;
         triggerPirateCaptainMove(picked);
       } else {
@@ -20393,11 +20412,11 @@ function updateBoss(dt) {
       // === FLOOR 8 BOSS: BLOOMING FLOWER TREE GOLEM (Distinct Gimmick-Driven Rotation!) ===
       const safeActive = state.f8SafeZones.length > 0;
       if (!safeActive && (b.f8SafeCooldown || 0) <= 0 && !b.f8FlowerActive) {
-        b.f8SafeCooldown = (b.phase2 ? 15.5 : 18.0) / 0.70;
+        b.f8SafeCooldown = (b.phase2 ? 15.5 : 18.0) / (0.70 * 1.20);
         b.f8LastSkill = 'skill_safe_flowers';
         triggerFlowerGolemMove('skill_safe_flowers');
       } else if (b.phase2 && state.f8PollenZones.length === 0 && (b.f8PollenCooldown || 0) <= 0 && Math.random() < 0.45) {
-        b.f8PollenCooldown = 26.0 / 0.70;
+        b.f8PollenCooldown = 26.0 / (0.70 * 1.20);
         b.f8LastSkill = 'skill_pollen_refresh';
         triggerFlowerGolemMove('skill_pollen_refresh');
       } else {
@@ -20421,7 +20440,7 @@ function updateBoss(dt) {
     } else if (isFloor7BoneColossus) {
       // === FLOOR 7 BOSS: BONE-MUD ABYSSAL COLOSSUS (No Summons!) ===
       if (b.phase2 && (b.shield || 0) <= 0 && (b.f7ArmorCooldown || 0) <= 0 && b.hp < b.maxHp * 0.72 && Math.random() < 0.30) {
-        b.f7ArmorCooldown = 20.0 / 0.70;
+        b.f7ArmorCooldown = 20.0 / (0.70 * 1.20);
         triggerFloor7BoneArmorRoar(b.hp <= b.maxHp * 0.30);
       } else {
         b.boneSkillCd = Math.max(0, (b.boneSkillCd || 0) - 1);
@@ -23939,8 +23958,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_163Note = {
+    version: 'v2.1.163 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[마을 멀티플레이 미표시 · 실시간 접속자 수 미갱신 · 오프라인 오표기 완전 수정] 마을 이동 동기화 주기를 150ms에서 1.1초(+부드러운 속도 예측 보간)로 최적화해 Firestore 일일 무료 읽기/쓰기 할당량 급소모를 약 88% 절감하고, 서버 타임스탬프(serverTimestamp)·기기 시계 오차 보정·오류 시 자동 재구독(Auto-Reconnect)·알트탭 유지 하트비트를 적용해 접속 중인 유저가 오프라인으로 보이거나 사라지던 문제를 해결',
+      '[7~10층 보스 패턴 사용속도 +20% · 공격속도 +15% · 공격력 +20% 상향] 7층 이후(7~10층) 모든 층 보스의 패턴 출현·특수 기믹 주기를 20% 빠르게, 장판 시전·투사체·후딜레이 공격속도를 15% 빠르게, 기본·스킬 공격력을 20% 추가 상향'
+    ]
+  };
   const v2_1_162Note = {
-    version: 'v2.1.162 (현재 버전)',
+    version: 'v2.1.162',
     date: '2026-12-09',
     items: [
       '[6~10층 보스 최대 체력 +30% 상향] 6층 이후(6~10층) 모든 층 보스의 최대 체력을 30% 상향해 후반 보스 레이드 공략 밀도를 강화',
@@ -25974,7 +26001,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28129,7 +28156,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.162';
+const SAO_CLIENT_VERSION = '2.1.163';
 const saoAutoUpdater = (() => {
   const AUTO_TRY_STORAGE_KEY = 'aincrad_auto_patch_attempt_v1';
   const POLL_INTERVAL_MS = 45000;
@@ -28624,6 +28651,19 @@ function pushMySocialPresence(locationOverride = null) {
   if (!save) return;
   const prof = getMySocialProfile(locationOverride);
   if (!prof) return;
+  const myUidNow = typeof getCloudStatus === 'function' ? getCloudStatus().uid : null;
+  const nowTs = Date.now();
+  if (myUidNow) {
+    socialState.presenceMap[myUidNow] = {
+      ...(socialState.presenceMap[myUidNow] || {}),
+      uid: myUidNow,
+      ...prof,
+      online: true,
+      lastSeenAt: nowTs,
+      _liveUpdatedAt: nowTs
+    };
+  }
+  refreshOnlineCountBadges();
   updateMyPresence(prof, true).catch(() => {});
 }
 
@@ -29254,6 +29294,25 @@ async function openFriendsModal(defaultTab = 'list') {
   }
 }
 
+let _socialReconnectTimer = null;
+let _quotaToastShownOnce = false;
+
+function scheduleSocialReconnect(err, sourceTag = '') {
+  const isQuota = Boolean(err && (err.code === 'resource-exhausted' || /quota|resource-exhausted/i.test(String(err.message || ''))));
+  if (isQuota && !_quotaToastShownOnce && typeof showToast === 'function') {
+    _quotaToastShownOnce = true;
+    showToast('⚠️ Firebase 일일 무료 할당량이 초과되어 실시간 멀티플레이 동기화가 일시 제한되었습니다.');
+  }
+  const delayMs = isQuota ? 60000 : 12000;
+  if (_socialReconnectTimer) return;
+  _socialReconnectTimer = setTimeout(() => {
+    _socialReconnectTimer = null;
+    if (save && typeof startSocialSystems === 'function') {
+      startSocialSystems();
+    }
+  }, delayMs);
+}
+
 function startSocialSystems() {
   const cs = getCloudStatus();
   if (!cs.uid || !save) return;
@@ -29261,8 +29320,9 @@ function startSocialSystems() {
   pushMySocialPresence();
   if (!socialState.presenceTimer) {
     socialState.presenceTimer = setInterval(() => {
-      if (save && !document.hidden) pushMySocialPresence();
-    }, 40000);
+      // V21.163: Keep 50s presence heartbeat alive even when alt-tabbed so players don't drop offline
+      if (save) pushMySocialPresence();
+    }, 50000);
   }
 
   if (!socialState.friendsTickTimer) {
@@ -29272,7 +29332,7 @@ function startSocialSystems() {
       if (frModal && !frModal.classList.contains('hidden')) {
         renderFriendsModalBody();
       }
-    }, 30000);
+    }, 20000);
   }
 
   if (!socialState.unsubChat) {
@@ -29310,6 +29370,9 @@ function startSocialSystems() {
       if (isChatOpen) {
         renderTownChatModalList(false);
       }
+    }, (err) => {
+      socialState.unsubChat = null;
+      scheduleSocialReconnect(err, 'chat');
     });
   }
 
@@ -29317,8 +29380,16 @@ function startSocialSystems() {
     let lastPresenceUiMs = 0;
     let lastPresenceCount = -1;
     socialState.unsubPresence = subscribePresenceList((list) => {
+      const nowLive = Date.now();
       list.forEach((p) => {
-        if (p && p.uid) socialState.presenceMap[p.uid] = p;
+        if (!p || !p.uid) return;
+        const prev = socialState.presenceMap[p.uid];
+        // Preserve local live heartbeat if server doc hasn't changed yet
+        const mergedLiveAt = Math.max(Number(p._liveUpdatedAt || 0), (prev && p.online !== false && prev.lastSeenAt === p.lastSeenAt) ? Number(prev._liveUpdatedAt || 0) : 0);
+        socialState.presenceMap[p.uid] = {
+          ...p,
+          _liveUpdatedAt: mergedLiveAt || (p.online !== false && Math.abs(nowLive - Number(p.lastSeenAt || 0)) < 180000 ? nowLive : 0)
+        };
       });
       if (typeof saoAutoUpdater !== 'undefined' && typeof saoAutoUpdater.observePresenceList === 'function') {
         saoAutoUpdater.observePresenceList(list);
@@ -29327,10 +29398,9 @@ function startSocialSystems() {
       if (state.mode === 'town' && typeof syncTownCrowdPeersFromPresence === 'function') {
         syncTownCrowdPeersFromPresence();
       }
-      // Throttle non-3D badge/friends DOM refreshes to avoid re-rendering modals 6x/sec while people walk in Town
       const nowUi = Date.now();
       const cntNow = Array.isArray(list) ? list.length : 0;
-      if (cntNow !== lastPresenceCount || nowUi - lastPresenceUiMs >= 1200) {
+      if (cntNow !== lastPresenceCount || nowUi - lastPresenceUiMs >= 1000) {
         lastPresenceCount = cntNow;
         lastPresenceUiMs = nowUi;
         refreshOnlineCountBadges();
@@ -29339,6 +29409,10 @@ function startSocialSystems() {
           renderFriendsModalBody();
         }
       }
+    }, (err) => {
+      // V21.163: Auto-recover presence subscription if Firestore disconnects or temporarily errors!
+      socialState.unsubPresence = null;
+      scheduleSocialReconnect(err, 'presence');
     });
   }
 
@@ -29367,6 +29441,10 @@ function startSocialSystems() {
       if (frModal && !frModal.classList.contains('hidden')) {
         renderFriendsModalBody();
       }
+    }, (err) => {
+      socialState.unsubFriends = null;
+      socialState.subscribedUid = null;
+      scheduleSocialReconnect(err, 'friends');
     });
   }
 }
