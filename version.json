@@ -1,8 +1,9 @@
 {
-  "version": "2.1.168",
-  "releasedAt": "2026-12-09",
+  "version": "2.1.169",
+  "releasedAt": "2026-12-10",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
   "maintenanceMessage": "현재 서버 점검을 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
-  "note": "긴급 핫픽스: 로딩 5% 멈춤(정규식 구문 오류) 완전 수정"
+  "rtdbUrl": "",
+  "note": "Firebase Realtime Database(RTDB) 하이브리드 연동 — 마을 실시간 이동·접속자·채팅 RTDB 전환"
 }
