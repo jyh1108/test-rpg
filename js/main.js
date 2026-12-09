@@ -1898,10 +1898,242 @@ function syncViewportLayoutMode() {
 // V21.131 3RD-PERSON CAMERA (DUNGEON + BOSS + DUEL):
 // Wide Follow View + Multi-Target Lock-On Cycling (Boss/Totems/Crystals/Mobs/Duel Opp) + Wall Occlusion Guard
 // ==============================================================================
-const COMBAT_TPS_TEST_PREF_KEY = 'aincrad_test_combat_tps_v21131';
+// ==============================================================================
+// V21.148 PC CUSTOM KEYBINDS MANAGER (ESC MENU REBINDING + LIVE HUD/BUTTON SYNC)
+// ==============================================================================
+const SAO_PC_KEYBINDS_STORAGE_KEY = 'aincrad_pc_keybinds_v1';
+const SAO_PC_KEYBIND_DEFS = [
+  { id: 'attack',       group: 'combat', label: '기본 공격',        defaultCode: 'Space',     btnId: 'btn-attack' },
+  { id: 'guard',        group: 'combat', label: '가드 · 패링',      defaultCode: 'KeyF',      btnId: 'btn-guard' },
+  { id: 'dodge',        group: 'combat', label: '회피',             defaultCode: 'ShiftLeft', btnId: 'btn-dodge' },
+  { id: 'skill1',       group: 'combat', label: '소드 스킬 1',      defaultCode: 'KeyQ',      btnId: 'btn-skill1' },
+  { id: 'skill2',       group: 'combat', label: '소드 스킬 2',      defaultCode: 'KeyE',      btnId: 'btn-skill2' },
+  { id: 'skill3',       group: 'combat', label: '소드 스킬 3',      defaultCode: 'KeyR',      btnId: 'btn-skill3' },
+  { id: 'potion',       group: 'combat', label: '포션 사용',        defaultCode: 'Digit1',    btnId: 'qslot-0' },
+  { id: 'targetLock',   group: 'combat', label: '타겟 고정 · 전환', defaultCode: 'KeyZ',      btnId: null },
+  { id: 'targetUnlock', group: 'combat', label: '타겟 고정 해제',   defaultCode: 'KeyX',      btnId: null },
+  { id: 'moveUp',       group: 'move',   label: '이동 (앞 / 위)',   defaultCode: 'KeyW',      btnId: null },
+  { id: 'moveDown',     group: 'move',   label: '이동 (뒤 / 아래)', defaultCode: 'KeyS',      btnId: null },
+  { id: 'moveLeft',     group: 'move',   label: '이동 (왼쪽)',      defaultCode: 'KeyA',      btnId: null },
+  { id: 'moveRight',    group: 'move',   label: '이동 (오른쪽)',    defaultCode: 'KeyD',      btnId: null }
+];
+
+const saoPcKeybinds = (() => {
+  const defaults = {};
+  SAO_PC_KEYBIND_DEFS.forEach((d) => { defaults[d.id] = d.defaultCode; });
+  const map = { ...defaults };
+  let listeningActionId = null;
+  let onUpdateCb = null;
+
+  try {
+    const raw = localStorage.getItem(SAO_PC_KEYBINDS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        SAO_PC_KEYBIND_DEFS.forEach((d) => {
+          if (typeof parsed[d.id] === 'string' && parsed[d.id].length > 0 && parsed[d.id] !== 'Escape') {
+            map[d.id] = parsed[d.id];
+          }
+        });
+      }
+    }
+  } catch {}
+
+  function persist() {
+    try { localStorage.setItem(SAO_PC_KEYBINDS_STORAGE_KEY, JSON.stringify(map)); } catch {}
+  }
+
+  function normalizePairCode(code) {
+    if (code === 'ShiftRight') return 'ShiftLeft';
+    if (code === 'ControlRight') return 'ControlLeft';
+    if (code === 'AltRight') return 'AltLeft';
+    return code;
+  }
+
+  function formatKeyCode(code, compact = false) {
+    if (!code) return '-';
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (/^Numpad[0-9]$/.test(code)) return compact ? `N${code.slice(6)}` : `Num${code.slice(6)}`;
+    if (/^F([1-9]|1[0-2])$/.test(code)) return code;
+    const named = {
+      Space: compact ? 'SPC' : 'Space',
+      ShiftLeft: compact ? 'SHF' : 'Shift',
+      ShiftRight: compact ? 'SHF' : 'Shift',
+      ControlLeft: compact ? 'CTL' : 'Ctrl',
+      ControlRight: compact ? 'CTL' : 'Ctrl',
+      AltLeft: 'Alt',
+      AltRight: 'Alt',
+      Tab: compact ? 'TAB' : 'Tab',
+      CapsLock: compact ? 'CAP' : 'Caps',
+      Enter: compact ? 'ENT' : 'Enter',
+      Backspace: compact ? 'BS' : 'Back',
+      ArrowUp: '↑',
+      ArrowDown: '↓',
+      ArrowLeft: '←',
+      ArrowRight: '→',
+      Backquote: '`',
+      Minus: '-',
+      Equal: '=',
+      BracketLeft: '[',
+      BracketRight: ']',
+      Backslash: '\\',
+      Semicolon: ';',
+      Quote: "'",
+      Comma: ',',
+      Period: '.',
+      Slash: '/'
+    };
+    return named[code] || code.slice(0, compact ? 3 : 6);
+  }
+
+  function getCode(actionId) {
+    return map[actionId] || defaults[actionId] || '';
+  }
+
+  function getLabel(actionId, compact = false) {
+    return formatKeyCode(getCode(actionId), compact);
+  }
+
+  function matchesCode(actionId, evCode) {
+    if (!evCode) return false;
+    const bound = getCode(actionId);
+    if (!bound) return false;
+    if (bound === evCode) return true;
+    return normalizePairCode(bound) === normalizePairCode(evCode);
+  }
+
+  function isActionHeld(actionId) {
+    const bound = getCode(actionId);
+    if (!bound) return false;
+    if (keys[bound]) return true;
+    if (bound === 'ShiftLeft' || bound === 'ShiftRight') return Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
+    if (bound === 'ControlLeft' || bound === 'ControlRight') return Boolean(keys['ControlLeft'] || keys['ControlRight']);
+    if (bound === 'AltLeft' || bound === 'AltRight') return Boolean(keys['AltLeft'] || keys['AltRight']);
+    return false;
+  }
+
+  function startListening(actionId, cb = null) {
+    listeningActionId = actionId || null;
+    onUpdateCb = typeof cb === 'function' ? cb : null;
+  }
+
+  function cancelListening() {
+    listeningActionId = null;
+    const cb = onUpdateCb;
+    onUpdateCb = null;
+    if (cb) cb({ canceled: true });
+  }
+
+  function isListening() {
+    return Boolean(listeningActionId);
+  }
+
+  function getListeningId() {
+    return listeningActionId;
+  }
+
+  function applyBind(actionId, rawCode) {
+    if (!actionId || !rawCode) return { ok: false };
+    const code = normalizePairCode(rawCode);
+    if (code === 'Escape' || code === 'MetaLeft' || code === 'MetaRight' || code === 'OSLeft' || code === 'OSRight') {
+      return { ok: false, reason: 'reserved' };
+    }
+    const prevCode = map[actionId];
+    let swappedWith = null;
+    for (const def of SAO_PC_KEYBIND_DEFS) {
+      if (def.id !== actionId && normalizePairCode(map[def.id]) === code) {
+        map[def.id] = prevCode;
+        swappedWith = def;
+        break;
+      }
+    }
+    map[actionId] = code;
+    persist();
+    return { ok: true, code, swappedWith };
+  }
+
+  function handleCaptureKey(e) {
+    if (!listeningActionId) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    const targetId = listeningActionId;
+    const cb = onUpdateCb;
+    if (e.code === 'Escape') {
+      listeningActionId = null;
+      onUpdateCb = null;
+      if (cb) cb({ canceled: true });
+      if (typeof showToast === 'function') showToast('⌨️ 키 지정을 취소했습니다.');
+      return true;
+    }
+    const res = applyBind(targetId, e.code);
+    if (!res.ok) {
+      if (typeof showToast === 'function') showToast('⚠️ 해당 키는 시스템 예약 키라 지정할 수 없습니다.');
+      return true;
+    }
+    listeningActionId = null;
+    onUpdateCb = null;
+    if (typeof syncPcKeybindBadgesAndHints === 'function') syncPcKeybindBadgesAndHints();
+    if (cb) cb({ ok: true, actionId: targetId, ...res });
+    const def = SAO_PC_KEYBIND_DEFS.find((d) => d.id === targetId);
+    if (typeof showToast === 'function' && def) {
+      if (res.swappedWith) {
+        showToast(`⌨️ [${def.label}] → ${formatKeyCode(res.code)} (${res.swappedWith.label} 키와 서로 교체됨)`);
+      } else {
+        showToast(`⌨️ [${def.label}] 키가 [${formatKeyCode(res.code)}]로 변경되었습니다!`);
+      }
+    }
+    return true;
+  }
+
+  function resetDefaults() {
+    listeningActionId = null;
+    onUpdateCb = null;
+    SAO_PC_KEYBIND_DEFS.forEach((d) => { map[d.id] = d.defaultCode; });
+    persist();
+    if (typeof syncPcKeybindBadgesAndHints === 'function') syncPcKeybindBadgesAndHints();
+    if (typeof showToast === 'function') showToast('🔄 모든 PC 단축키를 기본값으로 초기화했습니다.');
+  }
+
+  return {
+    defs: SAO_PC_KEYBIND_DEFS,
+    getCode,
+    getLabel,
+    formatKeyCode,
+    matchesCode,
+    isActionHeld,
+    startListening,
+    cancelListening,
+    isListening,
+    getListeningId,
+    handleCaptureKey,
+    resetDefaults
+  };
+})();
+
+function syncPcKeybindBadgesAndHints() {
+  SAO_PC_KEYBIND_DEFS.forEach((d) => {
+    if (!d.btnId) return;
+    const el = document.getElementById(d.btnId);
+    if (!el) return;
+    el.querySelectorAll('span.sao-pc-keycap').forEach((oldSp) => oldSp.remove());
+    let cap = el.querySelector('kbd.sao-pc-keycap');
+    if (!cap) {
+      cap = document.createElement('kbd');
+      cap.className = 'sao-pc-keycap';
+      el.appendChild(cap);
+    }
+    cap.textContent = saoPcKeybinds.getLabel(d.id, true);
+  });
+  if (typeof syncCombatTpsButtonUi === 'function') syncCombatTpsButtonUi();
+  if (typeof updatePcKeyHintBar === 'function') updatePcKeyHintBar();
+}
+
+const COMBAT_TPS_TEST_PREF_KEY = 'aincrad_combat_tps_v21148';
 const combatTpsCam = {
   enabled: true, // V21.145: Always 3rd-Person in Dungeon, Boss & Duel!
-  lockOn: false,
+  lockOn: true,  // V21.148: Default Target Lock-On ENABLED from the start!
+  defaultLockOn: true,
   yaw: 0,
   yawVel: 0,
   curDist: 11.2,
@@ -1915,17 +2147,13 @@ const combatTpsCam = {
 };
 
 try {
-  const savedRaw = localStorage.getItem(COMBAT_TPS_TEST_PREF_KEY)
-    || localStorage.getItem('aincrad_test_combat_tps_v21130')
-    || localStorage.getItem('aincrad_test_combat_tps_v21129');
+  const savedRaw = localStorage.getItem(COMBAT_TPS_TEST_PREF_KEY);
   if (savedRaw) {
     const p = JSON.parse(savedRaw);
     if (p && typeof p === 'object') {
-      combatTpsCam.lockOn = Boolean(p.lockOn);
+      if (typeof p.defaultLockOn === 'boolean') combatTpsCam.defaultLockOn = p.defaultLockOn;
+      combatTpsCam.lockOn = combatTpsCam.defaultLockOn;
     }
-  } else {
-    const legacy = localStorage.getItem('aincrad_test_combat_tps_v21128');
-    if (legacy === 'lockon') combatTpsCam.lockOn = true;
   }
   combatTpsCam.enabled = true;
 } catch {}
@@ -1935,6 +2163,7 @@ function saveCombatTpsPrefs() {
   try {
     localStorage.setItem(COMBAT_TPS_TEST_PREF_KEY, JSON.stringify({
       enabled: true,
+      defaultLockOn: Boolean(combatTpsCam.defaultLockOn),
       lockOn: Boolean(combatTpsCam.lockOn)
     }));
   } catch {}
@@ -2058,9 +2287,12 @@ function getCombatTpsLockTarget() {
   return chosen;
 }
 
-function resetCombatTpsCamera() {
+function resetCombatTpsCamera(opts = {}) {
   const pRot = typeof state?.player?.rotY === 'number' ? state.player.rotY : Math.PI;
   const vpR = typeof getViewportModeInfo === 'function' ? getViewportModeInfo() : { isPortrait: true, isMobileLandscape: false };
+  if (opts && opts.applyDefaultLock) {
+    combatTpsCam.lockOn = Boolean(combatTpsCam.defaultLockOn);
+  }
   combatTpsCam.lockedTargetId = null;
   combatTpsCam.lastUiSig = '';
   combatTpsCam.curDist = vpR.isPortrait ? 11.6 : (vpR.isMobileLandscape ? 8.4 : 8.6);
@@ -2112,6 +2344,8 @@ function syncCombatTpsButtonUi() {
   const activeTgt = (lockOn && targets.length > 0) ? getCombatTpsLockTarget() : null;
   const activeIdx = activeTgt ? targets.findIndex((t) => t.id === activeTgt.id) : -1;
   const multiTargets = targets.length > 1;
+  const lockKeyLbl = typeof saoPcKeybinds !== 'undefined' ? saoPcKeybinds.getLabel('targetLock', false) : 'Z';
+  const unlockKeyLbl = typeof saoPcKeybinds !== 'undefined' ? saoPcKeybinds.getLabel('targetUnlock', false) : 'X';
 
   const group = document.getElementById('sao-tps-test-group');
   if (group) {
@@ -2121,28 +2355,47 @@ function syncCombatTpsButtonUi() {
   const legacyTpsBtn = document.getElementById('btn-test-tps-b');
   if (legacyTpsBtn) legacyTpsBtn.remove();
 
-  const btnUnlock = document.getElementById('btn-test-tps-unlock');
-  if (btnUnlock) {
-    btnUnlock.classList.toggle('hidden', !(lockOn && multiTargets));
-  }
   const btnLock = document.getElementById('btn-test-tps-a');
   if (btnLock) {
     btnLock.classList.remove('hidden');
     btnLock.classList.toggle('active', lockOn);
-    if (!lockOn) {
-      btnLock.textContent = '🎯 시점 고정';
-    } else if (activeTgt && multiTargets) {
-      btnLock.textContent = `🎯 ${activeTgt.label} (${activeIdx + 1}/${targets.length}) ↻`;
-    } else if (activeTgt) {
-      btnLock.textContent = `🎯 ${activeTgt.label} 고정`;
-    } else {
-      btnLock.textContent = '🎯 시점 고정 ON';
+    btnLock.title = `시점 고정 켜기 / 타겟 전환 [${lockKeyLbl}]`;
+    let lockMainTxt = '🎯 시점 고정';
+    if (lockOn) {
+      if (activeTgt && multiTargets) {
+        lockMainTxt = `🎯 ${activeTgt.label} (${activeIdx + 1}/${targets.length}) ↻`;
+      } else if (activeTgt) {
+        lockMainTxt = `🎯 ${activeTgt.label} 고정`;
+      } else {
+        lockMainTxt = '🎯 시점 고정 ON';
+      }
+    }
+    const lockHtml = `<span class="sao-tps-btn-txt">${lockMainTxt}</span><kbd class="sao-tps-kbd">${lockKeyLbl}</kbd>`;
+    if (btnLock.dataset.htmlSig !== lockHtml) {
+      btnLock.dataset.htmlSig = lockHtml;
+      btnLock.innerHTML = lockHtml;
     }
   }
+
+  // V21.148: Show Unlock button + bound unlock key right NEXT to target lock whenever Lock-On is active!
+  const btnUnlock = document.getElementById('btn-test-tps-unlock');
+  if (btnUnlock) {
+    btnUnlock.classList.toggle('hidden', !lockOn);
+    btnUnlock.title = `타겟 고정 해제 [${unlockKeyLbl}] (자유 시야로 복귀)`;
+    const unlockHtml = `<span class="sao-tps-btn-txt">✕ 해제</span><kbd class="sao-tps-kbd unlock">${unlockKeyLbl}</kbd>`;
+    if (btnUnlock.dataset.htmlSig !== unlockHtml) {
+      btnUnlock.dataset.htmlSig = unlockHtml;
+      btnUnlock.innerHTML = unlockHtml;
+    }
+  }
+
   const sysLock = document.getElementById('btn-test-tps-a-settings');
   if (sysLock) {
-    sysLock.classList.toggle('active', lockOn);
-    sysLock.textContent = lockOn ? '🎯 시점 고정 (타겟 전환): ON' : '🎯 시점 고정 (타겟 전환): OFF';
+    const defLock = Boolean(combatTpsCam.defaultLockOn);
+    sysLock.classList.toggle('active', defLock);
+    sysLock.textContent = defLock
+      ? `🎯 전투 시작 시 타겟 자동 고정: ON (${lockKeyLbl}/${unlockKeyLbl})`
+      : `🎯 전투 시작 시 타겟 자동 고정: OFF (${lockKeyLbl}/${unlockKeyLbl})`;
   }
 }
 
@@ -2155,14 +2408,6 @@ function ensureCombatTpsTestButtonUi() {
     group.id = 'sao-tps-test-group';
     group.className = 'sao-tps-test-group hidden';
 
-    const btnUnlock = document.createElement('button');
-    btnUnlock.id = 'btn-test-tps-unlock';
-    btnUnlock.type = 'button';
-    btnUnlock.className = 'sao-tps-test-btn mode-unlock hidden';
-    btnUnlock.title = '시점 고정 해제 [X] (자유 시야로 복귀)';
-    btnUnlock.textContent = '✕';
-    bindTpsMultiTouchBtn(btnUnlock, () => setCombatTpsLockOff());
-
     const btnLock = document.createElement('button');
     btnLock.id = 'btn-test-tps-a';
     btnLock.type = 'button';
@@ -2170,8 +2415,16 @@ function ensureCombatTpsTestButtonUi() {
     btnLock.title = '시점 고정 켜기 / 타겟 전환 [Z]';
     bindTpsMultiTouchBtn(btnLock, () => handleCombatTpsLockBtnTap());
 
-    group.appendChild(btnUnlock);
+    const btnUnlock = document.createElement('button');
+    btnUnlock.id = 'btn-test-tps-unlock';
+    btnUnlock.type = 'button';
+    btnUnlock.className = 'sao-tps-test-btn mode-unlock hidden';
+    btnUnlock.title = '타겟 고정 해제 [X] (자유 시야로 복귀)';
+    bindTpsMultiTouchBtn(btnUnlock, () => setCombatTpsLockOff());
+
+    // Place Lock button on the left and Unlock+Key pill right NEXT to it on the right!
     group.appendChild(btnLock);
+    group.appendChild(btnUnlock);
     host.appendChild(group);
   }
   syncCombatTpsButtonUi();
@@ -2240,9 +2493,18 @@ function toggleCombatTpsEnabled() {
 }
 
 function toggleCombatTpsLockOn(forceVal = null) {
-  const nextLock = typeof forceVal === 'boolean' ? forceVal : !combatTpsCam.lockOn;
+  const nextLock = typeof forceVal === 'boolean' ? forceVal : !combatTpsCam.defaultLockOn;
+  combatTpsCam.defaultLockOn = nextLock;
   if (!nextLock) {
-    setCombatTpsLockOff();
+    combatTpsCam.lockOn = false;
+    combatTpsCam.lockedTargetId = null;
+    combatTpsCam.manualOverrideTimer = 0;
+    saveCombatTpsPrefs();
+    if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
+    syncCombatTpsButtonUi();
+    if (typeof showToast === 'function') {
+      showToast('🎥 전투 시작 시 타겟 자동 고정 OFF (전투 중 단축키로 언제든 고정 가능)');
+    }
     return false;
   }
   combatTpsCam.enabled = true;
@@ -2256,7 +2518,7 @@ function toggleCombatTpsLockOn(forceVal = null) {
   }
   syncCombatTpsButtonUi();
   if (typeof showToast === 'function') {
-    showToast('🎯 시점 고정 ON (대상이 여러 개면 누를 때마다 타겟 전환!)');
+    showToast('🎯 전투 시작 시 타겟 자동 고정 ON!');
   }
   return true;
 }
@@ -5016,26 +5278,91 @@ function syncTutorialQuestHudWidgets() {
   }
 }
 
-function findQuestModalListHost(modalEl) {
+function findQuestModalMountPoint(modalEl) {
   if (!modalEl) return null;
-  const direct = modalEl.querySelector('#quest-list, .quest-list, #quests-list, .quests-list, .modal-body');
-  if (direct) return direct;
+
+  // [1] Locate the real Quest Modal Close button (X) strictly outside our tutorial section
+  const btns = Array.from(modalEl.querySelectorAll('button')).filter(
+    (b) => b && !b.closest('#sao-tutorial-quest-section')
+  );
+  let closeBtn = btns.find((b) =>
+    b.matches('.modal-close, .close-btn, [data-close], [id*="close"], [class*="close"]')
+  );
+  if (!closeBtn) {
+    closeBtn = btns.find((b) => {
+      const t = (b.textContent || '').replace(/\s+/g, '').trim();
+      return t === '×' || t === '✕' || t === '✖' || t.toUpperCase() === 'X' || t === '닫기';
+    });
+  }
+
+  // [2] Walk up from closeBtn to identify the exact header bar ("퀘스트 진행 0 / 20 [X]")
+  let headerEl = null;
+  if (closeBtn) {
+    let cur = closeBtn.parentElement;
+    while (cur && cur !== modalEl) {
+      const par = cur.parentElement;
+      if (!par || par === modalEl) break;
+      const curTxt = cur.textContent || '';
+      const hasMainQuestCard = /#1\s+|층\s*공략\s*바로가기|보상\s*:/.test(curTxt);
+      if (hasMainQuestCard) break;
+      headerEl = cur;
+      const sibCount = Array.from(par.children).filter((c) => c.id !== 'sao-tutorial-quest-section').length;
+      if (sibCount >= 2 && /퀘스트/.test(curTxt)) {
+        break;
+      }
+      cur = par;
+    }
+  }
+
+  if (headerEl && headerEl.parentElement) {
+    headerEl.classList.add('sao-quest-sticky-head');
+    // Check if there is a single dedicated scrollable list container right after headerEl
+    const afterSibs = [];
+    let walk = headerEl.nextElementSibling;
+    while (walk) {
+      if (walk.id !== 'sao-tutorial-quest-section') afterSibs.push(walk);
+      walk = walk.nextElementSibling;
+    }
+    if (afterSibs.length === 1) {
+      const onlySib = afterSibs[0];
+      const looksLikeListWrap = Boolean(
+        onlySib.matches('#quest-list, .quest-list, #quests-list, .quests-list, .modal-body, [id*="list"], [class*="list"], [class*="body"], [class*="scroll"]')
+        || (onlySib.children.length >= 2 && !/^(?:진행중|#1)/.test((onlySib.firstElementChild?.textContent || '').trim()))
+      );
+      if (looksLikeListWrap && !onlySib.contains(headerEl)) {
+        return { mode: 'inside_first', target: onlySib, headerEl };
+      }
+    }
+    return { mode: 'after_header', target: headerEl, headerEl };
+  }
+
+  // [3] Fallback if header not found yet: pick a list container that does NOT wrap a close button
+  const direct = modalEl.querySelector('#quest-list, .quest-list, #quests-list, .quests-list');
+  if (direct && (!closeBtn || !direct.contains(closeBtn))) {
+    return { mode: 'inside_first', target: direct, headerEl: null };
+  }
   const card = modalEl.querySelector('.modal-card, .modal-content') || modalEl.firstElementChild;
   if (!card) return null;
-  for (let i = 0; i < card.children.length; i++) {
-    const ch = card.children[i];
-    if (ch.id === 'sao-tutorial-quest-section') continue;
-    if (ch.tagName === 'HEADER' || ch.classList.contains('modal-head') || ch.classList.contains('modal-header')) continue;
-    if (ch.children.length > 0 || ch.tagName === 'DIV') return ch;
+  const firstChild = Array.from(card.children).find((c) => c.id !== 'sao-tutorial-quest-section');
+  if (firstChild && firstChild.nextElementSibling) {
+    return { mode: 'after_header', target: firstChild, headerEl: firstChild };
   }
-  return card;
+  return { mode: 'inside_first', target: card, headerEl: null };
+}
+
+function isTutorialSectionProperlyMounted(sec, mp) {
+  if (!sec || !mp || !mp.target) return false;
+  if (mp.mode === 'after_header') {
+    return sec.parentElement === mp.target.parentElement && mp.target.nextElementSibling === sec;
+  }
+  return sec.parentElement === mp.target && mp.target.firstElementChild === sec;
 }
 
 function renderTutorialQuestsInModal() {
   const modal = document.getElementById('modal-quest');
   if (!modal || !save) return;
-  const host = findQuestModalListHost(modal);
-  if (!host) return;
+  const mp = findQuestModalMountPoint(modal);
+  if (!mp || !mp.target) return;
 
   const sum = getTutorialQuestSummary(save);
   let sec = modal.querySelector('#sao-tutorial-quest-section');
@@ -5043,9 +5370,13 @@ function renderTutorialQuestsInModal() {
     sec = document.createElement('div');
     sec.id = 'sao-tutorial-quest-section';
     sec.className = 'sao-tut-quest-sec';
-    host.insertAdjacentElement('afterbegin', sec);
-  } else if (sec.parentElement !== host || host.firstElementChild !== sec) {
-    host.insertAdjacentElement('afterbegin', sec);
+  }
+  if (!isTutorialSectionProperlyMounted(sec, mp)) {
+    if (mp.mode === 'after_header') {
+      mp.target.insertAdjacentElement('afterend', sec);
+    } else {
+      mp.target.insertAdjacentElement('afterbegin', sec);
+    }
   }
 
   const collapsed = sum.allComplete && _saoTutCollapsedAllDone;
@@ -5152,8 +5483,17 @@ function renderTutorialQuestsInModal() {
 function openQuestModalWithTutorials() {
   if (save) syncTutorialQuestProgress(save, { notify: false });
   openQuestModal();
-  requestAnimationFrame(() => renderTutorialQuestsInModal());
-  setTimeout(() => renderTutorialQuestsInModal(), 60);
+  const scrollTopReset = () => {
+    renderTutorialQuestsInModal();
+    const modal = document.getElementById('modal-quest');
+    if (!modal) return;
+    const card = modal.querySelector('.modal-card, .modal-content') || modal.firstElementChild;
+    if (card) card.scrollTop = 0;
+    const body = modal.querySelector('#quest-list, .quest-list, .modal-body');
+    if (body) body.scrollTop = 0;
+  };
+  requestAnimationFrame(scrollTopReset);
+  setTimeout(scrollTopReset, 60);
 }
 
 (function watchQuestModalForTutorials() {
@@ -5163,9 +5503,9 @@ function openQuestModalWithTutorials() {
   let scheduled = false;
   const obs = new MutationObserver(() => {
     if (modal.classList.contains('hidden')) return;
-    const host = findQuestModalListHost(modal);
+    const mp = findQuestModalMountPoint(modal);
     const sec = modal.querySelector('#sao-tutorial-quest-section');
-    if (!sec || (host && host.firstElementChild !== sec)) {
+    if (!isTutorialSectionProperlyMounted(sec, mp)) {
       if (scheduled) return;
       scheduled = true;
       requestAnimationFrame(() => {
@@ -10340,7 +10680,7 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   document.getElementById('boss-mechanic-banner').classList.add('hidden');
   document.getElementById('toast-banner')?.classList.add('hidden');
 
-  resetCombatTpsCamera();
+  resetCombatTpsCamera({ applyDefaultLock: true });
   applyTownCameraFov(false);
   ensureCombatTpsTestButtonUi();
   ensureSkill3ButtonUI();
@@ -20369,30 +20709,56 @@ const joyZone = document.getElementById('joystick-zone');
 const joyStick = document.getElementById('joystick-stick');
 const keys = {};
 
+function openPcSystemMenuWithKeybinds() {
+  if (!save) return;
+  resetMovementInput();
+  attackHoldActive = false;
+  if (guardHoldActive) releaseGuardHold();
+  state.saoMenuTab = 'settings';
+  renderPartyModal();
+  const modal = document.getElementById('modal-party');
+  if (modal) modal.classList.remove('hidden');
+  if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+  if (typeof updatePcKeyHintBar === 'function') updatePcKeyHintBar();
+}
+
 window.addEventListener('keydown', (e) => {
+  if (typeof saoPcKeybinds !== 'undefined' && saoPcKeybinds.isListening()) {
+    saoPcKeybinds.handleCaptureKey(e);
+    return;
+  }
   if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
-  if (e.code === 'Escape') {
+  if (e.code === 'Escape' && !e.repeat) {
     const acm = document.getElementById('modal-sao-confirm');
-    if (acm && !acm.classList.contains('hidden')) { closeSaoActionConfirmModal(); return; }
+    if (acm && !acm.classList.contains('hidden')) { e.preventDefault(); closeSaoActionConfirmModal(); return; }
     const dum = document.getElementById('modal-dual-unlock');
-    if (dum && !dum.classList.contains('hidden')) { closeDualBladesUnlockModal(); return; }
+    if (dum && !dum.classList.contains('hidden')) { e.preventDefault(); closeDualBladesUnlockModal(); return; }
     const fcm = document.getElementById('modal-friend-confirm');
-    if (fcm && !fcm.classList.contains('hidden')) { closeFriendConfirmModal(); return; }
+    if (fcm && !fcm.classList.contains('hidden')) { e.preventDefault(); closeFriendConfirmModal(); return; }
     const pfa = document.getElementById('sao-party-floor-alert');
-    if (pfa) { pfa.remove(); return; }
+    if (pfa) { e.preventDefault(); pfa.remove(); return; }
     const qd = document.getElementById('quick-drawer');
     if (qd && qd.classList.contains('open')) {
+      e.preventDefault();
       qd.classList.remove('open');
       if (typeof setQuickToggleArrowState === 'function') setQuickToggleArrowState(false);
       return;
     }
     if (isAnyModalOpen()) {
+      e.preventDefault();
       closeAllModals();
+      if (typeof updatePcKeyHintBar === 'function') updatePcKeyHintBar();
+      return;
+    }
+    // V21.148: Pressing ESC on PC when no modal is open opens the System Menu (Settings & Keybinds)!
+    if ((state.mode === 'town' || state.mode === 'combat') && save) {
+      e.preventDefault();
+      openPcSystemMenuWithKeybinds();
       return;
     }
   }
   if (state.mode !== 'combat' && state.mode !== 'town') return;
-  if (state.mode === 'town' && isAnyModalOpen()) return;
+  if (isAnyModalOpen()) return;
   keys[e.code] = true;
   if (state.mode === 'town') {
     if ((e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Space') && activeTownStation) {
@@ -20417,21 +20783,22 @@ window.addEventListener('keydown', (e) => {
     }
   } else if (state.mode === 'combat') {
     if (isBossCutinBlocking()) { e.preventDefault(); return; }
-    if (e.code === 'Space') { e.preventDefault(); triggerAttack(); }
-    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); triggerDodge(); }
-    if (e.code === 'KeyQ') triggerSkill1();
-    if (e.code === 'KeyE') triggerSkill2();
-    if (e.code === 'KeyR') triggerSkill3();
-    if (e.code === 'KeyF' && !e.repeat) { e.preventDefault(); startGuardHold(); }
-    if (e.code === 'Digit1') triggerQuickSlot(0);
-    // V21.146 PC Target Lock-On Shortcuts: Z = Lock / Cycle Target, X = Unlock Target!
-    if (e.code === 'KeyZ' && !e.repeat) { e.preventDefault(); handleCombatTpsLockBtnTap(); }
-    if (e.code === 'KeyX' && !e.repeat) { e.preventDefault(); setCombatTpsLockOff(); }
+    if (saoPcKeybinds.matchesCode('attack', e.code)) { e.preventDefault(); triggerAttack(); }
+    if (saoPcKeybinds.matchesCode('dodge', e.code)) { e.preventDefault(); triggerDodge(); }
+    if (saoPcKeybinds.matchesCode('skill1', e.code)) { e.preventDefault(); triggerSkill1(); }
+    if (saoPcKeybinds.matchesCode('skill2', e.code)) { e.preventDefault(); triggerSkill2(); }
+    if (saoPcKeybinds.matchesCode('skill3', e.code)) { e.preventDefault(); triggerSkill3(); }
+    if (saoPcKeybinds.matchesCode('guard', e.code) && !e.repeat) { e.preventDefault(); startGuardHold(); }
+    if (saoPcKeybinds.matchesCode('potion', e.code)) { e.preventDefault(); triggerQuickSlot(0); }
+    if (saoPcKeybinds.matchesCode('targetLock', e.code) && !e.repeat) { e.preventDefault(); handleCombatTpsLockBtnTap(); }
+    if (saoPcKeybinds.matchesCode('targetUnlock', e.code) && !e.repeat) { e.preventDefault(); setCombatTpsLockOff(); }
   }
 });
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
-  if (e.code === 'KeyF') releaseGuardHold();
+  if (typeof saoPcKeybinds !== 'undefined' && saoPcKeybinds.matchesCode('guard', e.code)) {
+    releaseGuardHold();
+  }
 });
 window.addEventListener('blur', () => {
   if (guardHoldActive) releaseGuardHold();
@@ -21114,7 +21481,7 @@ function ensureGuardButtonUI() {
     gBtn.querySelectorAll('span.sao-pc-keycap').forEach((x) => x.remove());
     const cap = document.createElement('kbd');
     cap.className = 'sao-pc-keycap';
-    cap.textContent = 'F';
+    cap.textContent = typeof saoPcKeybinds !== 'undefined' ? saoPcKeybinds.getLabel('guard', true) : 'F';
     gBtn.appendChild(cap);
   }
   bindGuardHoldBtn(gBtn);
@@ -21176,10 +21543,10 @@ function triggerAttack() {
 
 function getCurrentMoveInputVec() {
   let rawMx = joy.dx, rawMz = joy.dz;
-  if (keys['KeyW'] || keys['ArrowUp']) rawMz -= 1;
-  if (keys['KeyS'] || keys['ArrowDown']) rawMz += 1;
-  if (keys['KeyA'] || keys['ArrowLeft']) rawMx -= 1;
-  if (keys['KeyD'] || keys['ArrowRight']) rawMx += 1;
+  if (saoPcKeybinds.isActionHeld('moveUp') || keys['ArrowUp']) rawMz -= 1;
+  if (saoPcKeybinds.isActionHeld('moveDown') || keys['ArrowDown']) rawMz += 1;
+  if (saoPcKeybinds.isActionHeld('moveLeft') || keys['ArrowLeft']) rawMx -= 1;
+  if (saoPcKeybinds.isActionHeld('moveRight') || keys['ArrowRight']) rawMx += 1;
   const rawLen = Math.hypot(rawMx, rawMz);
   if (isCombatTpsActive() && rawLen > 0.0001) {
     const cosY = Math.cos(combatTpsCam.yaw);
@@ -22419,6 +22786,7 @@ function updateCdOverlay(id, val) {
 
 // --- Modal Navigation ---
 function closeAllModals() {
+  if (typeof saoPcKeybinds !== 'undefined' && saoPcKeybinds.isListening()) saoPcKeybinds.cancelListening();
   document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden'));
   try { window.dispatchEvent(new Event('sao-forge-reset-dismantle')); } catch {}
   if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
@@ -23327,8 +23695,24 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_148Note = {
+    version: 'v2.1.148 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[PC ESC 메뉴 호출 & 전체 단축키 커스텀 키 지정 추가] 마을·전투 중 창이 열려 있지 않을 때 [ESC]를 누르면 시스템 메뉴(설정·키 지정)가 바로 열리며, [⌨️ PC 키 지정]에서 이동(WASD)·공격·가드·회피·스킬 1~3·포션·타겟 고정/해제 13개 키를 원하는 대로 자유롭게 지정·자동 교체·초기화 가능 (전투 버튼 키캡 및 하단 안내 바 실시간 동기화)',
+      '[전투 시작 시 타겟 고정 기본 적용 & 옆에 해제 키 상시 표시] 던전·보스전·결투장 입장 시 처음부터 타겟 고정이 자동으로 켜진 상태로 시작하도록 변경하고, 타겟 고정 버튼 바로 옆에 [✕ 해제 X] 버튼과 지정된 해제 단축키를 항상 함께 표시 (키 변경 시 즉시 반영)'
+    ]
+  };
+  const v2_1_147Note = {
+    version: 'v2.1.147',
+    date: '2026-12-09',
+    items: [
+      '[퀘스트 창 닫기(X) 헤더 상단 고정 복구] 튜토리얼 퀘스트 섹션이 퀘스트 제목·닫기(X) 헤더 위쪽에 삽입되어 닫기 버튼이 아래로 밀려 내려가던 배치 오류를 수정 — 퀘스트 헤더와 닫기(X) 버튼을 최상단 고정(sticky)으로 유지하고 튜토리얼 퀘스트를 헤더 바로 아래에 표시',
+      '[PC 버전 퀵메뉴(AINCRAD MENU) 창 확대] PC 화면에서 퀵메뉴를 열었을 때 패널 폭(최대 440px)·타일 높이(92px)·메달리온 아이콘(52px)·글자 크기(13.5px)를 큼직하고 여유 있게 키워 스크롤 없이 한눈에 보고 클릭하기 편하도록 개선'
+    ]
+  };
   const v2_1_146Note = {
-    version: 'v2.1.146 (현재 버전)',
+    version: 'v2.1.146',
     date: '2026-12-09',
     items: [
       '[PC 타겟 고정·전환 / 해제 단축키(Z / X) 추가] 전투 중 [Z] 키로 시점 고정 켜기 및 다수 타겟 전환, [X] 키로 시점 고정 즉시 해제를 지원하며 하단 PC 조작 안내 바에 단축키 표시 추가',
@@ -25234,7 +25618,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -25749,8 +26133,56 @@ function renderPartyModal() {
   }
 
   if (tab === 'settings') {
+    if (typeof saoPcKeybinds !== 'undefined' && saoPcKeybinds.isListening()) {
+      saoPcKeybinds.cancelListening();
+    }
     const curDesc = GFX_PRESETS[perfConfig.presetId]?.label || '보통 (45fps)';
+    const lockKLbl = saoPcKeybinds.getLabel('targetLock');
+    const unlockKLbl = saoPcKeybinds.getLabel('targetUnlock');
+    const keybindRowsHtml = saoPcKeybinds.defs.map((d) => `
+      <div class="sao-kb-row">
+        <span class="sao-kb-lbl">${d.label}</span>
+        <button type="button" class="sao-kb-btn" data-kb-id="${d.id}">
+          <kbd>${saoPcKeybinds.getLabel(d.id)}</kbd>
+        </button>
+      </div>
+    `).join('');
+    const inCombatReturnHtml = state.mode === 'combat'
+      ? `
+      <div class="sao-section-box">
+        <div class="sao-sec-head">
+          <span>⚔️ 전투 중 빠른 메뉴</span>
+          <small>ESC로 메뉴 닫기</small>
+        </div>
+        <div class="sao-test-row">
+          <button type="button" class="sao-test-btn wep active" id="btn-sao-resume-combat">▶️ 전투 계속하기</button>
+          <button type="button" class="sao-test-btn ruby" id="btn-sao-combat-return-town">${state.combatType === 'duel' ? '🏳️ 결투 기권' : '🏰 마을로 복귀'}</button>
+        </div>
+      </div>`
+      : '';
     bodyEl.innerHTML = `
+      ${inCombatReturnHtml}
+      <div class="sao-section-box sao-kb-section">
+        <div class="sao-sec-head">
+          <span>⌨️ PC 키 지정 (단축키 설정)</span>
+          <button type="button" class="sao-mini-btn" id="btn-sao-kb-reset">🔄 기본값 초기화</button>
+        </div>
+        <div class="sao-kb-guide">변경할 키 버튼을 클릭한 뒤 원하는 키보드를 누르세요. (<kbd>ESC</kbd> 입력 시 취소)</div>
+        <div class="sao-kb-grid">${keybindRowsHtml}</div>
+      </div>
+
+      <div class="sao-section-box">
+        <div class="sao-sec-head">
+          <span>🎥 전투 카메라 · 시점 설정</span>
+          <small>3인칭 시점 상시 적용</small>
+        </div>
+        <div class="sao-test-row">
+          <button type="button" class="sao-test-btn wep${combatTpsCam.defaultLockOn ? ' active' : ''}" id="btn-test-tps-a-settings" style="grid-column:1 / -1">
+            ${combatTpsCam.defaultLockOn ? `🎯 전투 시작 시 타겟 자동 고정: ON (${lockKLbl}/${unlockKLbl})` : `🎯 전투 시작 시 타겟 자동 고정: OFF (${lockKLbl}/${unlockKLbl})`}
+          </button>
+        </div>
+      </div>
+
       <div class="sao-section-box">
         <div class="sao-sec-head">
           <span>🔋 그래픽 · 발열 최적화</span>
@@ -25823,17 +26255,7 @@ function renderPartyModal() {
         </div>
       </div>
 
-      <div class="sao-section-box">
-        <div class="sao-sec-head">
-          <span>🎥 전투 카메라 · 시점 설정</span>
-          <small>3인칭 시점 상시 적용</small>
-        </div>
-        <div class="sao-test-row">
-          <button type="button" class="sao-test-btn wep${combatTpsCam.lockOn ? ' active' : ''}" id="btn-test-tps-a-settings" style="grid-column:1 / -1">
-            ${combatTpsCam.lockOn ? '🎯 시점 고정 (타겟 전환): ON' : '🎯 시점 고정 (타겟 전환): OFF'}
-          </button>
-        </div>
-      </div>
+
     `;
 
     bodyEl.querySelectorAll('[data-gfx]').forEach((btn) => {
@@ -25863,6 +26285,50 @@ function renderPartyModal() {
 
     document.getElementById('btn-test-tps-a-settings')?.addEventListener('click', () => {
       toggleCombatTpsLockOn();
+    });
+
+    document.getElementById('btn-sao-resume-combat')?.addEventListener('click', () => {
+      closeAllModals();
+      if (typeof updatePcKeyHintBar === 'function') updatePcKeyHintBar();
+    });
+
+    document.getElementById('btn-sao-combat-return-town')?.addEventListener('click', () => {
+      closeAllModals();
+      document.getElementById('btn-party')?.click();
+    });
+
+    const refreshKeybindRowBtns = () => {
+      const listeningNow = saoPcKeybinds.getListeningId();
+      bodyEl.querySelectorAll('.sao-kb-btn[data-kb-id]').forEach((kbBtn) => {
+        const kid = kbBtn.dataset.kbId;
+        const isWait = listeningNow === kid;
+        kbBtn.classList.toggle('listening', isWait);
+        kbBtn.innerHTML = isWait
+          ? '<span class="sao-kb-wait">키 입력 대기…</span>'
+          : `<kbd>${saoPcKeybinds.getLabel(kid)}</kbd>`;
+      });
+    };
+
+    bodyEl.querySelectorAll('.sao-kb-btn[data-kb-id]').forEach((kbBtn) => {
+      kbBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const kid = kbBtn.dataset.kbId;
+        if (saoPcKeybinds.getListeningId() === kid) {
+          saoPcKeybinds.cancelListening();
+          refreshKeybindRowBtns();
+          return;
+        }
+        saoPcKeybinds.startListening(kid, () => {
+          refreshKeybindRowBtns();
+        });
+        refreshKeybindRowBtns();
+      });
+    });
+
+    document.getElementById('btn-sao-kb-reset')?.addEventListener('click', () => {
+      saoPcKeybinds.resetDefaults();
+      refreshKeybindRowBtns();
     });
 
 
@@ -26241,10 +26707,10 @@ function animate(now) {
     let mx = modalOpen ? 0 : joy.dx;
     let mz = modalOpen ? 0 : joy.dz;
     if (!modalOpen) {
-      if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
-      if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
-      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
-      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+      if (saoPcKeybinds.isActionHeld('moveUp') || keys['ArrowUp']) mz -= 1;
+      if (saoPcKeybinds.isActionHeld('moveDown') || keys['ArrowDown']) mz += 1;
+      if (saoPcKeybinds.isActionHeld('moveLeft') || keys['ArrowLeft']) mx -= 1;
+      if (saoPcKeybinds.isActionHeld('moveRight') || keys['ArrowRight']) mx += 1;
     }
 
     // Optional keyboard camera rotation (Q / R) in town (E is Interact)
@@ -26331,22 +26797,23 @@ function animate(now) {
     }
     const cutinFrozen = isBossCutinBlocking();
 
-    // Continuous attack while holding Attack button (mobile multi-touch) or Space key (PC) — paused during active skills & boss cut-in!
-    if (!cutinFrozen && (attackHoldActive || keys['Space']) && !state.player.downed && state.player.dashTimer <= 0 && (state.player.skillLockTimer || 0) <= 0 && state.player.atkCd <= 0) {
+    const combatModalOpen = isAnyModalOpen();
+    // Continuous attack while holding Attack button (mobile multi-touch) or bound Attack key (PC) — paused during modals, skills & boss cut-in!
+    if (!cutinFrozen && !combatModalOpen && (attackHoldActive || saoPcKeybinds.isActionHeld('attack')) && !state.player.downed && state.player.dashTimer <= 0 && (state.player.skillLockTimer || 0) <= 0 && state.player.atkCd <= 0) {
       triggerAttack();
     }
 
     const atkBtnEl = document.getElementById('btn-attack');
     if (atkBtnEl) atkBtnEl.classList.toggle('on-cd', state.player.atkCd > 0.04);
 
-    const duelFrozen = (state.combatType === 'duel' && state.duel?.phase !== 'fight') || cutinFrozen;
+    const duelFrozen = (state.combatType === 'duel' && state.duel?.phase !== 'fight') || cutinFrozen || combatModalOpen;
     let rawMx = duelFrozen ? 0 : joy.dx;
     let rawMz = duelFrozen ? 0 : joy.dz;
     if (!duelFrozen) {
-      if (keys['KeyW'] || keys['ArrowUp']) rawMz -= 1;
-      if (keys['KeyS'] || keys['ArrowDown']) rawMz += 1;
-      if (keys['KeyA'] || keys['ArrowLeft']) rawMx -= 1;
-      if (keys['KeyD'] || keys['ArrowRight']) rawMx += 1;
+      if (saoPcKeybinds.isActionHeld('moveUp') || keys['ArrowUp']) rawMz -= 1;
+      if (saoPcKeybinds.isActionHeld('moveDown') || keys['ArrowDown']) rawMz += 1;
+      if (saoPcKeybinds.isActionHeld('moveLeft') || keys['ArrowLeft']) rawMx -= 1;
+      if (saoPcKeybinds.isActionHeld('moveRight') || keys['ArrowRight']) rawMx += 1;
     }
     const rawLen = Math.hypot(rawMx, rawMz);
     let mx = rawMx;
@@ -38941,30 +39408,203 @@ function ensureResponsivePcLandscapeUI() {
         color: #6ee7b7;
         white-space: nowrap;
       }
+
+      /* =====================================================================
+         V21.147 STICKY QUEST HEADER (X ALWAYS AT TOP) & SPACIOUS PC QUICK MENU
+         ===================================================================== */
+      #modal-quest .sao-quest-sticky-head {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 25 !important;
+        background: linear-gradient(180deg, rgba(11, 18, 34, 0.98) 0%, rgba(15, 23, 42, 0.96) 100%) !important;
+        padding-top: 6px !important;
+        padding-bottom: 8px !important;
+        margin-bottom: 8px !important;
+        backdrop-filter: blur(8px) !important;
+        -webkit-backdrop-filter: blur(8px) !important;
+      }
+
+      /* PC Desktop Quick Menu (#quick-drawer): Much larger, roomier, effortless to read & click! */
+      body.sao-vp-pc #quick-drawer {
+        right: 26px !important;
+        top: 76px !important;
+      }
+      body.sao-vp-pc #btn-quick-toggle {
+        width: 52px !important;
+        height: 52px !important;
+      }
+      body.sao-vp-pc #quick-drawer .sao-qd-panel {
+        width: min(440px, calc(100vw - 110px)) !important;
+        max-width: 440px !important;
+        max-height: calc(100dvh - 112px) !important;
+        padding: 16px 18px 18px !important;
+        border-radius: 18px !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        box-sizing: border-box !important;
+      }
+      body.sao-vp-pc #quick-drawer .sao-qd-header {
+        margin-bottom: 12px !important;
+        padding-bottom: 8px !important;
+        gap: 8px !important;
+      }
+      body.sao-vp-pc #quick-drawer .sao-qd-brand {
+        font-size: 15px !important;
+        letter-spacing: 0.14em !important;
+      }
+      body.sao-vp-pc #quick-drawer .sao-qd-sub {
+        font-size: 12px !important;
+        letter-spacing: 0.16em !important;
+      }
+      body.sao-vp-pc #quick-drawer .sao-qd-grid {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 11px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+      }
+      body.sao-vp-pc #quick-drawer .sao-qd-tile {
+        width: 100% !important;
+        min-width: 0 !important;
+        min-height: 92px !important;
+        padding: 12px 8px 10px !important;
+        border-radius: 14px !important;
+        gap: 7px !important;
+        box-sizing: border-box !important;
+      }
+      body.sao-vp-pc #quick-drawer .sao-qd-medallion {
+        width: 52px !important;
+        height: 52px !important;
+      }
+      body.sao-vp-pc #quick-drawer .sao-qd-svg,
+      body.sao-vp-pc #quick-drawer .sao-qd-svg svg {
+        width: 34px !important;
+        height: 34px !important;
+      }
+      body.sao-vp-pc #quick-drawer .sao-qd-label {
+        font-size: 13.5px !important;
+        font-weight: 800 !important;
+        letter-spacing: -0.01em !important;
+      }
+
+      /* =====================================================================
+         V21.148 TARGET LOCK/UNLOCK KEY PILLS & PC KEYBIND CUSTOMIZATION UI
+         ===================================================================== */
+      #sao-tps-test-group .sao-tps-test-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+      }
+      #sao-tps-test-group .sao-tps-kbd {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        min-width: 17px;
+        padding: 1px 5px;
+        border-radius: 5px;
+        background: rgba(8, 14, 28, 0.88);
+        border: 1px solid rgba(148, 163, 184, 0.65);
+        color: #fde047;
+        font-family: inherit;
+        font-size: 9.5px;
+        font-weight: 900;
+        line-height: 1.25;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+      }
+      #sao-tps-test-group .sao-tps-kbd.unlock {
+        border-color: rgba(252, 165, 165, 0.85);
+        color: #fef08a;
+        background: rgba(69, 10, 10, 0.88);
+      }
+      body.sao-vp-pc #sao-tps-test-group .sao-tps-kbd,
+      body:not(.sao-input-touch) #sao-tps-test-group .sao-tps-kbd {
+        display: inline-flex;
+      }
+
+      .sao-kb-guide {
+        font-size: 10.5px;
+        color: #94a3b8;
+        margin: 0 0 8px;
+        line-height: 1.35;
+      }
+      .sao-kb-guide kbd {
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: rgba(30, 41, 59, 0.92);
+        border: 1px solid rgba(148, 163, 184, 0.48);
+        color: #fde047;
+        font-size: 10px;
+        font-weight: 900;
+        font-family: inherit;
+      }
+      .sao-kb-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      @media (max-width: 440px) {
+        .sao-kb-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .sao-kb-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 9px;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(148, 163, 184, 0.24);
+      }
+      .sao-kb-lbl {
+        font-size: 11px;
+        font-weight: 800;
+        color: #e2e8f0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .sao-kb-btn {
+        min-width: 66px;
+        padding: 4px 8px;
+        border-radius: 7px;
+        background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
+        border: 1.5px solid rgba(56, 189, 248, 0.55);
+        color: #fde047;
+        font-size: 11px;
+        font-weight: 900;
+        cursor: pointer;
+        text-align: center;
+        white-space: nowrap;
+        transition: all 0.14s ease;
+      }
+      .sao-kb-btn:hover {
+        border-color: rgba(125, 211, 252, 0.92);
+        background: rgba(14, 116, 144, 0.35);
+      }
+      .sao-kb-btn kbd {
+        font-family: inherit;
+        font-weight: 900;
+      }
+      .sao-kb-btn.listening {
+        border-color: #fde047 !important;
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(14, 165, 233, 0.34)) !important;
+        color: #fef9c3 !important;
+        box-shadow: 0 0 12px rgba(250, 204, 21, 0.52) !important;
+      }
+      .sao-kb-wait {
+        font-size: 10px;
+        font-weight: 900;
+        color: #fef08a;
+      }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
 
-  // Inject crisp <kbd> PC Keycap Badges onto Combat Action Buttons & Quickslot
-  const keyMap = [
-    ['btn-attack', 'SPC'],
-    ['btn-skill1', 'Q'],
-    ['btn-skill2', 'E'],
-    ['btn-skill3', 'R'],
-    ['btn-dodge', 'SHF'],
-    ['btn-guard', 'F'],
-    ['qslot-0', '1']
-  ];
-  keyMap.forEach(([id, label]) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.querySelectorAll('span.sao-pc-keycap').forEach((oldSp) => oldSp.remove());
-    if (el.querySelector('kbd.sao-pc-keycap')) return;
-    const cap = document.createElement('kbd');
-    cap.className = 'sao-pc-keycap';
-    cap.textContent = label;
-    el.appendChild(cap);
-  });
+  // Inject & sync crisp <kbd> PC Keycap Badges onto Combat Action Buttons & Quickslot
+  syncPcKeybindBadgesAndHints();
 
   // Create Bottom-Left PC Controls Hint Bar
   let hintEl = document.getElementById('sao-pc-keyhint');
@@ -38978,12 +39618,22 @@ function ensureResponsivePcLandscapeUI() {
 function updatePcKeyHintBar() {
   const hintEl = document.getElementById('sao-pc-keyhint');
   if (!hintEl) return;
+  const kMove = `${saoPcKeybinds.getLabel('moveUp')}${saoPcKeybinds.getLabel('moveLeft')}${saoPcKeybinds.getLabel('moveDown')}${saoPcKeybinds.getLabel('moveRight')}`;
   if (state.mode === 'town' && !isAnyModalOpen()) {
     hintEl.classList.add('visible');
-    hintEl.innerHTML = `<kbd>WASD</kbd> 이동 · <kbd>마우스 드래그</kbd> 시점 · <kbd>E</kbd> 상호작용 · <kbd>M</kbd> 메뉴 · <kbd>T</kbd> 층공략 · <kbd>I</kbd> 가방 · <kbd>B</kbd> 대장간`;
+    hintEl.innerHTML = `<kbd>${kMove}</kbd> 이동 · <kbd>마우스 드래그</kbd> 시점 · <kbd>E</kbd> 상호작용 · <kbd>M</kbd> 퀵메뉴 · <kbd>ESC</kbd> 메뉴·키설정`;
   } else if (state.mode === 'combat' && !isAnyModalOpen()) {
     hintEl.classList.add('visible');
-    hintEl.innerHTML = `<kbd>WASD</kbd> 이동 · <kbd>좌클릭</kbd>/<kbd>Space</kbd> 공격 · <kbd>우클릭</kbd>/<kbd>F</kbd> 가드·패링 · <kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd> 스킬 · <kbd>Shift</kbd> 회피 · <kbd>Z</kbd> 타겟고정·전환 · <kbd>X</kbd> 해제 · <kbd>1</kbd> 포션`;
+    const kAtk = saoPcKeybinds.getLabel('attack');
+    const kGrd = saoPcKeybinds.getLabel('guard');
+    const kDdg = saoPcKeybinds.getLabel('dodge');
+    const kS1 = saoPcKeybinds.getLabel('skill1');
+    const kS2 = saoPcKeybinds.getLabel('skill2');
+    const kS3 = saoPcKeybinds.getLabel('skill3');
+    const kPot = saoPcKeybinds.getLabel('potion');
+    const kLk = saoPcKeybinds.getLabel('targetLock');
+    const kUn = saoPcKeybinds.getLabel('targetUnlock');
+    hintEl.innerHTML = `<kbd>${kMove}</kbd> 이동 · <kbd>좌클릭</kbd>/<kbd>${kAtk}</kbd> 공격 · <kbd>우클릭</kbd>/<kbd>${kGrd}</kbd> 가드·패링 · <kbd>${kS1}</kbd><kbd>${kS2}</kbd><kbd>${kS3}</kbd> 스킬 · <kbd>${kDdg}</kbd> 회피 · <kbd>${kLk}</kbd> 타겟고정·전환 · <kbd>${kUn}</kbd> 해제 · <kbd>${kPot}</kbd> 포션 · <kbd>ESC</kbd> 메뉴`;
   } else {
     hintEl.classList.remove('visible');
   }
