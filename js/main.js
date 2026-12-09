@@ -2159,7 +2159,7 @@ function ensureCombatTpsTestButtonUi() {
     btnUnlock.id = 'btn-test-tps-unlock';
     btnUnlock.type = 'button';
     btnUnlock.className = 'sao-tps-test-btn mode-unlock hidden';
-    btnUnlock.title = '시점 고정 해제 (자유 시야로 복귀)';
+    btnUnlock.title = '시점 고정 해제 [X] (자유 시야로 복귀)';
     btnUnlock.textContent = '✕';
     bindTpsMultiTouchBtn(btnUnlock, () => setCombatTpsLockOff());
 
@@ -2167,7 +2167,7 @@ function ensureCombatTpsTestButtonUi() {
     btnLock.id = 'btn-test-tps-a';
     btnLock.type = 'button';
     btnLock.className = 'sao-tps-test-btn mode-a';
-    btnLock.title = '시점 고정 켜기 / 다수 대상일 때 누를 때마다 타겟 전환';
+    btnLock.title = '시점 고정 켜기 / 타겟 전환 [Z]';
     bindTpsMultiTouchBtn(btnLock, () => handleCombatTpsLockBtnTap());
 
     group.appendChild(btnUnlock);
@@ -6711,6 +6711,7 @@ function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
     z: Number(peer.z ?? pz),
     r: Number(peer.rotY ?? rotY)
   });
+  const remoteVfxOwner = (state.combatType === 'duel' && state.duel?.opp === peer) ? 'duel_opp' : 'remote_peer';
 
   if (st.kind === 'shield') {
     combatVfx.spawnShieldBurst({ x: px, z: pz, rotY, color: st.color, coreColor: 0xffffff, radius: 2.1, travelDist: 2.4, duration: 0.42 });
@@ -6754,7 +6755,7 @@ function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
         combatVfx.spawnHitSparks({ x: cp.x + cfx * (beamLen * 0.65), y: 1.15, z: cp.z + cfz * (beamLen * 0.65), color: st.sub || 0xffffff, count: 12 });
       };
       if (delay <= 0) runThrust();
-      else state.pendingSkillEvents.push({ delay, fn: runThrust });
+      else state.pendingSkillEvents.push({ delay, fn: runThrust, owner: remoteVfxOwner });
     }
     return;
   }
@@ -6792,7 +6793,7 @@ function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
         combatVfx.spawnHitSparks({ x: cp.x, y: 1.1, z: cp.z, color: st.sub || 0xffffff, count: 10 });
       };
       if (delay <= 0) runSpin();
-      else state.pendingSkillEvents.push({ delay, fn: runSpin });
+      else state.pendingSkillEvents.push({ delay, fn: runSpin, owner: remoteVfxOwner });
     }
     return;
   }
@@ -6838,7 +6839,7 @@ function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
       }
     };
     if (delay <= 0) runBurst();
-    else state.pendingSkillEvents.push({ delay, fn: runBurst });
+    else state.pendingSkillEvents.push({ delay, fn: runBurst, owner: remoteVfxOwner });
   }
 }
 
@@ -10743,32 +10744,32 @@ function handleDuelRemotePeerState(remote) {
     opp.lastActSeq = remote.aSeq;
     const oCtrl = opp.mesh?.userData?.animCtrl;
     const skillIdArg = typeof remote.aV === 'string' && remote.aV ? remote.aV : null;
-    if (oCtrl) {
-      if (remote.aT === 'attack') oCtrl.triggerAttack(typeof remote.aV === 'number' ? remote.aV : 0, opp.wep?.atkCd || 0.72);
-      else if (remote.aT === 'skill1') oCtrl.triggerSkill(1, skillIdArg);
-      else if (remote.aT === 'skill2') oCtrl.triggerSkill(2, skillIdArg);
-      else if (remote.aT === 'skill3') oCtrl.triggerSkill(3, skillIdArg);
-      else if (remote.aT === 'dodge') oCtrl.triggerDodge(0.32);
-      else if (remote.aT === 'guard' && typeof oCtrl.triggerGuard === 'function') oCtrl.triggerGuard(1.4);
-      else if (remote.aT === 'guard_block' && typeof oCtrl.triggerGuard === 'function') oCtrl.triggerGuard(0.55);
-      else if (remote.aT === 'parry' && typeof oCtrl.triggerGuard === 'function') oCtrl.triggerGuard(0.35);
-      else if (remote.aT === 'skill_charge' && typeof oCtrl.triggerSkillCharge === 'function') oCtrl.triggerSkillCharge(skillIdArg, 0.57);
-    }
-    // V21.144: Spawn full SAO Sword Skill VFX, Guard Shield Barrier, Guard Block & Parry Impact for Online Duel Opponent!
-    if (typeof spawnRemotePeerActionVfx === 'function') {
-      spawnRemotePeerActionVfx(opp, remote.aT, remote.aV);
-    }
+
     if (remote.aT === 'parry') {
-      state.hitstopTimer = Math.max(state.hitstopTimer || 0, 0.085);
+      // V21.146: Online opponent parried our strike -> wipe our skill VFX, stop skill motion, & stun us for 0.80s!
+      combatVfx.clear();
+      if (oCtrl && typeof oCtrl.triggerGuard === 'function') oCtrl.triggerGuard(0.35);
+      if (typeof spawnRemotePeerActionVfx === 'function') {
+        spawnRemotePeerActionVfx(opp, 'parry', remote.aV);
+      }
+      state.hitstopTimer = Math.max(state.hitstopTimer || 0, 0.090);
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.16);
-      if (Math.hypot((opp.x || 0) - state.player.x, (opp.z || 0) - state.player.z) <= 4.4) {
-        state.player.parryStunTimer = Math.max(state.player.parryStunTimer || 0, 0.36);
-        state.player.swingTimer = 0;
-        state.player.skillLockTimer = 0;
-        state.pendingSkillEvents = [];
-        if (typeof cancelActiveSkillCharge === 'function') cancelActiveSkillCharge({ clearAnim: true });
-        if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerHit();
-        spawnFloatingText('⚡ 경직!', state.player.x, state.player.z, '#f87171');
+      applyDuelParryStunToLocalPlayer(0.80);
+      combatVfx.spawnHitSparks({ x: state.player.x, y: 1.15, z: state.player.z, color: 0xfde047, count: 12 });
+      spawnFloatingText('⚡ 경직!', state.player.x, state.player.z, '#f87171');
+    } else if ((opp.parryStunTimer || 0) <= 0 || remote.aT === 'guard' || remote.aT === 'guard_block' || remote.aT === 'dodge') {
+      if (oCtrl) {
+        if (remote.aT === 'attack') oCtrl.triggerAttack(typeof remote.aV === 'number' ? remote.aV : 0, opp.wep?.atkCd || 0.72);
+        else if (remote.aT === 'skill1') oCtrl.triggerSkill(1, skillIdArg);
+        else if (remote.aT === 'skill2') oCtrl.triggerSkill(2, skillIdArg);
+        else if (remote.aT === 'skill3') oCtrl.triggerSkill(3, skillIdArg);
+        else if (remote.aT === 'dodge') oCtrl.triggerDodge(0.32);
+        else if (remote.aT === 'guard' && typeof oCtrl.triggerGuard === 'function') oCtrl.triggerGuard(1.4);
+        else if (remote.aT === 'guard_block' && typeof oCtrl.triggerGuard === 'function') oCtrl.triggerGuard(0.55);
+        else if (remote.aT === 'skill_charge' && typeof oCtrl.triggerSkillCharge === 'function') oCtrl.triggerSkillCharge(skillIdArg, 0.57);
+      }
+      if (typeof spawnRemotePeerActionVfx === 'function') {
+        spawnRemotePeerActionVfx(opp, remote.aT, remote.aV);
       }
     }
   }
@@ -10790,6 +10791,8 @@ function handleDuelIncomingHit(hit) {
       cancelPlayerGuard(0.4);
       state.hitstopTimer = 0.095;
       state.shakeTimer = 0.17;
+      // V21.146: Immediately clear parried opponent's lingering skill slashes/impacts before spawning Parry VFX!
+      combatVfx.clear();
       if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(1.14);
       triggerParryImpactVfx(state.player.x, state.player.z, state.player.rotY || 0, true);
       spawnFloatingText('⚡ PARRY!', state.player.x, state.player.z, '#fde047');
@@ -11341,16 +11344,26 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
       }
       if ((opp.parryStunTimer || 0) > 0) {
         opp.parryStunTimer = Math.max(0, opp.parryStunTimer - dt);
+        opp.swingTimer = 0;
+        opp.dashTimer = 0;
         cancelDuelAiGuard(opp);
         cancelBotSkillCharge(opp);
         if (Array.isArray(opp.pendingBotEvents)) opp.pendingBotEvents.length = 0;
         const oCtrlStun = opp.mesh?.userData?.animCtrl;
         if (oCtrlStun) {
-          oCtrlStun.setLocomotion('idle', 0.3);
+          oCtrlStun.staggered = opp.parryStunTimer > 0;
+          oCtrlStun.setLocomotion('idle', 0.2);
           oCtrlStun.update(dt);
+        }
+        if (opp.mesh) {
+          opp.mesh.rotation.z = opp.parryStunTimer > 0 ? Math.sin(performance.now() * 0.045) * 0.09 : 0;
         }
         updateDuelHudDisplay();
         return;
+      }
+      if (opp.mesh) {
+        opp.mesh.rotation.z = 0;
+        if (opp.mesh.userData?.animCtrl) opp.mesh.userData.animCtrl.staggered = false;
       }
       tickBotSkillEvents(opp, dt);
       opp.strafeTimer -= dt;
@@ -11481,6 +11494,9 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
         }
       }
     } else {
+      if ((opp.parryStunTimer || 0) > 0) {
+        opp.parryStunTimer = Math.max(0, opp.parryStunTimer - dt);
+      }
       const duelStep = saoNetSmooth.stepEntity(opp, dt, {
         minDelayMs: 90,
         maxDelayMs: 195,
@@ -11492,9 +11508,13 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
       if (opp.mesh) {
         opp.mesh.position.set(opp.x, 0, opp.z);
         opp.mesh.rotation.y = opp.rotY;
+        const oppStunnedNow = (opp.parryStunTimer || 0) > 0;
+        opp.mesh.rotation.z = oppStunnedNow ? Math.sin(performance.now() * 0.045) * 0.09 : 0;
         const oCtrl = opp.mesh.userData?.animCtrl;
         if (oCtrl) {
-          if (duelStep.loco === 'run') oCtrl.setLocomotion('run', 0.96);
+          oCtrl.staggered = oppStunnedNow;
+          if (oppStunnedNow) oCtrl.setLocomotion('idle', 0.2);
+          else if (duelStep.loco === 'run') oCtrl.setLocomotion('run', 0.96);
           else if (duelStep.loco === 'walk') oCtrl.setLocomotion('walk', 1.05);
           else oCtrl.setLocomotion('idle', 1.0);
           oCtrl.update(dt);
@@ -12874,16 +12894,14 @@ function performAttack(skillObj = null) {
           cancelDuelAiGuard(opp);
           opp.invulnTimer = 0.18;
           opp.atkCd = Math.min(opp.atkCd || 0.2, 0.18);
-          state.player.parryStunTimer = 0.40;
-          state.player.swingTimer = 0;
-          state.player.skillLockTimer = 0;
-          state.pendingSkillEvents = [];
-          cancelPlayerGuard(0);
-          state.hitstopTimer = 0.085;
+          // V21.146: Immediately clear player's skill VFX, stop skill motion, & stun player for 0.80s!
+          combatVfx.clear();
+          applyDuelParryStunToLocalPlayer(0.80);
+          state.hitstopTimer = 0.090;
           state.shakeTimer = 0.16;
           if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(0.96);
-          if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerHit();
           triggerParryImpactVfx(opp.x, opp.z, opp.rotY || 0, false);
+          combatVfx.spawnHitSparks({ x: state.player.x, y: 1.15, z: state.player.z, color: 0xfde047, count: 12 });
           spawnFloatingText('⚡ AI PARRY!', opp.x, opp.z, '#fde047');
           spawnFloatingText('⚡ 경직!', state.player.x, state.player.z, '#f87171');
           return false;
@@ -16323,6 +16341,42 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   }
 }
 
+function hardStopActorSkillMotion(ctrl) {
+  if (!ctrl) return;
+  if (typeof ctrl.cancelSkillCharge === 'function') ctrl.cancelSkillCharge();
+  if ('actionType' in ctrl) ctrl.actionType = null;
+  if ('actionTimer' in ctrl) ctrl.actionTimer = 0;
+  ctrl.staggered = true;
+  if (typeof ctrl.setLocomotion === 'function') ctrl.setLocomotion('idle', 0.2);
+  if (typeof ctrl.triggerHit === 'function') ctrl.triggerHit();
+}
+
+function clearDuelProjectilesOnParry() {
+  if (!Array.isArray(state.projectiles) || state.projectiles.length === 0) return;
+  for (let i = state.projectiles.length - 1; i >= 0; i--) {
+    const pr = state.projectiles[i];
+    if (!pr) continue;
+    if (pr.mesh) scene.remove(pr.mesh);
+    if (pr.mat) pr.mat.dispose();
+    if (pr.haloMat) pr.haloMat.dispose();
+    state.projectiles.splice(i, 1);
+  }
+}
+
+function applyDuelParryStunToLocalPlayer(stunSec = 0.80) {
+  state.player.parryStunTimer = Math.max(state.player.parryStunTimer || 0, stunSec);
+  state.player.swingTimer = 0;
+  state.player.skillLockTimer = 0;
+  state.player.dashTimer = 0;
+  if (typeof cancelActiveSkillCharge === 'function') cancelActiveSkillCharge({ clearAnim: true });
+  cancelPlayerGuard(0);
+  if (Array.isArray(state.pendingSkillEvents)) {
+    state.pendingSkillEvents = state.pendingSkillEvents.filter((ev) => ev && ev.owner === 'duel_opp');
+  }
+  clearDuelProjectilesOnParry();
+  hardStopActorSkillMotion(state.player.mesh?.userData?.animCtrl);
+}
+
 function applyParryStunToEnemy(attacker = null) {
   let targetEnemy = attacker;
   if (!targetEnemy) {
@@ -16340,16 +16394,27 @@ function applyParryStunToEnemy(attacker = null) {
     }
   }
   if (!targetEnemy) return;
-  // v21.112: Slightly extended Parry Stagger/Stun (0.30s -> 0.50s) for cleaner counter windows!
-  targetEnemy.parryStunTimer = Math.max(targetEnemy.parryStunTimer || 0, 0.50);
+  const isDuelParry = state.combatType === 'duel';
+  // V21.146: In Duel, Perfect Parry immediately stops skill motion & impacts and stuns for 0.80s!
+  const stunDur = isDuelParry ? 0.80 : 0.50;
+  targetEnemy.parryStunTimer = Math.max(targetEnemy.parryStunTimer || 0, stunDur);
   targetEnemy.chargeTimer = 0;
   targetEnemy.swingTimer = 0;
+  targetEnemy.dashTimer = 0;
   if (typeof cancelBotSkillCharge === 'function') cancelBotSkillCharge(targetEnemy);
   if (Array.isArray(targetEnemy.pendingHits)) targetEnemy.pendingHits.length = 0;
   if (Array.isArray(targetEnemy.pendingStabs)) targetEnemy.pendingStabs.length = 0;
   if (Array.isArray(targetEnemy.pendingBotEvents)) targetEnemy.pendingBotEvents.length = 0;
+  if (isDuelParry && Array.isArray(state.pendingSkillEvents)) {
+    state.pendingSkillEvents = state.pendingSkillEvents.filter((ev) => !ev || ev.owner !== 'duel_opp');
+  }
+  if (isDuelParry) clearDuelProjectilesOnParry();
   const eCtrl = targetEnemy.mesh?.userData?.animCtrl;
-  if (eCtrl) eCtrl.triggerHit();
+  if (isDuelParry) {
+    hardStopActorSkillMotion(eCtrl);
+  } else if (eCtrl) {
+    eCtrl.triggerHit();
+  }
   if (typeof targetEnemy.x === 'number' && typeof targetEnemy.z === 'number') {
     combatVfx.spawnHitSparks({ x: targetEnemy.x, y: 1.15, z: targetEnemy.z, color: 0xfde047, count: 12 });
     spawnFloatingText('⚡ 경직!', targetEnemy.x, targetEnemy.z, '#38bdf8');
@@ -20359,6 +20424,9 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR') triggerSkill3();
     if (e.code === 'KeyF' && !e.repeat) { e.preventDefault(); startGuardHold(); }
     if (e.code === 'Digit1') triggerQuickSlot(0);
+    // V21.146 PC Target Lock-On Shortcuts: Z = Lock / Cycle Target, X = Unlock Target!
+    if (e.code === 'KeyZ' && !e.repeat) { e.preventDefault(); handleCombatTpsLockBtnTap(); }
+    if (e.code === 'KeyX' && !e.repeat) { e.preventDefault(); setCombatTpsLockOff(); }
   }
 });
 window.addEventListener('keyup', (e) => {
@@ -20615,7 +20683,7 @@ function cancelPlayerGuard(cdAfter = 0) {
 
 function startGuardHold() {
   if (isBossCutinBlocking()) return;
-  if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.paralyzeTimer || 0) > 0) return;
+  if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   if ((state.player.skillLockTimer || 0) > 0 || state.player.skillCharge) return;
   if ((state.player.guardCd || 0) > 0) return;
@@ -21125,7 +21193,7 @@ function getCurrentMoveInputVec() {
 
 function triggerDodge() {
   if (isBossCutinBlocking()) return;
-  if (state.mode !== 'combat' || state.player.dodgeCd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.paralyzeTimer || 0) > 0) return;
+  if (state.mode !== 'combat' || state.player.dodgeCd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const stats = getPlayerStats();
   const { mx, mz, len } = getCurrentMoveInputVec();
@@ -23259,8 +23327,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_146Note = {
+    version: 'v2.1.146 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[PC 타겟 고정·전환 / 해제 단축키(Z / X) 추가] 전투 중 [Z] 키로 시점 고정 켜기 및 다수 타겟 전환, [X] 키로 시점 고정 즉시 해제를 지원하며 하단 PC 조작 안내 바에 단축키 표시 추가',
+      '[결투장 패링 성공 시 스킬 모션·임팩트 즉시 중단 & 0.8초 경직] AI 대련 및 온라인 1:1 결투 모두에서 퍼펙트 패링 성공 시 공격자의 진행 중이던 스킬 모션·연속 타격·스킬 이펙트·투사체를 즉시 중단하고 0.8초간 행동 불가 경직(이동·공격·스킬·회피·가드 차단 + 경직 모션)을 적용'
+    ]
+  };
   const v2_1_145Note = {
-    version: 'v2.1.145 (현재 버전)',
+    version: 'v2.1.145',
     date: '2026-12-09',
     items: [
       '[던전·보스·결투장 3인칭 시점 상시 고정 & 3인칭 선택 버튼 제거] 전투 화면 우측 상단과 설정 탭의 [🎥 3인칭] 전환 버튼을 삭제하고 모든 던전·보스전·결투장이 항상 3인칭 시점으로 고정되도록 정식화 ([🎯 시점 고정] 타겟 전환 버튼은 그대로 유지)',
@@ -25158,7 +25234,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -26398,13 +26474,15 @@ function animate(now) {
     } else if (playerRootVfxMesh && playerRootVfxMesh.visible) {
       playerRootVfxMesh.visible = false;
     }
-    const isSwingingNow = state.player.swingTimer > 0 || (state.player.guardTimer || 0) > 0 || (state.player.rootTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0;
+    const isPlayerStunnedNow = (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0;
+    const isSwingingNow = state.player.swingTimer > 0 || (state.player.guardTimer || 0) > 0 || (state.player.rootTimer || 0) > 0 || isPlayerStunnedNow;
     if (state.player.mesh) {
       const pCtrl = state.player.mesh.userData?.animCtrl;
       state.player.mesh.position.set(state.player.x, 0, state.player.z);
       state.player.mesh.rotation.y = state.player.rotY;
       if (pCtrl) {
-        state.player.mesh.rotation.z = 0;
+        state.player.mesh.rotation.z = (isPlayerStunnedNow && !state.player.downed) ? Math.sin(now * 0.045) * 0.09 : 0;
+        pCtrl.staggered = Boolean(isPlayerStunnedNow && !state.player.downed);
         pCtrl.downed = Boolean(state.player.downed);
         if (state.player.swingTimer > 0) state.player.swingTimer = Math.max(0, state.player.swingTimer - dt);
         if (!isSwingingNow && len > 0.42 && !state.player.downed) pCtrl.setLocomotion('run', 0.98);
@@ -26585,6 +26663,16 @@ function animate(now) {
     if (Array.isArray(state.pendingSkillEvents) && state.pendingSkillEvents.length > 0) {
       for (let ei = state.pendingSkillEvents.length - 1; ei >= 0; ei--) {
         const ev = state.pendingSkillEvents[ei];
+        // V21.146: Immediately drop queued multi-hit skill impacts if the caster was parried/stunned!
+        const isRemoteEv = ev && (ev.owner === 'duel_opp' || ev.owner === 'remote_peer');
+        if (!isRemoteEv && ((state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0 || state.player.downed)) {
+          state.pendingSkillEvents.splice(ei, 1);
+          continue;
+        }
+        if (ev && ev.owner === 'duel_opp' && state.duel?.opp && (state.duel.opp.parryStunTimer || 0) > 0) {
+          state.pendingSkillEvents.splice(ei, 1);
+          continue;
+        }
         ev.delay -= dt;
         if (ev.delay <= 0) {
           state.pendingSkillEvents.splice(ei, 1);
@@ -38895,7 +38983,7 @@ function updatePcKeyHintBar() {
     hintEl.innerHTML = `<kbd>WASD</kbd> 이동 · <kbd>마우스 드래그</kbd> 시점 · <kbd>E</kbd> 상호작용 · <kbd>M</kbd> 메뉴 · <kbd>T</kbd> 층공략 · <kbd>I</kbd> 가방 · <kbd>B</kbd> 대장간`;
   } else if (state.mode === 'combat' && !isAnyModalOpen()) {
     hintEl.classList.add('visible');
-    hintEl.innerHTML = `<kbd>WASD</kbd> 이동 · <kbd>좌클릭</kbd>/<kbd>Space</kbd> 공격 · <kbd>우클릭</kbd>/<kbd>F</kbd> 가드·패링 · <kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd> 스킬 · <kbd>Shift</kbd> 회피 · <kbd>1</kbd> 포션`;
+    hintEl.innerHTML = `<kbd>WASD</kbd> 이동 · <kbd>좌클릭</kbd>/<kbd>Space</kbd> 공격 · <kbd>우클릭</kbd>/<kbd>F</kbd> 가드·패링 · <kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd> 스킬 · <kbd>Shift</kbd> 회피 · <kbd>Z</kbd> 타겟고정·전환 · <kbd>X</kbd> 해제 · <kbd>1</kbd> 포션`;
   } else {
     hintEl.classList.remove('visible');
   }
