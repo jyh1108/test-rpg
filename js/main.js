@@ -23807,8 +23807,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_151Note = {
+    version: 'v2.1.151 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[인벤토리 아이템 아이콘 2중 겹침(잔상) 현상 완전 수정] 가방·창고·장착 칸에서 무기/장신구 아이콘이 두 개씩 어긋나 겹쳐 보이던 원인을 제거 — 기존 아이콘 렌더러(weaponIcons.js)와 인벤토리 타일 보정기(repairInvGearTiles)가 서로 다른 래퍼(.rpg-icon vs .sao-inv-center-ico)에 이미지를 중복 삽입하던 충돌을 단일 래퍼로 통합하고, 타일 내 중복 <img> 자동 제거 및 CSS 차단 가드를 적용'
+    ]
+  };
   const v2_1_150Note = {
-    version: 'v2.1.150 (현재 버전)',
+    version: 'v2.1.150',
     date: '2026-12-09',
     items: [
       '[PC 퀵메뉴(AINCRAD MENU) 눌림 현상 완전 교정] PC에서 타일 높이가 고정돼 원형 메달리온 아이콘이 납작한 타원처럼 찌그러지고 글자가 하단에 붙던 CSS 충돌을 해소 — 352px 균형 패널 + 정사각 비율 타일(94px) + 완전 정원(48×48px) 메달리온으로 깔끔하게 재정비',
@@ -25746,7 +25753,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -30200,15 +30207,21 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           let centerWrap = iconBox.querySelector(':scope > .sao-inv-det-center-ico');
           if (!centerWrap) {
             centerWrap = document.createElement('span');
-            centerWrap.className = 'sao-inv-det-center-ico has-wep-img';
+            centerWrap.className = 'sao-inv-det-center-ico rpg-icon has-wep-img';
             iconBox.insertBefore(centerWrap, iconBox.firstChild);
-          } else if (iconBox.firstChild !== centerWrap) {
-            iconBox.insertBefore(centerWrap, iconBox.firstChild);
+          } else {
+            centerWrap.classList.add('rpg-icon', 'has-wep-img');
+            if (iconBox.firstChild !== centerWrap) {
+              iconBox.insertBefore(centerWrap, iconBox.firstChild);
+            }
           }
-          const curImg = centerWrap.querySelector('img.sao-inv-fixed-img');
-          if (!curImg || curImg.getAttribute('src') !== detIconPath) {
+          const curImgsDet = centerWrap.querySelectorAll('img');
+          if (curImgsDet.length !== 1 || curImgsDet[0].getAttribute('src') !== detIconPath || !curImgsDet[0].classList.contains('sao-inv-fixed-img')) {
             centerWrap.innerHTML = `<img class="wep-icon-img sao-inv-fixed-img" src="${detIconPath}" alt="" draggable="false" />`;
           }
+          iconBox.querySelectorAll('img').forEach((im) => {
+            if (!centerWrap.contains(im)) im.remove();
+          });
 
           let lockBadge = iconBox.querySelector(':scope > .sao-inv-lock-badge');
           if (isOverLvDet || isLockedDet) {
@@ -30834,7 +30847,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           if (el.querySelector('button, [data-uid], [data-slot], [data-eq-slot]')) return false;
           if (el.getBoundingClientRect) {
             const r = el.getBoundingClientRect();
-            if (r.width > 115 || r.height > 115) return false;
+            if (r.width > 140 || r.height > 140) return false;
           }
           const rawTxt = (el.textContent || '').trim();
           if (/(머리|몸통|다리|목걸이|반지|신발|망토|특성|프리셋)/.test(rawTxt)) return false;
@@ -30902,7 +30915,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           const children = Array.from(tile.children || []);
           const tileRect = tile.getBoundingClientRect ? tile.getBoundingClientRect() : null;
 
-          const isExplicitIconClass = (el) => Boolean(el && el.matches?.('.inv-slot-ico, .inv-eq-ico, .inv-item-ico, .inv-ico, .item-icon, .slot-ico, .sao-inv-center-ico'));
+          const isExplicitIconClass = (el) => Boolean(el && el.matches?.('.sao-inv-center-ico, .rpg-icon, .rpg-slot-icon, .slot-icon, .inv-item-icon, .inv-slot-ico, .inv-eq-ico, .inv-item-ico, .inv-ico, .item-icon, .slot-ico'));
           const isLvOrTagBadge = (el) => {
             if (!el || isExplicitIconClass(el)) return false;
             const cls = String(el.className || '');
@@ -30968,8 +30981,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             }
           });
 
-          // Step 3: Locate TRUE HTML center icon holder (never a button or badge)
-          let iconHolder = tile.querySelector('.sao-inv-center-ico, .inv-slot-ico, .inv-eq-ico, .inv-item-ico, .inv-ico, .item-icon, .slot-ico');
+          // Step 3: Locate TRUE HTML center icon holder (including .rpg-icon / .inv-item-icon from inventory.js & weaponIcons.js!)
+          let iconHolder = tile.querySelector('.sao-inv-center-ico, .rpg-icon, .rpg-slot-icon, .slot-icon, .inv-item-icon, .inv-slot-ico, .inv-eq-ico, .inv-item-ico, .inv-ico, .item-icon, .slot-ico');
           if (iconHolder && (iconHolder === lockBadgeEl || iconHolder.tagName === 'BUTTON')) iconHolder = null;
           if (!iconHolder) {
             const candidates = Array.from(tile.children || []).filter((ch) => {
@@ -30988,12 +31001,13 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               }
             });
             iconHolder = document.createElement('span');
-            iconHolder.className = 'sao-inv-center-ico has-wep-img';
+            iconHolder.className = 'sao-inv-center-ico rpg-icon has-wep-img';
             tile.insertBefore(iconHolder, tile.firstChild);
           }
 
-          tile.classList.add('sao-inv-fixed-tile');
-          iconHolder.classList.add('sao-inv-center-ico', 'has-wep-img');
+          tile.classList.add('sao-inv-fixed-tile', 'has-wep-img');
+          // V21.151: Keep `.rpg-icon` on iconHolder so weaponIcons.js immediately sees `:scope > .rpg-icon > img.wep-icon-img` and NEVER injects a second duplicate <img>!
+          iconHolder.classList.add('sao-inv-center-ico', 'rpg-icon', 'has-wep-img');
 
           const curImgs = iconHolder.querySelectorAll('img');
           const curSrc = curImgs.length === 1 ? (curImgs[0].getAttribute('src') || '') : '';
@@ -31004,9 +31018,19 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             Array.from(iconHolder.childNodes).some((cn) => cn.nodeType === 3 && (cn.nodeValue || '').trim().length > 0);
           if (hasDirtyContent) {
             iconHolder.innerHTML = `<img class="wep-icon-img sao-inv-fixed-img" src="${iconPath}" alt="" draggable="false" />`;
-          } else if (!curImgs[0].classList.contains('sao-inv-fixed-img')) {
-            curImgs[0].classList.add('sao-inv-fixed-img');
+          } else {
+            curImgs[0].classList.add('wep-icon-img', 'sao-inv-fixed-img');
           }
+
+          // V21.151 Hard Single-Image Deduplication: remove ANY stray/duplicate <img> or extra icon wrapper inside the same tile!
+          tile.querySelectorAll('img').forEach((im) => {
+            if (!iconHolder.contains(im)) im.remove();
+          });
+          Array.from(tile.children || []).forEach((ch) => {
+            if (ch === iconHolder || ch === lockBadgeEl || isLvOrTagBadge(ch)) return;
+            if (ch.classList.contains('sao-inv-lv-badge') || ch.classList.contains('sao-inv-plus-badge') || ch.classList.contains('sao-inv-lock-badge')) return;
+            if (isExplicitIconClass(ch)) ch.remove();
+          });
 
           // Step 4: Pin iconHolder as tile.firstChild & lockBadgeEl as tile.lastChild
           if (tile.firstChild !== iconHolder) {
@@ -39842,6 +39866,18 @@ function ensureResponsivePcLandscapeUI() {
         font-size: 10px;
         font-weight: 900;
         color: #fef08a;
+      }
+
+      /* V21.151 Hard CSS Safeguard: NEVER allow duplicate/ghost <img> icons inside any inventory/detail gear tile! */
+      #modal-inventory .sao-inv-fixed-tile > img,
+      #modal-inventory .sao-inv-fixed-tile > :not(.sao-inv-center-ico) img,
+      #modal-inventory .sao-inv-det-ico-box > img,
+      #modal-inventory .sao-inv-det-ico-box > :not(.sao-inv-det-center-ico) img {
+        display: none !important;
+      }
+      #modal-inventory .sao-inv-fixed-tile .sao-inv-center-ico img:not(:first-of-type),
+      #modal-inventory .sao-inv-det-ico-box .sao-inv-det-center-ico img:not(:first-of-type) {
+        display: none !important;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
