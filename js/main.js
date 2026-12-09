@@ -103,7 +103,8 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
         wt.atkCd = Number((wt.atkCd * 1.08).toFixed(2));
       }
       if (typeof wt.dodgeCd === 'number') {
-        wt.dodgeCd = Number((wt.dodgeCd * 1.25).toFixed(2));
+        // v21.122: Slightly reduced dodge cooldown (-20% vs v21.95~121's 1.25x -> 1.00x)
+        wt.dodgeCd = Number((wt.dodgeCd * 1.00).toFixed(2));
       }
     });
   }
@@ -4183,7 +4184,7 @@ initPartyBoardUI({
         else if (remote.aT === 'skill3') rCtrl.triggerSkill(3, skillIdArg);
         else if (remote.aT === 'dodge') rCtrl.triggerDodge();
         else if (remote.aT === 'guard' && typeof rCtrl.triggerGuard === 'function') rCtrl.triggerGuard(1.0);
-        else if (remote.aT === 'skill_charge' && typeof rCtrl.triggerSkillCharge === 'function') rCtrl.triggerSkillCharge(skillIdArg, 0.72);
+        else if (remote.aT === 'skill_charge' && typeof rCtrl.triggerSkillCharge === 'function') rCtrl.triggerSkillCharge(skillIdArg, 0.57);
       }
       if (state.mode === 'combat' && typeof spawnRemotePeerActionVfx === 'function') {
         spawnRemotePeerActionVfx(peer, remote.aT, remote.aV);
@@ -7727,7 +7728,7 @@ function handleDuelRemotePeerState(remote) {
       else if (remote.aT === 'skill2') oCtrl.triggerSkill(2, typeof remote.aV === 'string' ? remote.aV : null);
       else if (remote.aT === 'skill3') oCtrl.triggerSkill(3, typeof remote.aV === 'string' ? remote.aV : null);
       else if (remote.aT === 'dodge') oCtrl.triggerDodge(0.32);
-      else if (remote.aT === 'skill_charge' && typeof oCtrl.triggerSkillCharge === 'function') oCtrl.triggerSkillCharge(typeof remote.aV === 'string' ? remote.aV : null, 0.72);
+      else if (remote.aT === 'skill_charge' && typeof oCtrl.triggerSkillCharge === 'function') oCtrl.triggerSkillCharge(typeof remote.aV === 'string' ? remote.aV : null, 0.57);
     }
   }
 
@@ -7946,7 +7947,7 @@ function castBotWeaponSkill(actor, targetX, targetZ, { isDuelOpp = false, onHit 
   const slotIdx = pool.indexOf(sid) % 2 === 0 ? 1 : 2;
   const chargeDur = (typeof saoSkillChargeAudio !== 'undefined' && typeof saoSkillChargeAudio.getExpectedDurationSec === 'function')
     ? saoSkillChargeAudio.getExpectedDurationSec()
-    : 0.71;
+    : 0.57;
 
   let glowCol = isDuelOpp ? 0xf43f5e : ((REMOTE_SKILL_VFX_STYLE[sid]?.color) || 0x38bdf8);
   if (ctrl && typeof ctrl.triggerSkillCharge === 'function') {
@@ -9659,6 +9660,14 @@ function engageCombatOnPlayerAction() {
   }
 }
 
+// V21.123: Progressive basic-attack scaling curve so early Lv.1~10 stays smooth while high-ATK basic attacks
+// don't outscale Sword Skills (Skills retain 100% full PATK scaling!)
+function getEffectiveBasicAttackPatk(patkVal) {
+  const p = Math.max(0, Number(patkVal || 0));
+  if (p <= 80) return p * 0.92;
+  return 73.6 + Math.pow(p - 80, 0.88) * 1.24;
+}
+
 function performAttack(skillObj = null) {
   if (state.mode !== 'combat' || state.player.downed) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
@@ -9741,7 +9750,8 @@ function performAttack(skillObj = null) {
     if (!hitOk) return false;
 
     const isCritHit = Math.random() < Math.min(0.96, stats.crit + critBonus);
-    const rawScaled = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
+    const effAtkStat = skillObj ? stats.patk : getEffectiveBasicAttackPatk(stats.patk);
+    const rawScaled = (effAtkStat * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
     const minHit = ratio >= 0.8 ? 18 : 4;
     const pvpDmg = Math.max(minHit, Math.round(rawScaled * (isCritHit ? 1.50 : 1.0) * 0.56));
 
@@ -12353,7 +12363,8 @@ function performAttack(skillObj = null) {
   }
 
   const isCrit = Math.random() < stats.crit;
-  const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
+  const effAtkForBasic = skillObj ? stats.patk : getEffectiveBasicAttackPatk(stats.patk);
+  const rawScaled = effAtkForBasic * (scale.phys || 0) + stats.matk * (scale.mag || 0);
   const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.50 : 1.0)));
 
   if (state.combatType === 'dungeon') {
@@ -17936,7 +17947,7 @@ function triggerDodge() {
     dirZ = mz / len;
     state.player.rotY = Math.atan2(dirX, dirZ);
   }
-  state.player.dodgeCd = Math.max(0.95, stats.wepType.dodgeCd * (1 - stats.cdr));
+  state.player.dodgeCd = Math.max(0.75, stats.wepType.dodgeCd * (1 - stats.cdr));
   state.player.invulnTimer = 0.38;
   state.player.dashDuration = 0.24;
   state.player.dashTimer = 0.24;
@@ -17970,8 +17981,8 @@ function triggerDodge() {
 // ==============================================================================
 const SKILL_CHARGE_SOUND_URL = './assets/audio/sword_skill_charge.mp3';
 const SKILL_CHARGE_RAW_SEC = 1.224;
-const SKILL_CHARGE_OFFSET_SEC = 0.36;   // Skip 0.36s of long opening hold while preserving full climax snap!
-const SKILL_CHARGE_RATE = 1.22;         // Crisp 1.22x speed -> (1.224 - 0.36) / 1.22 ≈ 0.71s snappy prep time!
+const SKILL_CHARGE_OFFSET_SEC = 0.44;   // V21.123: -20% shorter prep time (~0.57s) while keeping full climax snap!
+const SKILL_CHARGE_RATE = 1.38;         // (1.224 - 0.44) / 1.38 = 0.568s (-19.8% vs 0.708s) across PvE & Duel!
 const SKILL_CHARGE_FALLBACK_SEC = (SKILL_CHARGE_RAW_SEC - SKILL_CHARGE_OFFSET_SEC) / SKILL_CHARGE_RATE;
 
 const saoSkillChargeAudio = (() => {
@@ -19640,14 +19651,17 @@ function renderThreeSlotSkillsModal() {
     `;
   }).join('');
 
+  const spentSpTotal = Object.values(save.skillLevels || {}).reduce((acc, lv) => acc + Math.max(0, Math.floor(Number(lv || 1)) - 1), 0);
+
   root.innerHTML = `
     <div class="sao-sk3-panel">
       <div class="sao-sk3-head">
         <div class="sao-sk3-head-left">
-          <h3>⚡ 무기 스킬 &amp; 3칸 편성</h3>
+          <h3>⚡ 무기 스킬</h3>
         </div>
         <div class="sao-sk3-head-right">
           <span class="sao-sk3-sp-pill${spNow > 0 ? ' has-sp' : ''}">보유 SP: <strong>${spNow}</strong></span>
+          <button type="button" class="sao-sk3-reset-btn${spentSpTotal <= 0 ? ' is-empty' : ''}" id="btn-reset-sk3-sp" title="투자한 스킬 포인트 초기화">SP 초기화</button>
           <button type="button" class="sao-circle-close" id="btn-close-sk3-modal" title="닫기">✕</button>
         </div>
       </div>
@@ -19676,6 +19690,36 @@ function renderThreeSlotSkillsModal() {
   `;
 
   document.getElementById('btn-close-sk3-modal')?.addEventListener('click', closeAllModals);
+
+  document.getElementById('btn-reset-sk3-sp')?.addEventListener('click', () => {
+    if (!save) return;
+    const refundSp = Object.values(save.skillLevels || {}).reduce((acc, lv) => acc + Math.max(0, Math.floor(Number(lv || 1)) - 1), 0);
+    if (refundSp <= 0) {
+      showToast('ℹ️ 초기화할 투자된 스킬 포인트(SP)가 없습니다.');
+      return;
+    }
+    openSaoActionConfirmModal({
+      tag: 'SYSTEM // SP RESET',
+      emblem: '🔄',
+      title: 'SP 초기화',
+      badgeText: `반환 예정: +${refundSp} SP (모든 스킬 Lv.1)`,
+      descHtml: '투자한 모든 스킬 강화를 초기화하고 <strong>스킬 포인트(SP)</strong>를 되돌려 받을까요?',
+      subText: '반환된 SP는 모든 무기 스킬에 자유롭게 다시 투자할 수 있습니다.',
+      okText: '🔄 SP 초기화',
+      tone: 'amber',
+      onConfirm: () => {
+        if (!save) return;
+        const liveRefund = Object.values(save.skillLevels || {}).reduce((acc, lv) => acc + Math.max(0, Math.floor(Number(lv || 1)) - 1), 0);
+        if (liveRefund <= 0) return;
+        save.skillLevels = {};
+        save.skillPoints = Math.max(0, Math.floor(Number(save.skillPoints || 0))) + liveRefund;
+        persistSave();
+        updateHud();
+        renderThreeSlotSkillsModal();
+        showToast(`🔄 SP 초기화 완료! 스킬 포인트 +${liveRefund} SP가 반환되었습니다.`);
+      }
+    });
+  });
 
   root.querySelectorAll('[data-skwep]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -20011,8 +20055,24 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_123Note = {
+    version: 'v2.1.123 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[전 모드(결투장 포함) 소드 스킬 준비시간 20% 단축] 스킬 발광 준비시간을 0.71초 → 0.57초로 20% 줄여 던전·보스전·결투장(플레이어·AI·멀티 상대 모두)에서 한층 쾌적하게 스킬을 시전하도록 개선',
+      '[고스펙 구간 기본 평타 성장 곡선 조정] 초반(Lv.1~10) 손맛은 유지하면서 공격력이 높아질수록 평타가 스킬을 압도하지 않도록 평타 전용 점진 완화 곡선(getEffectiveBasicAttackPatk)을 적용해, 성장할수록 소드 스킬의 위력이 돋보이도록 밸런스 교정',
+      '[스킬 창 제목 간소화 & SP 초기화 버튼 추가] 상단 제목에서 [& 3칸 편성]을 제거해 [⚡ 무기 스킬]로 정리하고, 우측에 [SP 초기화] 버튼과 SAO 전용 확인창(투자 SP 전액 반환 · 전 스킬 Lv.1 복귀)을 추가'
+    ]
+  };
+  const v2_1_122Note = {
+    version: 'v2.1.122',
+    date: '2026-12-09',
+    items: [
+      '[회피(대시) 쿨타임 소폭 단축] 전 무기 기본 회피 쿨타임 보정을 20% 단축(1.25배 → 1.00배)하고 쿨타임 감소(CDR) 적용 시 최소 회피 쿨타임 하한도 0.95초 → 0.75초로 완화해 보스 패턴 및 연속 공격 대응 템포를 개선'
+    ]
+  };
   const v2_1_121Note = {
-    version: 'v2.1.121 (현재 버전)',
+    version: 'v2.1.121',
     date: '2026-12-09',
     items: [
       '[레벨 제한 장비 상세창 아이콘 오류 완전 수정] 캐릭터보다 레벨이 높은 장비를 상세보기할 때 좌측 상단 자물쇠 자리에 작은 PNG가 끼고 중앙에 옛날 아이콘이 뜨던 원인을 제거하고, 중앙 전용 박스에 실제 장비 PNG를 고정하며 좌측 상단에 깔끔한 🔒 배지만 표시하도록 수정',
@@ -21703,7 +21763,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -34539,6 +34599,29 @@ function ensureResponsivePcLandscapeUI() {
         max-height: 100% !important;
         object-fit: contain !important;
         display: block !important;
+      }
+
+      /* V21.123 Skills Modal "SP 초기화" Button */
+      .sao-sk3-reset-btn {
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(217, 119, 6, 0.34));
+        border: 1px solid rgba(251, 191, 36, 0.65);
+        color: #fde68a;
+        font-size: 10.5px;
+        font-weight: 900;
+        white-space: nowrap;
+        flex-shrink: 0;
+        cursor: pointer;
+        line-height: 1.25;
+      }
+      .sao-sk3-reset-btn:active {
+        transform: scale(0.95);
+      }
+      .sao-sk3-reset-btn.is-empty {
+        background: rgba(30, 41, 59, 0.72);
+        border-color: rgba(148, 163, 184, 0.32);
+        color: #94a3b8;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
