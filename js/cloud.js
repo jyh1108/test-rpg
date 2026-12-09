@@ -44,7 +44,7 @@ const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{1,6}$/;
 // V21.144 BETA TEST SEASON 1 CLEAN EPOCH:
 // Automatically isolates & resets all pre-beta characters, chat, rankings, guilds, friends, and nicknames!
 export const BETA_TEST_EPOCH = 'beta_s1_20261209';
-export const CLIENT_APP_VERSION = '2.1.165';
+export const CLIENT_APP_VERSION = '2.1.167';
 
 export function compareClientVersions(a, b) {
   const parse = (v) => String(v || '')
@@ -82,8 +82,39 @@ const cloudState = {
   username: null,
   status: 'connecting', // 'connecting' | 'online' | 'offline'
   lastSyncAt: null,
-  syncTimer: null
+  syncTimer: null,
+  quotaLimited: false,
+  lastErrorCode: null,
+  lastErrorMsg: '',
+  lastErrorAt: 0,
+  presenceFromCache: false,
+  lastPresenceServerAt: 0,
+  lastPresenceWriteAt: 0,
+  inTownLocked: false,
+  pendingAccountSave: null,
+  lastLeaderboardSig: '',
+  lastLeaderboardWriteAt: 0
 };
+
+export function setPresenceTownModeFlag(isInTown) {
+  cloudState.inTownLocked = Boolean(isInTown);
+}
+
+function recordCloudDbError(err, tag = '') {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || err || '');
+  const isQuota = code === 'resource-exhausted' || /quota|resource-exhausted/i.test(msg);
+  cloudState.lastErrorCode = isQuota ? 'resource-exhausted' : (code || 'error');
+  cloudState.lastErrorMsg = tag ? `[${tag}] ${msg.slice(0, 120)}` : msg.slice(0, 120);
+  cloudState.lastErrorAt = Date.now();
+  if (isQuota) cloudState.quotaLimited = true;
+}
+
+function clearCloudDbError() {
+  cloudState.quotaLimited = false;
+  cloudState.lastErrorCode = null;
+  cloudState.lastErrorMsg = '';
+}
 
 let _authActionInProgress = false;
 let _authReadyResolvers = [];
@@ -711,75 +742,113 @@ export async function saveCloudAccountNow(accountObj) {
     const pvpDuelLosses = Math.max(0, Math.floor(Number(activeChar.pvpDuelLosses || 0)));
     const pvpDuelDraws = Math.max(0, Math.floor(Number(activeChar.pvpDuelDraws || 0)));
     const pvpDuelMatches = pvpDuelWins + pvpDuelLosses + pvpDuelDraws;
-    await setDoc(
-      doc(db, 'leaderboard', activeChar.id),
-      {
-        charId: activeChar.id,
-        ownerUid: uid,
-        name: activeChar.name,
-        jobId: activeChar.jobId,
-        level: activeChar.level || 1,
-        unlockedFloor: activeChar.unlockedFloor || 1,
-        clearedBossFloor,
-        pvpDuelWins,
-        pvpDuelLosses,
-        pvpDuelDraws,
-        pvpDuelMatches,
-        weaponTypeId: activeChar.equipped?.weapon?.weaponTypeId || 'sword_shield',
-        cp: activeChar.lastCp || 100,
-        weaponElem: activeChar.equipped?.weapon?.element || 'none',
-        petId: activeChar.equippedPetId || null,
-        betaEpoch: BETA_TEST_EPOCH,
-        updatedAt: nowTs
-      },
-      { merge: true }
-    );
+    const lbWeaponId = activeChar.equipped?.weapon?.weaponTypeId || 'sword_shield';
+    const lbCp = activeChar.lastCp || 100;
+    const lbSig = `${activeChar.id}|${activeChar.name}|${activeChar.level || 1}|${activeChar.unlockedFloor || 1}|${clearedBossFloor}|${pvpDuelWins}|${pvpDuelLosses}|${pvpDuelDraws}|${lbWeaponId}|${lbCp}`;
+    // V21.166 Ultra-Economy: Skip duplicate leaderboard write if stats are unchanged within 10 minutes!
+    if (lbSig !== cloudState.lastLeaderboardSig || (nowTs - (cloudState.lastLeaderboardWriteAt || 0)) >= 600000) {
+      await setDoc(
+        doc(db, 'leaderboard', activeChar.id),
+        {
+          charId: activeChar.id,
+          ownerUid: uid,
+          name: activeChar.name,
+          jobId: activeChar.jobId,
+          level: activeChar.level || 1,
+          unlockedFloor: activeChar.unlockedFloor || 1,
+          clearedBossFloor,
+          pvpDuelWins,
+          pvpDuelLosses,
+          pvpDuelDraws,
+          pvpDuelMatches,
+          weaponTypeId: lbWeaponId,
+          cp: lbCp,
+          weaponElem: activeChar.equipped?.weapon?.element || 'none',
+          petId: activeChar.equippedPetId || null,
+          betaEpoch: BETA_TEST_EPOCH,
+          updatedAt: nowTs
+        },
+        { merge: true }
+      );
+      cloudState.lastLeaderboardSig = lbSig;
+      cloudState.lastLeaderboardWriteAt = nowTs;
+    }
   }
+  cloudState.pendingAccountSave = null;
   return true;
 }
 
-export function scheduleCloudAccountSave(accountObj, delayMs = 2500) {
+// V21.166 Ultra-Economy: 12-second coalesced cloud save (turns rapid shopping/enhancing into 1 write!)
+export function scheduleCloudAccountSave(accountObj, delayMs = 12000) {
   if (!cloudState.uid || !accountObj) return;
+  cloudState.pendingAccountSave = accountObj;
   if (cloudState.syncTimer) clearTimeout(cloudState.syncTimer);
   cloudState.syncTimer = setTimeout(async () => {
+    cloudState.syncTimer = null;
+    const targetAcc = cloudState.pendingAccountSave || accountObj;
     try {
-      await saveCloudAccountNow(accountObj);
-      cloudState.quotaLimited = false;
+      await saveCloudAccountNow(targetAcc);
+      clearCloudDbError();
     } catch (err) {
       console.warn('Cloud sync error:', err);
-      if (err && (err.code === 'resource-exhausted' || /quota|resource-exhausted/i.test(String(err.message || '')))) {
-        cloudState.quotaLimited = true;
-      } else if (!cloudState.uid) {
+      recordCloudDbError(err, 'save');
+      if (!cloudState.uid) {
         cloudState.status = 'offline';
       }
     }
   }, delayMs);
 }
 
-export async function fetchCpLeaderboard(maxCount = 20) {
-  const q = query(collection(db, 'leaderboard'), orderBy('cp', 'desc'), limit(Math.max(80, maxCount * 4)));
-  const snap = await getDocs(q);
-  const rows = [];
-  snap.forEach((d) => {
-    const data = d.data();
-    if (isCurrentBetaDoc(data)) rows.push(data);
-  });
-  return rows.slice(0, maxCount);
+export function flushPendingCloudSave() {
+  if (!cloudState.uid || !cloudState.pendingAccountSave) return;
+  if (cloudState.syncTimer) {
+    clearTimeout(cloudState.syncTimer);
+    cloudState.syncTimer = null;
+  }
+  const targetAcc = cloudState.pendingAccountSave;
+  cloudState.pendingAccountSave = null;
+  saveCloudAccountNow(targetAcc).catch(() => {});
 }
 
-export async function fetchPvpDuelLeaderboard(maxCount = 20) {
+const _lbCacheV21166 = { rows: null, fetchedAt: 0 };
+const _guildListCacheV21166 = { list: null, fetchedAt: 0 };
+const LB_CACHE_TTL_MS = 60000;
+const GUILD_CACHE_TTL_MS = 45000;
+
+async function fetchCurrentBetaLeaderboardPool(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && Array.isArray(_lbCacheV21166.rows) && (now - _lbCacheV21166.fetchedAt) < LB_CACHE_TTL_MS) {
+    return _lbCacheV21166.rows;
+  }
   let rows = [];
   try {
-    const q = query(collection(db, 'leaderboard'), orderBy('pvpDuelWins', 'desc'), limit(Math.max(40, maxCount * 2)));
-    const snap = await getDocs(q);
-    snap.forEach((d) => rows.push(d.data()));
+    // V21.166 Ultra-Economy: Limit 60 + 60s shared cache between CP & Duel ranking tabs!
+    const qBeta = query(collection(db, 'leaderboard'), where('betaEpoch', '==', BETA_TEST_EPOCH), limit(60));
+    const snap = await getDocs(qBeta);
+    clearCloudDbError();
+    snap.forEach((d) => {
+      const data = d.data();
+      if (isCurrentBetaDoc(data)) rows.push(data);
+    });
   } catch (err) {
-    console.warn('fetchPvpDuelLeaderboard fallback to CP query:', err);
-    const qFb = query(collection(db, 'leaderboard'), orderBy('cp', 'desc'), limit(60));
-    const snapFb = await getDocs(qFb);
-    snapFb.forEach((d) => rows.push(d.data()));
+    recordCloudDbError(err, 'leaderboard');
+    if (Array.isArray(_lbCacheV21166.rows)) return _lbCacheV21166.rows;
+    throw err;
   }
-  const filtered = rows.filter((r) => {
+  _lbCacheV21166.rows = rows;
+  _lbCacheV21166.fetchedAt = now;
+  return rows;
+}
+
+export async function fetchCpLeaderboard(maxCount = 20, forceRefresh = false) {
+  const pool = await fetchCurrentBetaLeaderboardPool(Boolean(forceRefresh));
+  const sorted = [...pool].sort((a, b) => Number(b.cp || 0) - Number(a.cp || 0) || Number(b.level || 1) - Number(a.level || 1));
+  return sorted.slice(0, maxCount);
+}
+
+export async function fetchPvpDuelLeaderboard(maxCount = 20, forceRefresh = false) {
+  const pool = await fetchCurrentBetaLeaderboardPool(Boolean(forceRefresh));
+  const filtered = pool.filter((r) => {
     if (!isCurrentBetaDoc(r)) return false;
     const w = Math.max(0, Math.floor(Number(r.pvpDuelWins || 0)));
     const l = Math.max(0, Math.floor(Number(r.pvpDuelLosses || 0)));
@@ -803,15 +872,28 @@ export async function fetchPvpDuelLeaderboard(maxCount = 20) {
   return filtered.slice(0, maxCount);
 }
 
-// === V14 GUILD FIRESTORE APIS ===
-export async function listGuilds(maxCount = 30) {
-  const q = query(collection(db, 'guilds'), orderBy('exp', 'desc'), limit(Math.max(60, maxCount * 2)));
-  const snap = await getDocs(q);
-  const list = [];
-  snap.forEach((d) => {
-    const data = d.data();
-    if (isCurrentBetaDoc(data)) list.push({ id: d.id, ...data });
-  });
+// === V14 + V21.166 ULTRA-ECONOMY GUILD FIRESTORE APIS ===
+export async function listGuilds(maxCount = 30, forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && Array.isArray(_guildListCacheV21166.list) && (now - _guildListCacheV21166.fetchedAt) < GUILD_CACHE_TTL_MS) {
+    return _guildListCacheV21166.list.slice(0, maxCount);
+  }
+  let list = [];
+  try {
+    const qBeta = query(collection(db, 'guilds'), where('betaEpoch', '==', BETA_TEST_EPOCH), limit(40));
+    const snap = await getDocs(qBeta);
+    snap.forEach((d) => {
+      const data = d.data();
+      if (isCurrentBetaDoc(data)) list.push({ id: d.id, ...data });
+    });
+  } catch (err) {
+    recordCloudDbError(err, 'guilds');
+    if (Array.isArray(_guildListCacheV21166.list)) return _guildListCacheV21166.list.slice(0, maxCount);
+    throw err;
+  }
+  list.sort((a, b) => Number(b.exp || 0) - Number(a.exp || 0));
+  _guildListCacheV21166.list = list;
+  _guildListCacheV21166.fetchedAt = now;
   return list.slice(0, maxCount);
 }
 
@@ -928,7 +1010,7 @@ export function subscribePartyRoom(partyId, onData, onError) {
   );
 }
 // === V21.90 + V21.163 TOWN GLOBAL CHAT, ONLINE PRESENCE & FRIENDS FIRESTORE APIS ===
-export const ONLINE_PRESENCE_TTL_MS = 180000;
+export const ONLINE_PRESENCE_TTL_MS = 240000;
 
 function extractPresenceSeenMs(p) {
   if (!p) return 0;
@@ -1032,40 +1114,41 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
     payload.inTown = String(profile.location) === '마을';
   }
   if (profile && typeof profile.x === 'number' && Number.isFinite(profile.x) && typeof profile.z === 'number' && Number.isFinite(profile.z)) {
-    _myTownPoseSeq += 1;
     payload.x = Number(profile.x.toFixed(2));
     payload.z = Number(profile.z.toFixed(2));
     if (typeof profile.rotY === 'number' && Number.isFinite(profile.rotY)) {
       payload.rotY = Number(profile.rotY.toFixed(3));
     }
-    payload.vx = (typeof profile.vx === 'number' && Number.isFinite(profile.vx)) ? Number(profile.vx.toFixed(2)) : 0;
-    payload.vz = (typeof profile.vz === 'number' && Number.isFinite(profile.vz)) ? Number(profile.vz.toFixed(2)) : 0;
-    payload.poseSeq = _myTownPoseSeq;
+    if (typeof profile.vx === 'number' && Number.isFinite(profile.vx)) {
+      payload.vx = Number(profile.vx.toFixed(2));
+    }
+    if (typeof profile.vz === 'number' && Number.isFinite(profile.vz)) {
+      payload.vz = Number(profile.vz.toFixed(2));
+    }
     payload.poseAt = nowTs;
-  } else if (!payload.inTown) {
-    payload.vx = 0;
-    payload.vz = 0;
   }
+  cloudState.inTownLocked = Boolean(payload.inTown);
   try {
     await setDoc(doc(db, 'presence', uid), payload, { merge: true });
+    cloudState.lastPresenceWriteAt = Date.now();
+    clearCloudDbError();
     return true;
   } catch (err) {
+    recordCloudDbError(err, 'presence_write');
     console.warn('updateMyPresence skipped:', err);
     return false;
   }
 }
 
-let _myTownPoseSeq = 0;
-
-// V21.165: Real-Time Town Pose Update (with monotonic poseSeq & quota-status reporting)
+// V21.142: Ultra-lightweight Town pose update (writes ONLY tiny position/velocity delta for 150ms silky movement!)
 export async function updateMyTownPoseFast(pose = {}) {
   const uid = cloudState.uid;
-  if (!uid) return { ok: false, quota: false };
+  // V21.165: Prevent late town-pose write from overwriting combat/dungeon inTown:false status!
+  if (!uid || !cloudState.inTownLocked) return false;
   const x = Number(pose.x);
   const z = Number(pose.z);
-  if (!Number.isFinite(x) || !Number.isFinite(z)) return { ok: false, quota: false };
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
   const nowTs = Date.now();
-  _myTownPoseSeq += 1;
   const payload = {
     uid,
     online: true,
@@ -1077,34 +1160,56 @@ export async function updateMyTownPoseFast(pose = {}) {
     vx: Number.isFinite(Number(pose.vx)) ? Number(Number(pose.vx).toFixed(2)) : 0,
     vz: Number.isFinite(Number(pose.vz)) ? Number(Number(pose.vz).toFixed(2)) : 0,
     betaEpoch: BETA_TEST_EPOCH,
-    poseSeq: _myTownPoseSeq,
     poseAt: nowTs,
     lastSeenAt: nowTs,
     serverLastSeenAt: serverTimestamp()
   };
   try {
     await setDoc(doc(db, 'presence', uid), payload, { merge: true });
-    cloudState.quotaLimited = false;
-    return { ok: true, quota: false };
+    cloudState.lastPresenceWriteAt = Date.now();
+    clearCloudDbError();
+    return true;
   } catch (err) {
-    const isQuota = Boolean(err && (err.code === 'resource-exhausted' || /quota|resource-exhausted/i.test(String(err.message || ''))));
-    if (isQuota) cloudState.quotaLimited = true;
-    return { ok: false, quota: isQuota };
+    recordCloudDbError(err, 'town_pose');
+    return false;
   }
 }
 
 export async function markMyPresenceOffline() {
   if (!cloudState.uid) return false;
+  cloudState.inTownLocked = false;
+  const uid = cloudState.uid;
+  const nowTs = Date.now();
+  // V21.165: Best-effort keepalive REST PATCH so closing tab/window delivers offline state immediately!
+  try {
+    const idTok = auth?.currentUser?.accessToken;
+    if (idTok && typeof fetch === 'function') {
+      const restUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/presence/${encodeURIComponent(uid)}?updateMask.fieldPaths=online&updateMask.fieldPaths=inTown&updateMask.fieldPaths=lastSeenAt`;
+      fetch(restUrl, {
+        method: 'PATCH',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${idTok}`
+        },
+        body: JSON.stringify({
+          fields: {
+            online: { booleanValue: false },
+            inTown: { booleanValue: false },
+            lastSeenAt: { integerValue: String(nowTs) }
+          }
+        })
+      }).catch(() => {});
+    }
+  } catch {}
   try {
     await setDoc(
-      doc(db, 'presence', cloudState.uid),
+      doc(db, 'presence', uid),
       {
-        uid: cloudState.uid,
+        uid,
         online: false,
         inTown: false,
-        vx: 0,
-        vz: 0,
-        lastSeenAt: Date.now(),
+        lastSeenAt: nowTs,
         serverLastSeenAt: serverTimestamp()
       },
       { merge: true }
@@ -1115,16 +1220,22 @@ export async function markMyPresenceOffline() {
   }
 }
 
-export function subscribePresenceList(onList, onError, maxCount = 60) {
-  const q = query(collection(db, 'presence'), orderBy('lastSeenAt', 'desc'), limit(maxCount));
-  let hydrated = false;
+export function subscribePresenceList(onList, onError, maxCount = 30) {
+  // V21.165: Query strictly current betaEpoch docs (no pre-beta clutter) & track true server-delivered changes!
+  const q = query(collection(db, 'presence'), where('betaEpoch', '==', BETA_TEST_EPOCH), limit(maxCount));
+  let hydratedFromServer = false;
   const liveSeenMap = new Map();
   return onSnapshot(
     q,
     (snap) => {
-      cloudState.quotaLimited = false;
+      const fromCache = Boolean(snap.metadata && snap.metadata.fromCache);
+      cloudState.presenceFromCache = fromCache;
       const nowLocal = Date.now();
-      if (hydrated && typeof snap.docChanges === 'function') {
+      if (!fromCache) {
+        clearCloudDbError();
+        cloudState.lastPresenceServerAt = nowLocal;
+      }
+      if (!fromCache && hydratedFromServer && typeof snap.docChanges === 'function') {
         snap.docChanges().forEach((chg) => {
           if (chg.type === 'added' || chg.type === 'modified') {
             const d = chg.doc.data();
@@ -1138,7 +1249,7 @@ export function subscribePresenceList(onList, onError, maxCount = 60) {
           }
         });
       }
-      hydrated = true;
+      if (!fromCache) hydratedFromServer = true;
       const list = [];
       snap.forEach((d) => {
         const data = d.data();
@@ -1152,40 +1263,15 @@ export function subscribePresenceList(onList, onError, maxCount = 60) {
           _liveUpdatedAt: liveAt
         });
       });
-      if (onList) onList(list);
+      list.sort((a, b) => Number(b.lastSeenAt || 0) - Number(a.lastSeenAt || 0));
+      if (onList) onList(list, { fromCache });
     },
     (err) => {
-      if (err && (err.code === 'resource-exhausted' || /quota|resource-exhausted/i.test(String(err.message || '')))) {
-        cloudState.quotaLimited = true;
-      }
+      recordCloudDbError(err, 'presence_sub');
       console.warn('subscribePresenceList error:', err);
       if (onError) onError(err);
     }
   );
-}
-
-export async function fetchPresenceListOnce(maxCount = 60) {
-  try {
-    const q = query(collection(db, 'presence'), orderBy('lastSeenAt', 'desc'), limit(maxCount));
-    const snap = await getDocs(q);
-    cloudState.quotaLimited = false;
-    const list = [];
-    snap.forEach((d) => {
-      const data = d.data();
-      if (!isCurrentBetaDoc(data)) return;
-      const srvMs = extractPresenceSeenMs(data);
-      list.push({
-        uid: d.id,
-        ...data,
-        lastSeenAt: srvMs || Number(data.lastSeenAt || 0)
-      });
-    });
-    return { ok: true, list };
-  } catch (err) {
-    const isQuota = Boolean(err && (err.code === 'resource-exhausted' || /quota|resource-exhausted/i.test(String(err.message || ''))));
-    if (isQuota) cloudState.quotaLimited = true;
-    return { ok: false, quota: isQuota, list: [] };
-  }
 }
 
 export async function fetchPresenceByUids(uids = []) {
@@ -1204,7 +1290,7 @@ export async function fetchPresenceByUids(uids = []) {
   return result;
 }
 
-export function subscribeTownChat(onMessages, onError, maxCount = 60) {
+export function subscribeTownChat(onMessages, onError, maxCount = 20) {
   const q = query(collection(db, 'town_chat'), orderBy('createdAt', 'desc'), limit(maxCount));
   return onSnapshot(
     q,

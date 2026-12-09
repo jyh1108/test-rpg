@@ -4776,12 +4776,6 @@ function setTownEnvironment(isTown) {
     if (townChatMiniOn) townChatMiniOn.classList.remove('hidden');
     if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
   } else {
-    if (typeof _townPoseSyncState !== 'undefined') {
-      _townPoseSyncState.sessionSeq = (_townPoseSyncState.sessionSeq || 0) + 1;
-      _townPoseSyncState.inFlight = false;
-      _townPoseSyncState.stopSent = true;
-      _townPoseSyncState.wasMoving = false;
-    }
     scene.background.setHex(0x090f1d);
     scene.fog.color.setHex(0x090f1d);
     scene.fog.density = 0.022;
@@ -4931,86 +4925,81 @@ initSkillsUI({
   openInventoryStats: () => openInventoryModal('stats')
 });
 
-// V21.165: Forge Enhancement Failure Pity Bonus -> +3% per failure (overrides forge.js +15% cleanly)
-const FORGE_FAIL_PITY_STEP = 3;
+// V21.165: Override Forge Enhancement Failure Pity Bonus -> exact +3% per failure!
+const FORGE_FAIL_PITY_STEP_V21165 = 3;
 const _forgePitySnapMap = new Map();
 
-function snapshotForgePityAll() {
-  _forgePitySnapMap.clear();
+function snapshotForgeItemPities() {
   if (!save) return;
-  const record = (it) => {
-    if (it && it.uid) _forgePitySnapMap.set(String(it.uid), Math.max(0, Number(it.pity || 0)));
-  };
-  Object.values(save.equipped || {}).forEach(record);
-  (save.bag || []).forEach(record);
-  (save.storage || []).forEach(record);
+  _forgePitySnapMap.clear();
+  const list = [
+    ...Object.values(save.equipped || {}),
+    ...(Array.isArray(save.bag) ? save.bag : []),
+    ...(Array.isArray(save.storage) ? save.storage : [])
+  ];
+  list.forEach((it) => {
+    if (it && it.uid) {
+      _forgePitySnapMap.set(String(it.uid), {
+        plus: Math.max(0, Number(it.plus || 0)),
+        pity: Math.max(0, Number(it.pity || 0))
+      });
+    }
+  });
 }
 
-function reconcileForgeFailPityTo3() {
-  if (!save) return false;
-  let adjusted = false;
-  const check = (it) => {
+function clampForgeFailPityIncreaseTo3() {
+  if (!save) return;
+  const list = [
+    ...Object.values(save.equipped || {}),
+    ...(Array.isArray(save.bag) ? save.bag : []),
+    ...(Array.isArray(save.storage) ? save.storage : [])
+  ];
+  list.forEach((it) => {
     if (!it || !it.uid) return;
     const key = String(it.uid);
+    const curPlus = Math.max(0, Number(it.plus || 0));
     const curPity = Math.max(0, Number(it.pity || 0));
-    if (_forgePitySnapMap.has(key)) {
-      const prevPity = _forgePitySnapMap.get(key);
-      if (curPity > prevPity) {
-        const nextPity = Math.min(100, prevPity + FORGE_FAIL_PITY_STEP);
-        if (curPity !== nextPity) {
-          it.pity = nextPity;
-          adjusted = true;
-        }
-      }
+    const prev = _forgePitySnapMap.get(key);
+    if (prev && curPlus === prev.plus && curPity > prev.pity + FORGE_FAIL_PITY_STEP_V21165) {
+      it.pity = prev.pity + FORGE_FAIL_PITY_STEP_V21165;
     }
-    _forgePitySnapMap.set(key, Math.max(0, Number(it.pity || 0)));
-  };
-  Object.values(save.equipped || {}).forEach(check);
-  (save.bag || []).forEach(check);
-  (save.storage || []).forEach(check);
-  return adjusted;
+    _forgePitySnapMap.set(key, {
+      plus: Math.max(0, Number(it.plus || 0)),
+      pity: Math.max(0, Number(it.pity || 0))
+    });
+  });
 }
 
-if (typeof document !== 'undefined') {
-  const _snapForgeBeforeEnhance = (ev) => {
-    if (!save) return;
-    const modalF = document.getElementById('modal-forge');
-    if (!modalF || modalF.classList.contains('hidden')) return;
-    if (ev.target && ev.target.closest && ev.target.closest('#modal-forge')) {
-      snapshotForgePityAll();
-    }
-  };
-  document.addEventListener('pointerdown', _snapForgeBeforeEnhance, true);
-  document.addEventListener('click', _snapForgeBeforeEnhance, true);
-}
+document.addEventListener('pointerdown', (ev) => {
+  if (ev?.target?.closest?.('#modal-forge')) {
+    snapshotForgeItemPities();
+  }
+}, true);
 
 initForgeUI({
   getSave: () => save,
   getEffectiveItemValues,
   generateLootItem,
-  persistSave: (...args) => {
-    reconcileForgeFailPityTo3();
-    return persistSave(...args);
+  persistSave: () => {
+    clampForgeFailPityIncreaseTo3();
+    return persistSave();
   },
   syncPlayerMaxHp,
   updateHud,
   showToast: (msg, ...args) => {
-    reconcileForgeFailPityTo3();
-    let finalMsg = msg;
-    if (typeof finalMsg === 'string') {
-      if (/강화/.test(finalMsg) && /실패/.test(finalMsg)) {
-        finalMsg = finalMsg
-          .replace(/천장\s*보정\s*\+\s*\d+%/g, `천장 보정 +${FORGE_FAIL_PITY_STEP}%`)
-          .replace(/보정\s*\+\s*\d+%/g, `보정 +${FORGE_FAIL_PITY_STEP}%`);
+    let outMsg = msg;
+    if (typeof outMsg === 'string') {
+      if (/강화\s*실패/.test(outMsg)) {
+        outMsg = outMsg.replace(/(천장\s*보정|확률\s*보정|보정)\s*\+\s*\d+%/g, `$1 +${FORGE_FAIL_PITY_STEP_V21165}%`);
       }
-      if (/강화/.test(finalMsg) && /(성공|실패|\+\d|완료)/.test(finalMsg) && !/부족|불가|없습니다/.test(finalMsg)) {
+      if (/강화/.test(outMsg) && /(성공|실패|\+\d|완료)/.test(outMsg) && !/부족|불가|없습니다/.test(outMsg)) {
         if (typeof markTutorialQuestFlag === 'function') markTutorialQuestFlag('enhancedWeapon', { notify: false });
       }
-      if (/분해/.test(finalMsg) && !/불가|없습니다|취소/.test(finalMsg)) {
+      if (/분해/.test(outMsg) && !/불가|없습니다|취소/.test(outMsg)) {
         if (typeof markTutorialQuestFlag === 'function') markTutorialQuestFlag('dismantledGear', { notify: false });
       }
     }
-    return showToast(finalMsg, ...args);
+    return showToast(outMsg, ...args);
   },
   closeAllModals
 });
@@ -6329,8 +6318,7 @@ function syncTownCrowdPeersFromPresence() {
     if (myUid && p.uid === myUid) return false;
     if (myCharId && p.charId && String(p.charId) === myCharId) return false;
     if (!isPresenceOnline(p, nowMs)) return false;
-    const locStr = String(p.location || '').trim();
-    const inTownNow = p.inTown === true && (!locStr || locStr === '마을');
+    const inTownNow = p.inTown === true || (p.inTown !== false && String(p.location || '') === '마을');
     if (!inTownNow) return false;
     if (isPlayerRenderedInRemotePeers(p)) return false;
     return true;
@@ -6409,7 +6397,7 @@ function syncTownCrowdPeersFromPresence() {
     peer.inMyParty = pStatus.inMyParty;
     peer.isPartyHost = pStatus.isHost;
     if (hasPose) {
-      // V21.165: Use pure sender poseAt (NEVER serverLastSeenAt!) + allow real position deltas to pass immediately!
+      // V21.142: Feed into `saoNetSmooth` with `poseAt` timestamp so stale echoes & clock skew NEVER snap/teleport!
       if (typeof saoNetSmooth !== 'undefined' && typeof saoNetSmooth.pushPose === 'function') {
         saoNetSmooth.pushPose(peer, {
           x: p.x,
@@ -6417,7 +6405,7 @@ function syncTownCrowdPeersFromPresence() {
           vx: Number(p.vx || 0),
           vz: Number(p.vz || 0),
           r: targetRot,
-          poseAt: Number(p.poseAt || 0) || null
+          poseAt: Number(p.poseAt || p.lastSeenAt || 0) || null
         }, { maxSpeed: 10.5 });
       } else {
         peer.tx = p.x;
@@ -6466,17 +6454,17 @@ function updateTownCrowdPeersFrame(dt) {
     }
 
     const townStep = saoNetSmooth.stepEntity(peer, dt, {
-      minDelayMs: 120,
-      maxDelayMs: 280,
-      maxExtrapSec: 0.48,
-      followRate: 12.5,
+      minDelayMs: 180,
+      maxDelayMs: 420,
+      maxExtrapSec: 0.35,
+      followRate: 4.8,
       clampTown: true,
       snapDist: 16.0,
       headingFromMotion: true,
-      runEnter: 2.6,
-      runExit: 1.5,
-      walkEnter: 0.28,
-      walkExit: 0.12
+      runEnter: 2.8,
+      runExit: 1.7,
+      walkEnter: 0.30,
+      walkExit: 0.14
     });
 
     peer.mesh.position.set(peer.x, 0, peer.z);
@@ -6514,7 +6502,6 @@ function updateTownCrowdPeersFrame(dt) {
 }
 
 const _townPoseSyncState = {
-  sessionSeq: 0,
   lastSentAt: 0,
   lastFullSyncAt: 0,
   inFlight: false,
@@ -6532,8 +6519,8 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   if (document.hidden && !force) return;
   const nowMs = Date.now();
   if (!force && nowMs < (_townPoseSyncState.backoffUntil || 0)) return;
-  // Release stale in-flight guard after 900ms so slow networks never stall live movement
-  if (_townPoseSyncState.inFlight && nowMs - _townPoseSyncState.inFlightSince > 900) {
+  // Release stale in-flight guard after 2000ms so slow networks never stall updates
+  if (_townPoseSyncState.inFlight && nowMs - _townPoseSyncState.inFlightSince > 2000) {
     _townPoseSyncState.inFlight = false;
   }
 
@@ -6548,15 +6535,16 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   let shouldSend = Boolean(force);
   if (!shouldSend && isMoving) {
     _townPoseSyncState.stopSent = false;
-    // V21.165: Responsive real-time Town sync (280ms while moving, 0 writes while idle!)
-    if (elapsed >= 280 && (movedDist >= 0.20 || rotDiff >= 0.20)) {
-      shouldSend = true;
-    } else if (elapsed >= 160 && rotDiff >= 0.55 && movedDist >= 0.14) {
+    // V21.166 Ultra-Economy: No continuous streaming while walking! Only sync if running far (>=5.5m) every >=10s.
+    if (elapsed >= 10000 && movedDist >= 5.5) {
       shouldSend = true;
     }
   } else if (!shouldSend && !isMoving && (_townPoseSyncState.wasMoving || !_townPoseSyncState.stopSent)) {
-    if (elapsed >= 110) {
+    // Sync final resting spot once player stops after moving >=2.2m (min 8s cooldown between writes!)
+    if (movedDist >= 2.2 && elapsed >= 8000) {
       shouldSend = true;
+      _townPoseSyncState.stopSent = true;
+    } else if (movedDist < 2.2) {
       _townPoseSyncState.stopSent = true;
     }
   }
@@ -6565,7 +6553,6 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   if (!shouldSend) return;
   if (!force && _townPoseSyncState.inFlight) return;
 
-  const mySeq = _townPoseSyncState.sessionSeq;
   _townPoseSyncState.lastSentAt = nowMs;
   _townPoseSyncState.lastX = px;
   _townPoseSyncState.lastZ = pz;
@@ -6574,7 +6561,7 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   _townPoseSyncState.inFlightSince = nowMs;
 
   const fastFn = _saoCloudModule?.updateMyTownPoseFast;
-  const needFullProfile = Boolean(force) || (nowMs - _townPoseSyncState.lastFullSyncAt >= 30000) || typeof fastFn !== 'function';
+  const needFullProfile = Boolean(force) || (nowMs - _townPoseSyncState.lastFullSyncAt >= 120000) || typeof fastFn !== 'function';
 
   let reqPromise;
   if (!needFullProfile) {
@@ -6602,18 +6589,13 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   }
 
   Promise.resolve(reqPromise)
-    .then((res) => {
-      if (state.mode !== 'town' || mySeq !== _townPoseSyncState.sessionSeq) return;
-      const failed = res === false || (res && typeof res === 'object' && res.ok === false);
-      if (failed) {
-        const isQuota = Boolean(res && typeof res === 'object' && res.quota);
-        _townPoseSyncState.backoffUntil = Date.now() + (isQuota ? 20000 : 2500);
-      } else {
-        _townPoseSyncState.backoffUntil = 0;
+    .then((ok) => {
+      if (ok === false) {
+        _townPoseSyncState.backoffUntil = Date.now() + 30000;
       }
     })
     .catch(() => {
-      _townPoseSyncState.backoffUntil = Date.now() + 2500;
+      _townPoseSyncState.backoffUntil = Date.now() + 30000;
     })
     .finally(() => {
       _townPoseSyncState.inFlight = false;
@@ -6669,17 +6651,18 @@ const saoNetSmooth = (() => {
           ? remote.poseAt
           : ((typeof remote.t === 'number' && remote.t > 0) ? remote.t : null));
 
+    // [1] Stale-Echo Rejection: ignore unchanged Firestore document echoes triggered by OUR own writes!
+    if (rawTs !== null && ns.lastRawTs !== null) {
+      if (rawTs <= ns.lastRawTs) {
+        return false;
+      }
+    }
     const posDiff = Math.hypot(rx - ns.lastRawX, rz - ns.lastRawZ);
     const velDiff = Math.hypot(rvx - ns.lastRawVx, rvz - ns.lastRawVz);
     const rotDiff = Math.abs((((rr - ns.lastRawR) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     const sinceLastMs = now - ns.lastSampleMs;
-    const hasRealMotionDelta = posDiff >= 0.04 || velDiff >= 0.15 || rotDiff >= 0.08;
 
-    // [1] V21.165 Stale-Echo Rejection: ONLY drop unchanged echoes — NEVER drop genuine movement due to clock skew!
-    if (rawTs !== null && ns.lastRawTs !== null && rawTs <= ns.lastRawTs && !hasRealMotionDelta) {
-      return false;
-    }
-    if (!hasRealMotionDelta && sinceLastMs < 480) {
+    if (rawTs === null && posDiff < 0.008 && velDiff < 0.05 && rotDiff < 0.03 && sinceLastMs < 480) {
       return false;
     }
 
@@ -9513,7 +9496,9 @@ function triggerFloor9PowderKegs(kegCount = 3) {
     }
   }
 
-  const kegHp = Math.max(1100, Math.round(b.maxHp * 0.036));
+  // V21.165: Reduce Floor 9 Boss Cursed Powder Keg HP by 60% (* 0.40)
+  const baseKegHp = Math.max(1100, Math.round(b.maxHp * 0.036));
+  const kegHp = Math.max(440, Math.round(baseKegHp * 0.40));
   const baseAng = Math.random() * Math.PI * 2;
   if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerAttack(1);
   combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf97316, maxRadius: 8.0, duration: 0.50 });
@@ -10106,7 +10091,9 @@ function triggerFloor10SoulCrystals(crystalCount = 2, hasTimer = false) {
     }
   }
 
-  const cHp = Math.max(1500, Math.round(b.maxHp * (hasTimer ? 0.036 : 0.042)));
+  // V21.165: Reduce Floor 10 Boss Soul Crystal HP by 60% (* 0.40)
+  const baseCrystalHp = Math.max(1500, Math.round(b.maxHp * (hasTimer ? 0.036 : 0.042)));
+  const cHp = Math.max(600, Math.round(baseCrystalHp * 0.40));
   const baseAng = Math.random() * Math.PI * 2;
   if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerAttack(1);
   combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xa855f7, maxRadius: 8.5, duration: 0.52 });
@@ -10953,16 +10940,14 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   requestAnimationFrame(layoutGuardButton);
   setTimeout(layoutGuardButton, 120);
   setTimeout(layoutGuardButton, 320);
+  if (typeof _saoCloudModule?.setPresenceTownModeFlag === 'function') {
+    _saoCloudModule.setPresenceTownModeFlag(false);
+  }
+  _townPoseSyncState.stopSent = true;
+  _townPoseSyncState.wasMoving = false;
   if (typeof pushMySocialPresence === 'function') {
     const locTxt = state.combatType === 'duel' ? '결투장' : (state.combatType === 'boss' ? `${state.currentFloor || 1}F 보스전` : `${state.currentFloor || 1}F 던전`);
     pushMySocialPresence(locTxt);
-    // V21.165: Confirm combat presence after 550ms so any prior in-flight Town pose write can NEVER leave player stuck in Town!
-    setTimeout(() => {
-      if (state.mode === 'combat' && save && typeof pushMySocialPresence === 'function') {
-        const curLoc = state.combatType === 'duel' ? '결투장' : (state.combatType === 'boss' ? `${state.currentFloor || 1}F 보스전` : `${state.currentFloor || 1}F 던전`);
-        pushMySocialPresence(curLoc);
-      }
-    }, 550);
   }
 }
 
@@ -10989,9 +10974,18 @@ function enterTown() {
   document.getElementById('hud-floor-tag').textContent = `TOWN // ${save.unlockedFloor}F`;
   preloadWeaponIconImages();
   updateHud();
-  if (typeof startSocialSystems === 'function') startSocialSystems();
+  if (typeof _saoCloudModule?.setPresenceTownModeFlag === 'function') {
+    _saoCloudModule.setPresenceTownModeFlag(true);
+  }
+  _townPoseSyncState.lastSentAt = Date.now();
+  _townPoseSyncState.lastFullSyncAt = Date.now();
+  _townPoseSyncState.lastX = state.player.x || 0;
+  _townPoseSyncState.lastZ = state.player.z || 0;
+  _townPoseSyncState.lastRotY = state.player.rotY || Math.PI;
+  _townPoseSyncState.stopSent = true;
+  _townPoseSyncState.wasMoving = false;
+  if (typeof startSocialSystems === 'function') startSocialSystems({ skipInitialPush: true });
   if (typeof pushMySocialPresence === 'function') pushMySocialPresence('마을');
-  if (typeof syncMyTownPresencePose === 'function') syncMyTownPresencePose(0, 0, true);
   if (typeof syncTownCrowdPeersFromPresence === 'function') syncTownCrowdPeersFromPresence();
   if (typeof refreshOnlineCountBadges === 'function') refreshOnlineCountBadges();
   if (typeof saoAutoUpdater !== 'undefined' && typeof saoAutoUpdater.onEnterTown === 'function') {
@@ -11129,6 +11123,11 @@ function notifyDuelAiPlayerAttack(isSkill = false) {
 
 function startDuelCombat(cfg) {
   if (!save || !cfg) return;
+  if (!cfg._refreshGatePassed) {
+    if (!guardCombatEntryNeedsRefresh(() => startDuelCombat({ ...cfg, _refreshGatePassed: true }), '결투장')) {
+      return;
+    }
+  }
 
   const isAiMatch = Boolean(cfg.isAi);
   let escrowRes = { ok: true, escrowed: { type: 'col', col: 0, item: null } };
@@ -12243,6 +12242,11 @@ function finishDuelMatch(outcome, reasonText) {
 function startDungeonCombat(dungeonId, opts = {}) {
   const dg = DUNGEONS[dungeonId];
   if (!dg) return;
+  if (!opts._refreshGatePassed) {
+    if (!guardCombatEntryNeedsRefresh(() => startDungeonCombat(dungeonId, { ...opts, _refreshGatePassed: true }), '던전')) {
+      return;
+    }
+  }
 
   if (!opts.fromPartyLaunch) {
     const pr = getPartyRoleInfo(save);
@@ -12481,6 +12485,11 @@ function spawnDungeonWave(waveNum) {
 function startFloorCombat(floorNum, opts = {}) {
   const floorData = FLOORS.find((f) => f.floor === floorNum);
   if (!floorData || floorData.lockedFuture) return;
+  if (!opts._refreshGatePassed) {
+    if (!guardCombatEntryNeedsRefresh(() => startFloorCombat(floorNum, { ...opts, _refreshGatePassed: true }), '보스전')) {
+      return;
+    }
+  }
 
   if (!opts.fromPartyLaunch) {
     const pr = getPartyRoleInfo(save);
@@ -24044,12 +24053,30 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
-  const v2_1_165Note = {
-    version: 'v2.1.165 (현재 버전)',
+  const v2_1_167Note = {
+    version: 'v2.1.167 (현재 버전)',
     date: '2026-12-09',
     items: [
-      '[마을 실시간 멀티플레이 이동·던전 입장 즉시 연동 복구] 시계 오차로 인해 이동 패킷이 무시되던 보간 잠금 버그를 제거하고 이동 동기화를 280ms 실시간 주기로 복원(정지 시 쓰기 0회 유지), 던전·보스·결투장 입장 시 마을 위치 패킷 역덮어쓰기 차단 및 실시간 스냅샷 정리·6초 워치독을 추가해 다른 유저의 이동과 던전 퇴장이 즉시 반영되도록 개선',
-      '[대장간 강화 실패 시 천장 보정 확률 +3%로 변경] 장비 강화 실패 시 누적되는 천장 보정 확률을 기존 +15%에서 +3%로 조정하고 알림 및 확률 안내 문구를 일괄 동기화'
+      '[서버 점검 잠금 화면 & 자동 종료 시스템 도입] 점검 모드 활성화 시 캐릭터 선택 화면 진입 전에 [점검 중 입니다.] 전체 화면을 표시하고 5초 후 게임 엔진·사운드·연결을 정지해 안전하게 종료 (version.json의 maintenance 값으로 즉시 ON/OFF 전환 가능)',
+      '[관리자 전용 접속 버튼 추가] 점검 화면 하단에 [🔑 관리자 접속] 버튼을 배치해 관리자 암호 입력 시 점검 중에도 정상 테스트·플레이 가능',
+      '[미새로고침 유저 던전·보스·결투 입장 차단] 게임 도중 새 패치가 배포되거나 점검이 시작되면 새로고침하기 전까지 던전·층 보스·결투장 입장을 즉시 차단하고 새로고침 안내창을 표시'
+    ]
+  };
+  const v2_1_166Note = {
+    version: 'v2.1.166',
+    date: '2026-12-09',
+    items: [
+      '[Firebase 무료 플랜 초절약 모드 적용 (마을 실시간 유저 유지 + DB 사용량 ~96% 절감)] 마을에서 실시간 접속 유저·말풍선·이동 모습을 계속 보면서도 Firestore 할당량이 터지지 않도록 전면 최적화 — 걷는 동안 연속 전송(550ms) 대신 이동 후 멈출 때만 최소 8초 간격으로 위치를 동기화하고, 하트비트 115초(TTL 4분)·마을/전투 진입 중복 쓰기 제거·계정 저장 12초 통합 + 변경 시에만 랭킹 갱신·랭킹/길드 60초 메모리 캐시·채팅/접속자 초기 읽기 축소(20/30건)·버전 체크 DB 구독 제거를 적용',
+      '[초기 로딩 구버전 스킬 아이콘 404 경고 정리] 현재 사용하는 6종 무기 스킬 아이콘만 프리로드하도록 정리해 콘솔 404 로그 스팸을 제거하고 초기 로딩 속도를 개선'
+    ]
+  };
+  const v2_1_165Note = {
+    version: 'v2.1.165',
+    date: '2026-12-09',
+    items: [
+      '[마을 멀티플레이 잔상·던전 이동 미반영·랭킹 DB 조회 누락 완전 수정] 랭킹·접속자·길드 쿼리를 현재 베타 시즌(betaEpoch) 전용 필터로 전환해 구버전 데이터가 랭킹을 밀어내던 문제를 해결하고, 마을 체류 잔상 버그(3~6분 유령 유지) 제거·온라인 TTL 75초/하트비트 28초 단축·전투 입장 시 마을 위치 덮어쓰기 차단·탭 종료 keepalive 오프라인 전송·랭킹 실시간 DB 상태 표시 및 [🔄 새로고침] 버튼을 추가',
+      '[대장간 강화 실패 시 확률 보정 +3%로 하향] 강화 실패 시 누적되는 천장 확률 보정을 기존 +15%에서 +3%로 낮춰 고강화 난이도를 조정 (안내 토스트 및 확률 정보 표시 동시 반영)',
+      '[9층·10층 보스 소환 오브젝트 체력 -60% 하향] 9층 보스 [저주받은 화약통]과 10층 보스 [망령·불멸 영혼석]의 체력을 기존 대비 60% 낮춰(보스 최대 HP의 1.44~1.68%) 패턴 파훼 부담을 완화'
     ]
   };
   const v2_1_164Note = {
@@ -26102,7 +26129,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -26585,8 +26612,12 @@ function renderPartyModal() {
     bodyEl.innerHTML = `
       <div class="sao-section-box">
         <div class="sao-sec-head">
-          <span>☁️ 서버 연동 (${cs.status === 'online' ? '접속됨' : '로컬 저장'})</span>
-          <small>자동 동기화</small>
+          <span>${cs.quotaLimited
+            ? '⚠️ DB 무료 한도 초과 (오후 5시 초기화)'
+            : (cs.presenceFromCache
+                ? '🟠 서버 재연결 중 (캐시)'
+                : (cs.status === 'online' ? '🟢 DB 실시간 연결됨' : '⚪ 로컬 저장 모드'))}</span>
+          <button type="button" class="sao-mini-btn" id="btn-sao-rank-refresh">🔄 새로고침</button>
         </div>
         <div class="sao-rank-subtabs">
           <button type="button" class="sao-rank-subtab${rankSub === 'cp' ? ' active' : ''}" data-ranktab="cp">⚔️ 전투력 랭킹</button>
@@ -26608,11 +26639,34 @@ function renderPartyModal() {
         renderPartyModal();
       });
     });
-    // V21.134: Silently sync current character to cloud in background when opening Ranking (no manual save button needed!)
-    if (cs.status === 'online') {
-      saveCloudAccountNow(account).then(() => refreshLeaderboardUi()).catch(() => {});
+    document.getElementById('btn-sao-rank-refresh')?.addEventListener('click', async () => {
+      const nowClick = Date.now();
+      if (nowClick - (window._saoLastRankManualRefreshMs || 0) < 10000) {
+        showToast('⏳ 랭킹 새로고침은 10초마다 가능합니다. (DB 절약 모드)');
+        return;
+      }
+      window._saoLastRankManualRefreshMs = nowClick;
+      const btn = document.getElementById('btn-sao-rank-refresh');
+      if (btn) { btn.disabled = true; btn.textContent = '동기화 중…'; }
+      try {
+        if (save) getPlayerStats();
+        await saveCloudAccountNow(account);
+      } catch {}
+      await refreshLeaderboardUi(true);
+      if (btn) { btn.disabled = false; btn.textContent = '🔄 새로고침'; }
+    });
+    // V21.166 Ultra-Economy: Single cached leaderboard read (60s cache) — never double-fetch!
+    if (cs.status === 'online' && save) {
+      try { getPlayerStats(); } catch {}
+      const needSyncNow = Boolean(cs.pendingAccountSave) || (Date.now() - Number(cs.lastSyncAt || 0) >= 60000);
+      if (needSyncNow) {
+        saveCloudAccountNow(account).catch(() => {}).finally(() => refreshLeaderboardUi(false));
+      } else {
+        refreshLeaderboardUi(false);
+      }
+    } else {
+      refreshLeaderboardUi(false);
     }
-    refreshLeaderboardUi();
     return;
   }
 
@@ -26892,22 +26946,22 @@ function getBossClearedFloor(charObj = save) {
   return Math.max(maxArr, Math.floor(Number(charObj.clearedBossFloor || 0)));
 }
 
-async function refreshLeaderboardUi() {
+async function refreshLeaderboardUi(forceRefresh = false) {
   const listEl = document.getElementById('cloud-lb-list');
   if (!listEl) return;
   const rankMode = state.rankingSubTab === 'duel' ? 'duel' : 'cp';
   try {
     const rows = rankMode === 'duel'
       ? await (typeof _saoCloudModule?.fetchPvpDuelLeaderboard === 'function'
-          ? _saoCloudModule.fetchPvpDuelLeaderboard(20)
+          ? _saoCloudModule.fetchPvpDuelLeaderboard(20, forceRefresh)
           : (async () => {
-              const allRows = await fetchCpLeaderboard(60);
+              const allRows = await fetchCpLeaderboard(60, forceRefresh);
               return (allRows || [])
                 .filter((r) => r && (Number(r.pvpDuelWins || 0) + Number(r.pvpDuelLosses || 0) + Number(r.pvpDuelDraws || 0)) > 0)
                 .sort((a, b) => Number(b.pvpDuelWins || 0) - Number(a.pvpDuelWins || 0) || Number(b.cp || 0) - Number(a.cp || 0))
                 .slice(0, 20);
             })())
-      : await fetchCpLeaderboard(20);
+      : await fetchCpLeaderboard(20, forceRefresh);
     if (!rows || rows.length === 0) {
       listEl.innerHTML = rankMode === 'duel'
         ? '<div style="color:#94a3b8;font-size:11px;text-align:center;padding:14px">아직 등록된 온라인 PvP 결투 기록이 없습니다.<br/><small style="color:#64748b">(AI 결투는 랭킹에 집계되지 않습니다)</small></div>'
@@ -26915,15 +26969,7 @@ async function refreshLeaderboardUi() {
       return;
     }
 
-    const missingUids = rows
-      .map((r) => r?.ownerUid)
-      .filter((uid) => uid && !socialState.presenceMap[uid]);
-    if (missingUids.length > 0) {
-      try {
-        const fetched = await fetchPresenceByUids(missingUids);
-        Object.assign(socialState.presenceMap, fetched);
-      } catch {}
-    }
+    // V21.166 Ultra-Economy: Skip per-row fetchPresenceByUids fan-out reads (uses already-cached presenceMap!)
 
     const myUid = getCloudStatus().uid;
     const localChars = Array.isArray(account?.characters) ? account.characters : [];
@@ -27066,8 +27112,12 @@ async function refreshLeaderboardUi() {
         });
       });
     });
-  } catch {
-    listEl.innerHTML = '<div style="color:#94a3b8;font-size:11px;text-align:center;padding:10px">랭킹을 불러올 수 없습니다.</div>';
+  } catch (err) {
+    const errMsg = String(err?.code || err?.message || '');
+    const isQuotaErr = errMsg.includes('resource-exhausted') || /quota/i.test(errMsg);
+    listEl.innerHTML = isQuotaErr
+      ? '<div style="color:#fbbf24;font-size:11.5px;text-align:center;padding:12px;line-height:1.45">⚠️ Firebase 일일 무료 할당량이 초과되어 DB 조회가 일시 제한되었습니다.<br/><small style="color:#94a3b8">(매일 오후 5시 자동 초기화 / Firebase Blaze 전환 시 즉시 해제)</small></div>'
+      : `<div style="color:#f87171;font-size:11px;text-align:center;padding:10px">랭킹 DB 연결 실패 (${escapeSocialHtml(err?.code || '네트워크 오류')})</div>`;
   }
 }
 
@@ -27108,8 +27158,8 @@ const _camGoalVec = new THREE.Vector3();
 function animate(now) {
   requestAnimationFrame(animate);
 
-  // 1) Pause 3D loop completely when tab/app is in background
-  if (document.hidden) {
+  // 1) Pause 3D loop completely when tab/app is in background OR during Maintenance shutdown!
+  if (document.hidden || (typeof saoMaintenanceGate !== 'undefined' && saoMaintenanceGate.isBlockedForUser())) {
     lastTime = now;
     return;
   }
@@ -28257,11 +28307,335 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.165';
+const SAO_CLIENT_VERSION = '2.1.167';
+// V21.167 Maintenance Default & Admin Access Passcode (live-overridable via ./version.json!)
+const SAO_MAINTENANCE_DEFAULT_ON = true;
+const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
+
+const saoMaintenanceGate = (() => {
+  const ADMIN_BYPASS_KEY = 'aincrad_admin_maint_bypass_v1';
+  let maintenanceActive = SAO_MAINTENANCE_DEFAULT_ON;
+  let maintenanceTitle = '점검 중 입니다.';
+  let maintenanceMessage = '현재 서버 점검을 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.';
+  let adminCode = SAO_ADMIN_DEFAULT_CODE;
+  let adminBypass = false;
+  let isShutDown = false;
+  let shutdownTimerId = null;
+  let shutdownSec = 5;
+  let bootUnlockedOnce = false;
+  let adminInputOpen = false;
+
+  try {
+    adminBypass = sessionStorage.getItem(ADMIN_BYPASS_KEY) === '1';
+  } catch {}
+
+  function isAdminBypass() {
+    return Boolean(adminBypass);
+  }
+
+  function isMaintenanceActive() {
+    return Boolean(maintenanceActive);
+  }
+
+  function isBlockedForUser() {
+    return Boolean(maintenanceActive && !adminBypass);
+  }
+
+  function clearShutdownCountdown() {
+    if (shutdownTimerId) {
+      clearInterval(shutdownTimerId);
+      shutdownTimerId = null;
+    }
+  }
+
+  function ensureAdminPill() {
+    if (typeof document === 'undefined' || !document.body) return;
+    let pill = document.getElementById('sao-admin-maint-pill');
+    const showPill = Boolean(maintenanceActive && adminBypass);
+    if (!showPill) {
+      if (pill) pill.remove();
+      return;
+    }
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'sao-admin-maint-pill';
+      pill.className = 'sao-admin-maint-pill';
+      pill.innerHTML = `<span>🔑 관리자 접속 중 (점검 모드 ON)</span><button type="button" id="btn-sao-admin-relock">잠금</button>`;
+      document.body.appendChild(pill);
+      pill.querySelector('#btn-sao-admin-relock')?.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        revokeAdminBypass();
+      });
+    }
+  }
+
+  function ensureOverlayEl() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    let el = document.getElementById('sao-maintenance-overlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'sao-maintenance-overlay';
+      el.className = 'sao-maint-overlay hidden';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function stopGameSystemsForShutdown() {
+    isShutDown = true;
+    try { if (typeof AincradBgmManager !== 'undefined' && typeof AincradBgmManager.setEnabled === 'function') AincradBgmManager.setEnabled(false); } catch {}
+    try { if (typeof stopSocialPresenceLoop === 'function') stopSocialPresenceLoop(true); } catch {}
+    try { if (typeof teardownSocialSubscriptions === 'function') teardownSocialSubscriptions(); } catch {}
+    try { if (typeof hideSaoLoadingScreen === 'function') hideSaoLoadingScreen(); } catch {}
+    try {
+      document.getElementById('char-screen')?.classList.add('hidden');
+      document.getElementById('ui-layer')?.classList.add('hidden');
+      document.getElementById('sao-loading-screen')?.classList.add('hidden');
+      const gc = document.getElementById('game-container');
+      if (gc) gc.style.visibility = 'hidden';
+    } catch {}
+  }
+
+  function executeGameShutdown() {
+    clearShutdownCountdown();
+    stopGameSystemsForShutdown();
+    // Flush any pending save before closing
+    try {
+      if (typeof _saoCloudModule?.flushPendingCloudSave === 'function') _saoCloudModule.flushPendingCloudSave();
+    } catch {}
+    // Attempt browser tab/window close (works for PWA / script-opened tabs)
+    try { window.close(); } catch {}
+    try { window.open('', '_self'); window.close(); } catch {}
+    renderOverlay();
+  }
+
+  function startShutdownCountdown(sec = 5) {
+    if (!isBlockedForUser() || isShutDown) return;
+    if (shutdownTimerId) return;
+    shutdownSec = Math.max(1, sec);
+    renderOverlay();
+    shutdownTimerId = setInterval(() => {
+      if (!isBlockedForUser()) {
+        clearShutdownCountdown();
+        return;
+      }
+      shutdownSec -= 1;
+      if (shutdownSec <= 0) {
+        executeGameShutdown();
+      } else {
+        const cntEl = document.getElementById('sao-maint-sec');
+        if (cntEl) cntEl.textContent = String(Math.max(1, shutdownSec));
+      }
+    }, 1000);
+  }
+
+  function unlockAsAdmin() {
+    adminBypass = true;
+    isShutDown = false;
+    adminInputOpen = false;
+    clearShutdownCountdown();
+    try { sessionStorage.setItem(ADMIN_BYPASS_KEY, '1'); } catch {}
+    const el = document.getElementById('sao-maintenance-overlay');
+    if (el) el.classList.add('hidden');
+    const gc = document.getElementById('game-container');
+    if (gc) gc.style.visibility = '';
+    ensureAdminPill();
+    startBootIfNotStarted();
+    if (typeof showToast === 'function') {
+      showToast('🔑 관리자 권한으로 접속했습니다. (일반 유저는 점검 화면 차단 중)');
+    }
+  }
+
+  function revokeAdminBypass() {
+    adminBypass = false;
+    isShutDown = false;
+    adminInputOpen = false;
+    try { sessionStorage.removeItem(ADMIN_BYPASS_KEY); } catch {}
+    ensureAdminPill();
+    if (maintenanceActive) {
+      activateMaintenanceScreen(true);
+    }
+  }
+
+  function startBootIfNotStarted() {
+    if (bootUnlockedOnce) {
+      if (!save) {
+        if (typeof openCharacterScreen === 'function') openCharacterScreen(false);
+      } else {
+        document.getElementById('ui-layer')?.classList.remove('hidden');
+      }
+      return;
+    }
+    bootUnlockedOnce = true;
+    if (typeof openCharacterScreen === 'function') openCharacterScreen(false);
+    if (typeof runInitialBootPreload === 'function') runInitialBootPreload();
+  }
+
+  function renderOverlay() {
+    const el = ensureOverlayEl();
+    if (!el) return;
+    if (!isBlockedForUser()) {
+      el.classList.add('hidden');
+      ensureAdminPill();
+      return;
+    }
+    el.classList.remove('hidden');
+    const safeTitle = String(maintenanceTitle || '점검 중 입니다.')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeMsg = String(maintenanceMessage || '현재 서버 점검을 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br/>');
+
+    const statusHtml = isShutDown
+      ? `<div class="sao-maint-closed-box">⏻ <strong>게임이 종료되었습니다.</strong><br/><span>브라우저 창(탭)을 닫아 주세요.</span></div>`
+      : `<div class="sao-maint-timer-box">⏳ <strong id="sao-maint-sec">${Math.max(1, shutdownSec)}</strong>초 후 게임이 자동 종료됩니다.</div>
+         <button type="button" class="sao-maint-close-btn" id="btn-sao-maint-close-now">🚪 지금 게임 종료</button>`;
+
+    const adminFormHtml = adminInputOpen
+      ? `<form class="sao-maint-admin-form" id="sao-maint-admin-form" autocomplete="off">
+           <input type="password" id="sao-maint-admin-input" placeholder="관리자 암호 입력" maxlength="32" />
+           <button type="submit" class="sao-maint-admin-ok">입장</button>
+         </form>
+         <div class="sao-maint-admin-err" id="sao-maint-admin-err"></div>`
+      : '';
+
+    el.innerHTML = `
+      <div class="sao-maint-card">
+        <div class="sao-maint-tag">AINCRAD SYSTEM // MAINTENANCE</div>
+        <div class="sao-maint-icon" aria-hidden="true">${isShutDown ? '⏻' : '🔧'}</div>
+        <h2 class="sao-maint-title">${safeTitle}</h2>
+        <p class="sao-maint-desc">${safeMsg}</p>
+        ${statusHtml}
+        <div class="sao-maint-admin-wrap">
+          <button type="button" class="sao-maint-admin-btn" id="btn-sao-maint-admin">🔑 관리자 접속</button>
+          ${adminFormHtml}
+        </div>
+      </div>
+    `;
+
+    el.querySelector('#btn-sao-maint-close-now')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      executeGameShutdown();
+    });
+
+    el.querySelector('#btn-sao-maint-admin')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      adminInputOpen = !adminInputOpen;
+      if (adminInputOpen) clearShutdownCountdown();
+      renderOverlay();
+      if (adminInputOpen) {
+        setTimeout(() => document.getElementById('sao-maint-admin-input')?.focus(), 40);
+      } else if (!isShutDown) {
+        startShutdownCountdown(5);
+      }
+    });
+
+    el.querySelector('#sao-maint-admin-form')?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const inp = document.getElementById('sao-maint-admin-input');
+      const errEl = document.getElementById('sao-maint-admin-err');
+      const entered = String(inp?.value || '').trim();
+      if (!entered) {
+        if (errEl) errEl.textContent = '관리자 암호를 입력해 주세요.';
+        return;
+      }
+      if (entered === String(adminCode || SAO_ADMIN_DEFAULT_CODE)) {
+        unlockAsAdmin();
+      } else {
+        if (errEl) errEl.textContent = '❌ 관리자 암호가 올바르지 않습니다.';
+        if (inp) { inp.value = ''; inp.focus(); }
+      }
+    });
+  }
+
+  function activateMaintenanceScreen(immediateCountdown = true) {
+    if (!isBlockedForUser()) {
+      ensureAdminPill();
+      return;
+    }
+    try { if (typeof closeAllModals === 'function') closeAllModals(); } catch {}
+    try { if (typeof resetMovementInput === 'function') resetMovementInput(); } catch {}
+    try { if (typeof AincradBgmManager !== 'undefined' && typeof AincradBgmManager.setEnabled === 'function') AincradBgmManager.setEnabled(false); } catch {}
+    try { if (typeof hideSaoLoadingScreen === 'function') hideSaoLoadingScreen(); } catch {}
+    document.getElementById('char-screen')?.classList.add('hidden');
+    document.getElementById('ui-layer')?.classList.add('hidden');
+    document.getElementById('sao-loading-screen')?.classList.add('hidden');
+    renderOverlay();
+    if (immediateCountdown && !isShutDown && !adminInputOpen) {
+      startShutdownCountdown(5);
+    }
+  }
+
+  function applyRemoteConfig(data) {
+    if (!data || typeof data !== 'object') return;
+    if (typeof data.maintenanceTitle === 'string' && data.maintenanceTitle.trim()) {
+      maintenanceTitle = data.maintenanceTitle.trim();
+    }
+    if (typeof data.maintenanceMessage === 'string' && data.maintenanceMessage.trim()) {
+      maintenanceMessage = data.maintenanceMessage.trim();
+    }
+    if (typeof data.adminCode === 'string' && data.adminCode.trim()) {
+      adminCode = data.adminCode.trim();
+    }
+    if (typeof data.maintenance === 'boolean') {
+      const prevActive = maintenanceActive;
+      maintenanceActive = data.maintenance;
+      if (!maintenanceActive) {
+        clearShutdownCountdown();
+        isShutDown = false;
+        const el = document.getElementById('sao-maintenance-overlay');
+        if (el) el.classList.add('hidden');
+        const gc = document.getElementById('game-container');
+        if (gc) gc.style.visibility = '';
+        ensureAdminPill();
+        startBootIfNotStarted();
+      } else if (!adminBypass) {
+        if (state?.mode === 'combat') {
+          // Do not abruptly wipe mid-fight; block next dungeon entry & shut down immediately upon entering Town!
+          if (!prevActive && typeof showToast === 'function') {
+            showToast('🔧 서버 점검이 시작되었습니다. 전투 종료 후 게임이 종료됩니다.');
+          }
+        } else {
+          if (save && typeof persistSave === 'function') persistSave();
+          if (typeof _saoCloudModule?.flushPendingCloudSave === 'function') _saoCloudModule.flushPendingCloudSave();
+          activateMaintenanceScreen(true);
+        }
+      } else {
+        ensureAdminPill();
+      }
+    }
+  }
+
+  function onEnterTownCheck() {
+    if (isBlockedForUser()) {
+      if (save && typeof persistSave === 'function') persistSave();
+      if (typeof _saoCloudModule?.flushPendingCloudSave === 'function') _saoCloudModule.flushPendingCloudSave();
+      activateMaintenanceScreen(true);
+      return true;
+    }
+    return false;
+  }
+
+  return {
+    isAdminBypass,
+    isMaintenanceActive,
+    isBlockedForUser,
+    isShutDown: () => isShutDown,
+    activateMaintenanceScreen,
+    applyRemoteConfig,
+    onEnterTownCheck,
+    startBootIfNotStarted,
+    ensureAdminPill
+  };
+})();
+
 const saoAutoUpdater = (() => {
   const AUTO_TRY_STORAGE_KEY = 'aincrad_auto_patch_attempt_v1';
   const POLL_INTERVAL_MS = 45000;
-  const MIN_CHECK_GAP_MS = 8000;
+  const MIN_CHECK_GAP_MS = 4000;
 
   let detectedVersion = null;
   let detectedNote = '';
@@ -28271,8 +28645,6 @@ const saoAutoUpdater = (() => {
   let countdownSec = 0;
   let reloadingNow = false;
   let manualOnlyMode = false;
-  let unsubServerVer = null;
-  let publishedSelfVer = false;
 
   const cmpVer = (a, b) => {
     if (typeof _saoCloudModule?.compareClientVersions === 'function') {
@@ -28286,15 +28658,6 @@ const saoAutoUpdater = (() => {
       if ((pa[i] || 0) < (pb[i] || 0)) return -1;
     }
     return 0;
-  };
-
-  const isLocalDevHost = () => {
-    try {
-      const h = String(window.location?.hostname || '').toLowerCase();
-      return !h || h === 'localhost' || h === '127.0.0.1' || h === '0.0.0.0' || window.location?.protocol === 'file:';
-    } catch {
-      return false;
-    }
   };
 
   const wasRecentlyAttempted = (ver) => {
@@ -28337,13 +28700,26 @@ const saoAutoUpdater = (() => {
   const renderBanner = () => {
     const el = ensureBannerEl();
     if (!el) return;
-    if (!detectedVersion) {
+    if (saoMaintenanceGate.isBlockedForUser() && state?.mode !== 'combat') {
+      el.classList.add('hidden');
+      return;
+    }
+    const maintCombatNotice = saoMaintenanceGate.isBlockedForUser() && state?.mode === 'combat';
+    if (!detectedVersion && !maintCombatNotice) {
       el.classList.add('hidden');
       return;
     }
     const inCombat = state?.mode === 'combat';
     el.classList.remove('hidden');
     el.classList.toggle('in-combat', inCombat);
+
+    if (maintCombatNotice) {
+      el.innerHTML = `
+        <span class="sao-upd-ico">🔧</span>
+        <span class="sao-upd-txt"><strong>서버 점검 시작됨</strong> · 전투 종료 후 게임이 종료됩니다</span>
+      `;
+      return;
+    }
 
     if (reloadingNow) {
       el.innerHTML = `
@@ -28364,8 +28740,8 @@ const saoAutoUpdater = (() => {
     if (manualOnlyMode) {
       el.innerHTML = `
         <span class="sao-upd-ico">🔄</span>
-        <span class="sao-upd-txt">새 패치 <strong>v${detectedVersion}</strong>가 있습니다</span>
-        <button type="button" class="sao-upd-btn" id="btn-sao-apply-update">⚡ 지금 업데이트</button>
+        <span class="sao-upd-txt">새 패치 <strong>v${detectedVersion}</strong> — 새로고침 전 던전 입장 불가</span>
+        <button type="button" class="sao-upd-btn" id="btn-sao-apply-update">⚡ 지금 새로고침</button>
       `;
     } else {
       const secTxt = Math.max(1, countdownSec);
@@ -28388,17 +28764,17 @@ const saoAutoUpdater = (() => {
   ]);
 
   async function applyUpdateReload(isManualClick = false) {
-    if (reloadingNow || !detectedVersion) return;
+    if (reloadingNow) return;
     if (!isManualClick && state?.mode === 'combat') {
       renderBanner();
       return;
     }
+    const targetVer = detectedVersion || SAO_CLIENT_VERSION;
     reloadingNow = true;
     clearCountdown();
     renderBanner();
-    markAttempted(detectedVersion);
+    markAttempted(targetVer);
 
-    // [1] Safely flush local & cloud character save before reloading!
     try {
       if (save && typeof persistSave === 'function') {
         persistSave();
@@ -28410,7 +28786,6 @@ const saoAutoUpdater = (() => {
       }
     } catch {}
 
-    // [2] Force-refresh cached module files in browser HTTP cache before reloading!
     try {
       const bustFiles = ['./index.html', './js/main.js', './js/cloud.js', './party.css', './style.css'];
       await withTimeout(
@@ -28419,7 +28794,6 @@ const saoAutoUpdater = (() => {
       );
     } catch {}
 
-    // [3] Clear any Cache API entries if present
     try {
       if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
         const keysList = await caches.keys();
@@ -28427,11 +28801,10 @@ const saoAutoUpdater = (() => {
       }
     } catch {}
 
-    // [4] Navigate with cache-busting query string (?v=X.Y.Z&t=...)
     try {
       const url = new URL(window.location.href);
       url.hash = '';
-      url.searchParams.set('v', detectedVersion);
+      url.searchParams.set('v', targetVer);
       url.searchParams.set('t', String(Date.now()));
       window.location.replace(url.toString());
     } catch {
@@ -28495,30 +28868,27 @@ const saoAutoUpdater = (() => {
   }
 
   async function checkNow(force = false) {
-    if (reloadingNow || checkInFlight) return false;
+    if (reloadingNow || checkInFlight) return { hasUpdate: Boolean(detectedVersion), maintenance: saoMaintenanceGate.isMaintenanceActive() };
     const now = Date.now();
-    if (!force && now - lastCheckMs < MIN_CHECK_GAP_MS) return false;
+    if (!force && now - lastCheckMs < MIN_CHECK_GAP_MS) {
+      return { hasUpdate: Boolean(detectedVersion), maintenance: saoMaintenanceGate.isMaintenanceActive() };
+    }
     lastCheckMs = now;
     checkInFlight = true;
     try {
       const res = await fetch(`./version.json?t=${now}`, { cache: 'no-store' });
-      if (!res || !res.ok) return false;
+      if (!res || !res.ok) return { hasUpdate: Boolean(detectedVersion), maintenance: saoMaintenanceGate.isMaintenanceActive() };
       const data = await res.json();
+      saoMaintenanceGate.applyRemoteConfig(data);
       const remoteVer = String(data?.version || '').trim().replace(/^v/i, '');
-      if (!remoteVer) return false;
-
-      const diff = cmpVer(remoteVer, SAO_CLIENT_VERSION);
-      if (diff > 0) {
+      if (remoteVer && cmpVer(remoteVer, SAO_CLIENT_VERSION) > 0) {
         onNewVersionConfirmed(remoteVer, String(data?.note || ''));
-        return true;
+        return { hasUpdate: true, version: remoteVer, maintenance: saoMaintenanceGate.isMaintenanceActive() };
       }
-      if (diff === 0 && !publishedSelfVer && !isLocalDevHost() && typeof _saoCloudModule?.publishServerClientVersionIfNewer === 'function') {
-        publishedSelfVer = true;
-        _saoCloudModule.publishServerClientVersionIfNewer(SAO_CLIENT_VERSION, String(data?.note || '')).catch(() => {});
-      }
-      return false;
+      renderBanner();
+      return { hasUpdate: Boolean(detectedVersion), maintenance: saoMaintenanceGate.isMaintenanceActive() };
     } catch {
-      return false;
+      return { hasUpdate: Boolean(detectedVersion), maintenance: saoMaintenanceGate.isMaintenanceActive() };
     } finally {
       checkInFlight = false;
     }
@@ -28536,17 +28906,11 @@ const saoAutoUpdater = (() => {
   }
 
   function onCloudReady() {
-    if (!unsubServerVer && typeof _saoCloudModule?.subscribeServerClientVersion === 'function') {
-      unsubServerVer = _saoCloudModule.subscribeServerClientVersion((info) => {
-        if (info?.version && cmpVer(info.version, SAO_CLIENT_VERSION) > 0) {
-          checkNow(false);
-        }
-      });
-    }
-    setTimeout(() => checkNow(true), 2500);
+    setTimeout(() => checkNow(true), 1200);
   }
 
   function onEnterTown() {
+    if (saoMaintenanceGate.onEnterTownCheck()) return;
     if (detectedVersion && !reloadingNow) {
       startSafeCountdown(3);
     } else {
@@ -28554,7 +28918,16 @@ const saoAutoUpdater = (() => {
     }
   }
 
-  setTimeout(() => checkNow(true), 6000);
+  function hasPendingUpdate() {
+    return Boolean(detectedVersion);
+  }
+
+  function getDetectedVersion() {
+    return detectedVersion;
+  }
+
+  // Immediate check on page boot + background poll + tab return check
+  setTimeout(() => checkNow(true), 120);
   setInterval(() => {
     if (!document.hidden) checkNow(false);
   }, POLL_INTERVAL_MS);
@@ -28568,10 +28941,78 @@ const saoAutoUpdater = (() => {
     observePresenceList,
     onCloudReady,
     onEnterTown,
-    applyUpdateReload
+    applyUpdateReload,
+    hasPendingUpdate,
+    getDetectedVersion
   };
 })();
 window.checkAincradUpdateNow = () => saoAutoUpdater.checkNow(true);
+
+// V21.167: Strict Pre-Refresh Dungeon / Boss / Duel Entry Gate!
+// Players who are still running in-game without refreshing after a new patch or maintenance activation CANNOT enter combat!
+let _combatRefreshCheckInFlight = false;
+function guardCombatEntryNeedsRefresh(retryLaunchFn, contentLabel = '던전') {
+  if (saoMaintenanceGate.isAdminBypass()) return true;
+
+  const showBlockPrompt = (isMaint) => {
+    const newVer = saoAutoUpdater.getDetectedVersion();
+    const titleTxt = isMaint ? '서버 점검 중입니다' : '새로고침이 필요합니다';
+    const descHtml = isMaint
+      ? '현재 <strong>서버 점검</strong>이 진행 중이어서<br/>새로고침 전에는 던전·보스·결투장에 입장할 수 없습니다.'
+      : `새 패치(<strong>v${newVer || '최신'}</strong>)가 배포되었습니다.<br/><strong>새로고침</strong>을 완료해야 ${contentLabel}에 입장할 수 있습니다.`;
+    if (typeof openSaoActionConfirmModal === 'function') {
+      openSaoActionConfirmModal({
+        tag: isMaint ? 'SYSTEM // MAINTENANCE' : 'SYSTEM // UPDATE REQUIRED',
+        emblem: isMaint ? '🔧' : '🔄',
+        title: titleTxt,
+        descHtml,
+        subText: '저장 후 최신 상태로 새로고침됩니다.',
+        okText: '🔄 지금 새로고침',
+        cancelText: '닫기',
+        tone: 'amber',
+        onConfirm: () => {
+          saoAutoUpdater.applyUpdateReload(true);
+        }
+      });
+    } else if (typeof showToast === 'function') {
+      showToast(isMaint ? '🔧 서버 점검 중입니다. 새로고침해 주세요!' : '🔄 새 패치가 배포되었습니다. 새로고침 후 입장해 주세요!');
+    }
+  };
+
+  if (saoMaintenanceGate.isBlockedForUser()) {
+    showBlockPrompt(true);
+    return false;
+  }
+  if (saoAutoUpdater.hasPendingUpdate()) {
+    showBlockPrompt(false);
+    return false;
+  }
+
+  // Run an ultra-fast live ./version.json check (max 750ms) before letting them enter combat!
+  if (!_combatRefreshCheckInFlight && typeof retryLaunchFn === 'function') {
+    _combatRefreshCheckInFlight = true;
+    Promise.race([
+      saoAutoUpdater.checkNow(true),
+      new Promise((r) => setTimeout(() => r(null), 750))
+    ]).then(() => {
+      _combatRefreshCheckInFlight = false;
+      if (saoMaintenanceGate.isBlockedForUser()) {
+        showBlockPrompt(true);
+        return;
+      }
+      if (saoAutoUpdater.hasPendingUpdate()) {
+        showBlockPrompt(false);
+        return;
+      }
+      retryLaunchFn();
+    }).catch(() => {
+      _combatRefreshCheckInFlight = false;
+      retryLaunchFn();
+    });
+    return false;
+  }
+  return true;
+}
 
 initFirebaseCloud({
   onAuthUpdated: () => {
@@ -28783,7 +29224,6 @@ function teardownSocialSubscriptions() {
   if (socialState.unsubPresence) { try { socialState.unsubPresence(); } catch {} socialState.unsubPresence = null; }
   if (socialState.unsubFriends) { try { socialState.unsubFriends(); } catch {} socialState.unsubFriends = null; }
   if (socialState.friendsTickTimer) { clearInterval(socialState.friendsTickTimer); socialState.friendsTickTimer = null; }
-  if (socialState.townWatchdogTimer) { clearInterval(socialState.townWatchdogTimer); socialState.townWatchdogTimer = null; }
   socialState.subscribedUid = null;
   socialState.acceptedFriends = [];
   socialState.incomingRequests = [];
@@ -29415,16 +29855,22 @@ function scheduleSocialReconnect(err, sourceTag = '') {
   }, delayMs);
 }
 
-function startSocialSystems() {
+function startSocialSystems(opts = {}) {
   const cs = getCloudStatus();
   if (!cs.uid || !save) return;
 
-  pushMySocialPresence();
+  if (!opts?.skipInitialPush) {
+    const sinceLast = Date.now() - Number(cs.lastPresenceWriteAt || 0);
+    if (sinceLast >= 25000) pushMySocialPresence();
+  }
   if (!socialState.presenceTimer) {
     socialState.presenceTimer = setInterval(() => {
-      // V21.163: Keep 50s presence heartbeat alive even when alt-tabbed so players don't drop offline
-      if (save) pushMySocialPresence();
-    }, 50000);
+      // V21.166 Ultra-Economy: 115s heartbeat paired with 4-min TTL (skips if tab hidden or wrote within 90s!)
+      if (!save || document.hidden) return;
+      const curCs = getCloudStatus();
+      if (Date.now() - Number(curCs.lastPresenceWriteAt || 0) < 90000) return;
+      pushMySocialPresence();
+    }, 115000);
   }
 
   if (!socialState.friendsTickTimer) {
@@ -29478,63 +29924,49 @@ function startSocialSystems() {
     });
   }
 
-  const applyPresenceListUpdate = (list) => {
-    const nowLive = Date.now();
-    socialState.lastPresenceSnapAt = nowLive;
-    const seenUids = new Set();
-    const myUidCur = getCloudStatus().uid;
-    const friendUidSet = new Set([
-      ...(socialState.acceptedFriends || []).map((x) => x.otherUid),
-      ...(socialState.incomingRequests || []).map((x) => x.otherUid),
-      ...(socialState.outgoingRequests || []).map((x) => x.otherUid)
-    ]);
-
-    (list || []).forEach((p) => {
-      if (!p || !p.uid) return;
-      seenUids.add(p.uid);
-      const prev = socialState.presenceMap[p.uid];
-      const changed = !prev
-        || prev.x !== p.x
-        || prev.z !== p.z
-        || prev.inTown !== p.inTown
-        || prev.location !== p.location
-        || prev.poseSeq !== p.poseSeq
-        || prev.poseAt !== p.poseAt
-        || prev.lastSeenAt !== p.lastSeenAt;
-      const mergedLiveAt = p.online === false
-        ? 0
-        : Math.max(
-            Number(p._liveUpdatedAt || 0),
-            changed ? nowLive : Number(prev?._liveUpdatedAt || 0)
-          );
-      socialState.presenceMap[p.uid] = {
-        ...p,
-        _liveUpdatedAt: mergedLiveAt
-      };
-    });
-
-    // V21.165: Prune stale non-friend UIDs that fell out of the live snapshot so ghost players never linger in Town!
-    Object.keys(socialState.presenceMap).forEach((uid) => {
-      if (seenUids.has(uid) || uid === myUidCur || friendUidSet.has(uid)) return;
-      delete socialState.presenceMap[uid];
-    });
-
-    if (typeof saoAutoUpdater !== 'undefined' && typeof saoAutoUpdater.observePresenceList === 'function') {
-      saoAutoUpdater.observePresenceList(list);
-    }
-    if (state.mode === 'town' && typeof syncTownCrowdPeersFromPresence === 'function') {
-      syncTownCrowdPeersFromPresence();
-    }
-  };
-
   if (!socialState.unsubPresence) {
     let lastPresenceUiMs = 0;
     let lastPresenceCount = -1;
-    socialState.unsubPresence = subscribePresenceList((list) => {
-      applyPresenceListUpdate(list);
+    socialState.unsubPresence = subscribePresenceList((list, meta = {}) => {
+      const seenUids = new Set();
+      const myUidNow = getCloudStatus().uid;
+      list.forEach((p) => {
+        if (!p || !p.uid) return;
+        seenUids.add(p.uid);
+        const prev = socialState.presenceMap[p.uid];
+        // V21.165: Only trust genuine server-delivered docChanges (_liveUpdatedAt) — NEVER artificially extend stale docs!
+        const liveAt = p.online === false
+          ? 0
+          : Math.max(
+              Number(p._liveUpdatedAt || 0),
+              (prev && prev.online !== false && prev.lastSeenAt === p.lastSeenAt) ? Number(prev._liveUpdatedAt || 0) : 0
+            );
+        socialState.presenceMap[p.uid] = {
+          ...p,
+          _liveUpdatedAt: liveAt
+        };
+      });
+      // Prune stale/vanished entries on fresh server snapshots so players who left vanish cleanly!
+      if (!meta?.fromCache) {
+        const nowPrune = Date.now();
+        Object.keys(socialState.presenceMap).forEach((uid) => {
+          if (uid === myUidNow || seenUids.has(uid)) return;
+          const rec = socialState.presenceMap[uid];
+          if (!rec || !isPresenceOnline(rec, nowPrune)) {
+            delete socialState.presenceMap[uid];
+          }
+        });
+      }
+      if (typeof saoAutoUpdater !== 'undefined' && typeof saoAutoUpdater.observePresenceList === 'function') {
+        saoAutoUpdater.observePresenceList(list);
+      }
+      // Immediately feed latest poses into Town Crowd smooth interpolation buffer!
+      if (state.mode === 'town' && typeof syncTownCrowdPeersFromPresence === 'function') {
+        syncTownCrowdPeersFromPresence();
+      }
       const nowUi = Date.now();
       const cntNow = Array.isArray(list) ? list.length : 0;
-      if (cntNow !== lastPresenceCount || nowUi - lastPresenceUiMs >= 650) {
+      if (cntNow !== lastPresenceCount || nowUi - lastPresenceUiMs >= 1000) {
         lastPresenceCount = cntNow;
         lastPresenceUiMs = nowUi;
         refreshOnlineCountBadges();
@@ -29544,26 +29976,10 @@ function startSocialSystems() {
         }
       }
     }, (err) => {
-      // V21.165: Auto-recover presence subscription if Firestore disconnects or temporarily errors!
+      // V21.163: Auto-recover presence subscription if Firestore disconnects or temporarily errors!
       socialState.unsubPresence = null;
       scheduleSocialReconnect(err, 'presence');
     });
-  }
-
-  // V21.165 Town Live-Sync Watchdog: if WebSocket onSnapshot silently stalls >10s while in Town, force-refresh via getDocs!
-  if (!socialState.townWatchdogTimer) {
-    socialState.townWatchdogTimer = setInterval(async () => {
-      if (!save || document.hidden || state.mode !== 'town') return;
-      const sinceSnap = Date.now() - Number(socialState.lastPresenceSnapAt || 0);
-      if (sinceSnap < 10000) return;
-      if (typeof _saoCloudModule?.fetchPresenceListOnce === 'function') {
-        const res = await _saoCloudModule.fetchPresenceListOnce(60);
-        if (res && res.ok) {
-          applyPresenceListUpdate(res.list);
-          refreshOnlineCountBadges();
-        }
-      }
-    }, 6000);
   }
 
   if (socialState.subscribedUid !== cs.uid) {
@@ -29677,12 +30093,21 @@ function startSocialSystems() {
 
   document.addEventListener('visibilitychange', () => {
     if (!save) return;
-    if (!document.hidden) pushMySocialPresence();
+    if (document.hidden) {
+      if (typeof _saoCloudModule?.flushPendingCloudSave === 'function') _saoCloudModule.flushPendingCloudSave();
+    } else {
+      const curCs = getCloudStatus();
+      if (Date.now() - Number(curCs.lastPresenceWriteAt || 0) >= 45000) {
+        pushMySocialPresence();
+      }
+    }
   });
   window.addEventListener('pagehide', () => {
+    if (typeof _saoCloudModule?.flushPendingCloudSave === 'function') _saoCloudModule.flushPendingCloudSave();
     if (save) markMyPresenceOffline();
   });
   window.addEventListener('beforeunload', () => {
+    if (typeof _saoCloudModule?.flushPendingCloudSave === 'function') _saoCloudModule.flushPendingCloudSave();
     if (save) markMyPresenceOffline();
   });
 
@@ -30549,17 +30974,16 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     };
 
     if (modalId === 'modal-forge' && save) {
-      // V21.165: Sync any Forge Rate Info text showing old failure pity (+15% / +10%) -> +3%
-      const fgPityWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      // V21.165: Sync forge rate-info text mentioning old failure pity bonus (+15% / +10% -> +3%)
+      const fgTxtW = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let fgTn;
-      while ((fgTn = fgPityWalker.nextNode())) {
+      while ((fgTn = fgTxtW.nextNode())) {
         const fv = fgTn.nodeValue || '';
-        if (!fv || !/(천장|보정|실패)/.test(fv)) continue;
-        const nextFv = fv
-          .replace(/(천장\s*보정\s*)\+\s*(?:15|10|8|5)%/g, '$1+3%')
-          .replace(/(실패\s*시[^0-9+\n]{0,14})\+\s*(?:15|10|8|5)%/g, '$1+3%')
-          .replace(/(실패당\s*)\+\s*(?:15|10|8|5)%/g, '$1+3%');
-        if (nextFv !== fv) fgTn.nodeValue = nextFv;
+        if (fv && /(실패|천장|보정)/.test(fv) && /\+(?:15|10|8|5)%/.test(fv) && !/주문서/.test(fv)) {
+          const nextFv = fv.replace(/((?:실패|천장|보정)[^+
+]{0,16})\+(?:15|10|8|5)%/g, '$1+3%');
+          if (nextFv !== fv) fgTn.nodeValue = nextFv;
+        }
       }
       const fullTxt = root.textContent || '';
       const isEnhanceView = /강화\s*성공\s*확률|강화하기|최대\s*강화\s*레벨/.test(fullTxt);
@@ -35586,9 +36010,14 @@ function collectEssentialSkillAndWeaponIconUrls() {
     './assets/skills/dodge.png',
     './assets/skills/guard.png'
   ]);
-  if (SKILLS && typeof SKILLS === 'object') {
-    Object.keys(SKILLS).forEach((sid) => {
-      if (sid) urls.add(`./assets/skills/${sid}.png`);
+  // V21.166: Preload ONLY active 6-weapon roadmap skills (eliminates 60+ legacy deleted-skill 404 console errors!)
+  if (typeof WEAPON_SKILL_ROADMAP_V2194 === 'object' && WEAPON_SKILL_ROADMAP_V2194) {
+    Object.values(WEAPON_SKILL_ROADMAP_V2194).forEach((arr) => {
+      if (Array.isArray(arr)) {
+        arr.forEach((sid) => {
+          if (sid) urls.add(`./assets/skills/${sid}.png`);
+        });
+      }
     });
   }
   const activeWepIds = Array.isArray(ACTIVE_WEAPON_ORDER) ? ACTIVE_WEAPON_ORDER : [];
@@ -41068,6 +41497,187 @@ function ensureResponsivePcLandscapeUI() {
         transform: translateX(-50%) scale(1.20) !important;
         transform-origin: bottom center !important;
       }
+
+      /* =====================================================================
+         V21.167 SERVER MAINTENANCE OVERLAY & SINGLE ADMIN ACCESS BUTTON
+         ===================================================================== */
+      #sao-maintenance-overlay.sao-maint-overlay {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 25000 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 20px !important;
+        background: radial-gradient(circle at 50% 35%, rgba(15, 23, 42, 0.98), rgba(2, 6, 23, 0.995)) !important;
+        backdrop-filter: blur(12px) !important;
+        -webkit-backdrop-filter: blur(12px) !important;
+        box-sizing: border-box !important;
+      }
+      #sao-maintenance-overlay.sao-maint-overlay.hidden {
+        display: none !important;
+      }
+      .sao-maint-card {
+        width: min(92vw, 420px);
+        padding: 28px 24px 22px;
+        border-radius: 18px;
+        background: linear-gradient(170deg, rgba(15, 23, 42, 0.96), rgba(8, 13, 28, 0.98));
+        border: 1.5px solid rgba(56, 189, 248, 0.55);
+        box-shadow: 0 22px 60px rgba(0, 0, 0, 0.78), 0 0 28px rgba(56, 189, 248, 0.18);
+        text-align: center;
+        color: #f8fafc;
+        box-sizing: border-box;
+      }
+      .sao-maint-tag {
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.14em;
+        color: #7dd3fc;
+        margin-bottom: 14px;
+      }
+      .sao-maint-icon {
+        width: 66px;
+        height: 66px;
+        margin: 0 auto 14px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 32px;
+        background: rgba(14, 165, 233, 0.14);
+        border: 2px solid rgba(56, 189, 248, 0.55);
+        box-shadow: 0 0 20px rgba(56, 189, 248, 0.25);
+      }
+      .sao-maint-title {
+        margin: 0 0 10px;
+        font-size: 24px;
+        font-weight: 900;
+        color: #ffffff;
+        letter-spacing: -0.02em;
+      }
+      .sao-maint-desc {
+        margin: 0 0 16px;
+        font-size: 13.5px;
+        line-height: 1.6;
+        color: #cbd5e1;
+      }
+      .sao-maint-timer-box {
+        padding: 9px 12px;
+        border-radius: 10px;
+        background: rgba(245, 158, 11, 0.14);
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        color: #fef08a;
+        font-size: 13px;
+        font-weight: 800;
+        margin-bottom: 12px;
+      }
+      .sao-maint-closed-box {
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: rgba(239, 68, 68, 0.16);
+        border: 1px solid rgba(248, 113, 113, 0.52);
+        color: #fecaca;
+        font-size: 13.5px;
+        line-height: 1.5;
+        margin-bottom: 12px;
+      }
+      .sao-maint-closed-box span {
+        font-size: 12px;
+        color: #fca5a5;
+      }
+      .sao-maint-close-btn {
+        width: 100%;
+        padding: 11px 14px;
+        border-radius: 11px;
+        border: 1.5px solid rgba(248, 113, 113, 0.65);
+        background: linear-gradient(135deg, rgba(185, 28, 28, 0.88), rgba(127, 29, 29, 0.92));
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 900;
+        cursor: pointer;
+        margin-bottom: 14px;
+      }
+      .sao-maint-admin-wrap {
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid rgba(148, 163, 184, 0.18);
+      }
+      .sao-maint-admin-btn {
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: rgba(30, 41, 59, 0.78);
+        border: 1px solid rgba(148, 163, 184, 0.38);
+        color: #94a3b8;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .sao-maint-admin-btn:hover {
+        color: #e2e8f0;
+        border-color: rgba(125, 211, 252, 0.65);
+      }
+      .sao-maint-admin-form {
+        display: flex;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .sao-maint-admin-form input {
+        flex: 1;
+        min-width: 0;
+        padding: 8px 10px;
+        border-radius: 9px;
+        background: rgba(2, 6, 23, 0.85);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        color: #f8fafc;
+        font-size: 13px;
+        outline: none;
+      }
+      .sao-maint-admin-ok {
+        padding: 8px 14px;
+        border-radius: 9px;
+        background: linear-gradient(135deg, #0ea5e9, #2563eb);
+        border: 1px solid #7dd3fc;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 900;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .sao-maint-admin-err {
+        margin-top: 6px;
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #f87171;
+        min-height: 15px;
+      }
+      #sao-admin-maint-pill.sao-admin-maint-pill {
+        position: fixed !important;
+        top: max(6px, env(safe-area-inset-top)) !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        z-index: 9500 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        padding: 4px 10px !important;
+        border-radius: 999px !important;
+        background: rgba(15, 23, 42, 0.88) !important;
+        border: 1px solid rgba(251, 191, 36, 0.72) !important;
+        color: #fde047 !important;
+        font-size: 11px !important;
+        font-weight: 900 !important;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45) !important;
+      }
+      #sao-admin-maint-pill button {
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(239, 68, 68, 0.25);
+        border: 1px solid rgba(248, 113, 113, 0.65);
+        color: #fecaca;
+        font-size: 10.5px;
+        font-weight: 900;
+        cursor: pointer;
+      }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
@@ -41108,12 +41718,24 @@ function updatePcKeyHintBar() {
   }
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => { ensureSaoLoadingScreenDom(); ensureResponsivePcLandscapeUI(); });
-} else {
+const runMaintenanceAwareBoot = () => {
   ensureSaoLoadingScreenDom();
   ensureResponsivePcLandscapeUI();
+  if (typeof saoMaintenanceGate !== 'undefined' && saoMaintenanceGate.isBlockedForUser()) {
+    saoMaintenanceGate.activateMaintenanceScreen(true);
+    return;
+  }
+  if (typeof saoMaintenanceGate !== 'undefined') {
+    saoMaintenanceGate.ensureAdminPill();
+    saoMaintenanceGate.startBootIfNotStarted();
+  } else {
+    openCharacterScreen(false);
+    runInitialBootPreload();
+  }
+};
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', runMaintenanceAwareBoot);
+} else {
+  runMaintenanceAwareBoot();
 }
-openCharacterScreen(false);
 requestAnimationFrame(animate);
-runInitialBootPreload();
