@@ -4131,9 +4131,9 @@ const AINCRAD_BGM_PREF_KEY = 'aincrad_bgm_prefs_v21110';
 const AINCRAD_BGM_LEGACY_KEY = 'aincrad_bgm_prefs_v21104';
 
 const AincradBgmManager = (() => {
-  // v21.111: Raised BGM ceiling +10% (0.089 -> 0.098); Sword Skill SFX softened separately (0.78x)
-  // BGM 50%: (0.50^1.5) * 0.098 = 0.03465 | SFX 50%: (0.50^1.5) * 0.281 = 0.09935 (Sword Skill: 0.0775)
-  const MAX_BGM_GAIN = 0.098;
+  // v21.113: Raised BGM ceiling +20% (0.098 -> 0.118); SFX unchanged (0.281)
+  // BGM 50%: (0.50^1.5) * 0.118 = 0.04172 | SFX 50%: (0.50^1.5) * 0.281 = 0.09935
+  const MAX_BGM_GAIN = 0.118;
   const MAX_SFX_GAIN = 0.281;
   const FADE_IN_MS = 2400;
   const BOSS_FADE_DELAY_MS = 500;
@@ -7377,15 +7377,25 @@ function startDuelCombat(cfg) {
   const oppWagerTag = document.getElementById('duel-opp-wager-tag');
   if (state.duel.isAi) {
     const dSt = getDuelAiHardDailyState(save);
-    if (meWagerTag) meWagerTag.textContent = '🚫 AI전 내기 미적용';
+    if (meWagerTag) {
+      meWagerTag.textContent = '';
+      meWagerTag.style.display = 'none';
+    }
     if (oppWagerTag) {
+      oppWagerTag.style.display = '';
       oppWagerTag.textContent = state.duel.aiDiffId === 'hard'
         ? `💎 상 보상 (${dSt.count}/${DUEL_AI_HARD_DAILY_LIMIT})`
         : `🤖 AI 난이도: ${state.duel.aiDiffCfg.label}`;
     }
   } else {
-    if (meWagerTag) meWagerTag.textContent = `내기: ${formatWagerShort(state.duel.myEscrow)}`;
-    if (oppWagerTag) oppWagerTag.textContent = `내기: ${formatWagerShort(state.duel.oppWager)}`;
+    if (meWagerTag) {
+      meWagerTag.style.display = '';
+      meWagerTag.textContent = `내기: ${formatWagerShort(state.duel.myEscrow)}`;
+    }
+    if (oppWagerTag) {
+      oppWagerTag.style.display = '';
+      oppWagerTag.textContent = `내기: ${formatWagerShort(state.duel.oppWager)}`;
+    }
   }
 
   const cdWrap = document.getElementById('duel-countdown-overlay');
@@ -7467,12 +7477,12 @@ function handleDuelIncomingHit(hit) {
   }
   if ((state.player.guardTimer || 0) > 0 && isAttackBlockedFromFront(state.duel?.opp)) {
     if ((state.player.parryWindowTimer || 0) > 0) {
-      state.player.invulnTimer = 0.18;
+      state.player.invulnTimer = 0.20;
       cancelPlayerGuard(0.4);
-      state.hitstopTimer = 0.08;
-      state.shakeTimer = 0.13;
-      if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(1.0);
-      combatVfx.spawnHitSparks({ x: state.player.x, y: 1.12, z: state.player.z, color: 0xfde047, count: 14 });
+      state.hitstopTimer = 0.095;
+      state.shakeTimer = 0.17;
+      if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(1.14);
+      triggerParryImpactVfx(state.player.x, state.player.z, state.player.rotY || 0, true);
       spawnFloatingText('⚡ PARRY!', state.player.x, state.player.z, '#fde047');
       applyParryStunToEnemy(state.duel.opp);
       return;
@@ -8188,7 +8198,7 @@ function finishDuelMatch(outcome, reasonText) {
       }
     } else if (outcome === 'win') {
       const dSt = getDuelAiHardDailyState(save);
-      gainedLines.push(`ℹ️ AI 대전은 내기가 적용되지 않습니다. [상] 난이도 승리 시 강화석 +${DUEL_AI_HARD_STONE_REWARD}개 (오늘 ${dSt.count}/${DUEL_AI_HARD_DAILY_LIMIT}회)`);
+      gainedLines.push(`💎 [상] 난이도 승리 시 강화석 +${DUEL_AI_HARD_STONE_REWARD}개 (오늘 ${dSt.count}/${DUEL_AI_HARD_DAILY_LIMIT}회)`);
     }
   }
   persistSave();
@@ -9426,11 +9436,11 @@ function performAttack(skillObj = null) {
           state.player.skillLockTimer = 0;
           state.pendingSkillEvents = [];
           cancelPlayerGuard(0);
-          state.hitstopTimer = 0.07;
-          state.shakeTimer = 0.13;
-          if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(0.88);
+          state.hitstopTimer = 0.085;
+          state.shakeTimer = 0.16;
+          if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(0.96);
           if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerHit();
-          combatVfx.spawnHitSparks({ x: opp.x, y: 1.12, z: opp.z, color: 0xfde047, count: 14 });
+          triggerParryImpactVfx(opp.x, opp.z, opp.rotY || 0, false);
           spawnFloatingText('⚡ AI PARRY!', opp.x, opp.z, '#fde047');
           spawnFloatingText('⚡ 경직!', state.player.x, state.player.z, '#f87171');
           return false;
@@ -12972,13 +12982,13 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
   if (!unblockable && wasGuarding && isAttackBlockedFromFront(attacker)) {
     if ((state.player.parryWindowTimer || 0) > 0) {
       // PERFECT PARRY: 0 damage + enemy 0.50s stagger + crisp hitstop + parry sound + short 0.4s guard CD!
-      state.player.invulnTimer = 0.18;
+      state.player.invulnTimer = 0.20;
       cancelPlayerGuard(0.4);
-      state.hitstopTimer = 0.08;
-      state.shakeTimer = 0.13;
-      if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(1.0);
+      state.hitstopTimer = 0.095;
+      state.shakeTimer = 0.17;
+      if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(1.14);
       if (state.combatType !== 'duel') broadcastOnlineAction('parry', 0);
-      combatVfx.spawnHitSparks({ x: state.player.x, y: 1.12, z: state.player.z, color: 0xfde047, count: 14 });
+      triggerParryImpactVfx(state.player.x, state.player.z, state.player.rotY || 0, true);
       spawnFloatingText('⚡ PARRY!', state.player.x, state.player.z, '#fde047');
       applyParryStunToEnemy(attacker);
       if (opts && typeof opts.onParry === 'function') opts.onParry();
@@ -17923,7 +17933,7 @@ const saoMonsterDeathAudio = (() => {
 // V21.112 PERFECT PARRY SUCCESS SOUND ENGINE (parry_success.mp3 — Parry ONLY!)
 // ==============================================================================
 const PARRY_SUCCESS_SOUND_URL = './assets/audio/parry_success.mp3';
-const PARRY_SUCCESS_OFFSET_SEC = 0.024; // Skip 26ms silent MP3 encoder padding frame for 0ms impact!
+const PARRY_SUCCESS_OFFSET_SEC = 0.295; // V21.113: Skip 0.295s soft lead-in so metallic clang hits at exact 0ms impact!
 
 const saoParryAudio = (() => {
   let ctx = null;
@@ -17994,12 +18004,42 @@ const saoParryAudio = (() => {
       const el = new Audio(PARRY_SUCCESS_SOUND_URL);
       el.volume = Math.max(0, Math.min(1, playVol));
       el.playsInline = true;
-      el.play().catch(() => {});
+      const startP = () => {
+        try {
+          if (PARRY_SUCCESS_OFFSET_SEC > 0 && (!el.duration || PARRY_SUCCESS_OFFSET_SEC < el.duration - 0.1)) {
+            el.currentTime = PARRY_SUCCESS_OFFSET_SEC;
+          }
+        } catch {}
+        el.play().catch(() => {});
+      };
+      if (el.readyState >= 1) startP();
+      else { el.addEventListener('loadedmetadata', startP, { once: true }); el.load(); }
     } catch {}
   };
 
   return { preload, play };
 })();
+
+function triggerParryImpactVfx(x, z, rotY = 0, isPlayerParry = true) {
+  // V21.113 Crisp SAO Perfect Parry Visual Impact (Double Shockwave + Deflect Burst + Gold/White Sparks + Screen Pulse!)
+  combatVfx.spawnSkillWave({ x, z, color: 0xfde047, maxRadius: 3.15, duration: 0.30 });
+  combatVfx.spawnSkillWave({ x, z, color: 0xe0f2fe, maxRadius: 2.15, duration: 0.21 });
+  combatVfx.spawnShieldBurst({ x, z, rotY, color: 0xfde047, coreColor: 0xffffff, radius: 1.50, travelDist: 0.72, duration: 0.25 });
+  combatVfx.spawnHitSparks({ x, y: 1.15, z, color: 0xfde047, count: 22 });
+  combatVfx.spawnHitSparks({ x, y: 1.20, z, color: 0xffffff, count: 10 });
+  if (isPlayerParry && typeof document !== 'undefined' && document.body) {
+    let flashEl = document.getElementById('sao-parry-impact-flash');
+    if (!flashEl) {
+      flashEl = document.createElement('div');
+      flashEl.id = 'sao-parry-impact-flash';
+      flashEl.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(flashEl);
+    }
+    flashEl.classList.remove('active');
+    void flashEl.offsetWidth;
+    flashEl.classList.add('active');
+  }
+}
 
 let _skillChargeTokenSeq = 0;
 
@@ -19578,8 +19618,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_113Note = {
+    version: 'v2.1.113 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[패링 사운드 즉시 반응 보정 & 퍼펙트 패링 임팩트 연출 강화] 패링 효과음 앞쪽 0.295초의 잔잔한 도입부를 건너뛰어 금속 충격음이 0ms 즉발로 터지도록 교정 / 패링 성공 순간 황금+시안 이중 충격파·방패 탄성 플래시·스파크 32개·화면 테두리 골드 플래시·강화된 히트스톱(0.095s) 임팩트 추가',
+      '[전체 배경음악(BGM) 기본 소리 +20% 상향] 모든 구역 BGM 및 로딩창 조기 로비 브금의 기본 출력을 20% 추가 상향(0.098 → 0.118)',
+      '[결투장 UI 전면 깔끔 정리] (즉시 체험) 문구·상대 변경 배너·내기 미적용 문구·중복 내기 카드를 모두 제거하고 내기 설정 칸 한 곳에만 붉은 잠금 [🚫 AI는 내기불가] 표시 / 시작 버튼을 간결하게 정리 (AI 결투: [⚔️ 결투시작], 멀티 결투: [✅ 준비완료] · [⚔️ 결투시작])'
+    ]
+  };
   const v2_1_112Note = {
-    version: 'v2.1.112 (현재 버전)',
+    version: 'v2.1.112',
     date: '2026-12-09',
     items: [
       '[퍼펙트 패링 전용 사운드(parry_success.mp3) 추가] 가드 후 퍼펙트 패링(⚡ PARRY!)에 성공한 순간에만 전용 패링 효과음이 무지연(0ms) 재생되도록 적용 (일반 가드 방어 시에는 울리지 않음 · 설정 [⚔️ 효과음] 볼륨 및 음소거 연동 · 결투장 및 멀티 파티원 패링 동기화 포함)',
@@ -21197,7 +21246,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -25478,12 +25527,12 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       }
     }
 
-    // v21.52 + v21.53 + v21.111: Duel Lobby AI Difficulty, Daily Hard AI Reward (+5 Stones x3), Red Locked Wagers & Remove "(즉시 체험)"!
+    // v21.52 + v21.53 + v21.113: Clean Duel Lobby (No "(즉시 체험)", No "상대 변경", Single "AI는 내기불가" Lock, Concise Buttons!)
     if (modalId === 'modal-duel' || Boolean(root.querySelector?.('.duel-panel, .duel-root'))) {
       const duelRoot = root.querySelector('.duel-root') || root;
 
-      // [1] Strip "(즉시 체험)" / "즉시 체험" everywhere inside Duel Modal
-      const stripTrialWalker = document.createTreeWalker(duelRoot, NodeFilter.SHOW_TEXT);
+      // [1] Strip "(즉시 체험)" / "즉시 체험" across the ENTIRE modal root (including top tabs!)
+      const stripTrialWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let stNode;
       while ((stNode = stripTrialWalker.nextNode())) {
         const sv = stNode.nodeValue || '';
@@ -25552,53 +25601,112 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           }
         }
 
-        // [2] Replace legacy "AI 1:1 실전 결투 (내기 & 전리품 실제 적용!)" banner & fix "상대 변경" button wrap
-        const aiBannerWalker = document.createTreeWalker(duelRoot, NodeFilter.SHOW_TEXT);
-        let abNode;
-        while ((abNode = aiBannerWalker.nextNode())) {
-          const av = abNode.nodeValue || '';
-          if (/내기\s*&\s*전리품\s*실제\s*적용/.test(av)) {
-            abNode.nodeValue = av.replace(/AI\s*1:1\s*실전\s*결투\s*\([^()]*\)/g, 'AI 1:1 결투 (내기 미적용 · [상] 승리 시 강화석 +5개)');
-          } else if (/내가\s*건\s*내기|상대가\s*건\s*내기/.test(av)) {
-            abNode.nodeValue = '🚫 AI 대전 내기 불가';
-          }
-        }
+        // [2] Hide the entire "AI 1:1 실전 결투 (...) + 상대 변경" banner bar cleanly!
         duelRoot.querySelectorAll('button').forEach((b) => {
           const bt = (b.textContent || '').replace(/\s+/g, ' ').trim();
           if (/상대\s*변경/.test(bt)) {
-            b.style.whiteSpace = 'nowrap';
-            b.style.flexShrink = '0';
+            const p = b.parentElement;
+            if (p && p !== duelRoot && !p.querySelector('.sao-ai-diff-bar, .duel-record-bar, input') && (p.textContent || '').length < 120) {
+              p.classList.add('sao-duel-ai-hidden');
+            } else {
+              b.classList.add('sao-duel-ai-hidden');
+            }
           }
         });
 
-        // [3] Style wager display cards & disable wager-betting buttons/inputs in RED so user cannot bet in AI Duel!
+        // [3] Hide per-card wager boxes inside Me & AI cards so they don't repeat "내기 불가" everywhere!
+        duelRoot.querySelectorAll('div, p, span').forEach((el) => {
+          if (el.closest('.sao-ai-diff-bar, .sao-ai-wager-lock-panel')) return;
+          if (el.children.length === 0) {
+            const tx = (el.textContent || '').trim();
+            if (/^(?:내가\s*건\s*내기|상대가\s*건\s*내기(?:\s*\(승리\s*시\s*획득\))?)$/.test(tx)) {
+              el.classList.add('sao-duel-ai-hidden');
+              if (el.nextElementSibling && !el.nextElementSibling.querySelector('input, button')) {
+                el.nextElementSibling.classList.add('sao-duel-ai-hidden');
+              }
+            }
+          }
+        });
         duelRoot.querySelectorAll('div').forEach((d) => {
-          if (d.closest('.sao-ai-diff-bar') || d.classList.contains('sao-ai-wager-blocked')) return;
-          if (d.querySelector('.sao-ai-diff-bar, .duel-record-bar')) return;
+          if (d.closest('.sao-ai-diff-bar, .sao-ai-wager-lock-panel')) return;
+          if (d.querySelector('.sao-ai-diff-bar, .duel-record-bar, input, button')) return;
           const dt = (d.textContent || '').trim();
-          if (dt.length > 10 && dt.length < 95 && /승리\s*시\s*상대에게\s*전액\s*지급|승리\s*시\s*획득/.test(dt) && !d.querySelector('div div')) {
-            d.classList.add('sao-ai-wager-blocked');
-            d.innerHTML = `<span class="sao-awb-ico">🚫</span><div class="sao-awb-txt"><strong>내기 불가 (AI 대전)</strong><small>AI 결투에서는 Col·장비 내기가 적용되지 않습니다</small></div>`;
+          if (dt.length > 8 && dt.length < 95 && /승리\s*시\s*상대에게\s*전액\s*지급|승리\s*시\s*획득/.test(dt) && !d.querySelector('div div div')) {
+            d.classList.add('sao-duel-ai-hidden');
           }
         });
-        duelRoot.querySelectorAll('input, select').forEach((inp) => {
-          if (inp.closest('.sao-ai-diff-bar')) return;
-          inp.disabled = true;
-          inp.classList.add('sao-ai-wager-input-locked');
-        });
+
+        // [4] Lock the ENTIRE wager betting box in RED with ONE single "🚫 AI는 내기불가" overlay!
+        const wagerInput = duelRoot.querySelector('input');
+        let wagerPanel = null;
+        if (wagerInput) {
+          let cur = wagerInput.parentElement;
+          while (cur && cur.parentElement && cur.parentElement !== duelRoot) {
+            const pTxt = cur.parentElement.textContent || '';
+            if (/보유\s*콜|친선\(0\)/.test(cur.textContent || '') && !/AI\s*도전자|VS|제한시간\s*60초/.test(cur.textContent || '')) {
+              wagerPanel = cur;
+            }
+            if (/AI\s*도전자|VS|제한시간\s*60초/.test(pTxt)) break;
+            cur = cur.parentElement;
+          }
+          if (!wagerPanel && wagerInput.parentElement) {
+            wagerPanel = wagerInput.parentElement.parentElement || wagerInput.parentElement;
+          }
+        }
+        if (wagerPanel && !wagerPanel.classList.contains('sao-ai-wager-lock-panel')) {
+          wagerPanel.classList.add('sao-ai-wager-lock-panel');
+          wagerPanel.querySelectorAll('input, select, button').forEach((ctrl) => {
+            ctrl.disabled = true;
+            ctrl.tabIndex = -1;
+          });
+          if (!wagerPanel.querySelector('.sao-ai-wager-lock-overlay')) {
+            const ov = document.createElement('div');
+            ov.className = 'sao-ai-wager-lock-overlay';
+            ov.innerHTML = `<span class="sao-awl-pill">🚫 AI는 내기불가</span>`;
+            wagerPanel.appendChild(ov);
+          }
+        }
+
+        // [5] Clean bottom rules text in AI mode (remove wager gain/loss note)
+        const rulesWalker = document.createTreeWalker(duelRoot, NodeFilter.SHOW_TEXT);
+        let rNode;
+        while ((rNode = rulesWalker.nextNode())) {
+          const rv = rNode.nodeValue || '';
+          if (/승리\s*시\s*상대\s*내기\s*획득/.test(rv)) {
+            const cleanRule = rv.replace(/\s*[·•]\s*(?:🏆\s*)?승리\s*시\s*상대\s*내기\s*획득\s*\/\s*패배\s*시\s*내\s*내기\s*상실/g, '');
+            if (cleanRule !== rv) rNode.nodeValue = cleanRule;
+          }
+        }
+
+        // [6] Simplify AI Duel Start Button -> "⚔️ 결투시작"
         duelRoot.querySelectorAll('button').forEach((b) => {
-          if (b.closest('.sao-ai-diff-bar') || b.classList.contains('close-modal')) return;
+          if (b.closest('.sao-ai-diff-bar, .sao-ai-wager-lock-panel') || b.classList.contains('close-modal')) return;
           const bt = (b.textContent || '').replace(/\s+/g, ' ').trim();
-          if (/온라인|AI\s*결투|상대\s*변경|수락|준비|결투\s*시작|전투\s*시작|도전|출격|닫기|^[×✕X]$/.test(bt)) return;
-          if (/내기|베팅|걸기|COL|골드|장비\s*선택|물품|변경/.test(bt)) {
-            b.disabled = true;
-            b.classList.add('sao-ai-wager-btn-locked');
-            if (!b.dataset.saoOrigTxt) b.dataset.saoOrigTxt = bt;
-            if (!bt.includes('불가')) b.textContent = '🚫 내기 불가';
+          if (/서로\s*수락|결투장\s*입장|결투\s*시작|전투\s*시작/.test(bt) && !/온라인|AI\s*결투/.test(bt)) {
+            if (b.textContent.trim() !== '⚔️ 결투시작') b.textContent = '⚔️ 결투시작';
           }
         });
-      } else if (existingBar) {
-        existingBar.remove();
+      } else {
+        if (existingBar) existingBar.remove();
+        // Restore any AI-hidden elements when switching to Online Multi Duel tab
+        duelRoot.querySelectorAll('.sao-duel-ai-hidden').forEach((el) => el.classList.remove('sao-duel-ai-hidden'));
+        duelRoot.querySelectorAll('.sao-ai-wager-lock-panel').forEach((p) => {
+          p.classList.remove('sao-ai-wager-lock-panel');
+          p.querySelector('.sao-ai-wager-lock-overlay')?.remove();
+          p.querySelectorAll('input, select, button').forEach((ctrl) => { ctrl.disabled = false; ctrl.removeAttribute('tabindex'); });
+        });
+
+        // [6B] Simplify Online Multi Duel buttons -> "✅ 준비완료" / "⚔️ 결투시작"
+        duelRoot.querySelectorAll('button').forEach((b) => {
+          if (b.classList.contains('close-modal')) return;
+          const bt = (b.textContent || '').replace(/\s+/g, ' ').trim();
+          if (/온라인|AI\s*결투|방\s*만들기|참가|나가기|취소|해제|변경|내기|친선|전액/.test(bt)) return;
+          if (/서로\s*수락|결투장\s*입장|결투\s*시작|전투\s*시작/.test(bt)) {
+            if (b.textContent.trim() !== '⚔️ 결투시작') b.textContent = '⚔️ 결투시작';
+          } else if (/수락하기|결투\s*수락|내기\s*수락|준비\s*완료|준비하기/.test(bt)) {
+            if (b.textContent.trim() !== '✅ 준비완료') b.textContent = '✅ 준비완료';
+          }
+        });
       }
 
       const duelWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -33120,46 +33228,66 @@ function ensureResponsivePcLandscapeUI() {
         color: #4ade80;
         border-color: rgba(74, 222, 128, 0.5);
       }
-      .sao-ai-wager-blocked {
-        display: flex !important;
-        align-items: center !important;
-        gap: 9px !important;
-        padding: 9px 11px !important;
-        border-radius: 10px !important;
-        background: linear-gradient(135deg, rgba(127, 29, 29, 0.46), rgba(69, 10, 10, 0.58)) !important;
-        border: 1.5px solid rgba(248, 113, 113, 0.68) !important;
-        box-shadow: inset 0 0 12px rgba(239, 68, 68, 0.18) !important;
-        color: #fecaca !important;
+      .sao-duel-ai-hidden {
+        display: none !important;
+      }
+      .sao-ai-wager-lock-panel {
+        position: relative !important;
+        overflow: hidden !important;
+        border-color: rgba(248, 113, 113, 0.65) !important;
         pointer-events: none !important;
         user-select: none !important;
       }
-      .sao-awb-ico {
-        font-size: 18px;
-        flex-shrink: 0;
+      .sao-ai-wager-lock-panel > :not(.sao-ai-wager-lock-overlay) {
+        opacity: 0.24 !important;
+        filter: grayscale(0.6) !important;
       }
-      .sao-awb-txt {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        min-width: 0;
-      }
-      .sao-awb-txt strong {
-        font-size: 12px;
-        font-weight: 900;
-        color: #f87171;
-      }
-      .sao-awb-txt small {
-        font-size: 10.5px;
-        color: #fecaca;
-        opacity: 0.9;
-      }
-      .sao-ai-wager-btn-locked,
-      .sao-ai-wager-input-locked {
-        background: rgba(127, 29, 29, 0.42) !important;
-        border: 1.5px solid rgba(248, 113, 113, 0.65) !important;
-        color: #fca5a5 !important;
+      .sao-ai-wager-lock-overlay {
+        position: absolute !important;
+        inset: 0 !important;
+        z-index: 8 !important;
+        background: linear-gradient(135deg, rgba(127, 29, 29, 0.68), rgba(69, 10, 10, 0.78)) !important;
+        backdrop-filter: blur(2px) !important;
+        -webkit-backdrop-filter: blur(2px) !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        pointer-events: auto !important;
         cursor: not-allowed !important;
-        opacity: 0.82 !important;
+      }
+      .sao-awl-pill {
+        padding: 8px 18px;
+        border-radius: 999px;
+        background: rgba(153, 27, 27, 0.90);
+        border: 1.5px solid rgba(252, 165, 165, 0.78);
+        color: #fee2e2;
+        font-size: 13.5px;
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 18px rgba(239, 68, 68, 0.42);
+      }
+
+      /* V21.113 Perfect Parry Golden Screen-Edge Impact Flash */
+      @keyframes saoParryImpactPulse {
+        0% {
+          opacity: 0.95;
+          box-shadow: inset 0 0 80px rgba(253, 224, 71, 0.65), inset 0 0 26px rgba(255, 255, 255, 0.55);
+        }
+        100% {
+          opacity: 0;
+          box-shadow: inset 0 0 18px rgba(253, 224, 71, 0);
+        }
+      }
+      #sao-parry-impact-flash {
+        position: fixed;
+        inset: 0;
+        z-index: 42;
+        pointer-events: none;
+        opacity: 0;
+        background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.14) 0%, rgba(253, 224, 71, 0.18) 55%, rgba(245, 158, 11, 0.34) 100%);
+      }
+      #sao-parry-impact-flash.active {
+        animation: saoParryImpactPulse 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
