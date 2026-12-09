@@ -1,7 +1,7 @@
 {
   "version": "2.1.171",
   "releasedAt": "2026-12-10",
-  "maintenance": false,
+  "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
   "maintenanceMessage": "현재 서버 점검을 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
