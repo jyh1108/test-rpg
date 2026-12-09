@@ -458,6 +458,7 @@ import {
   saveCloudAccountNow,
   scheduleCloudAccountSave,
   fetchCpLeaderboard,
+  fetchPvpDuelLeaderboard,
   checkUsernameAvailable,
   registerWithUsernamePassword,
   loginWithUsernamePassword,
@@ -7502,6 +7503,14 @@ const AI_ALLY_SLOT_CONFIGS = [
   { x:  0.0, z: 9.8 }
 ];
 
+function getAllowedAiCompanionWeapons(charObj = save) {
+  const myLv = Math.max(1, Math.floor(Number(charObj?.level || 1)));
+  const allowDual = myLv >= 8 || (typeof isDualBladesUnlocked === 'function' && isDualBladesUnlocked(charObj));
+  return allowDual
+    ? [...ACTIVE_WEAPON_ORDER]
+    : ACTIVE_WEAPON_ORDER.filter((wid) => wid !== 'dual_blades');
+}
+
 function getAiSquadRoster(charObj = save) {
   const defaults = [
     { name: '카이토', weaponTypeId: 'sword_shield' },
@@ -7512,8 +7521,12 @@ function getAiSquadRoster(charObj = save) {
   if (!Array.isArray(charObj.aiSquadRoster) || charObj.aiSquadRoster.length !== 3) {
     charObj.aiSquadRoster = defaults.map((d) => ({ ...d }));
   }
+  const allowedWeps = getAllowedAiCompanionWeapons(charObj);
   charObj.aiSquadRoster = charObj.aiSquadRoster.map((m, idx) => {
-    const cleanWep = resolveActiveBladeWeaponId(m?.weaponTypeId, m?.name || defaults[idx].name);
+    let cleanWep = resolveActiveBladeWeaponId(m?.weaponTypeId, m?.name || defaults[idx].name);
+    if (!allowedWeps.includes(cleanWep)) {
+      cleanWep = defaults[idx]?.weaponTypeId || allowedWeps[idx % allowedWeps.length] || 'one_hand_sword';
+    }
     const rawName = String(m?.name || '').trim();
     const isOldLegacy = !rawName || /^(KLEIN|ASUNA|SILICA)/i.test(rawName);
     return {
@@ -7527,9 +7540,10 @@ function getAiSquadRoster(charObj = save) {
 function randomizeAiSquadWeapons(charObj = save, alsoShuffleNames = false) {
   const roster = getAiSquadRoster(charObj);
   const prevSig = roster.map((r) => r.weaponTypeId).join(',');
+  const basePool = getAllowedAiCompanionWeapons(charObj);
   let pickedWeps = [];
   for (let tries = 0; tries < 6; tries++) {
-    const pool = [...ACTIVE_WEAPON_ORDER];
+    const pool = [...basePool];
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -7558,7 +7572,7 @@ function randomizeAiSquadWeapons(charObj = save, alsoShuffleNames = false) {
 }
 
 // ==============================================================================
-// V21.114 PARTY-SIZE MONSTER HP SCALING (2P / 3P / 4P — ONLINE MULTI & AI SQUAD)
+// V21.114 + V21.133 PARTY-SIZE MONSTER HP & SOLO/DUO ENEMY ATK SCALING
 // ==============================================================================
 function getPartyMonsterHpScaleInfo() {
   if (save && isOnlineMultiParty(save)) {
@@ -7586,6 +7600,19 @@ function getPartyMonsterHpScaleInfo() {
     };
   }
   return { totalMembers: 1, isAiParty: false, mult: 1.00 };
+}
+
+function getPartyEnemyAtkScaleInfo() {
+  // V21.133: Gently reduce Monster & Boss ATK for Solo (1P: -15%) and Duo (2P: -8%) entries!
+  const hpInfo = getPartyMonsterHpScaleInfo();
+  const atkMult = hpInfo.totalMembers === 1
+    ? 0.85
+    : (hpInfo.totalMembers === 2 ? 0.92 : 1.00);
+  return {
+    ...hpInfo,
+    atkMult,
+    atkReducePct: Math.round((1 - atkMult) * 100)
+  };
 }
 
 function scaleEnemyHpForParty(baseHp) {
@@ -7617,6 +7644,7 @@ function spawnAiSquad(stats) {
     scene.add(mesh);
     state.allies.push({
       name: `${member.name}_${wt.shortName}`,
+      level: Math.max(1, Math.floor(Number(save?.level || 1))),
       weaponTypeId: wid,
       wep: wt,
       isSupport: idx === 2,
@@ -8160,10 +8188,15 @@ function startDuelCombat(cfg) {
   rebuildPlayerMesh();
 
   const oppInfo = cfg.opponent || {};
-  const oppWepId = resolveActiveBladeWeaponId(oppInfo.weaponTypeId, oppInfo.name);
+  const myLvNow = Math.max(1, Math.floor(Number(save?.level || 1)));
+  let oppWepId = resolveActiveBladeWeaponId(oppInfo.weaponTypeId, oppInfo.name);
+  // V21.132: Prevent low-level Duel AI from equipping hidden Dual Blades before Lv.8 (when AGI 15 becomes attainable)
+  if (isAiMatch && oppWepId === 'dual_blades' && myLvNow < 8 && !isDualBladesUnlocked(save)) {
+    const stdBlades = ['sword_shield', 'one_hand_sword', 'rapier', 'dagger', 'greatsword'];
+    oppWepId = stdBlades[Math.floor(Math.random() * stdBlades.length)];
+  }
   const oppGender = oppInfo.gender === 'female' ? 'female' : 'male';
-  // Keep authentic weapon colors (e.g. Dual Blades dark+cyan) while keeping red enemy ground ring!
-  const oppTier = getWeaponModelTier(oppInfo.level || save?.level || 1);
+  const oppTier = getWeaponModelTier(isAiMatch ? (save?.equipped?.weapon || myLvNow) : (oppInfo.level || myLvNow));
   const oppMesh = buildHeroMesh(oppWepId, 0x38bdf8, true, oppGender, 0xf43f5e, oppTier);
   oppMesh.position.set(oppStartX, 0, 0);
   oppMesh.rotation.y = oppStartRot;
@@ -8171,6 +8204,13 @@ function startDuelCombat(cfg) {
 
   const aiDiffId = getDuelAiDifficultyId();
   const aiDiffCfg = DUEL_AI_DIFFICULTIES[aiDiffId] || DUEL_AI_DIFFICULTIES.normal;
+
+  // V21.132: Duel AI mirrors player's EXACT combat specs (Level, CP, HP, PATK, DEF, CRIT, CDR, ASPD, MoveSpeed)!
+  const duelOppLevel = isAiMatch ? myLvNow : Math.max(1, Math.floor(Number(oppInfo.level || 1)));
+  const duelOppCp = isAiMatch ? (stats.combatPower || save?.lastCp || 100) : (oppInfo.cp || 100);
+  const duelOppMaxHp = isAiMatch ? stats.maxHp : (oppInfo.maxHp || stats.maxHp);
+  const duelOppPatk = isAiMatch ? stats.patk : (oppInfo.patk || Math.round(Math.max(stats.patk, stats.matk) * 0.9));
+  const duelOppDef = isAiMatch ? stats.def : (oppInfo.def || Math.round(stats.def * 0.9));
 
   state.duel = {
     isAi: Boolean(cfg.isAi),
@@ -8190,8 +8230,8 @@ function startDuelCombat(cfg) {
       charId: oppInfo.charId || 'opp',
       name: oppInfo.name || '상대방',
       gender: oppGender,
-      level: oppInfo.level || 1,
-      cp: oppInfo.cp || 100,
+      level: duelOppLevel,
+      cp: duelOppCp,
       weaponTypeId: oppWepId,
       wep: WEAPON_TYPES[oppWepId] || WEAPON_TYPES.sword_shield,
       x: oppStartX,
@@ -8202,10 +8242,14 @@ function startDuelCombat(cfg) {
       vz: 0,
       rotY: oppStartRot,
       tRotY: oppStartRot,
-      hp: oppInfo.maxHp || stats.maxHp,
-      maxHp: oppInfo.maxHp || stats.maxHp,
-      patk: oppInfo.patk || Math.round(Math.max(stats.patk, stats.matk) * 0.9),
-      def: oppInfo.def || Math.round(stats.def * 0.9),
+      hp: duelOppMaxHp,
+      maxHp: duelOppMaxHp,
+      patk: duelOppPatk,
+      def: duelOppDef,
+      crit: isAiMatch ? stats.crit : 0.14,
+      cdr: isAiMatch ? stats.cdr : 0.0,
+      atkSpeedPct: isAiMatch ? stats.atkSpeedPct : 0.0,
+      moveSpeed: isAiMatch ? stats.moveSpeed : aiDiffCfg.moveSpeed,
       shield: 0,
       invulnTimer: 0,
       lastActSeq: 0,
@@ -8523,11 +8567,29 @@ function tickBotSkillEvents(actor, dt) {
 
 function castBotWeaponSkill(actor, targetX, targetZ, { isDuelOpp = false, onHit = null, getTargetPos = null } = {}) {
   if (!actor || !actor.wep || actor.botSkillCharge) return false;
-  const pool = (actor.wep.skillPool || []).filter((sid) => {
+  if (!isDuelOpp && save) {
+    // V21.133: Always keep Dungeon/Boss AI party allies synced to exact player level (including mid-dungeon level-up!)
+    actor.level = Math.max(1, Math.floor(Number(save.level || 1)));
+  }
+  const actorLv = Math.max(1, Math.floor(Number(actor.level || save?.level || 1)));
+  const wepKey = actor.weaponTypeId || actor.wep.id;
+  const roadmapList = (typeof WEAPON_SKILL_ROADMAP_V2194 === 'object' && WEAPON_SKILL_ROADMAP_V2194[wepKey])
+    ? WEAPON_SKILL_ROADMAP_V2194[wepKey]
+    : (actor.wep.skillPool || []);
+  const allValidPool = roadmapList.filter((sid) => {
     if (!SKILLS[sid]) return false;
     if (isDuelOpp && (sid === 'howl' || sid === 'guardian_sanctuary')) return false;
     return true;
   });
+  // V21.132 + V21.133: Strictly unlock bot skills by exact character level (Lv.1 · 3 · 8 · 16 · 26 · 38)
+  let pool = allValidPool.filter((sid) => {
+    const sk = SKILLS[sid];
+    const reqLv = Math.max(1, Number(sk?.reqLevel ?? sk?.unlockLevel ?? 1));
+    return actorLv >= reqLv;
+  });
+  if (pool.length === 0 && allValidPool.length > 0) {
+    pool = [allValidPool[0]];
+  }
   if (pool.length === 0) return false;
 
   const choices = pool.length > 1 ? pool.filter((sid) => sid !== actor.lastBotSkillId) : pool;
@@ -8535,6 +8597,7 @@ function castBotWeaponSkill(actor, targetX, targetZ, { isDuelOpp = false, onHit 
   const skillObj = SKILLS[sid];
   if (!skillObj) return false;
   actor.lastBotSkillId = sid;
+  actor.lastCastSkillObj = skillObj;
   actor.lastCastSkillCd = Math.max(2.0, Number(skillObj.cd || 6.0));
 
   const dx = targetX - actor.x;
@@ -8893,7 +8956,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
       const dz = state.player.z - opp.z;
       const dist = Math.hypot(dx, dz) || 0.001;
       const oCtrl = opp.mesh?.userData?.animCtrl;
-      const aiMoveSpeed = aiDiff.moveSpeed;
+      const aiMoveSpeed = Number(opp.moveSpeed || aiDiff.moveSpeed || 3.75);
       let oMoving = false;
       const aiSwinging = Boolean(opp.botSkillCharge) || opp.swingTimer > 0 || (oCtrl && (oCtrl.actionType === 'attack' || oCtrl.actionType === 'skill1' || oCtrl.actionType === 'skill2' || oCtrl.actionType === 'skill_charge') && oCtrl.actionTimer > 0);
 
@@ -8926,36 +8989,48 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
           oMoving = true;
         } else if (opp.skCd <= 0 && opp.atkCd <= 0 && dist <= reach + 1.2 && Math.random() < aiDiff.skillChance) {
           oMoving = false;
-          const wepCd = opp.wep?.atkCd || 0.75;
-          opp.atkCd = Math.max(0.72, wepCd * aiDiff.atkCdMult * 1.15);
-          opp.skCd = aiDiff.skCdMin + Math.random() * aiDiff.skCdRand;
-          const skillBaseDmg = Math.max(24, Math.round(opp.patk * 1.55 * 0.42 * aiDiff.dmgMult));
+          const oppEffAtkCd = Math.max(0.34, (opp.wep?.atkCd || 0.75) / (1 + Math.max(0, opp.atkSpeedPct || 0)));
+          const diffCadence = aiDiff.id === 'easy' ? 1.25 : (aiDiff.id === 'hard' ? 1.0 : 1.10);
+          opp.atkCd = Math.max(0.55, oppEffAtkCd * diffCadence * 1.15);
           const castOk = castBotWeaponSkill(opp, state.player.x, state.player.z, {
             isDuelOpp: true,
             getTargetPos: () => ({ x: state.player.x, z: state.player.z }),
             onHit: (ratio, isCritFlag, extraRange) => {
               if (!state.duel || state.duel.phase !== 'fight' || state.duel.settled) return;
               if (Math.hypot(state.player.x - opp.x, state.player.z - opp.z) <= reach + (extraRange || 1.2)) {
-                const hitDmg = Math.max(7, Math.round(skillBaseDmg * ratio));
-                handleDuelIncomingHit({ dmg: hitDmg, crit: Boolean(isCritFlag && Math.random() < (aiDiff.id === 'hard' ? 0.42 : 0.25)), elem: 'none' });
+                const castSk = opp.lastCastSkillObj;
+                const skPhysScale = Number(castSk?.scale?.phys || 1.35);
+                const oppCritChance = Math.min(0.80, (opp.crit || 0.10) + (isCritFlag ? 0.12 : 0));
+                const isAiCrit = Math.random() < oppCritChance;
+                // V21.132 Exact Player PvP Skill Damage Formula (0.56 PvP mult, exact opp.patk & skill scale!)
+                const hitDmg = Math.max(4, Math.round(opp.patk * skPhysScale * ratio * (isAiCrit ? 1.50 : 1.0) * 0.56));
+                handleDuelIncomingHit({ dmg: hitDmg, crit: isAiCrit, elem: 'none' });
               }
             }
           });
+          const castCdBase = Math.max(3.5, Number(opp.lastCastSkillCd || 6.0) * (1 - Math.max(0, opp.cdr || 0)));
+          const diffCdPad = aiDiff.id === 'easy' ? 2.4 : (aiDiff.id === 'hard' ? 0.2 : 1.1);
+          opp.skCd = Math.max(aiDiff.skCdMin, castCdBase * 0.65 + diffCdPad + Math.random() * aiDiff.skCdRand);
           if (castOk && opp.swingTimer > 0) {
             opp.atkCd = Math.max(opp.atkCd, opp.swingTimer + 0.22);
           }
         } else if (dist <= reach && opp.atkCd <= 0) {
           oMoving = false;
           opp.rotY = Math.atan2(dx, dz);
-          const wepCd = opp.wep?.atkCd || 0.75;
-          opp.atkCd = Math.max(0.58, wepCd * aiDiff.atkCdMult);
-          opp.swingTimer = Math.max(0.34, Math.min(0.64, wepCd * 0.70));
+          const oppEffAtkCd = Math.max(0.34, (opp.wep?.atkCd || 0.75) / (1 + Math.max(0, opp.atkSpeedPct || 0)));
+          const diffCadence = aiDiff.id === 'easy' ? 1.32 : (aiDiff.id === 'hard' ? 1.00 : 1.12);
+          opp.atkCd = Math.max(0.34, oppEffAtkCd * diffCadence);
+          opp.swingTimer = Math.max(0.24, Math.min(0.46, oppEffAtkCd * 0.58));
           if (oCtrl) {
             oCtrl.setLocomotion('idle', 1.0);
-            oCtrl.triggerAttack(null, wepCd);
+            oCtrl.triggerAttack(null, oppEffAtkCd);
           }
-          const rawAiDmg = Math.max(16, Math.round(opp.patk * 0.42 * aiDiff.dmgMult));
-          handleDuelIncomingHit({ dmg: rawAiDmg, crit: false, elem: 'none' });
+          // V21.132 Exact Player PvP Basic Attack Formula (uses same getEffectiveBasicAttackPatk + crit + 0.56 mult!)
+          const effBasicPatk = typeof getEffectiveBasicAttackPatk === 'function' ? getEffectiveBasicAttackPatk(opp.patk) : opp.patk;
+          const wepPhysScale = Number(opp.wep?.scale?.phys || 0.78);
+          const isAiBasicCrit = Math.random() < Math.min(0.70, opp.crit || 0.08);
+          const rawAiDmg = Math.max(12, Math.round(effBasicPatk * wepPhysScale * (isAiBasicCrit ? 1.50 : 1.0) * 0.56));
+          handleDuelIncomingHit({ dmg: rawAiDmg, crit: isAiBasicCrit, elem: 'none' });
         } else {
           const desiredDist = Math.max(1.15, (opp.wep?.range || 1.75) * 0.86);
           let mvX = 0, mvZ = 0;
@@ -9070,9 +9145,19 @@ function finishDuelMatch(outcome, reasonText) {
       gainedLines.push(`💎 [상] 난이도 승리 시 강화석 +${DUEL_AI_HARD_STONE_REWARD}개 (오늘 ${dSt.count}/${DUEL_AI_HARD_DAILY_LIMIT}회)`);
     }
   }
+  // V21.132: Track Online PvP Duel Ranking Stats strictly (AI duels excluded!)
+  if (wasOnline && save) {
+    save.pvpDuelWins = Math.max(0, Math.floor(Number(save.pvpDuelWins || 0)));
+    save.pvpDuelLosses = Math.max(0, Math.floor(Number(save.pvpDuelLosses || 0)));
+    save.pvpDuelDraws = Math.max(0, Math.floor(Number(save.pvpDuelDraws || 0)));
+    if (outcome === 'win') save.pvpDuelWins += 1;
+    else if (outcome === 'lose') save.pvpDuelLosses += 1;
+    else if (outcome === 'draw') save.pvpDuelDraws += 1;
+  }
   persistSave();
 
   if (wasOnline) {
+    saveCloudAccountNow(account).catch(() => {});
     cleanupFinishedOnlineDuelRoom();
   }
 
@@ -9174,10 +9259,13 @@ function startDungeonCombat(dungeonId, opts = {}) {
   setupCommonCombatHud(stats, floorData, getEffectiveMobPortraitKey(dg.floor, false));
   setCombatArenaVisual(dg.floor, false, dg.id);
   document.getElementById('hud-floor-tag').textContent = `DUNGEON // ${dg.id}`;
-  const _dgPartyScale = getPartyMonsterHpScaleInfo();
-  if (_dgPartyScale.totalMembers >= 2) {
+  const _dgPartyScale = getPartyEnemyAtkScaleInfo();
+  if (_dgPartyScale.totalMembers === 1) {
+    showToast(`⚔️ 솔로 보정 적용 — 몬스터 공격력 -${_dgPartyScale.atkReducePct}%`);
+  } else if (_dgPartyScale.totalMembers >= 2) {
     const _ptLabel = _dgPartyScale.isAiParty ? `${_dgPartyScale.totalMembers}인 AI 파티` : `${_dgPartyScale.totalMembers}인 파티`;
-    showToast(`👥 ${_ptLabel} 보정 적용 — 몬스터 HP ×${_dgPartyScale.mult.toFixed(2)}`);
+    const _atkNote = _dgPartyScale.atkReducePct > 0 ? ` · 공격력 -${_dgPartyScale.atkReducePct}%` : '';
+    showToast(`👥 ${_ptLabel} 보정 적용 — 몬스터 HP ×${_dgPartyScale.mult.toFixed(2)}${_atkNote}`);
   }
   if (!isOnlineClient(save)) {
     spawnDungeonWave(1);
@@ -9444,10 +9532,13 @@ function startFloorCombat(floorNum, opts = {}) {
   document.getElementById('boss-hud-floor').textContent = `${floorNum}F BOSS`;
   document.getElementById('boss-hud-name').textContent = floorData.name;
   document.getElementById('hud-floor-tag').textContent = `BATTLE // ${floorNum}F`;
-  const _bossPartyScale = getPartyMonsterHpScaleInfo();
-  if (_bossPartyScale.totalMembers >= 2) {
+  const _bossPartyScale = getPartyEnemyAtkScaleInfo();
+  if (_bossPartyScale.totalMembers === 1) {
+    showToast(`⚔️ 솔로 보정 적용 — 보스 공격력 -${_bossPartyScale.atkReducePct}%`);
+  } else if (_bossPartyScale.totalMembers >= 2) {
     const _ptLabel = _bossPartyScale.isAiParty ? `${_bossPartyScale.totalMembers}인 AI 파티` : `${_bossPartyScale.totalMembers}인 파티`;
-    showToast(`👥 ${_ptLabel} 보정 적용 — 보스 HP ×${_bossPartyScale.mult.toFixed(2)}`);
+    const _atkNote = _bossPartyScale.atkReducePct > 0 ? ` · 공격력 -${_bossPartyScale.atkReducePct}%` : '';
+    showToast(`👥 ${_ptLabel} 보정 적용 — 보스 HP ×${_bossPartyScale.mult.toFixed(2)}${_atkNote}`);
   }
   if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
   syncOnlinePartyFrame(save, state.player, 'combat', 0, 0, true);
@@ -13882,6 +13973,12 @@ function isAttackBlockedFromFront(attackerOrPos = null) {
 
 function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {}) {
   if (state.player.downed || state.player.invulnTimer > 0) return;
+  if (state.mode === 'combat' && (state.combatType === 'dungeon' || state.combatType === 'boss')) {
+    const _atkMult = typeof getPartyEnemyAtkScaleInfo === 'function' ? getPartyEnemyAtkScaleInfo().atkMult : 1.0;
+    if (_atkMult < 0.999) {
+      rawDmg = Math.max(1, Math.round(rawDmg * _atkMult));
+    }
+  }
   const unblockable = Boolean(opts && opts.unblockable);
   const wasGuarding = (state.player.guardTimer || 0) > 0;
 
@@ -19742,32 +19839,24 @@ function updateHud() {
     });
   })();
   const hasSkillPtsAlert = hasAnyUpgradeableSkill;
-  const skQdBadge = document.getElementById('qd-badge-skills');
-  if (skQdBadge) {
-    // V21.121: Crisp golden star (★) badge on Quick Menu '스킬' tile whenever SP can be spent
-    skQdBadge.classList.add('hidden');
-    skQdBadge.textContent = '';
-  }
   const skQdTile = document.querySelector('#quick-drawer [data-qaction="skills"]');
   if (skQdTile) {
     skQdTile.classList.toggle('sao-has-skillpts', hasSkillPtsAlert);
-    let qdStar = skQdTile.querySelector(':scope > .sao-qd-star-badge');
-    if (hasSkillPtsAlert) {
-      if (!qdStar) {
-        qdStar = document.createElement('span');
-        qdStar.className = 'sao-qd-star-badge';
-        qdStar.setAttribute('aria-hidden', 'true');
-        qdStar.textContent = '★';
-        skQdTile.appendChild(qdStar);
-      }
-    } else if (qdStar) {
-      qdStar.remove();
-    }
+    // Remove legacy star badge if present
+    skQdTile.querySelector(':scope > .sao-qd-star-badge')?.remove();
+  }
+  const skQdBadge = document.getElementById('qd-badge-skills');
+  if (skQdBadge) {
+    // V21.132: Crisp glowing RED notification dot on Quick Menu '스킬' tile (matches 인벤토리/길드 alert dot!)
+    skQdBadge.classList.add('sao-skill-red-dot');
+    skQdBadge.classList.toggle('hidden', !hasSkillPtsAlert);
+    skQdBadge.textContent = '';
   }
   const skDockBadge = document.getElementById('skills-dock-sp-badge');
   if (skDockBadge) {
+    skDockBadge.classList.add('sao-skill-red-dot-dock');
     skDockBadge.classList.toggle('hidden', !hasSkillPtsAlert);
-    skDockBadge.textContent = hasSkillPtsAlert ? '★' : '';
+    skDockBadge.textContent = '';
   }
   document.getElementById('btn-dock-skills')?.classList.toggle('sao-has-skillpts', hasSkillPtsAlert);
 
@@ -20719,8 +20808,25 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_133Note = {
+    version: 'v2.1.133 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[던전·보스 AI 파티 내 레벨 동기화 & 레벨별 스킬 해금 제한] AI 동료의 보조 스탯 비율은 그대로 유지하면서 레벨만 내 캐릭터와 동일하게 동기화하고(전투 중 레벨업 즉시 반영 · 출격 팝업 Lv 표시), 해당 레벨에서 해금된 스킬(Lv.1·3·8·16·26·38)만 사용하도록 제한 (저레벨 구간 미해금 이도류 배정도 차단)',
+      '[솔로(1인) · 듀오(2인) 던전·보스 몬스터 공격력 완화] 1인 솔로 입장 시 몬스터·보스 공격력 -15%(0.85배), 2인 듀오 파티 입장 시 공격력 -8%(0.92배)로 소폭 낮춰 소규모 공략 부담을 완화 (3~4인 파티 및 AI 4인 파티는 기존 100% 유지)'
+    ]
+  };
+  const v2_1_132Note = {
+    version: 'v2.1.132',
+    date: '2026-12-09',
+    items: [
+      '[랭킹 1줄 깔끔 정렬 & 온라인 결투장 랭킹 신설 (AI 제외)] 전투력 랭킹을 [#순위 · 닉네임 · Lv · 클리어층 · 전투력] 1줄 형태로 콤팩트하게 정리하고, 랭킹 탭 상단에 [🥊 결투장 랭킹] 탭을 분리 신설해 AI 결투를 제외한 실제 유저 간 온라인 1:1 결투 승수·승률만 집계 (닉네임 클릭 친구추가 지원 · js/cloud.js 연동)',
+      '[스킬 포인트 알림 빨간 점 강조 변경] 퀵메뉴 [스킬] 칸과 하단 독 버튼의 미사용 SP 표시를 노란 별표(★)에서 맥박처럼 빛나는 빨간 알림 점으로 통일',
+      '[결투장 AI 플레이어 동일 스펙 미러링 & 레벨별 스킬 해금 제한] 결투장 AI의 레벨·전투력·HP·공격력·방어력·치명타·공속·이속·쿨감을 플레이어 스펙과 100% 동일하게 동기화하고, 캐릭터 레벨에 맞춰 해금된 스킬(Lv.1·3·8·16·26·38)만 사용하도록 제한해 저레벨 구간에서 오버레벨 스킬을 쓰지 않도록 교정'
+    ]
+  };
   const v2_1_131Note = {
-    version: 'v2.1.131 (현재 버전)',
+    version: 'v2.1.131',
     date: '2026-12-09',
     items: [
       '[공격 시야 기능 완전 제거] 불편했던 [⚔️ 공격 시야] 버튼 및 관련 회전 로직을 전투 화면과 설정에서 완전히 제거',
@@ -22495,7 +22601,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -22762,6 +22868,7 @@ function renderSoloAiSquadPreview(modal) {
   const preview = modal.querySelector('.sao-ai-squad-preview');
   if (!preview) return;
   const roster = getAiSquadRoster(save);
+  const myLvNow = Math.max(1, Math.floor(Number(save?.level || 1)));
   preview.innerHTML = roster.map((m) => {
     const wt = WEAPON_TYPES[m.weaponTypeId] || WEAPON_TYPES.one_hand_sword;
     const wepPng = `./assets/weapons/icons/${wt.id}_t1.png`;
@@ -22769,7 +22876,7 @@ function renderSoloAiSquadPreview(modal) {
       <div class="sao-ai-chip">
         <span class="sao-ai-wep-wrap"><img class="sao-ai-wep-img" src="${wepPng}" alt="${wt.shortName}" /></span>
         <strong>${m.name}</strong>
-        <small>${wt.shortName}</small>
+        <small>Lv.${myLvNow} · ${wt.shortName}</small>
       </div>`;
   }).join('');
 
@@ -22983,17 +23090,37 @@ function renderPartyModal() {
   }
 
   if (tab === 'ranking') {
+    const rankSub = state.rankingSubTab === 'duel' ? 'duel' : 'cp';
+    state.rankingSubTab = rankSub;
+    const myPvpW = Math.max(0, Math.floor(Number(save?.pvpDuelWins || 0)));
+    const myPvpL = Math.max(0, Math.floor(Number(save?.pvpDuelLosses || 0)));
+    const myPvpD = Math.max(0, Math.floor(Number(save?.pvpDuelDraws || 0)));
     bodyEl.innerHTML = `
       <div class="sao-section-box">
         <div class="sao-sec-head">
           <span>☁️ 서버 연동 (${cs.status === 'online' ? '접속됨' : '로컬 저장'})</span>
           <button type="button" class="sao-mini-btn" id="btn-cloud-save-now">💾 즉시 저장</button>
         </div>
+        <div class="sao-rank-subtabs">
+          <button type="button" class="sao-rank-subtab${rankSub === 'cp' ? ' active' : ''}" data-ranktab="cp">⚔️ 전투력 랭킹</button>
+          <button type="button" class="sao-rank-subtab${rankSub === 'duel' ? ' active' : ''}" data-ranktab="duel">🥊 결투장 랭킹</button>
+        </div>
+        ${rankSub === 'duel'
+          ? `<div class="sao-rank-pvp-bar"><span>🌐 온라인 유저전만 집계 (AI 제외)</span><strong>내 전적 ${myPvpW}승 ${myPvpL}패${myPvpD > 0 ? ` ${myPvpD}무` : ''}</strong></div>`
+          : ''}
         <div class="cloud-lb-list sao-lb-list" id="cloud-lb-list">
-          <div style="color:#94a3b8;font-size:11px;text-align:center;padding:12px">전투력 랭킹 불러오는 중...</div>
+          <div style="color:#94a3b8;font-size:11px;text-align:center;padding:12px">${rankSub === 'duel' ? '결투장 랭킹 불러오는 중...' : '전투력 랭킹 불러오는 중...'}</div>
         </div>
       </div>
     `;
+    bodyEl.querySelectorAll('[data-ranktab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextTab = btn.dataset.ranktab === 'duel' ? 'duel' : 'cp';
+        if (state.rankingSubTab === nextTab) return;
+        state.rankingSubTab = nextTab;
+        renderPartyModal();
+      });
+    });
     document.getElementById('btn-cloud-save-now')?.addEventListener('click', async () => {
       try {
         await saveCloudAccountNow(account);
@@ -23352,14 +23479,18 @@ function getBossClearedFloor(charObj = save) {
 async function refreshLeaderboardUi() {
   const listEl = document.getElementById('cloud-lb-list');
   if (!listEl) return;
+  const rankMode = state.rankingSubTab === 'duel' ? 'duel' : 'cp';
   try {
-    const rows = await fetchCpLeaderboard(20);
+    const rows = rankMode === 'duel'
+      ? await fetchPvpDuelLeaderboard(20)
+      : await fetchCpLeaderboard(20);
     if (!rows || rows.length === 0) {
-      listEl.innerHTML = '<div style="color:#94a3b8;font-size:11px;text-align:center;padding:10px">아직 등록된 랭킹 데이터가 없습니다.</div>';
+      listEl.innerHTML = rankMode === 'duel'
+        ? '<div style="color:#94a3b8;font-size:11px;text-align:center;padding:14px">아직 등록된 온라인 PvP 결투 기록이 없습니다.<br/><small style="color:#64748b">(AI 결투는 랭킹에 집계되지 않습니다)</small></div>'
+        : '<div style="color:#94a3b8;font-size:11px;text-align:center;padding:10px">아직 등록된 랭킹 데이터가 없습니다.</div>';
       return;
     }
 
-    // Hydrate live presence data for leaderboard players (weapon icon, latest boss clear floor, online status)
     const missingUids = rows
       .map((r) => r?.ownerUid)
       .filter((uid) => uid && !socialState.presenceMap[uid]);
@@ -23395,44 +23526,59 @@ async function refreshLeaderboardUi() {
       const wepId = localOwnChar
         ? (localOwnChar?.equipped?.weapon?.weaponTypeId || 'sword_shield')
         : (r.weaponTypeId || (presMatchesChar ? pres?.weaponTypeId : null) || 'sword_shield');
+      const pvpW = localOwnChar ? Math.max(0, Math.floor(Number(localOwnChar.pvpDuelWins || 0))) : Math.max(0, Math.floor(Number(r.pvpDuelWins || 0)));
+      const pvpL = localOwnChar ? Math.max(0, Math.floor(Number(localOwnChar.pvpDuelLosses || 0))) : Math.max(0, Math.floor(Number(r.pvpDuelLosses || 0)));
+      const pvpD = localOwnChar ? Math.max(0, Math.floor(Number(localOwnChar.pvpDuelDraws || 0))) : Math.max(0, Math.floor(Number(r.pvpDuelDraws || 0)));
       const rel = r.ownerUid ? getFriendRelationTo(r.ownerUid) : (isMe ? 'self' : 'none');
-      return { r, isMe, pres, bossClearFloor, wepId, rel };
+      return { r, isMe, pres, bossClearFloor, wepId, pvpW, pvpL, pvpD, rel };
     });
 
-    listEl.innerHTML = enriched.map(({ r, isMe, bossClearFloor, wepId, rel }, idx) => {
+    listEl.innerHTML = enriched.map(({ r, isMe, bossClearFloor, wepId, pvpW, pvpL, pvpD, rel }, idx) => {
       const wt = WEAPON_TYPES[wepId];
       const jb = JOB_CLASSES[r.jobId] || JOB_CLASSES.warrior;
       const ico = wt?.icon || jb.icon || '⚔️';
       const safeName = escapeSocialHtml(r.name || '모험가');
-      const floorBadge = bossClearFloor > 0
-        ? `<span class="sao-lb-clear-pill cleared">🏆 ${bossClearFloor}층 클리어</span>`
-        : `<span class="sao-lb-clear-pill none">미클리어</span>`;
-      const relTag = isMe
-        ? '<span class="sao-lb-rel-tag me">나</span>'
+      const relBadge = isMe
+        ? '<span class="sao-lb1-rel me">나</span>'
         : (rel === 'friend'
-            ? '<span class="sao-lb-rel-tag friend">친구</span>'
-            : (rel === 'outgoing' ? '<span class="sao-lb-rel-tag sent">신청함</span>' : '<span class="sao-lb-rel-tag add">+친구</span>'));
-      return `
-        <div class="cloud-lb-row sao-lb-row-v2 ${isMe ? 'me' : ''}">
-          <div class="sao-lb-head-row">
-            <span class="cloud-lb-rank">#${idx + 1}</span>
-            <button type="button" class="sao-lb-name-btn ${isMe ? 'is-me' : 'clickable'}" data-lb-idx="${idx}" title="${isMe ? '내 캐릭터' : '클릭하여 친구 신청'}">
-              <span class="sao-lb-ico">${ico}</span>
-              <strong class="sao-lb-nick">${safeName}</strong>
-              ${relTag}
+            ? '<span class="sao-lb1-rel friend">✓</span>'
+            : (rel === 'outgoing' ? '<span class="sao-lb1-rel sent">…</span>' : '<span class="sao-lb1-rel add">+</span>'));
+
+      if (rankMode === 'duel') {
+        const totalM = Math.max(1, pvpW + pvpL + pvpD);
+        const winPct = Math.round((pvpW / totalM) * 100);
+        return `
+          <div class="cloud-lb-row sao-lb-1line ${isMe ? 'me' : ''}">
+            <span class="sao-lb1-rank">#${idx + 1}</span>
+            <button type="button" class="sao-lb1-name ${isMe ? 'is-me' : 'clickable'}" data-lb-idx="${idx}" title="${isMe ? '내 캐릭터' : '클릭하여 친구 신청'}">
+              <span class="sao-lb1-ico">${ico}</span>
+              <strong class="sao-lb1-nick">${safeName}</strong>
+              ${relBadge}
             </button>
-          </div>
-          <div class="sao-lb-foot-row">
-            <div class="sao-lb-sub-line">
-              <span class="sao-lb-lv-pill">Lv.${r.level || 1}</span>
-              ${floorBadge}
-            </div>
-            <span class="cloud-lb-cp">⚔️ ${(r.cp || 0).toLocaleString()}</span>
-          </div>
+            <span class="sao-lb1-lv">Lv.${r.level || 1}</span>
+            <span class="sao-lb1-pvp-rec">${pvpW}승${pvpL}패</span>
+            <span class="sao-lb1-pvp-rate">${winPct}%</span>
+          </div>`;
+      }
+
+      const floorShort = bossClearFloor > 0
+        ? `<span class="sao-lb1-fl cleared">${bossClearFloor}F</span>`
+        : `<span class="sao-lb1-fl none">-</span>`;
+      return `
+        <div class="cloud-lb-row sao-lb-1line ${isMe ? 'me' : ''}">
+          <span class="sao-lb1-rank">#${idx + 1}</span>
+          <button type="button" class="sao-lb1-name ${isMe ? 'is-me' : 'clickable'}" data-lb-idx="${idx}" title="${isMe ? '내 캐릭터' : '클릭하여 친구 신청'}">
+            <span class="sao-lb1-ico">${ico}</span>
+            <strong class="sao-lb1-nick">${safeName}</strong>
+            ${relBadge}
+          </button>
+          <span class="sao-lb1-lv">Lv.${r.level || 1}</span>
+          ${floorShort}
+          <span class="sao-lb1-cp">${(r.cp || 0).toLocaleString()}</span>
         </div>`;
     }).join('');
 
-    listEl.querySelectorAll('.sao-lb-name-btn.clickable[data-lb-idx]').forEach((btn) => {
+    listEl.querySelectorAll('.sao-lb1-name.clickable[data-lb-idx]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const idx = Number(btn.dataset.lbIdx);
         const item = enriched[idx];
@@ -27407,6 +27553,25 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             if (b.textContent.trim() !== '✅ 준비완료') b.textContent = '✅ 준비완료';
           }
         });
+      }
+
+      // V21.132: In AI Duel lobby, mirror exact player Level & CP onto the AI Challenger card!
+      if (isAiDuelView && save) {
+        const myStatsNow = getPlayerStats();
+        const myExactLv = Math.max(1, Math.floor(Number(save.level || 1)));
+        const myExactCp = Number(myStatsNow?.combatPower || save.lastCp || 100).toLocaleString();
+        const aiSyncWalker = document.createTreeWalker(duelRoot, NodeFilter.SHOW_TEXT);
+        let aNode;
+        while ((aNode = aiSyncWalker.nextNode())) {
+          const av = aNode.nodeValue || '';
+          if (/전투력\s*[\d,]+/.test(av)) {
+            const nextAv = av.replace(/전투력\s*[\d,]+/g, `전투력 ${myExactCp}`);
+            if (nextAv !== av) aNode.nodeValue = nextAv;
+          } else if (/^\s*Lv\.\d+\s*$/.test(av)) {
+            const wantLv = `Lv.${myExactLv}`;
+            if (av.trim() !== wantLv) aNode.nodeValue = wantLv;
+          }
+        }
       }
 
       const duelWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -33437,27 +33602,38 @@ function ensureResponsivePcLandscapeUI() {
         display: none !important;
       }
 
-      /* V21.99.1: Unspent Skill Points (SP) Highlight on Quick Menu, Town Dock & Skills Modal */
-      #quick-drawer .sao-qd-tile.sao-has-skillpts {
-        border-color: rgba(56, 189, 248, 0.88) !important;
-        box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.24), 0 0 12px rgba(56, 189, 248, 0.38) !important;
+      /* V21.132: Unspent Skill Points (SP) Glowing RED Dot Emphasis on Quick Menu & Town Dock */
+      @keyframes saoSkillRedDotPulse {
+        0%, 100% {
+          transform: scale(1);
+          box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.78), 0 0 10px rgba(239, 68, 68, 0.90);
+        }
+        50% {
+          transform: scale(1.16);
+          box-shadow: 0 0 0 5px rgba(239, 68, 68, 0), 0 0 14px rgba(248, 113, 113, 0.98);
+        }
       }
-      #qd-badge-skills.sao-skill-qd-badge {
-        width: auto !important;
-        min-width: 22px !important;
-        height: 17px !important;
-        padding: 0 5px !important;
-        border-radius: 999px !important;
-        background: linear-gradient(135deg, #0ea5e9, #38bdf8) !important;
-        color: #082f49 !important;
-        font-size: 9.5px !important;
-        font-weight: 900 !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        border: 1.5px solid #e0f2fe !important;
-        box-shadow: 0 0 10px rgba(56, 189, 248, 0.85) !important;
-        animation: saoStatGoldPulse 1.7s ease-in-out infinite !important;
+      #quick-drawer .sao-qd-tile.sao-has-skillpts {
+        border-color: rgba(248, 113, 113, 0.86) !important;
+        box-shadow: inset 0 0 12px rgba(239, 68, 68, 0.22), 0 0 12px rgba(239, 68, 68, 0.36) !important;
+      }
+      #qd-badge-skills.sao-skill-qd-badge,
+      #qd-badge-skills.sao-skill-red-dot {
+        position: absolute !important;
+        top: 6px !important;
+        right: 8px !important;
+        width: 11px !important;
+        min-width: 11px !important;
+        height: 11px !important;
+        padding: 0 !important;
+        border-radius: 50% !important;
+        background: radial-gradient(circle at 35% 35%, #fca5a5 0%, #ef4444 55%, #b91c1c 100%) !important;
+        border: 1.8px solid #ffffff !important;
+        box-shadow: 0 0 10px rgba(239, 68, 68, 0.95) !important;
+        animation: saoSkillRedDotPulse 1.5s ease-in-out infinite !important;
+        display: block !important;
+        z-index: 16 !important;
+        pointer-events: none !important;
       }
       #qd-badge-skills.hidden {
         display: none !important;
@@ -33465,19 +33641,19 @@ function ensureResponsivePcLandscapeUI() {
       #btn-dock-skills {
         position: relative !important;
       }
-      #skills-dock-sp-badge.sao-dock-sp-badge {
+      #skills-dock-sp-badge.sao-dock-sp-badge,
+      #skills-dock-sp-badge.sao-skill-red-dot-dock {
         position: absolute;
-        top: -5px;
-        right: 4px;
-        padding: 1px 5px;
-        border-radius: 999px;
-        background: linear-gradient(135deg, #0ea5e9, #38bdf8);
-        color: #082f49;
-        font-size: 9.5px;
-        font-weight: 900;
-        border: 1px solid #e0f2fe;
-        box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
-        animation: saoStatGoldPulse 1.7s ease-in-out infinite;
+        top: -2px;
+        right: 6px;
+        width: 10px;
+        height: 10px;
+        padding: 0;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 35%, #fca5a5 0%, #ef4444 55%, #b91c1c 100%);
+        border: 1.5px solid #ffffff;
+        box-shadow: 0 0 8px rgba(239, 68, 68, 0.92);
+        animation: saoSkillRedDotPulse 1.5s ease-in-out infinite;
         pointer-events: none;
       }
       #skills-dock-sp-badge.hidden {
@@ -35284,36 +35460,180 @@ function ensureResponsivePcLandscapeUI() {
       /* =====================================================================
          V21.119 RANKING BOSS CLEAR FLOOR + FRIEND CLICK & SEALED ??? PANEL
          ===================================================================== */
-      .cloud-lb-row.sao-lb-row-v2 {
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: stretch !important;
-        gap: 6px !important;
-        padding: 8px 10px !important;
-        height: auto !important;
+      /* V21.132 Compact Single-Line Ranking Rows & CP / PvP Duel Sub-Tabs */
+      .sao-rank-subtabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        margin: 0 0 8px;
       }
-      .sao-lb-head-row {
-        display: flex !important;
-        align-items: center !important;
-        gap: 7px !important;
-        min-width: 0 !important;
+      .sao-rank-subtab {
+        padding: 6px 8px;
+        border-radius: 9px;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(148, 163, 184, 0.30);
+        color: #94a3b8;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
       }
-      .sao-lb-head-row .cloud-lb-rank {
-        flex-shrink: 0 !important;
-        min-width: 24px !important;
+      .sao-rank-subtab.active {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(217, 119, 6, 0.36));
+        border-color: rgba(251, 191, 36, 0.78);
+        color: #fef08a;
+        box-shadow: 0 0 10px rgba(245, 158, 11, 0.28);
       }
-      .sao-lb-foot-row {
+      .sao-rank-pvp-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 5px 8px;
+        margin-bottom: 7px;
+        border-radius: 8px;
+        background: rgba(14, 165, 233, 0.12);
+        border: 1px solid rgba(56, 189, 248, 0.32);
+        font-size: 10px;
+        color: #bae6fd;
+      }
+      .sao-rank-pvp-bar strong {
+        color: #fde047;
+        white-space: nowrap;
+      }
+      .cloud-lb-row.sao-lb-1line {
         display: flex !important;
-        align-items: center !important;
-        justify-content: space-between !important;
-        gap: 6px !important;
-        padding-left: 31px !important;
+        flex-direction: row !important;
         flex-wrap: nowrap !important;
+        align-items: center !important;
+        gap: 4px !important;
+        padding: 6px 7px !important;
+        min-height: 32px !important;
+        height: auto !important;
+        box-sizing: border-box !important;
       }
-      .sao-lb-foot-row .cloud-lb-cp {
-        flex-shrink: 0 !important;
-        white-space: nowrap !important;
-        font-size: 11.5px !important;
+      .sao-lb1-rank {
+        font-size: 10.5px;
+        font-weight: 900;
+        color: #fbbf24;
+        min-width: 20px;
+        flex-shrink: 0;
+        text-align: left;
+      }
+      .sao-lb1-name {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 0;
+        margin: 0;
+        background: transparent;
+        border: none;
+        color: #f8fafc;
+        font-size: 11px;
+        font-weight: 800;
+        text-align: left;
+      }
+      .sao-lb1-name.clickable {
+        cursor: pointer;
+      }
+      .sao-lb1-name.clickable:hover .sao-lb1-nick,
+      .sao-lb1-name.clickable:active .sao-lb1-nick {
+        color: #7dd3fc;
+        text-decoration: underline;
+      }
+      .sao-lb1-ico {
+        font-size: 11px;
+        flex-shrink: 0;
+      }
+      .sao-lb1-nick {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+      }
+      .sao-lb1-rel {
+        font-size: 8.5px;
+        font-weight: 900;
+        padding: 0px 4px;
+        border-radius: 999px;
+        line-height: 1.35;
+        flex-shrink: 0;
+      }
+      .sao-lb1-rel.add {
+        background: rgba(14, 165, 233, 0.22);
+        border: 1px solid rgba(56, 189, 248, 0.55);
+        color: #7dd3fc;
+      }
+      .sao-lb1-rel.friend {
+        background: rgba(34, 197, 94, 0.22);
+        border: 1px solid rgba(74, 222, 128, 0.52);
+        color: #86efac;
+      }
+      .sao-lb1-rel.sent {
+        background: rgba(245, 158, 11, 0.20);
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        color: #fde68a;
+      }
+      .sao-lb1-rel.me {
+        background: rgba(148, 163, 184, 0.22);
+        border: 1px solid rgba(148, 163, 184, 0.42);
+        color: #e2e8f0;
+      }
+      .sao-lb1-lv {
+        font-size: 9.5px;
+        font-weight: 800;
+        color: #cbd5e1;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .sao-lb1-fl {
+        font-size: 9.5px;
+        font-weight: 900;
+        padding: 1px 5px;
+        border-radius: 999px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .sao-lb1-fl.cleared {
+        background: rgba(245, 158, 11, 0.20);
+        border: 1px solid rgba(251, 191, 36, 0.52);
+        color: #fde047;
+      }
+      .sao-lb1-fl.none {
+        background: rgba(51, 65, 85, 0.55);
+        border: 1px solid rgba(100, 116, 139, 0.32);
+        color: #94a3b8;
+      }
+      .sao-lb1-cp {
+        font-size: 10.5px;
+        font-weight: 900;
+        color: #7dd3fc;
+        white-space: nowrap;
+        flex-shrink: 0;
+        min-width: 38px;
+        text-align: right;
+      }
+      .sao-lb1-pvp-rec {
+        font-size: 9.5px;
+        font-weight: 900;
+        color: #fde047;
+        background: rgba(245, 158, 11, 0.16);
+        border: 1px solid rgba(251, 191, 36, 0.44);
+        padding: 1px 5px;
+        border-radius: 999px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .sao-lb1-pvp-rate {
+        font-size: 10px;
+        font-weight: 900;
+        color: #4ade80;
+        white-space: nowrap;
+        flex-shrink: 0;
+        min-width: 28px;
+        text-align: right;
       }
       .sao-lb-name-btn {
         display: inline-flex;
