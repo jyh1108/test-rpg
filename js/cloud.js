@@ -629,6 +629,10 @@ export async function saveCloudAccountNow(accountObj) {
       ? Math.max(0, ...clearedArr.map((fl) => Math.floor(Number(fl) || 0)))
       : 0;
     const clearedBossFloor = Math.max(maxClearedFromArr, Math.floor(Number(activeChar.clearedBossFloor || 0)));
+    const pvpDuelWins = Math.max(0, Math.floor(Number(activeChar.pvpDuelWins || 0)));
+    const pvpDuelLosses = Math.max(0, Math.floor(Number(activeChar.pvpDuelLosses || 0)));
+    const pvpDuelDraws = Math.max(0, Math.floor(Number(activeChar.pvpDuelDraws || 0)));
+    const pvpDuelMatches = pvpDuelWins + pvpDuelLosses + pvpDuelDraws;
     await setDoc(
       doc(db, 'leaderboard', activeChar.id),
       {
@@ -639,6 +643,10 @@ export async function saveCloudAccountNow(accountObj) {
         level: activeChar.level || 1,
         unlockedFloor: activeChar.unlockedFloor || 1,
         clearedBossFloor,
+        pvpDuelWins,
+        pvpDuelLosses,
+        pvpDuelDraws,
+        pvpDuelMatches,
         weaponTypeId: activeChar.equipped?.weapon?.weaponTypeId || 'sword_shield',
         cp: activeChar.lastCp || 100,
         weaponElem: activeChar.equipped?.weapon?.element || 'none',
@@ -670,6 +678,42 @@ export async function fetchCpLeaderboard(maxCount = 20) {
   const rows = [];
   snap.forEach((d) => rows.push(d.data()));
   return rows;
+}
+
+export async function fetchPvpDuelLeaderboard(maxCount = 20) {
+  let rows = [];
+  try {
+    const q = query(collection(db, 'leaderboard'), orderBy('pvpDuelWins', 'desc'), limit(Math.max(40, maxCount * 2)));
+    const snap = await getDocs(q);
+    snap.forEach((d) => rows.push(d.data()));
+  } catch (err) {
+    console.warn('fetchPvpDuelLeaderboard fallback to CP query:', err);
+    const qFb = query(collection(db, 'leaderboard'), orderBy('cp', 'desc'), limit(60));
+    const snapFb = await getDocs(qFb);
+    snapFb.forEach((d) => rows.push(d.data()));
+  }
+  const filtered = rows.filter((r) => {
+    if (!r) return false;
+    const w = Math.max(0, Math.floor(Number(r.pvpDuelWins || 0)));
+    const l = Math.max(0, Math.floor(Number(r.pvpDuelLosses || 0)));
+    const d = Math.max(0, Math.floor(Number(r.pvpDuelDraws || 0)));
+    return (w + l + d) > 0;
+  });
+  filtered.sort((a, b) => {
+    const aw = Math.max(0, Math.floor(Number(a.pvpDuelWins || 0)));
+    const bw = Math.max(0, Math.floor(Number(b.pvpDuelWins || 0)));
+    if (bw !== aw) return bw - aw;
+    const am = Math.max(1, aw + Math.max(0, Math.floor(Number(a.pvpDuelLosses || 0))) + Math.max(0, Math.floor(Number(a.pvpDuelDraws || 0))));
+    const bm = Math.max(1, bw + Math.max(0, Math.floor(Number(b.pvpDuelLosses || 0))) + Math.max(0, Math.floor(Number(b.pvpDuelDraws || 0))));
+    const aRate = aw / am;
+    const bRate = bw / bm;
+    if (Math.abs(bRate - aRate) > 0.0001) return bRate - aRate;
+    const al = Math.max(0, Math.floor(Number(a.pvpDuelLosses || 0)));
+    const bl = Math.max(0, Math.floor(Number(b.pvpDuelLosses || 0)));
+    if (al !== bl) return al - bl;
+    return Number(b.cp || 0) - Number(a.cp || 0);
+  });
+  return filtered.slice(0, maxCount);
 }
 
 // === V14 GUILD FIRESTORE APIS ===
