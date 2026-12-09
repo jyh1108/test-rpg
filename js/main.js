@@ -210,7 +210,8 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   // 4) Floor-Progressive Boss Difficulty + EXP x0.78 (V21.121: Exact +30% Boss HP across all 1~10F!)
   // V21.154 (3F +30%, 4F +25%) + V21.157 (5F~10F Boss HP +20%!)
   const FLOOR_BOSS_HP_MULT  = { 1: 1.50, 2: 1.64, 3: 2.30, 4: 2.38, 5: 2.40, 6: 2.50, 7: 2.58, 8: 2.65, 9: 2.71, 10: 2.77 };
-  const FLOOR_BOSS_ATK_MULT = { 1: 1.00, 2: 1.08, 3: 1.14, 4: 1.20, 5: 1.24, 6: 1.27, 7: 1.30, 8: 1.32, 9: 1.35, 10: 1.38 };
+  // V21.160: +20% Boss Damage across all 1F~10F Floor Bosses
+  const FLOOR_BOSS_ATK_MULT = { 1: 1.20, 2: 1.30, 3: 1.37, 4: 1.44, 5: 1.49, 6: 1.52, 7: 1.56, 8: 1.58, 9: 1.62, 10: 1.66 };
   if (Array.isArray(FLOORS)) {
     FLOORS.forEach((fl) => {
       if (!fl || fl._rebalV2195) return;
@@ -954,6 +955,8 @@ function getHpPotionSpecV21134(cid, def = null) {
   });
 })();
 
+const MAX_DUNGEON_POTION_USES = 5;
+
 function useHpPercentPotionV21134(charObj, playerObj, itemId) {
   const def = CONSUMABLE_ITEMS?.[itemId];
   const spec = getHpPotionSpecV21134(itemId, def);
@@ -965,6 +968,12 @@ function useHpPercentPotionV21134(charObj, playerObj, itemId) {
   }
   if (playerObj.downed) return false;
   if ((playerObj.potionCd || 0) > 0) return false;
+
+  const usedInDungeon = Math.max(0, Math.floor(Number(playerObj.dungeonPotionUsed || 0)));
+  if (usedInDungeon >= MAX_DUNGEON_POTION_USES) {
+    showToast(`🚫 한 던전에서는 포션을 최대 ${MAX_DUNGEON_POTION_USES}회까지만 사용할 수 있습니다!`);
+    return false;
+  }
 
   const qty = getConsumableCount(charObj, itemId);
   if (qty <= 0) {
@@ -979,6 +988,9 @@ function useHpPercentPotionV21134(charObj, playerObj, itemId) {
 
   ensureConsumablesSave(charObj);
   charObj.consumables[itemId] = Math.max(0, qty - 1);
+  playerObj.dungeonPotionUsed = usedInDungeon + 1;
+  const remUses = Math.max(0, MAX_DUNGEON_POTION_USES - playerObj.dungeonPotionUsed);
+
   const targetHeal = spec.pct >= 1.0 ? maxHp : Math.max(1, Math.round(maxHp * spec.pct));
   const prevHp = playerObj.hp;
   playerObj.hp = Math.min(maxHp, playerObj.hp + targetHeal);
@@ -990,7 +1002,7 @@ function useHpPercentPotionV21134(charObj, playerObj, itemId) {
     combatVfx.spawnSkillWave({ x: playerObj.x, z: playerObj.z, color: 0x4ade80, maxRadius: 1.85, duration: 0.36 });
     combatVfx.spawnHitSparks({ x: playerObj.x, y: 1.05, z: playerObj.z, color: 0x86efac, count: 10 });
   }
-  spawnFloatingText(`🧪 +${actualHeal.toLocaleString()} (${spec.pctNum}%)`, playerObj.x, playerObj.z, '#4ade80');
+  spawnFloatingText(`🧪 +${actualHeal.toLocaleString()} (${spec.pctNum}% · ${remUses}/${MAX_DUNGEON_POTION_USES})`, playerObj.x, playerObj.z, '#4ade80');
   persistSave();
   updateHud();
   return true;
@@ -10868,7 +10880,7 @@ function enterTown() {
   syncCombatTpsButtonUi();
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
-  state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false; state.player.potionCd = 0;
+  state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false; state.player.potionCd = 0; state.player.dungeonPotionUsed = 0;
   rebuildPlayerMesh();
 
   setTownEnvironment(true);
@@ -12188,7 +12200,7 @@ function startDungeonCombat(dungeonId, opts = {}) {
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
   state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false;
-  state.player.dodgeCd = 0; state.player.guardCd = 0; state.player.guardTimer = 0; state.player.guardElapsed = 0; state.player.parryWindowTimer = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.sk3Cd = 0; state.player.potionCd = 0;
+  state.player.dodgeCd = 0; state.player.guardCd = 0; state.player.guardTimer = 0; state.player.guardElapsed = 0; state.player.parryWindowTimer = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.sk3Cd = 0; state.player.potionCd = 0; state.player.dungeonPotionUsed = 0;
   rebuildPlayerMesh();
 
   floorMesh.material.color.setHex(floorData.floorColor);
@@ -12418,7 +12430,7 @@ function startFloorCombat(floorNum, opts = {}) {
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
   state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false;
-  state.player.dodgeCd = 0; state.player.guardCd = 0; state.player.guardTimer = 0; state.player.guardElapsed = 0; state.player.parryWindowTimer = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.sk3Cd = 0; state.player.potionCd = 0;
+  state.player.dodgeCd = 0; state.player.guardCd = 0; state.player.guardTimer = 0; state.player.guardElapsed = 0; state.player.parryWindowTimer = 0; state.player.sk1Cd = 0; state.player.sk2Cd = 0; state.player.sk3Cd = 0; state.player.potionCd = 0; state.player.dungeonPotionUsed = 0;
   rebuildPlayerMesh();
 
   floorMesh.material.color.setHex(floorData.floorColor);
@@ -12427,12 +12439,18 @@ function startFloorCombat(floorNum, opts = {}) {
 
   const bossMesh = buildBossMesh(floorNum);
   bossMesh.position.set(0, 0, -5);
+  // V21.160: Slow boss pattern windup animation speed by 10% (duration / 0.90) to match telegraph cast duration
+  if (bossMesh.userData?.animCtrl && typeof bossMesh.userData.animCtrl.triggerWindup === 'function' && !bossMesh.userData.animCtrl._windupScaledV21160) {
+    const _origBossWindup = bossMesh.userData.animCtrl.triggerWindup.bind(bossMesh.userData.animCtrl);
+    bossMesh.userData.animCtrl.triggerWindup = (dur) => _origBossWindup(Number(((dur || 0.8) / 0.90).toFixed(2)));
+    bossMesh.userData.animCtrl._windupScaledV21160 = true;
+  }
   scene.add(bossMesh);
 
   state.boss = {
     data: floorData, element: getSafeFloorBossElement(floorNum), x: 0, z: -5, rotY: 0,
     hp: scaleEnemyHpForParty(floorData.maxHp), maxHp: scaleEnemyHpForParty(floorData.maxHp),
-    stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: floorNum === 3 ? 1.05 : 1.8,
+    stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: floorNum === 3 ? 1.50 : 2.55,
     lockedAimAng: null, summonedArcherCaptain: false, summonedWarriorCaptain: false,
     summonedTrollGhouls: false, summonedGhoulCaptain: false, regenTimer: 0, regenTickAccum: 0,
     f6Bless50Done: false, f6Bless25Done: false, shield: 0, maxShield: 0, shieldTimer: 0, healTimer: 0, healTickAccum: 0, shieldMesh: null, f6BlessCooldown: 0,
@@ -12538,7 +12556,9 @@ function clearAllTelegraphs() {
 
 function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration, color, onResolve }) {
   const group = new THREE.Group();
-  const safeDur = Math.max(0.05, duration || 1.0);
+  // V21.160: Boss pattern execution attack speed -10% (cast/telegraph duration / 0.90)
+  const bossExecDurMult = (state?.combatType === 'boss' && !isOnlineClient(save)) ? (1 / 0.90) : 1.0;
+  const safeDur = Math.max(0.05, (duration || 1.0) * bossExecDurMult);
   const borderW = Math.min(0.22, Math.max(0.11, radius * 0.032));
 
   // Brighter highlight tint for crisp outer border & expanding leading edge
@@ -12756,12 +12776,14 @@ function spawnBossProjectile(sx, sz, dirX, dirZ, opts = {}) {
     color = 0xc084fc,
     haloColor = 0x4ade80,
     shape = 'orb',
-    speed = 11.8,
+    speed: rawSpeed = 11.8,
     maxDist = 20,
     hitRadius = 0.95,
     dmg = 80,
     sourceBoss = null
   } = opts;
+  // V21.160: Boss projectile speed -10%
+  const speed = (state?.combatType === 'boss' || sourceBoss) ? Number((rawSpeed * 0.90).toFixed(2)) : rawSpeed;
   const grp = new THREE.Group();
   let coreMat, haloMat;
   if (shape === 'arrow') {
@@ -20266,7 +20288,7 @@ function updateBoss(dt) {
   if (b.actionTimer <= 0 && !bossAttackingNow) {
     const mech = b.data.mechanicType;
     const isFloor1Boar = b.data.floor === 1;
-    b.actionTimer = isFloor2Assassin
+    const basePatternInterval = isFloor2Assassin
       ? (b.phase2 ? 2.15 : 2.85)
       : isFloor3Mage
         ? (b.phase2 ? 1.50 : 1.92)
@@ -20285,6 +20307,8 @@ function updateBoss(dt) {
                     : isFloor10SkeletonKing
                       ? (b.phase2 ? 2.10 : 2.60)
                       : (b.phase2 ? 2.65 : 3.4);
+    // V21.160: Reduce boss pattern appearance speed by 30% (interval / 0.70)
+    b.actionTimer = Number((basePatternInterval / 0.70).toFixed(2));
 
     if (isFloor10SkeletonKing) {
       // === FLOOR 10 BOSS: IMMORTAL SKELETON LORD ROTATION (Phase 2 includes random recurring Phantom Guillotine!) ===
@@ -20298,10 +20322,10 @@ function updateBoss(dt) {
           ? readySpecials.filter((sk) => sk !== b.f10LastSkill)
           : readySpecials;
         const picked = pool[Math.floor(Math.random() * pool.length)];
-        if (picked === 'skill_reaper_cross') b.f10CrossCd = (b.phase2 ? 12.0 : 14.5) + Math.random() * 3.0;
-        else if (picked === 'skill_bone_cage') b.f10CageCd = (b.phase2 ? 12.5 : 15.0) + Math.random() * 3.0;
-        else if (picked === 'skill_clock_blades') b.f10ClockCd = (b.phase2 ? 14.5 : 17.5) + Math.random() * 3.5;
-        else if (picked === 'skill_guillotine') b.f10GuillotineCd = 11.5 + Math.random() * 4.0;
+        if (picked === 'skill_reaper_cross') b.f10CrossCd = ((b.phase2 ? 12.0 : 14.5) + Math.random() * 3.0) / 0.70;
+        else if (picked === 'skill_bone_cage') b.f10CageCd = ((b.phase2 ? 12.5 : 15.0) + Math.random() * 3.0) / 0.70;
+        else if (picked === 'skill_clock_blades') b.f10ClockCd = ((b.phase2 ? 14.5 : 17.5) + Math.random() * 3.5) / 0.70;
+        else if (picked === 'skill_guillotine') b.f10GuillotineCd = (11.5 + Math.random() * 4.0) / 0.70;
         b.f10LastSkill = picked;
         triggerSkeletonKingMove(picked);
       } else {
@@ -20328,9 +20352,9 @@ function updateBoss(dt) {
           ? readySpecials.filter((sk) => sk !== b.f9LastSkill)
           : readySpecials;
         const picked = pool[Math.floor(Math.random() * pool.length)];
-        if (picked === 'skill_broadside') b.f9BroadsideCd = (b.phase2 ? 11.5 : 14.5) + Math.random() * 3.0;
-        else if (picked === 'skill_maelstrom') b.f9MaelstromCd = (b.phase2 ? 12.0 : 15.5) + Math.random() * 3.0;
-        else if (picked === 'skill_anchor_judgment') b.f9AnchorCd = 11.0 + Math.random() * 4.5;
+        if (picked === 'skill_broadside') b.f9BroadsideCd = ((b.phase2 ? 11.5 : 14.5) + Math.random() * 3.0) / 0.70;
+        else if (picked === 'skill_maelstrom') b.f9MaelstromCd = ((b.phase2 ? 12.0 : 15.5) + Math.random() * 3.0) / 0.70;
+        else if (picked === 'skill_anchor_judgment') b.f9AnchorCd = (11.0 + Math.random() * 4.5) / 0.70;
         b.f9LastSkill = picked;
         triggerPirateCaptainMove(picked);
       } else {
@@ -20348,11 +20372,11 @@ function updateBoss(dt) {
       // === FLOOR 8 BOSS: BLOOMING FLOWER TREE GOLEM (Distinct Gimmick-Driven Rotation!) ===
       const safeActive = state.f8SafeZones.length > 0;
       if (!safeActive && (b.f8SafeCooldown || 0) <= 0 && !b.f8FlowerActive) {
-        b.f8SafeCooldown = b.phase2 ? 15.5 : 18.0;
+        b.f8SafeCooldown = (b.phase2 ? 15.5 : 18.0) / 0.70;
         b.f8LastSkill = 'skill_safe_flowers';
         triggerFlowerGolemMove('skill_safe_flowers');
       } else if (b.phase2 && state.f8PollenZones.length === 0 && (b.f8PollenCooldown || 0) <= 0 && Math.random() < 0.45) {
-        b.f8PollenCooldown = 26.0;
+        b.f8PollenCooldown = 26.0 / 0.70;
         b.f8LastSkill = 'skill_pollen_refresh';
         triggerFlowerGolemMove('skill_pollen_refresh');
       } else {
@@ -20376,7 +20400,7 @@ function updateBoss(dt) {
     } else if (isFloor7BoneColossus) {
       // === FLOOR 7 BOSS: BONE-MUD ABYSSAL COLOSSUS (No Summons!) ===
       if (b.phase2 && (b.shield || 0) <= 0 && (b.f7ArmorCooldown || 0) <= 0 && b.hp < b.maxHp * 0.72 && Math.random() < 0.30) {
-        b.f7ArmorCooldown = 20.0;
+        b.f7ArmorCooldown = 20.0 / 0.70;
         triggerFloor7BoneArmorRoar(b.hp <= b.maxHp * 0.30);
       } else {
         b.boneSkillCd = Math.max(0, (b.boneSkillCd || 0) - 1);
@@ -20400,7 +20424,7 @@ function updateBoss(dt) {
     } else if (isFloor6Colossus) {
       // === FLOOR 6 BOSS: ANCIENT ROOT COLOSSUS (No Summons — Root Snare + Shield/Heal!) ===
       if (b.phase2 && (b.shield || 0) <= 0 && (b.f6BlessCooldown || 0) <= 0 && b.hp < b.maxHp * 0.72 && Math.random() < 0.32) {
-        b.f6BlessCooldown = 20.0;
+        b.f6BlessCooldown = 20.0 / 0.70;
         triggerFloor6SanctuaryBlessing(b.hp <= b.maxHp * 0.30);
       } else {
       b.colossusSkillCd = Math.max(0, (b.colossusSkillCd || 0) - 1);
@@ -22704,8 +22728,14 @@ function updateHud() {
       const itemId = save.quickSlots?.[i];
       const def = itemId ? CONSUMABLE_ITEMS[itemId] : null;
       const qty = def ? getConsumableCount(save, itemId) : 0;
+      const usedInRun = Math.max(0, Math.floor(Number(state.player.dungeonPotionUsed || 0)));
+      const remInRun = Math.max(0, MAX_DUNGEON_POTION_USES - usedInRun);
+      const usableNow = def ? Math.min(qty, remInRun) : 0;
       const rarCls = def ? `rarity-${def.rarityId}` : '';
-      btn.className = `qslot-btn ${rarCls} ${!def || qty <= 0 ? 'empty' : ''}`;
+      btn.className = `qslot-btn ${rarCls} ${!def || usableNow <= 0 ? 'empty' : ''}`;
+      if (def) {
+        btn.title = `${def.name} (보유 ${qty}개 · 이번 던전 잔여 사용 ${remInRun}/${MAX_DUNGEON_POTION_USES}회)`;
+      }
       const iconEl = document.getElementById(`qslot-icon-${i}`);
       if (iconEl) {
         const potImg = def ? getHpPotionIconPath(itemId) : null;
@@ -22720,9 +22750,9 @@ function updateHud() {
         }
       }
       document.getElementById(`qslot-lbl-${i}`).textContent = def ? def.shortName : '비움';
-      document.getElementById(`qslot-qty-${i}`).textContent = def ? qty : '';
+      document.getElementById(`qslot-qty-${i}`).textContent = def ? `${usableNow}/${MAX_DUNGEON_POTION_USES}` : '';
       const cdEl = document.getElementById(`qslot-cd-${i}`);
-      if (state.player.potionCd > 0.05 && def && qty > 0) {
+      if (state.player.potionCd > 0.05 && def && usableNow > 0) {
         cdEl.textContent = state.player.potionCd.toFixed(1);
         cdEl.classList.add('active');
       } else {
@@ -23885,8 +23915,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_160Note = {
+    version: 'v2.1.160 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[던전·보스전 포션 사용 제한(최대 5회) 도입] 한 번의 던전 또는 보스 공략당 체력 포션 사용을 최대 5회로 제한하고, 퀵슬롯 우측 상단에 사용 가능 횟수(N/5)를 실시간 표시 (마을 귀환 또는 새 전투 입장 시 초기화)',
+      '[전 층 보스 공격력 +20% 상향] 1~10층 모든 층 보스의 기본·스킬 대미지를 20% 상향해 패턴 회피와 가드·패링의 중요도를 강화',
+      '[보스 패턴 출현 속도 -30% & 패턴 실행 공속 -10% 완화] 보스가 다음 패턴을 꺼내는 주기를 30% 늦추고, 패턴 시전(장판 선딜레이)·투사체 실행 공격 속도를 10% 낮춰 보고 반응하기 쾌적하도록 개선'
+    ]
+  };
   const v2_1_159Note = {
-    version: 'v2.1.159 (현재 버전)',
+    version: 'v2.1.159',
     date: '2026-12-09',
     items: [
       '[3층 보스 공격 속도·패턴 템포 소폭 완화] 고블린 대마법사의 시전 가속·이동 속도·행동 주기를 v21.154 대비 살짝 낮춰 회피와 패링 대응 여지를 확보',
@@ -25894,7 +25933,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28049,7 +28088,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.159';
+const SAO_CLIENT_VERSION = '2.1.160';
 const saoAutoUpdater = (() => {
   const AUTO_TRY_STORAGE_KEY = 'aincrad_auto_patch_attempt_v1';
   const POLL_INTERVAL_MS = 45000;
