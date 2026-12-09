@@ -1720,6 +1720,99 @@ function syncViewportLayoutMode() {
   return info;
 }
 
+// ==============================================================================
+// V21.124 TEST: DUNGEON/BOSS 3RD-PERSON BEHIND-BACK AUTO-FOLLOW VIEW (TOGGLEABLE!)
+// ==============================================================================
+const COMBAT_TPS_TEST_PREF_KEY = 'aincrad_test_combat_tps_v21124';
+const combatTpsCam = {
+  enabled: false,
+  yaw: 0,
+  initialized: false
+};
+try {
+  if (localStorage.getItem(COMBAT_TPS_TEST_PREF_KEY) === '1') {
+    combatTpsCam.enabled = true;
+  }
+} catch {}
+
+function isCombatTpsActive() {
+  return Boolean(
+    combatTpsCam.enabled &&
+    state?.mode === 'combat' &&
+    !state?.spectateMode &&
+    (state?.combatType === 'dungeon' || state?.combatType === 'boss')
+  );
+}
+
+function resetCombatTpsCamera() {
+  const pRot = typeof state?.player?.rotY === 'number' ? state.player.rotY : Math.PI;
+  combatTpsCam.yaw = pRot + Math.PI;
+  combatTpsCam.initialized = true;
+}
+
+function syncCombatTpsButtonUi() {
+  const on = Boolean(combatTpsCam.enabled);
+  const btn = document.getElementById('btn-test-tps-cam');
+  if (btn) {
+    const showInCombat = Boolean(
+      state?.mode === 'combat' &&
+      !state?.spectateMode &&
+      (state?.combatType === 'dungeon' || state?.combatType === 'boss')
+    );
+    btn.classList.toggle('hidden', !showInCombat);
+    btn.classList.toggle('active', on);
+    btn.textContent = on ? '🎥 3인칭 시점 ON' : '🎥 3인칭 테스트';
+  }
+  const sysBtn = document.getElementById('btn-test-tps-cam-settings');
+  if (sysBtn) {
+    sysBtn.classList.toggle('active', on);
+    sysBtn.textContent = on
+      ? '🎥 [테스트] 던전 3인칭 정면 시점: 켜짐 (ON)'
+      : '🎥 [테스트] 던전 3인칭 정면 시점: 꺼짐 (OFF)';
+  }
+}
+
+function ensureCombatTpsTestButtonUi() {
+  let btn = document.getElementById('btn-test-tps-cam');
+  if (!btn) {
+    const host = document.getElementById('combat-controls') || document.getElementById('ui-layer');
+    if (!host) return null;
+    btn = document.createElement('button');
+    btn.id = 'btn-test-tps-cam';
+    btn.type = 'button';
+    btn.className = 'sao-tps-test-btn hidden';
+    btn.title = '던전 3인칭 정면 시점 테스트 전환';
+    btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      toggleCombatTpsTestMode();
+    });
+    host.appendChild(btn);
+  }
+  syncCombatTpsButtonUi();
+  return btn;
+}
+
+function toggleCombatTpsTestMode(forceVal = null) {
+  combatTpsCam.enabled = typeof forceVal === 'boolean' ? forceVal : !combatTpsCam.enabled;
+  try {
+    localStorage.setItem(COMBAT_TPS_TEST_PREF_KEY, combatTpsCam.enabled ? '1' : '0');
+  } catch {}
+  resetCombatTpsCamera();
+  if (typeof applyTownCameraFov === 'function') {
+    applyTownCameraFov(state?.mode === 'town');
+  }
+  syncCombatTpsButtonUi();
+  if (typeof showToast === 'function') {
+    showToast(
+      combatTpsCam.enabled
+        ? '🎥 [테스트] 3인칭 정면 고정 시점 ON (캐릭터 회전 시 시야 자동 회전)'
+        : '🎥 기본 탑뷰 시점으로 전환했습니다.'
+    );
+  }
+  return combatTpsCam.enabled;
+}
+
 function applyTownCameraFov(isTown) {
   const vp = getViewportModeInfo();
   let targetFov = 48;
@@ -1727,6 +1820,9 @@ function applyTownCameraFov(isTown) {
     targetFov = vp.isPortrait ? 74 : (vp.isMobileLandscape ? 58 : 54);
   } else if (state?.mode === 'char_select' || state?.mode === 'char_create') {
     targetFov = vp.isPortrait ? 48 : (vp.isMobileLandscape ? 42 : 40);
+  } else if (isCombatTpsActive()) {
+    // V21.124 3rd-Person Behind-Back Combat Test Mode: scenic Town-like FOV for clear forward & side awareness
+    targetFov = vp.isPortrait ? 64 : (vp.isMobileLandscape ? 56 : 54);
   } else {
     // Combat (Dungeon / Boss / Duel): balanced wide visibility on PC & mobile landscape
     targetFov = vp.isPortrait ? 48 : (vp.isMobileLandscape ? 44 : 43);
@@ -4759,6 +4855,7 @@ function openCharacterScreen(forceCreate = false) {
   document.getElementById('char-screen').classList.remove('hidden');
   if (typeof syncViewportLayoutMode === 'function') syncViewportLayoutMode();
   applyTownCameraFov(false);
+  syncCombatTpsButtonUi();
   floorMesh.material.color.setHex(0x131d33);
   gridHelper.material.color.setHex(0x38bdf8);
   updateCharScreenAccountBar();
@@ -7342,6 +7439,9 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   document.getElementById('boss-mechanic-banner').classList.add('hidden');
   document.getElementById('toast-banner')?.classList.add('hidden');
 
+  resetCombatTpsCamera();
+  applyTownCameraFov(false);
+  ensureCombatTpsTestButtonUi();
   ensureSkill3ButtonUI();
   syncCombatActionButtonIcons(stats);
   ensureGuardButtonUI();
@@ -7362,6 +7462,7 @@ function enterTown() {
   const stats = getPlayerStats();
   state.player.x = 0; state.player.z = 8.6; state.player.rotY = Math.PI;
   resetTownCamera();
+  syncCombatTpsButtonUi();
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
   state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false; state.player.potionCd = 0;
@@ -17926,12 +18027,20 @@ function triggerAttack() {
 }
 
 function getCurrentMoveInputVec() {
-  let mx = joy.dx, mz = joy.dz;
-  if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
-  if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
-  if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
-  if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
-  return { mx, mz, len: Math.hypot(mx, mz) };
+  let rawMx = joy.dx, rawMz = joy.dz;
+  if (keys['KeyW'] || keys['ArrowUp']) rawMz -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) rawMz += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) rawMx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) rawMx += 1;
+  const rawLen = Math.hypot(rawMx, rawMz);
+  if (isCombatTpsActive() && rawLen > 0.0001) {
+    const cosY = Math.cos(combatTpsCam.yaw);
+    const sinY = Math.sin(combatTpsCam.yaw);
+    const wx = cosY * rawMx + sinY * rawMz;
+    const wz = -sinY * rawMx + cosY * rawMz;
+    return { mx: wx, mz: wz, len: Math.hypot(wx, wz), rawMx, rawMz, rawLen };
+  }
+  return { mx: rawMx, mz: rawMz, len: rawLen, rawMx, rawMz, rawLen };
 }
 
 function triggerDodge() {
@@ -20055,8 +20164,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_124Note = {
+    version: 'v2.1.124 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[던전·보스전 3인칭 정면 고정 시점(백뷰) 테스트 버튼 추가] 마을처럼 캐릭터 등 뒤에서 정면을 바라보는 3인칭 시점을 던전·보스전에서 바로 체험·비교할 수 있는 테스트 토글 버튼([🎥 3인칭 테스트] — 전투 화면 우측 상단 & 설정 테스트 도구 연동) 추가',
+      '[캐릭터 회전 연동 자동 시야 추적 & 카메라 기준 조작] 테스트 시점 ON 시 시야가 항상 캐릭터 등 뒤 정면에 고정되며 조이스틱/WASD로 캐릭터 방향을 돌리면 카메라도 부드럽게 함께 회전 (공격·스킬 조준·회피 방향도 현재 시야 기준으로 자동 동기화 / 버튼으로 언제든 기존 탑뷰 복귀 가능)'
+    ]
+  };
   const v2_1_123Note = {
-    version: 'v2.1.123 (현재 버전)',
+    version: 'v2.1.123',
     date: '2026-12-09',
     items: [
       '[전 모드(결투장 포함) 소드 스킬 준비시간 20% 단축] 스킬 발광 준비시간을 0.71초 → 0.57초로 20% 줄여 던전·보스전·결투장(플레이어·AI·멀티 상대 모두)에서 한층 쾌적하게 스킬을 시전하도록 개선',
@@ -21763,7 +21880,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -22365,6 +22482,11 @@ function renderPartyModal() {
           </button>
         </div>
         <div class="sao-test-row" style="margin-top:6px">
+          <button type="button" class="sao-test-btn wep${combatTpsCam.enabled ? ' active' : ''}" id="btn-test-tps-cam-settings" style="grid-column:1 / -1">
+            ${combatTpsCam.enabled ? '🎥 [테스트] 던전 3인칭 정면 시점: 켜짐 (ON)' : '🎥 [테스트] 던전 3인칭 정면 시점: 꺼짐 (OFF)'}
+          </button>
+        </div>
+        <div class="sao-test-row" style="margin-top:6px">
           <button type="button" class="sao-test-btn restore" id="btn-restore-geomsa17" style="grid-column:1 / -1">
             🛠️ 검사_17 (Lv.29 · 5층 · 재화/재료/장비) 데이터 복구
           </button>
@@ -22395,6 +22517,10 @@ function renderPartyModal() {
       if (typeof toggleGameFullscreenUser === 'function') {
         toggleGameFullscreenUser();
       }
+    });
+
+    document.getElementById('btn-test-tps-cam-settings')?.addEventListener('click', () => {
+      toggleCombatTpsTestMode();
     });
 
     document.getElementById('btn-test-ruby-500')?.addEventListener('click', () => {
@@ -22965,13 +23091,22 @@ function animate(now) {
     if (atkBtnEl) atkBtnEl.classList.toggle('on-cd', state.player.atkCd > 0.04);
 
     const duelFrozen = (state.combatType === 'duel' && state.duel?.phase !== 'fight') || cutinFrozen;
-    let mx = duelFrozen ? 0 : joy.dx;
-    let mz = duelFrozen ? 0 : joy.dz;
+    let rawMx = duelFrozen ? 0 : joy.dx;
+    let rawMz = duelFrozen ? 0 : joy.dz;
     if (!duelFrozen) {
-      if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
-      if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
-      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
-      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+      if (keys['KeyW'] || keys['ArrowUp']) rawMz -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) rawMz += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) rawMx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) rawMx += 1;
+    }
+    const rawLen = Math.hypot(rawMx, rawMz);
+    let mx = rawMx;
+    let mz = rawMz;
+    if (isCombatTpsActive() && rawLen > 0.0001) {
+      const cosY = Math.cos(combatTpsCam.yaw);
+      const sinY = Math.sin(combatTpsCam.yaw);
+      mx = cosY * rawMx + sinY * rawMz;
+      mz = -sinY * rawMx + cosY * rawMz;
     }
 
     const len = Math.hypot(mx, mz);
@@ -23317,6 +23452,39 @@ function animate(now) {
           handleDefeat('파티 전원이 전투 불능이 되었습니다.');
         }
       }
+    } else if (isCombatTpsActive()) {
+      // V21.124 TEST: 3rd-Person Behind-Back Auto-Follow Camera (Town-like angle, front-locked, rotates with character!)
+      const targetYaw = (state.player.rotY || 0) + Math.PI;
+      if (!combatTpsCam.initialized) {
+        combatTpsCam.yaw = targetYaw;
+        combatTpsCam.initialized = true;
+      } else {
+        const isPureBackpedal = rawLen > 0.15 && rawMz > 0.58 && Math.abs(rawMx) < 0.34
+          && state.player.swingTimer <= 0 && !state.player.skillCharge && (state.player.guardTimer || 0) <= 0;
+        if (!isPureBackpedal) {
+          const isSteeringTurn = rawLen > 0.12 && Math.abs(rawMx) > 0.14 && state.player.swingTimer <= 0 && !state.player.skillCharge;
+          const followRate = isSteeringTurn ? 4.4 : 7.2;
+          const yawAlpha = Math.min(1, 1 - Math.exp(-followRate * dt));
+          combatTpsCam.yaw = lerpAngle(combatTpsCam.yaw, targetYaw, yawAlpha);
+        }
+      }
+
+      const tpsDist = vpB.isPortrait ? 9.4 : (vpB.isMobileLandscape ? 8.4 : 8.8);
+      const tpsPitch = vpB.isPortrait ? 0.34 : 0.32;
+      const tpsLookAhead = vpB.isPortrait ? 3.2 : (vpB.isMobileLandscape ? 3.0 : 3.1);
+      const tpsLookY = vpB.isPortrait ? 1.65 : (vpB.isMobileLandscape ? 1.55 : 1.60);
+      const horizDist = Math.cos(tpsPitch) * tpsDist;
+      const camY = 1.55 + Math.sin(tpsPitch) * tpsDist;
+
+      _camGoalVec.set(
+        state.player.x + Math.sin(combatTpsCam.yaw) * horizDist + shakeX,
+        camY,
+        state.player.z + Math.cos(combatTpsCam.yaw) * horizDist + shakeZ
+      );
+      camera.position.lerp(_camGoalVec, 0.18);
+      const lookX = state.player.x - Math.sin(combatTpsCam.yaw) * tpsLookAhead;
+      const lookZ = state.player.z - Math.cos(combatTpsCam.yaw) * tpsLookAhead;
+      camera.lookAt(lookX, tpsLookY, lookZ);
     } else {
       _camGoalVec.set(state.player.x + shakeX, cY, state.player.z + cZ + shakeZ);
       camera.position.lerp(_camGoalVec, 0.12);
@@ -34622,6 +34790,44 @@ function ensureResponsivePcLandscapeUI() {
         background: rgba(30, 41, 59, 0.72);
         border-color: rgba(148, 163, 184, 0.32);
         color: #94a3b8;
+      }
+
+      /* =====================================================================
+         V21.124 FLOATING IN-COMBAT 3RD-PERSON VIEW TEST TOGGLE BUTTON
+         ===================================================================== */
+      #btn-test-tps-cam.sao-tps-test-btn {
+        position: fixed !important;
+        top: 132px !important;
+        right: max(10px, env(safe-area-inset-right)) !important;
+        z-index: 38 !important;
+        pointer-events: auto !important;
+        padding: 5px 10px !important;
+        border-radius: 999px !important;
+        background: rgba(15, 23, 42, 0.84) !important;
+        border: 1.5px solid rgba(148, 163, 184, 0.48) !important;
+        color: #cbd5e1 !important;
+        font-size: 11px !important;
+        font-weight: 900 !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42) !important;
+        backdrop-filter: blur(6px) !important;
+        -webkit-backdrop-filter: blur(6px) !important;
+        cursor: pointer !important;
+      }
+      #btn-test-tps-cam.sao-tps-test-btn.active {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.38), rgba(37, 99, 235, 0.46)) !important;
+        border-color: rgba(125, 211, 252, 0.88) !important;
+        color: #e0f2fe !important;
+        box-shadow: 0 0 14px rgba(56, 189, 248, 0.55), 0 4px 12px rgba(0, 0, 0, 0.42) !important;
+      }
+      #btn-test-tps-cam.sao-tps-test-btn.hidden,
+      #combat-controls.town-move-only #btn-test-tps-cam {
+        display: none !important;
+      }
+      body.sao-vp-wide #btn-test-tps-cam.sao-tps-test-btn {
+        top: 52px !important;
+        right: max(12px, env(safe-area-inset-right)) !important;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
