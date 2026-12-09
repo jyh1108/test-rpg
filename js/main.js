@@ -1727,8 +1727,19 @@ const COMBAT_TPS_TEST_PREF_KEY = 'aincrad_test_combat_tps_v21124';
 const combatTpsCam = {
   enabled: false,
   yaw: 0,
-  initialized: false
+  initialized: false,
+  touchId: null,
+  lastX: 0
 };
+
+function applyTpsJoystickTurn(rawMx, dt, turnSpeed = 2.55) {
+  const dead = 0.14;
+  if (Math.abs(rawMx) <= dead) return false;
+  const turnIn = Math.sign(rawMx) * Math.min(1, (Math.abs(rawMx) - dead) / (1 - dead));
+  combatTpsCam.yaw -= turnIn * turnSpeed * dt;
+  state.player.rotY = combatTpsCam.yaw + Math.PI;
+  return true;
+}
 try {
   if (localStorage.getItem(COMBAT_TPS_TEST_PREF_KEY) === '1') {
     combatTpsCam.enabled = true;
@@ -1748,6 +1759,7 @@ function resetCombatTpsCamera() {
   const pRot = typeof state?.player?.rotY === 'number' ? state.player.rotY : Math.PI;
   combatTpsCam.yaw = pRot + Math.PI;
   combatTpsCam.initialized = true;
+  combatTpsCam.touchId = null;
 }
 
 function syncCombatTpsButtonUi() {
@@ -1806,7 +1818,7 @@ function toggleCombatTpsTestMode(forceVal = null) {
   if (typeof showToast === 'function') {
     showToast(
       combatTpsCam.enabled
-        ? '🎥 [테스트] 3인칭 정면 고정 시점 ON (캐릭터 회전 시 시야 자동 회전)'
+        ? '🎥 [테스트] 3인칭 시점 ON (캐릭터 고정 · 시야 안정 회전)'
         : '🎥 기본 탑뷰 시점으로 전환했습니다.'
     );
   }
@@ -9784,8 +9796,10 @@ function performAttack(skillObj = null) {
 
   // Manual directional aim: orient to joystick/WASD if held, otherwise keep exact facing direction, then plant feet & swing in place
   const moveIn = getCurrentMoveInputVec();
-  const isMovingNow = moveIn.len > 0.12;
-  if (isMovingNow) {
+  if (isCombatTpsActive()) {
+    // V21.126: Keep character rigidly facing straight ahead into the TPS view (zero wobble on attack/skill!)
+    state.player.rotY = combatTpsCam.yaw + Math.PI;
+  } else if (moveIn.len > 0.12) {
     state.player.rotY = Math.atan2(moveIn.mx / moveIn.len, moveIn.mz / moveIn.len);
   }
   if (state.player.mesh) {
@@ -17471,7 +17485,16 @@ gameCanvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 gameCanvas.addEventListener('touchstart', (e) => {
-  if (state.mode !== 'town' || isAnyModalOpen()) return;
+  if (isAnyModalOpen()) return;
+  if (isCombatTpsActive()) {
+    const t = Array.from(e.changedTouches).find((tt) => tt.identifier !== joy.touchId);
+    if (t && combatTpsCam.touchId === null) {
+      combatTpsCam.touchId = t.identifier;
+      combatTpsCam.lastX = t.clientX;
+    }
+    return;
+  }
+  if (state.mode !== 'town') return;
   const freeTouches = Array.from(e.touches).filter((t) => t.identifier !== joy.touchId);
   if (freeTouches.length >= 2) {
     townCam.touchId = null;
@@ -17490,7 +17513,21 @@ gameCanvas.addEventListener('touchstart', (e) => {
 }, { passive: true });
 
 gameCanvas.addEventListener('touchmove', (e) => {
-  if (state.mode !== 'town' || isAnyModalOpen()) return;
+  if (isAnyModalOpen()) return;
+  if (isCombatTpsActive()) {
+    if (combatTpsCam.touchId !== null) {
+      const t = Array.from(e.touches).find((tt) => tt.identifier === combatTpsCam.touchId);
+      if (t) {
+        e.preventDefault();
+        const dx = t.clientX - combatTpsCam.lastX;
+        combatTpsCam.lastX = t.clientX;
+        combatTpsCam.yaw -= dx * 0.0068;
+        state.player.rotY = combatTpsCam.yaw + Math.PI;
+      }
+    }
+    return;
+  }
+  if (state.mode !== 'town') return;
   const freeTouches = Array.from(e.touches).filter((t) => t.identifier !== joy.touchId);
   if (freeTouches.length >= 2) {
     e.preventDefault();
@@ -17519,6 +17556,10 @@ gameCanvas.addEventListener('touchmove', (e) => {
 }, { passive: false });
 
 function endCamTouch(e) {
+  if (combatTpsCam.touchId !== null) {
+    const endedTps = Array.from(e.changedTouches).some((tt) => tt.identifier === combatTpsCam.touchId);
+    if (endedTps) combatTpsCam.touchId = null;
+  }
   if (townCam.touchId !== null) {
     const ended = Array.from(e.changedTouches).some((tt) => tt.identifier === townCam.touchId);
     if (ended) townCam.touchId = null;
@@ -18051,7 +18092,16 @@ function triggerDodge() {
   const { mx, mz, len } = getCurrentMoveInputVec();
   let dirX = Math.sin(state.player.rotY);
   let dirZ = Math.cos(state.player.rotY);
-  if (len > 0.08) {
+  if (isCombatTpsActive()) {
+    state.player.rotY = combatTpsCam.yaw + Math.PI;
+    if (len > 0.08) {
+      dirX = mx / len;
+      dirZ = mz / len;
+    } else {
+      dirX = -Math.sin(combatTpsCam.yaw);
+      dirZ = -Math.cos(combatTpsCam.yaw);
+    }
+  } else if (len > 0.08) {
     dirX = mx / len;
     dirZ = mz / len;
     state.player.rotY = Math.atan2(dirX, dirZ);
@@ -18577,7 +18627,9 @@ function startSkillChargeCast(slotIdx, skillObj) {
   state.player.swingTimer = 0;
 
   const moveIn = getCurrentMoveInputVec();
-  if (moveIn.len > 0.12) {
+  if (isCombatTpsActive()) {
+    state.player.rotY = combatTpsCam.yaw + Math.PI;
+  } else if (moveIn.len > 0.12) {
     state.player.rotY = Math.atan2(moveIn.mx / moveIn.len, moveIn.mz / moveIn.len);
   }
   if (state.player.mesh) {
@@ -20164,8 +20216,24 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_126Note = {
+    version: 'v2.1.126 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[3인칭 시점 흔들림 완전 제거 · 캐릭터 화면 고정 구조 개편] 지연 추격(lerp)과 조이스틱↔카메라 순환 회전으로 화면이 흔들리던 원인을 전면 제거 — 캐릭터를 화면 정중앙 정면 방향에 100% 단단히 고정하고 시야(카메라)만 부드럽게 회전하도록 개편',
+      '[직관적인 3인칭 시야 조작 & 타격 흔들림 안정화] 조이스틱 상/하로 정면 전진·후진, 좌/우(또는 빈 화면 스와이프)로 시야와 정면 방향을 부드럽게 회전하며 공격·스킬·회피 시 캐릭터가 옆으로 꺾이며 화면이 튀는 현상을 차단 / 근접 3인칭 타격 진동도 10% 수준으로 미세 보정해 멀미 없는 안정적인 시야 구현'
+    ]
+  };
+  const v2_1_125Note = {
+    version: 'v2.1.125',
+    date: '2026-12-09',
+    items: [
+      '[랭킹 부캐 클리어 층수 덮어쓰기 버그 수정 & 닉네임 잘림 개선] 같은 계정 내 다른 캐릭터(예: 본캐 Lv.83)가 현재 접속 중인 부캐의 보스 클리어 층수·무기 아이콘으로 덮어씌워지던 오류를 수정해 각 캐릭터 고유 기록이 정확히 표시되도록 교정 / 랭킹 행을 2줄 카드 구조로 정리해 닉네임이 잘리지 않고 Lv · 클리어 층수 · 전투력 · +친구 버튼이 모두 한눈에 표시되도록 개선',
+      '[v2.1.123 ~ v2.1.124 누적 통합] 전 모드 스킬 준비시간 20% 단축(0.57초), 고스펙 기본 평타 성장 곡선 조정, 스킬 창 [⚡ 무기 스킬] 정리 및 [SP 초기화] 확인창, 던전 3인칭 정면 시점 테스트 버튼 모두 포함'
+    ]
+  };
   const v2_1_124Note = {
-    version: 'v2.1.124 (현재 버전)',
+    version: 'v2.1.124',
     date: '2026-12-09',
     items: [
       '[던전·보스전 3인칭 정면 고정 시점(백뷰) 테스트 버튼 추가] 마을처럼 캐릭터 등 뒤에서 정면을 바라보는 3인칭 시점을 던전·보스전에서 바로 체험·비교할 수 있는 테스트 토글 버튼([🎥 3인칭 테스트] — 전투 화면 우측 상단 & 설정 테스트 도구 연동) 추가',
@@ -21880,7 +21948,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -22750,25 +22818,30 @@ async function refreshLeaderboardUi() {
     }
 
     const myUid = getCloudStatus().uid;
+    const localChars = Array.isArray(account?.characters) ? account.characters : [];
     const enriched = rows.map((r) => {
-      const isMe = Boolean((save && r.charId === save.id) || (myUid && r.ownerUid && r.ownerUid === myUid));
+      const isActiveChar = Boolean(save && r.charId && r.charId === save.id);
+      const localOwnChar = isActiveChar
+        ? save
+        : (r.charId ? localChars.find((c) => c && c.id === r.charId) : null);
+      const isMe = Boolean(isActiveChar || localOwnChar || (myUid && r.ownerUid && r.ownerUid === myUid));
       const pres = r.ownerUid ? (socialState.presenceMap[r.ownerUid] || null) : null;
+      const presMatchesChar = Boolean(pres && (!r.charId || !pres.charId || pres.charId === r.charId));
       let bossClearFloor = 0;
-      if (isMe && save) {
-        bossClearFloor = getBossClearedFloor(save);
+      if (localOwnChar) {
+        bossClearFloor = getBossClearedFloor(localOwnChar);
       } else if (typeof r.clearedBossFloor === 'number' && Number.isFinite(r.clearedBossFloor)) {
         bossClearFloor = Math.max(0, Math.floor(r.clearedBossFloor));
       } else if (Array.isArray(r.clearedFloors) && r.clearedFloors.length > 0) {
         bossClearFloor = Math.max(0, ...r.clearedFloors.map((n) => Math.floor(Number(n) || 0)));
-      } else if (pres && typeof pres.clearedBossFloor === 'number' && Number.isFinite(pres.clearedBossFloor)) {
+      } else if (presMatchesChar && typeof pres.clearedBossFloor === 'number' && Number.isFinite(pres.clearedBossFloor)) {
         bossClearFloor = Math.max(0, Math.floor(pres.clearedBossFloor));
       } else {
-        // Legacy record fallback before player re-saves: unlockedFloor - 1 (boss clear unlocks next floor)
-        bossClearFloor = Math.max(0, Math.floor(Number(r.unlockedFloor || pres?.unlockedFloor || 1)) - 1);
+        bossClearFloor = Math.max(0, Math.floor(Number(r.unlockedFloor || (presMatchesChar ? pres?.unlockedFloor : 1) || 1)) - 1);
       }
-      const wepId = isMe
-        ? (save?.equipped?.weapon?.weaponTypeId || 'sword_shield')
-        : (r.weaponTypeId || pres?.weaponTypeId || 'sword_shield');
+      const wepId = localOwnChar
+        ? (localOwnChar?.equipped?.weapon?.weaponTypeId || 'sword_shield')
+        : (r.weaponTypeId || (presMatchesChar ? pres?.weaponTypeId : null) || 'sword_shield');
       const rel = r.ownerUid ? getFriendRelationTo(r.ownerUid) : (isMe ? 'self' : 'none');
       return { r, isMe, pres, bossClearFloor, wepId, rel };
     });
@@ -22788,21 +22861,21 @@ async function refreshLeaderboardUi() {
             : (rel === 'outgoing' ? '<span class="sao-lb-rel-tag sent">신청함</span>' : '<span class="sao-lb-rel-tag add">+친구</span>'));
       return `
         <div class="cloud-lb-row sao-lb-row-v2 ${isMe ? 'me' : ''}">
-          <span class="cloud-lb-rank">#${idx + 1}</span>
-          <div class="sao-lb-main">
-            <div class="sao-lb-top-line">
-              <button type="button" class="sao-lb-name-btn ${isMe ? 'is-me' : 'clickable'}" data-lb-idx="${idx}" title="${isMe ? '내 캐릭터' : '클릭하여 친구 신청'}">
-                <span class="sao-lb-ico">${ico}</span>
-                <strong class="sao-lb-nick">${safeName}</strong>
-                ${relTag}
-              </button>
-            </div>
+          <div class="sao-lb-head-row">
+            <span class="cloud-lb-rank">#${idx + 1}</span>
+            <button type="button" class="sao-lb-name-btn ${isMe ? 'is-me' : 'clickable'}" data-lb-idx="${idx}" title="${isMe ? '내 캐릭터' : '클릭하여 친구 신청'}">
+              <span class="sao-lb-ico">${ico}</span>
+              <strong class="sao-lb-nick">${safeName}</strong>
+              ${relTag}
+            </button>
+          </div>
+          <div class="sao-lb-foot-row">
             <div class="sao-lb-sub-line">
               <span class="sao-lb-lv-pill">Lv.${r.level || 1}</span>
               ${floorBadge}
             </div>
+            <span class="cloud-lb-cp">⚔️ ${(r.cp || 0).toLocaleString()}</span>
           </div>
-          <span class="cloud-lb-cp">⚔️ ${(r.cp || 0).toLocaleString()}</span>
         </div>`;
     }).join('');
 
@@ -23109,6 +23182,7 @@ function animate(now) {
       mz = -sinY * rawMx + cosY * rawMz;
     }
 
+    const tpsActiveNow = isCombatTpsActive();
     const len = Math.hypot(mx, mz);
     let cvx = 0, cvz = 0;
     if (state.player.dashTimer > 0 && !state.player.downed) {
@@ -23124,20 +23198,25 @@ function animate(now) {
       state.player.x += cvx * stepDt;
       state.player.z += cvz * stepDt;
       clampArenaPos(state.player);
-      state.player.rotY = Math.atan2(state.player.dashDirX, state.player.dashDirZ);
+      state.player.rotY = tpsActiveNow
+        ? (combatTpsCam.yaw + Math.PI)
+        : Math.atan2(state.player.dashDirX, state.player.dashDirZ);
       state.player.dashTimer = Math.max(0, state.player.dashTimer - dt);
       if (!state.player.dashSparkDone && progress >= 0.4) {
         state.player.dashSparkDone = true;
         combatVfx.spawnHitSparks({ x: state.player.x, y: 0.45, z: state.player.z, color: 0x34d399, count: 5 });
       }
     } else if (state.player.skillCharge && !state.player.downed) {
-      // v21.103 Sword Skill Charging: stay planted in ready stance, allow smooth directional aiming, emit rising weapon sparks!
+      // v21.103 + v21.126 Sword Skill Charging: planted in ready stance; smooth yaw aim in TPS mode!
       if ((state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) {
         cancelActiveSkillCharge({ clearAnim: true });
       } else {
         cvx = 0;
         cvz = 0;
-        if (len > 0.12) {
+        if (tpsActiveNow) {
+          applyTpsJoystickTurn(rawMx, dt, 2.35);
+          state.player.rotY = combatTpsCam.yaw + Math.PI;
+        } else if (len > 0.12) {
           state.player.rotY = Math.atan2(mx / len, mz / len);
         }
         state.player.skillCharge.sparkAccum = (state.player.skillCharge.sparkAccum || 0) + dt;
@@ -23152,20 +23231,48 @@ function animate(now) {
       // Attacking: stop completely in place until swing finishes (dodge cancels immediately)
       cvx = 0;
       cvz = 0;
+      if (tpsActiveNow) state.player.rotY = combatTpsCam.yaw + Math.PI;
     } else if (((state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) && !state.player.downed) {
       cvx = 0;
       cvz = 0;
+      if (tpsActiveNow) state.player.rotY = combatTpsCam.yaw + Math.PI;
     } else if ((state.player.guardTimer || 0) > 0 && !state.player.downed) {
-      // Hold-to-Guard active: character stays firmly planted even if movement input is pressed!
+      // Hold-to-Guard active: character stays firmly planted; allow smooth yaw turn in TPS to face incoming strikes!
       cvx = 0;
       cvz = 0;
+      if (tpsActiveNow) {
+        applyTpsJoystickTurn(rawMx, dt, 2.15);
+        state.player.rotY = combatTpsCam.yaw + Math.PI;
+      }
     } else if ((state.player.rootTimer || 0) > 0 && !state.player.downed) {
       // v21.66 Root Snare active: movement locked in place, can still rotate / guard / parry / attack or Dodge out!
       cvx = 0;
       cvz = 0;
-      if (len > 0.08) {
+      if (tpsActiveNow) {
+        applyTpsJoystickTurn(rawMx, dt, 2.40);
+        state.player.rotY = combatTpsCam.yaw + Math.PI;
+      } else if (len > 0.08) {
         state.player.rotY = Math.atan2(mx / Math.max(1, len), mz / Math.max(1, len));
       }
+    } else if (tpsActiveNow && !state.player.downed) {
+      // V21.126 Character-Fixed TPS Movement: Joystick X turns the view smoothly, Joystick Y moves forward/back cleanly!
+      const turnedNow = applyTpsJoystickTurn(rawMx, dt, 2.55);
+      const fwdIn = -rawMz;
+      if (Math.abs(fwdIn) > 0.08) {
+        engageCombatOnPlayerAction();
+        const slowMult = (state.player.mudSlowTimer || 0) > 0 ? 0.58 : 1.0;
+        const fwdX = -Math.sin(combatTpsCam.yaw);
+        const fwdZ = -Math.cos(combatTpsCam.yaw);
+        const speedSign = fwdIn >= 0 ? Math.min(1, fwdIn) : (-Math.min(1, -fwdIn) * 0.78);
+        cvx = fwdX * stats.moveSpeed * slowMult * speedSign;
+        cvz = fwdZ * stats.moveSpeed * slowMult * speedSign;
+        state.player.x += cvx * dt;
+        state.player.z += cvz * dt;
+        clampArenaPos(state.player);
+      } else if (turnedNow) {
+        engageCombatOnPlayerAction();
+      }
+      state.player.rotY = combatTpsCam.yaw + Math.PI;
     } else if (len > 0.05 && !state.player.downed) {
       engageCombatOnPlayerAction();
       mx /= Math.max(1, len); mz /= Math.max(1, len);
@@ -23220,8 +23327,10 @@ function animate(now) {
         state.player.mesh.rotation.z = 0;
         pCtrl.downed = Boolean(state.player.downed);
         if (state.player.swingTimer > 0) state.player.swingTimer = Math.max(0, state.player.swingTimer - dt);
-        if (!isSwingingNow && len > 0.55 && !state.player.downed) pCtrl.setLocomotion('run', 0.94);
-        else if (!isSwingingNow && len > 0.05 && !state.player.downed) pCtrl.setLocomotion('walk', 1.0);
+        const _tpsMoveMag = tpsActiveNow ? Math.abs(rawMz) : len;
+        const _tpsPivotTurn = tpsActiveNow && Math.abs(rawMx) > 0.14 && _tpsMoveMag <= 0.08;
+        if (!isSwingingNow && _tpsMoveMag > 0.55 && !state.player.downed) pCtrl.setLocomotion('run', 0.94);
+        else if (!isSwingingNow && (_tpsMoveMag > 0.08 || _tpsPivotTurn) && !state.player.downed) pCtrl.setLocomotion('walk', _tpsPivotTurn ? 0.85 : 1.0);
         else pCtrl.setLocomotion('idle', 1.0);
         pCtrl.update(dt);
       } else {
@@ -23453,35 +23562,31 @@ function animate(now) {
         }
       }
     } else if (isCombatTpsActive()) {
-      // V21.124 TEST: 3rd-Person Behind-Back Auto-Follow Camera (Town-like angle, front-locked, rotates with character!)
-      const targetYaw = (state.player.rotY || 0) + Math.PI;
+      // V21.126: Rock-Solid Character-Fixed TPS Camera (ZERO lag drift, ZERO wobble, damped hit-shake!)
       if (!combatTpsCam.initialized) {
-        combatTpsCam.yaw = targetYaw;
+        combatTpsCam.yaw = (state.player.rotY || Math.PI) + Math.PI;
         combatTpsCam.initialized = true;
-      } else {
-        const isPureBackpedal = rawLen > 0.15 && rawMz > 0.58 && Math.abs(rawMx) < 0.34
-          && state.player.swingTimer <= 0 && !state.player.skillCharge && (state.player.guardTimer || 0) <= 0;
-        if (!isPureBackpedal) {
-          const isSteeringTurn = rawLen > 0.12 && Math.abs(rawMx) > 0.14 && state.player.swingTimer <= 0 && !state.player.skillCharge;
-          const followRate = isSteeringTurn ? 4.4 : 7.2;
-          const yawAlpha = Math.min(1, 1 - Math.exp(-followRate * dt));
-          combatTpsCam.yaw = lerpAngle(combatTpsCam.yaw, targetYaw, yawAlpha);
-        }
       }
+      state.player.rotY = combatTpsCam.yaw + Math.PI;
+      if (state.player.mesh) state.player.mesh.rotation.y = state.player.rotY;
 
-      const tpsDist = vpB.isPortrait ? 9.4 : (vpB.isMobileLandscape ? 8.4 : 8.8);
-      const tpsPitch = vpB.isPortrait ? 0.34 : 0.32;
-      const tpsLookAhead = vpB.isPortrait ? 3.2 : (vpB.isMobileLandscape ? 3.0 : 3.1);
-      const tpsLookY = vpB.isPortrait ? 1.65 : (vpB.isMobileLandscape ? 1.55 : 1.60);
+      const tpsDist = vpB.isPortrait ? 9.0 : (vpB.isMobileLandscape ? 8.4 : 8.8);
+      const tpsPitch = vpB.isPortrait ? 0.36 : 0.33;
+      const tpsLookAhead = vpB.isPortrait ? 3.5 : (vpB.isMobileLandscape ? 3.2 : 3.4);
+      const tpsLookY = vpB.isPortrait ? 1.50 : (vpB.isMobileLandscape ? 1.50 : 1.55);
       const horizDist = Math.cos(tpsPitch) * tpsDist;
       const camY = 1.55 + Math.sin(tpsPitch) * tpsDist;
 
-      _camGoalVec.set(
-        state.player.x + Math.sin(combatTpsCam.yaw) * horizDist + shakeX,
+      // Damped subtle hit-shake (10%) so close-up 3rd-person view stays calm and steady!
+      const tpsShakeX = shakeX * 0.10;
+      const tpsShakeZ = shakeZ * 0.10;
+
+      // Rigid lock to (player.x, player.z) + combatTpsCam.yaw so character stays 100% anchored on screen!
+      camera.position.set(
+        state.player.x + Math.sin(combatTpsCam.yaw) * horizDist + tpsShakeX,
         camY,
-        state.player.z + Math.cos(combatTpsCam.yaw) * horizDist + shakeZ
+        state.player.z + Math.cos(combatTpsCam.yaw) * horizDist + tpsShakeZ
       );
-      camera.position.lerp(_camGoalVec, 0.18);
       const lookX = state.player.x - Math.sin(combatTpsCam.yaw) * tpsLookAhead;
       const lookZ = state.player.z - Math.cos(combatTpsCam.yaw) * tpsLookAhead;
       camera.lookAt(lookX, tpsLookY, lookZ);
@@ -34560,21 +34665,34 @@ function ensureResponsivePcLandscapeUI() {
          ===================================================================== */
       .cloud-lb-row.sao-lb-row-v2 {
         display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 6px !important;
+        padding: 8px 10px !important;
+        height: auto !important;
+      }
+      .sao-lb-head-row {
+        display: flex !important;
         align-items: center !important;
-        gap: 8px !important;
-        padding: 7px 9px !important;
+        gap: 7px !important;
+        min-width: 0 !important;
       }
-      .sao-lb-main {
-        flex: 1 1 auto;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
+      .sao-lb-head-row .cloud-lb-rank {
+        flex-shrink: 0 !important;
+        min-width: 24px !important;
       }
-      .sao-lb-top-line {
-        display: flex;
-        align-items: center;
-        min-width: 0;
+      .sao-lb-foot-row {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 6px !important;
+        padding-left: 31px !important;
+        flex-wrap: nowrap !important;
+      }
+      .sao-lb-foot-row .cloud-lb-cp {
+        flex-shrink: 0 !important;
+        white-space: nowrap !important;
+        font-size: 11.5px !important;
       }
       .sao-lb-name-btn {
         display: inline-flex;
