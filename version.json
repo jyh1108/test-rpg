@@ -1,9 +1,9 @@
 {
-  "version": "2.1.170",
+  "version": "2.1.171",
   "releasedAt": "2026-12-10",
-  "maintenance": true,
+  "maintenance": false,
   "maintenanceTitle": "점검 중 입니다.",
   "maintenanceMessage": "현재 서버 점검을 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "RTDB 주소 내장 + 마을·온라인 파티 전투·1:1 결투장 실시간 동기화 전면 RTDB 확장"
+  "note": "마을 RTDB 반응속도 3배 개선(델타 동기화·115ms) 및 파티 보스 패턴 누락(4개 중 3개) 무손실 큐 해결"
 }
