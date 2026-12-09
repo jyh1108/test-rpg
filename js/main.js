@@ -5278,6 +5278,220 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   updateMyPresence(prof, true).catch(() => {});
 }
 
+// ==============================================================================
+// V21.140 SILKY-SMOOTH MULTIPLAYER INTERPOLATION ENGINE (DUNGEON · BOSS · DUEL)
+// Eliminates Firestore echo snap-backs, packet jitter leap-stop stutter, & leg-animation flicker!
+// ==============================================================================
+const saoNetSmooth = (() => {
+  const MAX_SAMPLES = 8;
+
+  function ensureNetState(ent) {
+    if (!ent._net) {
+      const now = performance.now();
+      const ix = typeof ent.x === 'number' ? ent.x : 0;
+      const iz = typeof ent.z === 'number' ? ent.z : 0;
+      const ir = typeof ent.rotY === 'number' ? ent.rotY : Math.PI;
+      ent._net = {
+        samples: [{ t: now, x: ix, z: iz, vx: 0, vz: 0, r: ir }],
+        lastRawTs: null,
+        lastRawX: ix,
+        lastRawZ: iz,
+        lastRawVx: 0,
+        lastRawVz: 0,
+        lastRawR: ir,
+        lastSampleMs: now,
+        avgIntervalMs: 120,
+        smoothSpd: 0,
+        locoMode: 'idle',
+        locoHoldTimer: 0
+      };
+    }
+    return ent._net;
+  }
+
+  function pushPose(ent, remote, opts = {}) {
+    if (!ent || !remote) return false;
+    const ns = ensureNetState(ent);
+    const now = performance.now();
+
+    const rx = typeof remote.x === 'number' && Number.isFinite(remote.x) ? remote.x : ns.lastRawX;
+    const rz = typeof remote.z === 'number' && Number.isFinite(remote.z) ? remote.z : ns.lastRawZ;
+    const rvx = typeof remote.vx === 'number' && Number.isFinite(remote.vx) ? remote.vx : 0;
+    const rvz = typeof remote.vz === 'number' && Number.isFinite(remote.vz) ? remote.vz : 0;
+    const rr = typeof remote.r === 'number' && Number.isFinite(remote.r) ? remote.r : ns.lastRawR;
+    const rawTs = (typeof remote.ts === 'number' && remote.ts > 0)
+      ? remote.ts
+      : ((typeof remote.t === 'number' && remote.t > 0) ? remote.t : null);
+
+    // [1] Stale-Echo Rejection: ignore unchanged Firestore document echoes triggered by OUR own writes!
+    if (rawTs !== null && ns.lastRawTs !== null) {
+      if (rawTs <= ns.lastRawTs) {
+        return false;
+      }
+    }
+    const posDiff = Math.hypot(rx - ns.lastRawX, rz - ns.lastRawZ);
+    const velDiff = Math.hypot(rvx - ns.lastRawVx, rvz - ns.lastRawVz);
+    const rotDiff = Math.abs((((rr - ns.lastRawR) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const sinceLastMs = now - ns.lastSampleMs;
+
+    if (rawTs === null && posDiff < 0.008 && velDiff < 0.05 && rotDiff < 0.03 && sinceLastMs < 480) {
+      return false;
+    }
+
+    if (sinceLastMs >= 35 && sinceLastMs <= 550) {
+      ns.avgIntervalMs = ns.avgIntervalMs * 0.78 + sinceLastMs * 0.22;
+    }
+
+    ns.lastRawTs = rawTs !== null ? rawTs : ns.lastRawTs;
+    ns.lastRawX = rx;
+    ns.lastRawZ = rz;
+    ns.lastRawVx = rvx;
+    ns.lastRawVz = rvz;
+    ns.lastRawR = rr;
+    ns.lastSampleMs = now;
+
+    let useVx = rvx;
+    let useVz = rvz;
+    const prevS = ns.samples.length > 0 ? ns.samples[ns.samples.length - 1] : null;
+    if (prevS && Math.hypot(useVx, useVz) < 0.08 && posDiff > 0.08) {
+      const dtSec = Math.max(0.05, Math.min(0.45, (now - prevS.t) / 1000));
+      useVx = (rx - prevS.x) / dtSec;
+      useVz = (rz - prevS.z) / dtSec;
+    }
+    const spdCap = opts.maxSpeed || 14.5;
+    const rawSpd = Math.hypot(useVx, useVz);
+    if (rawSpd > spdCap) {
+      const s = spdCap / rawSpd;
+      useVx *= s;
+      useVz *= s;
+    }
+
+    ns.samples.push({ t: now, x: rx, z: rz, vx: useVx, vz: useVz, r: rr });
+    if (ns.samples.length > MAX_SAMPLES) {
+      ns.samples.splice(0, ns.samples.length - MAX_SAMPLES);
+    }
+
+    ent.tx = rx;
+    ent.tz = rz;
+    ent.vx = useVx;
+    ent.vz = useVz;
+    ent.tRotY = rr;
+    return true;
+  }
+
+  function stepEntity(ent, dt, opts = {}) {
+    const ns = ensureNetState(ent);
+    const now = performance.now();
+    const samples = ns.samples;
+    if (!samples || samples.length === 0) return { moveSpd: 0, loco: 'idle' };
+
+    const minDelay = opts.minDelayMs ?? 95;
+    const maxDelay = opts.maxDelayMs ?? 220;
+    const interpDelayMs = Math.max(minDelay, Math.min(maxDelay, ns.avgIntervalMs * 1.18 + 20));
+    const renderTime = now - interpDelayMs;
+
+    let goalX = ent.x;
+    let goalZ = ent.z;
+    let goalR = ent.rotY || 0;
+    let sampleVelSpd = 0;
+
+    if (samples.length === 1 || renderTime <= samples[0].t) {
+      const s0 = samples[0];
+      goalX = s0.x;
+      goalZ = s0.z;
+      goalR = s0.r;
+      sampleVelSpd = Math.hypot(s0.vx, s0.vz);
+    } else {
+      const lastIdx = samples.length - 1;
+      const sLast = samples[lastIdx];
+      if (renderTime <= sLast.t) {
+        let idx = lastIdx - 1;
+        while (idx > 0 && samples[idx].t > renderTime) idx--;
+        const a = samples[idx];
+        const b = samples[idx + 1];
+        const span = Math.max(1, b.t - a.t);
+        const u = Math.max(0, Math.min(1, (renderTime - a.t) / span));
+        goalX = a.x + (b.x - a.x) * u;
+        goalZ = a.z + (b.z - a.z) * u;
+        goalR = lerpAngle(a.r, b.r, u);
+        sampleVelSpd = Math.hypot(b.x - a.x, b.z - a.z) / Math.max(0.03, span / 1000);
+      } else {
+        const maxExtrapSec = opts.maxExtrapSec ?? 0.24;
+        const extraSec = Math.max(0, (renderTime - sLast.t) / 1000);
+        const effSec = Math.min(maxExtrapSec, extraSec);
+        const decayFactor = 1 - 0.325 * (effSec / Math.max(0.01, maxExtrapSec));
+        goalX = sLast.x + sLast.vx * effSec * decayFactor;
+        goalZ = sLast.z + sLast.vz * effSec * decayFactor;
+        goalR = sLast.r;
+        const remainRatio = Math.max(0, 1 - extraSec / (maxExtrapSec + 0.10));
+        sampleVelSpd = Math.hypot(sLast.vx, sLast.vz) * remainRatio;
+      }
+    }
+
+    if (opts.clampArena && typeof clampArenaPos === 'function') {
+      const tmp = { x: goalX, z: goalZ };
+      clampArenaPos(tmp);
+      goalX = tmp.x;
+      goalZ = tmp.z;
+    }
+
+    const prevX = ent.x;
+    const prevZ = ent.z;
+    const errDist = Math.hypot(goalX - ent.x, goalZ - ent.z);
+
+    if (errDist > 8.5) {
+      ent.x = goalX;
+      ent.z = goalZ;
+      ent.rotY = goalR;
+    } else {
+      const followRate = errDist > 2.2 ? 18.0 : (opts.followRate ?? 13.5);
+      const posAlpha = Math.min(1, 1 - Math.exp(-followRate * dt));
+      ent.x += (goalX - ent.x) * posAlpha;
+      ent.z += (goalZ - ent.z) * posAlpha;
+      const rotAlpha = Math.min(1, 1 - Math.exp(-15.0 * dt));
+      ent.rotY = lerpAngle(ent.rotY || 0, goalR, rotAlpha);
+    }
+
+    const dispSpd = Math.hypot(ent.x - prevX, ent.z - prevZ) / Math.max(0.001, dt);
+    const instantSpd = Math.max(dispSpd, sampleVelSpd * 0.78);
+    const spdAlpha = Math.min(1, 1 - Math.exp(-10.5 * dt));
+    ns.smoothSpd += (instantSpd - ns.smoothSpd) * spdAlpha;
+
+    const runEnter = opts.runEnter ?? 2.35;
+    const runExit = opts.runExit ?? 1.50;
+    const walkEnter = opts.walkEnter ?? 0.38;
+    const walkExit = opts.walkExit ?? 0.16;
+
+    if (ns.smoothSpd >= runEnter) {
+      ns.locoMode = 'run';
+      ns.locoHoldTimer = 0.16;
+    } else if (ns.locoMode === 'run') {
+      if (ns.smoothSpd < runExit) {
+        ns.locoHoldTimer = Math.max(0, ns.locoHoldTimer - dt);
+        if (ns.locoHoldTimer <= 0) {
+          ns.locoMode = ns.smoothSpd >= walkEnter ? 'walk' : 'idle';
+        }
+      } else {
+        ns.locoHoldTimer = 0.14;
+      }
+    } else if (ns.smoothSpd >= walkEnter) {
+      ns.locoMode = 'walk';
+      ns.locoHoldTimer = 0.12;
+    } else if (ns.locoMode === 'walk') {
+      if (ns.smoothSpd < walkExit) {
+        ns.locoHoldTimer = Math.max(0, ns.locoHoldTimer - dt);
+        if (ns.locoHoldTimer <= 0) ns.locoMode = 'idle';
+      }
+    } else {
+      ns.locoMode = 'idle';
+    }
+
+    return { moveSpd: ns.smoothSpd, loco: ns.locoMode };
+  }
+
+  return { pushPose, stepEntity };
+})();
+
 function updateRemotePeersFrame(dt) {
   const nowMs = Date.now();
   const w = window.innerWidth;
@@ -5289,28 +5503,19 @@ function updateRemotePeersFrame(dt) {
     if (!peer || !peer.mesh) return;
 
     // Remove peers who left our current mode (town <-> combat) or timed out
-    if ((peer.mode && peer.mode !== state.mode) || (peer.lastSeen && nowMs - peer.lastSeen > 7000)) {
+    if ((peer.mode && peer.mode !== state.mode) || (peer.lastSeen && nowMs - peer.lastSeen > 8500)) {
       removeRemotePeer(key);
       return;
     }
 
-    // Velocity dead-reckoning (predict smooth path between packets, dampened after 0.35s)
-    const sincePkt = (nowMs - (peer.lastSeen || nowMs)) / 1000;
-    const damp = sincePkt < 0.35 ? 1.0 : Math.max(0, 1 - (sincePkt - 0.35) * 3.5);
-    if (typeof peer.vx === 'number' && typeof peer.vz === 'number') {
-      peer.tx += peer.vx * dt * damp;
-      peer.tz += peer.vz * dt * damp;
-    }
-
-    const prevX = peer.x, prevZ = peer.z;
-    const alpha = Math.min(1, dt * 16);
-    peer.x += (peer.tx - peer.x) * alpha;
-    peer.z += (peer.tz - peer.z) * alpha;
-    peer.rotY = lerpAngle(peer.rotY || 0, peer.tRotY ?? peer.rotY ?? 0, Math.min(1, dt * 16));
-
-    const speedNow = Math.hypot(peer.x - prevX, peer.z - prevZ) / Math.max(0.001, dt);
-    const velSpeed = Math.hypot(peer.vx || 0, peer.vz || 0) * damp;
-    const moveSpd = Math.max(speedNow, velSpeed);
+    const stepRes = saoNetSmooth.stepEntity(peer, dt, {
+      minDelayMs: state.mode === 'combat' ? 95 : 115,
+      maxDelayMs: state.mode === 'combat' ? 210 : 240,
+      followRate: state.mode === 'combat' ? 14.5 : 12.0,
+      clampArena: state.mode === 'combat',
+      runEnter: 2.35,
+      runExit: 1.45
+    });
 
     peer.mesh.position.set(peer.x, 0, peer.z);
     peer.mesh.rotation.y = peer.rotY;
@@ -5319,8 +5524,8 @@ function updateRemotePeersFrame(dt) {
     if (rCtrl) {
       peer.mesh.rotation.z = 0;
       rCtrl.downed = Boolean(peer.downed);
-      if (moveSpd > 3.2 && !peer.downed) rCtrl.setLocomotion('run', 1.12);
-      else if (moveSpd > 0.45 && !peer.downed) rCtrl.setLocomotion('walk', 1.2);
+      if (!peer.downed && stepRes.loco === 'run') rCtrl.setLocomotion('run', 1.04);
+      else if (!peer.downed && stepRes.loco === 'walk') rCtrl.setLocomotion('walk', 1.15);
       else rCtrl.setLocomotion('idle', 1.0);
       rCtrl.update(dt);
     } else {
@@ -6158,11 +6363,7 @@ initPartyBoardUI({
     }
 
     peer.mode = remote.m || state.mode;
-    peer.tx = remote.x;
-    peer.tz = remote.z;
-    peer.vx = remote.vx || 0;
-    peer.vz = remote.vz || 0;
-    peer.tRotY = remote.r ?? peer.tRotY;
+    saoNetSmooth.pushPose(peer, remote, { maxSpeed: 15.0 });
     peer.hp = remote.hp;
     peer.maxHp = remote.mhp || peer.maxHp;
     if (typeof remote.sh === 'number') peer.shield = remote.sh;
@@ -7166,7 +7367,7 @@ const channel = new BroadcastChannel('aincrad_raid_sync');
 channel.onmessage = (ev) => {
   const msg = ev.data;
   if (!save || !msg || msg.room !== state.roomCode || msg.sender === save.name) return;
-  if (msg.type === 'state') {
+  if (msg.type === 'state' && !isOnlineMultiParty(save) && state.combatType !== 'duel') {
     let peer = state.remotePeers[msg.sender];
     const bcGender = msg.gender === 'female' ? 'female' : 'male';
     if (!peer) {
@@ -9767,11 +9968,7 @@ function updateDuelHudDisplay() {
 function handleDuelRemotePeerState(remote) {
   if (!state.duel || state.duel.isAi || state.duel.settled) return;
   const opp = state.duel.opp;
-  opp.tx = typeof remote.x === 'number' ? remote.x : opp.tx;
-  opp.tz = typeof remote.z === 'number' ? remote.z : opp.tz;
-  opp.vx = remote.vx || 0;
-  opp.vz = remote.vz || 0;
-  opp.tRotY = typeof remote.r === 'number' ? remote.r : opp.tRotY;
+  saoNetSmooth.pushPose(opp, remote, { maxSpeed: 16.0 });
   opp.hp = typeof remote.hp === 'number' ? Math.max(0, remote.hp) : opp.hp;
   opp.maxHp = remote.mhp || opp.maxHp;
   opp.shield = remote.sh || 0;
@@ -10488,19 +10685,21 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
         }
       }
     } else {
-      const prevX = opp.x, prevZ = opp.z;
-      const alpha = Math.min(1, dt * 16);
-      opp.x += (opp.tx - opp.x) * alpha;
-      opp.z += (opp.tz - opp.z) * alpha;
-      opp.rotY = lerpAngle(opp.rotY, opp.tRotY, Math.min(1, dt * 18));
-      const spd = Math.hypot(opp.x - prevX, opp.z - prevZ) / Math.max(0.001, dt);
+      const duelStep = saoNetSmooth.stepEntity(opp, dt, {
+        minDelayMs: 90,
+        maxDelayMs: 195,
+        followRate: 15.5,
+        clampArena: true,
+        runEnter: 2.10,
+        runExit: 1.30
+      });
       if (opp.mesh) {
         opp.mesh.position.set(opp.x, 0, opp.z);
         opp.mesh.rotation.y = opp.rotY;
         const oCtrl = opp.mesh.userData?.animCtrl;
         if (oCtrl) {
-          if (spd > 2.2) oCtrl.setLocomotion('run', 0.94);
-          else if (spd > 0.35) oCtrl.setLocomotion('walk', 1.0);
+          if (duelStep.loco === 'run') oCtrl.setLocomotion('run', 0.96);
+          else if (duelStep.loco === 'walk') oCtrl.setLocomotion('walk', 1.05);
           else oCtrl.setLocomotion('idle', 1.0);
           oCtrl.update(dt);
         }
@@ -15740,23 +15939,25 @@ function updateMobs(dt) {
       const prevX = m.x, prevZ = m.z;
       if (typeof m.tx === 'number' && typeof m.tz === 'number') {
         const err = Math.hypot(m.tx - m.x, m.tz - m.z);
-        if (err < 0.05) {
+        if (err < 0.03) {
           m.x = m.tx;
           m.z = m.tz;
         } else {
-          const a = Math.min(1, dt * 14);
+          const a = Math.min(1, 1 - Math.exp(-11.0 * dt));
           m.x += (m.tx - m.x) * a;
           m.z += (m.tz - m.z) * a;
         }
-        m.rotY = lerpAngle(m.rotY || 0, m.tRotY ?? m.rotY ?? 0, Math.min(1, dt * 14));
+        m.rotY = lerpAngle(m.rotY || 0, m.tRotY ?? m.rotY ?? 0, Math.min(1, 1 - Math.exp(-12.0 * dt)));
       }
       m.mesh.position.set(m.x, 0, m.z);
       m.mesh.rotation.y = m.rotY;
-      const spd = Math.hypot(m.x - prevX, m.z - prevZ) / Math.max(0.001, dt);
+      const rawSpd = Math.hypot(m.x - prevX, m.z - prevZ) / Math.max(0.001, dt);
+      m._smoothSpd = (m._smoothSpd || 0) + (rawSpd - (m._smoothSpd || 0)) * Math.min(1, 1 - Math.exp(-9.0 * dt));
       if (mCtrl) {
         mCtrl.staggered = (m.staggeredTimer || 0) > 0;
         const attackingNow = mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0;
-        mCtrl.setLocomotion(spd > 0.72 && !attackingNow && !mCtrl.staggered ? 'run' : 'idle', spd > 0.72 ? 1.2 : 1.0);
+        const mobRunning = m._smoothSpd > 0.65 && !attackingNow && !mCtrl.staggered;
+        mCtrl.setLocomotion(mobRunning ? 'run' : 'idle', mobRunning ? 1.18 : 1.0);
         mCtrl.update(dt);
       }
     });
@@ -16394,22 +16595,23 @@ function updateBoss(dt) {
     const prevX = b.x, prevZ = b.z;
     if (typeof b.tx === 'number' && typeof b.tz === 'number') {
       const err = Math.hypot(b.tx - b.x, b.tz - b.z);
-      if (err < 0.05) {
+      if (err < 0.03) {
         b.x = b.tx;
         b.z = b.tz;
       } else {
-        const a = Math.min(1, dt * 14);
+        const a = Math.min(1, 1 - Math.exp(-11.0 * dt));
         b.x += (b.tx - b.x) * a;
         b.z += (b.tz - b.z) * a;
       }
-      b.rotY = lerpAngle(b.rotY || 0, b.tRotY ?? b.rotY ?? 0, Math.min(1, dt * 14));
+      b.rotY = lerpAngle(b.rotY || 0, b.tRotY ?? b.rotY ?? 0, Math.min(1, 1 - Math.exp(-12.0 * dt)));
     }
     b.mesh.position.set(b.x, 0, b.z);
     b.mesh.rotation.y = b.rotY;
     if (bCtrl) {
-      const spd = Math.hypot(b.x - prevX, b.z - prevZ) / Math.max(0.001, dt);
+      const rawSpd = Math.hypot(b.x - prevX, b.z - prevZ) / Math.max(0.001, dt);
+      b._smoothSpd = (b._smoothSpd || 0) + (rawSpd - (b._smoothSpd || 0)) * Math.min(1, 1 - Math.exp(-9.0 * dt));
       bCtrl.staggered = (b.staggeredTimer || 0) > 0;
-      bCtrl.setLocomotion(spd > 0.7 ? 'run' : 'idle', spd > 0.7 ? 1.35 : 0.45);
+      bCtrl.setLocomotion(b._smoothSpd > 0.65 ? 'run' : 'idle', b._smoothSpd > 0.65 ? 1.35 : 0.45);
       bCtrl.update(dt);
     } else {
       b.mesh.rotation.z = b.staggeredTimer > 0 ? Math.sin(performance.now() * 0.03) * 0.14 : 0;
@@ -22245,8 +22447,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_140Note = {
+    version: 'v2.1.140 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[멀티플레이 결투장·던전·보스전 캐릭터 미세 끊김 전면 해결] 상대방·파티원 움직임이 촘촘하게 끊겨 보이던 핵심 원인 3가지(내 위치 전송 시 Firestore 에코 재수신으로 상대 위치가 뒤로 튀는 현상 · 패킷 간 과도한 즉시 스냅으로 인한 점프-정지 반복 · 달리기↔대기 모션 깜빡임)를 통합 스냅샷 보간 엔진(saoNetSmooth)으로 전면 교체',
+      '[적응형 스냅샷 보간 + 감쇠 예측 + 모션 히스테리시스 적용] 결투장 상대와 던전·보스전 파티원 모두 실제 패킷 수신 주기에 맞춘 연속 보간과 부드러운 감쇠 추정을 적용해 30/45/60fps 전 환경에서 미끄러지듯 매끄럽게 이동 (클라이언트 측 멀티 몬스터·보스 이동 보간도 함께 안정화)'
+    ]
+  };
   const v2_1_139Note = {
-    version: 'v2.1.139 (현재 버전)',
+    version: 'v2.1.139',
     date: '2026-12-09',
     items: [
       '[시작의 마을 건물·성벽 겹침 완전 해소] 기존 마을의 모든 건물 3D 점유 영역(Box3)을 자동 스캔해 성벽·아치 성문·감시탑·시장 노점·나무·유럽풍 가옥을 기존 건물 바깥쪽 여유 공간에만 배치하도록 개선 (기존 건물과 겹침 0%)',
@@ -24094,7 +24304,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
