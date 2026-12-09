@@ -1075,7 +1075,7 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
   const job = JOB_CLASSES.adventurer || JOB_CLASSES.warrior;
   const starterWeapon = generateLootItem({
     floorNum: 1, jobId: 'adventurer', forcedSlot: 'weapon', forcedLevel: 1, isStarter: true,
-    forcedWeaponType: 'sword_shield', forcedRarity: 'common', forcedSetId: job.starterSet
+    forcedWeaponType: 'sword_shield', forcedRarity: 'shabby', forcedSetId: job.starterSet
   });
   const starterChest = generateLootItem({ floorNum: 1, jobId: 'adventurer', forcedSlot: 'chest', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet, isStarter: true });
   const starterLegs = generateLootItem({ floorNum: 1, jobId: 'adventurer', forcedSlot: 'legs', forcedLevel: 1, forcedRarity: 'shabby', forcedSetId: job.starterSet, isStarter: true });
@@ -1086,8 +1086,7 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
       forcedWeaponType: 'one_hand_sword', forcedRarity: 'shabby', forcedSetId: job.starterSet
     }),
     generateLootItem({ floorNum: 1, jobId: 'adventurer', forcedSlot: 'head', forcedLevel: 1, forcedRarity: 'common', forcedSetId: job.starterSet }),
-    generateLootItem({ floorNum: 1, jobId: 'adventurer', forcedSlot: 'boots', forcedLevel: 1, forcedRarity: 'common', forcedSetId: job.starterSet }),
-    generateLootItem({ floorNum: 1, jobId: 'adventurer', forcedSlot: 'accessory', forcedLevel: 2, forcedRarity: 'rare', forcedSetId: job.starterSet })
+    generateLootItem({ floorNum: 1, jobId: 'adventurer', forcedSlot: 'boots', forcedLevel: 1, forcedRarity: 'common', forcedSetId: job.starterSet })
   ];
 
   const starterCons = createStarterConsumables('warrior');
@@ -1101,6 +1100,7 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
     jobId: 'adventurer', level: 1, exp: 0, unlockedFloor: 1,
     unlockedHiddenWeapons: [],
     dualBladesUnlocked: false,
+    dualBladesPureAgiUnlocked: false,
     weaponPresets: [null, null, null],
     activeWeaponPresetIdx: 0,
     clearedDungeons: [],
@@ -1251,13 +1251,6 @@ function hydrateCharacter(c) {
   if (c.skillPoints === undefined) c.skillPoints = Math.floor(Math.max(1, c.level || 1) / 3);
   if (!c.skillLevels) c.skillLevels = {};
   if (!Array.isArray(c.unlockedHiddenWeapons)) c.unlockedHiddenWeapons = [];
-  const _hydPureAgi = Math.max(0, Math.floor(Number(c.allocStats?.agi || 0)));
-  if (c.dualBladesUnlocked === true || _hydPureAgi >= 15 || c.unlockedHiddenWeapons.includes('dual_blades') || c.equipped?.weapon?.weaponTypeId === 'dual_blades') {
-    c.dualBladesUnlocked = true;
-    if (!c.unlockedHiddenWeapons.includes('dual_blades')) c.unlockedHiddenWeapons.push('dual_blades');
-  } else {
-    c.dualBladesUnlocked = false;
-  }
   if (!Array.isArray(c.clearedFloors)) {
     c.clearedFloors = [];
     for (let fl = 1; fl < (c.unlockedFloor || 1); fl++) c.clearedFloors.push(fl);
@@ -1282,6 +1275,21 @@ function hydrateCharacter(c) {
   try { ensureGuildSave(c); } catch (e) { console.error(e); }
   try { ensurePartySave(c); } catch (e) { console.error(e); }
   try { ensureWeaponSystemSave(c); } catch (e) { console.error(e); }
+  // V21.116: Enforce strict PURE INVESTED AGI >= 15 unlock AFTER ensureWeaponSystemSave (never auto-unlock on Lv.1 base stats!)
+  if (!Array.isArray(c.unlockedHiddenWeapons)) c.unlockedHiddenWeapons = [];
+  const _hydPureAgiPost = Math.max(0, Math.floor(Number(c.allocStats?.agi || 0)));
+  const _hydOwnsDual = c.equipped?.weapon?.weaponTypeId === 'dual_blades'
+    || (Array.isArray(c.bag) && c.bag.some((it) => it?.weaponTypeId === 'dual_blades'))
+    || (Array.isArray(c.storage) && c.storage.some((it) => it?.weaponTypeId === 'dual_blades'));
+  if (_hydPureAgiPost >= 15 || c.dualBladesPureAgiUnlocked === true || _hydOwnsDual) {
+    c.dualBladesPureAgiUnlocked = true;
+    c.dualBladesUnlocked = true;
+    if (!c.unlockedHiddenWeapons.includes('dual_blades')) c.unlockedHiddenWeapons.push('dual_blades');
+  } else {
+    c.dualBladesPureAgiUnlocked = false;
+    c.dualBladesUnlocked = false;
+    c.unlockedHiddenWeapons = c.unlockedHiddenWeapons.filter((wid) => wid !== 'dual_blades');
+  }
   Object.values(c.equipped || {}).forEach(ensureItemLevel);
   (c.bag || []).forEach(ensureItemLevel);
   (c.storage || []).forEach(ensureItemLevel);
@@ -8216,6 +8224,7 @@ function finishDuelMatch(outcome, reasonText) {
   if (!d || d.settled) return;
   d.settled = true;
   d.phase = 'ended';
+  if (d.isAi) window._saoDuelAiRerollPending = true;
 
   const myHpFinal = Math.max(0, Math.round(state.player.hp));
   const oppHpFinal = Math.max(0, Math.round(d.opp.hp));
@@ -16951,7 +16960,7 @@ window.addEventListener('blur', () => {
 function handleJoyMove(clientX, clientY) {
   const rect = joyZone.getBoundingClientRect();
   let ox = clientX - (rect.left + rect.width / 2), oy = clientY - (rect.top + rect.height / 2);
-  const maxR = Math.max(26, Math.min(38, Math.round(rect.width * 0.34))), dist = Math.hypot(ox, oy);
+  const maxR = Math.max(28, Math.min(44, Math.round(rect.width * 0.35))), dist = Math.hypot(ox, oy);
   if (dist > maxR) { ox = (ox / dist) * maxR; oy = (oy / dist) * maxR; }
   joyStick.style.transform = `translate(${ox}px, ${oy}px)`;
   joy.dx = ox / maxR; joy.dz = oy / maxR;
@@ -19336,12 +19345,11 @@ function renderThreeSlotSkillsModal() {
   root.innerHTML = `
     <div class="sao-sk3-panel">
       <div class="sao-sk3-head">
-        <div>
-          <div class="sao-sk3-en">AINCRAD SWORD SKILLS // 3-SLOT LOADOUT</div>
-          <h3 style="white-space:nowrap;font-size:14px">⚡ 무기 스킬 &amp; 3칸 편성</h3>
+        <div class="sao-sk3-head-left">
+          <h3>⚡ 무기 스킬 &amp; 3칸 편성</h3>
         </div>
         <div class="sao-sk3-head-right">
-          <span class="sao-sk3-sp-pill${spNow > 0 ? ' has-sp' : ''}">보유 SP: <strong>${spNow}</strong> <small>(3레벨당 +1)</small></span>
+          <span class="sao-sk3-sp-pill${spNow > 0 ? ' has-sp' : ''}">보유 SP: <strong>${spNow}</strong></span>
           <button type="button" class="sao-circle-close" id="btn-close-sk3-modal" title="닫기">✕</button>
         </div>
       </div>
@@ -19417,8 +19425,7 @@ function getPureInvestedAgi(charObj = save) {
 
 function isDualBladesUnlocked(charObj = save) {
   if (!charObj) return false;
-  if (charObj.dualBladesUnlocked === true) return true;
-  if (Array.isArray(charObj.unlockedHiddenWeapons) && charObj.unlockedHiddenWeapons.includes('dual_blades')) return true;
+  if (charObj.dualBladesPureAgiUnlocked === true) return true;
   return getPureInvestedAgi(charObj) >= DUAL_BLADES_REQ_PURE_AGI;
 }
 
@@ -19436,19 +19443,23 @@ function showDualBladesUnlockedModal() {
 
 function checkDualBladesUnlockProgress(notifyIfNewlyUnlocked = true) {
   if (!save) return false;
-  if (save.dualBladesUnlocked === true) return true;
+  if (save.dualBladesPureAgiUnlocked === true) return true;
   const pureAgi = getPureInvestedAgi(save);
-  const alreadyFlagged = Array.isArray(save.unlockedHiddenWeapons) && save.unlockedHiddenWeapons.includes('dual_blades');
-  if (pureAgi >= DUAL_BLADES_REQ_PURE_AGI || alreadyFlagged) {
+  if (pureAgi >= DUAL_BLADES_REQ_PURE_AGI) {
+    save.dualBladesPureAgiUnlocked = true;
     save.dualBladesUnlocked = true;
     if (!Array.isArray(save.unlockedHiddenWeapons)) save.unlockedHiddenWeapons = [];
     if (!save.unlockedHiddenWeapons.includes('dual_blades')) save.unlockedHiddenWeapons.push('dual_blades');
     persistAccount();
-    if (notifyIfNewlyUnlocked && !alreadyFlagged && state.mode !== 'char_select') {
+    if (notifyIfNewlyUnlocked && state.mode !== 'char_select') {
       showToast('⚡ 히든 무기 [이도류]가 해금되었습니다.');
       showDualBladesUnlockedModal();
     }
     return true;
+  }
+  save.dualBladesUnlocked = false;
+  if (Array.isArray(save.unlockedHiddenWeapons) && save.unlockedHiddenWeapons.includes('dual_blades')) {
+    save.unlockedHiddenWeapons = save.unlockedHiddenWeapons.filter((wid) => wid !== 'dual_blades');
   }
   return false;
 }
@@ -19498,6 +19509,7 @@ function openTownMenuAction(actionId) {
   } else if (actionId === 'partyboard') {
     openPartyBoardModal(); window.dispatchEvent(new Event('sao-partyboard-open'));
   } else if (actionId === 'arena') {
+    window._saoDuelAiRerollPending = true;
     openDuelModal();
   } else if (actionId === 'friends') {
     if (typeof openFriendsModal === 'function') openFriendsModal('list');
@@ -19689,8 +19701,27 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_116Note = {
+    version: 'v2.1.116 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[가로모드 조이스틱 확대 & 포션 퀵슬롯 이미지 정렬] 가로모드 이동 조이스틱을 104px → 122px(스틱 42px → 48px)로 살짝 키워 조작감을 높이고, 포션 버튼(44×44px) 내부 병 이미지·수량·라벨(HP하급)을 정중앙으로 깔끔하게 재정렬',
+      '[이도류 해금 조건 버그 수정 (순수 민첩 투자 15 이상)] 기본 스탯이나 초기 데이터로 Lv.1부터 이도류가 해금되어 있던 오류를 수정해, 실제로 민첩(AGI) 특성을 15포인트 이상 직접 투자했을 때만 이도류가 해금되도록 엄격 적용',
+      '[시작 장비 정리] 신규 캐릭터 생성 시 시작 가방의 장신구(반지)를 제거하고, 기본 착용 검방 무기를 초라한(shabby) 등급으로 통일',
+      '[아이템 타일 Lv.N 아래 이미지 비침 제거 · 특성 별표(★) 알림 · 메뉴창 아이콘 칸 넘침 수정] 인벤토리 아이템 이미지를 Lv 표시 위쪽 전용 영역(bottom: 16px)에 엄격히 고정해 아래로 비치지 않게 수정 / 특성 포인트 보유 시 [특성] 칸 우측 상단에 금색 별표(★) 표시 추가 / 시스템 메뉴 좌측 탭 아이콘이 구분선 칸을 넘지 않도록 크기·여백 교정'
+    ]
+  };
+  const v2_1_115Note = {
+    version: 'v2.1.115',
+    date: '2026-12-09',
+    items: [
+      '[결투장 입장 시 AI 상대 자동 랜덤 변경] 결투장에 새로 입장하거나 AI 결투 탭으로 진입·전투 종료 후 재입장할 때마다 새로운 AI 도전자(이름·무기·전투력)가 자동으로 배정되도록 개선',
+      '[대장간 상단 헤더 한 줄 정렬] 두 줄로 나뉘어 표시되던 [리즈벳의 대장간] 제목, 보유 재화(COL·강화석), 닫기(✕) 버튼을 깔끔한 한 줄 헤더로 통합 정렬',
+      '[스킬 창 상단 영문 제거 & 닫기(✕) 버튼 잘림 수정] 좌측 상단의 [AINCRAD SWORD SKILLS // 3-SLOT LOADOUT] 영문 표기를 제거하고 보유 SP 배지를 간결하게 다듬어 우측 원형 닫기(✕) 버튼이 잘리지 않고 온전히 표시되도록 교정'
+    ]
+  };
   const v2_1_114Note = {
-    version: 'v2.1.114 (현재 버전)',
+    version: 'v2.1.114',
     date: '2026-12-09',
     items: [
       '[파티 인원별 몬스터·보스 HP 자동 보정 (AI 포함)] 온라인 멀티 파티(2인 1.60배 · 3인 2.20배 · 4인 2.80배)와 AI 동행 파티(2인 1.25배 · 3인 1.50배 · 4인 1.75배) 인원 수에 맞춰 일반 몹·중간보스·층 보스·보스 소환 몬스터 HP가 균형 있게 증가하도록 적용',
@@ -21326,7 +21357,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -25198,7 +25229,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         else if (/이동속도\s*\+0\.\d+%.*공격속도/i.test(nv) || /^이동속도 · 공격속도 증가/.test(nv)) {
           const pAgi = getPureInvestedAgi(save);
           const dUnl = isDualBladesUnlocked(save);
-          nv = dUnl ? '이동속도 · 공격속도 증가 (✅ 이도류 해금)' : `이동속도 · 공격속도 증가 (순수 민첩 ${pAgi}/15 → 이도류)`;
+          nv = dUnl ? '이동속도 · 공격속도 증가 (✅ 이도류 해금)' : `이동속도 · 공격속도 증가 (민첩 투자 ${pAgi}/15 → 이도류)`;
         }
         else if (/^공격속도\s*\+0\.\d+%$/i.test(nv.trim())) nv = '치명타 확률 · 공격속도 증가';
         else if (/^스킬\s*쿨감\s*\+0\.\d+%$/i.test(nv.trim())) nv = '스킬 쿨타임 감소';
@@ -25230,6 +25261,31 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           if (/(?:STR|VIT|AGI|DEX|RES|힘|활력|민첩|재주|수완)/.test(rowText)) {
             b.classList.toggle('sao-stat-plus-glow', hasRemStatPts);
           }
+        }
+      });
+
+      // V21.116: Single crisp gold star (★) on top-right corner of the '특성' tile when stat points can be invested!
+      root.querySelectorAll('button, div').forEach((el) => {
+        if (el.closest('.inv-detail-card, .sao-allsets-shell, .sao-rem-stat-box-glow')) return;
+        if (el.querySelector('button')) return;
+        const cleanT = (el.textContent || '').replace(/[★☆⭐]/g, '').replace(/\s+/g, ' ').trim();
+        if (!/^특성(?:\s*\d+\s*pt)?$/i.test(cleanT)) return;
+        const parentT = el.parentElement
+          ? (el.parentElement.textContent || '').replace(/[★☆⭐]/g, '').replace(/\s+/g, ' ').trim()
+          : '';
+        if (parentT && /^특성(?:\s*\d+\s*pt)?$/i.test(parentT)) return;
+        el.classList.toggle('sao-trait-tile-has-pts', hasRemStatPts);
+        let star = el.querySelector(':scope > .sao-trait-star-badge');
+        if (hasRemStatPts) {
+          if (!star) {
+            star = document.createElement('span');
+            star.className = 'sao-trait-star-badge';
+            star.setAttribute('aria-hidden', 'true');
+            star.textContent = '★';
+            el.appendChild(star);
+          }
+        } else if (star) {
+          star.remove();
         }
       });
       root.querySelectorAll('div').forEach((d) => {
@@ -25622,6 +25678,17 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         }
       }
 
+      root.querySelectorAll('button').forEach((tb) => {
+        if (tb.dataset.saoAiTabBound === '1') return;
+        const tbt = (tb.textContent || '').replace(/\s+/g, ' ').trim();
+        if (/AI\s*결투/.test(tbt) && !tb.closest('.sao-ai-diff-bar')) {
+          tb.dataset.saoAiTabBound = '1';
+          tb.addEventListener('click', () => {
+            window._saoDuelAiRerollPending = true;
+          }, true);
+        }
+      });
+
       const isAiDuelView = /AI\s*1:1\s*(?:실전\s*)?결투|AI\s*도전자/.test(duelRoot.textContent || '');
       duelRoot.classList.toggle('sao-duel-ai-no-wager', isAiDuelView);
 
@@ -25681,10 +25748,17 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           }
         }
 
-        // [2] Hide the entire "AI 1:1 실전 결투 (...) + 상대 변경" banner bar cleanly!
+        // [1.5] V21.115 Auto-reroll AI challenger EVERY time the user enters Duel Arena / switches to AI tab!
+        const getDisplayedAiOppSig = () => {
+          const txt = duelRoot.textContent || '';
+          const mOpp = txt.match(/AI\s*도전자[\s\S]{0,40}?([가-힣a-zA-Z0-9_]{2,12})\s*Lv\.\d+/);
+          return mOpp ? mOpp[1] : '';
+        };
+        let swapBtnEl = null;
         duelRoot.querySelectorAll('button').forEach((b) => {
           const bt = (b.textContent || '').replace(/\s+/g, ' ').trim();
           if (/상대\s*변경/.test(bt)) {
+            swapBtnEl = b;
             const p = b.parentElement;
             if (p && p !== duelRoot && !p.querySelector('.sao-ai-diff-bar, .duel-record-bar, input') && (p.textContent || '').length < 120) {
               p.classList.add('sao-duel-ai-hidden');
@@ -25693,6 +25767,35 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             }
           }
         });
+        if (window._saoDuelAiRerollPending && swapBtnEl) {
+          window._saoDuelAiRerollPending = false;
+          const prevOppName = window._saoDuelLastAiOppName || getDisplayedAiOppSig();
+          setTimeout(() => {
+            try {
+              const liveModal = document.getElementById('modal-duel');
+              if (!liveModal || liveModal.classList.contains('hidden')) return;
+              const liveSwap = Array.from(liveModal.querySelectorAll('button')).find((x) => /상대\s*변경/.test((x.textContent || '').replace(/\s+/g, ' ').trim()));
+              if (!liveSwap) return;
+              liveSwap.click();
+              setTimeout(() => {
+                try {
+                  const nowTxt = liveModal.textContent || '';
+                  const mNow = nowTxt.match(/AI\s*도전자[\s\S]{0,40}?([가-힣a-zA-Z0-9_]{2,12})\s*Lv\.\d+/);
+                  const curName = mNow ? mNow[1] : '';
+                  if (prevOppName && curName && curName === prevOppName) {
+                    const liveSwap2 = Array.from(liveModal.querySelectorAll('button')).find((x) => /상대\s*변경/.test((x.textContent || '').replace(/\s+/g, ' ').trim()));
+                    if (liveSwap2) liveSwap2.click();
+                  }
+                  const mFin = (liveModal.textContent || '').match(/AI\s*도전자[\s\S]{0,40}?([가-힣a-zA-Z0-9_]{2,12})\s*Lv\.\d+/);
+                  if (mFin) window._saoDuelLastAiOppName = mFin[1];
+                } catch {}
+              }, 30);
+            } catch {}
+          }, 0);
+        } else {
+          const curSig = getDisplayedAiOppSig();
+          if (curSig) window._saoDuelLastAiOppName = curSig;
+        }
 
         // [3] Hide per-card wager boxes inside Me & AI cards so they don't repeat "내기 불가" everywhere!
         duelRoot.querySelectorAll('div, p, span').forEach((el) => {
@@ -28662,9 +28765,36 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     });
   }
 
+  function ensureForgeSingleRowHeader(forgeModal) {
+    if (!forgeModal) return;
+    const shell = forgeModal.querySelector('#forge-root') || forgeModal.firstElementChild;
+    if (!shell) return;
+    const candidates = [shell.firstElementChild, ...Array.from(shell.querySelectorAll('header, div'))];
+    let hdr = null;
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (!el || el === shell || el.closest('#sao-forge-craft-pane, #sao-forge-dismantle-pane')) continue;
+      const t = (el.textContent || '');
+      if (t.includes('대장간') && t.includes('COL') && el.querySelector('button') && !el.querySelector('select')) {
+        if (!hdr || hdr.contains(el)) hdr = el;
+      }
+    }
+    if (!hdr) return;
+    hdr.classList.add('sao-forge-hdr-1row');
+    Array.from(hdr.children).forEach((ch) => {
+      const ct = (ch.textContent || '').trim();
+      if (ct.includes('대장간')) {
+        ch.classList.add('sao-forge-hdr-left');
+      } else if (ct.includes('COL') || ch.querySelector('button')) {
+        ch.classList.add('sao-forge-hdr-right');
+      }
+    });
+  }
+
   function ensureForgeDismantleTab(forgeModal) {
     if (!forgeModal || !save) return;
     ensureGuildFixedSizeStyle();
+    ensureForgeSingleRowHeader(forgeModal);
     const btns = Array.from(forgeModal.querySelectorAll('button'));
     const enhBtn = btns.find((b) => /^장비\s*강화$/.test((b.textContent || '').replace(/[^\uAC00-\uD7A3\s]/g, '').trim()));
     const craftBtn = btns.find((b) => /^장비\s*제작$/.test((b.textContent || '').replace(/[^\uAC00-\uD7A3\s]/g, '').trim()));
@@ -30030,58 +30160,56 @@ function ensureResponsivePcLandscapeUI() {
         padding: 0 !important;
         line-height: 1 !important;
       }
-      /* v21.96.2: Clean Inventory gear icon positioned strictly ABOVE bottom Lv.N label (zero overlap!) */
+      /* v21.116: Strict upper icon box (bottom: 16px, overflow: hidden) so ZERO pixels ever peek behind/under Lv.N! */
       #modal-inventory .sao-inv-fixed-tile {
         position: relative !important;
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
-        padding: 4px 2px 15px !important;
+        padding: 0 !important;
         box-sizing: border-box !important;
         overflow: hidden !important;
       }
       #modal-inventory .sao-inv-center-ico {
-        position: relative !important;
+        position: absolute !important;
+        top: 3px !important;
+        left: 4px !important;
+        right: 4px !important;
+        bottom: 16px !important;
+        width: auto !important;
+        height: auto !important;
+        max-width: none !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
         z-index: 1 !important;
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
-        width: 34px !important;
-        height: 34px !important;
-        max-width: 36px !important;
-        max-height: 36px !important;
-        margin: auto !important;
-        flex: 0 0 auto !important;
+        overflow: hidden !important;
         pointer-events: none !important;
       }
       #modal-inventory .sao-inv-left-col .sao-inv-center-ico {
-        width: 38px !important;
-        height: 38px !important;
-        max-width: 40px !important;
-        max-height: 40px !important;
+        top: 3px !important;
+        left: 4px !important;
+        right: 4px !important;
+        bottom: 17px !important;
       }
       .sao-inv-fixed-img {
         width: 100% !important;
         height: 100% !important;
-        max-width: 34px !important;
-        max-height: 34px !important;
+        max-width: 100% !important;
+        max-height: 100% !important;
         object-fit: contain !important;
         display: block !important;
         margin: 0 auto !important;
         pointer-events: none !important;
       }
-      #modal-inventory .sao-inv-left-col .sao-inv-fixed-img {
-        max-width: 38px !important;
-        max-height: 38px !important;
-      }
       #modal-inventory .sao-inv-lv-badge {
         position: absolute !important;
-        bottom: 2px !important;
+        bottom: 1px !important;
         left: 0 !important;
         right: 0 !important;
+        height: 14px !important;
+        line-height: 14px !important;
         text-align: center !important;
-        line-height: 1.15 !important;
         z-index: 6 !important;
         text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96), 0 0 4px rgba(0, 0, 0, 0.85) !important;
         pointer-events: none !important;
@@ -30397,16 +30525,20 @@ function ensureResponsivePcLandscapeUI() {
         padding: 4px 10px !important;
       }
 
-      /* Left-Hand Compact Joystick */
+      /* V21.116 Left-Hand Slightly Larger Comfortable Landscape Joystick */
       body.sao-vp-mobile-landscape #joystick-zone {
-        width: 104px !important;
-        height: 104px !important;
+        width: 122px !important;
+        height: 122px !important;
         left: max(18px, env(safe-area-inset-left)) !important;
         bottom: max(12px, env(safe-area-inset-bottom)) !important;
       }
+      body.sao-vp-mobile-landscape #joystick-base {
+        width: 100% !important;
+        height: 100% !important;
+      }
       body.sao-vp-mobile-landscape #joystick-stick {
-        width: 42px !important;
-        height: 42px !important;
+        width: 48px !important;
+        height: 48px !important;
       }
 
       /* V21.102 Right-Hand Comfortable Spacious Action Layout (Slightly smaller buttons + 16~18px gaps!) */
@@ -30457,8 +30589,65 @@ function ensureResponsivePcLandscapeUI() {
         transform: none !important;
       }
       body.sao-vp-mobile-landscape #quickslot-bar .qslot-btn {
-        width: 40px !important;
-        height: 40px !important;
+        position: relative !important;
+        width: 44px !important;
+        height: 44px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+      }
+      body.sao-vp-mobile-landscape #quickslot-bar .qslot-btn .qslot-icon {
+        position: absolute !important;
+        top: 5px !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        width: 24px !important;
+        height: 24px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        line-height: 1 !important;
+        pointer-events: none !important;
+      }
+      body.sao-vp-mobile-landscape #quickslot-bar .qslot-btn .qslot-potion-img {
+        width: 100% !important;
+        height: 100% !important;
+        max-width: 24px !important;
+        max-height: 24px !important;
+        object-fit: contain !important;
+        display: block !important;
+        margin: 0 auto !important;
+      }
+      body.sao-vp-mobile-landscape #quickslot-bar .qslot-btn .qslot-label {
+        position: absolute !important;
+        bottom: 2px !important;
+        left: 1px !important;
+        right: 1px !important;
+        text-align: center !important;
+        font-size: 8px !important;
+        line-height: 1.05 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        margin: 0 !important;
+      }
+      body.sao-vp-mobile-landscape #quickslot-bar .qslot-btn .qslot-key {
+        position: absolute !important;
+        top: 2px !important;
+        left: 4px !important;
+        font-size: 8px !important;
+        line-height: 1 !important;
+        margin: 0 !important;
+      }
+      body.sao-vp-mobile-landscape #quickslot-bar .qslot-btn .qslot-qty {
+        position: absolute !important;
+        top: 2px !important;
+        right: 4px !important;
+        font-size: 8.5px !important;
+        line-height: 1 !important;
         margin: 0 !important;
       }
 
@@ -32231,28 +32420,43 @@ function ensureResponsivePcLandscapeUI() {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
+        gap: 6px;
         padding-bottom: 9px;
         border-bottom: 1px solid rgba(148, 163, 184, 0.22);
         flex-shrink: 0;
+        width: 100%;
+        box-sizing: border-box;
       }
-      .sao-sk3-en {
-        font-size: 9.5px;
-        font-weight: 900;
-        letter-spacing: 0.14em;
-        color: #38bdf8;
+      .sao-sk3-head-left {
+        min-width: 0;
+        flex: 1 1 auto;
       }
       .sao-sk3-head h3 {
-        margin: 2px 0 0;
-        font-size: 15px;
+        margin: 0;
+        font-size: 14px;
         font-weight: 900;
         color: #ffffff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .sao-sk3-head-right {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
         flex-shrink: 0;
+      }
+      #btn-close-sk3-modal.sao-circle-close {
+        width: 30px !important;
+        height: 30px !important;
+        min-width: 30px !important;
+        padding: 0 !important;
+        flex-shrink: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        border-radius: 50% !important;
+        box-sizing: border-box !important;
       }
       .sao-sk3-sp-pill {
         font-size: 11px;
@@ -33392,6 +33596,172 @@ function ensureResponsivePcLandscapeUI() {
       #duel-me-hp-fill.low {
         background: linear-gradient(180deg, #fca5a5 0%, #ef4444 52%, #b91c1c 100%) !important;
         box-shadow: 0 0 12px rgba(239, 68, 68, 0.72) !important;
+      }
+
+      /* =====================================================================
+         V21.115 FORGE SINGLE-LINE TOP HEADER (Title + Currencies + Close ✕)
+         ===================================================================== */
+      #modal-forge .sao-forge-hdr-1row {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 6px !important;
+        padding: 8px 10px !important;
+        min-height: 44px !important;
+        box-sizing: border-box !important;
+      }
+      #modal-forge .sao-forge-hdr-left {
+        display: flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+      }
+      #modal-forge .sao-forge-hdr-left h2,
+      #modal-forge .sao-forge-hdr-left h3,
+      #modal-forge .sao-forge-hdr-left strong,
+      #modal-forge .sao-forge-hdr-left span {
+        font-size: 13px !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        margin: 0 !important;
+      }
+      #modal-forge .sao-forge-hdr-left button,
+      #modal-forge .sao-forge-hdr-1row > button:first-child {
+        width: 24px !important;
+        height: 24px !important;
+        min-width: 24px !important;
+        padding: 0 !important;
+        font-size: 12px !important;
+        flex-shrink: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+      #modal-forge .sao-forge-hdr-right {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-end !important;
+        flex-wrap: nowrap !important;
+        gap: 4px !important;
+        flex-shrink: 0 !important;
+        margin: 0 !important;
+      }
+      #modal-forge .sao-forge-hdr-right > span,
+      #modal-forge .sao-forge-hdr-right > div {
+        padding: 3px 6px !important;
+        font-size: 10px !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+      }
+      #modal-forge .sao-forge-hdr-right button,
+      #modal-forge .sao-forge-hdr-1row > button:last-child {
+        width: 28px !important;
+        height: 28px !important;
+        min-width: 28px !important;
+        padding: 0 !important;
+        font-size: 13px !important;
+        flex-shrink: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+
+      /* =====================================================================
+         V21.116 TRAIT TILE TOP-RIGHT STAR BADGE & SYSTEM MENU ICON RAIL FIX
+         ===================================================================== */
+      .sao-trait-tile-has-pts {
+        position: relative !important;
+        overflow: visible !important;
+      }
+      .sao-trait-star-badge {
+        position: absolute !important;
+        top: 2px !important;
+        right: 4px !important;
+        z-index: 8 !important;
+        font-size: 13px !important;
+        line-height: 1 !important;
+        color: #fde047 !important;
+        text-shadow: 0 0 8px rgba(250, 204, 21, 0.95), 0 1px 2px rgba(0, 0, 0, 0.95) !important;
+        pointer-events: none !important;
+        animation: saoStatGoldPulse 1.6s ease-in-out infinite !important;
+      }
+
+      /* Fix System Menu (#modal-party) left orb icons overflowing across the vertical divider! */
+      #modal-party .sao-menu-shell {
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+      }
+      #modal-party .sao-orb-rail {
+        width: 66px !important;
+        min-width: 66px !important;
+        max-width: 66px !important;
+        padding: 12px 5px !important;
+        gap: 10px !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
+        flex-shrink: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+      }
+      #modal-party .sao-orb-btn {
+        width: 54px !important;
+        max-width: 54px !important;
+        padding: 2px 0 !important;
+        margin: 0 !important;
+        transform: none !important;
+        box-sizing: border-box !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 4px !important;
+      }
+      #modal-party .sao-orb-btn::before,
+      #modal-party .sao-orb-btn::after,
+      #modal-party .sao-orb-ring::before,
+      #modal-party .sao-orb-ring::after {
+        display: none !important;
+        content: none !important;
+      }
+      #modal-party .sao-orb-ring {
+        width: 38px !important;
+        height: 38px !important;
+        min-width: 38px !important;
+        min-height: 38px !important;
+        margin: 0 auto !important;
+        transform: none !important;
+        box-sizing: border-box !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+      #modal-party .sao-orb-btn.active .sao-orb-ring {
+        transform: none !important;
+        box-shadow: 0 0 12px rgba(245, 158, 11, 0.72), inset 0 0 6px rgba(254, 240, 138, 0.45) !important;
+      }
+      #modal-party .sao-orb-ico {
+        font-size: 17px !important;
+        line-height: 1 !important;
+      }
+      #modal-party .sao-orb-lbl {
+        font-size: 10.5px !important;
+        line-height: 1.15 !important;
+        white-space: nowrap !important;
+        text-align: center !important;
+      }
+      #modal-party .sao-menu-card {
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+        overflow: hidden !important;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
