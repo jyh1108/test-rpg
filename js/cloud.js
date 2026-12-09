@@ -931,6 +931,35 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
   }
 }
 
+// V21.142: Ultra-lightweight Town pose update (writes ONLY tiny position/velocity delta for 150ms silky movement!)
+export async function updateMyTownPoseFast(pose = {}) {
+  const uid = cloudState.uid;
+  if (!uid) return false;
+  const x = Number(pose.x);
+  const z = Number(pose.z);
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  const nowTs = Date.now();
+  const payload = {
+    uid,
+    online: true,
+    inTown: true,
+    location: '마을',
+    x: Number(x.toFixed(2)),
+    z: Number(z.toFixed(2)),
+    rotY: Number.isFinite(Number(pose.rotY)) ? Number(Number(pose.rotY).toFixed(3)) : Math.PI,
+    vx: Number.isFinite(Number(pose.vx)) ? Number(Number(pose.vx).toFixed(2)) : 0,
+    vz: Number.isFinite(Number(pose.vz)) ? Number(Number(pose.vz).toFixed(2)) : 0,
+    poseAt: nowTs,
+    lastSeenAt: nowTs
+  };
+  try {
+    await setDoc(doc(db, 'presence', uid), payload, { merge: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function markMyPresenceOffline() {
   if (!cloudState.uid) return false;
   try {

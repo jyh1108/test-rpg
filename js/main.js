@@ -5208,7 +5208,7 @@ function syncTownCrowdPeersFromPresence() {
       || peer.ringHex !== ringHex;
 
     if (needRebuild) {
-      const prevPos = peer ? { x: peer.x, z: peer.z, rotY: peer.rotY } : null;
+      const prevPos = peer ? { x: peer.x, z: peer.z, rotY: peer.rotY, net: peer._net || null } : null;
       if (peer) removeTownCrowdPeer(uid);
       const startX = prevPos ? prevPos.x : fbPos.x;
       const startZ = prevPos ? prevPos.z : fbPos.z;
@@ -5237,6 +5237,7 @@ function syncTownCrowdPeersFromPresence() {
         rotY: startRot,
         tRotY: targetRot,
         poseAt: Number(p.poseAt || p.lastSeenAt || nowMs),
+        _net: prevPos ? prevPos.net : null,
         mesh,
         labelEl: null
       };
@@ -5249,16 +5250,23 @@ function syncTownCrowdPeersFromPresence() {
     peer.inMyParty = pStatus.inMyParty;
     peer.isPartyHost = pStatus.isHost;
     if (hasPose) {
-      const distJump = Math.hypot(p.x - peer.x, p.z - peer.z);
-      if (distJump > 18) {
-        peer.x = p.x;
-        peer.z = p.z;
+      // V21.142: Feed into `saoNetSmooth` with `poseAt` timestamp so stale echoes & clock skew NEVER snap/teleport!
+      if (typeof saoNetSmooth !== 'undefined' && typeof saoNetSmooth.pushPose === 'function') {
+        saoNetSmooth.pushPose(peer, {
+          x: p.x,
+          z: p.z,
+          vx: Number(p.vx || 0),
+          vz: Number(p.vz || 0),
+          r: targetRot,
+          poseAt: Number(p.poseAt || p.lastSeenAt || 0) || null
+        }, { maxSpeed: 10.5 });
+      } else {
+        peer.tx = p.x;
+        peer.tz = p.z;
+        peer.tRotY = targetRot;
+        peer.vx = Number(p.vx || 0);
+        peer.vz = Number(p.vz || 0);
       }
-      peer.tx = p.x;
-      peer.tz = p.z;
-      peer.tRotY = targetRot;
-      peer.vx = Number(p.vx || 0);
-      peer.vz = Number(p.vz || 0);
       peer.poseAt = Number(p.poseAt || p.lastSeenAt || nowMs);
     }
     ensureTownCrowdLabel(peer);
@@ -5298,29 +5306,19 @@ function updateTownCrowdPeersFrame(dt) {
       return;
     }
 
-    const sincePoseSec = Math.max(0, (nowMs - (peer.poseAt || nowMs)) / 1000);
-    const velDamp = sincePoseSec < 0.42 ? 1.0 : Math.max(0, 1 - (sincePoseSec - 0.42) * 3.0);
-    if (velDamp > 0.01 && (Math.abs(peer.vx) > 0.05 || Math.abs(peer.vz) > 0.05)) {
-      peer.tx += peer.vx * dt * velDamp * 0.45;
-      peer.tz += peer.vz * dt * velDamp * 0.45;
-      if (typeof townWorld !== 'undefined' && typeof townWorld.clampTownPosition === 'function') {
-        const tmp = { x: peer.tx, z: peer.tz };
-        townWorld.clampTownPosition(tmp);
-        peer.tx = tmp.x;
-        peer.tz = tmp.z;
-      }
-    }
-
-    const prevX = peer.x, prevZ = peer.z;
-    const alpha = Math.min(1, 1 - Math.exp(-7.2 * dt));
-    peer.x += (peer.tx - peer.x) * alpha;
-    peer.z += (peer.tz - peer.z) * alpha;
-
-    const stepDx = peer.x - prevX;
-    const stepDz = peer.z - prevZ;
-    const moveSpd = Math.hypot(stepDx, stepDz) / Math.max(0.001, dt);
-    const wantRot = moveSpd > 0.55 ? Math.atan2(stepDx, stepDz) : (peer.tRotY ?? peer.rotY ?? Math.PI);
-    peer.rotY = lerpAngle(peer.rotY || 0, wantRot, Math.min(1, 1 - Math.exp(-10.0 * dt)));
+    const townStep = saoNetSmooth.stepEntity(peer, dt, {
+      minDelayMs: 145,
+      maxDelayMs: 320,
+      maxExtrapSec: 0.36,
+      followRate: 11.8,
+      clampTown: true,
+      snapDist: 16.0,
+      headingFromMotion: true,
+      runEnter: 3.1,
+      runExit: 1.9,
+      walkEnter: 0.35,
+      walkExit: 0.16
+    });
 
     peer.mesh.position.set(peer.x, 0, peer.z);
     peer.mesh.rotation.y = peer.rotY;
@@ -5329,8 +5327,8 @@ function updateTownCrowdPeersFrame(dt) {
     if (cCtrl) {
       peer.mesh.rotation.z = 0;
       cCtrl.downed = false;
-      if (moveSpd > 3.2) cCtrl.setLocomotion('run', 1.05);
-      else if (moveSpd > 0.35) cCtrl.setLocomotion('walk', 1.2);
+      if (townStep.loco === 'run') cCtrl.setLocomotion('run', 1.05);
+      else if (townStep.loco === 'walk') cCtrl.setLocomotion('walk', 1.2);
       else cCtrl.setLocomotion('idle', 1.0);
       cCtrl.update(dt);
     }
@@ -5358,6 +5356,9 @@ function updateTownCrowdPeersFrame(dt) {
 
 const _townPoseSyncState = {
   lastSentAt: 0,
+  lastFullSyncAt: 0,
+  inFlight: false,
+  inFlightSince: 0,
   lastX: 0,
   lastZ: 0,
   lastRotY: 0,
@@ -5368,18 +5369,30 @@ const _townPoseSyncState = {
 function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   if (!save || state.mode !== 'town') return;
   const nowMs = Date.now();
+  // Release stale in-flight guard after 700ms so slow networks never stall updates
+  if (_townPoseSyncState.inFlight && nowMs - _townPoseSyncState.inFlightSince > 700) {
+    _townPoseSyncState.inFlight = false;
+  }
+
   const isMoving = Math.hypot(tvx, tvz) > 0.15;
-  const movedDist = Math.hypot((state.player.x || 0) - _townPoseSyncState.lastX, (state.player.z || 0) - _townPoseSyncState.lastZ);
-  const rotDiff = Math.abs((((state.player.rotY || 0) - _townPoseSyncState.lastRotY + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  const px = state.player.x || 0;
+  const pz = state.player.z || 0;
+  const prot = state.player.rotY || Math.PI;
+  const movedDist = Math.hypot(px - _townPoseSyncState.lastX, pz - _townPoseSyncState.lastZ);
+  const rotDiff = Math.abs((((prot - _townPoseSyncState.lastRotY) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  const elapsed = nowMs - _townPoseSyncState.lastSentAt;
 
   let shouldSend = Boolean(force);
   if (!shouldSend && isMoving) {
     _townPoseSyncState.stopSent = false;
-    if (nowMs - _townPoseSyncState.lastSentAt >= 450 && (movedDist >= 0.22 || rotDiff >= 0.22)) {
+    // V21.142: 150ms smooth cadence (~6.7Hz, 3x denser than 450ms) + 85ms quick send on sharp direction change!
+    if (elapsed >= 150 && (movedDist >= 0.14 || rotDiff >= 0.15)) {
+      shouldSend = true;
+    } else if (elapsed >= 85 && rotDiff >= 0.42 && movedDist >= 0.10) {
       shouldSend = true;
     }
   } else if (!shouldSend && !isMoving && (_townPoseSyncState.wasMoving || !_townPoseSyncState.stopSent)) {
-    if (nowMs - _townPoseSyncState.lastSentAt >= 180) {
+    if (elapsed >= 75) {
       shouldSend = true;
       _townPoseSyncState.stopSent = true;
     }
@@ -5387,20 +5400,48 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   _townPoseSyncState.wasMoving = isMoving;
 
   if (!shouldSend) return;
-  _townPoseSyncState.lastSentAt = nowMs;
-  _townPoseSyncState.lastX = state.player.x || 0;
-  _townPoseSyncState.lastZ = state.player.z || 0;
-  _townPoseSyncState.lastRotY = state.player.rotY || 0;
+  if (!force && _townPoseSyncState.inFlight) return;
 
-  const prof = typeof getMySocialProfile === 'function' ? getMySocialProfile('마을') : null;
-  if (!prof) return;
-  prof.inTown = true;
-  prof.x = state.player.x || 0;
-  prof.z = state.player.z || 0;
-  prof.rotY = state.player.rotY || Math.PI;
-  prof.vx = isMoving ? tvx : 0;
-  prof.vz = isMoving ? tvz : 0;
-  updateMyPresence(prof, true).catch(() => {});
+  _townPoseSyncState.lastSentAt = nowMs;
+  _townPoseSyncState.lastX = px;
+  _townPoseSyncState.lastZ = pz;
+  _townPoseSyncState.lastRotY = prot;
+  _townPoseSyncState.inFlight = true;
+  _townPoseSyncState.inFlightSince = nowMs;
+
+  const fastFn = _saoCloudModule?.updateMyTownPoseFast;
+  const needFullProfile = Boolean(force) || (nowMs - _townPoseSyncState.lastFullSyncAt >= 20000) || typeof fastFn !== 'function';
+
+  let reqPromise;
+  if (!needFullProfile) {
+    reqPromise = fastFn({
+      x: px,
+      z: pz,
+      rotY: prot,
+      vx: isMoving ? tvx : 0,
+      vz: isMoving ? tvz : 0
+    });
+  } else {
+    _townPoseSyncState.lastFullSyncAt = nowMs;
+    const prof = typeof getMySocialProfile === 'function' ? getMySocialProfile('마을') : null;
+    if (!prof) {
+      _townPoseSyncState.inFlight = false;
+      return;
+    }
+    prof.inTown = true;
+    prof.x = px;
+    prof.z = pz;
+    prof.rotY = prot;
+    prof.vx = isMoving ? tvx : 0;
+    prof.vz = isMoving ? tvz : 0;
+    reqPromise = updateMyPresence(prof, true);
+  }
+
+  Promise.resolve(reqPromise)
+    .catch(() => {})
+    .finally(() => {
+      _townPoseSyncState.inFlight = false;
+    });
 }
 
 // ==============================================================================
@@ -5443,10 +5484,14 @@ const saoNetSmooth = (() => {
     const rz = typeof remote.z === 'number' && Number.isFinite(remote.z) ? remote.z : ns.lastRawZ;
     const rvx = typeof remote.vx === 'number' && Number.isFinite(remote.vx) ? remote.vx : 0;
     const rvz = typeof remote.vz === 'number' && Number.isFinite(remote.vz) ? remote.vz : 0;
-    const rr = typeof remote.r === 'number' && Number.isFinite(remote.r) ? remote.r : ns.lastRawR;
+    const rr = (typeof remote.r === 'number' && Number.isFinite(remote.r))
+      ? remote.r
+      : ((typeof remote.rotY === 'number' && Number.isFinite(remote.rotY)) ? remote.rotY : ns.lastRawR);
     const rawTs = (typeof remote.ts === 'number' && remote.ts > 0)
       ? remote.ts
-      : ((typeof remote.t === 'number' && remote.t > 0) ? remote.t : null);
+      : ((typeof remote.poseAt === 'number' && remote.poseAt > 0)
+          ? remote.poseAt
+          : ((typeof remote.t === 'number' && remote.t > 0) ? remote.t : null));
 
     // [1] Stale-Echo Rejection: ignore unchanged Firestore document echoes triggered by OUR own writes!
     if (rawTs !== null && ns.lastRawTs !== null) {
@@ -5558,23 +5603,37 @@ const saoNetSmooth = (() => {
       clampArenaPos(tmp);
       goalX = tmp.x;
       goalZ = tmp.z;
+    } else if (opts.clampTown && typeof townWorld !== 'undefined' && typeof townWorld.clampTownPosition === 'function') {
+      const tmp = { x: goalX, z: goalZ };
+      townWorld.clampTownPosition(tmp);
+      goalX = tmp.x;
+      goalZ = tmp.z;
     }
 
     const prevX = ent.x;
     const prevZ = ent.z;
     const errDist = Math.hypot(goalX - ent.x, goalZ - ent.z);
+    const snapDist = opts.snapDist ?? 8.5;
 
-    if (errDist > 8.5) {
+    if (errDist > snapDist) {
       ent.x = goalX;
       ent.z = goalZ;
       ent.rotY = goalR;
     } else {
-      const followRate = errDist > 2.2 ? 18.0 : (opts.followRate ?? 13.5);
+      const followRate = errDist > 2.6 ? Math.max(16.0, (opts.followRate ?? 13.5) * 1.35) : (opts.followRate ?? 13.5);
       const posAlpha = Math.min(1, 1 - Math.exp(-followRate * dt));
       ent.x += (goalX - ent.x) * posAlpha;
       ent.z += (goalZ - ent.z) * posAlpha;
-      const rotAlpha = Math.min(1, 1 - Math.exp(-15.0 * dt));
-      ent.rotY = lerpAngle(ent.rotY || 0, goalR, rotAlpha);
+      let targetRot = goalR;
+      if (opts.headingFromMotion) {
+        const mdx = ent.x - prevX;
+        const mdz = ent.z - prevZ;
+        if (Math.hypot(mdx, mdz) / Math.max(0.001, dt) > 0.65) {
+          targetRot = Math.atan2(mdx, mdz);
+        }
+      }
+      const rotAlpha = Math.min(1, 1 - Math.exp(-14.0 * dt));
+      ent.rotY = lerpAngle(ent.rotY || 0, targetRot, rotAlpha);
     }
 
     const dispSpd = Math.hypot(ent.x - prevX, ent.z - prevZ) / Math.max(0.001, dt);
@@ -22572,8 +22631,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_142Note = {
+    version: 'v2.1.142 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[마을 멀티플레이어 듬성듬성 순간이동 현상 전면 해결] 결투장·던전에 적용해 검증된 통합 스냅샷 보간 엔진(saoNetSmooth)을 마을 전체 멀티플레이어(townCrowdPeers)에도 전면 연동 — 기기 간 시계 오차 및 타 유저 이동 에코로 좌표가 뒤로 튀며 순간이동하던 버그를 원천 차단',
+      '[마을 위치 초경량 고속 동기화 (450ms → 150ms)] js/cloud.js에 초경량 위치 전용 전송(updateMyTownPoseFast)을 추가해 이동 중 전송 간격을 3배 촘촘하게 단축(150ms · 방향 전환 시 85ms · 정지 즉시 동기화)하고, 스냅샷 수신 시 불필요한 DOM 재렌더링을 스로틀링해 마을에서도 60fps급으로 부드럽게 이동'
+    ]
+  };
   const v2_1_141Note = {
-    version: 'v2.1.141 (현재 버전)',
+    version: 'v2.1.141',
     date: '2026-12-09',
     items: [
       '[시작의 마을 석조 성벽 재구축 & 따뜻한 사암·테라코타·슬레이트 색감 통일] 낮아졌던 성벽을 답답하지 않으면서도 존재감 있는 3.85m 중세 성벽(6.2m 아치 성문 · 12m 감시탑 · 벽체 부벽 기둥)으로 재구축하고, 기존 회색 바닥·파랑/주황 지붕과 자연스럽게 어우러지는 따뜻한 황토 사암 벽돌 + 짙은 석재 기단 + 테라코타/코발트 블루 포인트 컬러로 전면 리컬러',
@@ -24437,7 +24504,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -27352,17 +27419,27 @@ function startSocialSystems() {
   }
 
   if (!socialState.unsubPresence) {
+    let lastPresenceUiMs = 0;
+    let lastPresenceCount = -1;
     socialState.unsubPresence = subscribePresenceList((list) => {
       list.forEach((p) => {
         if (p && p.uid) socialState.presenceMap[p.uid] = p;
       });
-      refreshOnlineCountBadges();
+      // Immediately feed latest poses into Town Crowd smooth interpolation buffer!
       if (state.mode === 'town' && typeof syncTownCrowdPeersFromPresence === 'function') {
         syncTownCrowdPeersFromPresence();
       }
-      const frModal = document.getElementById('modal-friends');
-      if (frModal && !frModal.classList.contains('hidden')) {
-        renderFriendsModalBody();
+      // Throttle non-3D badge/friends DOM refreshes to avoid re-rendering modals 6x/sec while people walk in Town
+      const nowUi = Date.now();
+      const cntNow = Array.isArray(list) ? list.length : 0;
+      if (cntNow !== lastPresenceCount || nowUi - lastPresenceUiMs >= 1200) {
+        lastPresenceCount = cntNow;
+        lastPresenceUiMs = nowUi;
+        refreshOnlineCountBadges();
+        const frModal = document.getElementById('modal-friends');
+        if (frModal && !frModal.classList.contains('hidden')) {
+          renderFriendsModalBody();
+        }
       }
     });
   }
