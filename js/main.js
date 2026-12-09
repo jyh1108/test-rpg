@@ -1099,7 +1099,7 @@ function showFloorGearBoxResultPopup(def, openCount, opened, storageCnt) {
       ${icoHtml}
       <div style="min-width:0;flex:1">
         <div style="font-size:12px;font-weight:800;color:${rVis.text}">[${rar.name}] ${it.name}</div>
-        <div style="font-size:10.5px;color:#cbd5e1">Lv.${it.itemLevel || 1} · ${it.slot === 'weapon' ? `공격력 ${it.patk}` : `HP +${it.hp} / 방어 +${it.def}`}</div>
+        <div style="font-size:10.5px;color:#cbd5e1">Lv.${it.itemLevel || 1} · ${it.slot === 'weapon' ? `공격력 ${getEffectiveItemValues(it).patk}` : `HP +${it.hp} / 방어 +${it.def}`}</div>
       </div>
     </div>`;
   }).join('');
@@ -1250,8 +1250,11 @@ function getEffectiveItemValues(item) {
     const aspdBonusPct = plus * 0.025; // +2.5% attack speed per enhancement level
     const atkSpeed = Number((baseAps * (1 + aspdBonusPct)).toFixed(2));
     const critPct = Number((((wt.critBonus || 0) + plus * 0.015) * 100).toFixed(1)); // +1.5% crit chance per enhancement level
+    // V21.161: Weapons at Lv.15+ have their attack power reduced by 20% (* 0.80)
+    const itemLvNum = Math.max(1, Number(item.itemLevel || 1));
+    const lv15WeaponAtkMult = itemLvNum >= 15 ? 0.80 : 1.0;
     return {
-      patk: Math.round((item.patk || 0) * atkEnhanceMult + flatAdd),
+      patk: Math.max(1, Math.round(((item.patk || 0) * atkEnhanceMult + flatAdd) * lv15WeaponAtkMult)),
       matk: 0,
       hp: 0,
       def: Math.round((item.def || 0) * defEnhanceMult),
@@ -11961,7 +11964,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
             oCtrl.triggerAttack(null, oppEffAtkCd);
           }
           // V21.132 Exact Player PvP Basic Attack Formula (uses same getEffectiveBasicAttackPatk + crit + 0.56 mult!)
-          const effBasicPatk = typeof getEffectiveBasicAttackPatk === 'function' ? getEffectiveBasicAttackPatk(opp.patk) : opp.patk;
+          const effBasicPatk = typeof getEffectiveBasicAttackPatk === 'function' ? getEffectiveBasicAttackPatk(opp.patk, opp.level || save?.level || 1) : opp.patk;
           const wepPhysScale = Number(opp.wep?.scale?.phys || 0.78);
           const isAiBasicCrit = Math.random() < Math.min(0.70, opp.crit || 0.08);
           const rawAiDmg = Math.max(12, Math.round(effBasicPatk * wepPhysScale * (isAiBasicCrit ? 1.20 : 1.0) * 0.56));
@@ -12453,7 +12456,7 @@ function startFloorCombat(floorNum, opts = {}) {
     stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: floorNum === 3 ? 1.50 : 2.55,
     lockedAimAng: null, summonedArcherCaptain: false, summonedWarriorCaptain: false,
     summonedTrollGhouls: false, summonedGhoulCaptain: false, regenTimer: 0, regenTickAccum: 0,
-    f6Bless50Done: false, f6Bless25Done: false, shield: 0, maxShield: 0, shieldTimer: 0, healTimer: 0, healTickAccum: 0, shieldMesh: null, f6BlessCooldown: 0,
+    f6Bless50Done: false, f6Bless25Done: false, f6BlessCastCount: 0, shield: 0, maxShield: 0, shieldTimer: 0, healTimer: 0, healTickAccum: 0, shieldMesh: null, f6BlessCooldown: 0,
     f7Armor50Done: false, f7Armor25Done: false, boneFrenzyTimer: 0, f7ArmorCooldown: 0,
     f8Thorn75Done: false, f8Pollen50Done: false, f8Flower25Done: false,
     f8ReflectTimer: 0, f8ReflectMax: 8.0, f8SafeCooldown: 6.5, f8PollenCooldown: 0,
@@ -13312,12 +13315,16 @@ function engageCombatOnPlayerAction() {
   }
 }
 
-// V21.123: Progressive basic-attack scaling curve so early Lv.1~10 stays smooth while high-ATK basic attacks
-// don't outscale Sword Skills (Skills retain 100% full PATK scaling!)
-function getEffectiveBasicAttackPatk(patkVal) {
+// V21.123 + V21.161: Progressive basic-attack scaling curve + Lv.15+ Basic Attack Damage -30%
+// (Skills retain 100% full PATK scaling!)
+function getEffectiveBasicAttackPatk(patkVal, actorLevel = null) {
   const p = Math.max(0, Number(patkVal || 0));
-  if (p <= 80) return p * 0.92;
-  return 73.6 + Math.pow(p - 80, 0.88) * 1.24;
+  let eff = p <= 80 ? (p * 0.92) : (73.6 + Math.pow(p - 80, 0.88) * 1.24);
+  const lv = Math.max(1, Math.floor(Number(actorLevel !== null ? actorLevel : (save?.level || 1))));
+  if (lv >= 15) {
+    eff *= 0.70;
+  }
+  return eff;
 }
 
 function performAttack(skillObj = null) {
@@ -16281,6 +16288,9 @@ function triggerFloor7BoneArmorRoar(isFinal = false) {
 function triggerFloor6SanctuaryBlessing(isFinal = false) {
   if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
   const b = state.boss;
+  // V21.161: Strictly cap Floor 6 World Tree Shield & Heal to max 2 uses per fight!
+  if ((b.f6BlessCastCount || 0) >= 2) return;
+  b.f6BlessCastCount = (b.f6BlessCastCount || 0) + 1;
   const bCtrl = b.mesh?.userData?.animCtrl;
   const aimAng = Math.atan2(state.player.x - b.x, state.player.z - b.z);
   const castDur = 1.25;
@@ -16634,6 +16644,12 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     return;
   }
 
+  // V21.161: Floor 3+ Bosses always gain 40% Damage Reduction (* 0.60) during Phase 2!
+  // (Applied on !fromRemote so online co-op clients don't double-reduce with host)
+  if (!fromRemote && state.boss.phase2 && Number(state.boss.data?.floor || 0) >= 3) {
+    dmg = Math.max(1, Math.round(dmg * 0.60));
+  }
+
   // v21.72 Floor 10 Boss: Alive Soul Crystals grant 55% Damage Reduction until shattered
   if (state.boss.data?.floor === 10 && !state.boss._bypassF10CrystalDR && state.totems.some((t) => t && t.isF10Phylactery && t.hp > 0)) {
     dmg = Math.max(1, Math.round(dmg * 0.45));
@@ -16756,11 +16772,11 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     } else if (state.boss.data.floor === 3) {
       state.boss.phase2 = true;
       state.shakeTimer = 0.32;
-      showToast('🔮 HP 50% 이하! 고블린 대마법사 2페이즈 각성!');
+      showToast('🔮 HP 50% 이하! 고블린 대마법사 2페이즈 각성! (받는 피해 -40%)');
     } else if (state.boss.data.floor === 4) {
       state.boss.phase2 = true;
       state.shakeTimer = 0.34;
-      showToast('💥 HP 50% 이하! 철퇴 오크 군주 2페이즈 각성 — 연쇄 여진 개방!');
+      showToast('💥 HP 50% 이하! 철퇴 오크 군주 2페이즈 각성 — 연쇄 여진 개방 & 받는 피해 -40%!');
     } else if (state.boss.data.floor === 5) {
       state.boss.phase2 = true;
       state.shakeTimer = 0.36;
@@ -20422,11 +20438,8 @@ function updateBoss(dt) {
         }
       }
     } else if (isFloor6Colossus) {
-      // === FLOOR 6 BOSS: ANCIENT ROOT COLOSSUS (No Summons — Root Snare + Shield/Heal!) ===
-      if (b.phase2 && (b.shield || 0) <= 0 && (b.f6BlessCooldown || 0) <= 0 && b.hp < b.maxHp * 0.72 && Math.random() < 0.32) {
-        b.f6BlessCooldown = 20.0 / 0.70;
-        triggerFloor6SanctuaryBlessing(b.hp <= b.maxHp * 0.30);
-      } else {
+      // === FLOOR 6 BOSS: ANCIENT ROOT COLOSSUS (V21.161: Shield & Heal strictly fires 2 times at 50%/25% HP — no recurring casts!) ===
+      {
       b.colossusSkillCd = Math.max(0, (b.colossusSkillCd || 0) - 1);
       if (b.colossusSkillCd <= 0 && Math.random() < 0.65) {
         let nextSkill;
@@ -22877,7 +22890,9 @@ function updateHud() {
               : `${state.boss.data.name} 🔮영혼석 ${remF10Cr}개 (피해 -55%)`)
             : (bossHasShield
               ? `${state.boss.data.name} 🛡️${state.boss.shield.toLocaleString()}`
-              : state.boss.data.name))));
+              : (state.boss.phase2 && Number(state.boss.data?.floor || 0) >= 3
+                ? `${state.boss.data.name} 🛡️피해-40%`
+                : state.boss.data.name)))));
     if (bossBarsBadge) {
       bossBarsBadge.classList.add('hidden');
     }
@@ -23915,8 +23930,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_161Note = {
+    version: 'v2.1.161 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[Lv.15 이후 기본공격 대미지 -30% & Lv.15+ 무기 공격력 -20% 조정] 플레이어 레벨 15 이상부터 모든 기본 평타 대미지를 30% 낮추고, 아이템 레벨 15 이상 무기의 공격력을 20% 하향해 중·후반 스킬 중심 전투 밸런스를 정교화',
+      '[3층 이상 보스 2페이즈 받는 피해 감소 40% 상시 부여] 3층~10층 모든 보스가 2페이즈(HP 50% 이하)에 돌입하면 상시 받는 피해 -40%가 적용되며, 상단 보스 HP 바에 [🛡️피해-40%] 표기를 추가',
+      '[6층 보스 세계수의 수호막 & 치유 최대 2회 제한] 고대 뿌리 거신의 [세계수의 수호막 & 치유] 패턴이 전투당 딱 2회(HP 50% · 25%)만 발동되고 이후 반복 출현하지 않도록 변경'
+    ]
+  };
   const v2_1_160Note = {
-    version: 'v2.1.160 (현재 버전)',
+    version: 'v2.1.160',
     date: '2026-12-09',
     items: [
       '[던전·보스전 포션 사용 제한(최대 5회) 도입] 한 번의 던전 또는 보스 공략당 체력 포션 사용을 최대 5회로 제한하고, 퀵슬롯 우측 상단에 사용 가능 횟수(N/5)를 실시간 표시 (마을 귀환 또는 새 전투 입장 시 초기화)',
@@ -25933,7 +25957,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28088,7 +28112,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.160';
+const SAO_CLIENT_VERSION = '2.1.161';
 const saoAutoUpdater = (() => {
   const AUTO_TRY_STORAGE_KEY = 'aincrad_auto_patch_attempt_v1';
   const POLL_INTERVAL_MS = 45000;
@@ -31687,7 +31711,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
                 ${icoHtml}
                 <div style="min-width:0;flex:1">
                   <div style="font-size:12px;font-weight:800;color:${rVis.text}">[${rar.name}] ${it.name}</div>
-                  <div style="font-size:10.5px;color:#cbd5e1">Lv.${it.itemLevel || 1} · ${it.slot === 'weapon' ? `공격력 ${it.patk}` : `HP +${it.hp} / 방어 +${it.def}`}</div>
+                  <div style="font-size:10.5px;color:#cbd5e1">Lv.${it.itemLevel || 1} · ${it.slot === 'weapon' ? `공격력 ${getEffectiveItemValues(it).patk}` : `HP +${it.hp} / 방어 +${it.def}`}</div>
                 </div>
               </div>`;
             }).join('');
