@@ -36,6 +36,9 @@ import {
   push as rtdbPush,
   remove as rtdbRemove,
   onValue as rtdbOnValue,
+  onChildAdded as rtdbOnChildAdded,
+  onChildChanged as rtdbOnChildChanged,
+  onChildRemoved as rtdbOnChildRemoved,
   onDisconnect as rtdbOnDisconnect,
   serverTimestamp as rtdbServerTimestamp,
   query as rtdbQuery,
@@ -59,7 +62,7 @@ const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{1,6}$/;
 // V21.144 BETA TEST SEASON 1 CLEAN EPOCH:
 // Automatically isolates & resets all pre-beta characters, chat, rankings, guilds, friends, and nicknames!
 export const BETA_TEST_EPOCH = 'beta_s1_20261209';
-export const CLIENT_APP_VERSION = '2.1.170';
+export const CLIENT_APP_VERSION = '2.1.171';
 
 export function compareClientVersions(a, b) {
   const parse = (v) => String(v || '')
@@ -1162,6 +1165,7 @@ export async function listPartyRooms(maxCount = 30) {
       if (snap.exists()) {
         const all = snap.val() || {};
         Object.entries(all).forEach(([pid, data]) => {
+          if (String(pid).startsWith('__tgq_')) return;
           if (data && typeof data === 'object' && (!data.betaEpoch || isCurrentBetaDoc(data))) {
             list.push(normalizePartyRoomObj(pid, data));
           }
@@ -1246,7 +1250,11 @@ export async function deletePartyRoom(partyId) {
   if (!cloudState.uid || !partyId) return false;
   if (isRtdbActive()) {
     const base = getRtdbRootPrefix();
-    await rtdbRemove(rtdbRef(rtdb, `${base}/parties/${sanitizeRtdbKey(partyId)}`));
+    const cleanId = sanitizeRtdbKey(partyId);
+    await Promise.allSettled([
+      rtdbRemove(rtdbRef(rtdb, `${base}/parties/${cleanId}`)),
+      rtdbRemove(rtdbRef(rtdb, `${base}/parties/__tgq_${cleanId}`))
+    ]);
     return true;
   }
   await deleteDoc(doc(db, 'parties', partyId));
@@ -1284,6 +1292,80 @@ export function subscribePartyRoom(partyId, onData, onError) {
       if (onError) onError(err);
     }
   );
+}
+
+// === V21.171 LOSSLESS RTDB PARTY TELEGRAPH QUEUE (ZERO OVERWRITES ON MULTI-HIT / BURST PATTERNS!) ===
+// Stored at `aincrad/{epoch}/parties/__tgq_{partyId}` so existing `parties` RTDB rule authorizes it with 0 console edits!
+export async function pushPartyTelegraphRtdb(partyId, tgPayload = {}) {
+  if (!isRtdbActive() || !partyId || !cloudState.uid) return false;
+  const base = getRtdbRootPrefix();
+  const cleanId = sanitizeRtdbKey(partyId);
+  const qRef = rtdbRef(rtdb, `${base}/parties/__tgq_${cleanId}`);
+  const nowTs = Date.now();
+  const cleanTg = sanitizeValueForRtdb({
+    ...tgPayload,
+    fromUid: cloudState.uid,
+    sentAt: Number(tgPayload.sentAt || nowTs),
+    ts: nowTs
+  });
+  try {
+    const itemRef = rtdbPush(qRef);
+    await rtdbSet(itemRef, cleanTg);
+    const ttlMs = Math.max(5500, Math.round(Number(tgPayload.duration || 1.4) * 1000) + 3200);
+    setTimeout(() => {
+      rtdbRemove(itemRef).catch(() => {});
+    }, ttlMs);
+    return true;
+  } catch (err) {
+    cloudState.rtdbError = String(err?.message || err || 'rtdb tg push error').slice(0, 120);
+    return false;
+  }
+}
+
+export function subscribePartyTelegraphQueueRtdb(partyId, onTelegraph) {
+  if (!isRtdbActive() || !partyId) return () => {};
+  const base = getRtdbRootPrefix();
+  const cleanId = sanitizeRtdbKey(partyId);
+  const qRef = rtdbQuery(rtdbRef(rtdb, `${base}/parties/__tgq_${cleanId}`), rtdbLimitToLast(24));
+  const seenKeys = new Set();
+  const subStartedAt = Date.now();
+
+  return rtdbOnChildAdded(
+    qRef,
+    (snap) => {
+      if (!snap || !snap.exists()) return;
+      const key = snap.key;
+      if (!key || seenKeys.has(key)) return;
+      seenKeys.add(key);
+      if (seenKeys.size > 160) {
+        const first = seenKeys.values().next().value;
+        if (first) seenKeys.delete(first);
+      }
+      const d = snap.val();
+      if (!d || typeof d !== 'object') return;
+      if (d.fromUid && cloudState.uid && d.fromUid === cloudState.uid) return;
+      const ts = Number(d.ts || d.sentAt || 0);
+      if (ts > 0 && (ts < subStartedAt - 600 || (Date.now() - ts) > 4500)) return;
+      if (typeof onTelegraph === 'function') {
+        onTelegraph({ ...d, _tgKey: key });
+      }
+    },
+    (err) => {
+      cloudState.rtdbError = String(err?.message || err || 'rtdb tg sub error').slice(0, 120);
+    }
+  );
+}
+
+export async function clearPartyTelegraphQueueRtdb(partyId) {
+  if (!isRtdbActive() || !partyId) return false;
+  const base = getRtdbRootPrefix();
+  const cleanId = sanitizeRtdbKey(partyId);
+  try {
+    await rtdbRemove(rtdbRef(rtdb, `${base}/parties/__tgq_${cleanId}`));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // === V21.170 REALTIME 1:1 PVP DUEL COMBAT CHANNEL (100% RTDB — ZERO FIRESTORE COMBAT WRITES!) ===
@@ -1708,33 +1790,47 @@ export function subscribePresenceList(onList, onError, maxCount = 30) {
     const presRef = rtdbRef(rtdb, `${base}/presence`);
     const posesRef = rtdbRef(rtdb, `${base}/town_poses`);
     let latestPresObj = {};
-    let latestPosesObj = {};
+    const latestPosesObj = {};
+
+    const buildMergedOne = (uid, data) => {
+      const pose = latestPosesObj[uid];
+      const merged = {
+        uid,
+        ...data,
+        _fromRtdb: true,
+        lastSeenAt: Number(data.lastSeenAt || 0)
+      };
+      if (pose && typeof pose.x === 'number' && typeof pose.z === 'number' && merged.online !== false && merged.inTown !== false) {
+        merged.x = pose.x;
+        merged.z = pose.z;
+        if (typeof pose.r === 'number') merged.rotY = pose.r;
+        if (typeof pose.vx === 'number') merged.vx = pose.vx;
+        if (typeof pose.vz === 'number') merged.vz = pose.vz;
+        merged.poseAt = Number(pose.t || merged.lastSeenAt || Date.now());
+      }
+      return merged;
+    };
 
     const emitMerged = () => {
       const list = [];
       Object.entries(latestPresObj || {}).forEach(([uid, data]) => {
         if (!data || typeof data !== 'object') return;
-        const pose = latestPosesObj && latestPosesObj[uid];
-        const merged = {
-          uid,
-          ...data,
-          _fromRtdb: true,
-          lastSeenAt: Number(data.lastSeenAt || 0)
-        };
-        if (pose && typeof pose.x === 'number' && typeof pose.z === 'number' && merged.online !== false && merged.inTown !== false) {
-          merged.x = pose.x;
-          merged.z = pose.z;
-          if (typeof pose.r === 'number') merged.rotY = pose.r;
-          if (typeof pose.vx === 'number') merged.vx = pose.vx;
-          if (typeof pose.vz === 'number') merged.vz = pose.vz;
-          merged.poseAt = Number(pose.t || merged.lastSeenAt || Date.now());
-        }
-        list.push(merged);
+        list.push(buildMergedOne(uid, data));
       });
       list.sort((a, b) => Number(b.online === true) - Number(a.online === true) || Number(b.lastSeenAt || 0) - Number(a.lastSeenAt || 0));
       cloudState.presenceFromCache = false;
       cloudState.lastPresenceServerAt = Date.now();
-      if (onList) onList(list, { fromCache: false, transport: 'rtdb' });
+      if (onList) onList(list, { fromCache: false, transport: 'rtdb', isFull: true });
+    };
+
+    const emitPoseDelta = (uid) => {
+      if (!uid || uid === cloudState.uid) return;
+      const data = latestPresObj[uid];
+      if (!data || typeof data !== 'object') return;
+      const merged = buildMergedOne(uid, data);
+      cloudState.presenceFromCache = false;
+      cloudState.lastPresenceServerAt = Date.now();
+      if (onList) onList([merged], { fromCache: false, transport: 'rtdb', isPoseDelta: true, deltaUid: uid });
     };
 
     const unsubPres = rtdbOnValue(
@@ -1750,17 +1846,33 @@ export function subscribePresenceList(onList, onError, maxCount = 30) {
         if (onError) onError(err);
       }
     );
-    const unsubPoses = rtdbOnValue(
-      posesRef,
-      (snap) => {
-        latestPosesObj = snap.val() || {};
-        emitMerged();
-      },
-      () => {}
-    );
+    // V21.171: Per-player O(1) child delta listeners on `town_poses` (instantaneous low-latency movement & N× less bandwidth!)
+    const unsubPoseAdd = rtdbOnChildAdded(posesRef, (snap) => {
+      if (!snap || !snap.key) return;
+      const val = snap.val();
+      if (val && typeof val === 'object') {
+        latestPosesObj[snap.key] = val;
+        emitPoseDelta(snap.key);
+      }
+    }, () => {});
+    const unsubPoseChg = rtdbOnChildChanged(posesRef, (snap) => {
+      if (!snap || !snap.key) return;
+      const val = snap.val();
+      if (val && typeof val === 'object') {
+        latestPosesObj[snap.key] = val;
+        emitPoseDelta(snap.key);
+      }
+    }, () => {});
+    const unsubPoseRem = rtdbOnChildRemoved(posesRef, (snap) => {
+      if (!snap || !snap.key) return;
+      delete latestPosesObj[snap.key];
+    }, () => {});
+
     return () => {
       try { unsubPres(); } catch {}
-      try { unsubPoses(); } catch {}
+      try { unsubPoseAdd(); } catch {}
+      try { unsubPoseChg(); } catch {}
+      try { unsubPoseRem(); } catch {}
     };
   }
 

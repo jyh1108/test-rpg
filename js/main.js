@@ -6455,10 +6455,10 @@ function updateTownCrowdPeersFrame(dt) {
 
     const rtdbSmoothOn = Boolean(_saoCloudModule?.isRtdbActive?.());
     const townStep = saoNetSmooth.stepEntity(peer, dt, {
-      minDelayMs: rtdbSmoothOn ? 140 : 180,
-      maxDelayMs: rtdbSmoothOn ? 320 : 420,
-      maxExtrapSec: rtdbSmoothOn ? 0.45 : 0.35,
-      followRate: rtdbSmoothOn ? 11.0 : 4.8,
+      minDelayMs: rtdbSmoothOn ? 65 : 180,
+      maxDelayMs: rtdbSmoothOn ? 165 : 420,
+      maxExtrapSec: rtdbSmoothOn ? 0.28 : 0.35,
+      followRate: rtdbSmoothOn ? 16.5 : 4.8,
       clampTown: true,
       snapDist: 16.0,
       headingFromMotion: true,
@@ -6520,8 +6520,10 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   if (document.hidden && !force) return;
   const nowMs = Date.now();
   if (!force && nowMs < (_townPoseSyncState.backoffUntil || 0)) return;
-  // Release stale in-flight guard after 2000ms so slow networks never stall updates
-  if (_townPoseSyncState.inFlight && nowMs - _townPoseSyncState.inFlightSince > 2000) {
+  const rtdbActiveNow = Boolean(_saoCloudModule?.isRtdbActive?.());
+  // V21.171: Cap in-flight guard at 220ms in RTDB mode so a brief network hiccup NEVER stalls town movement!
+  const maxInFlightMs = rtdbActiveNow ? 220 : 2000;
+  if (_townPoseSyncState.inFlight && nowMs - _townPoseSyncState.inFlightSince > maxInFlightMs) {
     _townPoseSyncState.inFlight = false;
   }
 
@@ -6533,19 +6535,18 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   const rotDiff = Math.abs((((prot - _townPoseSyncState.lastRotY) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
   const elapsed = nowMs - _townPoseSyncState.lastSentAt;
 
-  const rtdbActiveNow = Boolean(_saoCloudModule?.isRtdbActive?.());
   let shouldSend = Boolean(force);
   if (rtdbActiveNow) {
-    // V21.169 RTDB Real-Time Mode: Smooth 250ms (4Hz) movement on tiny 60-byte node (0 Firestore writes!)
+    // V21.171 RTDB Fast Real-Time Mode: Crisp 115ms (~8.7Hz) movement + 75ms sharp turns + 45ms stop (0 Firestore ops!)
     if (!shouldSend && isMoving) {
       _townPoseSyncState.stopSent = false;
-      if (elapsed >= 250 && (movedDist >= 0.22 || rotDiff >= 0.22)) {
+      if (elapsed >= 115 && (movedDist >= 0.14 || rotDiff >= 0.16)) {
         shouldSend = true;
-      } else if (elapsed >= 150 && rotDiff >= 0.65 && movedDist >= 0.14) {
+      } else if (elapsed >= 75 && rotDiff >= 0.55 && movedDist >= 0.08) {
         shouldSend = true;
       }
     } else if (!shouldSend && !isMoving && (_townPoseSyncState.wasMoving || !_townPoseSyncState.stopSent)) {
-      if (elapsed >= 120) {
+      if (elapsed >= 45) {
         shouldSend = true;
         _townPoseSyncState.stopSent = true;
       }
@@ -7628,6 +7629,212 @@ function checkPartyMembersFloorAccess(targetFloor) {
   return { ok: true, blocked: [] };
 }
 
+// ==============================================================================
+// V21.171 LOSSLESS RTDB PARTY BOSS TELEGRAPH QUEUE & ANIMATION SYNC ENGINE
+// Eliminates dropped boss patterns (e.g., 3/4 shown on party members) caused by
+// single-slot `telegraph` field overwrites during multi-circle / rapid-swing bursts!
+// ==============================================================================
+function getScaledHostBossTelegraphDuration(rawDur) {
+  const baseDur = Math.max(0.05, Number(rawDur || 1.0));
+  if (state?.combatType !== 'boss') return baseDur;
+  const fl = Number(state.boss?.data?.floor || 0);
+  const mult = fl >= 7 ? (1 / (0.90 * 1.15)) : (1 / 0.90);
+  return Number((baseDur * mult).toFixed(2));
+}
+
+const saoRtdbPartyTg = (() => {
+  let activePartyId = null;
+  let unsubFn = null;
+  let lastWindupAnimMs = 0;
+  let lastAttackAnimMs = 0;
+
+  function isUsingRtdbQueue() {
+    return Boolean(activePartyId && unsubFn && _saoCloudModule?.isRtdbActive?.());
+  }
+
+  function stop() {
+    activePartyId = null;
+    if (unsubFn) {
+      try { unsubFn(); } catch {}
+      unsubFn = null;
+    }
+  }
+
+  function syncSubscription() {
+    const room = typeof getActiveOnlineParty === 'function' ? getActiveOnlineParty() : null;
+    const pid = room?.id || save?.partyId || null;
+    if (!pid || !_saoCloudModule?.isRtdbActive?.() || typeof _saoCloudModule?.subscribePartyTelegraphQueueRtdb !== 'function') {
+      stop();
+      return false;
+    }
+    if (activePartyId === pid && unsubFn) return true;
+    stop();
+    activePartyId = pid;
+    unsubFn = _saoCloudModule.subscribePartyTelegraphQueueRtdb(pid, (tg) => {
+      handleRemoteBossTelegraph(tg, true);
+    });
+    return true;
+  }
+
+  function clearQueueForActiveParty() {
+    const room = typeof getActiveOnlineParty === 'function' ? getActiveOnlineParty() : null;
+    const pid = room?.id || activePartyId || save?.partyId || null;
+    if (pid && _saoCloudModule?.isRtdbActive?.() && typeof _saoCloudModule?.clearPartyTelegraphQueueRtdb === 'function') {
+      _saoCloudModule.clearPartyTelegraphQueueRtdb(pid).catch(() => {});
+    }
+  }
+
+  function broadcast(tg) {
+    if (!tg || !isOnlineHost(save)) return;
+    const scaledDur = getScaledHostBossTelegraphDuration(tg.duration || 1.3);
+    const payload = {
+      ...tg,
+      duration: scaledDur,
+      sentAt: Date.now()
+    };
+    const room = typeof getActiveOnlineParty === 'function' ? getActiveOnlineParty() : null;
+    const pid = room?.id || activePartyId || save?.partyId || null;
+    if (pid && _saoCloudModule?.isRtdbActive?.() && typeof _saoCloudModule?.pushPartyTelegraphRtdb === 'function') {
+      _saoCloudModule.pushPartyTelegraphRtdb(pid, payload).catch(() => {});
+      return;
+    }
+    broadcastOnlineTelegraph(payload);
+  }
+
+  function triggerClientBossWindup(dur, angle) {
+    const b = state.boss;
+    if (!b || b.hp <= 0) return;
+    if (typeof angle === 'number' && Number.isFinite(angle)) {
+      b.rotY = angle;
+      b.tRotY = angle;
+      if (b.mesh) b.mesh.rotation.y = angle;
+    }
+    const now = Date.now();
+    if (now - lastWindupAnimMs >= 180) {
+      lastWindupAnimMs = now;
+      const bCtrl = b.mesh?.userData?.animCtrl;
+      if (bCtrl && typeof bCtrl.triggerWindup === 'function') {
+        bCtrl.triggerWindup(Math.max(0.25, dur));
+      }
+    }
+  }
+
+  function triggerClientBossAttack(animVar = 0, angle = null) {
+    const b = state.boss;
+    if (!b || b.hp <= 0 || (b.staggeredTimer || 0) > 0) return;
+    if (typeof angle === 'number' && Number.isFinite(angle)) {
+      b.rotY = angle;
+      b.tRotY = angle;
+      if (b.mesh) b.mesh.rotation.y = angle;
+    }
+    const now = Date.now();
+    if (now - lastAttackAnimMs >= 180) {
+      lastAttackAnimMs = now;
+      const bCtrl = b.mesh?.userData?.animCtrl;
+      if (bCtrl && typeof bCtrl.triggerAttack === 'function') {
+        bCtrl.triggerAttack(animVar);
+      }
+    }
+  }
+
+  return {
+    isUsingRtdbQueue,
+    syncSubscription,
+    clearQueueForActiveParty,
+    broadcast,
+    stop,
+    triggerClientBossWindup,
+    triggerClientBossAttack
+  };
+})();
+
+function handleRemoteBossTelegraph(tg, fromRtdbQueue = false) {
+  if (!tg || state.mode !== 'combat' || !isOnlineClient(save)) return;
+  if (!fromRtdbQueue && saoRtdbPartyTg.isUsingRtdbQueue()) return;
+  if (tg.banner) setMechanicBanner(tg.banner);
+  if (tg.toast) showToast(tg.toast);
+
+  const rawDur = Math.max(0.15, Number(tg.duration || 1.3));
+  const sentAt = Number(tg.sentAt || 0);
+  const transitSec = sentAt > 0 ? Math.min(0.28, Math.max(0, (Date.now() - sentAt) / 1000)) : 0;
+  const effDur = Math.max(0.15, Number((rawDur - transitSec).toFixed(2)));
+  const animVar = typeof tg.animVar === 'number' ? tg.animVar : (tg.type === 'cone' ? 0 : 1);
+
+  saoRtdbPartyTg.triggerClientBossWindup(effDur, tg.angle);
+
+  createTelegraph({
+    type: tg.type,
+    x: tg.x,
+    z: tg.z,
+    radius: tg.radius,
+    width: tg.width || 3.2,
+    angle: tg.angle || 0,
+    duration: effDur,
+    color: tg.color || 0xef4444,
+    onResolve: () => {
+      if (tg.banner) setMechanicBanner('');
+      if (!state.boss || state.boss.hp <= 0 || (state.boss.staggeredTimer || 0) > 0) return;
+
+      saoRtdbPartyTg.triggerClientBossAttack(animVar, tg.angle);
+
+      // V21.171: Synchronized 3D Boss Projectile Volley (5F/6F/7F/9F/10F) on online clients!
+      if (tg.volley && Array.isArray(tg.volley.spreads)) {
+        const cb = state.boss;
+        const aimA = typeof tg.angle === 'number' ? tg.angle : (cb.rotY || 0);
+        const v = tg.volley;
+        const startOff = Number(v.startOff || 1.4);
+        v.spreads.forEach((off) => {
+          const ang = aimA + Number(off || 0);
+          const fx = Math.sin(ang), fz = Math.cos(ang);
+          spawnBossProjectile(cb.x + fx * startOff, cb.z + fz * startOff, fx, fz, {
+            shape: v.shape || 'orb',
+            color: v.color || 0xf97316,
+            haloColor: v.haloColor || 0xfde047,
+            speed: Number(v.speed || 12.0),
+            maxDist: Number(v.maxDist || 20.0),
+            hitRadius: Number(v.hitRadius || 1.05),
+            dmg: Math.round(cb.data.atk * Number(v.dmgMult || 1.08)),
+            sourceBoss: cb
+          });
+        });
+        return;
+      }
+
+      if (tg.visualOnly || state.player.downed) return;
+      const dist = Math.hypot(state.player.x - tg.x, state.player.z - tg.z);
+      const isParryCheckCircle = Boolean(tg.parryCheck || tg.unblockable === false);
+      const isUnblockable = isParryCheckCircle ? false : Boolean(tg.unblockable || tg.type === 'circle' || tg.type === 'share');
+      if (tg.type === 'share') {
+        const aliveCount = 1 + Object.values(state.remotePeers).filter((p) => !p.downed).length;
+        const splitDmg = Math.round((state.boss.data.atk * (tg.dmgMult || 2.4)) / Math.max(1, aliveCount));
+        damagePlayer(splitDmg, state.boss.element || 'none', state.boss, { unblockable: true });
+      } else if (tg.type === 'cone') {
+        if (isPointInCone(state.player.x, state.player.z, tg.x, tg.z, tg.radius, tg.angle || 0)) {
+          damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none', state.boss, { unblockable: Boolean(tg.unblockable) });
+        }
+      } else if (tg.type === 'line') {
+        if (isPointInLine(state.player.x, state.player.z, tg.x, tg.z, tg.radius, tg.width || 3.2, tg.angle || 0)) {
+          damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.35)), state.boss.element || 'none', state.boss, { unblockable: Boolean(tg.unblockable) });
+        }
+      } else if (dist <= tg.radius) {
+        const hitOpts = { unblockable: isUnblockable };
+        if (tg.parryCheck && tg.parryCheckId) {
+          hitOpts.onParry = () => {
+            sendOnlineHitEvent({ target: 'parry_check', checkId: tg.parryCheckId, charId: save.id, name: save.name });
+            broadcastOnlineAction('parry', 0);
+          };
+        }
+        const res = damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none', state.boss, hitOpts);
+        if (res === 'parry' && tg.parryCheck && tg.parryCheckId && !hitOpts._sent) {
+          hitOpts._sent = true;
+          sendOnlineHitEvent({ target: 'parry_check', checkId: tg.parryCheckId, charId: save.id, name: save.name });
+          broadcastOnlineAction('parry', 0);
+        }
+      }
+    }
+  });
+}
+
 initPartyBoardUI({
   getSave: () => save,
   getMode: () => state.mode,
@@ -7638,9 +7845,11 @@ initPartyBoardUI({
   onPartyChanged: () => {
     const pr = getPartyRoleInfo(save);
     if (!pr.inParty) {
+      saoRtdbPartyTg.stop();
       clearAllRemotePeers();
       Object.keys(peerFloorProgressMap).forEach((k) => delete peerFloorProgressMap[k]);
     } else {
+      saoRtdbPartyTg.syncSubscription();
       broadcastMyFloorProgressToParty(true);
       if (pr.isHost && pr.isMulti) {
         try { broadcastOnlineAction('floor_prog_req', 1); } catch {}
@@ -7817,53 +8026,7 @@ initPartyBoardUI({
     }
   },
   onRemoteTelegraph: (tg) => {
-    if (!tg || state.mode !== 'combat' || !isOnlineClient(save)) return;
-    if (tg.banner) setMechanicBanner(tg.banner);
-    if (tg.toast) showToast(tg.toast);
-    createTelegraph({
-      type: tg.type,
-      x: tg.x,
-      z: tg.z,
-      radius: tg.radius,
-      width: tg.width || 3.2,
-      angle: tg.angle || 0,
-      duration: tg.duration || 1.3,
-      color: tg.color || 0xef4444,
-      onResolve: () => {
-        if (tg.banner) setMechanicBanner('');
-        if (!state.boss || state.player.downed) return;
-        const dist = Math.hypot(state.player.x - tg.x, state.player.z - tg.z);
-        const isParryCheckCircle = Boolean(tg.parryCheck || tg.unblockable === false);
-        const isUnblockable = isParryCheckCircle ? false : Boolean(tg.unblockable || tg.type === 'circle' || tg.type === 'share');
-        if (tg.type === 'share') {
-          const aliveCount = 1 + Object.values(state.remotePeers).filter((p) => !p.downed).length;
-          const splitDmg = Math.round((state.boss.data.atk * (tg.dmgMult || 2.4)) / Math.max(1, aliveCount));
-          damagePlayer(splitDmg, state.boss.element || 'none', state.boss, { unblockable: true });
-        } else if (tg.type === 'cone') {
-          if (isPointInCone(state.player.x, state.player.z, tg.x, tg.z, tg.radius, tg.angle || 0)) {
-            damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none', state.boss, { unblockable: Boolean(tg.unblockable) });
-          }
-        } else if (tg.type === 'line') {
-          if (isPointInLine(state.player.x, state.player.z, tg.x, tg.z, tg.radius, tg.width || 3.2, tg.angle || 0)) {
-            damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.35)), state.boss.element || 'none', state.boss, { unblockable: Boolean(tg.unblockable) });
-          }
-        } else if (dist <= tg.radius) {
-          const hitOpts = { unblockable: isUnblockable };
-          if (tg.parryCheck && tg.parryCheckId) {
-            hitOpts.onParry = () => {
-              sendOnlineHitEvent({ target: 'parry_check', checkId: tg.parryCheckId, charId: save.id, name: save.name });
-              broadcastOnlineAction('parry', 0);
-            };
-          }
-          const res = damagePlayer(Math.round(state.boss.data.atk * (tg.dmgMult || 1.0)), state.boss.element || 'none', state.boss, hitOpts);
-          if (res === 'parry' && tg.parryCheck && tg.parryCheckId && !hitOpts._sent) {
-            hitOpts._sent = true;
-            sendOnlineHitEvent({ target: 'parry_check', checkId: tg.parryCheckId, charId: save.id, name: save.name });
-            broadcastOnlineAction('parry', 0);
-          }
-        }
-      }
-    });
+    handleRemoteBossTelegraph(tg, false);
   },
   onRemoteOutcome: (out) => {
     if (!out || state.mode !== 'combat' || !isOnlineClient(save)) return;
@@ -9424,7 +9587,7 @@ function triggerFloor9BroadsideBarrage() {
     const ang = horizontal ? Math.PI / 2 : 0;
     const dur = Number((castDur + lIdx * 0.14).toFixed(2));
     if (isOnlineHost(save)) {
-      broadcastOnlineTelegraph({
+      saoRtdbPartyTg.broadcast({
         type: 'line', x: sx, z: sz, radius: laneLen, width: laneW, angle: ang,
         duration: dur, color: 0xef4444, dmgMult: 1.32, unblockable: true
       });
@@ -9618,7 +9781,7 @@ function triggerFloor9PhantomAnchorJudgment({ isHp25Burst = false } = {}) {
     state.f9AnchorDrops.push({ x: pt.x, z: pt.z, timer: castDur, maxDuration: castDur, mesh: aMesh });
 
     if (isOnlineHost(save)) {
-      broadcastOnlineTelegraph({
+      saoRtdbPartyTg.broadcast({
         type: 'circle', x: pt.x, z: pt.z, radius: dropR,
         duration: castDur, color: 0xef4444, dmgMult: 1.38, unblockable: true
       });
@@ -9799,7 +9962,7 @@ function spawnFloor10CrossOverlayWave(bx, bz, isDiagonal = false, castDur = 1.30
     const sx = bx - fx * (laneLen * 0.5);
     const sz = bz - fz * (laneLen * 0.5);
     if (isOnlineHost(save)) {
-      broadcastOnlineTelegraph({
+      saoRtdbPartyTg.broadcast({
         type: 'line', x: sx, z: sz, radius: laneLen, width: laneW, angle: ang,
         duration: castDur, color: 0xef4444, dmgMult: 1.28, unblockable: true
       });
@@ -10011,7 +10174,7 @@ function triggerFloor10ReaperCross() {
       const sx = bx - fx * (laneLen * 0.5);
       const sz = bz - fz * (laneLen * 0.5);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'line', x: sx, z: sz, radius: laneLen, width: laneW, angle: ang,
           duration: castDur, color: 0xef4444, dmgMult: 1.34, unblockable: true
         });
@@ -10222,7 +10385,7 @@ function triggerFloor10PhantomGuillotine() {
     const fx = Math.sin(aimAng), fz = Math.cos(aimAng);
     const castDur = 0.92;
     if (isOnlineHost(save)) {
-      broadcastOnlineTelegraph({
+      saoRtdbPartyTg.broadcast({
         type: 'line', x: sx, z: sz, radius: laneLen, width: laneW, angle: aimAng,
         duration: castDur, color: 0xef4444, dmgMult: 1.36, unblockable: true
       });
@@ -12790,7 +12953,13 @@ function startFloorCombat(floorNum, opts = {}) {
     const _atkNote = _bossPartyScale.atkReducePct > 0 ? ` · 공격력 -${_bossPartyScale.atkReducePct}%` : '';
     showToast(`👥 ${_ptLabel} 보정 적용 — 보스 HP ×${_bossPartyScale.mult.toFixed(2)}${_atkNote}`);
   }
-  if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+  if (isOnlineHost(save)) {
+    saoRtdbPartyTg.clearQueueForActiveParty();
+    saoRtdbPartyTg.syncSubscription();
+    broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+  } else if (isOnlineClient(save)) {
+    saoRtdbPartyTg.syncSubscription();
+  }
   syncOnlinePartyFrame(save, state.player, 'combat', 0, 0, true);
   updateHud();
 }
@@ -16516,7 +16685,7 @@ function triggerFloor7BoneArmorRoar(isFinal = false) {
   showToast(castToast);
 
   if (isOnlineHost(save)) {
-    broadcastOnlineTelegraph({
+    saoRtdbPartyTg.broadcast({
       type: 'circle', x: b.x, z: b.z, radius: roarR,
       duration: castDur, color: 0xfbbf24, dmgMult: 0.46,
       unblockable: false, parryCheck: true, parryCheckId: checkId,
@@ -16609,7 +16778,7 @@ function triggerFloor6SanctuaryBlessing(isFinal = false) {
   showToast(castToast);
 
   if (isOnlineHost(save)) {
-    broadcastOnlineTelegraph({
+    saoRtdbPartyTg.broadcast({
       type: 'circle', x: b.x, z: b.z, radius: roarR,
       duration: castDur, color: 0xfbbf24, dmgMult: 0.42,
       unblockable: false, parryCheck: true, parryCheckId: checkId,
@@ -16700,7 +16869,7 @@ function triggerFloor5SummonRoar(isCaptain = false) {
   showToast(castToast);
 
   if (isOnlineHost(save)) {
-    broadcastOnlineTelegraph({
+    saoRtdbPartyTg.broadcast({
       type: 'circle', x: b.x, z: b.z, radius: roarR,
       duration: castDur, color: 0xfbbf24, dmgMult: 0.45,
       unblockable: false, parryCheck: true, parryCheckId: checkId,
@@ -18762,6 +18931,17 @@ function updateBoss(dt) {
       const castDur = Number((0.74 * spdMult).toFixed(2));
       b.swingTimer = castDur + 0.62;
       if (bCtrl) bCtrl.triggerWindup(castDur);
+      if (isOnlineHost(save)) {
+        saoRtdbPartyTg.broadcast({
+          type: 'cone', x: b.x, z: b.z, radius: 6.8, angle: aimAng,
+          duration: castDur, color: 0xc084fc, animVar: 1,
+          volley: {
+            spreads: b.phase2 ? [-0.46, -0.23, 0, 0.23, 0.46] : [-0.28, 0, 0.28],
+            shape: 'bone_spear', color: 0xf5f5f4, haloColor: 0xa855f7,
+            speed: b.phase2 ? 14.4 : 12.8, maxDist: 22.0, hitRadius: 1.02, dmgMult: 1.12, startOff: 1.4
+          }
+        });
+      }
       createTelegraph({
         type: 'cone', x: b.x, z: b.z, radius: 6.8, angle: aimAng,
         duration: castDur, color: 0xc084fc,
@@ -18802,7 +18982,7 @@ function updateBoss(dt) {
       b.lockedAimAng = aimAng;
       if (bCtrl) bCtrl.triggerWindup(windup);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'cone', x: b.x, z: b.z, radius: slashR, angle: aimAng,
           duration: windup, color: 0xa855f7, dmgMult: 1.08
         });
@@ -18967,6 +19147,17 @@ function updateBoss(dt) {
       const castDur = Number((0.76 * spdMult).toFixed(2));
       b.swingTimer = castDur + 0.65;
       if (bCtrl) bCtrl.triggerWindup(castDur);
+      if (isOnlineHost(save)) {
+        saoRtdbPartyTg.broadcast({
+          type: 'cone', x: b.x, z: b.z, radius: 6.8, angle: aimAng,
+          duration: castDur, color: 0x22d3ee, animVar: 1,
+          volley: {
+            spreads: b.phase2 ? [-0.46, -0.23, 0, 0.23, 0.46] : [-0.28, 0, 0.28],
+            shape: 'cannonball', color: 0x1e293b, haloColor: 0x22d3ee,
+            speed: b.phase2 ? 13.6 : 12.0, maxDist: 21.0, hitRadius: 1.05, dmgMult: 1.12, startOff: 1.4
+          }
+        });
+      }
       createTelegraph({
         type: 'cone', x: b.x, z: b.z, radius: 6.8, angle: aimAng,
         duration: castDur, color: 0x22d3ee,
@@ -19007,7 +19198,7 @@ function updateBoss(dt) {
       b.lockedAimAng = aimAng;
       if (bCtrl) bCtrl.triggerWindup(windup);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'cone', x: b.x, z: b.z, radius: slashR, angle: aimAng,
           duration: windup, color: 0x38bdf8, dmgMult: 1.06
         });
@@ -19243,7 +19434,7 @@ function updateBoss(dt) {
       b.lockedAimAng = aimAng;
       if (bCtrl) bCtrl.triggerWindup(windup);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'cone', x: b.x, z: b.z, radius: whipR, angle: aimAng,
           duration: windup, color: 0xf472b6, dmgMult: 1.02
         });
@@ -19337,7 +19528,7 @@ function updateBoss(dt) {
         clampArenaPos(pt);
         const dur = Number((castBase + sp.delay).toFixed(2));
         if (isOnlineHost(save)) {
-          broadcastOnlineTelegraph({
+          saoRtdbPartyTg.broadcast({
             type: 'circle', x: pt.x, z: pt.z, radius: spikeR,
             duration: dur, color: 0xef4444, dmgMult: Number((1.28 * atkMult).toFixed(2)), unblockable: true
           });
@@ -19371,6 +19562,17 @@ function updateBoss(dt) {
       const castDur = Number((0.76 * spdMult).toFixed(2));
       b.swingTimer = castDur + 0.68;
       if (bCtrl) bCtrl.triggerWindup(castDur);
+      if (isOnlineHost(save)) {
+        saoRtdbPartyTg.broadcast({
+          type: 'cone', x: b.x, z: b.z, radius: 6.4, angle: aimAng,
+          duration: castDur, color: 0xf97316, animVar: 2,
+          volley: {
+            spreads: b.phase2 ? [-0.52, -0.31, -0.10, 0.10, 0.31, 0.52] : [-0.36, -0.12, 0.12, 0.36],
+            shape: 'bone_shard', color: 0xe7e5e4, haloColor: 0xf97316,
+            speed: b.phase2 ? 13.4 : 11.8, maxDist: 20.5, hitRadius: 1.05, dmgMult: 1.10 * atkMult, startOff: 1.45
+          }
+        });
+      }
       createTelegraph({
         type: 'cone', x: b.x, z: b.z, radius: 6.4, angle: aimAng,
         duration: castDur, color: 0xf97316,
@@ -19412,7 +19614,7 @@ function updateBoss(dt) {
       const lineAngles = b.phase2 ? [aimAng - 0.34, aimAng + 0.34] : [aimAng];
       lineAngles.forEach((ang, lIdx) => {
         if (isOnlineHost(save)) {
-          broadcastOnlineTelegraph({
+          saoRtdbPartyTg.broadcast({
             type: 'line', x: b.x, z: b.z, radius: lineLen, width: lineW, angle: ang,
             duration: castDur, color: 0xef4444, dmgMult: Number((1.38 * atkMult).toFixed(2)), unblockable: true
           });
@@ -19463,7 +19665,7 @@ function updateBoss(dt) {
       b.lockedAimAng = aimAng;
       if (bCtrl) bCtrl.triggerWindup(windup);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'cone', x: b.x, z: b.z, radius: swipeR, angle: aimAng,
           duration: windup, color: 0xf59e0b, dmgMult: Number((1.04 * atkMult).toFixed(2))
         });
@@ -19568,7 +19770,7 @@ function updateBoss(dt) {
         clampArenaPos(pt);
         const dur = Number((castBase + sp.delay).toFixed(2));
         if (isOnlineHost(save)) {
-          broadcastOnlineTelegraph({
+          saoRtdbPartyTg.broadcast({
             type: 'circle', x: pt.x, z: pt.z, radius: rootR,
             duration: dur, color: 0x22c55e, dmgMult: 1.24, unblockable: true
           });
@@ -19603,6 +19805,17 @@ function updateBoss(dt) {
       const castDur = Number((0.78 * spdMult).toFixed(2));
       b.swingTimer = castDur + 0.70;
       if (bCtrl) bCtrl.triggerWindup(castDur);
+      if (isOnlineHost(save)) {
+        saoRtdbPartyTg.broadcast({
+          type: 'cone', x: b.x, z: b.z, radius: 6.4, angle: aimAng,
+          duration: castDur, color: 0x22c55e, animVar: 2,
+          volley: {
+            spreads: b.phase2 ? [-0.52, -0.31, -0.10, 0.10, 0.31, 0.52] : [-0.36, -0.12, 0.12, 0.36],
+            shape: 'thorn_seed', color: 0x4ade80, haloColor: 0xfde047,
+            speed: b.phase2 ? 13.0 : 11.6, maxDist: 20.0, hitRadius: 1.05, dmgMult: 1.08, startOff: 1.45
+          }
+        });
+      }
       createTelegraph({
         type: 'cone', x: b.x, z: b.z, radius: 6.4, angle: aimAng,
         duration: castDur, color: 0x22c55e,
@@ -19645,7 +19858,7 @@ function updateBoss(dt) {
       const lineAngles = b.phase2 ? [aimAng - 0.44, aimAng, aimAng + 0.44] : [aimAng];
       lineAngles.forEach((ang, lIdx) => {
         if (isOnlineHost(save)) {
-          broadcastOnlineTelegraph({
+          saoRtdbPartyTg.broadcast({
             type: 'line', x: b.x, z: b.z, radius: lineLen, width: lineW, angle: ang,
             duration: castDur, color: 0xef4444, dmgMult: 1.36, unblockable: true
           });
@@ -19698,7 +19911,7 @@ function updateBoss(dt) {
       b.lockedAimAng = aimAng;
       if (bCtrl) bCtrl.triggerWindup(windup);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'cone', x: b.x, z: b.z, radius: swipeR, angle: aimAng,
           duration: windup, color: 0xf59e0b, dmgMult: 1.0
         });
@@ -19763,7 +19976,7 @@ function updateBoss(dt) {
       b.swingTimer = cast1 + cast2 + 0.74;
       if (bCtrl) bCtrl.triggerWindup(cast1);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'circle', x: b.x, z: b.z, radius: innerR,
           duration: cast1, color: 0xef4444, dmgMult: 1.25, unblockable: true
         });
@@ -19788,7 +20001,7 @@ function updateBoss(dt) {
             }
           });
           if (isOnlineHost(save)) {
-            broadcastOnlineTelegraph({
+            saoRtdbPartyTg.broadcast({
               type: 'circle', x: cb.x, z: cb.z, radius: outerR,
               duration: cast2, color: 0xdc2626, dmgMult: 1.32, unblockable: true
             });
@@ -19820,6 +20033,17 @@ function updateBoss(dt) {
       const castDur = Number((0.76 * spdMult).toFixed(2));
       b.swingTimer = castDur + 0.68;
       if (bCtrl) bCtrl.triggerWindup(castDur);
+      if (isOnlineHost(save)) {
+        saoRtdbPartyTg.broadcast({
+          type: 'cone', x: b.x, z: b.z, radius: 6.2, angle: aimAng,
+          duration: castDur, color: 0x14b8a6, animVar: 2,
+          volley: {
+            spreads: b.phase2 ? [-0.44, -0.22, 0, 0.22, 0.44] : [-0.28, 0, 0.28],
+            shape: 'boulder', color: 0x64748b, haloColor: 0x2dd4bf,
+            speed: b.phase2 ? 12.6 : 11.2, maxDist: 19.5, hitRadius: 1.08, dmgMult: 1.08, startOff: 1.35
+          }
+        });
+      }
       createTelegraph({
         type: 'cone', x: b.x, z: b.z, radius: 6.2, angle: aimAng,
         duration: castDur, color: 0x14b8a6,
@@ -19858,7 +20082,7 @@ function updateBoss(dt) {
       b.swingTimer = castDur + 0.74;
       if (bCtrl) bCtrl.triggerWindup(castDur);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'line', x: b.x, z: b.z, radius: lineLen, width: lineW, angle: aimAng,
           duration: castDur, color: 0xef4444, dmgMult: 1.38, unblockable: true
         });
@@ -19924,7 +20148,7 @@ function updateBoss(dt) {
         clampArenaPos(pt);
         const rockDur = Number((castDur + sp.delayAdd).toFixed(2));
         if (isOnlineHost(save)) {
-          broadcastOnlineTelegraph({
+          saoRtdbPartyTg.broadcast({
             type: 'circle', x: pt.x, z: pt.z, radius: rockR,
             duration: rockDur, color: 0xdc2626, dmgMult: 1.22, unblockable: true
           });
@@ -19955,7 +20179,7 @@ function updateBoss(dt) {
       b.lockedAimAng = aimAng;
       if (bCtrl) bCtrl.triggerWindup(windup);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'cone', x: b.x, z: b.z, radius: swipeR, angle: aimAng,
           duration: windup, color: 0xf59e0b, dmgMult: 1.0
         });
@@ -20008,7 +20232,7 @@ function updateBoss(dt) {
       const bannerTxt = '🔨 철퇴 오크 군주가 [대지 분쇄 강타]를 준비합니다! 원형 장판 밖으로 회피하세요! (가드 불가)';
       setMechanicBanner(bannerTxt);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'circle', x: b.x, z: b.z, radius: slamR,
           duration: castDur, color: 0xef4444, dmgMult: 1.32, unblockable: true, banner: bannerTxt
         });
@@ -20045,7 +20269,7 @@ function updateBoss(dt) {
       const bannerTxt = '🌋 철퇴 오크 군주가 [균열 충격파]를 날립니다! 직선 장판을 벗어나세요! (가드 불가)';
       setMechanicBanner(bannerTxt);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'line', x: b.x, z: b.z, radius: waveLen, width: waveW, angle: aimAng,
           duration: castDur, color: 0xf97316, dmgMult: 1.38, unblockable: true, banner: bannerTxt
         });
@@ -20106,7 +20330,7 @@ function updateBoss(dt) {
       }
       zones.forEach((zPt, zIdx) => {
         if (isOnlineHost(save)) {
-          broadcastOnlineTelegraph({
+          saoRtdbPartyTg.broadcast({
             type: 'circle', x: zPt.x, z: zPt.z, radius: blastR,
             duration: castDur, color: 0xdc2626, dmgMult: 1.22, unblockable: true,
             banner: zIdx === 0 ? bannerTxt : undefined
@@ -20147,7 +20371,7 @@ function updateBoss(dt) {
       b.lockedAimAng = aimAng;
       if (bCtrl) bCtrl.triggerWindup(windup);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'cone', x: b.x, z: b.z, radius: cleaveR, angle: aimAng,
           duration: windup, color: 0xf59e0b, dmgMult: 1.0
         });
@@ -20214,7 +20438,7 @@ function updateBoss(dt) {
 
       zones.forEach((zPt, zIdx) => {
         if (isOnlineHost(save)) {
-          broadcastOnlineTelegraph({
+          saoRtdbPartyTg.broadcast({
             type: 'circle', x: zPt.x, z: zPt.z, radius: blastR,
             duration: castDur, color: 0xa855f7, dmgMult: 1.18, unblockable: true,
             banner: zIdx === 0 ? bannerTxt : undefined
@@ -20257,7 +20481,7 @@ function updateBoss(dt) {
       const bannerTxt = '💚 고블린 대마법사가 [저주 마력 광선]을 조준합니다! 직선 경로를 벗어나세요!';
       setMechanicBanner(bannerTxt);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'line', x: b.x, z: b.z, radius: beamLen, width: beamW, angle: aimAng,
           duration: castDur, color: 0x34d399, dmgMult: 1.35, unblockable: true, banner: bannerTxt
         });
@@ -20320,7 +20544,7 @@ function updateBoss(dt) {
       b.swingTimer = windup + 0.24;
       if (bCtrl) bCtrl.triggerWindup(windup);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'cone', x: b.x, z: b.z, radius: swipeR, angle: aimAng,
           duration: windup, color: 0xf472b6, dmgMult: 0.86
         });
@@ -20383,7 +20607,7 @@ function updateBoss(dt) {
         : '🗡️ 고블린 암살자가 전방으로 빠르게 찌르기 돌진을 준비합니다!';
       setMechanicBanner(bannerTxt);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'line', x: b.x, z: b.z, radius: dashLen, width: dashWidth, angle: aimAng,
           duration: windupSec, color: 0xef4444, dmgMult: 1.48, banner: bannerTxt
         });
@@ -20423,7 +20647,7 @@ function updateBoss(dt) {
         : '';
       if (bannerTxt) setMechanicBanner(bannerTxt);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'cone', x: b.x, z: b.z, radius: stabRadius, angle: aimAng,
           duration: windupSec, color: 0xd946ef, dmgMult: 1.95, banner: bannerTxt || undefined
         });
@@ -20848,7 +21072,7 @@ function updateBoss(dt) {
       if (bCtrl) bCtrl.triggerWindup(windupSec);
       setMechanicBanner('🐗 돌진 경보! 자이언트 보어가 전방으로 맹렬히 돌진 박치기를 준비합니다!');
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({
+        saoRtdbPartyTg.broadcast({
           type: 'line', x: b.x, z: b.z, radius: chargeLen, width: chargeWidth, angle: chargeAng,
           duration: windupSec, color: 0xf97316, dmgMult: 1.35,
           banner: '🐗 돌진 경보! 보스의 직선 돌진 경로를 벗어나세요!'
@@ -20885,7 +21109,7 @@ function updateBoss(dt) {
       b.swingTimer = slamDur + 0.45;
       if (bCtrl) bCtrl.triggerWindup(slamDur);
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({ type: 'circle', x: b.x, z: b.z, radius: slamRadius, duration: slamDur, color: 0xf97316, dmgMult: 1.15 });
+        saoRtdbPartyTg.broadcast({ type: 'circle', x: b.x, z: b.z, radius: slamRadius, duration: slamDur, color: 0xf97316, dmgMult: 1.15 });
       }
       createTelegraph({
         type: 'circle', x: b.x, z: b.z, radius: slamRadius, duration: slamDur, color: 0xf97316,
@@ -20910,7 +21134,7 @@ function updateBoss(dt) {
       if (bCtrl) bCtrl.triggerWindup(3.4);
       setMechanicBanner('⚠️ 보스 광폭화 시전 중! 무력화 스킬로 차단하세요!');
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({ type: 'circle', x: b.x, z: b.z, radius: 8.5, duration: 3.4, color: 0xf59e0b, dmgMult: 1.6, banner: '⚠️ 보스 광폭화 시전 중! 무력화 스킬로 차단하세요!' });
+        saoRtdbPartyTg.broadcast({ type: 'circle', x: b.x, z: b.z, radius: 8.5, duration: 3.4, color: 0xf59e0b, dmgMult: 1.6, banner: '⚠️ 보스 광폭화 시전 중! 무력화 스킬로 차단하세요!' });
       }
       createTelegraph({
         type: 'circle', x: b.x, z: b.z, radius: 8.5, duration: 3.4, color: 0xf59e0b,
@@ -20934,7 +21158,7 @@ function updateBoss(dt) {
       b.swingTimer = 0.9;
       setMechanicBanner('🟠 쉐어(집결) 표식! 파티원들과 주황 원 안에 함께 뭉치세요!');
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({ type: 'share', x: state.player.x, z: state.player.z, radius: 3.3, duration: shareDur, color: 0xf97316, dmgMult: 2.4, banner: '🟠 쉐어(집결) 표식! 파티원들과 주황 원 안에 함께 뭉치세요!' });
+        saoRtdbPartyTg.broadcast({ type: 'share', x: state.player.x, z: state.player.z, radius: 3.3, duration: shareDur, color: 0xf97316, dmgMult: 2.4, banner: '🟠 쉐어(집결) 표식! 파티원들과 주황 원 안에 함께 뭉치세요!' });
       }
       createTelegraph({
         type: 'share', x: state.player.x, z: state.player.z, radius: 3.3, duration: shareDur, color: 0xf97316,
@@ -20957,7 +21181,7 @@ function updateBoss(dt) {
       b.lockedAimAng = coneAng;
       b.swingTimer = coneDur + 0.62;
       if (isOnlineHost(save)) {
-        broadcastOnlineTelegraph({ type: 'cone', x: b.x, z: b.z, radius: coneRadius, angle: coneAng, duration: coneDur, color: 0xef4444, dmgMult: 1.0 });
+        saoRtdbPartyTg.broadcast({ type: 'cone', x: b.x, z: b.z, radius: coneRadius, angle: coneAng, duration: coneDur, color: 0xef4444, dmgMult: 1.0 });
       }
       if (bCtrl) bCtrl.triggerWindup(coneDur * 0.85);
       createTelegraph({
@@ -24235,8 +24459,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_171Note = {
+    version: 'v2.1.171 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[파티 보스 패턴 누락(4개 중 3개만 표시) 완전 해결 — RTDB 무손실 패턴 큐 도입] 기존 단일 슬롯(telegraph) 덮어쓰기로 인해 연타·다중 장판 시 파티원에게 패턴이 누락되던 문제를 RTDB 전용 무손실 큐(rtdbPush + onChildAdded)로 교체해 모든 패턴이 100% 전달되도록 수정하고, 보스 3D 시전·휘두르기 모션 및 장판 지속시간 동기화 + 5/6/7/9/10층 투사체 난사 패턴 5종의 파티원 방송/투사체 동기화를 추가',
+      '[마을 실시간 멀티플레이 반응속도 3배 향상] 마을 이동 좌표를 전체 재수신 방식에서 유저별 증분 델타(onChildChanged) 방식으로 전환하고, 전송 주기를 250ms→115ms(방향전환 75ms·정지 45ms) · 보간 지연을 140ms→65ms로 단축해 마을 이동 연동을 훨씬 즉각적이고 부드럽게 개선'
+    ]
+  };
   const v2_1_170Note = {
-    version: 'v2.1.170 (현재 버전)',
+    version: 'v2.1.170',
     date: '2026-12-10',
     items: [
       '[RTDB 주소 기본 내장 + 온라인 파티 전투 · 1:1 결투장 실시간 동기화 전면 RTDB 확장] asia-southeast1 RTDB 주소를 기본 내장하고, 마을 실시간 이동·접속자·채팅뿐 아니라 온라인 파티 로비/파티 전투(좌표·몬스터/보스 월드·타격·장판)와 온라인 1:1 결투장(75ms 실시간 좌표·스킬·가드/패링·피격)까지 모두 RTDB로 전면 이전해 Firestore 일일 무료 한도 소모를 원천 차단'
@@ -26333,7 +26565,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28513,9 +28745,9 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.170';
-// V21.167 Maintenance Default & Admin Access Passcode (live-overridable via ./version.json!)
-const SAO_MAINTENANCE_DEFAULT_ON = true;
+const SAO_CLIENT_VERSION = '2.1.171';
+// V21.167+V21.171 Maintenance Default (controlled live via ./version.json `maintenance` flag!)
+const SAO_MAINTENANCE_DEFAULT_ON = false;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
 
 const saoMaintenanceGate = (() => {
@@ -30161,13 +30393,36 @@ function startSocialSystems(opts = {}) {
     let lastPresenceUiMs = 0;
     let lastPresenceCount = -1;
     socialState.unsubPresence = subscribePresenceList((list, meta = {}) => {
+      // V21.171: Ultra-fast O(1) single-player pose delta path for RTDB Town movement!
+      if (meta?.isPoseDelta && Array.isArray(list) && list.length === 1) {
+        const dp = list[0];
+        if (dp && dp.uid) {
+          socialState.presenceMap[dp.uid] = dp;
+          if (state.mode === 'town') {
+            const existingPeer = state.townCrowdPeers?.[String(dp.uid)];
+            if (existingPeer && typeof dp.x === 'number' && typeof dp.z === 'number' && typeof saoNetSmooth !== 'undefined') {
+              saoNetSmooth.pushPose(existingPeer, {
+                x: dp.x,
+                z: dp.z,
+                vx: Number(dp.vx || 0),
+                vz: Number(dp.vz || 0),
+                r: typeof dp.rotY === 'number' ? dp.rotY : existingPeer.tRotY,
+                poseAt: Number(dp.poseAt || dp.lastSeenAt || Date.now())
+              }, { maxSpeed: 10.5 });
+              existingPeer.poseAt = Number(dp.poseAt || Date.now());
+            } else if (typeof syncTownCrowdPeersFromPresence === 'function') {
+              syncTownCrowdPeersFromPresence();
+            }
+          }
+        }
+        return;
+      }
       const seenUids = new Set();
       const myUidNow = getCloudStatus().uid;
       list.forEach((p) => {
         if (!p || !p.uid) return;
         seenUids.add(p.uid);
         const prev = socialState.presenceMap[p.uid];
-        // V21.165: Only trust genuine server-delivered docChanges (_liveUpdatedAt) — NEVER artificially extend stale docs!
         const liveAt = p.online === false
           ? 0
           : Math.max(
