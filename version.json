@@ -1,8 +1,8 @@
 {
-  "version": "2.1.167",
+  "version": "2.1.168",
   "releasedAt": "2026-12-09",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
   "maintenanceMessage": "현재 서버 점검을 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
-  "note": "서버 점검 잠금 화면(관리자 접속 버튼) 및 미새로고침 유저 던전·보스·결투 입장 차단 적용"
+  "note": "긴급 핫픽스: 로딩 5% 멈춤(정규식 구문 오류) 완전 수정"
 }
