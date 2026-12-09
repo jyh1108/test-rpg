@@ -32,7 +32,7 @@ import {
   getDroppableWeaponPool,
   getAllVisibleSkillIds,
   checkWeaponSkillUnlock,
-  scaleWeaponSkill,
+  scaleWeaponSkill as _baseScaleWeaponSkill,
   getWeaponLoadoutIds,
   createWeaponHeroMesh,
   getWeaponIconTier,
@@ -54,6 +54,60 @@ import {
   getHpPotionIconPath
 } from './weaponIcons.js';
 installWeaponSystem();
+
+// V21.154: Lower Skill Enhancement Damage Scaling Ratio (+14%/Lv -> +6%/Lv so high-level skill multipliers stay balanced)
+function scaleWeaponSkill(skill, level = 1) {
+  if (!skill) return null;
+  const maxLv = Math.max(10, Number(skill.maxLevel || 10));
+  const lv = Math.max(1, Math.min(maxLv, Number(level) || 1));
+  const dmgMult = 1 + (lv - 1) * 0.06;
+  const baseScaled = typeof _baseScaleWeaponSkill === 'function' ? _baseScaleWeaponSkill(skill, lv) : null;
+  return {
+    ...(baseScaled || skill),
+    ...skill,
+    level: lv,
+    scale: {
+      phys: Number(((skill.scale?.phys || 0) * dmgMult).toFixed(2)),
+      mag: Number(((skill.scale?.mag || 0) * dmgMult).toFixed(2))
+    },
+    stagger: Math.round((skill.stagger || 20) * (1 + (lv - 1) * 0.06)),
+    healParty: skill.healParty ? Number((skill.healParty + (lv - 1) * 0.025).toFixed(2)) : 0,
+    shieldParty: skill.shieldParty ? Number((skill.shieldParty + (lv - 1) * 0.025).toFixed(2)) : 0,
+    cd: Number(Math.max(2.2, (skill.cd || 5) * (1 - (lv - 1) * 0.035)).toFixed(1))
+  };
+}
+
+// V21.154: Boost Equipment Set Bonus Defense (defFlat) across all tiers & update bonus labels
+if (typeof TIER_SET_DEFS === 'object' && TIER_SET_DEFS) {
+  Object.values(TIER_SET_DEFS).forEach((setObj) => {
+    if (!setObj || setObj._defBoostV21154 || !Array.isArray(setObj.bonuses)) return;
+    setObj._defBoostV21154 = true;
+    const tierNum = Math.max(1, Number(setObj.tier || 1));
+    setObj.bonuses.forEach((b) => {
+      if (!b || typeof b !== 'object') return;
+      const reqCnt = Math.max(2, Number(b.req || 2));
+      const flatAdd = tierNum * Math.max(4, reqCnt * 2);
+      const prevDef = Math.max(0, Number(b.defFlat || 0));
+      const nextDef = prevDef > 0
+        ? Math.round(prevDef * 1.35) + flatAdd
+        : (tierNum * Math.max(6, reqCnt * 3));
+      b.defFlat = nextDef;
+
+      const syncDefText = (str) => {
+        if (typeof str !== 'string' || !str) return str;
+        if (/방어력\s*\+\s*\d+/.test(str)) {
+          return str.replace(/방어력\s*\+\s*\d+/g, `방어력 +${nextDef}`);
+        }
+        if (/방어\s*\+\s*\d+/.test(str)) {
+          return str.replace(/방어\s*\+\s*\d+/g, `방어 +${nextDef}`);
+        }
+        return `${str} · 방어력 +${nextDef}`;
+      };
+      if (typeof b.label === 'string') b.label = syncDefText(b.label);
+      if (typeof b.desc === 'string') b.desc = syncDefText(b.desc);
+    });
+  });
+}
 // v21.46 + v21.93: Pet sanitization + Full Hardcore Dungeon/Boss, Skill CD, Stagger & Pet Stat Rebalance!
 if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   Object.values(PET_CATALOG).forEach((pet) => {
@@ -132,7 +186,8 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
 
   // 3) Floor-Progressive Dungeon Difficulty (1-1 approachable for Lv.1 solo -> scales smoothly up to 10F!) + EXP x0.78
   const FLOOR_MOB_HP_MULT  = { 1: 1.05, 2: 1.18, 3: 1.26, 4: 1.34, 5: 1.40, 6: 1.45, 7: 1.50, 8: 1.55, 9: 1.58, 10: 1.62 };
-  const FLOOR_MOB_ATK_MULT = { 1: 0.92, 2: 1.04, 3: 1.10, 4: 1.16, 5: 1.20, 6: 1.24, 7: 1.26, 8: 1.28, 9: 1.30, 10: 1.32 };
+  // V21.154: Slightly lower Floor 5~10 normal monster ATK (~-12%) while keeping 1~4F & mid-bosses intact
+  const FLOOR_MOB_ATK_MULT = { 1: 0.92, 2: 1.04, 3: 1.10, 4: 1.16, 5: 1.06, 6: 1.09, 7: 1.11, 8: 1.13, 9: 1.15, 10: 1.17 };
   const FLOOR_MB_HP_MULT   = { 1: 1.12, 2: 1.25, 3: 1.35, 4: 1.45, 5: 1.52, 6: 1.58, 7: 1.64, 8: 1.68, 9: 1.72, 10: 1.76 };
   const FLOOR_MB_ATK_MULT  = { 1: 0.98, 2: 1.08, 3: 1.15, 4: 1.20, 5: 1.24, 6: 1.28, 7: 1.30, 8: 1.32, 9: 1.35, 10: 1.38 };
   const EXP_GAIN_MULT = 0.78; // ~28% slower level-up ("아주 조금 힘들게")
@@ -152,7 +207,8 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   }
 
   // 4) Floor-Progressive Boss Difficulty + EXP x0.78 (V21.121: Exact +30% Boss HP across all 1~10F!)
-  const FLOOR_BOSS_HP_MULT  = { 1: 1.50, 2: 1.64, 3: 1.77, 4: 1.90, 5: 2.00, 6: 2.08, 7: 2.15, 8: 2.21, 9: 2.26, 10: 2.31 };
+  // V21.154: Boost Floor 3 Boss HP (+30%) and Floor 4 Boss HP (+25%)
+  const FLOOR_BOSS_HP_MULT  = { 1: 1.50, 2: 1.64, 3: 2.30, 4: 2.38, 5: 2.00, 6: 2.08, 7: 2.15, 8: 2.21, 9: 2.26, 10: 2.31 };
   const FLOOR_BOSS_ATK_MULT = { 1: 1.00, 2: 1.08, 3: 1.14, 4: 1.20, 5: 1.24, 6: 1.27, 7: 1.30, 8: 1.32, 9: 1.35, 10: 1.38 };
   if (Array.isArray(FLOORS)) {
     FLOORS.forEach((fl) => {
@@ -9395,7 +9451,7 @@ function spawnFloor9BossCrew() {
     const cMesh = buildMobMesh(9, false, 'sea_occultist');
     cMesh.position.set(pt.x, 0, pt.z);
     scene.add(cMesh);
-    const cHp = scaleEnemyHpForParty(Math.round(dg9.mobHp * 0.92));
+    const cHp = Math.round(scaleEnemyHpForParty(Math.round(dg9.mobHp * 0.92)) * 0.70);
     const cAtk = Math.round(dg9.mobAtk * 0.92);
     state.mobs.push({
       id: `f9_boss_crew_${i}_${Date.now()}`,
@@ -9998,7 +10054,7 @@ function spawnFloor10SkeletonLegion(count = 7, { isAwaken = false } = {}) {
     sMesh.position.set(pt.x, 0, pt.z);
     scene.add(sMesh);
     // Balanced horde HP/ATK so a 7-skeleton legion feels epic and clearable
-    const sHp = scaleEnemyHpForParty(Math.round(dg10.mobHp * 0.68));
+    const sHp = Math.round(scaleEnemyHpForParty(Math.round(dg10.mobHp * 0.68)) * 0.70);
     const sAtk = Math.round(dg10.mobAtk * 0.80);
     state.mobs.push({
       id: `f10_boss_skel_${i}_${Date.now()}`,
@@ -10439,7 +10495,7 @@ function scaleEnemyHpForParty(baseHp) {
 function spawnAiSquad(stats) {
   if (!save.aiSquad || isOnlineMultiParty(save)) return;
   const AI_STAT_RATIO = 0.70; // 30% weaker than player across HP, DEF, Crit, CDR, AtkSpd, MoveSpd
-  const AI_ATK_RATIO  = 0.28; // v21.93: Supportive AI companion DPS (28% of player ATK)
+  const AI_ATK_RATIO  = 0.252; // V21.154: -10% AI companion ATK nerf (0.28 -> 0.252)
   const refAtk = Math.max(10, stats.patk || 0, stats.matk || 0);
   const allyMaxHp = Math.max(120, Math.round((stats.maxHp || 220) * AI_STAT_RATIO));
   const allyDef   = Math.max(0, Math.round((stats.def || 0) * AI_STAT_RATIO));
@@ -12369,7 +12425,7 @@ function startFloorCombat(floorNum, opts = {}) {
   state.boss = {
     data: floorData, element: getSafeFloorBossElement(floorNum), x: 0, z: -5, rotY: 0,
     hp: scaleEnemyHpForParty(floorData.maxHp), maxHp: scaleEnemyHpForParty(floorData.maxHp),
-    stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: 1.8,
+    stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: floorNum === 3 ? 1.05 : 1.8,
     lockedAimAng: null, summonedArcherCaptain: false, summonedWarriorCaptain: false,
     summonedTrollGhouls: false, summonedGhoulCaptain: false, regenTimer: 0, regenTickAccum: 0,
     f6Bless50Done: false, f6Bless25Done: false, shield: 0, maxShield: 0, shieldTimer: 0, healTimer: 0, healTickAccum: 0, shieldMesh: null, f6BlessCooldown: 0,
@@ -16384,7 +16440,7 @@ function spawnFloor5BossGhoul(isCaptain = false) {
     const gMesh = buildMobMesh(5, isCaptain, 'ghoul');
     gMesh.position.set(pt.x, 0, pt.z);
     scene.add(gMesh);
-    const gHp = scaleEnemyHpForParty(isCaptain ? dg5.midBossHp : dg5.mobHp);
+    const gHp = Math.round(scaleEnemyHpForParty(isCaptain ? dg5.midBossHp : dg5.mobHp) * 0.70);
     const gAtk = isCaptain ? dg5.midBossAtk : dg5.mobAtk;
     state.mobs.push({
       id: `f5_boss_ghoul_${isCaptain ? 'cap' : i}_${Date.now()}`,
@@ -16426,7 +16482,7 @@ function spawnFloor4BossCaptain(kind) {
   const capMesh = buildMobMesh(4, true, kind);
   capMesh.position.set(pt.x, 0, pt.z);
   scene.add(capMesh);
-  const capHp = scaleEnemyHpForParty(dg4.midBossHp);
+  const capHp = Math.round(scaleEnemyHpForParty(dg4.midBossHp) * 0.70);
   const capAtk = Math.round(dg4.midBossAtk * (isArcher ? 0.90 : 0.96));
   const capName = isArcher ? '오크 아처 대장' : '오크 한손검 대장';
   state.mobs.push({
@@ -19785,7 +19841,8 @@ function updateBoss(dt) {
     const tdx = target.ref.x - b.x;
     const tdz = target.ref.z - b.z;
     const aimAng = Math.atan2(tdx, tdz);
-    const spdMult = b.phase2 ? 0.85 : 1.0;
+    // V21.154: Floor 3 Goblin Archmage significantly faster pattern cadence & cast windup!
+    const spdMult = b.phase2 ? 0.56 : 0.68;
     b.rotY = aimAng;
     b.mesh.rotation.y = aimAng;
     b.lockedAimAng = aimAng;
@@ -19795,7 +19852,7 @@ function updateBoss(dt) {
       const blastCount = b.phase2 ? 4 : 3;
       const blastR = 2.85;
       const castDur = Number((1.18 * spdMult).toFixed(2));
-      b.swingTimer = castDur + 0.50;
+      b.swingTimer = castDur + 0.26;
       if (bCtrl) bCtrl.triggerWindup(castDur);
       const bannerTxt = '🔮 고블린 대마법사가 [비전 운석 폭격]을 시전합니다! 원형 마법진을 피하세요!';
       setMechanicBanner(bannerTxt);
@@ -19850,7 +19907,7 @@ function updateBoss(dt) {
       const beamLen = 11.8;
       const beamW = 2.9;
       const castDur = Number((1.05 * spdMult).toFixed(2));
-      b.swingTimer = castDur + 0.52;
+      b.swingTimer = castDur + 0.28;
       if (bCtrl) bCtrl.triggerWindup(castDur);
       const bannerTxt = '💚 고블린 대마법사가 [저주 마력 광선]을 조준합니다! 직선 경로를 벗어나세요!';
       setMechanicBanner(bannerTxt);
@@ -19896,7 +19953,7 @@ function updateBoss(dt) {
       });
     } else if (moveKind === 'basic_orb') {
       // Periodic Ranged Basic Attack: Fires 1 glowing magic orb toward target!
-      b.swingTimer = 0.62;
+      b.swingTimer = 0.40;
       if (bCtrl) bCtrl.triggerAttack(1);
       const fx = Math.sin(aimAng), fz = Math.cos(aimAng);
       const sx = b.x + fx * 1.15;
@@ -19905,7 +19962,7 @@ function updateBoss(dt) {
       spawnBossProjectile(sx, sz, fx, fz, {
         color: 0xd8b4fe,
         haloColor: 0x34d399,
-        speed: b.phase2 ? 13.0 : 11.4,
+        speed: b.phase2 ? 15.8 : 13.8,
         maxDist: 21,
         hitRadius: 0.96,
         dmg: Math.round(b.data.atk * 0.78),
@@ -19914,8 +19971,8 @@ function updateBoss(dt) {
     } else {
       // Periodic Melee Basic Attack: Quick Close-Range Staff Swipe!
       const swipeR = 3.9;
-      const windup = 0.58;
-      b.swingTimer = windup + 0.42;
+      const windup = Number((0.58 * spdMult).toFixed(2));
+      b.swingTimer = windup + 0.24;
       if (bCtrl) bCtrl.triggerWindup(windup);
       if (isOnlineHost(save)) {
         broadcastOnlineTelegraph({
@@ -20181,7 +20238,7 @@ function updateBoss(dt) {
     }
 
     if (b.isChasing && dist > stopGoal) {
-      const spd = isFloor2Assassin ? (b.phase2 ? 4.4 : 3.5) : (isFloor3Mage ? (b.phase2 ? 3.3 : 2.7) : (b.phase2 ? 3.5 : 2.6));
+      const spd = isFloor2Assassin ? (b.phase2 ? 4.4 : 3.5) : (isFloor3Mage ? (b.phase2 ? 4.15 : 3.45) : (b.phase2 ? 3.5 : 2.6));
       const step = Math.min(spd * dt, dist - stopGoal);
       b.x += (dx / dist) * step;
       b.z += (dz / dist) * step;
@@ -20205,7 +20262,7 @@ function updateBoss(dt) {
     b.actionTimer = isFloor2Assassin
       ? (b.phase2 ? 2.15 : 2.85)
       : isFloor3Mage
-        ? (b.phase2 ? 2.05 : 2.55)
+        ? (b.phase2 ? 1.12 : 1.48)
         : isFloor4Orc
           ? (b.phase2 ? 2.15 : 2.75)
           : isFloor5Troll
@@ -20398,7 +20455,7 @@ function updateBoss(dt) {
       // === FLOOR 3 BOSS: GOBLIN ARCHMAGE ===
       // Periodically weaves 2 Ranged AoE Magic Skills + random Ranged Single Orb & Melee Staff Swipe!
       b.mageSkillCd = Math.max(0, (b.mageSkillCd || 0) - 1);
-      const canCastSkill = b.mageSkillCd <= 0 && Math.random() < 0.48;
+      const canCastSkill = b.mageSkillCd <= 0 && Math.random() < 0.64;
       if (canCastSkill) {
         // Alternate / random between the 2 Ranged AoE Magic Skills
         const nextSkill = b.lastMageSkill === 'skill_meteor'
@@ -23821,8 +23878,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_154Note = {
+    version: 'v2.1.154 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[스킬 강화 데미지 비율 하향 조정] 스킬 레벨당 데미지 상승폭을 기존 +14%/Lv에서 +6%/Lv로 하향 조정해 고레벨 스킬 배율 인플레이션을 완화',
+      '[장비 세트 보너스 방어력 상향 & 5층 이상 일반 몬스터 공격력 소폭 하향] 모든 티어 세트 보너스(2/4/6/8세트)의 방어력을 전체적으로 상향하고, 5~10층 일반 몬스터 공격력을 약 12% 낮춰 생존 안정성을 개선',
+      '[AI 파티원 공격력 10% 하향] 솔로 동행 AI 파티원의 공격력을 10% 하향해 플레이어 중심 전투 템포에 맞춤',
+      '[3층·4층 보스 & 소환 몬스터 밸런스 조정] 3층 보스(고블린 대마법사)의 패턴 시전 속도·이동 속도·공격 주기를 대폭 상향하고 체력을 +30% 강화했으며, 4층 보스(철퇴 오크 군주)는 체력만 +25% 상향 · 모든 보스 소환 몬스터의 체력은 30% 하향'
+    ]
+  };
   const v2_1_153Note = {
-    version: 'v2.1.153 (현재 버전)',
+    version: 'v2.1.153',
     date: '2026-12-09',
     items: [
       '[무기 스킬 창 무기 탭 칸 침범(넘침) 현상 완전 수정] 레이피어 등 긴 무기 이름에 [장착] 배지가 붙을 때 균등 6등분 그리드 폭을 넘어 좌우 테두리와 옆 무기 칸을 침범하던 문제를 해결 — PC 스킬 창 폭을 660px로 여유 있게 넓히고 가로/PC 무기 탭을 내용 비례 유연 배치(flex) + 내부 넘침 차단으로 개편'
@@ -25781,7 +25848,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
