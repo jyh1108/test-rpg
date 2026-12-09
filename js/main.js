@@ -10877,6 +10877,9 @@ function enterTown() {
   if (typeof pushMySocialPresence === 'function') pushMySocialPresence('마을');
   if (typeof syncMyTownPresencePose === 'function') syncMyTownPresencePose(0, 0, true);
   if (typeof syncTownCrowdPeersFromPresence === 'function') syncTownCrowdPeersFromPresence();
+  if (typeof saoAutoUpdater !== 'undefined' && typeof saoAutoUpdater.onEnterTown === 'function') {
+    saoAutoUpdater.onEnterTown();
+  }
 }
 
 
@@ -23878,8 +23881,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_155Note = {
+    version: 'v2.1.155 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[실시간 자동 패치 감지 & 전투 안전 자동 업데이트 시스템 도입] 새 패치(version.json + Firestore 실시간 신호)가 배포되면 접속 중인 모든 유저에게 안내 배너를 띄운 뒤 자동 저장 및 캐시 무시 새로고침을 실행',
+      '[전투 중 튕김 방지] 던전·보스전·결투장 진행 중에는 절대 중단하지 않고 하단에 대기 알림만 표시하며, 전투가 끝나고 거점 마을로 돌아오는 순간 안전하게 최신 패치를 자동 적용'
+    ]
+  };
   const v2_1_154Note = {
-    version: 'v2.1.154 (현재 버전)',
+    version: 'v2.1.154',
     date: '2026-12-09',
     items: [
       '[스킬 강화 데미지 비율 하향 조정] 스킬 레벨당 데미지 상승폭을 기존 +14%/Lv에서 +6%/Lv로 하향 조정해 고레벨 스킬 배율 인플레이션을 완화',
@@ -25848,7 +25859,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -27997,6 +28008,328 @@ async function runAuthRegIdCheck() {
   });
 })();
 
+// ==============================================================================
+// V21.155 REAL-TIME LIVE AUTO-PATCH UPDATER (COMBAT-SAFE AUTO SAVE & CACHE-BUST RELOAD)
+// - Polls `./version.json?t=...` every 45s + instant trigger via Firestore presence/system channel
+// - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
+// - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
+// ==============================================================================
+const SAO_CLIENT_VERSION = '2.1.155';
+const saoAutoUpdater = (() => {
+  const AUTO_TRY_STORAGE_KEY = 'aincrad_auto_patch_attempt_v1';
+  const POLL_INTERVAL_MS = 45000;
+  const MIN_CHECK_GAP_MS = 8000;
+
+  let detectedVersion = null;
+  let detectedNote = '';
+  let lastCheckMs = 0;
+  let checkInFlight = false;
+  let countdownTimerId = null;
+  let countdownSec = 0;
+  let reloadingNow = false;
+  let manualOnlyMode = false;
+  let unsubServerVer = null;
+  let publishedSelfVer = false;
+
+  const cmpVer = (a, b) => {
+    if (typeof _saoCloudModule?.compareClientVersions === 'function') {
+      return _saoCloudModule.compareClientVersions(a, b);
+    }
+    const pa = String(a || '').replace(/^v/i, '').split('.').map((x) => parseInt(x, 10) || 0);
+    const pb = String(b || '').replace(/^v/i, '').split('.').map((x) => parseInt(x, 10) || 0);
+    const n = Math.max(pa.length, pb.length);
+    for (let i = 0; i < n; i++) {
+      if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+      if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+    }
+    return 0;
+  };
+
+  const isLocalDevHost = () => {
+    try {
+      const h = String(window.location?.hostname || '').toLowerCase();
+      return !h || h === 'localhost' || h === '127.0.0.1' || h === '0.0.0.0' || window.location?.protocol === 'file:';
+    } catch {
+      return false;
+    }
+  };
+
+  const wasRecentlyAttempted = (ver) => {
+    try {
+      const raw = sessionStorage.getItem(AUTO_TRY_STORAGE_KEY);
+      if (!raw) return false;
+      const p = JSON.parse(raw);
+      return Boolean(p && p.version === ver && (Date.now() - Number(p.ts || 0)) < 60000);
+    } catch {
+      return false;
+    }
+  };
+
+  const markAttempted = (ver) => {
+    try {
+      sessionStorage.setItem(AUTO_TRY_STORAGE_KEY, JSON.stringify({ version: ver, ts: Date.now() }));
+    } catch {}
+  };
+
+  const ensureBannerEl = () => {
+    if (typeof document === 'undefined' || !document.body) return null;
+    let el = document.getElementById('sao-live-update-banner');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'sao-live-update-banner';
+      el.className = 'sao-live-update-banner hidden';
+      document.body.appendChild(el);
+    }
+    return el;
+  };
+
+  const clearCountdown = () => {
+    if (countdownTimerId) {
+      clearInterval(countdownTimerId);
+      countdownTimerId = null;
+    }
+    countdownSec = 0;
+  };
+
+  const renderBanner = () => {
+    const el = ensureBannerEl();
+    if (!el) return;
+    if (!detectedVersion) {
+      el.classList.add('hidden');
+      return;
+    }
+    const inCombat = state?.mode === 'combat';
+    el.classList.remove('hidden');
+    el.classList.toggle('in-combat', inCombat);
+
+    if (reloadingNow) {
+      el.innerHTML = `
+        <span class="sao-upd-ico">🔄</span>
+        <span class="sao-upd-txt"><strong>v${detectedVersion}</strong> 데이터 저장 및 최신 패치 적용 중…</span>
+      `;
+      return;
+    }
+
+    if (inCombat) {
+      el.innerHTML = `
+        <span class="sao-upd-ico">🔄</span>
+        <span class="sao-upd-txt">새 패치 <strong>v${detectedVersion}</strong> 배포됨 · 전투 종료 후 자동 적용됩니다</span>
+      `;
+      return;
+    }
+
+    if (manualOnlyMode) {
+      el.innerHTML = `
+        <span class="sao-upd-ico">🔄</span>
+        <span class="sao-upd-txt">새 패치 <strong>v${detectedVersion}</strong>가 있습니다</span>
+        <button type="button" class="sao-upd-btn" id="btn-sao-apply-update">⚡ 지금 업데이트</button>
+      `;
+    } else {
+      const secTxt = Math.max(1, countdownSec);
+      el.innerHTML = `
+        <span class="sao-upd-ico">🔄</span>
+        <span class="sao-upd-txt">새 패치 <strong>v${detectedVersion}</strong> 감지! <em>${secTxt}초</em> 후 자동 업데이트</span>
+        <button type="button" class="sao-upd-btn" id="btn-sao-apply-update">⚡ 지금 적용</button>
+      `;
+    }
+    el.querySelector('#btn-sao-apply-update')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      applyUpdateReload(true);
+    });
+  };
+
+  const withTimeout = (promise, ms) => Promise.race([
+    Promise.resolve(promise).catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, ms))
+  ]);
+
+  async function applyUpdateReload(isManualClick = false) {
+    if (reloadingNow || !detectedVersion) return;
+    if (!isManualClick && state?.mode === 'combat') {
+      renderBanner();
+      return;
+    }
+    reloadingNow = true;
+    clearCountdown();
+    renderBanner();
+    markAttempted(detectedVersion);
+
+    // [1] Safely flush local & cloud character save before reloading!
+    try {
+      if (save && typeof persistSave === 'function') {
+        persistSave();
+      } else if (typeof persistAccount === 'function') {
+        persistAccount();
+      }
+      if (account && typeof saveCloudAccountNow === 'function') {
+        await withTimeout(saveCloudAccountNow(account), 2200);
+      }
+    } catch {}
+
+    // [2] Force-refresh cached module files in browser HTTP cache before reloading!
+    try {
+      const bustFiles = ['./index.html', './js/main.js', './js/cloud.js', './party.css', './style.css'];
+      await withTimeout(
+        Promise.allSettled(bustFiles.map((u) => fetch(u, { cache: 'reload' }).catch(() => {}))),
+        2500
+      );
+    } catch {}
+
+    // [3] Clear any Cache API entries if present
+    try {
+      if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+        const keysList = await caches.keys();
+        await withTimeout(Promise.allSettled(keysList.map((k) => caches.delete(k))), 800);
+      }
+    } catch {}
+
+    // [4] Navigate with cache-busting query string (?v=X.Y.Z&t=...)
+    try {
+      const url = new URL(window.location.href);
+      url.hash = '';
+      url.searchParams.set('v', detectedVersion);
+      url.searchParams.set('t', String(Date.now()));
+      window.location.replace(url.toString());
+    } catch {
+      window.location.reload();
+    }
+  }
+
+  function startSafeCountdown(sec = 5) {
+    if (!detectedVersion || reloadingNow) return;
+    if (state?.mode === 'combat') {
+      clearCountdown();
+      renderBanner();
+      return;
+    }
+    if (wasRecentlyAttempted(detectedVersion)) {
+      manualOnlyMode = true;
+      clearCountdown();
+      renderBanner();
+      return;
+    }
+    if (countdownTimerId) return;
+    countdownSec = Math.max(2, sec);
+    renderBanner();
+    countdownTimerId = setInterval(() => {
+      if (state?.mode === 'combat') {
+        clearCountdown();
+        renderBanner();
+        return;
+      }
+      countdownSec -= 1;
+      if (countdownSec <= 0) {
+        applyUpdateReload(false);
+      } else {
+        renderBanner();
+      }
+    }, 1000);
+  }
+
+  function onNewVersionConfirmed(verStr, noteStr = '') {
+    const cleanVer = String(verStr || '').trim().replace(/^v/i, '');
+    if (!cleanVer || cmpVer(cleanVer, SAO_CLIENT_VERSION) <= 0) return;
+    if (detectedVersion && cmpVer(cleanVer, detectedVersion) <= 0) {
+      if (state?.mode !== 'combat' && !countdownTimerId && !manualOnlyMode) {
+        startSafeCountdown(5);
+      } else {
+        renderBanner();
+      }
+      return;
+    }
+    detectedVersion = cleanVer;
+    detectedNote = noteStr || '';
+    manualOnlyMode = wasRecentlyAttempted(cleanVer);
+    if (state?.mode === 'combat') {
+      renderBanner();
+      if (typeof showToast === 'function') {
+        showToast(`🔄 새 패치(v${cleanVer}) 배포됨 — 전투 종료 후 자동 업데이트됩니다.`);
+      }
+    } else {
+      startSafeCountdown(5);
+    }
+  }
+
+  async function checkNow(force = false) {
+    if (reloadingNow || checkInFlight) return false;
+    const now = Date.now();
+    if (!force && now - lastCheckMs < MIN_CHECK_GAP_MS) return false;
+    lastCheckMs = now;
+    checkInFlight = true;
+    try {
+      const res = await fetch(`./version.json?t=${now}`, { cache: 'no-store' });
+      if (!res || !res.ok) return false;
+      const data = await res.json();
+      const remoteVer = String(data?.version || '').trim().replace(/^v/i, '');
+      if (!remoteVer) return false;
+
+      const diff = cmpVer(remoteVer, SAO_CLIENT_VERSION);
+      if (diff > 0) {
+        onNewVersionConfirmed(remoteVer, String(data?.note || ''));
+        return true;
+      }
+      if (diff === 0 && !publishedSelfVer && !isLocalDevHost() && typeof _saoCloudModule?.publishServerClientVersionIfNewer === 'function') {
+        publishedSelfVer = true;
+        _saoCloudModule.publishServerClientVersionIfNewer(SAO_CLIENT_VERSION, String(data?.note || '')).catch(() => {});
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      checkInFlight = false;
+    }
+  }
+
+  function observePresenceList(list) {
+    if (!Array.isArray(list) || reloadingNow) return;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (p && p.clientVersion && cmpVer(p.clientVersion, SAO_CLIENT_VERSION) > 0) {
+        checkNow(false);
+        return;
+      }
+    }
+  }
+
+  function onCloudReady() {
+    if (!unsubServerVer && typeof _saoCloudModule?.subscribeServerClientVersion === 'function') {
+      unsubServerVer = _saoCloudModule.subscribeServerClientVersion((info) => {
+        if (info?.version && cmpVer(info.version, SAO_CLIENT_VERSION) > 0) {
+          checkNow(false);
+        }
+      });
+    }
+    setTimeout(() => checkNow(true), 2500);
+  }
+
+  function onEnterTown() {
+    if (detectedVersion && !reloadingNow) {
+      startSafeCountdown(3);
+    } else {
+      checkNow(false);
+    }
+  }
+
+  setTimeout(() => checkNow(true), 6000);
+  setInterval(() => {
+    if (!document.hidden) checkNow(false);
+  }, POLL_INTERVAL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkNow(false);
+  });
+
+  return {
+    version: SAO_CLIENT_VERSION,
+    checkNow,
+    observePresenceList,
+    onCloudReady,
+    onEnterTown,
+    applyUpdateReload
+  };
+})();
+window.checkAincradUpdateNow = () => saoAutoUpdater.checkNow(true);
+
 initFirebaseCloud({
   onAuthUpdated: () => {
     updateCharScreenAccountBar();
@@ -28007,6 +28340,9 @@ initFirebaseCloud({
   },
   onReady: () => {
     updateCharScreenAccountBar();
+    if (typeof saoAutoUpdater !== 'undefined' && typeof saoAutoUpdater.onCloudReady === 'function') {
+      saoAutoUpdater.onCloudReady();
+    }
     if (save) {
       updateHud();
       syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
@@ -28869,6 +29205,9 @@ function startSocialSystems() {
       list.forEach((p) => {
         if (p && p.uid) socialState.presenceMap[p.uid] = p;
       });
+      if (typeof saoAutoUpdater !== 'undefined' && typeof saoAutoUpdater.observePresenceList === 'function') {
+        saoAutoUpdater.observePresenceList(list);
+      }
       // Immediately feed latest poses into Town Crowd smooth interpolation buffer!
       if (state.mode === 'town' && typeof syncTownCrowdPeersFromPresence === 'function') {
         syncTownCrowdPeersFromPresence();
@@ -40036,6 +40375,74 @@ function ensureResponsivePcLandscapeUI() {
       .sao-defeat-tip-item strong {
         color: #7dd3fc;
         font-weight: 900;
+      }
+
+      /* V21.155 REAL-TIME AUTO-PATCH UPDATE BANNER */
+      #sao-live-update-banner.sao-live-update-banner {
+        position: fixed !important;
+        top: max(10px, env(safe-area-inset-top)) !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        z-index: 9999 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        max-width: min(94vw, 480px) !important;
+        padding: 8px 13px !important;
+        border-radius: 999px !important;
+        background: linear-gradient(135deg, rgba(12, 24, 48, 0.96), rgba(14, 116, 144, 0.92)) !important;
+        border: 1.5px solid rgba(125, 211, 252, 0.85) !important;
+        box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), 0 0 18px rgba(56, 189, 248, 0.42) !important;
+        color: #f8fafc !important;
+        font-size: 12px !important;
+        font-weight: 800 !important;
+        line-height: 1.3 !important;
+        backdrop-filter: blur(8px) !important;
+        -webkit-backdrop-filter: blur(8px) !important;
+        pointer-events: auto !important;
+        box-sizing: border-box !important;
+      }
+      #sao-live-update-banner.sao-live-update-banner.hidden {
+        display: none !important;
+      }
+      #sao-live-update-banner.sao-live-update-banner.in-combat {
+        top: auto !important;
+        bottom: max(12px, env(safe-area-inset-bottom)) !important;
+        background: rgba(15, 23, 42, 0.90) !important;
+        border-color: rgba(251, 191, 36, 0.72) !important;
+        font-size: 11px !important;
+        padding: 6px 11px !important;
+        pointer-events: none !important;
+      }
+      #sao-live-update-banner .sao-upd-ico {
+        font-size: 14px;
+        flex-shrink: 0;
+      }
+      #sao-live-update-banner .sao-upd-txt {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #sao-live-update-banner .sao-upd-txt strong {
+        color: #fde047;
+        font-weight: 900;
+      }
+      #sao-live-update-banner .sao-upd-txt em {
+        font-style: normal;
+        color: #7dd3fc;
+        font-weight: 900;
+      }
+      #sao-live-update-banner .sao-upd-btn {
+        flex-shrink: 0;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #f59e0b, #eab308);
+        border: 1px solid #fef08a;
+        color: #1c1917;
+        font-size: 11px;
+        font-weight: 900;
+        cursor: pointer;
+        white-space: nowrap;
       }
     `;
     (document.head || document.documentElement).appendChild(st);

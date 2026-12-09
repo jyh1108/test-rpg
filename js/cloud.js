@@ -44,6 +44,28 @@ const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{1,6}$/;
 // V21.144 BETA TEST SEASON 1 CLEAN EPOCH:
 // Automatically isolates & resets all pre-beta characters, chat, rankings, guilds, friends, and nicknames!
 export const BETA_TEST_EPOCH = 'beta_s1_20261209';
+export const CLIENT_APP_VERSION = '2.1.155';
+
+export function compareClientVersions(a, b) {
+  const parse = (v) => String(v || '')
+    .trim()
+    .replace(/^v/i, '')
+    .split('.')
+    .map((part) => {
+      const m = part.match(/^(\d+)/);
+      return m ? Number(m[1]) : 0;
+    });
+  const pa = parse(a);
+  const pb = parse(b);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const na = pa[i] || 0;
+    const nb = pb[i] || 0;
+    if (na > nb) return 1;
+    if (na < nb) return -1;
+  }
+  return 0;
+}
 function isCurrentBetaDoc(data) {
   return Boolean(data && data.betaEpoch === BETA_TEST_EPOCH);
 }
@@ -956,6 +978,7 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
     uid,
     online: Boolean(isOnline),
     betaEpoch: BETA_TEST_EPOCH,
+    clientVersion: CLIENT_APP_VERSION,
     lastSeenAt: nowTs
   };
   if (profile && profile.name) {
@@ -1374,5 +1397,56 @@ export async function removeFriendLink(pairId) {
   } catch (err) {
     console.warn('removeFriendLink error:', err);
     return { ok: false, error: mapFirebaseAuthError(err) };
+  }
+}
+
+
+// === V21.155 LIVE AUTO-PATCH VERSION CHANNEL ===
+export function subscribeServerClientVersion(onVersion) {
+  try {
+    const ref = doc(db, 'system', 'client_version');
+    return onSnapshot(
+      ref,
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        if (data && data.version && typeof onVersion === 'function') {
+          onVersion({
+            version: String(data.version).trim(),
+            note: typeof data.note === 'string' ? data.note : '',
+            updatedAt: Number(data.updatedAt || 0)
+          });
+        }
+      },
+      () => {
+        // Gracefully ignore if Firestore rules restrict the optional `system` collection
+      }
+    );
+  } catch {
+    return () => {};
+  }
+}
+
+export async function publishServerClientVersionIfNewer(versionStr = CLIENT_APP_VERSION, noteText = '') {
+  const uid = cloudState.uid;
+  const cleanVer = String(versionStr || '').trim().replace(/^v/i, '');
+  if (!uid || !cleanVer) return false;
+  try {
+    const ref = doc(db, 'system', 'client_version');
+    const snap = await getDoc(ref);
+    const curVer = snap.exists() ? String(snap.data()?.version || '').trim() : '';
+    if (curVer && compareClientVersions(cleanVer, curVer) <= 0) {
+      return false;
+    }
+    await setDoc(ref, {
+      version: cleanVer,
+      note: String(noteText || '').slice(0, 120),
+      betaEpoch: BETA_TEST_EPOCH,
+      updatedBy: uid,
+      updatedAt: Date.now()
+    }, { merge: true });
+    return true;
+  } catch {
+    return false;
   }
 }
