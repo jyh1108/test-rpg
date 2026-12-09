@@ -27,6 +27,20 @@ import {
   runTransaction,
   serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {
+  getDatabase,
+  ref as rtdbRef,
+  set as rtdbSet,
+  update as rtdbUpdate,
+  get as rtdbGet,
+  push as rtdbPush,
+  remove as rtdbRemove,
+  onValue as rtdbOnValue,
+  onDisconnect as rtdbOnDisconnect,
+  serverTimestamp as rtdbServerTimestamp,
+  query as rtdbQuery,
+  limitToLast as rtdbLimitToLast
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
 export const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyCTJoVXJCvfZq1t7xPQl-Org7bM-8YlFiw',
@@ -34,7 +48,8 @@ export const FIREBASE_CONFIG = {
   projectId: 'aincrad-raid',
   storageBucket: 'aincrad-raid.firebasestorage.app',
   messagingSenderId: '185574180794',
-  appId: '1:185574180794:web:5d47562567ed9588843f83'
+  appId: '1:185574180794:web:5d47562567ed9588843f83',
+  databaseURL: ''
 };
 
 const SYNTHETIC_EMAIL_DOMAIN = 'aincrad.local';
@@ -44,7 +59,7 @@ const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{1,6}$/;
 // V21.144 BETA TEST SEASON 1 CLEAN EPOCH:
 // Automatically isolates & resets all pre-beta characters, chat, rankings, guilds, friends, and nicknames!
 export const BETA_TEST_EPOCH = 'beta_s1_20261209';
-export const CLIENT_APP_VERSION = '2.1.168';
+export const CLIENT_APP_VERSION = '2.1.169';
 
 export function compareClientVersions(a, b) {
   const parse = (v) => String(v || '')
@@ -93,8 +108,103 @@ const cloudState = {
   inTownLocked: false,
   pendingAccountSave: null,
   lastLeaderboardSig: '',
-  lastLeaderboardWriteAt: 0
+  lastLeaderboardWriteAt: 0,
+  rtdbEnabled: false,
+  rtdbConnected: false,
+  rtdbUrl: '',
+  rtdbError: ''
 };
+
+// === V21.169 FIREBASE REALTIME DATABASE (RTDB) HYBRID CONTROLLER ===
+// Routes Town real-time presence (with server onDisconnect), 250ms movement poses, & Town chat
+// to RTDB (unlimited reads/writes on Spark Free Plan!), while keeping Accounts/Ranking/Guilds/Friends on Firestore.
+let rtdb = null;
+let _rtdbInfoUnsub = null;
+let _lastRtdbOnlineProfile = null;
+const _rtdbActivatedListeners = [];
+
+function normalizeRtdbUrl(rawUrl) {
+  const s = String(rawUrl || '').trim().replace(/\/+$/, '');
+  if (!s) return '';
+  if (!/^https:\/\/[a-z0-9.-]+\.(?:firebaseio\.com|firebasedatabase\.app)$/i.test(s)) {
+    return '';
+  }
+  return s;
+}
+
+function getRtdbRootPrefix() {
+  return `aincrad/${BETA_TEST_EPOCH}`;
+}
+
+export function isRtdbActive() {
+  return Boolean(rtdb && cloudState.rtdbEnabled);
+}
+
+export function onRtdbActivated(cb) {
+  if (typeof cb !== 'function') return () => {};
+  _rtdbActivatedListeners.push(cb);
+  return () => {
+    const idx = _rtdbActivatedListeners.indexOf(cb);
+    if (idx >= 0) _rtdbActivatedListeners.splice(idx, 1);
+  };
+}
+
+function armRtdbDisconnectAndSync(uid, profileObj = null) {
+  if (!rtdb || !uid) return;
+  try {
+    const base = getRtdbRootPrefix();
+    const presRef = rtdbRef(rtdb, `${base}/presence/${uid}`);
+    const poseRef = rtdbRef(rtdb, `${base}/town_poses/${uid}`);
+    rtdbOnDisconnect(presRef).update({
+      online: false,
+      inTown: false,
+      lastSeenAt: rtdbServerTimestamp()
+    }).catch(() => {});
+    rtdbOnDisconnect(poseRef).remove().catch(() => {});
+    if (profileObj) {
+      _lastRtdbOnlineProfile = { ...profileObj };
+    }
+  } catch {}
+}
+
+export function configureRtdbUrl(rawUrl) {
+  const cleanUrl = normalizeRtdbUrl(rawUrl);
+  if (!cleanUrl) return false;
+  if (rtdb && cloudState.rtdbUrl === cleanUrl) return true;
+  try {
+    rtdb = getDatabase(app, cleanUrl);
+    cloudState.rtdbEnabled = true;
+    cloudState.rtdbUrl = cleanUrl;
+    cloudState.rtdbError = '';
+    if (_rtdbInfoUnsub) {
+      try { _rtdbInfoUnsub(); } catch {}
+      _rtdbInfoUnsub = null;
+    }
+    const connRef = rtdbRef(rtdb, '.info/connected');
+    _rtdbInfoUnsub = rtdbOnValue(connRef, (snap) => {
+      const isConn = Boolean(snap && snap.val());
+      cloudState.rtdbConnected = isConn;
+      if (isConn && cloudState.uid) {
+        armRtdbDisconnectAndSync(cloudState.uid, _lastRtdbOnlineProfile);
+        if (_lastRtdbOnlineProfile) {
+          updateMyPresence(_lastRtdbOnlineProfile, true).catch(() => {});
+        }
+      }
+    });
+    _rtdbActivatedListeners.slice().forEach((fn) => {
+      try { fn(cleanUrl); } catch {}
+    });
+    return true;
+  } catch (err) {
+    cloudState.rtdbError = String(err?.message || err || 'RTDB init error').slice(0, 120);
+    console.warn('configureRtdbUrl failed:', err);
+    return false;
+  }
+}
+
+if (FIREBASE_CONFIG.databaseURL) {
+  configureRtdbUrl(FIREBASE_CONFIG.databaseURL);
+}
 
 export function setPresenceTownModeFlag(isInTown) {
   cloudState.inTownLocked = Boolean(isInTown);
@@ -1028,6 +1138,10 @@ function extractPresenceSeenMs(p) {
 
 export function isPresenceOnline(p, now = Date.now()) {
   if (!p || p.online === false) return false;
+  // V21.169: RTDB uses server-enforced onDisconnect(), so online:true from RTDB is authoritative!
+  if (p._fromRtdb === true) {
+    return p.online === true;
+  }
   const liveAt = Number(p._liveUpdatedAt || 0);
   if (liveAt > 0 && (now - liveAt) < ONLINE_PRESENCE_TTL_MS) {
     return true;
@@ -1035,7 +1149,6 @@ export function isPresenceOnline(p, now = Date.now()) {
   const ts = extractPresenceSeenMs(p);
   if (!ts) return false;
   const diff = now - ts;
-  // Allow slight future clock skew (up to 10 min) and 3-min online TTL
   return diff > -600000 && diff < ONLINE_PRESENCE_TTL_MS;
 }
 
@@ -1086,8 +1199,7 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
     online: Boolean(isOnline),
     betaEpoch: BETA_TEST_EPOCH,
     clientVersion: CLIENT_APP_VERSION,
-    lastSeenAt: nowTs,
-    serverLastSeenAt: serverTimestamp()
+    lastSeenAt: nowTs
   };
   if (profile && profile.name) {
     payload.charId = profile.charId || null;
@@ -1113,7 +1225,11 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
   } else if (profile && profile.location) {
     payload.inTown = String(profile.location) === '마을';
   }
-  if (profile && typeof profile.x === 'number' && Number.isFinite(profile.x) && typeof profile.z === 'number' && Number.isFinite(profile.z)) {
+  const hasPose = Boolean(
+    profile && typeof profile.x === 'number' && Number.isFinite(profile.x) &&
+    typeof profile.z === 'number' && Number.isFinite(profile.z)
+  );
+  if (hasPose) {
     payload.x = Number(profile.x.toFixed(2));
     payload.z = Number(profile.z.toFixed(2));
     if (typeof profile.rotY === 'number' && Number.isFinite(profile.rotY)) {
@@ -1128,8 +1244,51 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
     payload.poseAt = nowTs;
   }
   cloudState.inTownLocked = Boolean(payload.inTown);
+
+  // V21.169: Prefer RTDB for zero-Firestore-cost presence + automatic server onDisconnect!
+  if (isRtdbActive()) {
+    try {
+      const base = getRtdbRootPrefix();
+      const presRef = rtdbRef(rtdb, `${base}/presence/${uid}`);
+      const poseRef = rtdbRef(rtdb, `${base}/town_poses/${uid}`);
+      if (isOnline) {
+        armRtdbDisconnectAndSync(uid, profile);
+      } else {
+        _lastRtdbOnlineProfile = null;
+      }
+      const rtdbPayload = { ...payload, lastSeenAt: rtdbServerTimestamp() };
+      delete rtdbPayload.x;
+      delete rtdbPayload.z;
+      delete rtdbPayload.rotY;
+      delete rtdbPayload.vx;
+      delete rtdbPayload.vz;
+      delete rtdbPayload.poseAt;
+      await rtdbUpdate(presRef, rtdbPayload);
+      if (isOnline && payload.inTown && hasPose) {
+        await rtdbSet(poseRef, {
+          x: payload.x,
+          z: payload.z,
+          r: typeof payload.rotY === 'number' ? payload.rotY : Math.PI,
+          vx: typeof payload.vx === 'number' ? payload.vx : 0,
+          vz: typeof payload.vz === 'number' ? payload.vz : 0,
+          t: nowTs
+        });
+      } else if (!isOnline || !payload.inTown) {
+        await rtdbRemove(poseRef).catch(() => {});
+      }
+      cloudState.lastPresenceWriteAt = Date.now();
+      cloudState.rtdbError = '';
+      return true;
+    } catch (err) {
+      cloudState.rtdbError = String(err?.message || err || 'rtdb presence error').slice(0, 120);
+      console.warn('RTDB updateMyPresence error:', err);
+      return false;
+    }
+  }
+
+  // Fallback: Firestore Ultra-Economy Mode (when rtdbUrl is not yet configured)
   try {
-    await setDoc(doc(db, 'presence', uid), payload, { merge: true });
+    await setDoc(doc(db, 'presence', uid), { ...payload, serverLastSeenAt: serverTimestamp() }, { merge: true });
     cloudState.lastPresenceWriteAt = Date.now();
     clearCloudDbError();
     return true;
@@ -1140,15 +1299,35 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
   }
 }
 
-// V21.142: Ultra-lightweight Town pose update (writes ONLY tiny position/velocity delta for 150ms silky movement!)
+// V21.169: Ultra-lean Town pose writer (60-byte RTDB pose node when active -> 0 Firestore ops!)
 export async function updateMyTownPoseFast(pose = {}) {
   const uid = cloudState.uid;
-  // V21.165: Prevent late town-pose write from overwriting combat/dungeon inTown:false status!
   if (!uid || !cloudState.inTownLocked) return false;
   const x = Number(pose.x);
   const z = Number(pose.z);
   if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
   const nowTs = Date.now();
+
+  if (isRtdbActive()) {
+    try {
+      const base = getRtdbRootPrefix();
+      const poseRef = rtdbRef(rtdb, `${base}/town_poses/${uid}`);
+      await rtdbSet(poseRef, {
+        x: Number(x.toFixed(2)),
+        z: Number(z.toFixed(2)),
+        r: Number.isFinite(Number(pose.rotY)) ? Number(Number(pose.rotY).toFixed(3)) : Math.PI,
+        vx: Number.isFinite(Number(pose.vx)) ? Number(Number(pose.vx).toFixed(2)) : 0,
+        vz: Number.isFinite(Number(pose.vz)) ? Number(Number(pose.vz).toFixed(2)) : 0,
+        t: nowTs
+      });
+      cloudState.lastPresenceWriteAt = nowTs;
+      return true;
+    } catch (err) {
+      cloudState.rtdbError = String(err?.message || err || 'rtdb pose error').slice(0, 120);
+      return false;
+    }
+  }
+
   const payload = {
     uid,
     online: true,
@@ -1178,9 +1357,25 @@ export async function updateMyTownPoseFast(pose = {}) {
 export async function markMyPresenceOffline() {
   if (!cloudState.uid) return false;
   cloudState.inTownLocked = false;
+  _lastRtdbOnlineProfile = null;
   const uid = cloudState.uid;
   const nowTs = Date.now();
-  // V21.165: Best-effort keepalive REST PATCH so closing tab/window delivers offline state immediately!
+
+  if (isRtdbActive()) {
+    try {
+      const base = getRtdbRootPrefix();
+      const presRef = rtdbRef(rtdb, `${base}/presence/${uid}`);
+      const poseRef = rtdbRef(rtdb, `${base}/town_poses/${uid}`);
+      await Promise.allSettled([
+        rtdbRemove(poseRef),
+        rtdbUpdate(presRef, { online: false, inTown: false, lastSeenAt: rtdbServerTimestamp() })
+      ]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   try {
     const idTok = auth?.currentUser?.accessToken;
     if (idTok && typeof fetch === 'function') {
@@ -1221,7 +1416,68 @@ export async function markMyPresenceOffline() {
 }
 
 export function subscribePresenceList(onList, onError, maxCount = 30) {
-  // V21.165: Query strictly current betaEpoch docs (no pre-beta clutter) & track true server-delivered changes!
+  if (isRtdbActive()) {
+    const base = getRtdbRootPrefix();
+    const presRef = rtdbRef(rtdb, `${base}/presence`);
+    const posesRef = rtdbRef(rtdb, `${base}/town_poses`);
+    let latestPresObj = {};
+    let latestPosesObj = {};
+
+    const emitMerged = () => {
+      const list = [];
+      Object.entries(latestPresObj || {}).forEach(([uid, data]) => {
+        if (!data || typeof data !== 'object') return;
+        const pose = latestPosesObj && latestPosesObj[uid];
+        const merged = {
+          uid,
+          ...data,
+          _fromRtdb: true,
+          lastSeenAt: Number(data.lastSeenAt || 0)
+        };
+        if (pose && typeof pose.x === 'number' && typeof pose.z === 'number' && merged.online !== false && merged.inTown !== false) {
+          merged.x = pose.x;
+          merged.z = pose.z;
+          if (typeof pose.r === 'number') merged.rotY = pose.r;
+          if (typeof pose.vx === 'number') merged.vx = pose.vx;
+          if (typeof pose.vz === 'number') merged.vz = pose.vz;
+          merged.poseAt = Number(pose.t || merged.lastSeenAt || Date.now());
+        }
+        list.push(merged);
+      });
+      list.sort((a, b) => Number(b.online === true) - Number(a.online === true) || Number(b.lastSeenAt || 0) - Number(a.lastSeenAt || 0));
+      cloudState.presenceFromCache = false;
+      cloudState.lastPresenceServerAt = Date.now();
+      if (onList) onList(list, { fromCache: false, transport: 'rtdb' });
+    };
+
+    const unsubPres = rtdbOnValue(
+      presRef,
+      (snap) => {
+        latestPresObj = snap.val() || {};
+        cloudState.rtdbError = '';
+        emitMerged();
+      },
+      (err) => {
+        cloudState.rtdbError = String(err?.message || err || 'rtdb sub error').slice(0, 120);
+        console.warn('RTDB subscribePresenceList error:', err);
+        if (onError) onError(err);
+      }
+    );
+    const unsubPoses = rtdbOnValue(
+      posesRef,
+      (snap) => {
+        latestPosesObj = snap.val() || {};
+        emitMerged();
+      },
+      () => {}
+    );
+    return () => {
+      try { unsubPres(); } catch {}
+      try { unsubPoses(); } catch {}
+    };
+  }
+
+  // Fallback: Firestore Ultra-Economy subscription
   const q = query(collection(db, 'presence'), where('betaEpoch', '==', BETA_TEST_EPOCH), limit(maxCount));
   let hydratedFromServer = false;
   const liveSeenMap = new Map();
@@ -1264,7 +1520,7 @@ export function subscribePresenceList(onList, onError, maxCount = 30) {
         });
       });
       list.sort((a, b) => Number(b.lastSeenAt || 0) - Number(a.lastSeenAt || 0));
-      if (onList) onList(list, { fromCache });
+      if (onList) onList(list, { fromCache, transport: 'firestore' });
     },
     (err) => {
       recordCloudDbError(err, 'presence_sub');
@@ -1277,6 +1533,24 @@ export function subscribePresenceList(onList, onError, maxCount = 30) {
 export async function fetchPresenceByUids(uids = []) {
   const result = {};
   const unique = Array.from(new Set((uids || []).filter(Boolean)));
+  if (isRtdbActive()) {
+    const base = getRtdbRootPrefix();
+    await Promise.all(
+      unique.map(async (targetUid) => {
+        try {
+          const snap = await rtdbGet(rtdbRef(rtdb, `${base}/presence/${targetUid}`));
+          if (snap.exists()) {
+            const d = snap.val();
+            if (d && typeof d === 'object') {
+              result[targetUid] = { uid: targetUid, ...d, _fromRtdb: true };
+            }
+          }
+        } catch {}
+      })
+    );
+    return result;
+  }
+
   await Promise.all(
     unique.map(async (targetUid) => {
       try {
@@ -1291,6 +1565,29 @@ export async function fetchPresenceByUids(uids = []) {
 }
 
 export function subscribeTownChat(onMessages, onError, maxCount = 20) {
+  if (isRtdbActive()) {
+    const base = getRtdbRootPrefix();
+    const chatQ = rtdbQuery(rtdbRef(rtdb, `${base}/town_chat`), rtdbLimitToLast(Math.max(10, Math.min(40, maxCount))));
+    return rtdbOnValue(
+      chatQ,
+      (snap) => {
+        const rows = [];
+        snap.forEach((child) => {
+          const d = child.val();
+          if (d && typeof d === 'object') {
+            rows.push({ id: child.key, ...d });
+          }
+        });
+        rows.sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0));
+        if (onMessages) onMessages(rows);
+      },
+      (err) => {
+        console.warn('RTDB subscribeTownChat error:', err);
+        if (onError) onError(err);
+      }
+    );
+  }
+
   const q = query(collection(db, 'town_chat'), orderBy('createdAt', 'desc'), limit(maxCount));
   return onSnapshot(
     q,
@@ -1317,6 +1614,28 @@ export async function sendTownChatMessage(payload = {}) {
   if (!cleanText) return { ok: false, error: '메시지를 입력해 주세요.' };
 
   const nowTs = Date.now();
+  if (isRtdbActive()) {
+    try {
+      const base = getRtdbRootPrefix();
+      const chatListRef = rtdbRef(rtdb, `${base}/town_chat`);
+      const newMsgRef = rtdbPush(chatListRef);
+      await rtdbSet(newMsgRef, {
+        uid,
+        charId: payload.charId || null,
+        name: String(payload.name || '모험가').trim(),
+        level: Number(payload.level || 1),
+        weaponTypeId: payload.weaponTypeId || 'sword_shield',
+        text: cleanText,
+        betaEpoch: BETA_TEST_EPOCH,
+        createdAt: nowTs
+      });
+      return { ok: true, id: newMsgRef.key || String(nowTs) };
+    } catch (err) {
+      console.warn('RTDB sendTownChatMessage error:', err);
+      return { ok: false, error: mapFirebaseAuthError(err) };
+    }
+  }
+
   const msgId = `${nowTs}_${Math.random().toString(36).slice(2, 8)}`;
   try {
     await setDoc(doc(db, 'town_chat', msgId), {
