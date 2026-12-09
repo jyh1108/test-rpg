@@ -3454,6 +3454,7 @@ function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
     combatVfx.spawnSkillWave({ x: px, z: pz, color: 0xfde047, maxRadius: 2.6, duration: 0.32 });
     combatVfx.spawnHitSparks({ x: px + fx * 0.7, y: 1.15, z: pz + fz * 0.7, color: 0xfde047, count: 14 });
     spawnFloatingText('⚡ PARRY!', px, pz, '#fde047');
+    if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(0.75);
     return;
   }
   if (actionType === 'attack') {
@@ -7466,10 +7467,11 @@ function handleDuelIncomingHit(hit) {
   }
   if ((state.player.guardTimer || 0) > 0 && isAttackBlockedFromFront(state.duel?.opp)) {
     if ((state.player.parryWindowTimer || 0) > 0) {
-      state.player.invulnTimer = 0.16;
+      state.player.invulnTimer = 0.18;
       cancelPlayerGuard(0.4);
-      state.hitstopTimer = 0.06;
-      state.shakeTimer = 0.12;
+      state.hitstopTimer = 0.08;
+      state.shakeTimer = 0.13;
+      if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(1.0);
       combatVfx.spawnHitSparks({ x: state.player.x, y: 1.12, z: state.player.z, color: 0xfde047, count: 14 });
       spawnFloatingText('⚡ PARRY!', state.player.x, state.player.z, '#fde047');
       applyParryStunToEnemy(state.duel.opp);
@@ -9417,15 +9419,16 @@ function performAttack(skillObj = null) {
       if ((opp.guardTimer || 0) > 0 && isPointInFrontOfEntity(opp, state.player.x, state.player.z, 0.45)) {
         if ((opp.parryWindowTimer || 0) > 0 && Math.random() < aiDiffHit.parryChance) {
           cancelDuelAiGuard(opp);
-          opp.invulnTimer = 0.16;
+          opp.invulnTimer = 0.18;
           opp.atkCd = Math.min(opp.atkCd || 0.2, 0.18);
-          state.player.parryStunTimer = 0.30;
+          state.player.parryStunTimer = 0.40;
           state.player.swingTimer = 0;
           state.player.skillLockTimer = 0;
           state.pendingSkillEvents = [];
           cancelPlayerGuard(0);
-          state.hitstopTimer = 0.05;
-          state.shakeTimer = 0.12;
+          state.hitstopTimer = 0.07;
+          state.shakeTimer = 0.13;
+          if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(0.88);
           if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerHit();
           combatVfx.spawnHitSparks({ x: opp.x, y: 1.12, z: opp.z, color: 0xfde047, count: 14 });
           spawnFloatingText('⚡ AI PARRY!', opp.x, opp.z, '#fde047');
@@ -12271,7 +12274,7 @@ function triggerFloor7BoneArmorRoar(isFinal = false) {
       evaluateAllInZoneParry(
         checkId, cb, cb.x, cb.z, roarR, 0.46,
         ({ totalInZone, parriedCount }) => {
-          cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.25);
+          cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.45);
           cb.shield = 0;
           cb.maxShield = 0;
           cb.shieldTimer = 0;
@@ -12361,7 +12364,7 @@ function triggerFloor6SanctuaryBlessing(isFinal = false) {
       evaluateAllInZoneParry(
         checkId, cb, cb.x, cb.z, roarR, 0.42,
         ({ totalInZone, parriedCount }) => {
-          cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.25);
+          cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.45);
           cb.shield = 0;
           cb.maxShield = 0;
           cb.shieldTimer = 0;
@@ -12453,7 +12456,7 @@ function triggerFloor5SummonRoar(isCaptain = false) {
       evaluateAllInZoneParry(
         checkId, cb, cb.x, cb.z, roarR, 0.45,
         ({ totalInZone, parriedCount }) => {
-          cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.20);
+          cb.parryStunTimer = Math.max(cb.parryStunTimer || 0, 1.40);
           cb.regenTimer = 0;
           cb.stagger = Math.min(99, (cb.stagger || 0) + 18);
           combatVfx.spawnHitSparks({ x: cb.x, y: 1.8, z: cb.z, color: 0xfde047, count: 20 });
@@ -12918,10 +12921,11 @@ function applyParryStunToEnemy(attacker = null) {
     }
   }
   if (!targetEnemy) return;
-  // Exact 0.3s Parry Stagger/Stun!
-  targetEnemy.parryStunTimer = Math.max(targetEnemy.parryStunTimer || 0, 0.30);
+  // v21.112: Slightly extended Parry Stagger/Stun (0.30s -> 0.50s) for cleaner counter windows!
+  targetEnemy.parryStunTimer = Math.max(targetEnemy.parryStunTimer || 0, 0.50);
   targetEnemy.chargeTimer = 0;
   targetEnemy.swingTimer = 0;
+  if (typeof cancelBotSkillCharge === 'function') cancelBotSkillCharge(targetEnemy);
   if (Array.isArray(targetEnemy.pendingHits)) targetEnemy.pendingHits.length = 0;
   if (Array.isArray(targetEnemy.pendingStabs)) targetEnemy.pendingStabs.length = 0;
   if (Array.isArray(targetEnemy.pendingBotEvents)) targetEnemy.pendingBotEvents.length = 0;
@@ -12967,11 +12971,13 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
   // (FRONT ONLY — side/back hits AND unblockable ranged/ground AoE telegraphs bypass guard!)
   if (!unblockable && wasGuarding && isAttackBlockedFromFront(attacker)) {
     if ((state.player.parryWindowTimer || 0) > 0) {
-      // PERFECT PARRY: 0 damage + enemy 0.3s stagger + brief hitstop + short 0.4s guard CD!
-      state.player.invulnTimer = 0.16;
+      // PERFECT PARRY: 0 damage + enemy 0.50s stagger + crisp hitstop + parry sound + short 0.4s guard CD!
+      state.player.invulnTimer = 0.18;
       cancelPlayerGuard(0.4);
-      state.hitstopTimer = 0.06;
-      state.shakeTimer = 0.12;
+      state.hitstopTimer = 0.08;
+      state.shakeTimer = 0.13;
+      if (typeof saoParryAudio !== 'undefined') saoParryAudio.play(1.0);
+      if (state.combatType !== 'duel') broadcastOnlineAction('parry', 0);
       combatVfx.spawnHitSparks({ x: state.player.x, y: 1.12, z: state.player.z, color: 0xfde047, count: 14 });
       spawnFloatingText('⚡ PARRY!', state.player.x, state.player.z, '#fde047');
       applyParryStunToEnemy(attacker);
@@ -17913,6 +17919,88 @@ const saoMonsterDeathAudio = (() => {
   return { preload, play };
 })();
 
+// ==============================================================================
+// V21.112 PERFECT PARRY SUCCESS SOUND ENGINE (parry_success.mp3 — Parry ONLY!)
+// ==============================================================================
+const PARRY_SUCCESS_SOUND_URL = './assets/audio/parry_success.mp3';
+const PARRY_SUCCESS_OFFSET_SEC = 0.024; // Skip 26ms silent MP3 encoder padding frame for 0ms impact!
+
+const saoParryAudio = (() => {
+  let ctx = null;
+  let decodedBuffer = null;
+  let decoding = false;
+  let lastPlayedMs = 0;
+
+  const ensureCtx = () => {
+    if (!ctx && typeof window !== 'undefined') {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        try { ctx = new Ctx(); } catch {}
+      }
+    }
+    if (ctx && ctx.state === 'suspended') {
+      try { ctx.resume().catch(() => {}); } catch {}
+    }
+    return ctx;
+  };
+
+  const preload = () => {
+    const c = ensureCtx();
+    if (!c || decodedBuffer || decoding) return;
+    decoding = true;
+    fetch(PARRY_SUCCESS_SOUND_URL)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((ab) => (ab && c ? c.decodeAudioData(ab) : null))
+      .then((buf) => { if (buf) decodedBuffer = buf; })
+      .catch(() => {})
+      .finally(() => { decoding = false; });
+  };
+
+  if (typeof window !== 'undefined') {
+    const warmOnce = () => { preload(); };
+    window.addEventListener('pointerdown', warmOnce, { passive: true, once: true, capture: true });
+    window.addEventListener('touchstart', warmOnce, { passive: true, once: true, capture: true });
+    window.addEventListener('keydown', warmOnce, { passive: true, once: true, capture: true });
+  }
+
+  const play = (volScale = 1.0) => {
+    const baseSfxGain = typeof AincradBgmManager !== 'undefined' ? AincradBgmManager.getSfxGain() : 0.099;
+    const playVol = Math.min(1.0, baseSfxGain * Math.max(0.1, Math.min(1.2, volScale)));
+    if (playVol <= 0.0001) return;
+
+    const nowMs = performance.now();
+    if (nowMs - lastPlayedMs < 90) return;
+    lastPlayedMs = nowMs;
+
+    const c = ensureCtx();
+    if (c && decodedBuffer) {
+      try {
+        const safeOff = Math.max(0, Math.min(PARRY_SUCCESS_OFFSET_SEC, decodedBuffer.duration - 0.1));
+        const src = c.createBufferSource();
+        src.buffer = decodedBuffer;
+        const g = c.createGain();
+        const t0 = c.currentTime;
+        g.gain.setValueAtTime(0.0005, t0);
+        g.gain.linearRampToValueAtTime(playVol, t0 + 0.008);
+        src.connect(g);
+        g.connect(c.destination);
+        src.start(t0, safeOff);
+        return;
+      } catch {}
+    }
+
+    preload();
+    try {
+      const el = new Audio(PARRY_SUCCESS_SOUND_URL);
+      el.volume = Math.max(0, Math.min(1, playVol));
+      el.playsInline = true;
+      el.play().catch(() => {});
+    } catch {}
+  };
+
+  return { preload, play };
+})();
+
 let _skillChargeTokenSeq = 0;
 
 function syncSkillChargeButtonUi() {
@@ -19490,8 +19578,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_112Note = {
+    version: 'v2.1.112 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[퍼펙트 패링 전용 사운드(parry_success.mp3) 추가] 가드 후 퍼펙트 패링(⚡ PARRY!)에 성공한 순간에만 전용 패링 효과음이 무지연(0ms) 재생되도록 적용 (일반 가드 방어 시에는 울리지 않음 · 설정 [⚔️ 효과음] 볼륨 및 음소거 연동 · 결투장 및 멀티 파티원 패링 동기화 포함)',
+      '[패링 성공 경직시간 소폭 상향] 패링 성공 시 적 경직시간을 0.30초 → 0.50초(+0.20초), 보스 기믹 전원 패링 경직을 +0.20초, 히트스톱을 0.06초 → 0.08초로 아주 살짝 늘려 반격 손맛과 타격감을 강화'
+    ]
+  };
   const v2_1_111Note = {
-    version: 'v2.1.111 (현재 버전)',
+    version: 'v2.1.111',
     date: '2026-12-09',
     items: [
       '[AI 동료 & 결투장 AI 소드 스킬 발광 준비시간 추가] AI 동료와 결투장 AI도 스킬을 즉시 시전하지 않고 플레이어와 동일하게 무기가 빛나며 준비 자세(약 0.71초)와 소드 스킬 발동음을 거친 뒤 시전하도록 개편 (결투장에서 AI 스킬 준비를 보고 가드·패링·회피 대응 가능 / 패링 스턴 시 준비 캔슬)',
@@ -21101,7 +21197,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
