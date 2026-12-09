@@ -1788,6 +1788,208 @@ const _townRootObjs = scene.children.filter((c) => !_beforeTownChildren.has(c));
     if (isRing) m.renderOrder = 3 + idx;
   });
 })();
+
+// ==============================================================================
+// V21.117 CHARACTER & TOWN RESIDENT / NPC SIZE BOOST (+16%, MONSTERS UNCHANGED!)
+// ==============================================================================
+const CHARACTER_SIZE_BOOST = 1.16;
+
+const saoTownNpcScaler = (() => {
+  const _box = new THREE.Box3();
+  const _sz = new THREE.Vector3();
+  const _ctr = new THREE.Vector3();
+  const _mBox = new THREE.Box3();
+  const _mSz = new THREE.Vector3();
+  const _mCtr = new THREE.Vector3();
+  const _trackMap = new Map();
+  let _motionTrackReady = false;
+  let _motionChecksDone = 0;
+
+  const hasScaledAncestorOrSelf = (obj) => {
+    let cur = obj;
+    while (cur) {
+      if (cur.userData && cur.userData._saoTownNpcScaled) return true;
+      cur = cur.parent;
+    }
+    return false;
+  };
+
+  const applyScaleOnce = (obj) => {
+    if (!obj || hasScaledAncestorOrSelf(obj)) return false;
+    obj.updateMatrixWorld(true);
+    _box.setFromObject(obj);
+    if (_box.isEmpty()) return false;
+    _box.getSize(_sz);
+    // Final safety guard: never scale large structures/buildings or tiny ground dots
+    if (_sz.y < 0.75 || _sz.y > 2.65 || Math.max(_sz.x, _sz.z) > 2.35) return false;
+
+    const beforeMinY = _box.min.y;
+    obj.userData = obj.userData || {};
+    obj.userData._saoBaseScale = obj.scale.clone();
+    obj.userData._saoTownNpcScaled = true;
+    obj.scale.multiplyScalar(CHARACTER_SIZE_BOOST);
+    obj.updateMatrixWorld(true);
+    _box.setFromObject(obj);
+    const afterMinY = _box.min.y;
+    if (Math.abs(afterMinY - beforeMinY) > 0.015) {
+      obj.position.y += (beforeMinY - afterMinY);
+      obj.updateMatrixWorld(true);
+    }
+    return true;
+  };
+
+  const isHumanoidTownGroup = (obj) => {
+    if (!obj || obj.isMesh || hasScaledAncestorOrSelf(obj)) return false;
+    // Skip if any child was already scaled as an NPC (always pick innermost humanoid group!)
+    let childAlreadyScaled = false;
+    obj.traverse((ch) => {
+      if (ch !== obj && ch.userData && ch.userData._saoTownNpcScaled) childAlreadyScaled = true;
+    });
+    if (childAlreadyScaled) return false;
+
+    const ud = obj.userData || {};
+    const nm = String(obj.name || '').toLowerCase();
+    const hasExplicitName = /(?:npc|villager|citizen|resident|walker|adventurer|townsman|knight|guard|smith|merchant|keeper|master|lisbeth|agil|avatar|hero)/.test(nm);
+    const hasExplicitUd = Boolean(
+      ud.isNpc || ud.npc || ud.animCtrl || ud.weaponPivot || ud.walkPhase !== undefined ||
+      ud.leftLeg || ud.rightLeg || ud.legL || ud.legR || ud.leftArm || ud.rightArm || ud.armL || ud.armR
+    );
+
+    let meshCount = 0;
+    let hasSkinned = false;
+    const meshList = [];
+    obj.traverse((ch) => {
+      if (ch && ch.isMesh && ch.geometry) {
+        meshCount++;
+        if (ch.isSkinnedMesh) hasSkinned = true;
+        meshList.push(ch);
+      }
+    });
+    if (meshCount < 3) return false;
+
+    obj.updateMatrixWorld(true);
+    _box.setFromObject(obj);
+    if (_box.isEmpty()) return false;
+    _box.getSize(_sz);
+    // Must be grounded humanoid scale (excludes towers, gates, lamp posts >2.5m, clouds, tiny pebbles)
+    if (_sz.y < 1.05 || _sz.y > 2.45) return false;
+    if (Math.max(_sz.x, _sz.z) < 0.25 || Math.max(_sz.x, _sz.z) > 1.85) return false;
+    if (_box.min.y < -0.30 || _box.min.y > 0.65) return false;
+
+    if (hasSkinned || hasExplicitName || hasExplicitUd) return true;
+
+    // Procedural humanoid geometry check: >= 5 parts, upper head sphere + >= 3 body/limb parts below it
+    if (meshCount < 5) return false;
+    let headY = -Infinity;
+    let bodyParts = 0;
+    const headMinY = _box.min.y + _sz.y * 0.58;
+    for (let i = 0; i < meshList.length; i++) {
+      const m = meshList[i];
+      const gt = m.geometry.type || '';
+      _mBox.setFromObject(m);
+      if (_mBox.isEmpty()) continue;
+      _mBox.getSize(_mSz);
+      _mBox.getCenter(_mCtr);
+      const isRound = gt === 'SphereGeometry' || gt === 'IcosahedronGeometry' || gt === 'DodecahedronGeometry';
+      if (isRound && _mCtr.y >= headMinY && _mSz.y >= 0.14 && _mSz.y <= 0.56 && _mSz.x >= 0.14 && _mSz.x <= 0.56) {
+        if (_mCtr.y > headY) headY = _mCtr.y;
+      } else if (gt === 'BoxGeometry' || gt === 'CylinderGeometry' || gt === 'CapsuleGeometry' || gt === 'ConeGeometry') {
+        bodyParts++;
+      }
+    }
+    return headY > -Infinity && bodyParts >= 3;
+  };
+
+  // Pass 1: Explicit arrays/props if exposed by townWorld
+  const scanExplicitProps = () => {
+    if (!townWorld || typeof townWorld !== 'object') return;
+    ['npcs', 'residents', 'citizens', 'walkers', 'villagers', 'crowd'].forEach((k) => {
+      const arr = townWorld[k];
+      if (!Array.isArray(arr)) return;
+      arr.forEach((entry) => {
+        const target = entry?.isObject3D ? entry : (entry?.mesh || entry?.group || entry?.obj || null);
+        if (target && target.isObject3D) applyScaleOnce(target);
+      });
+    });
+    if (Array.isArray(townWorld.stations)) {
+      townWorld.stations.forEach((st) => {
+        if (!st) return;
+        const target = st.npcMesh || st.npcGroup || st.npc || null;
+        if (target && target.isObject3D) applyScaleOnce(target);
+        // Gently raise low NPC nameplates so labels sit cleanly above slightly taller heads
+        if (typeof st.labelY === 'number' && st.labelY > 1.2 && st.labelY <= 3.5 && !st._saoLabelYBoosted) {
+          st.labelY += 0.18;
+          st._saoLabelYBoosted = true;
+        }
+      });
+    }
+  };
+
+  // Pass 2: Post-order traversal of _townRootObjs so innermost humanoid NPCs are scaled first
+  const scanStaticHumanoids = () => {
+    const postOrder = [];
+    const visit = (node) => {
+      if (!node) return;
+      const kids = node.children || [];
+      for (let i = 0; i < kids.length; i++) visit(kids[i]);
+      if (!node.isMesh && kids.length > 0) postOrder.push(node);
+    };
+    _townRootObjs.forEach((rootObj) => visit(rootObj));
+    postOrder.forEach((grp) => {
+      if (isHumanoidTownGroup(grp)) applyScaleOnce(grp);
+    });
+  };
+
+  // Pass 3: Live horizontal motion detector during townWorld.update() for any moving town residents!
+  const initMotionCandidates = () => {
+    if (_motionTrackReady) return;
+    _motionTrackReady = true;
+    const visit = (node) => {
+      if (!node || node.isMesh || hasScaledAncestorOrSelf(node)) return;
+      let mCnt = 0;
+      node.traverse((ch) => { if (ch && ch.isMesh) mCnt++; });
+      if (mCnt >= 3 && mCnt <= 48 && node.parent) {
+        node.updateMatrixWorld(true);
+        _box.setFromObject(node);
+        if (!_box.isEmpty()) {
+          _box.getSize(_sz);
+          if (_sz.y >= 0.95 && _sz.y <= 2.55 && Math.max(_sz.x, _sz.z) <= 2.25 && _box.min.y >= -0.35 && _box.min.y <= 0.65) {
+            _trackMap.set(node, { x: node.position.x, z: node.position.z });
+          }
+        }
+      }
+      const kids = node.children || [];
+      for (let i = 0; i < kids.length; i++) visit(kids[i]);
+    };
+    _townRootObjs.forEach((rootObj) => visit(rootObj));
+  };
+
+  const checkMovingResidents = () => {
+    if (_motionChecksDone > 120) return;
+    _motionChecksDone++;
+    if (!_motionTrackReady) initMotionCandidates();
+    if (_trackMap.size === 0) return;
+    _trackMap.forEach((prev, node) => {
+      if (!node || !node.parent || hasScaledAncestorOrSelf(node)) {
+        _trackMap.delete(node);
+        return;
+      }
+      const dx = node.position.x - prev.x;
+      const dz = node.position.z - prev.z;
+      if (Math.hypot(dx, dz) > 0.0025) {
+        applyScaleOnce(node);
+        _trackMap.delete(node);
+      } else {
+        prev.x = node.position.x;
+        prev.z = node.position.z;
+      }
+    });
+  };
+
+  scanExplicitProps();
+  scanStaticHumanoids();
+  return { checkMovingResidents };
+})();
 const floor1Arena = createFloor1Arena(scene);
 const floor2Arena = createFloor2Arena(scene);
 const floor3Arena = createFloor3Arena(scene);
@@ -1831,11 +2033,12 @@ function getWeaponModelTier(weaponItemOrLevel) {
 function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gender = 'male', ringColor = null, weaponTier = 1) {
   weaponTypeId = resolveActiveBladeWeaponId(weaponTypeId);
   const cleanTier = Math.max(1, Math.min(3, Math.round(Number(weaponTier) || 1)));
+  const charBoost = typeof CHARACTER_SIZE_BOOST === 'number' ? CHARACTER_SIZE_BOOST : 1.16;
   if (isGlbEnabled()) {
     const isFemale = gender === 'female';
     const heroKey = isFemale ? 'yuuki' : 'kirito';
     const hero = createAnimatedGlbModel(heroKey, {
-      scale: isFemale ? 0.90 : 0.92,
+      scale: Number(((isFemale ? 0.90 : 0.92) * charBoost).toFixed(3)),
       weaponTypeId,
       weaponTier: cleanTier,
       isAlly,
@@ -1845,7 +2048,7 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gende
     if (hero) return hero;
     if (isFemale) {
       const fallbackMale = createAnimatedGlbModel('kirito', {
-        scale: 0.92,
+        scale: Number((0.92 * charBoost).toFixed(3)),
         weaponTypeId,
         weaponTier: cleanTier,
         isAlly,
@@ -1856,7 +2059,7 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gende
     }
     if (weaponTypeId === 'sword_shield') {
       const glb = createAnimatedGlbModel('warrior_sword_shield', {
-        scale: 1.05,
+        scale: Number((1.05 * charBoost).toFixed(3)),
         isAlly,
         glowColor,
         ringColor
@@ -1865,9 +2068,12 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gende
     }
   }
   if (ACTIVE_WEAPON_ORDER.includes(weaponTypeId) && weaponTypeId !== 'sword_shield') {
-    return createWeaponHeroMesh(weaponTypeId, glowColor, isAlly, perfConfig.shadows);
+    const wepHero = createWeaponHeroMesh(weaponTypeId, glowColor, isAlly, perfConfig.shadows);
+    if (wepHero) wepHero.scale.multiplyScalar(charBoost);
+    return wepHero;
   }
   const mesh = createHeroMesh(weaponTypeId, glowColor, isAlly);
+  mesh.scale.multiplyScalar(charBoost);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
   return mesh;
 }
@@ -1878,8 +2084,8 @@ const invAvatarScene = new THREE.Scene();
 invAvatarScene.background = new THREE.Color(0x130e24);
 
 const invAvatarCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
-invAvatarCamera.position.set(0, 1.32, 4.24);
-invAvatarCamera.lookAt(0, 1.08, 0);
+invAvatarCamera.position.set(0, 1.48, 4.84);
+invAvatarCamera.lookAt(0, 1.22, 0);
 
 invAvatarScene.add(new THREE.HemisphereLight(0xf0f9ff, 0x3b2a66, 1.38));
 const invKeyLight = new THREE.DirectionalLight(0xffffff, 1.45);
@@ -1891,7 +2097,7 @@ invAvatarScene.add(invRimLight);
 
 // Subtle glowing SAO magic pedestal ring under avatar feet
 const invPedestalOuter = new THREE.Mesh(
-  new THREE.RingGeometry(0.56, 0.70, 32),
+  new THREE.RingGeometry(0.62, 0.78, 32),
   new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
 );
 invPedestalOuter.rotation.x = -Math.PI / 2;
@@ -1899,7 +2105,7 @@ invPedestalOuter.position.y = 0.02;
 invAvatarScene.add(invPedestalOuter);
 
 const invPedestalInner = new THREE.Mesh(
-  new THREE.CircleGeometry(0.56, 28),
+  new THREE.CircleGeometry(0.62, 28),
   new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
 );
 invPedestalInner.rotation.x = -Math.PI / 2;
@@ -18366,7 +18572,7 @@ function spawnFloatingText(text, wx, wz, color) {
   if (activeFloatTextCount >= 14) return;
   const layer = document.getElementById('floating-layer');
   if (!layer) return;
-  _floatProjVec.set(wx, 1.8, wz).project(camera);
+  _floatProjVec.set(wx, 2.0, wz).project(camera);
   if (_floatProjVec.z < -1 || _floatProjVec.z > 1) return;
   activeFloatTextCount++;
   const el = document.createElement('div');
@@ -19701,8 +19907,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_117Note = {
+    version: 'v2.1.117 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[플레이어 · AI 동료 · 결투장 AI · 파티원 · 마을 주민/NPC 크기 +16% 소폭 상향] 몬스터와 보스 크기는 그대로 유지하면서 모든 인간형 캐릭터(내 캐릭터·AI 동료·결투장 AI·멀티 파티원)와 마을 광장의 NPC·돌아다니는 주민들의 3D 크기를 1.16배로 살짝 키워 모바일 시인성과 존재감을 개선',
+      '[로비 · 인벤토리 3D 프리뷰 카메라 비율 보정] 커진 캐릭터의 머리나 무기가 잘리지 않도록 캐릭터 선택/생성 화면, 인벤토리 3D 아바타 카메라 및 마을 NPC 이름표 높이를 비율에 맞게 미세 조정'
+    ]
+  };
   const v2_1_116Note = {
-    version: 'v2.1.116 (현재 버전)',
+    version: 'v2.1.116',
     date: '2026-12-09',
     items: [
       '[가로모드 조이스틱 확대 & 포션 퀵슬롯 이미지 정렬] 가로모드 이동 조이스틱을 104px → 122px(스틱 42px → 48px)로 살짝 키워 조작감을 높이고, 포션 버튼(44×44px) 내부 병 이미지·수량·라벨(HP하급)을 정중앙으로 깔끔하게 재정렬',
@@ -21357,7 +21571,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -22277,14 +22491,14 @@ function animate(now) {
     const vpC = getViewportModeInfo();
     const splitShiftX = (vpC.isLandscape && vpC.w >= 600) ? (vpC.isPc ? 1.18 : 0.95) : 0;
     if (state.mode === 'char_create') {
-      _camGoalVec.set(splitShiftX, vpC.isLandscape ? 1.52 : 1.52, vpC.isLandscape ? 4.35 : 5.55);
+      _camGoalVec.set(splitShiftX, vpC.isLandscape ? 1.68 : 1.68, vpC.isLandscape ? 4.92 : 6.18);
       camera.position.lerp(_camGoalVec, 0.12);
-      camera.lookAt(splitShiftX, vpC.isLandscape ? 0.92 : 0.28, 0);
+      camera.lookAt(splitShiftX, vpC.isLandscape ? 1.04 : 0.36, 0);
     } else {
-      // V21.109 Portrait framing: place full hero (head~feet) cleanly inside the open showcase window ABOVE the card sheet!
-      _camGoalVec.set(splitShiftX, vpC.isLandscape ? 1.68 : 1.56, vpC.isLandscape ? 4.85 : 6.35);
+      // V21.109 + V21.117 framing for +16% taller hero: full head~feet cleanly framed above the card sheet!
+      _camGoalVec.set(splitShiftX, vpC.isLandscape ? 1.84 : 1.72, vpC.isLandscape ? 5.38 : 6.95);
       camera.position.lerp(_camGoalVec, 0.1);
-      camera.lookAt(splitShiftX, vpC.isLandscape ? 0.95 : 0.16, 0);
+      camera.lookAt(splitShiftX, vpC.isLandscape ? 1.08 : 0.24, 0);
     }
     renderer.render(scene, camera);
     return;
@@ -22386,6 +22600,7 @@ function animate(now) {
     }
 
     townWorld.update(dt, now * 0.001, state.player);
+    if (typeof saoTownNpcScaler !== 'undefined') saoTownNpcScaler.checkMovingResidents();
 
     const horizDist = Math.cos(townCam.pitch) * townCam.distance;
     const camY = Math.max(2.3, 1.6 + Math.sin(townCam.pitch) * townCam.distance);
