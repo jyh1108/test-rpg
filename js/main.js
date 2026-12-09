@@ -1721,35 +1721,34 @@ function syncViewportLayoutMode() {
 }
 
 // ==============================================================================
-// V21.130 3RD-PERSON CAMERA: WIDE FOLLOW + SMART BOSS LOCK-ON + ATTACK-ALIGN + WALL OCCLUSION GUARD
+// V21.131 3RD-PERSON CAMERA (DUNGEON + BOSS + DUEL):
+// Wide Follow View + Multi-Target Lock-On Cycling (Boss/Totems/Crystals/Mobs/Duel Opp) + Wall Occlusion Guard
 // ==============================================================================
-const COMBAT_TPS_TEST_PREF_KEY = 'aincrad_test_combat_tps_v21130';
+const COMBAT_TPS_TEST_PREF_KEY = 'aincrad_test_combat_tps_v21131';
 const combatTpsCam = {
   enabled: false,
   lockOn: false,
-  attackAlign: false,
-  attackAlignYaw: 0,
-  attackAlignTimer: 0,
-  gimmickPaused: false,
   yaw: 0,
   yawVel: 0,
   curDist: 11.2,
   curPitch: 0.40,
   manualOverrideTimer: 0,
-  lockedMobId: null,
+  lockedTargetId: null,
+  lastUiSig: '',
   initialized: false,
   touchId: null,
   lastX: 0
 };
 
 try {
-  const savedRaw = localStorage.getItem(COMBAT_TPS_TEST_PREF_KEY) || localStorage.getItem('aincrad_test_combat_tps_v21129');
+  const savedRaw = localStorage.getItem(COMBAT_TPS_TEST_PREF_KEY)
+    || localStorage.getItem('aincrad_test_combat_tps_v21130')
+    || localStorage.getItem('aincrad_test_combat_tps_v21129');
   if (savedRaw) {
     const p = JSON.parse(savedRaw);
     if (p && typeof p === 'object') {
       combatTpsCam.enabled = Boolean(p.enabled);
       combatTpsCam.lockOn = Boolean(p.lockOn);
-      combatTpsCam.attackAlign = Boolean(p.attackAlign) && !combatTpsCam.lockOn;
     }
   } else {
     const legacy = localStorage.getItem('aincrad_test_combat_tps_v21128');
@@ -1762,29 +1761,9 @@ function saveCombatTpsPrefs() {
   try {
     localStorage.setItem(COMBAT_TPS_TEST_PREF_KEY, JSON.stringify({
       enabled: Boolean(combatTpsCam.enabled),
-      lockOn: Boolean(combatTpsCam.lockOn),
-      attackAlign: Boolean(combatTpsCam.attackAlign)
+      lockOn: Boolean(combatTpsCam.lockOn)
     }));
   } catch {}
-}
-
-function triggerTpsAttackAlign(rotYVal) {
-  if (!combatTpsCam.enabled || !combatTpsCam.attackAlign) return;
-  if (getCombatTpsMode() !== 'follow') return;
-  if (typeof rotYVal !== 'number' || !Number.isFinite(rotYVal)) return;
-  combatTpsCam.attackAlignYaw = rotYVal + Math.PI;
-  combatTpsCam.attackAlignTimer = 0.72;
-  combatTpsCam.manualOverrideTimer = 0;
-  combatTpsCam.yawVel = 0;
-}
-
-function hasAliveDestructibleGimmick() {
-  return Boolean(
-    state?.mode === 'combat' &&
-    state?.combatType === 'boss' &&
-    Array.isArray(state.totems) &&
-    state.totems.some((t) => t && (t.hp || 0) > 0)
-  );
 }
 
 function getCombatTpsMode() {
@@ -1792,14 +1771,9 @@ function getCombatTpsMode() {
     combatTpsCam.enabled &&
     state?.mode === 'combat' &&
     !state?.spectateMode &&
-    (state?.combatType === 'dungeon' || state?.combatType === 'boss')
+    (state?.combatType === 'dungeon' || state?.combatType === 'boss' || state?.combatType === 'duel')
   ) {
-    if (combatTpsCam.lockOn) {
-      // Smart Gimmick Priority: auto-pause Boss Lock-On while destructible objects (totem/flower/keg/crystal) are alive!
-      if (hasAliveDestructibleGimmick()) return 'follow';
-      return 'lockon';
-    }
-    return 'follow';
+    return combatTpsCam.lockOn ? 'lockon' : 'follow';
   }
   return 'off';
 }
@@ -1808,55 +1782,114 @@ function isCombatTpsActive() {
   return getCombatTpsMode() !== 'off';
 }
 
-function getCombatTpsLockTarget() {
-  if (!state || state.mode !== 'combat') return null;
-  const px = state.player.x;
-  const pz = state.player.z;
+function getCombatTpsLockableTargets() {
+  if (!state || state.mode !== 'combat') return [];
+  const list = [];
+
+  if (state.combatType === 'duel') {
+    const opp = state.duel?.opp;
+    if (opp && (opp.hp || 0) > 0) {
+      list.push({
+        id: '__duel_opp__',
+        x: opp.x,
+        z: opp.z,
+        label: String(opp.name || '상대').slice(0, 6),
+        kind: 'duel',
+        radius: 0.78
+      });
+    }
+    return list;
+  }
 
   if (state.combatType === 'boss') {
     if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed)) {
-      return { x: state.boss.x, z: state.boss.z, id: '__boss__', isBoss: true };
+      list.push({
+        id: '__boss__',
+        x: state.boss.x,
+        z: state.boss.z,
+        label: '보스',
+        kind: 'boss',
+        radius: 1.55
+      });
     }
+    if (Array.isArray(state.totems)) {
+      state.totems.forEach((t, idx) => {
+        if (!t || (t.hp || 0) <= 0) return;
+        const tLabel = t.isF8Flower
+          ? '치유꽃'
+          : (t.isF9Keg ? '화약통' : (t.isF10Phylactery ? '영혼수정' : '토템'));
+        list.push({
+          id: `totem_${t.id ?? idx}`,
+          x: t.x,
+          z: t.z,
+          label: tLabel,
+          kind: 'totem',
+          radius: 0.92
+        });
+      });
+    }
+    if (Array.isArray(state.mobs)) {
+      state.mobs.forEach((m, idx) => {
+        if (!m || m.hp <= 0) return;
+        list.push({
+          id: `mob_${m.id ?? idx}`,
+          x: m.x,
+          z: m.z,
+          label: String(m.name || '소환몹').replace(/\s+/g, '').slice(0, 5),
+          kind: 'mob',
+          radius: m.isMidBoss ? 1.05 : 0.72
+        });
+      });
+    }
+    return list;
   }
 
+  // Dungeon: Mid-bosses first, then regular mobs in stable spawn order
   const aliveMobs = Array.isArray(state.mobs) ? state.mobs.filter((m) => m && m.hp > 0) : [];
-  if (aliveMobs.length === 0) {
-    combatTpsCam.lockedMobId = null;
+  const midBosses = aliveMobs.filter((m) => m.isMidBoss);
+  const normals = aliveMobs.filter((m) => !m.isMidBoss);
+  [...midBosses, ...normals].forEach((m, idx) => {
+    list.push({
+      id: `mob_${m.id ?? idx}`,
+      x: m.x,
+      z: m.z,
+      label: m.isMidBoss ? '중간보스' : String(m.name || '몬스터').replace(/\s+/g, '').slice(0, 5),
+      kind: m.isMidBoss ? 'midboss' : 'mob',
+      radius: m.isMidBoss ? 1.05 : 0.72
+    });
+  });
+  return list;
+}
+
+function getCombatTpsLockTarget() {
+  const targets = getCombatTpsLockableTargets();
+  if (targets.length === 0) {
+    combatTpsCam.lockedTargetId = null;
     return null;
   }
-
-  let curMob = combatTpsCam.lockedMobId
-    ? aliveMobs.find((m) => m.id === combatTpsCam.lockedMobId)
-    : null;
-  let nearestMob = aliveMobs[0];
-  let nearestDist = Math.hypot(nearestMob.x - px, nearestMob.z - pz);
-  for (let i = 1; i < aliveMobs.length; i++) {
-    const m = aliveMobs[i];
-    const d = Math.hypot(m.x - px, m.z - pz);
-    if (d < nearestDist) {
-      nearestDist = d;
-      nearestMob = m;
-    }
+  if (combatTpsCam.lockedTargetId) {
+    const exact = targets.find((t) => t.id === combatTpsCam.lockedTargetId);
+    if (exact) return exact;
   }
-
-  if (curMob) {
-    const curDist = Math.hypot(curMob.x - px, curMob.z - pz);
-    if (nearestMob !== curMob && nearestDist < curDist - 1.5) {
-      curMob = nearestMob;
-    }
-  } else {
-    curMob = nearestMob;
+  let chosen = targets[0];
+  if (state.combatType === 'dungeon') {
+    const px = state.player.x;
+    const pz = state.player.z;
+    let bestD = Infinity;
+    targets.forEach((t) => {
+      const d = Math.hypot(t.x - px, t.z - pz);
+      if (d < bestD) { bestD = d; chosen = t; }
+    });
   }
-  combatTpsCam.lockedMobId = curMob.id || null;
-  return { x: curMob.x, z: curMob.z, id: curMob.id, isBoss: Boolean(curMob.isMidBoss) };
+  combatTpsCam.lockedTargetId = chosen.id;
+  return chosen;
 }
 
 function resetCombatTpsCamera() {
   const pRot = typeof state?.player?.rotY === 'number' ? state.player.rotY : Math.PI;
   const vpR = typeof getViewportModeInfo === 'function' ? getViewportModeInfo() : { isPortrait: true, isMobileLandscape: false };
-  combatTpsCam.lockedMobId = null;
-  combatTpsCam.gimmickPaused = false;
-  combatTpsCam.attackAlignTimer = 0;
+  combatTpsCam.lockedTargetId = null;
+  combatTpsCam.lastUiSig = '';
   combatTpsCam.curDist = vpR.isPortrait ? 11.6 : (vpR.isMobileLandscape ? 10.8 : 11.2);
   combatTpsCam.curPitch = vpR.isPortrait ? 0.42 : 0.39;
   if (getCombatTpsMode() === 'lockon') {
@@ -1874,6 +1907,7 @@ function resetCombatTpsCamera() {
   combatTpsCam.initialized = true;
   combatTpsCam.touchId = null;
   if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
+  if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
 }
 
 function bindTpsMultiTouchBtn(el, onPress) {
@@ -1896,41 +1930,43 @@ function bindTpsMultiTouchBtn(el, onPress) {
 function syncCombatTpsButtonUi() {
   const on = Boolean(combatTpsCam.enabled);
   const lockOn = Boolean(combatTpsCam.lockOn);
-  const atkAlign = Boolean(combatTpsCam.attackAlign);
-  const isBossFight = state?.combatType === 'boss';
-  const pausedByGimmick = on && lockOn && hasAliveDestructibleGimmick();
   const showInCombat = Boolean(
     state?.mode === 'combat' &&
     !state?.spectateMode &&
-    (state?.combatType === 'dungeon' || state?.combatType === 'boss')
+    (state?.combatType === 'dungeon' || state?.combatType === 'boss' || state?.combatType === 'duel')
   );
+  const targets = showInCombat ? getCombatTpsLockableTargets() : [];
+  const activeTgt = (on && lockOn && targets.length > 0) ? getCombatTpsLockTarget() : null;
+  const activeIdx = activeTgt ? targets.findIndex((t) => t.id === activeTgt.id) : -1;
+  const multiTargets = targets.length > 1;
+
   const group = document.getElementById('sao-tps-test-group');
   if (group) {
     group.classList.toggle('hidden', !showInCombat);
+    group.classList.toggle('is-duel', state?.combatType === 'duel');
   }
   const btnTps = document.getElementById('btn-test-tps-b');
   if (btnTps) {
     btnTps.classList.toggle('active', on);
     btnTps.textContent = on ? '🎥 3인칭 ON' : '🎥 3인칭';
   }
+  const btnUnlock = document.getElementById('btn-test-tps-unlock');
+  if (btnUnlock) {
+    btnUnlock.classList.toggle('hidden', !(on && lockOn && multiTargets));
+  }
   const btnLock = document.getElementById('btn-test-tps-a');
   if (btnLock) {
     btnLock.classList.toggle('hidden', !on);
-    btnLock.classList.toggle('active', on && lockOn && !pausedByGimmick);
-    btnLock.classList.toggle('gimmick-free', pausedByGimmick);
-    if (pausedByGimmick) {
-      btnLock.textContent = '🔓 기믹 자유시야';
-    } else if (isBossFight) {
-      btnLock.textContent = lockOn ? '🎯 보스 고정 ON' : '🎯 보스 고정';
+    btnLock.classList.toggle('active', on && lockOn);
+    if (!lockOn) {
+      btnLock.textContent = '🎯 시점 고정';
+    } else if (activeTgt && multiTargets) {
+      btnLock.textContent = `🎯 ${activeTgt.label} (${activeIdx + 1}/${targets.length}) ↻`;
+    } else if (activeTgt) {
+      btnLock.textContent = `🎯 ${activeTgt.label} 고정`;
     } else {
-      btnLock.textContent = lockOn ? '🎯 시선 고정 ON' : '🎯 시선 고정';
+      btnLock.textContent = '🎯 시점 고정 ON';
     }
-  }
-  const btnAtk = document.getElementById('btn-test-tps-atk');
-  if (btnAtk) {
-    btnAtk.classList.toggle('hidden', !on);
-    btnAtk.classList.toggle('active', on && atkAlign);
-    btnAtk.textContent = atkAlign ? '⚔️ 공격 시야 ON' : '⚔️ 공격 시야';
   }
   const sysTps = document.getElementById('btn-test-tps-b-settings');
   if (sysTps) {
@@ -1940,12 +1976,7 @@ function syncCombatTpsButtonUi() {
   const sysLock = document.getElementById('btn-test-tps-a-settings');
   if (sysLock) {
     sysLock.classList.toggle('active', on && lockOn);
-    sysLock.textContent = (on && lockOn) ? '🎯 보스·시선 고정: ON' : '🎯 보스·시선 고정: OFF';
-  }
-  const sysAtk = document.getElementById('btn-test-tps-atk-settings');
-  if (sysAtk) {
-    sysAtk.classList.toggle('active', on && atkAlign);
-    sysAtk.textContent = (on && atkAlign) ? '⚔️ 공격 방향 시야 맞춤: ON' : '⚔️ 공격 방향 시야 맞춤: OFF';
+    sysLock.textContent = (on && lockOn) ? '🎯 시점 고정 (타겟 전환): ON' : '🎯 시점 고정 (타겟 전환): OFF';
   }
 }
 
@@ -1958,12 +1989,20 @@ function ensureCombatTpsTestButtonUi() {
     group.id = 'sao-tps-test-group';
     group.className = 'sao-tps-test-group hidden';
 
+    const btnUnlock = document.createElement('button');
+    btnUnlock.id = 'btn-test-tps-unlock';
+    btnUnlock.type = 'button';
+    btnUnlock.className = 'sao-tps-test-btn mode-unlock hidden';
+    btnUnlock.title = '시점 고정 해제 (자유 시야로 복귀)';
+    btnUnlock.textContent = '✕';
+    bindTpsMultiTouchBtn(btnUnlock, () => setCombatTpsLockOff());
+
     const btnLock = document.createElement('button');
     btnLock.id = 'btn-test-tps-a';
     btnLock.type = 'button';
     btnLock.className = 'sao-tps-test-btn mode-a hidden';
-    btnLock.title = '보스/타겟 시선 고정 켜기/끄기 (파괴 패턴 시 자동 자유시야 전환)';
-    bindTpsMultiTouchBtn(btnLock, () => toggleCombatTpsLockOn());
+    btnLock.title = '시점 고정 켜기 / 다수 대상일 때 누를 때마다 타겟 전환';
+    bindTpsMultiTouchBtn(btnLock, () => handleCombatTpsLockBtnTap());
 
     const btnTps = document.createElement('button');
     btnTps.id = 'btn-test-tps-b';
@@ -1972,28 +2011,71 @@ function ensureCombatTpsTestButtonUi() {
     btnTps.title = '3인칭 추격 시점 켜기/끄기';
     bindTpsMultiTouchBtn(btnTps, () => toggleCombatTpsEnabled());
 
-    const btnAtk = document.createElement('button');
-    btnAtk.id = 'btn-test-tps-atk';
-    btnAtk.type = 'button';
-    btnAtk.className = 'sao-tps-test-btn mode-atk hidden';
-    btnAtk.title = '공격/스킬 사용 시 공격 방향으로 시야 자동 정렬';
-    bindTpsMultiTouchBtn(btnAtk, () => toggleCombatTpsAttackAlign());
-
+    group.appendChild(btnUnlock);
     group.appendChild(btnLock);
     group.appendChild(btnTps);
-    group.appendChild(btnAtk);
     host.appendChild(group);
   }
   syncCombatTpsButtonUi();
   return group;
 }
 
+function setCombatTpsLockOff() {
+  if (!combatTpsCam.lockOn) return;
+  combatTpsCam.lockOn = false;
+  combatTpsCam.lockedTargetId = null;
+  combatTpsCam.manualOverrideTimer = 0;
+  saveCombatTpsPrefs();
+  if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
+  syncCombatTpsButtonUi();
+  if (typeof showToast === 'function') {
+    showToast('🎥 시점 고정 해제 — 자유 추격 시점으로 전환');
+  }
+}
+
+function handleCombatTpsLockBtnTap() {
+  const targets = getCombatTpsLockableTargets();
+  if (!combatTpsCam.lockOn) {
+    combatTpsCam.enabled = true;
+    combatTpsCam.lockOn = true;
+    combatTpsCam.lockedTargetId = null;
+    combatTpsCam.manualOverrideTimer = 0;
+    const picked = getCombatTpsLockTarget();
+    saveCombatTpsPrefs();
+    if (typeof applyTownCameraFov === 'function') applyTownCameraFov(state?.mode === 'town');
+    syncCombatTpsButtonUi();
+    if (typeof showToast === 'function') {
+      if (picked && targets.length > 1) {
+        const idx = targets.findIndex((t) => t.id === picked.id);
+        showToast(`🎯 시점 고정: ${picked.label} (${idx + 1}/${targets.length}) — 한 번 더 누르면 다음 대상으로 전환`);
+      } else if (picked) {
+        showToast(`🎯 시점 고정: ${picked.label}`);
+      } else {
+        showToast('🎯 시점 고정 ON');
+      }
+    }
+    return;
+  }
+
+  if (targets.length > 1) {
+    const curIdx = targets.findIndex((t) => t.id === combatTpsCam.lockedTargetId);
+    const nextIdx = (curIdx + 1) % targets.length;
+    const nextTgt = targets[nextIdx];
+    combatTpsCam.lockedTargetId = nextTgt.id;
+    combatTpsCam.manualOverrideTimer = 0;
+    combatTpsCam.yawVel = 0;
+    syncCombatTpsButtonUi();
+    if (typeof showToast === 'function') {
+      showToast(`🎯 시점 전환: ${nextTgt.label} (${nextIdx + 1}/${targets.length})`);
+    }
+    return;
+  }
+
+  setCombatTpsLockOff();
+}
+
 function toggleCombatTpsEnabled(forceVal = null) {
   combatTpsCam.enabled = typeof forceVal === 'boolean' ? forceVal : !combatTpsCam.enabled;
-  if (!combatTpsCam.enabled) {
-    combatTpsCam.gimmickPaused = false;
-    combatTpsCam.attackAlignTimer = 0;
-  }
   saveCombatTpsPrefs();
   resetCombatTpsCamera();
   if (typeof applyTownCameraFov === 'function') {
@@ -2003,7 +2085,7 @@ function toggleCombatTpsEnabled(forceVal = null) {
   if (typeof showToast === 'function') {
     showToast(
       combatTpsCam.enabled
-        ? '🎥 3인칭 추격 시점 ON ([🎯 보스 고정] · [⚔️ 공격 시야] 자유 조합 가능)'
+        ? '🎥 3인칭 시점 ON (던전 · 보스전 · 결투장 적용 · [🎯 시점 고정] 타겟 전환 지원)'
         : '🎥 기본 탑뷰 시점으로 전환했습니다.'
     );
   }
@@ -2012,13 +2094,13 @@ function toggleCombatTpsEnabled(forceVal = null) {
 
 function toggleCombatTpsLockOn(forceVal = null) {
   const nextLock = typeof forceVal === 'boolean' ? forceVal : !combatTpsCam.lockOn;
-  combatTpsCam.lockOn = nextLock;
-  if (nextLock) {
-    combatTpsCam.enabled = true;
-    combatTpsCam.attackAlign = false;
-    combatTpsCam.attackAlignTimer = 0;
+  if (!nextLock) {
+    setCombatTpsLockOff();
+    return false;
   }
-  combatTpsCam.gimmickPaused = false;
+  combatTpsCam.enabled = true;
+  combatTpsCam.lockOn = true;
+  combatTpsCam.lockedTargetId = null;
   combatTpsCam.manualOverrideTimer = 0;
   saveCombatTpsPrefs();
   resetCombatTpsCamera();
@@ -2027,39 +2109,9 @@ function toggleCombatTpsLockOn(forceVal = null) {
   }
   syncCombatTpsButtonUi();
   if (typeof showToast === 'function') {
-    if (combatTpsCam.lockOn) {
-      showToast('🎯 시선 고정 ON (파괴 패턴 출현 시 자동으로 자유 시야 전환!)');
-    } else {
-      showToast('🎥 시선 고정 OFF — 자유 추격 시점으로 전환');
-    }
+    showToast('🎯 시점 고정 ON (대상이 여러 개면 누를 때마다 타겟 전환!)');
   }
-  return combatTpsCam.lockOn;
-}
-
-function toggleCombatTpsAttackAlign(forceVal = null) {
-  const nextAtk = typeof forceVal === 'boolean' ? forceVal : !combatTpsCam.attackAlign;
-  combatTpsCam.attackAlign = nextAtk;
-  if (nextAtk) {
-    combatTpsCam.enabled = true;
-    combatTpsCam.lockOn = false;
-    combatTpsCam.gimmickPaused = false;
-  } else {
-    combatTpsCam.attackAlignTimer = 0;
-  }
-  combatTpsCam.manualOverrideTimer = 0;
-  saveCombatTpsPrefs();
-  if (typeof applyTownCameraFov === 'function') {
-    applyTownCameraFov(state?.mode === 'town');
-  }
-  syncCombatTpsButtonUi();
-  if (typeof showToast === 'function') {
-    if (combatTpsCam.attackAlign) {
-      showToast('⚔️ 공격 방향 시야 맞춤 ON — 공격·스킬을 쓰면 해당 방향으로 시야가 자동 정렬됩니다!');
-    } else {
-      showToast('🎥 공격 방향 시야 맞춤 OFF — 일반 추격 시점으로 전환');
-    }
-  }
-  return combatTpsCam.attackAlign;
+  return true;
 }
 
 function applyTownCameraFov(isTown) {
@@ -2402,8 +2454,8 @@ const saoTpsOcclusionGuard = (() => {
   const rebuildCacheForCurrentFloor = () => {
     restoreAll();
     occluderMeshes = [];
-    const fl = Number(state?.currentFloor || 1);
     const ct = String(state?.combatType || '');
+    const fl = ct === 'duel' ? 'duel' : Number(state?.currentFloor || 1);
     cachedFloor = fl;
     cachedCombatType = ct;
     const roots = _floorArenaRootsMap[fl];
@@ -2431,8 +2483,8 @@ const saoTpsOcclusionGuard = (() => {
   };
 
   const ensureCache = () => {
-    const fl = Number(state?.currentFloor || 1);
     const ct = String(state?.combatType || '');
+    const fl = ct === 'duel' ? 'duel' : Number(state?.currentFloor || 1);
     if (fl !== cachedFloor || ct !== cachedCombatType) {
       rebuildCacheForCurrentFloor();
     }
@@ -2466,12 +2518,19 @@ const saoTpsOcclusionGuard = (() => {
       }
     };
 
-    // Ray 1: Player chest -> Camera (clears walls/rails/wheels blocking the character)
+    // Ray 1 & 2: Player chest & head -> Camera
     castCheck(px, 1.35, pz);
-    // Ray 2: Player head -> Camera (clears overhanging sails/arches/branches)
     castCheck(px, 2.35, pz);
-    // Ray 3: Forward look point -> Camera (clears huge ghost sails/masts hanging right in front of the lens!)
+    // Ray 3: Forward look point -> Camera (clears huge sails/masts/walls blocking the lens!)
     castCheck((px + lookX) * 0.5, 1.65, (pz + lookZ) * 0.5);
+    // Ray 4 & 5: Left/Right shoulder offset -> Camera (clears wide pillars & arena walls right behind camera)
+    const sdX = camX - px;
+    const sdZ = camZ - pz;
+    const sdLen = Math.hypot(sdX, sdZ) || 1;
+    const perpX = -sdZ / sdLen;
+    const perpZ = sdX / sdLen;
+    castCheck(px + perpX * 0.65, 1.55, pz + perpZ * 0.65);
+    castCheck(px - perpX * 0.65, 1.55, pz - perpZ * 0.65);
 
     // Apply visibility delta cleanly
     hiddenNow.forEach((m) => {
@@ -2490,7 +2549,59 @@ const saoTpsOcclusionGuard = (() => {
 
   return { applySightlineCheck, restoreAll, invalidate: () => { cachedFloor = -1; restoreAll(); } };
 })();
-const duelArena = createDuelArena(scene);
+const duelArena = _createTrackedFloorArena('duel', createDuelArena);
+
+// V21.131 Crisp 3D Pulsing Target Lock-On Ring (clearly highlights which Boss/Totem/Crystal/Mob/Opp is locked!)
+const saoTpsLockReticle = (() => {
+  const grp = new THREE.Group();
+  grp.visible = false;
+  grp.renderOrder = 14;
+
+  const outerRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.88, 1.04, 32),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.90, side: THREE.DoubleSide, depthWrite: false })
+  );
+  outerRing.rotation.x = -Math.PI / 2;
+  grp.add(outerRing);
+
+  const innerRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.58, 0.66, 24),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+  );
+  innerRing.rotation.x = -Math.PI / 2;
+  grp.add(innerRing);
+
+  for (let i = 0; i < 4; i++) {
+    const ang = (i * Math.PI) / 2;
+    const tick = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.14, 0.34),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false })
+    );
+    tick.rotation.x = -Math.PI / 2;
+    tick.rotation.z = -ang;
+    tick.position.set(Math.sin(ang) * 1.12, 0.01, Math.cos(ang) * 1.12);
+    grp.add(tick);
+  }
+  scene.add(grp);
+
+  return {
+    update: (target, nowSec) => {
+      if (!target || typeof target.x !== 'number' || typeof target.z !== 'number') {
+        grp.visible = false;
+        return;
+      }
+      grp.visible = true;
+      grp.position.set(target.x, 0.08, target.z);
+      const baseR = Math.max(0.70, Number(target.radius || 0.85));
+      const pulse = 1.0 + Math.sin(nowSec * 6.0) * 0.07;
+      grp.scale.set(baseR * pulse, 1, baseR * pulse);
+      grp.rotation.y = nowSec * 1.6;
+    },
+    hide: () => {
+      grp.visible = false;
+    }
+  };
+})();
 const combatVfx = createCombatVfxManager(scene);
 
 // Smart Hero Builder: Uses Kirito (male) / Yuuki (female) GLB for all weapon types
@@ -2863,6 +2974,7 @@ function setDuelArenaVisual() {
   scene.fog.density = 0.0052;
   dirLight.color.setHex(0xf4f9ff);
   dirLight.intensity = 1.55;
+  if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.invalidate();
 }
 
 function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
@@ -7848,6 +7960,7 @@ function enterTown() {
   state.player.x = 0; state.player.z = 8.6; state.player.rotY = Math.PI;
   resetTownCamera();
   if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
+  if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
   syncCombatTpsButtonUi();
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
@@ -10183,9 +10296,6 @@ function performAttack(skillObj = null) {
   }
   if (state.player.mesh) {
     state.player.mesh.rotation.y = state.player.rotY;
-  }
-  if (typeof triggerTpsAttackAlign === 'function') {
-    triggerTpsAttackAlign(state.player.rotY);
   }
   const aimX = Math.sin(state.player.rotY);
   const aimZ = Math.cos(state.player.rotY);
@@ -19028,9 +19138,6 @@ function startSkillChargeCast(slotIdx, skillObj) {
   if (state.player.mesh) {
     state.player.mesh.rotation.y = state.player.rotY;
   }
-  if (typeof triggerTpsAttackAlign === 'function') {
-    triggerTpsAttackAlign(state.player.rotY);
-  }
 
   const chargeDurSec = saoSkillChargeAudio.getExpectedDurationSec();
   const token = ++_skillChargeTokenSeq;
@@ -20612,8 +20719,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_131Note = {
+    version: 'v2.1.131 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[공격 시야 기능 완전 제거] 불편했던 [⚔️ 공격 시야] 버튼 및 관련 회전 로직을 전투 화면과 설정에서 완전히 제거',
+      '[벽 근처 3인칭 시야 과도한 확대(가까워짐) 수정] 벽에 붙었을 때 카메라가 4.4m까지 지나치게 당겨지던 문제를 해결 — 여유 최소 거리(기본 거리의 80% · 8.6~9.3m)를 보장하고 5방향 시야선 가림 가드로 벽·기둥만 부드럽게 비워 쾌적한 시야 유지',
+      '[결투장(1:1 AI·멀티) 3인칭 시점 & 상대 시점 고정 확대 적용] 던전·보스전뿐 아니라 결투장에서도 [🎥 3인칭] 및 [🎯 상대 고정] 시점을 그대로 사용할 수 있도록 확장',
+      '[다중 타겟 시점 고정 전환(사이클) + 3D 락온 링 추가] 보스·파괴 오브젝트(토템·치유꽃·화약통·영혼수정)·소환몹·던전 몬스터 등 고정 가능한 대상이 여러 개일 때 [🎯 대상명 (N/M) ↻] 버튼을 누를 때마다 다음 대상으로 시점이 즉시 전환되며, 현재 고정된 대상 발밑에 황금 3D 락온 링 표시 (옆의 [✕] 버튼으로 언제든 1탭 해제)'
+    ]
+  };
   const v2_1_130Note = {
-    version: 'v2.1.130 (현재 버전)',
+    version: 'v2.1.130',
     date: '2026-12-09',
     items: [
       '[3인칭 벽·외곽 시야 가림 방지 (배경 100% 보존)] 아레나 외곽으로 이동했을 때 카메라가 벽·난간·선박 돛·타륜 뒤로 빠져 시야가 가려지던 문제를 해결 — 카메라가 아레나 경계 안에서 부드럽게 당겨지며 각도를 올려 시야를 확보하고, 그래도 시야선을 가로막는 오브젝트만 일시 숨김 후 이동 시 즉시 복원',
@@ -22378,7 +22495,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -22984,12 +23101,7 @@ function renderPartyModal() {
             ${combatTpsCam.enabled ? '🎥 3인칭 추격 시점: ON' : '🎥 3인칭 추격 시점: OFF'}
           </button>
           <button type="button" class="sao-test-btn wep${combatTpsCam.enabled && combatTpsCam.lockOn ? ' active' : ''}" id="btn-test-tps-a-settings">
-            ${combatTpsCam.enabled && combatTpsCam.lockOn ? '🎯 보스·시선 고정: ON' : '🎯 보스·시선 고정: OFF'}
-          </button>
-        </div>
-        <div class="sao-test-row" style="margin-top:6px">
-          <button type="button" class="sao-test-btn wep${combatTpsCam.enabled && combatTpsCam.attackAlign ? ' active' : ''}" id="btn-test-tps-atk-settings" style="grid-column:1 / -1">
-            ${combatTpsCam.enabled && combatTpsCam.attackAlign ? '⚔️ 공격 방향 시야 맞춤: ON' : '⚔️ 공격 방향 시야 맞춤: OFF'}
+            ${combatTpsCam.enabled && combatTpsCam.lockOn ? '🎯 시점 고정 (타겟 전환): ON' : '🎯 시점 고정 (타겟 전환): OFF'}
           </button>
         </div>
         <div class="sao-test-row" style="margin-top:6px">
@@ -23030,9 +23142,6 @@ function renderPartyModal() {
     });
     document.getElementById('btn-test-tps-a-settings')?.addEventListener('click', () => {
       toggleCombatTpsLockOn();
-    });
-    document.getElementById('btn-test-tps-atk-settings')?.addEventListener('click', () => {
-      toggleCombatTpsAttackAlign();
     });
 
     document.getElementById('btn-test-ruby-500')?.addEventListener('click', () => {
@@ -23954,13 +24063,9 @@ function animate(now) {
     const vpB = getViewportModeInfo();
     const cY = vpB.isPortrait ? 15.5 : (vpB.isMobileLandscape ? 13.8 : 14.6);
     const cZ = vpB.isPortrait ? 11.5 : (vpB.isMobileLandscape ? 10.8 : 11.8);
-    if (state.combatType === 'duel' && state.duel?.opp) {
-      const focusX = state.player.x * 0.68 + state.duel.opp.x * 0.32;
-      const focusZ = state.player.z * 0.68 + state.duel.opp.z * 0.32;
-      _camGoalVec.set(focusX + shakeX, cY + 0.3, focusZ + cZ + 0.6 + shakeZ);
-      camera.position.lerp(_camGoalVec, 0.12);
-      camera.lookAt(focusX, 0.7, focusZ - 0.8);
-    } else if (state.spectateMode && state.player.downed && isOnlineMultiParty(save) && !state.victoryPending) {
+    if (state.spectateMode && state.player.downed && isOnlineMultiParty(save) && !state.victoryPending) {
+      if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
+      if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
       const aliveSpecs = getAliveSpectatePeers();
       if (aliveSpecs.length > 0) {
         state.partyWipeGraceTimer = 0;
@@ -23984,20 +24089,7 @@ function animate(now) {
         }
       }
     } else if (isCombatTpsActive()) {
-      // V21.129 Wide 3rd-Person Follow View + Smart Boss Lock-On (Auto-pauses on destructible gimmicks!)
-      const gimmickActiveNow = combatTpsCam.lockOn && hasAliveDestructibleGimmick();
-      if (gimmickActiveNow !== Boolean(combatTpsCam.gimmickPaused)) {
-        combatTpsCam.gimmickPaused = gimmickActiveNow;
-        syncCombatTpsButtonUi();
-        if (typeof showToast === 'function') {
-          showToast(
-            gimmickActiveNow
-              ? '🔓 파괴 패턴 출현! 시선 고정 일시 해제 (파괴 완료 시 자동 복귀)'
-              : '🎯 파괴 완료! 보스 시선 고정 자동 복귀'
-          );
-        }
-      }
-
+      // V21.131 Wide 3rd-Person Camera (Dungeon + Boss + Duel) + Multi-Target Lock-On Cycling + Relaxed Wall Guard
       const camMode = getCombatTpsMode();
       if (!combatTpsCam.initialized) {
         resetCombatTpsCamera();
@@ -24006,58 +24098,63 @@ function animate(now) {
         combatTpsCam.manualOverrideTimer = Math.max(0, combatTpsCam.manualOverrideTimer - dt);
       }
 
-      if ((combatTpsCam.attackAlignTimer || 0) > 0) {
-        combatTpsCam.attackAlignTimer = Math.max(0, combatTpsCam.attackAlignTimer - dt);
+      const allLockTargets = getCombatTpsLockableTargets();
+      let lockTarget = null;
+      if (camMode === 'lockon') {
+        lockTarget = getCombatTpsLockTarget();
+      }
+      const lockUiSig = `${camMode}|${state.combatType}|${lockTarget ? lockTarget.id : ''}|${allLockTargets.length}`;
+      if (combatTpsCam.lastUiSig !== lockUiSig) {
+        combatTpsCam.lastUiSig = lockUiSig;
+        syncCombatTpsButtonUi();
       }
 
-      let lockTarget = null;
+      if (typeof saoTpsLockReticle !== 'undefined') {
+        if (camMode === 'lockon' && lockTarget) {
+          saoTpsLockReticle.update(lockTarget, now * 0.001);
+        } else {
+          saoTpsLockReticle.hide();
+        }
+      }
+
       if (combatTpsCam.touchId === null && (combatTpsCam.manualOverrideTimer || 0) <= 0) {
-        if (camMode === 'lockon') {
-          lockTarget = getCombatTpsLockTarget();
-          if (lockTarget) {
-            const ldx = state.player.x - lockTarget.x;
-            const ldz = state.player.z - lockTarget.z;
-            const lDist = Math.hypot(ldx, ldz);
-            if (lDist > 1.15) {
-              const wantYaw = Math.atan2(ldx, ldz);
-              const lockAlpha = Math.min(1, 1 - Math.exp(-5.4 * dt));
-              combatTpsCam.yaw = lerpAngle(combatTpsCam.yaw, wantYaw, lockAlpha);
-            }
+        if (camMode === 'lockon' && lockTarget) {
+          const ldx = state.player.x - lockTarget.x;
+          const ldz = state.player.z - lockTarget.z;
+          const lDist = Math.hypot(ldx, ldz);
+          if (lDist > 1.15) {
+            const wantYaw = Math.atan2(ldx, ldz);
+            const lockAlpha = Math.min(1, 1 - Math.exp(-5.6 * dt));
+            combatTpsCam.yaw = lerpAngle(combatTpsCam.yaw, wantYaw, lockAlpha);
           }
         } else if (camMode === 'follow') {
-          if (combatTpsCam.attackAlign && (combatTpsCam.attackAlignTimer || 0) > 0) {
-            // V21.130 Attack-Align Mode: smoothly rotate camera behind the exact direction the player attacked!
-            const alignAlpha = Math.min(1, 1 - Math.exp(-7.8 * dt));
-            combatTpsCam.yaw = lerpAngle(combatTpsCam.yaw, combatTpsCam.attackAlignYaw, alignAlpha);
-            combatTpsCam.yawVel *= Math.max(0, 1 - Math.min(1, 12.0 * dt));
+          const isPureBackRun = rawLen > 0.14 && rawMz > 0.52 && Math.abs(rawMx) < 0.36;
+          if (!isPureBackRun && rawLen > 0.14 && Math.abs(rawMx) > 0.15) {
+            const normX = Math.min(1, (Math.abs(rawMx) - 0.15) / 0.85);
+            const targetVel = -Math.sign(rawMx) * Math.pow(normX, 1.15) * 1.65;
+            const vAlpha = Math.min(1, 1 - Math.exp(-6.5 * dt));
+            combatTpsCam.yawVel += (targetVel - combatTpsCam.yawVel) * vAlpha;
+            combatTpsCam.yaw += combatTpsCam.yawVel * dt;
           } else {
-            const isPureBackRun = rawLen > 0.14 && rawMz > 0.52 && Math.abs(rawMx) < 0.36;
-            if (!isPureBackRun && rawLen > 0.14 && Math.abs(rawMx) > 0.15) {
-              const normX = Math.min(1, (Math.abs(rawMx) - 0.15) / 0.85);
-              const targetVel = -Math.sign(rawMx) * Math.pow(normX, 1.15) * 1.65;
-              const vAlpha = Math.min(1, 1 - Math.exp(-6.5 * dt));
-              combatTpsCam.yawVel += (targetVel - combatTpsCam.yawVel) * vAlpha;
+            combatTpsCam.yawVel *= Math.max(0, 1 - Math.min(1, 9.0 * dt));
+            if (Math.abs(combatTpsCam.yawVel) > 0.001) {
               combatTpsCam.yaw += combatTpsCam.yawVel * dt;
             } else {
-              combatTpsCam.yawVel *= Math.max(0, 1 - Math.min(1, 9.0 * dt));
-              if (Math.abs(combatTpsCam.yawVel) > 0.001) {
-                combatTpsCam.yaw += combatTpsCam.yawVel * dt;
-              } else {
-                combatTpsCam.yawVel = 0;
-              }
+              combatTpsCam.yawVel = 0;
             }
           }
         }
       }
 
-      // V21.130 Smart Arena Wall Spring-Arm Pull-In + Pitch Lift (keeps camera inside arena walls/rails!)
+      // V21.131 Comfortable Spacious Wall Framing: never zooms too close (min 80% of baseDist!)
       const baseDist = vpB.isPortrait ? 11.6 : (vpB.isMobileLandscape ? 10.8 : 11.2);
+      const minComfortDist = baseDist * 0.80;
       const basePitch = vpB.isPortrait ? 0.42 : 0.39;
       const baseHoriz = Math.cos(basePitch) * baseDist;
       const camDirX = Math.sin(combatTpsCam.yaw);
       const camDirZ = Math.cos(combatTpsCam.yaw);
 
-      const safeCamRadius = 16.5;
+      const safeCamRadius = 21.5;
       const pxNow = state.player.x;
       const pzNow = state.player.z;
       const bDot = pxNow * camDirX + pzNow * camDirZ;
@@ -24069,13 +24166,13 @@ function animate(now) {
       } else {
         maxAllowedHoriz = Math.max(0, -2 * bDot - 0.35);
       }
-      const clampedHoriz = Math.max(3.6, Math.min(baseHoriz, maxAllowedHoriz));
-      const desiredDist = Math.max(4.4, Math.min(baseDist, clampedHoriz / Math.cos(basePitch)));
-      // Smoothly lift camera pitch as spring-arm pulls in near a wall so view glides over obstacles cleanly!
-      const wallSqueeze = Math.max(0, Math.min(1, (baseDist - desiredDist) / Math.max(1, baseDist - 4.4)));
-      const desiredPitch = basePitch + wallSqueeze * 0.44;
+      const minHoriz = Math.cos(basePitch) * minComfortDist;
+      const clampedHoriz = Math.max(minHoriz, Math.min(baseHoriz, maxAllowedHoriz));
+      const desiredDist = Math.max(minComfortDist, Math.min(baseDist, clampedHoriz / Math.cos(basePitch)));
+      const wallSqueeze = Math.max(0, Math.min(1, (baseDist - desiredDist) / Math.max(0.5, baseDist - minComfortDist)));
+      const desiredPitch = basePitch + wallSqueeze * 0.16;
 
-      const distRate = desiredDist < (combatTpsCam.curDist || baseDist) ? 14.0 : 5.2;
+      const distRate = desiredDist < (combatTpsCam.curDist || baseDist) ? 9.0 : 5.0;
       const dAlpha = Math.min(1, 1 - Math.exp(-distRate * dt));
       combatTpsCam.curDist = (combatTpsCam.curDist || baseDist) + (desiredDist - (combatTpsCam.curDist || baseDist)) * dAlpha;
       combatTpsCam.curPitch = (combatTpsCam.curPitch || basePitch) + (desiredPitch - (combatTpsCam.curPitch || basePitch)) * dAlpha;
@@ -24084,7 +24181,7 @@ function animate(now) {
       const effPitch = combatTpsCam.curPitch;
       const horizDist = Math.cos(effPitch) * effDist;
       const camY = 1.60 + Math.sin(effPitch) * effDist;
-      const tpsLookAhead = (vpB.isPortrait ? 3.8 : (vpB.isMobileLandscape ? 3.5 : 3.7)) * (0.65 + 0.35 * (effDist / baseDist));
+      const tpsLookAhead = vpB.isPortrait ? 3.8 : (vpB.isMobileLandscape ? 3.5 : 3.7);
       const tpsLookY = vpB.isPortrait ? 1.45 : (vpB.isMobileLandscape ? 1.45 : 1.50);
 
       const tpsShakeX = shakeX * 0.10;
@@ -24101,12 +24198,20 @@ function animate(now) {
       }
       camera.lookAt(lookX, tpsLookY, lookZ);
 
-      // Non-destructively hide ONLY props directly intersecting the sightline (sails/wheels/walls/pillars)
       if (typeof saoTpsOcclusionGuard !== 'undefined') {
         saoTpsOcclusionGuard.applySightlineCheck(pxNow, pzNow, lookX, lookZ, finalCamX, camY, finalCamZ);
       }
+    } else if (state.combatType === 'duel' && state.duel?.opp) {
+      if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
+      if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
+      const focusX = state.player.x * 0.68 + state.duel.opp.x * 0.32;
+      const focusZ = state.player.z * 0.68 + state.duel.opp.z * 0.32;
+      _camGoalVec.set(focusX + shakeX, cY + 0.3, focusZ + cZ + 0.6 + shakeZ);
+      camera.position.lerp(_camGoalVec, 0.12);
+      camera.lookAt(focusX, 0.7, focusZ - 0.8);
     } else {
       if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
+      if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
       _camGoalVec.set(state.player.x + shakeX, cY, state.player.z + cZ + shakeZ);
       camera.position.lerp(_camGoalVec, 0.12);
       camera.lookAt(state.player.x, 0.65, state.player.z - (vpB.isPortrait ? 1.5 : 1.15));
@@ -35439,16 +35544,20 @@ function ensureResponsivePcLandscapeUI() {
         flex-wrap: wrap !important;
         justify-content: flex-end !important;
         align-items: center !important;
-        max-width: 198px !important;
+        max-width: 248px !important;
         gap: 5px !important;
         pointer-events: auto !important;
         touch-action: manipulation !important;
+      }
+      #sao-tps-test-group.sao-tps-test-group.is-duel {
+        top: 146px !important;
       }
       #sao-tps-test-group.hidden,
       #combat-controls.town-move-only #sao-tps-test-group {
         display: none !important;
       }
-      body.sao-vp-wide #sao-tps-test-group.sao-tps-test-group {
+      body.sao-vp-wide #sao-tps-test-group.sao-tps-test-group,
+      body.sao-vp-wide #sao-tps-test-group.sao-tps-test-group.is-duel {
         top: 52px !important;
         right: max(12px, env(safe-area-inset-right)) !important;
         max-width: none !important;
@@ -35472,11 +35581,11 @@ function ensureResponsivePcLandscapeUI() {
         user-select: none !important;
         -webkit-user-select: none !important;
       }
-      #sao-tps-test-group .sao-tps-test-btn.mode-atk.active {
-        background: linear-gradient(135deg, rgba(168, 85, 247, 0.42), rgba(124, 58, 237, 0.52)) !important;
-        border-color: rgba(216, 180, 254, 0.92) !important;
-        color: #f3e8ff !important;
-        box-shadow: 0 0 14px rgba(168, 85, 247, 0.58), 0 4px 12px rgba(0, 0, 0, 0.42) !important;
+      #sao-tps-test-group .sao-tps-test-btn.mode-unlock {
+        padding: 5px 8px !important;
+        background: rgba(127, 29, 29, 0.78) !important;
+        border-color: rgba(248, 113, 113, 0.78) !important;
+        color: #fecaca !important;
       }
       #sao-tps-test-group .sao-tps-test-btn.mode-a.active {
         background: linear-gradient(135deg, rgba(245, 158, 11, 0.36), rgba(217, 119, 6, 0.48)) !important;
@@ -35492,12 +35601,6 @@ function ensureResponsivePcLandscapeUI() {
       }
       #sao-tps-test-group .sao-tps-test-btn.hidden {
         display: none !important;
-      }
-      #sao-tps-test-group .sao-tps-test-btn.gimmick-free {
-        background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(6, 182, 212, 0.44)) !important;
-        border-color: rgba(110, 231, 183, 0.90) !important;
-        color: #d1fae5 !important;
-        box-shadow: 0 0 14px rgba(52, 211, 153, 0.55), 0 4px 12px rgba(0, 0, 0, 0.42) !important;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
