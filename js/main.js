@@ -4219,7 +4219,7 @@ initPartyBoardUI({
     if (hit.target === 'mob' && (state.combatType === 'dungeon' || state.combatType === 'boss')) {
       const m = state.mobs.find((x) => x.id === hit.mobId);
       if (m && m.hp > 0) {
-        damageMob(m, hit.dmg, Boolean(hit.crit), hit.stagger || 0, hit.dmgType || 'phys', null, true);
+        damageMob(m, hit.dmg, Boolean(hit.crit), hit.stagger || 0, hit.dmgType || 'phys', null, true, { isBasicAttack: Boolean(hit.isBasic) });
         broadcastOnlineWorld(buildHostWorldSnapshot(), true);
       }
     } else if (hit.target === 'boss' && state.combatType === 'boss' && state.boss && state.boss.hp > 0) {
@@ -9398,7 +9398,11 @@ function grantPersonalMobKillReward(mob) {
   }
 }
 
-function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', elemInfo = null, fromRemote = false) {
+const MOB_BASIC_HITSTUN_DUR = 0.34;
+const MOB_BASIC_COUNTER_THRESHOLD = 4;
+const MOB_BASIC_HIT_DECAY_SEC = 2.8;
+
+function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', elemInfo = null, fromRemote = false, opts = null) {
   if (!mob || mob.hp <= 0) return;
   let finalDmg = dmg;
   if (elemInfo && elemInfo.mult !== 1.0) finalDmg = Math.max(1, Math.round(finalDmg * elemInfo.mult));
@@ -9436,7 +9440,8 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
       dmg: finalDmg,
       crit: isCrit,
       stagger: staggerGain,
-      dmgType
+      dmgType,
+      isBasic: Boolean(opts && opts.isBasicAttack)
     });
     if (predictedHp <= 0 && !mob._predictedDead) {
       mob.hp = 0;
@@ -9463,6 +9468,47 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
   }
 
   mob.hp = Math.max(0, mob.hp - finalDmg);
+
+  // V21.118: Normal Mobs (!isMidBoss) flinch on character basic attacks; after 4 basic hits they super-armor into a Forced Counter-Attack!
+  if (mob.hp > 0 && !mob.isMidBoss && opts && opts.isBasicAttack) {
+    const hasSuperArmor = (mob.forcedCounterTimer || 0) > 0 || Boolean(mob.forceCounterPending);
+    const alreadyHardCc = (mob.parryStunTimer || 0) > 0 || (mob.staggeredTimer || 0) > 0 || (mob.kbTimer || 0) > 0;
+    if (!hasSuperArmor && !alreadyHardCc) {
+      mob.basicHitStunCount = (mob.basicHitStunCount || 0) + 1;
+      mob.basicHitDecayTimer = MOB_BASIC_HIT_DECAY_SEC;
+      if (mob.basicHitStunCount >= MOB_BASIC_COUNTER_THRESHOLD) {
+        mob.basicHitStunCount = 0;
+        mob.basicHitStunTimer = 0;
+        mob.forceCounterPending = true;
+        mob.forceCounterTimeout = 1.40;
+        mob.forcedCounterTimer = 1.15;
+        mob.atkTimer = 0;
+        mob.swingTimer = 0;
+        mob.chargeTimer = 0;
+        if (Array.isArray(mob.pendingHits)) mob.pendingHits.length = 0;
+        if (!fromRemote && !state.player.downed) {
+          mob.aggroTargetId = 'player';
+          mob.aggroTimer = 3.5;
+        }
+        combatVfx.spawnSkillWave({ x: mob.x, z: mob.z, color: 0xf97316, maxRadius: 1.95, duration: 0.30 });
+        combatVfx.spawnHitSparks({ x: mob.x, y: 1.0, z: mob.z, color: 0xf97316, count: 12 });
+        spawnFloatingText('💢 강제 반격!', mob.x, mob.z, '#fb923c');
+      } else {
+        mob.basicHitStunTimer = MOB_BASIC_HITSTUN_DUR;
+        mob.swingTimer = 0;
+        mob.chargeTimer = 0;
+        if (Array.isArray(mob.pendingHits)) mob.pendingHits.length = 0;
+        if (!fromRemote) {
+          const ndx = mob.x - state.player.x;
+          const ndz = mob.z - state.player.z;
+          const nd = Math.hypot(ndx, ndz) || 1;
+          mob.x += (ndx / nd) * 0.14;
+          mob.z += (ndz / nd) * 0.14;
+          clampArenaPos(mob);
+        }
+      }
+    }
+  }
 
   if (mob.isMidBoss && mob.staggeredTimer <= 0 && staggerGain > 0) {
     const extraPeers = Object.values(state.remotePeers).filter((p) => p && !p.downed && p.mode === 'combat').length;
@@ -12355,7 +12401,7 @@ function performAttack(skillObj = null) {
             ? state.mobs.filter((m) => m.hp > 0 && Math.hypot(m.x - hitMob.x, m.z - hitMob.z) <= splashRadius)
             : [hitMob];
           if (!targets.includes(hitMob) && hitMob.hp > 0) targets.push(hitMob);
-          targets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers)));
+          targets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers), false, { isBasicAttack: !skillObj }));
           if (skillObj) state.shakeTimer = 0.12;
         }
       );
@@ -12372,7 +12418,7 @@ function performAttack(skillObj = null) {
 
     if (hitTargets.length > 0) {
       onBasicAttackMpGain();
-      hitTargets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers)));
+      hitTargets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers), false, { isBasicAttack: !skillObj }));
       if (skillObj) state.shakeTimer = 0.12;
     }
     return;
@@ -12384,7 +12430,7 @@ function performAttack(skillObj = null) {
   const applyHitToBossEntity = (targetEntity, isTotem) => {
     onBasicAttackMpGain();
     if (!isTotem && targetEntity && targetEntity !== state.boss && state.mobs.includes(targetEntity)) {
-      damageMob(targetEntity, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, targetEntity.element || 'none', stats.elementPowers));
+      damageMob(targetEntity, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, targetEntity.element || 'none', stats.elementPowers), false, { isBasicAttack: !skillObj });
       if (skillObj) state.shakeTimer = 0.12;
       return;
     }
@@ -13648,11 +13694,27 @@ function updateMobs(dt) {
 
   state.mobs.forEach((m) => {
     const mCtrl = m.mesh?.userData?.animCtrl;
-    // v21.47 Perfect Parry 0.3s Stagger/Stun!
+    if ((m.forcedCounterTimer || 0) > 0) {
+      m.forcedCounterTimer = Math.max(0, m.forcedCounterTimer - dt);
+    }
+    if ((m.basicHitDecayTimer || 0) > 0) {
+      m.basicHitDecayTimer -= dt;
+      if (m.basicHitDecayTimer <= 0) m.basicHitStunCount = 0;
+    }
+    if (m.forceCounterPending) {
+      m.forceCounterTimeout = (m.forceCounterTimeout || 0) - dt;
+      if (m.forceCounterTimeout <= 0) m.forceCounterPending = false;
+    }
+
+    // v21.47 Perfect Parry Stagger/Stun (can interrupt even a Forced Counter-Attack!)
     if ((m.parryStunTimer || 0) > 0) {
       m.parryStunTimer = Math.max(0, m.parryStunTimer - dt);
+      m.basicHitStunTimer = 0;
+      m.forceCounterPending = false;
+      m.forcedCounterTimer = 0;
       if (Array.isArray(m.pendingHits)) m.pendingHits.length = 0;
       m.chargeTimer = 0;
+      if (m.mesh) m.mesh.rotation.x = 0;
       if (mCtrl) {
         mCtrl.setLocomotion('idle', 0.3);
         mCtrl.update(dt);
@@ -13697,6 +13759,34 @@ function updateMobs(dt) {
       return;
     } else if (mCtrl) {
       mCtrl.staggered = false;
+    }
+
+    // V21.118: Normal Mob Basic-Attack Hitstun (interrupts movement & early windup with visible recoil!)
+    if ((m.basicHitStunTimer || 0) > 0 && !m.forceCounterPending && (m.forcedCounterTimer || 0) <= 0) {
+      m.basicHitStunTimer = Math.max(0, m.basicHitStunTimer - dt);
+      if (Array.isArray(m.pendingHits)) m.pendingHits.length = 0;
+      m.chargeTimer = 0;
+      m.swingTimer = 0;
+      if (m.mesh) {
+        const hpRatio = m.basicHitStunTimer / Math.max(0.01, MOB_BASIC_HITSTUN_DUR);
+        const jitter = Math.sin(performance.now() * 0.085) * 0.045 * hpRatio;
+        m.mesh.position.set(m.x + jitter, 0, m.z);
+        m.mesh.rotation.x = -0.16 * hpRatio;
+        m.mesh.rotation.z = Math.sin(performance.now() * 0.07) * 0.11 * hpRatio;
+        if (m.basicHitStunTimer <= 0) {
+          m.mesh.position.set(m.x, 0, m.z);
+          m.mesh.rotation.x = 0;
+          m.mesh.rotation.z = 0;
+        }
+      }
+      if (mCtrl) {
+        mCtrl.setLocomotion('idle', 0.45);
+        mCtrl.update(dt);
+      }
+      return;
+    } else if (m.mesh && mCtrl) {
+      m.mesh.rotation.x = 0;
+      m.mesh.rotation.z = 0;
     }
 
     m.aggroTimer = Math.max(0, (m.aggroTimer || 0) - dt);
@@ -13954,7 +14044,16 @@ function updateMobs(dt) {
     m.atkTimer -= dt;
     const isMidSwing = m.swingTimer > 0 || (m.chargeTimer || 0) > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
     const triggerDist = isPigMob ? (m.isMidBoss ? 5.2 : 4.5) : (isGhoulMob ? (m.isMidBoss ? 5.4 : 4.6) : (m.range + 0.95));
-    if (m.atkTimer <= 0 && !isMidSwing && dist <= triggerDist) {
+    const doForcedCounter = Boolean(m.forceCounterPending) && dist <= triggerDist + 1.65;
+    if (doForcedCounter || (m.atkTimer <= 0 && !isMidSwing && dist <= triggerDist)) {
+      if (doForcedCounter) {
+        m.forceCounterPending = false;
+        m.swingTimer = 0;
+        m.chargeTimer = 0;
+        if (Array.isArray(m.pendingHits)) m.pendingHits.length = 0;
+        if (m.mesh) { m.mesh.rotation.x = 0; m.mesh.rotation.z = 0; }
+        combatVfx.spawnSkillWave({ x: m.x, z: m.z, color: 0xef4444, maxRadius: 2.05, duration: 0.28 });
+      }
       mobMoving = false;
       m.rotY = Math.atan2(dx, dz);
       m.mesh.rotation.y = m.rotY;
@@ -14152,6 +14251,9 @@ function updateMobs(dt) {
         } else {
           m.pendingHits.push({ delay: 0.15, mult: 1.0, radius: hitR });
         }
+      }
+      if (doForcedCounter) {
+        m.forcedCounterTimer = Math.max(m.forcedCounterTimer || 0, (m.swingTimer || 0.55) + 0.35);
       }
     }
 
@@ -19907,8 +20009,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_118Note = {
+    version: 'v2.1.118 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[기본 몬스터 평타 경직 시스템 추가] 일반 몬스터가 캐릭터 평타에 적중되면 0.34초간 경직(후방 밀림·몸체 흔들림·공격 준비 끊김)이 걸리도록 액션 손맛 강화 (중간보스·층 보스 제외)',
+      '[평타 4회 누적 시 강제 반격(슈퍼아머) 발동] 기본 몬스터가 평타를 4회 연속 맞으면 무한 경직을 방지하기 위해 [💢 강제 반격!] 이펙트와 함께 경직 무시(슈퍼아머) 상태로 즉시 강제 공격을 시전 (강제 반격도 퍼펙트 패링으로 차단 가능 · 2.8초간 미피격 시 누적 초기화)'
+    ]
+  };
   const v2_1_117Note = {
-    version: 'v2.1.117 (현재 버전)',
+    version: 'v2.1.117',
     date: '2026-12-09',
     items: [
       '[플레이어 · AI 동료 · 결투장 AI · 파티원 · 마을 주민/NPC 크기 +16% 소폭 상향] 몬스터와 보스 크기는 그대로 유지하면서 모든 인간형 캐릭터(내 캐릭터·AI 동료·결투장 AI·멀티 파티원)와 마을 광장의 NPC·돌아다니는 주민들의 3D 크기를 1.16배로 살짝 키워 모바일 시인성과 존재감을 개선',
@@ -21571,7 +21681,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
