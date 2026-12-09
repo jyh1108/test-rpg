@@ -2010,8 +2010,8 @@ function resetCombatTpsCamera() {
   const vpR = typeof getViewportModeInfo === 'function' ? getViewportModeInfo() : { isPortrait: true, isMobileLandscape: false };
   combatTpsCam.lockedTargetId = null;
   combatTpsCam.lastUiSig = '';
-  combatTpsCam.curDist = vpR.isPortrait ? 11.6 : (vpR.isMobileLandscape ? 10.8 : 11.2);
-  combatTpsCam.curPitch = vpR.isPortrait ? 0.42 : 0.39;
+  combatTpsCam.curDist = vpR.isPortrait ? 11.6 : (vpR.isMobileLandscape ? 8.4 : 8.6);
+  combatTpsCam.curPitch = vpR.isPortrait ? 0.42 : 0.36;
   if (getCombatTpsMode() === 'lockon') {
     const tgt = getCombatTpsLockTarget();
     if (tgt && Math.hypot(state.player.x - tgt.x, state.player.z - tgt.z) > 0.2) {
@@ -2238,15 +2238,16 @@ function applyTownCameraFov(isTown) {
   const vp = getViewportModeInfo();
   let targetFov = 48;
   if (isTown) {
-    targetFov = vp.isPortrait ? 74 : (vp.isMobileLandscape ? 58 : 54);
+    // V21.136: Match Portrait character scale in Landscape & PC (narrower vertical FOV so wide screens aren't overly zoomed out!)
+    targetFov = vp.isPortrait ? 74 : (vp.isMobileLandscape ? 46 : 46);
   } else if (state?.mode === 'char_select' || state?.mode === 'char_create') {
     targetFov = vp.isPortrait ? 48 : (vp.isMobileLandscape ? 42 : 40);
   } else if (isCombatTpsActive()) {
-    // V21.129 Wider 3rd-Person FOV for comfortable boss & telegraph visibility
-    targetFov = vp.isPortrait ? 68 : (vp.isMobileLandscape ? 60 : 58);
+    // V21.136: Portrait-matched 3rd-Person framing on Landscape Mobile & PC (eliminates tiny-character / ultra-wide look!)
+    targetFov = vp.isPortrait ? 68 : (vp.isMobileLandscape ? 48 : 48);
   } else {
-    // Combat (Dungeon / Boss / Duel): balanced wide visibility on PC & mobile landscape
-    targetFov = vp.isPortrait ? 48 : (vp.isMobileLandscape ? 44 : 43);
+    // Combat Top-Down (Dungeon / Boss / Duel): closer portrait-matched framing on Landscape & PC
+    targetFov = vp.isPortrait ? 48 : (vp.isMobileLandscape ? 38 : 38);
   }
   if (camera.fov !== targetFov) {
     camera.fov = targetFov;
@@ -2257,8 +2258,8 @@ function applyTownCameraFov(isTown) {
 function resetTownCamera() {
   const vp = getViewportModeInfo();
   townCam.yaw = 0;
-  townCam.pitch = vp.isPortrait ? 0.20 : 0.24;
-  townCam.distance = vp.isPortrait ? 15.2 : (vp.isMobileLandscape ? 12.8 : 13.2);
+  townCam.pitch = vp.isPortrait ? 0.20 : 0.23;
+  townCam.distance = vp.isPortrait ? 15.2 : (vp.isMobileLandscape ? 10.2 : 10.6);
 }
 
 const arenaGroup = new THREE.Group();
@@ -20952,8 +20953,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_136Note = {
+    version: 'v2.1.136 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[가로 모드 · PC 카메라 화각·거리 세로 모드 수준으로 밀착 보정] 가로 화면과 PC에서 캐릭터가 너무 작고 맵이 과하게 넓게 보이던 원인을 교정 — 세로 모드는 기존 그대로 유지하면서 가로 모바일과 PC의 3인칭 시점(FOV 48° · 거리 8.4~8.6m), 탑뷰 전투(FOV 38°), 마을(FOV 46° · 거리 10.2~10.6m)을 세로 모드와 비슷한 박진감 있는 캐릭터 크기·거리감으로 맞춤 (화면 회전 시 자동 동기화)'
+    ]
+  };
   const v2_1_135Note = {
-    version: 'v2.1.135 (현재 버전)',
+    version: 'v2.1.135',
     date: '2026-12-09',
     items: [
       '[모바일 공격·가드 버튼 길게 누르기 이미지 팝업 완전 차단] 공격·가드·스킬·회피 버튼을 꾹 누르고 있을 때 모바일 브라우저(삼성 인터넷·크롬·사파리)에서 뜨던 [이미지 공유 / 이미지 다운로드 / 텍스트 추출 / 항목 잘라내기] 팝업을 전면 차단 (모든 버튼 내부 이미지 터치 통과 처리 + -webkit-touch-callout 차단 + 전역 contextmenu/드래그 방지 · 채팅/로그인 입력창은 정상 유지)'
@@ -22768,7 +22776,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -24221,8 +24229,8 @@ function animate(now) {
     let shakeX = 0, shakeZ = 0;
     if (state.shakeTimer > 0) { state.shakeTimer -= dt; shakeX = (Math.random() - 0.5) * 0.45; shakeZ = (Math.random() - 0.5) * 0.45; }
     const vpB = getViewportModeInfo();
-    const cY = vpB.isPortrait ? 15.5 : (vpB.isMobileLandscape ? 13.8 : 14.6);
-    const cZ = vpB.isPortrait ? 11.5 : (vpB.isMobileLandscape ? 10.8 : 11.8);
+    const cY = vpB.isPortrait ? 15.5 : (vpB.isMobileLandscape ? 11.2 : 11.6);
+    const cZ = vpB.isPortrait ? 11.5 : (vpB.isMobileLandscape ? 8.6 : 9.0);
     if (state.spectateMode && state.player.downed && isOnlineMultiParty(save) && !state.victoryPending) {
       if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
       if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
@@ -24306,10 +24314,10 @@ function animate(now) {
         }
       }
 
-      // V21.131 Comfortable Spacious Wall Framing: never zooms too close (min 80% of baseDist!)
-      const baseDist = vpB.isPortrait ? 11.6 : (vpB.isMobileLandscape ? 10.8 : 11.2);
+      // V21.136 Portrait-Matched Scale on Landscape Mobile & PC (closer dist + balanced FOV -> bold character & boss framing!)
+      const baseDist = vpB.isPortrait ? 11.6 : (vpB.isMobileLandscape ? 8.4 : 8.6);
       const minComfortDist = baseDist * 0.80;
-      const basePitch = vpB.isPortrait ? 0.42 : 0.39;
+      const basePitch = vpB.isPortrait ? 0.42 : 0.36;
       const baseHoriz = Math.cos(basePitch) * baseDist;
       const camDirX = Math.sin(combatTpsCam.yaw);
       const camDirZ = Math.cos(combatTpsCam.yaw);
@@ -24341,8 +24349,8 @@ function animate(now) {
       const effPitch = combatTpsCam.curPitch;
       const horizDist = Math.cos(effPitch) * effDist;
       const camY = 1.60 + Math.sin(effPitch) * effDist;
-      const tpsLookAhead = vpB.isPortrait ? 3.8 : (vpB.isMobileLandscape ? 3.5 : 3.7);
-      const tpsLookY = vpB.isPortrait ? 1.45 : (vpB.isMobileLandscape ? 1.45 : 1.50);
+      const tpsLookAhead = vpB.isPortrait ? 3.8 : (vpB.isMobileLandscape ? 3.0 : 3.1);
+      const tpsLookY = vpB.isPortrait ? 1.45 : (vpB.isMobileLandscape ? 1.55 : 1.55);
 
       const tpsShakeX = shakeX * 0.10;
       const tpsShakeZ = shakeZ * 0.10;
@@ -24401,8 +24409,14 @@ function animate(now) {
   renderer.render(scene, camera);
 }
 
+let _lastResizeWasPortrait = null;
 function handleViewportResize() {
-  syncViewportLayoutMode();
+  const vpNow = syncViewportLayoutMode();
+  if (_lastResizeWasPortrait !== null && _lastResizeWasPortrait !== vpNow.isPortrait) {
+    townCam.pitch = vpNow.isPortrait ? 0.20 : 0.23;
+    townCam.distance = vpNow.isPortrait ? 15.2 : (vpNow.isMobileLandscape ? 10.2 : 10.6);
+  }
+  _lastResizeWasPortrait = vpNow.isPortrait;
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
   applyTownCameraFov(state.mode === 'town');
   camera.updateProjectionMatrix();
