@@ -7904,8 +7904,8 @@ initDuelUI({
   showToast,
   isInDuelCombat: () => state.mode === 'combat' && state.combatType === 'duel' && Boolean(state.duel) && !state.duel.settled,
   onLaunchDuelMatch: (cfg) => startDuelCombat(cfg),
-  onDuelPeerState: (remote) => handleDuelRemotePeerState(remote),
-  onDuelIncomingHit: (hit) => handleDuelIncomingHit(hit),
+  onDuelPeerState: (remote) => { if (!saoRtdbDuelSync.isUsingRtdb()) handleDuelRemotePeerState(remote); },
+  onDuelIncomingHit: (hit) => { if (!saoRtdbDuelSync.isUsingRtdb()) handleDuelIncomingHit(hit); },
   onDuelOpponentLeft: () => handleDuelOpponentForfeit()
 });
 
@@ -10391,6 +10391,7 @@ function clearCombatEntities() {
   clearAllTelegraphs();
   state.projectiles.forEach((p) => { scene.remove(p.mesh); if (p.mat) p.mat.dispose(); if (p.haloMat) p.haloMat.dispose(); }); state.projectiles = [];
   state.pendingSkillEvents = [];
+  if (typeof saoRtdbDuelSync !== 'undefined') saoRtdbDuelSync.stop(false);
   if (state.duel?.opp?.mesh) {
     scene.remove(state.duel.opp.mesh);
   }
@@ -11139,6 +11140,166 @@ function notifyDuelAiPlayerAttack(isSkill = false) {
   }
 }
 
+// ==============================================================================
+// V21.170 RTDB 1:1 PVP DUEL REAL-TIME COMBAT ENGINE (75ms ULTRA-SMOOTH, 0 FIRESTORE OPS!)
+// Routes all online duel coordinates, velocity, HP, actions, parry/guard & hit events
+// through Firebase RTDB (`duel_live/{roomKey}`) while keeping match lobby in duel.js!
+// ==============================================================================
+const saoRtdbDuelSync = (() => {
+  let active = false;
+  let roomKey = null;
+  let mySlot = 'host';
+  let oppSlot = 'guest';
+  let unsubFn = null;
+  let actSeq = 0;
+  let lastActType = '';
+  let lastActVal = 0;
+  let lastSentAt = 0;
+  let lastX = 0;
+  let lastZ = 0;
+  let lastR = 0;
+  let lastHp = -1;
+  let inFlight = false;
+  let inFlightSince = 0;
+
+  function isUsingRtdb() {
+    return Boolean(active && roomKey && _saoCloudModule?.isRtdbActive?.());
+  }
+
+  function stop(removeWholeRoom = false) {
+    const prevKey = roomKey;
+    const prevSlot = mySlot;
+    active = false;
+    roomKey = null;
+    inFlight = false;
+    if (unsubFn) {
+      try { unsubFn(); } catch {}
+      unsubFn = null;
+    }
+    if (prevKey && typeof _saoCloudModule?.cleanupDuelLiveChannel === 'function') {
+      if (removeWholeRoom) {
+        setTimeout(() => {
+          _saoCloudModule.cleanupDuelLiveChannel(prevKey, prevSlot, true).catch(() => {});
+        }, 1800);
+      } else {
+        _saoCloudModule.cleanupDuelLiveChannel(prevKey, prevSlot, false).catch(() => {});
+      }
+    }
+  }
+
+  function start(cfg) {
+    stop(false);
+    if (!cfg || cfg.isAi || !_saoCloudModule?.isRtdbActive?.()) return false;
+    const key = String(cfg.roomId || cfg.matchId || '').trim();
+    if (!key || typeof _saoCloudModule?.subscribeDuelLiveChannel !== 'function') return false;
+    roomKey = key;
+    mySlot = cfg.isHost ? 'host' : 'guest';
+    oppSlot = cfg.isHost ? 'guest' : 'host';
+    actSeq = 0;
+    lastActType = '';
+    lastActVal = 0;
+    lastSentAt = 0;
+    lastHp = -1;
+    inFlight = false;
+    active = true;
+    unsubFn = _saoCloudModule.subscribeDuelLiveChannel(roomKey, mySlot, {
+      onPeerState: (remote) => {
+        if (typeof handleDuelRemotePeerState === 'function') handleDuelRemotePeerState(remote);
+      },
+      onIncomingHit: (hit) => {
+        if (typeof handleDuelIncomingHit === 'function') handleDuelIncomingHit(hit);
+      },
+      onOpponentDisconnected: () => {
+        if (typeof handleDuelOpponentForfeit === 'function') handleDuelOpponentForfeit();
+      }
+    });
+    return true;
+  }
+
+  function recordAction(actionType, actionVal = 0) {
+    if (!isUsingRtdb()) {
+      recordMyDuelAction(actionType, actionVal);
+      return;
+    }
+    actSeq += 1;
+    lastActType = String(actionType || '');
+    lastActVal = (typeof actionVal === 'string' || typeof actionVal === 'number') ? actionVal : 0;
+  }
+
+  function sendHit(hitPayload) {
+    if (!isUsingRtdb()) {
+      queueMyDuelHitToOpponent(hitPayload);
+      return;
+    }
+    _saoCloudModule.pushDuelLiveHit(roomKey, oppSlot, hitPayload).catch(() => {});
+  }
+
+  function syncFrame(saveObj, playerObj, vx = 0, vz = 0, extra = {}, force = false) {
+    if (!isUsingRtdb()) {
+      syncDuelFramePacket(saveObj, playerObj, vx, vz, extra, force);
+      return;
+    }
+    const now = Date.now();
+    if (inFlight && now - inFlightSince > 600) inFlight = false;
+    const px = Number((playerObj?.x || 0).toFixed(2));
+    const pz = Number((playerObj?.z || 0).toFixed(2));
+    const pr = Number((playerObj?.rotY || 0).toFixed(3));
+    const hp = Math.max(0, Math.round(playerObj?.hp || 0));
+    const moved = Math.hypot(px - lastX, pz - lastZ);
+    const rotChanged = Math.abs(pr - lastR) > 0.08;
+    const hpChanged = hp !== lastHp;
+    const elapsed = now - lastSentAt;
+
+    if (!force) {
+      if (inFlight) return;
+      const isMoving = Math.hypot(vx || 0, vz || 0) > 0.12;
+      if (isMoving || moved > 0.06 || rotChanged || hpChanged) {
+        if (elapsed < 75) return;
+      } else {
+        if (elapsed < 900) return;
+      }
+    }
+
+    lastSentAt = now;
+    lastX = px;
+    lastZ = pz;
+    lastR = pr;
+    lastHp = hp;
+    inFlight = true;
+    inFlightSince = now;
+
+    const pkt = {
+      id: saveObj?.id || null,
+      x: px,
+      z: pz,
+      r: pr,
+      vx: Number((vx || 0).toFixed(2)),
+      vz: Number((vz || 0).toFixed(2)),
+      hp,
+      mhp: Math.max(1, Math.round(playerObj?.maxHp || 1)),
+      sh: Math.max(0, Math.round(playerObj?.shield || 0)),
+      inv: (playerObj?.invulnTimer || 0) > 0,
+      aSeq: actSeq,
+      aT: lastActType,
+      aV: lastActVal,
+      poseAt: now,
+      ...(extra && typeof extra === 'object' ? extra : {})
+    };
+    _saoCloudModule.pushDuelLiveFrame(roomKey, mySlot, pkt)
+      .catch(() => {})
+      .finally(() => { inFlight = false; });
+  }
+
+  return {
+    isUsingRtdb,
+    start,
+    stop,
+    recordAction,
+    sendHit,
+    syncFrame
+  };
+})();
+
 function startDuelCombat(cfg) {
   if (!save || !cfg) return;
   if (!cfg._refreshGatePassed) {
@@ -11325,7 +11486,8 @@ function startDuelCombat(cfg) {
   layoutLandscapeTopHudRow();
 
   if (!state.duel.isAi) {
-    syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+    saoRtdbDuelSync.start(cfg);
+    saoRtdbDuelSync.syncFrame(save, state.player, 0, 0, {}, true);
   }
 }
 
@@ -11431,8 +11593,8 @@ function handleDuelIncomingHit(hit) {
       spawnFloatingText('⚡ PARRY!', state.player.x, state.player.z, '#fde047');
       applyParryStunToEnemy(state.duel.opp);
       if (!state.duel.isAi) {
-        recordMyDuelAction('parry', 0);
-        syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+        saoRtdbDuelSync.recordAction('parry', 0);
+        saoRtdbDuelSync.syncFrame(save, state.player, 0, 0, {}, true);
       }
       return;
     }
@@ -11442,8 +11604,8 @@ function handleDuelIncomingHit(hit) {
     combatVfx.spawnHitSparks({ x: state.player.x, y: 1.08, z: state.player.z, color: 0x7dd3fc, count: 12 });
     spawnFloatingText('🛡️ GUARD!', state.player.x, state.player.z, '#7dd3fc');
     if (!state.duel.isAi) {
-      recordMyDuelAction('guard_block', 0);
-      syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+      saoRtdbDuelSync.recordAction('guard_block', 0);
+      saoRtdbDuelSync.syncFrame(save, state.player, 0, 0, {}, true);
     }
   }
   const stats = getPlayerStats();
@@ -11465,7 +11627,7 @@ function handleDuelIncomingHit(hit) {
   }
 
   if (!state.duel.isAi) {
-    syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+    saoRtdbDuelSync.syncFrame(save, state.player, 0, 0, {}, true);
   }
   if (state.player.hp <= 0) {
     finishDuelMatch('lose', '💀 KO 패배... 상대방에게 쓰러졌습니다.');
@@ -11512,13 +11674,13 @@ function performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow, aimX,
         finishDuelMatch('win', '💥 KO 승리! 상대방의 HP를 0으로 만들었습니다!');
       }
     } else {
-      queueMyDuelHitToOpponent({
+      saoRtdbDuelSync.sendHit({
         dmg: pvpDmg,
         crit: isCrit,
         elem: stats.weaponElement || 'none',
         skillName: skillObj?.name || ''
       });
-      syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+      saoRtdbDuelSync.syncFrame(save, state.player, 0, 0, {}, true);
       combatVfx.spawnHitSparks({ x: opp.x, y: 1.05, z: opp.z, color: isCrit ? 0xfbbf24 : 0x38bdf8, count: 6 });
       spawnFloatingText(`${isCrit ? '💥' : ''}${pvpDmg}`, opp.x, opp.z, isCrit ? '#fbbf24' : '#38bdf8');
     }
@@ -11954,7 +12116,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
       d.phase = 'fight';
       document.getElementById('duel-countdown-overlay')?.classList.add('hidden');
     }
-    if (!d.isAi) syncDuelFramePacket(save, state.player, 0, 0, {}, false);
+    if (!d.isAi) saoRtdbDuelSync.syncFrame(save, state.player, 0, 0, {}, false);
     updateDuelHudDisplay();
     return;
   }
@@ -12153,7 +12315,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
           oCtrl.update(dt);
         }
       }
-      syncDuelFramePacket(save, state.player, cvx, cvz, {}, false);
+      saoRtdbDuelSync.syncFrame(save, state.player, cvx, cvz, {}, false);
     }
 
     if (d.timeLeft <= 0 && !d.settled) {
@@ -12219,6 +12381,8 @@ function finishDuelMatch(outcome, reasonText) {
   persistSave();
 
   if (wasOnline) {
+    saoRtdbDuelSync.syncFrame(save, state.player, 0, 0, {}, true);
+    saoRtdbDuelSync.stop(Boolean(d.isHost));
     saveCloudAccountNow(account).catch(() => {});
     cleanupFinishedOnlineDuelRoom();
   }
@@ -13507,8 +13671,8 @@ function performAttack(skillObj = null) {
     else pCtrl.triggerAttack(null, stats.effectiveAtkCd);
   }
   if (state.combatType === 'duel') {
-    recordMyDuelAction(skillObj ? skActionKey : 'attack', skillObj ? skillObj.id : (pCtrl ? pCtrl.comboIndex : 0));
-    if (!state.duel?.isAi) syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+    saoRtdbDuelSync.recordAction(skillObj ? skActionKey : 'attack', skillObj ? skillObj.id : (pCtrl ? pCtrl.comboIndex : 0));
+    if (!state.duel?.isAi) saoRtdbDuelSync.syncFrame(save, state.player, 0, 0, {}, true);
     notifyDuelAiPlayerAttack(Boolean(skillObj));
   } else {
     broadcastOnlineAction(
@@ -13603,13 +13767,13 @@ function performAttack(skillObj = null) {
         finishDuelMatch('win', '💥 KO 승리! 상대방의 HP를 0으로 만들었습니다!');
       }
     } else {
-      queueMyDuelHitToOpponent({
+      saoRtdbDuelSync.sendHit({
         dmg: pvpDmg,
         crit: isCritHit,
         elem: stats.weaponElement || 'none',
         skillName: skillObj?.name || ''
       });
-      syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+      saoRtdbDuelSync.syncFrame(save, state.player, 0, 0, {}, true);
       combatVfx.spawnHitSparks({ x: opp.x, y: 1.05, z: opp.z, color: isCritHit ? 0xfbbf24 : 0x38bdf8, count: 6 });
       spawnFloatingText(`${isCritHit ? '💥' : ''}${pvpDmg}`, opp.x, opp.z, isCritHit ? '#fbbf24' : '#38bdf8');
     }
@@ -21443,8 +21607,8 @@ function startGuardHold() {
   document.getElementById('btn-guard')?.classList.add('guarding');
   if (state.combatType === 'duel') {
     if (!state.duel?.isAi) {
-      recordMyDuelAction('guard', 0);
-      syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+      saoRtdbDuelSync.recordAction('guard', 0);
+      saoRtdbDuelSync.syncFrame(save, state.player, 0, 0, {}, true);
     }
   } else {
     broadcastOnlineAction('guard', 0);
@@ -21955,8 +22119,8 @@ function triggerDodge() {
   if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerDodge(0.32);
   combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x34d399, maxRadius: 1.1, duration: 0.22 });
   if (state.combatType === 'duel') {
-    recordMyDuelAction('dodge', 0);
-    if (!state.duel?.isAi) syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+    saoRtdbDuelSync.recordAction('dodge', 0);
+    if (!state.duel?.isAi) saoRtdbDuelSync.syncFrame(save, state.player, 0, 0, {}, true);
   }
   else {
     broadcastOnlineAction('dodge', 0);
@@ -22485,8 +22649,8 @@ function startSkillChargeCast(slotIdx, skillObj) {
   combatVfx.spawnHitSparks({ x: state.player.x, y: 1.15, z: state.player.z, color: glowColorHex, count: 10 });
 
   if (state.combatType === 'duel') {
-    recordMyDuelAction('skill_charge', skillObj.id);
-    if (!state.duel?.isAi) syncDuelFramePacket(save, state.player, 0, 0, {}, true);
+    saoRtdbDuelSync.recordAction('skill_charge', skillObj.id);
+    if (!state.duel?.isAi) saoRtdbDuelSync.syncFrame(save, state.player, 0, 0, {}, true);
   } else {
     broadcastOnlineAction('skill_charge', skillObj.id);
     if (isOnlineMultiParty(save)) syncOnlinePartyFrame(save, state.player, 'combat', 0, 0, true);
@@ -24071,8 +24235,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_170Note = {
+    version: 'v2.1.170 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[RTDB 주소 기본 내장 + 온라인 파티 전투 · 1:1 결투장 실시간 동기화 전면 RTDB 확장] asia-southeast1 RTDB 주소를 기본 내장하고, 마을 실시간 이동·접속자·채팅뿐 아니라 온라인 파티 로비/파티 전투(좌표·몬스터/보스 월드·타격·장판)와 온라인 1:1 결투장(75ms 실시간 좌표·스킬·가드/패링·피격)까지 모두 RTDB로 전면 이전해 Firestore 일일 무료 한도 소모를 원천 차단'
+    ]
+  };
   const v2_1_169Note = {
-    version: 'v2.1.169 (현재 버전)',
+    version: 'v2.1.169',
     date: '2026-12-10',
     items: [
       '[Firebase Realtime Database(RTDB) 하이브리드 엔진 도입] 마을 실시간 접속자(onDisconnect 자동 퇴장)·250ms 초경량 실시간 이동 좌표(town_poses 분리)·마을 전체 채팅을 무료 횟수 제한이 없는 RTDB로 분리 연동 (version.json의 rtdbUrl 입력 시 자동 활성화 · 미입력 시 기존 Firestore 초절약 모드로 안전 동작)',
@@ -26162,7 +26333,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28342,7 +28513,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.169';
+const SAO_CLIENT_VERSION = '2.1.170';
 // V21.167 Maintenance Default & Admin Access Passcode (live-overridable via ./version.json!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';

@@ -49,7 +49,7 @@ export const FIREBASE_CONFIG = {
   storageBucket: 'aincrad-raid.firebasestorage.app',
   messagingSenderId: '185574180794',
   appId: '1:185574180794:web:5d47562567ed9588843f83',
-  databaseURL: ''
+  databaseURL: 'https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app'
 };
 
 const SYNTHETIC_EMAIL_DOMAIN = 'aincrad.local';
@@ -59,7 +59,7 @@ const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{1,6}$/;
 // V21.144 BETA TEST SEASON 1 CLEAN EPOCH:
 // Automatically isolates & resets all pre-beta characters, chat, rankings, guilds, friends, and nicknames!
 export const BETA_TEST_EPOCH = 'beta_s1_20261209';
-export const CLIENT_APP_VERSION = '2.1.169';
+export const CLIENT_APP_VERSION = '2.1.170';
 
 export function compareClientVersions(a, b) {
   const parse = (v) => String(v || '')
@@ -1059,8 +1059,122 @@ export async function deleteGuildDoc(guildId) {
   return true;
 }
 
-// === V16 PARTY RECRUITMENT & REALTIME CO-OP FIRESTORE APIS ===
+// === V21.170 RTDB HELPERS FOR FIRESTORE-COMPATIBLE PARTY ROOMS & DUEL LIVE ===
+const _DELETE_FIELD_REF = deleteField();
+
+function isDeleteFieldSentinel(val) {
+  if (!val || typeof val !== 'object') return false;
+  if (val === _DELETE_FIELD_REF) return true;
+  const mName = String(val._methodName || val.methodName || '');
+  return mName === 'deleteField' || mName === 'FieldValue.delete';
+}
+
+function sanitizeRtdbKey(rawKey) {
+  return String(rawKey || '').replace(/[.#$\[\]\/]/g, '_').slice(0, 96);
+}
+
+function sanitizeValueForRtdb(val, depth = 0) {
+  if (depth > 12) return null;
+  if (val === undefined) return undefined;
+  if (val === null) return null;
+  if (isDeleteFieldSentinel(val)) return null;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  if (typeof val === 'string' || typeof val === 'boolean') return val;
+  if (Array.isArray(val)) {
+    const outArr = [];
+    for (let i = 0; i < val.length; i++) {
+      const sv = sanitizeValueForRtdb(val[i], depth + 1);
+      outArr.push(sv === undefined ? null : sv);
+    }
+    return outArr;
+  }
+  if (typeof val === 'object') {
+    const outObj = {};
+    let hasKeys = false;
+    Object.entries(val).forEach(([k, v]) => {
+      const sv = sanitizeValueForRtdb(v, depth + 1);
+      if (sv !== undefined) {
+        outObj[k] = sv;
+        hasKeys = true;
+      }
+    });
+    return hasKeys ? outObj : null;
+  }
+  return null;
+}
+
+function convertFirestorePatchToRtdb(patchData) {
+  const flat = {};
+  if (!patchData || typeof patchData !== 'object') return flat;
+  const entries = Object.entries(patchData).map(([k, v]) => [String(k).split('.').join('/'), v]);
+  entries.sort((a, b) => a[0].length - b[0].length);
+  const paths = [];
+  for (let i = 0; i < entries.length; i++) {
+    const [pathKey, rawVal] = entries[i];
+    if (!pathKey) continue;
+    const sv = sanitizeValueForRtdb(rawVal, 0);
+    if (sv === undefined) continue;
+    let overlappedParent = null;
+    for (let j = 0; j < paths.length; j++) {
+      if (pathKey.startsWith(paths[j] + '/')) {
+        overlappedParent = paths[j];
+        break;
+      }
+    }
+    if (overlappedParent) {
+      const parentVal = flat[overlappedParent];
+      if (parentVal && typeof parentVal === 'object' && !Array.isArray(parentVal)) {
+        const subSegs = pathKey.slice(overlappedParent.length + 1).split('/');
+        let cur = parentVal;
+        for (let s = 0; s < subSegs.length - 1; s++) {
+          if (!cur[subSegs[s]] || typeof cur[subSegs[s]] !== 'object') cur[subSegs[s]] = {};
+          cur = cur[subSegs[s]];
+        }
+        cur[subSegs[subSegs.length - 1]] = sv;
+      }
+      continue;
+    }
+    flat[pathKey] = sv;
+    paths.push(pathKey);
+  }
+  return flat;
+}
+
+function normalizePartyRoomObj(id, raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    id,
+    ...raw,
+    members: (raw.members && typeof raw.members === 'object') ? raw.members : {},
+    joinRequests: (raw.joinRequests && typeof raw.joinRequests === 'object') ? raw.joinRequests : {},
+    live: (raw.live && typeof raw.live === 'object') ? raw.live : {},
+    chat: Array.isArray(raw.chat) ? raw.chat : []
+  };
+}
+
+// === V16 + V21.170 PARTY RECRUITMENT & REALTIME CO-OP APIS (100% RTDB WHEN ACTIVE!) ===
 export async function listPartyRooms(maxCount = 30) {
+  if (isRtdbActive()) {
+    try {
+      const base = getRtdbRootPrefix();
+      const snap = await rtdbGet(rtdbRef(rtdb, `${base}/parties`));
+      const list = [];
+      if (snap.exists()) {
+        const all = snap.val() || {};
+        Object.entries(all).forEach(([pid, data]) => {
+          if (data && typeof data === 'object' && (!data.betaEpoch || isCurrentBetaDoc(data))) {
+            list.push(normalizePartyRoomObj(pid, data));
+          }
+        });
+      }
+      list.sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+      return list.slice(0, maxCount);
+    } catch (err) {
+      cloudState.rtdbError = String(err?.message || err || 'rtdb party list error').slice(0, 120);
+      console.warn('RTDB listPartyRooms error:', err);
+      return [];
+    }
+  }
   const q = query(collection(db, 'parties'), orderBy('updatedAt', 'desc'), limit(Math.max(60, maxCount * 2)));
   const snap = await getDocs(q);
   const list = [];
@@ -1073,6 +1187,14 @@ export async function listPartyRooms(maxCount = 30) {
 
 export async function fetchPartyRoom(partyId) {
   if (!partyId) return null;
+  if (isRtdbActive()) {
+    const base = getRtdbRootPrefix();
+    const snap = await rtdbGet(rtdbRef(rtdb, `${base}/parties/${sanitizeRtdbKey(partyId)}`));
+    if (!snap.exists()) return null;
+    const data = snap.val();
+    if (!data || (data.betaEpoch && !isCurrentBetaDoc(data))) return null;
+    return normalizePartyRoomObj(partyId, data);
+  }
   const snap = await getDoc(doc(db, 'parties', partyId));
   if (!snap.exists()) return null;
   const data = snap.data();
@@ -1082,32 +1204,76 @@ export async function fetchPartyRoom(partyId) {
 
 export async function createPartyRoom(partyId, partyData) {
   if (!cloudState.uid || !partyId || !partyData) return false;
+  const nowTs = Date.now();
+  if (isRtdbActive()) {
+    const base = getRtdbRootPrefix();
+    const cleanDoc = sanitizeValueForRtdb({
+      ...partyData,
+      betaEpoch: BETA_TEST_EPOCH,
+      createdAt: partyData.createdAt || nowTs,
+      updatedAt: nowTs
+    });
+    await rtdbSet(rtdbRef(rtdb, `${base}/parties/${sanitizeRtdbKey(partyId)}`), cleanDoc);
+    return true;
+  }
   await setDoc(doc(db, 'parties', partyId), {
     ...partyData,
     betaEpoch: BETA_TEST_EPOCH,
-    createdAt: partyData.createdAt || Date.now(),
-    updatedAt: Date.now()
+    createdAt: partyData.createdAt || nowTs,
+    updatedAt: nowTs
   });
   return true;
 }
 
 export async function updatePartyRoom(partyId, patchData) {
   if (!cloudState.uid || !partyId || !patchData) return false;
+  const nowTs = Date.now();
+  if (isRtdbActive()) {
+    const base = getRtdbRootPrefix();
+    const rtdbPatch = convertFirestorePatchToRtdb(patchData);
+    rtdbPatch.updatedAt = nowTs;
+    await rtdbUpdate(rtdbRef(rtdb, `${base}/parties/${sanitizeRtdbKey(partyId)}`), rtdbPatch);
+    return true;
+  }
   await updateDoc(doc(db, 'parties', partyId), {
     ...patchData,
-    updatedAt: Date.now()
+    updatedAt: nowTs
   });
   return true;
 }
 
 export async function deletePartyRoom(partyId) {
   if (!cloudState.uid || !partyId) return false;
+  if (isRtdbActive()) {
+    const base = getRtdbRootPrefix();
+    await rtdbRemove(rtdbRef(rtdb, `${base}/parties/${sanitizeRtdbKey(partyId)}`));
+    return true;
+  }
   await deleteDoc(doc(db, 'parties', partyId));
   return true;
 }
 
 export function subscribePartyRoom(partyId, onData, onError) {
   if (!partyId) return () => {};
+  if (isRtdbActive()) {
+    const base = getRtdbRootPrefix();
+    const roomRef = rtdbRef(rtdb, `${base}/parties/${sanitizeRtdbKey(partyId)}`);
+    return rtdbOnValue(
+      roomRef,
+      (snap) => {
+        if (!snap.exists()) {
+          if (onData) onData(null);
+        } else {
+          const norm = normalizePartyRoomObj(partyId, snap.val());
+          if (onData) onData(norm);
+        }
+      },
+      (err) => {
+        cloudState.rtdbError = String(err?.message || err || 'rtdb party sub error').slice(0, 120);
+        if (onError) onError(err);
+      }
+    );
+  }
   return onSnapshot(
     doc(db, 'parties', partyId),
     (snap) => {
@@ -1118,6 +1284,127 @@ export function subscribePartyRoom(partyId, onData, onError) {
       if (onError) onError(err);
     }
   );
+}
+
+// === V21.170 REALTIME 1:1 PVP DUEL COMBAT CHANNEL (100% RTDB — ZERO FIRESTORE COMBAT WRITES!) ===
+export function subscribeDuelLiveChannel(roomKey, mySlot, { onPeerState, onIncomingHit, onOpponentDisconnected } = {}) {
+  if (!isRtdbActive() || !roomKey) return () => {};
+  const cleanKey = sanitizeRtdbKey(roomKey);
+  const base = `${getRtdbRootPrefix()}/duel_live/${cleanKey}`;
+  const slotMe = mySlot === 'host' ? 'host' : 'guest';
+  const slotOpp = slotMe === 'host' ? 'guest' : 'host';
+  const myStateRef = rtdbRef(rtdb, `${base}/state/${slotMe}`);
+  const oppStateRef = rtdbRef(rtdb, `${base}/state/${slotOpp}`);
+  const myHitsRef = rtdbRef(rtdb, `${base}/hits/${slotMe}`);
+  const seenHitKeys = new Set();
+  let oppSeenAlive = false;
+
+  try {
+    rtdbOnDisconnect(myStateRef).update({
+      disconnected: true,
+      t: rtdbServerTimestamp()
+    }).catch(() => {});
+  } catch {}
+
+  const unsubOpp = rtdbOnValue(
+    oppStateRef,
+    (snap) => {
+      if (!snap.exists()) return;
+      const d = snap.val();
+      if (!d || typeof d !== 'object') return;
+      if (d.disconnected === true) {
+        if (oppSeenAlive && typeof onOpponentDisconnected === 'function') {
+          onOpponentDisconnected();
+        }
+        return;
+      }
+      oppSeenAlive = true;
+      if (typeof onPeerState === 'function') onPeerState(d);
+    },
+    () => {}
+  );
+
+  const unsubHits = rtdbOnValue(
+    myHitsRef,
+    (snap) => {
+      if (!snap.exists()) return;
+      const obj = snap.val();
+      if (!obj || typeof obj !== 'object') return;
+      const keys = Object.keys(obj).sort();
+      for (let i = 0; i < keys.length; i++) {
+        const hk = keys[i];
+        if (seenHitKeys.has(hk)) continue;
+        seenHitKeys.add(hk);
+        const h = obj[hk];
+        if (h && typeof h === 'object' && typeof onIncomingHit === 'function') {
+          onIncomingHit(h);
+        }
+      }
+    },
+    () => {}
+  );
+
+  return () => {
+    try { unsubOpp(); } catch {}
+    try { unsubHits(); } catch {}
+    try { rtdbOnDisconnect(myStateRef).cancel().catch(() => {}); } catch {}
+  };
+}
+
+export async function pushDuelLiveFrame(roomKey, mySlot, packet = {}) {
+  if (!isRtdbActive() || !roomKey || !cloudState.uid) return false;
+  const cleanKey = sanitizeRtdbKey(roomKey);
+  const slotMe = mySlot === 'host' ? 'host' : 'guest';
+  const base = `${getRtdbRootPrefix()}/duel_live/${cleanKey}`;
+  const cleanPkt = sanitizeValueForRtdb({
+    ...packet,
+    uid: cloudState.uid,
+    disconnected: false,
+    t: Date.now()
+  });
+  try {
+    await rtdbSet(rtdbRef(rtdb, `${base}/state/${slotMe}`), cleanPkt);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function pushDuelLiveHit(roomKey, targetSlot, hitPayload = {}) {
+  if (!isRtdbActive() || !roomKey || !cloudState.uid) return false;
+  const cleanKey = sanitizeRtdbKey(roomKey);
+  const slotTarget = targetSlot === 'host' ? 'host' : 'guest';
+  const base = `${getRtdbRootPrefix()}/duel_live/${cleanKey}`;
+  const cleanHit = sanitizeValueForRtdb({
+    ...hitPayload,
+    fromUid: cloudState.uid,
+    t: Date.now()
+  });
+  try {
+    const newRef = rtdbPush(rtdbRef(rtdb, `${base}/hits/${slotTarget}`));
+    await rtdbSet(newRef, cleanHit);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function cleanupDuelLiveChannel(roomKey, mySlot, removeWholeRoom = false) {
+  if (!isRtdbActive() || !roomKey) return false;
+  const cleanKey = sanitizeRtdbKey(roomKey);
+  const base = `${getRtdbRootPrefix()}/duel_live/${cleanKey}`;
+  const slotMe = mySlot === 'host' ? 'host' : 'guest';
+  try {
+    try { await rtdbOnDisconnect(rtdbRef(rtdb, `${base}/state/${slotMe}`)).cancel(); } catch {}
+    if (removeWholeRoom) {
+      await rtdbRemove(rtdbRef(rtdb, base));
+    } else {
+      await rtdbRemove(rtdbRef(rtdb, `${base}/hits/${slotMe}`));
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 // === V21.90 + V21.163 TOWN GLOBAL CHAT, ONLINE PRESENCE & FRIENDS FIRESTORE APIS ===
 export const ONLINE_PRESENCE_TTL_MS = 240000;
