@@ -890,6 +890,8 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
     payload.normalizedName = normalizeNickname(profile.name);
     payload.level = Number(profile.level || 1);
     payload.weaponTypeId = profile.weaponTypeId || 'sword_shield';
+    if (profile.gender) payload.gender = profile.gender === 'female' ? 'female' : 'male';
+    if (profile.weaponTier !== undefined) payload.weaponTier = Math.max(1, Math.min(3, Math.round(Number(profile.weaponTier) || 1)));
     payload.unlockedFloor = Number(profile.unlockedFloor || 1);
     if (profile.clearedBossFloor !== undefined) {
       payload.clearedBossFloor = Math.max(0, Math.floor(Number(profile.clearedBossFloor || 0)));
@@ -898,6 +900,27 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
   }
   if (profile && profile.location) {
     payload.location = String(profile.location);
+  }
+  if (!isOnline) {
+    payload.inTown = false;
+  } else if (profile && typeof profile.inTown === 'boolean') {
+    payload.inTown = profile.inTown;
+  } else if (profile && profile.location) {
+    payload.inTown = String(profile.location) === '마을';
+  }
+  if (profile && typeof profile.x === 'number' && Number.isFinite(profile.x) && typeof profile.z === 'number' && Number.isFinite(profile.z)) {
+    payload.x = Number(profile.x.toFixed(2));
+    payload.z = Number(profile.z.toFixed(2));
+    if (typeof profile.rotY === 'number' && Number.isFinite(profile.rotY)) {
+      payload.rotY = Number(profile.rotY.toFixed(3));
+    }
+    if (typeof profile.vx === 'number' && Number.isFinite(profile.vx)) {
+      payload.vx = Number(profile.vx.toFixed(2));
+    }
+    if (typeof profile.vz === 'number' && Number.isFinite(profile.vz)) {
+      payload.vz = Number(profile.vz.toFixed(2));
+    }
+    payload.poseAt = nowTs;
   }
   try {
     await setDoc(doc(db, 'presence', uid), payload, { merge: true });
@@ -916,6 +939,7 @@ export async function markMyPresenceOffline() {
       {
         uid: cloudState.uid,
         online: false,
+        inTown: false,
         lastSeenAt: Date.now()
       },
       { merge: true }

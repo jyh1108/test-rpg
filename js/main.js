@@ -3575,6 +3575,7 @@ const state = {
   },
   allies: [],
   remotePeers: {},
+  townCrowdPeers: {},
   boss: null,
   totems: [],
   telegraphs: [],
@@ -3986,15 +3987,147 @@ function updateMobHpBarsFrame() {
   }
 }
 
+// ==============================================================================
+// V21.137 ALL-PLAYER TOWN MULTIPLAYER PRESENCE, PARTY BADGES & 8s CHAT BUBBLES
+// ==============================================================================
+const TOWN_CHAT_BUBBLE_MS = 8000;
+const TOWN_CROWD_MAX_VISIBLE = 25;
+const _townCrowdProjVec = new THREE.Vector3();
+const _selfBubbleProjVec = new THREE.Vector3();
+let _selfChatBubbleEl = null;
+
+function getPartyStatusForPlayer(charId = null, uid = null, name = null) {
+  try {
+    const pr = save ? getPartyRoleInfo(save) : null;
+    if (!pr || !pr.inParty) return { inMyParty: false, isHost: false };
+    const room = pr.party || (typeof getActiveOnlineParty === 'function' ? getActiveOnlineParty() : null);
+    if (!room) return { inMyParty: false, isHost: false };
+    const rawMembers = room.members;
+    const arr = Array.isArray(rawMembers)
+      ? rawMembers
+      : (rawMembers && typeof rawMembers === 'object' ? Object.values(rawMembers) : []);
+    const cidStr = charId ? String(charId) : '';
+    const uidStr = uid ? String(uid) : '';
+    const nmStr = name ? String(name).trim() : '';
+    const matched = arr.find((m) => {
+      if (!m || typeof m !== 'object') return false;
+      const mCid = String(m.charId || m.id || '');
+      const mUid = String(m.uid || m.ownerUid || '');
+      const mNm = String(m.name || m.nm || m.charName || '').trim();
+      if (cidStr && mCid && cidStr === mCid) return true;
+      if (uidStr && mUid && uidStr === mUid) return true;
+      if (nmStr && mNm && nmStr === mNm) return true;
+      return false;
+    });
+    if (!matched) return { inMyParty: false, isHost: false };
+    const mCid = String(matched.charId || matched.id || cidStr);
+    const isHost = Boolean(room.hostCharId && mCid && String(room.hostCharId) === mCid);
+    return { inMyParty: true, isHost };
+  } catch {
+    return { inMyParty: false, isHost: false };
+  }
+}
+
+function setTownChatBubbleForSender(sender, text, durationMs = TOWN_CHAT_BUBBLE_MS, msgId = null, customExpiresAt = null) {
+  if (!socialState || !text) return;
+  if (!socialState.chatBubbles) socialState.chatBubbles = {};
+  const cleanTxt = String(text).replace(/[\r\n]+/g, ' ').trim().slice(0, 72);
+  if (!cleanTxt) return;
+  const nowMs = Date.now();
+  const expiresAt = typeof customExpiresAt === 'number' ? customExpiresAt : (nowMs + durationMs);
+  if (expiresAt <= nowMs) return;
+  const rec = { text: cleanTxt, expiresAt, msgId: msgId || `${nowMs}` };
+  if (sender?.uid) socialState.chatBubbles[`uid:${sender.uid}`] = rec;
+  if (sender?.charId) socialState.chatBubbles[`cid:${sender.charId}`] = rec;
+  if (sender?.name) socialState.chatBubbles[`nm:${String(sender.name).trim().toLowerCase()}`] = rec;
+}
+
+function getActiveTownChatBubble(uid = null, charId = null, name = null, nowMs = Date.now()) {
+  const map = socialState?.chatBubbles;
+  if (!map) return null;
+  const keys = [];
+  if (uid) keys.push(`uid:${uid}`);
+  if (charId) keys.push(`cid:${charId}`);
+  if (name) keys.push(`nm:${String(name).trim().toLowerCase()}`);
+  let best = null;
+  for (let i = 0; i < keys.length; i++) {
+    const rec = map[keys[i]];
+    if (!rec) continue;
+    if (rec.expiresAt <= nowMs) {
+      delete map[keys[i]];
+      continue;
+    }
+    if (!best || rec.expiresAt > best.expiresAt) best = rec;
+  }
+  return best;
+}
+
+function syncBubbleElementContent(bubbleEl, bubbleRec, nowMs) {
+  if (!bubbleEl) return;
+  if (!bubbleRec || bubbleRec.expiresAt <= nowMs) {
+    if (bubbleEl.style.display !== 'none') bubbleEl.style.display = 'none';
+    bubbleEl.classList.remove('is-fading');
+    return;
+  }
+  if (bubbleEl.dataset.bubbleText !== bubbleRec.text) {
+    bubbleEl.dataset.bubbleText = bubbleRec.text;
+    bubbleEl.textContent = bubbleRec.text;
+  }
+  if (bubbleEl.style.display !== 'block') bubbleEl.style.display = 'block';
+  const rem = bubbleRec.expiresAt - nowMs;
+  bubbleEl.classList.toggle('is-fading', rem < 550);
+}
+
+function hideSelfTownChatBubble() {
+  if (_selfChatBubbleEl) _selfChatBubbleEl.style.display = 'none';
+}
+
+function updateSelfTownChatBubble(modalOpen, nowMs, w, h) {
+  if (state.mode !== 'town' || !save || modalOpen) {
+    hideSelfTownChatBubble();
+    return;
+  }
+  const myUid = typeof getCloudStatus === 'function' ? getCloudStatus().uid : null;
+  const rec = getActiveTownChatBubble(myUid, save.id, save.name, nowMs);
+  if (!rec) {
+    hideSelfTownChatBubble();
+    return;
+  }
+  if (!_selfChatBubbleEl) {
+    const layer = document.getElementById('floating-layer');
+    if (!layer) return;
+    const el = document.createElement('div');
+    el.id = 'sao-self-chat-bubble';
+    el.className = 'sao-chat-bubble sao-chat-bubble-self';
+    el.style.display = 'none';
+    layer.appendChild(el);
+    _selfChatBubbleEl = el;
+  }
+  _selfBubbleProjVec.set(state.player.x, 2.52, state.player.z).project(camera);
+  if (_selfBubbleProjVec.z > -1 && _selfBubbleProjVec.z < 1) {
+    const sx = (_selfBubbleProjVec.x * 0.5 + 0.5) * w;
+    const sy = (-_selfBubbleProjVec.y * 0.5 + 0.5) * h;
+    syncBubbleElementContent(_selfChatBubbleEl, rec, nowMs);
+    _selfChatBubbleEl.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+  } else {
+    _selfChatBubbleEl.style.display = 'none';
+  }
+}
+
 function ensurePeerLabel(peer, isHostPeer) {
   if (peer.labelEl) return peer.labelEl;
   const layer = document.getElementById('floating-layer');
   if (!layer) return null;
   const el = document.createElement('div');
-  el.className = 'peer-nameplate';
+  el.className = 'peer-nameplate is-party-member';
   el.style.display = 'none';
+  const safeName = typeof escapeSocialHtml === 'function' ? escapeSocialHtml(peer.name || '파티원') : (peer.name || '파티원');
   el.innerHTML = `
-    <span class="peer-np-name ${isHostPeer ? 'host' : ''}">${isHostPeer ? '👑 ' : ''}${peer.name}</span>
+    <div class="sao-chat-bubble" style="display:none"></div>
+    <div class="peer-np-row">
+      <span class="sao-party-badge ${isHostPeer ? 'host' : 'member'}">${isHostPeer ? '👑 파티장' : '👥 파티'}</span>
+      <span class="peer-np-name ${isHostPeer ? 'host' : ''}">${safeName}</span>
+    </div>
     <div class="peer-np-hp-track"><div class="peer-np-hp-fill" style="width:100%"></div></div>
   `;
   layer.appendChild(el);
@@ -4002,11 +4135,349 @@ function ensurePeerLabel(peer, isHostPeer) {
   return el;
 }
 
+function removeTownCrowdPeer(uid) {
+  const p = state.townCrowdPeers?.[uid];
+  if (!p) return;
+  if (p.mesh) scene.remove(p.mesh);
+  if (p.labelEl) p.labelEl.remove();
+  delete state.townCrowdPeers[uid];
+}
+
+function clearAllTownCrowdPeers() {
+  if (!state.townCrowdPeers) return;
+  Object.keys(state.townCrowdPeers).forEach(removeTownCrowdPeer);
+}
+
+function getFallbackTownSpawnForUid(uid) {
+  const s = String(uid || 'guest');
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  const ang = ((h % 3600) / 3600) * Math.PI * 2;
+  const rad = 6.2 + ((h >>> 12) % 30) * 0.10;
+  const pos = { x: Math.sin(ang) * rad, z: Math.cos(ang) * rad };
+  if (typeof townWorld !== 'undefined' && typeof townWorld.clampTownPosition === 'function') {
+    townWorld.clampTownPosition(pos);
+  }
+  return pos;
+}
+
+function ensureTownCrowdLabel(peer) {
+  const layer = document.getElementById('floating-layer');
+  if (!layer) return null;
+  let el = peer.labelEl;
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'peer-nameplate sao-town-crowd-plate';
+    el.style.display = 'none';
+    el.innerHTML = `
+      <div class="sao-chat-bubble" style="display:none"></div>
+      <div class="peer-np-row">
+        <span class="sao-party-badge" style="display:none"></span>
+        <span class="peer-np-name"></span>
+        <span class="sao-crowd-lv"></span>
+      </div>
+    `;
+    layer.appendChild(el);
+    peer.labelEl = el;
+  }
+  const sig = `${peer.name}|${peer.level}|${peer.weaponTypeId}|${peer.inMyParty ? 1 : 0}|${peer.isPartyHost ? 1 : 0}`;
+  if (el.dataset.sig !== sig) {
+    el.dataset.sig = sig;
+    el.classList.toggle('is-party-member', Boolean(peer.inMyParty));
+    const badgeEl = el.querySelector('.sao-party-badge');
+    if (badgeEl) {
+      if (peer.inMyParty) {
+        badgeEl.style.display = 'inline-flex';
+        badgeEl.className = `sao-party-badge ${peer.isPartyHost ? 'host' : 'member'}`;
+        badgeEl.textContent = peer.isPartyHost ? '👑 파티장' : '👥 파티';
+      } else {
+        badgeEl.style.display = 'none';
+      }
+    }
+    const wt = WEAPON_TYPES[peer.weaponTypeId] || WEAPON_TYPES.sword_shield;
+    const nameEl = el.querySelector('.peer-np-name');
+    if (nameEl) {
+      nameEl.className = `peer-np-name ${peer.isPartyHost ? 'host' : (peer.inMyParty ? 'party' : 'crowd')}`;
+      nameEl.textContent = `${wt?.icon || '⚔️'} ${peer.name || '모험가'}`;
+    }
+    const lvEl = el.querySelector('.sao-crowd-lv');
+    if (lvEl) {
+      lvEl.textContent = `Lv.${peer.level || 1}`;
+    }
+  }
+  return el;
+}
+
+function isPlayerRenderedInRemotePeers(p) {
+  if (!p || !state.remotePeers) return false;
+  const cid = p.charId ? String(p.charId) : '';
+  const nm = p.name ? String(p.name).trim() : '';
+  return Object.values(state.remotePeers).some((rp) => {
+    if (!rp || !rp.mesh) return false;
+    if (rp.mode && rp.mode !== 'town') return false;
+    if (cid && rp.charId && String(rp.charId) === cid) return true;
+    if (nm && rp.name && String(rp.name).trim() === nm) return true;
+    return false;
+  });
+}
+
+function syncTownCrowdPeersFromPresence() {
+  if (!state.townCrowdPeers) state.townCrowdPeers = {};
+  if (state.mode !== 'town' || !save) {
+    clearAllTownCrowdPeers();
+    return;
+  }
+  const nowMs = Date.now();
+  const myUid = typeof getCloudStatus === 'function' ? getCloudStatus().uid : null;
+  const myCharId = save?.id ? String(save.id) : '';
+  const presList = Object.values(socialState?.presenceMap || {});
+
+  const eligible = presList.filter((p) => {
+    if (!p || !p.uid) return false;
+    if (myUid && p.uid === myUid) return false;
+    if (myCharId && p.charId && String(p.charId) === myCharId) return false;
+    if (!isPresenceOnline(p, nowMs)) return false;
+    const inTownNow = p.inTown === true || (p.inTown !== false && String(p.location || '') === '마을');
+    if (!inTownNow) return false;
+    if (isPlayerRenderedInRemotePeers(p)) return false;
+    return true;
+  });
+
+  eligible.sort((a, b) => {
+    const pa = getPartyStatusForPlayer(a.charId, a.uid, a.name).inMyParty ? 1 : 0;
+    const pb = getPartyStatusForPlayer(b.charId, b.uid, b.name).inMyParty ? 1 : 0;
+    if (pb !== pa) return pb - pa;
+    return Number(b.poseAt || b.lastSeenAt || 0) - Number(a.poseAt || a.lastSeenAt || 0);
+  });
+
+  const activeUids = new Set();
+  const capped = eligible.slice(0, TOWN_CROWD_MAX_VISIBLE);
+
+  capped.forEach((p) => {
+    const uid = String(p.uid);
+    activeUids.add(uid);
+    const pStatus = getPartyStatusForPlayer(p.charId, uid, p.name);
+    const wepId = resolveActiveBladeWeaponId(p.weaponTypeId, p.name);
+    const gender = p.gender === 'female' ? 'female' : 'male';
+    const wepTier = Math.max(1, Math.min(3, Math.round(Number(p.weaponTier || getWeaponModelTier(p.level || 1)))));
+    const hasPose = typeof p.x === 'number' && Number.isFinite(p.x) && typeof p.z === 'number' && Number.isFinite(p.z);
+    const fbPos = hasPose ? { x: p.x, z: p.z } : getFallbackTownSpawnForUid(uid);
+    const targetRot = typeof p.rotY === 'number' && Number.isFinite(p.rotY) ? p.rotY : Math.PI;
+    const ringHex = pStatus.inMyParty ? (pStatus.isHost ? 0xfbbf24 : 0x38bdf8) : 0x94a3b8;
+
+    let peer = state.townCrowdPeers[uid];
+    const needRebuild = !peer
+      || !peer.mesh
+      || peer.weaponTypeId !== wepId
+      || peer.gender !== gender
+      || peer.weaponTier !== wepTier
+      || peer.ringHex !== ringHex;
+
+    if (needRebuild) {
+      const prevPos = peer ? { x: peer.x, z: peer.z, rotY: peer.rotY } : null;
+      if (peer) removeTownCrowdPeer(uid);
+      const startX = prevPos ? prevPos.x : fbPos.x;
+      const startZ = prevPos ? prevPos.z : fbPos.z;
+      const startRot = prevPos ? prevPos.rotY : targetRot;
+      const mesh = buildHeroMesh(wepId, pStatus.inMyParty ? 0x38bdf8 : 0x94a3b8, true, gender, ringHex, wepTier);
+      mesh.position.set(startX, 0, startZ);
+      mesh.rotation.y = startRot;
+      scene.add(mesh);
+      peer = {
+        uid,
+        charId: p.charId || null,
+        name: String(p.name || '모험가').trim(),
+        level: Number(p.level || 1),
+        weaponTypeId: wepId,
+        weaponTier: wepTier,
+        gender,
+        ringHex,
+        inMyParty: pStatus.inMyParty,
+        isPartyHost: pStatus.isHost,
+        x: startX,
+        z: startZ,
+        tx: fbPos.x,
+        tz: fbPos.z,
+        vx: Number(p.vx || 0),
+        vz: Number(p.vz || 0),
+        rotY: startRot,
+        tRotY: targetRot,
+        poseAt: Number(p.poseAt || p.lastSeenAt || nowMs),
+        mesh,
+        labelEl: null
+      };
+      state.townCrowdPeers[uid] = peer;
+    }
+
+    peer.charId = p.charId || peer.charId;
+    peer.name = String(p.name || peer.name || '모험가').trim();
+    peer.level = Number(p.level || peer.level || 1);
+    peer.inMyParty = pStatus.inMyParty;
+    peer.isPartyHost = pStatus.isHost;
+    if (hasPose) {
+      const distJump = Math.hypot(p.x - peer.x, p.z - peer.z);
+      if (distJump > 18) {
+        peer.x = p.x;
+        peer.z = p.z;
+      }
+      peer.tx = p.x;
+      peer.tz = p.z;
+      peer.tRotY = targetRot;
+      peer.vx = Number(p.vx || 0);
+      peer.vz = Number(p.vz || 0);
+      peer.poseAt = Number(p.poseAt || p.lastSeenAt || nowMs);
+    }
+    ensureTownCrowdLabel(peer);
+  });
+
+  Object.keys(state.townCrowdPeers).forEach((uid) => {
+    if (!activeUids.has(uid)) removeTownCrowdPeer(uid);
+  });
+}
+
+let _lastCrowdReconcileMs = 0;
+function updateTownCrowdPeersFrame(dt) {
+  if (state.mode !== 'town' || !save) {
+    if (state.townCrowdPeers && Object.keys(state.townCrowdPeers).length > 0) clearAllTownCrowdPeers();
+    hideSelfTownChatBubble();
+    return;
+  }
+
+  const nowMs = Date.now();
+  if (nowMs - _lastCrowdReconcileMs >= 750) {
+    _lastCrowdReconcileMs = nowMs;
+    syncTownCrowdPeersFromPresence();
+  }
+
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const modalOpen = isAnyModalOpen();
+
+  // [1] Update my own 8-second speech bubble above my character
+  updateSelfTownChatBubble(modalOpen, nowMs, w, h);
+
+  // [2] Smoothly animate & project all online players in Town
+  Object.entries(state.townCrowdPeers || {}).forEach(([uid, peer]) => {
+    if (!peer || !peer.mesh) return;
+    if (isPlayerRenderedInRemotePeers(peer)) {
+      removeTownCrowdPeer(uid);
+      return;
+    }
+
+    const sincePoseSec = Math.max(0, (nowMs - (peer.poseAt || nowMs)) / 1000);
+    const velDamp = sincePoseSec < 0.42 ? 1.0 : Math.max(0, 1 - (sincePoseSec - 0.42) * 3.0);
+    if (velDamp > 0.01 && (Math.abs(peer.vx) > 0.05 || Math.abs(peer.vz) > 0.05)) {
+      peer.tx += peer.vx * dt * velDamp * 0.45;
+      peer.tz += peer.vz * dt * velDamp * 0.45;
+      if (typeof townWorld !== 'undefined' && typeof townWorld.clampTownPosition === 'function') {
+        const tmp = { x: peer.tx, z: peer.tz };
+        townWorld.clampTownPosition(tmp);
+        peer.tx = tmp.x;
+        peer.tz = tmp.z;
+      }
+    }
+
+    const prevX = peer.x, prevZ = peer.z;
+    const alpha = Math.min(1, 1 - Math.exp(-7.2 * dt));
+    peer.x += (peer.tx - peer.x) * alpha;
+    peer.z += (peer.tz - peer.z) * alpha;
+
+    const stepDx = peer.x - prevX;
+    const stepDz = peer.z - prevZ;
+    const moveSpd = Math.hypot(stepDx, stepDz) / Math.max(0.001, dt);
+    const wantRot = moveSpd > 0.55 ? Math.atan2(stepDx, stepDz) : (peer.tRotY ?? peer.rotY ?? Math.PI);
+    peer.rotY = lerpAngle(peer.rotY || 0, wantRot, Math.min(1, 1 - Math.exp(-10.0 * dt)));
+
+    peer.mesh.position.set(peer.x, 0, peer.z);
+    peer.mesh.rotation.y = peer.rotY;
+
+    const cCtrl = peer.mesh.userData?.animCtrl;
+    if (cCtrl) {
+      peer.mesh.rotation.z = 0;
+      cCtrl.downed = false;
+      if (moveSpd > 3.2) cCtrl.setLocomotion('run', 1.05);
+      else if (moveSpd > 0.35) cCtrl.setLocomotion('walk', 1.2);
+      else cCtrl.setLocomotion('idle', 1.0);
+      cCtrl.update(dt);
+    }
+
+    const el = ensureTownCrowdLabel(peer);
+    if (el) {
+      if (modalOpen) {
+        el.style.display = 'none';
+      } else {
+        _townCrowdProjVec.set(peer.x, 2.32, peer.z).project(camera);
+        if (_townCrowdProjVec.z > -1 && _townCrowdProjVec.z < 1) {
+          const sx = (_townCrowdProjVec.x * 0.5 + 0.5) * w;
+          const sy = (-_townCrowdProjVec.y * 0.5 + 0.5) * h;
+          el.style.display = 'flex';
+          el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+          const bRec = getActiveTownChatBubble(peer.uid, peer.charId, peer.name, nowMs);
+          syncBubbleElementContent(el.querySelector('.sao-chat-bubble'), bRec, nowMs);
+        } else {
+          el.style.display = 'none';
+        }
+      }
+    }
+  });
+}
+
+const _townPoseSyncState = {
+  lastSentAt: 0,
+  lastX: 0,
+  lastZ: 0,
+  lastRotY: 0,
+  wasMoving: false,
+  stopSent: true
+};
+
+function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
+  if (!save || state.mode !== 'town') return;
+  const nowMs = Date.now();
+  const isMoving = Math.hypot(tvx, tvz) > 0.15;
+  const movedDist = Math.hypot((state.player.x || 0) - _townPoseSyncState.lastX, (state.player.z || 0) - _townPoseSyncState.lastZ);
+  const rotDiff = Math.abs((((state.player.rotY || 0) - _townPoseSyncState.lastRotY + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+
+  let shouldSend = Boolean(force);
+  if (!shouldSend && isMoving) {
+    _townPoseSyncState.stopSent = false;
+    if (nowMs - _townPoseSyncState.lastSentAt >= 450 && (movedDist >= 0.22 || rotDiff >= 0.22)) {
+      shouldSend = true;
+    }
+  } else if (!shouldSend && !isMoving && (_townPoseSyncState.wasMoving || !_townPoseSyncState.stopSent)) {
+    if (nowMs - _townPoseSyncState.lastSentAt >= 180) {
+      shouldSend = true;
+      _townPoseSyncState.stopSent = true;
+    }
+  }
+  _townPoseSyncState.wasMoving = isMoving;
+
+  if (!shouldSend) return;
+  _townPoseSyncState.lastSentAt = nowMs;
+  _townPoseSyncState.lastX = state.player.x || 0;
+  _townPoseSyncState.lastZ = state.player.z || 0;
+  _townPoseSyncState.lastRotY = state.player.rotY || 0;
+
+  const prof = typeof getMySocialProfile === 'function' ? getMySocialProfile('마을') : null;
+  if (!prof) return;
+  prof.inTown = true;
+  prof.x = state.player.x || 0;
+  prof.z = state.player.z || 0;
+  prof.rotY = state.player.rotY || Math.PI;
+  prof.vx = isMoving ? tvx : 0;
+  prof.vz = isMoving ? tvz : 0;
+  updateMyPresence(prof, true).catch(() => {});
+}
+
 function updateRemotePeersFrame(dt) {
   const nowMs = Date.now();
   const w = window.innerWidth;
   const h = window.innerHeight;
   const modalOpen = isAnyModalOpen();
+  const activeRoom = (typeof getActiveOnlineParty === 'function' ? getActiveOnlineParty() : null);
 
   Object.entries(state.remotePeers).forEach(([key, peer]) => {
     if (!peer || !peer.mesh) return;
@@ -4050,18 +4521,29 @@ function updateRemotePeersFrame(dt) {
       peer.mesh.rotation.z = peer.downed ? Math.PI / 2 : 0;
     }
 
-    // Update 3D-projected nameplate + HP bar
+    // Update 3D-projected nameplate + Party Badge + 8s Chat Speech Bubble + HP bar
     const el = peer.labelEl;
     if (el) {
+      const isHostNow = Boolean(activeRoom && peer.charId && String(activeRoom.hostCharId) === String(peer.charId));
+      const badgeEl = el.querySelector('.sao-party-badge');
+      if (badgeEl) {
+        const wantTxt = isHostNow ? '👑 파티장' : '👥 파티';
+        if (badgeEl.textContent !== wantTxt) {
+          badgeEl.textContent = wantTxt;
+          badgeEl.className = `sao-party-badge ${isHostNow ? 'host' : 'member'}`;
+        }
+      }
       if (modalOpen) {
         el.style.display = 'none';
       } else {
-        _peerProjVec.set(peer.x, 2.25, peer.z).project(camera);
+        _peerProjVec.set(peer.x, 2.32, peer.z).project(camera);
         if (_peerProjVec.z > -1 && _peerProjVec.z < 1) {
           const sx = (_peerProjVec.x * 0.5 + 0.5) * w;
           const sy = (-_peerProjVec.y * 0.5 + 0.5) * h;
           el.style.display = 'flex';
           el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+          const bRec = state.mode === 'town' ? getActiveTownChatBubble(peer.uid, peer.charId, peer.name, nowMs) : null;
+          syncBubbleElementContent(el.querySelector('.sao-chat-bubble'), bRec, nowMs);
           const hpTrack = el.querySelector('.peer-np-hp-track');
           if (hpTrack) hpTrack.style.display = state.mode === 'combat' ? 'block' : 'none';
           const fill = el.querySelector('.peer-np-hp-fill');
@@ -7517,6 +7999,8 @@ function clearCombatEntities() {
   clearBossCutinState();
   state.allies.forEach((a) => scene.remove(a.mesh)); state.allies = [];
   clearAllRemotePeers();
+  if (typeof clearAllTownCrowdPeers === 'function') clearAllTownCrowdPeers();
+  if (typeof hideSelfTownChatBubble === 'function') hideSelfTownChatBubble();
   if (state.boss) { removeBossShieldDome(state.boss); if (state.boss.mesh) scene.remove(state.boss.mesh); state.boss = null; }
   clearPlayerRootSnare();
   clearFloor8BossEffects();
@@ -8125,6 +8609,8 @@ function enterTown() {
   preloadWeaponIconImages();
   updateHud();
   if (typeof pushMySocialPresence === 'function') pushMySocialPresence('마을');
+  if (typeof syncMyTownPresencePose === 'function') syncMyTownPresencePose(0, 0, true);
+  if (typeof syncTownCrowdPeersFromPresence === 'function') syncTownCrowdPeersFromPresence();
 }
 
 
@@ -20953,8 +21439,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_137Note = {
+    version: 'v2.1.137 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[마을 전체 멀티플레이어 실시간 표시] 파티에 속해 있지 않더라도 현재 마을에 접속 중인 모든 온라인 모험가(최대 25명)의 3D 캐릭터·무기·이동 애니메이션·닉네임·레벨이 마을 광장에 실시간으로 표시되도록 확장 (js/cloud.js 실시간 위치 동기화 연동 · 파티원 중복 렌더링 자동 방지)',
+      '[파티원 전용 파티 표시 배지 추가] 내 파티에 속한 모험가는 일반 유저와 한눈에 구분되도록 이름표에 [👑 파티장] / [👥 파티] 배지와 빛나는 시안/황금 테두리·바닥 링을 표시 (전투 중에도 동일 유지)',
+      '[마을 채팅 8초 말풍선 추가] 본인·파티원·일반 접속 모험가가 마을 채팅을 입력하면 해당 캐릭터 머리 위에 깔끔한 채팅 말풍선이 8초간 표시된 뒤 부드럽게 사라지도록 구현'
+    ]
+  };
   const v2_1_136Note = {
-    version: 'v2.1.136 (현재 버전)',
+    version: 'v2.1.136',
     date: '2026-12-09',
     items: [
       '[가로 모드 · PC 카메라 화각·거리 세로 모드 수준으로 밀착 보정] 가로 화면과 PC에서 캐릭터가 너무 작고 맵이 과하게 넓게 보이던 원인을 교정 — 세로 모드는 기존 그대로 유지하면서 가로 모바일과 PC의 3인칭 시점(FOV 48° · 거리 8.4~8.6m), 탑뷰 전투(FOV 38°), 마을(FOV 46° · 거리 10.2~10.6m)을 세로 모드와 비슷한 박진감 있는 캐릭터 크기·거리감으로 맞춤 (화면 회전 시 자동 동기화)'
@@ -22776,7 +23271,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -23858,6 +24353,8 @@ function animate(now) {
     camera.updateMatrixWorld();
     updateTownProximityAndLabels(modalOpen);
     updateRemotePeersFrame(dt);
+    updateTownCrowdPeersFrame(dt);
+    syncMyTownPresencePose(tvx, tvz, false);
     broadcastMyFloorProgressToParty(false);
     syncOnlinePartyFrame(save, state.player, 'town', tvx, tvz, false);
   } else if (state.mode === 'combat') {
@@ -24973,15 +25470,20 @@ function getMySocialProfile(locationOverride = null) {
           ? (state.combatType === 'duel' ? '결투장' : `${state.currentFloor || 1}F 전투`)
           : '로비')
   );
+  const inTownNow = loc === '마을' && state.mode === 'town';
   return {
     charId: save.id || null,
     name: save.name || '모험가',
     level: save.level || 1,
+    gender: save.gender === 'female' ? 'female' : 'male',
     weaponTypeId: save.equipped?.weapon?.weaponTypeId || 'sword_shield',
+    weaponTier: getWeaponModelTier(save.equipped?.weapon || save.level || 1),
     unlockedFloor: save.unlockedFloor || 1,
     clearedBossFloor: getBossClearedFloor(save),
     cp,
-    location: loc
+    location: loc,
+    inTown: inTownNow,
+    ...(inTownNow ? { x: state.player.x || 0, z: state.player.z || 0, rotY: state.player.rotY || Math.PI } : {})
   };
 }
 
@@ -25015,6 +25517,11 @@ function teardownSocialSubscriptions() {
   socialState.acceptedFriends = [];
   socialState.incomingRequests = [];
   socialState.outgoingRequests = [];
+  socialState.chatBubbles = {};
+  socialState.seenChatIds = new Set();
+  socialState.chatBubbleHydrated = false;
+  if (typeof clearAllTownCrowdPeers === 'function') clearAllTownCrowdPeers();
+  if (typeof hideSelfTownChatBubble === 'function') hideSelfTownChatBubble();
 }
 
 function refreshOnlineCountBadges() {
@@ -25640,10 +26147,30 @@ function startSocialSystems() {
   }
 
   if (!socialState.unsubChat) {
+    if (!socialState.seenChatIds) socialState.seenChatIds = new Set();
     socialState.unsubChat = subscribeTownChat((msgs) => {
       const prevLen = socialState.messages.length;
       const prevLastId = prevLen > 0 ? socialState.messages[prevLen - 1].id : null;
       socialState.messages = msgs;
+      const nowMs = Date.now();
+      const firstLoad = !socialState.chatBubbleHydrated;
+
+      (msgs || []).forEach((m) => {
+        if (!m || !m.id) return;
+        if (socialState.seenChatIds.has(m.id)) return;
+        socialState.seenChatIds.add(m.id);
+        const msgTs = Number(m.createdAt || nowMs);
+        const ageMs = nowMs - msgTs;
+        if (firstLoad) {
+          if (ageMs >= -5000 && ageMs < TOWN_CHAT_BUBBLE_MS) {
+            setTownChatBubbleForSender(m, m.text, TOWN_CHAT_BUBBLE_MS, m.id, msgTs + TOWN_CHAT_BUBBLE_MS);
+          }
+        } else if (ageMs < 20000) {
+          setTownChatBubbleForSender(m, m.text, TOWN_CHAT_BUBBLE_MS, m.id);
+        }
+      });
+      socialState.chatBubbleHydrated = true;
+
       const newLast = msgs.length > 0 ? msgs[msgs.length - 1] : null;
       const chatModal = document.getElementById('modal-town-chat');
       const isChatOpen = Boolean(chatModal && !chatModal.classList.contains('hidden'));
@@ -25663,6 +26190,9 @@ function startSocialSystems() {
         if (p && p.uid) socialState.presenceMap[p.uid] = p;
       });
       refreshOnlineCountBadges();
+      if (state.mode === 'town' && typeof syncTownCrowdPeersFromPresence === 'function') {
+        syncTownCrowdPeersFromPresence();
+      }
       const frModal = document.getElementById('modal-friends');
       if (frModal && !frModal.classList.contains('hidden')) {
         renderFriendsModalBody();
@@ -25753,6 +26283,8 @@ function startSocialSystems() {
         const prof = getMySocialProfile('마을');
         const res = await sendTownChatMessage({ ...prof, text: txt });
         if (res.ok) {
+          const myUidNow = getCloudStatus().uid;
+          setTownChatBubbleForSender({ uid: myUidNow, charId: save.id, name: save.name }, txt, TOWN_CHAT_BUBBLE_MS, res.id);
           if (inp) inp.value = '';
           renderTownChatModalList(true);
         } else {
@@ -36012,6 +36544,122 @@ function ensureResponsivePcLandscapeUI() {
         -webkit-user-drag: none !important;
         -webkit-user-select: none !important;
         user-select: none !important;
+      }
+
+      /* =====================================================================
+         V21.137 TOWN ALL-PLAYER NAMEPLATES, PARTY BADGES & 8-SECOND CHAT BUBBLES
+         ===================================================================== */
+      .peer-nameplate {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        pointer-events: none !important;
+      }
+      .peer-np-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(148, 163, 184, 0.42);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+        white-space: nowrap;
+      }
+      .peer-nameplate.is-party-member .peer-np-row {
+        background: linear-gradient(135deg, rgba(14, 116, 144, 0.88), rgba(15, 23, 42, 0.90));
+        border-color: rgba(56, 189, 248, 0.88);
+        box-shadow: 0 0 12px rgba(56, 189, 248, 0.45), 0 2px 8px rgba(0, 0, 0, 0.5);
+      }
+      .peer-nameplate .peer-np-name {
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        font-size: 11px;
+        font-weight: 800;
+        color: #f8fafc;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+      }
+      .peer-nameplate .peer-np-name.host {
+        color: #fde047;
+      }
+      .peer-nameplate .peer-np-name.party {
+        color: #e0f2fe;
+      }
+      .peer-nameplate .peer-np-name.crowd {
+        color: #e2e8f0;
+      }
+      .sao-crowd-lv {
+        font-size: 9.5px;
+        font-weight: 800;
+        color: #94a3b8;
+        margin-left: 1px;
+      }
+      .sao-party-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 5px;
+        border-radius: 999px;
+        font-size: 9.5px;
+        font-weight: 900;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+      }
+      .sao-party-badge.member {
+        background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+        color: #082f49;
+        box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+      }
+      .sao-party-badge.host {
+        background: linear-gradient(135deg, #f59e0b, #fde047);
+        color: #451a03;
+        box-shadow: 0 0 8px rgba(250, 204, 21, 0.70);
+      }
+      .sao-chat-bubble {
+        position: relative;
+        max-width: 196px;
+        padding: 5px 10px;
+        margin-bottom: 4px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1.5px solid rgba(56, 189, 248, 0.78);
+        color: #0f172a;
+        font-size: 11.5px;
+        font-weight: 800;
+        line-height: 1.35;
+        text-align: center;
+        word-break: break-word;
+        white-space: normal;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42), 0 0 10px rgba(56, 189, 248, 0.25);
+        pointer-events: none !important;
+        transition: opacity 0.45s ease;
+        opacity: 1;
+      }
+      .sao-chat-bubble::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: -6px;
+        transform: translateX(-50%);
+        width: 0;
+        height: 0;
+        border-left: 6px solid transparent;
+        border-right: 6px solid transparent;
+        border-top: 6px solid rgba(255, 255, 255, 0.96);
+      }
+      .sao-chat-bubble.is-fading {
+        opacity: 0;
+      }
+      .sao-chat-bubble-self {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 26;
+        border-color: rgba(251, 191, 36, 0.92);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.44), 0 0 12px rgba(250, 204, 21, 0.34);
       }
     `;
     (document.head || document.documentElement).appendChild(st);
