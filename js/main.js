@@ -5209,7 +5209,7 @@ function claimTutorialQuestById(questId) {
   const grantedFinal = grantTutorialFinalWeaponsPack();
   persistSave();
   updateHud();
-  renderTutorialQuestsInModal();
+  renderTutorialQuestsInModal(true);
   if (!grantedFinal && typeof showToast === 'function') {
     showToast(`🎁 [${def.title}] 보상 수령! (${def.rewardLabels.join(' · ')})`);
   }
@@ -5225,7 +5225,7 @@ function claimAllTutorialQuests() {
   if (cnt > 0 || grantedFinal) {
     persistSave();
     updateHud();
-    renderTutorialQuestsInModal();
+    renderTutorialQuestsInModal(true);
     if (!grantedFinal && cnt > 0 && typeof showToast === 'function') {
       showToast(`🎁 튜토리얼 퀘스트 ${cnt}개 보상을 모두 수령했습니다!`);
     }
@@ -5278,6 +5278,14 @@ function syncTutorialQuestHudWidgets() {
   }
 }
 
+let _saoQuestObs = null;
+let _saoQuestObsOpts = { attributes: true, attributeFilter: ['class'], childList: true, subtree: true };
+let _saoTutRendering = false;
+let _saoTutBurstCount = 0;
+let _saoTutBurstWinStart = 0;
+let _saoTutPausedUntil = 0;
+
+// V21.149: Pure, side-effect-free, deterministic mount point resolver (NEVER mutates DOM & NEVER flip-flops!)
 function findQuestModalMountPoint(modalEl) {
   if (!modalEl) return null;
 
@@ -5286,7 +5294,7 @@ function findQuestModalMountPoint(modalEl) {
     (b) => b && !b.closest('#sao-tutorial-quest-section')
   );
   let closeBtn = btns.find((b) =>
-    b.matches('.modal-close, .close-btn, [data-close], [id*="close"], [class*="close"]')
+    b.matches('.modal-close, .close-btn, .close-modal, [data-close], [id*="close"], [class*="close"]')
   );
   if (!closeBtn) {
     closeBtn = btns.find((b) => {
@@ -5295,7 +5303,7 @@ function findQuestModalMountPoint(modalEl) {
     });
   }
 
-  // [2] Walk up from closeBtn to identify the exact header bar ("퀘스트 진행 0 / 20 [X]")
+  // [2] Walk up from closeBtn to find the header bar row ("퀘스트 진행 0 / 20 [X]")
   let headerEl = null;
   if (closeBtn) {
     let cur = closeBtn.parentElement;
@@ -5303,11 +5311,10 @@ function findQuestModalMountPoint(modalEl) {
       const par = cur.parentElement;
       if (!par || par === modalEl) break;
       const curTxt = cur.textContent || '';
-      const hasMainQuestCard = /#1\s+|층\s*공략\s*바로가기|보상\s*:/.test(curTxt);
-      if (hasMainQuestCard) break;
+      if (/#1\s+|층\s*공략\s*바로가기|보상\s*:/.test(curTxt)) break;
       headerEl = cur;
-      const sibCount = Array.from(par.children).filter((c) => c.id !== 'sao-tutorial-quest-section').length;
-      if (sibCount >= 2 && /퀘스트/.test(curTxt)) {
+      const nonTutSibs = Array.from(par.children).filter((c) => c.id !== 'sao-tutorial-quest-section').length;
+      if (nonTutSibs >= 2 && /퀘스트/.test(curTxt)) {
         break;
       }
       cur = par;
@@ -5315,8 +5322,7 @@ function findQuestModalMountPoint(modalEl) {
   }
 
   if (headerEl && headerEl.parentElement) {
-    headerEl.classList.add('sao-quest-sticky-head');
-    // Check if there is a single dedicated scrollable list container right after headerEl
+    // Only mount inside a sibling if it is an explicit static list/body container (NEVER by mutable textContent or child count!)
     const afterSibs = [];
     let walk = headerEl.nextElementSibling;
     while (walk) {
@@ -5325,18 +5331,17 @@ function findQuestModalMountPoint(modalEl) {
     }
     if (afterSibs.length === 1) {
       const onlySib = afterSibs[0];
-      const looksLikeListWrap = Boolean(
-        onlySib.matches('#quest-list, .quest-list, #quests-list, .quests-list, .modal-body, [id*="list"], [class*="list"], [class*="body"], [class*="scroll"]')
-        || (onlySib.children.length >= 2 && !/^(?:진행중|#1)/.test((onlySib.firstElementChild?.textContent || '').trim()))
-      );
-      if (looksLikeListWrap && !onlySib.contains(headerEl)) {
+      if (
+        onlySib.matches('#quest-list, .quest-list, #quests-list, .quests-list, .modal-body') &&
+        !onlySib.contains(headerEl)
+      ) {
         return { mode: 'inside_first', target: onlySib, headerEl };
       }
     }
     return { mode: 'after_header', target: headerEl, headerEl };
   }
 
-  // [3] Fallback if header not found yet: pick a list container that does NOT wrap a close button
+  // [3] Static fallback if close button isn't rendered yet
   const direct = modalEl.querySelector('#quest-list, .quest-list, #quests-list, .quests-list');
   if (direct && (!closeBtn || !direct.contains(closeBtn))) {
     return { mode: 'inside_first', target: direct, headerEl: null };
@@ -5344,7 +5349,7 @@ function findQuestModalMountPoint(modalEl) {
   const card = modalEl.querySelector('.modal-card, .modal-content') || modalEl.firstElementChild;
   if (!card) return null;
   const firstChild = Array.from(card.children).find((c) => c.id !== 'sao-tutorial-quest-section');
-  if (firstChild && firstChild.nextElementSibling) {
+  if (firstChild) {
     return { mode: 'after_header', target: firstChild, headerEl: firstChild };
   }
   return { mode: 'inside_first', target: card, headerEl: null };
@@ -5358,142 +5363,179 @@ function isTutorialSectionProperlyMounted(sec, mp) {
   return sec.parentElement === mp.target && mp.target.firstElementChild === sec;
 }
 
-function renderTutorialQuestsInModal() {
+function renderTutorialQuestsInModal(forceRebuild = false) {
+  if (_saoTutRendering) return;
   const modal = document.getElementById('modal-quest');
   if (!modal || !save) return;
-  const mp = findQuestModalMountPoint(modal);
-  if (!mp || !mp.target) return;
 
-  const sum = getTutorialQuestSummary(save);
-  let sec = modal.querySelector('#sao-tutorial-quest-section');
-  if (!sec) {
-    sec = document.createElement('div');
-    sec.id = 'sao-tutorial-quest-section';
-    sec.className = 'sao-tut-quest-sec';
+  _saoTutRendering = true;
+  if (_saoQuestObs) {
+    try { _saoQuestObs.disconnect(); } catch {}
   }
-  if (!isTutorialSectionProperlyMounted(sec, mp)) {
-    if (mp.mode === 'after_header') {
-      mp.target.insertAdjacentElement('afterend', sec);
-    } else {
-      mp.target.insertAdjacentElement('afterbegin', sec);
+  try {
+    const mp = findQuestModalMountPoint(modal);
+    if (!mp || !mp.target) return;
+
+    if (mp.headerEl && !mp.headerEl.classList.contains('sao-quest-sticky-head')) {
+      mp.headerEl.classList.add('sao-quest-sticky-head');
     }
-  }
 
-  const collapsed = sum.allComplete && _saoTutCollapsedAllDone;
-  const claimAllHtml = sum.claimable.length >= 2
-    ? `<button type="button" class="sao-tut-claim-all-btn" id="btn-tut-claim-all">🎁 일괄 수령 (${sum.claimable.length})</button>`
-    : '';
-  const toggleDoneHtml = sum.allComplete
-    ? `<button type="button" class="sao-tut-toggle-btn" id="btn-tut-toggle-collapse">${collapsed ? '펼치기 ▾' : '접기 ▴'}</button>`
-    : '';
+    const sum = getTutorialQuestSummary(save);
+    let sec = modal.querySelector('#sao-tutorial-quest-section');
+    if (!sec) {
+      sec = document.createElement('div');
+      sec.id = 'sao-tutorial-quest-section';
+      sec.className = 'sao-tut-quest-sec';
+    }
+    if (!isTutorialSectionProperlyMounted(sec, mp)) {
+      if (mp.mode === 'after_header') {
+        mp.target.insertAdjacentElement('afterend', sec);
+      } else {
+        mp.target.insertAdjacentElement('afterbegin', sec);
+      }
+    }
 
-  const finalRewardBannerHtml = collapsed ? '' : `
-    <div class="sao-tut-final-box ${sum.finalRewardClaimed ? 'claimed' : (sum.finalRewardReady ? 'ready' : '')}">
-      <div class="sao-tut-final-info">
-        <strong>🏆 튜토리얼 전체 완료 보상 (${sum.claimedCount}/${sum.total})</strong>
-        <span>⚔️ 이도류 제외 무기 5종 [Lv.2 일반] 지급 (검방·한손검·레이피어·단검·대검)</span>
+    const collapsed = sum.allComplete && _saoTutCollapsedAllDone;
+    const renderSig = [
+      sum.claimedCount,
+      sum.total,
+      sum.finalRewardReady ? 1 : 0,
+      sum.finalRewardClaimed ? 1 : 0,
+      collapsed ? 1 : 0,
+      sum.items.map((it) => `${it.done ? 1 : 0}${it.claimed ? 1 : 0}`).join('')
+    ].join('|');
+
+    // V21.149: Skip redundant innerHTML rebuilds if state is identical (prevents observer ping-pong with icon upgrader!)
+    if (!forceRebuild && sec.dataset.renderSig === renderSig && sec.children.length > 0) {
+      return;
+    }
+    sec.dataset.renderSig = renderSig;
+
+    const claimAllHtml = sum.claimable.length >= 2
+      ? `<button type="button" class="sao-tut-claim-all-btn" id="btn-tut-claim-all">🎁 일괄 수령 (${sum.claimable.length})</button>`
+      : '';
+    const toggleDoneHtml = sum.allComplete
+      ? `<button type="button" class="sao-tut-toggle-btn" id="btn-tut-toggle-collapse">${collapsed ? '펼치기 ▾' : '접기 ▴'}</button>`
+      : '';
+
+    const finalRewardBannerHtml = collapsed ? '' : `
+      <div class="sao-tut-final-box ${sum.finalRewardClaimed ? 'claimed' : (sum.finalRewardReady ? 'ready' : '')}">
+        <div class="sao-tut-final-info">
+          <strong>🏆 튜토리얼 전체 완료 보상 (${sum.claimedCount}/${sum.total})</strong>
+          <span>⚔️ 이도류 제외 무기 5종 [Lv.2 일반] 지급 (검방·한손검·레이피어·단검·대검)</span>
+        </div>
+        ${sum.finalRewardClaimed
+          ? '<span class="sao-tut-done-tag">✓ 지급됨</span>'
+          : (sum.finalRewardReady
+              ? '<button type="button" class="sao-tut-act-btn claim" id="btn-tut-claim-final">🎁 5종 받기</button>'
+              : '<span class="sao-tut-final-lock">7/7 달성 시 자동 지급</span>')}
       </div>
-      ${sum.finalRewardClaimed
-        ? '<span class="sao-tut-done-tag">✓ 지급됨</span>'
-        : (sum.finalRewardReady
-            ? '<button type="button" class="sao-tut-act-btn claim" id="btn-tut-claim-final">🎁 5종 받기</button>'
-            : '<span class="sao-tut-final-lock">7/7 달성 시 자동 지급</span>')}
-    </div>
-  `;
+    `;
 
-  const cardsHtml = collapsed ? '' : `
-    ${finalRewardBannerHtml}
-    <div class="sao-tut-list">
-      ${sum.items.map((it) => {
-        const statusCls = it.claimed ? 'is-claimed' : (it.claimable ? 'is-ready' : 'is-pending');
-        const rewHtml = it.rewardLabels.map((lb) => `<span class="sao-tut-rew-chip">${lb}</span>`).join('');
-        let actHtml = '';
-        if (it.claimed) {
-          actHtml = `<span class="sao-tut-done-tag">✓ 완료</span>`;
-        } else if (it.claimable) {
-          actHtml = `<button type="button" class="sao-tut-act-btn claim" data-tut-claim="${it.id}">🎁 보상 수령</button>`;
-        } else {
-          actHtml = `<button type="button" class="sao-tut-act-btn go" data-tut-go="${it.id}">${it.goLabel}</button>`;
-        }
-        return `
-          <div class="sao-tut-card ${statusCls}">
-            <div class="sao-tut-ico">${it.icon}</div>
-            <div class="sao-tut-info">
-              <div class="sao-tut-title-row">
-                <strong>${it.title}</strong>
-                <span class="sao-tut-prog ${it.done ? 'done' : ''}">${it.done ? '1/1' : '0/1'}</span>
+    const cardsHtml = collapsed ? '' : `
+      ${finalRewardBannerHtml}
+      <div class="sao-tut-list">
+        ${sum.items.map((it) => {
+          const statusCls = it.claimed ? 'is-claimed' : (it.claimable ? 'is-ready' : 'is-pending');
+          const rewHtml = it.rewardLabels.map((lb) => `<span class="sao-tut-rew-chip">${lb}</span>`).join('');
+          let actHtml = '';
+          if (it.claimed) {
+            actHtml = `<span class="sao-tut-done-tag">✓ 완료</span>`;
+          } else if (it.claimable) {
+            actHtml = `<button type="button" class="sao-tut-act-btn claim" data-tut-claim="${it.id}">🎁 보상 수령</button>`;
+          } else {
+            actHtml = `<button type="button" class="sao-tut-act-btn go" data-tut-go="${it.id}">${it.goLabel}</button>`;
+          }
+          return `
+            <div class="sao-tut-card ${statusCls}">
+              <div class="sao-tut-ico">${it.icon}</div>
+              <div class="sao-tut-info">
+                <div class="sao-tut-title-row">
+                  <strong>${it.title}</strong>
+                  <span class="sao-tut-prog ${it.done ? 'done' : ''}">${it.done ? '1/1' : '0/1'}</span>
+                </div>
+                <p class="sao-tut-desc">${it.desc}</p>
+                <div class="sao-tut-rew-row">${rewHtml}</div>
               </div>
-              <p class="sao-tut-desc">${it.desc}</p>
-              <div class="sao-tut-rew-row">${rewHtml}</div>
+              <div class="sao-tut-act-col">${actHtml}</div>
             </div>
-            <div class="sao-tut-act-col">${actHtml}</div>
-          </div>
-        `;
-      }).join('')}
-    </div>
-  `;
-
-  sec.classList.toggle('all-done', sum.allComplete);
-  sec.innerHTML = `
-    <div class="sao-tut-head">
-      <div class="sao-tut-head-left">
-        <span class="sao-tut-head-title">🎓 튜토리얼 퀘스트</span>
-        <span class="sao-tut-head-cnt ${sum.allComplete ? 'done' : ''}">${sum.allComplete ? `✓ 모두 완료 (${sum.total}/${sum.total})` : `${sum.claimedCount}/${sum.total} 완료`}</span>
+          `;
+        }).join('')}
       </div>
-      <div class="sao-tut-head-right">
-        ${claimAllHtml}
-        ${toggleDoneHtml}
-      </div>
-    </div>
-    ${cardsHtml}
-  `;
+    `;
 
-  sec.querySelector('#btn-tut-claim-all')?.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    claimAllTutorialQuests();
-  });
-  sec.querySelector('#btn-tut-claim-final')?.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    if (grantTutorialFinalWeaponsPack()) {
-      persistSave();
-      updateHud();
-      renderTutorialQuestsInModal();
+    sec.classList.toggle('all-done', sum.allComplete);
+    sec.innerHTML = `
+      <div class="sao-tut-head">
+        <div class="sao-tut-head-left">
+          <span class="sao-tut-head-title">🎓 튜토리얼 퀘스트</span>
+          <span class="sao-tut-head-cnt ${sum.allComplete ? 'done' : ''}">${sum.allComplete ? `✓ 모두 완료 (${sum.total}/${sum.total})` : `${sum.claimedCount}/${sum.total} 완료`}</span>
+        </div>
+        <div class="sao-tut-head-right">
+          ${claimAllHtml}
+          ${toggleDoneHtml}
+        </div>
+      </div>
+      ${cardsHtml}
+    `;
+
+    sec.querySelector('#btn-tut-claim-all')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      claimAllTutorialQuests();
+    });
+    sec.querySelector('#btn-tut-claim-final')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (grantTutorialFinalWeaponsPack()) {
+        persistSave();
+        updateHud();
+        renderTutorialQuestsInModal(true);
+      }
+    });
+    sec.querySelector('#btn-tut-toggle-collapse')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      _saoTutCollapsedAllDone = !_saoTutCollapsedAllDone;
+      renderTutorialQuestsInModal(true);
+    });
+    sec.querySelectorAll('[data-tut-claim]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        claimTutorialQuestById(btn.dataset.tutClaim);
+      });
+    });
+    sec.querySelectorAll('[data-tut-go]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const def = SAO_TUTORIAL_QUEST_DEFS.find((q) => q.id === btn.dataset.tutGo);
+        if (def && typeof def.onGo === 'function') def.onGo();
+      });
+    });
+  } catch (err) {
+    console.error('[Tutorial Quest Render]', err);
+  } finally {
+    if (_saoQuestObs && modal) {
+      try { _saoQuestObs.takeRecords(); } catch {}
+      try { _saoQuestObs.observe(modal, _saoQuestObsOpts); } catch {}
     }
-  });
-  sec.querySelector('#btn-tut-toggle-collapse')?.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    _saoTutCollapsedAllDone = !_saoTutCollapsedAllDone;
-    renderTutorialQuestsInModal();
-  });
-  sec.querySelectorAll('[data-tut-claim]').forEach((btn) => {
-    btn.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      claimTutorialQuestById(btn.dataset.tutClaim);
-    });
-  });
-  sec.querySelectorAll('[data-tut-go]').forEach((btn) => {
-    btn.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      const def = SAO_TUTORIAL_QUEST_DEFS.find((q) => q.id === btn.dataset.tutGo);
-      if (def && typeof def.onGo === 'function') def.onGo();
-    });
-  });
+    _saoTutRendering = false;
+  }
 }
 
 function openQuestModalWithTutorials() {
-  if (save) syncTutorialQuestProgress(save, { notify: false });
-  openQuestModal();
-  const scrollTopReset = () => {
-    renderTutorialQuestsInModal();
-    const modal = document.getElementById('modal-quest');
-    if (!modal) return;
-    const card = modal.querySelector('.modal-card, .modal-content') || modal.firstElementChild;
-    if (card) card.scrollTop = 0;
-    const body = modal.querySelector('#quest-list, .quest-list, .modal-body');
-    if (body) body.scrollTop = 0;
-  };
-  requestAnimationFrame(scrollTopReset);
-  setTimeout(scrollTopReset, 60);
+  try {
+    if (save) syncTutorialQuestProgress(save, { notify: false });
+    openQuestModal();
+    requestAnimationFrame(() => {
+      renderTutorialQuestsInModal(false);
+      const modal = document.getElementById('modal-quest');
+      if (!modal || modal.classList.contains('hidden')) return;
+      const card = modal.querySelector('.modal-card, .modal-content') || modal.firstElementChild;
+      if (card) card.scrollTop = 0;
+      const body = modal.querySelector('#quest-list, .quest-list, .modal-body');
+      if (body) body.scrollTop = 0;
+    });
+  } catch (err) {
+    console.error('[openQuestModalWithTutorials]', err);
+  }
 }
 
 (function watchQuestModalForTutorials() {
@@ -5501,20 +5543,76 @@ function openQuestModalWithTutorials() {
   if (!modal || modal.dataset.saoTutWatched) return;
   modal.dataset.saoTutWatched = '1';
   let scheduled = false;
-  const obs = new MutationObserver(() => {
-    if (modal.classList.contains('hidden')) return;
+
+  _saoQuestObs = new MutationObserver((mutations) => {
+    if (_saoTutRendering || modal.classList.contains('hidden')) return;
+    const nowMs = performance.now();
+    if (nowMs < _saoTutPausedUntil) return;
+
+    // Ignore mutations triggered inside #sao-tutorial-quest-section or by SVG icon replacement (.sao-ico)
+    let needsCheck = false;
+    for (let i = 0; i < mutations.length; i++) {
+      const m = mutations[i];
+      if (m.type === 'attributes') {
+        if (m.target === modal) {
+          needsCheck = true;
+          break;
+        }
+        continue;
+      }
+      const tgt = m.target;
+      if (tgt && tgt.nodeType === 1 && tgt.closest && tgt.closest('#sao-tutorial-quest-section, .sao-ico')) {
+        continue;
+      }
+      // Check if added/removed nodes are ONLY text nodes or .sao-ico spans from upgradeSaoIconsInRoot
+      let hasStructuralChange = false;
+      for (let k = 0; k < m.addedNodes.length; k++) {
+        const an = m.addedNodes[k];
+        if (an.nodeType === 3) continue;
+        if (an.nodeType === 1 && an.classList && an.classList.contains('sao-ico')) continue;
+        hasStructuralChange = true;
+        break;
+      }
+      if (!hasStructuralChange && m.removedNodes.length > 0) {
+        for (let k = 0; k < m.removedNodes.length; k++) {
+          const rn = m.removedNodes[k];
+          if (rn.nodeType === 3) continue;
+          if (rn.nodeType === 1 && rn.classList && rn.classList.contains('sao-ico')) continue;
+          hasStructuralChange = true;
+          break;
+        }
+      }
+      if (hasStructuralChange) {
+        needsCheck = true;
+        break;
+      }
+    }
+    if (!needsCheck) return;
+
     const mp = findQuestModalMountPoint(modal);
     const sec = modal.querySelector('#sao-tutorial-quest-section');
-    if (!isTutorialSectionProperlyMounted(sec, mp)) {
-      if (scheduled) return;
-      scheduled = true;
-      requestAnimationFrame(() => {
-        scheduled = false;
-        if (!modal.classList.contains('hidden')) renderTutorialQuestsInModal();
-      });
+    if (isTutorialSectionProperlyMounted(sec, mp)) return;
+
+    // Hard circuit-breaker: if >6 mount attempts happen within 1s, pause for 1.5s so freeze is impossible!
+    if (nowMs - _saoTutBurstWinStart > 1000) {
+      _saoTutBurstWinStart = nowMs;
+      _saoTutBurstCount = 0;
     }
+    _saoTutBurstCount++;
+    if (_saoTutBurstCount > 6) {
+      _saoTutPausedUntil = nowMs + 1500;
+      return;
+    }
+
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => {
+      scheduled = false;
+      if (!modal.classList.contains('hidden')) renderTutorialQuestsInModal(false);
+    });
   });
-  obs.observe(modal, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+
+  _saoQuestObs.observe(modal, _saoQuestObsOpts);
 })();
 
 initShopUI({
@@ -22812,7 +22910,10 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
   });
 });
 
-document.getElementById('town-quest-bar').addEventListener('click', () => openQuestModalWithTutorials());
+document.getElementById('town-quest-bar')?.addEventListener('click', (ev) => {
+  if (ev) ev.stopPropagation();
+  openQuestModalWithTutorials();
+});
 function safeOpenShopModal(tab) {
   try {
     if (save) {
@@ -23695,8 +23796,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_149Note = {
+    version: 'v2.1.149 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[우측 하단 퀘스트 바 클릭 시 게임 멈춤(프리징) 완전 수정] 퀘스트 창(#modal-quest) 열기 시 튜토리얼 옵저버(watchQuestModalForTutorials)와 전역 아이콘 변환 옵저버가 서로 DOM을 무한 재렌더링하며 충돌하던 원인을 제거 — 마운트 위치 판정을 부수 효과 없는 정적 구조로 단순화하고, 렌더링 중 옵저버 일시 해제(disconnect/takeRecords)·상태 변경 시에만 재렌더(renderSig)·과호출 차단(서킷 브레이커)을 적용해 프리징을 원천 차단'
+    ]
+  };
   const v2_1_148Note = {
-    version: 'v2.1.148 (현재 버전)',
+    version: 'v2.1.148',
     date: '2026-12-09',
     items: [
       '[PC ESC 메뉴 호출 & 전체 단축키 커스텀 키 지정 추가] 마을·전투 중 창이 열려 있지 않을 때 [ESC]를 누르면 시스템 메뉴(설정·키 지정)가 바로 열리며, [⌨️ PC 키 지정]에서 이동(WASD)·공격·가드·회피·스킬 1~3·포션·타겟 고정/해제 13개 키를 원하는 대로 자유롭게 지정·자동 교체·초기화 가능 (전투 버튼 키캡 및 하단 안내 바 실시간 동기화)',
@@ -25618,7 +25726,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
