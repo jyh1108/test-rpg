@@ -150,8 +150,8 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
     });
   }
 
-  // 4) Floor-Progressive Boss Difficulty + EXP x0.78
-  const FLOOR_BOSS_HP_MULT  = { 1: 1.15, 2: 1.26, 3: 1.36, 4: 1.46, 5: 1.54, 6: 1.60, 7: 1.65, 8: 1.70, 9: 1.74, 10: 1.78 };
+  // 4) Floor-Progressive Boss Difficulty + EXP x0.78 (V21.121: Exact +30% Boss HP across all 1~10F!)
+  const FLOOR_BOSS_HP_MULT  = { 1: 1.50, 2: 1.64, 3: 1.77, 4: 1.90, 5: 2.00, 6: 2.08, 7: 2.15, 8: 2.21, 9: 2.26, 10: 2.31 };
   const FLOOR_BOSS_ATK_MULT = { 1: 1.00, 2: 1.08, 3: 1.14, 4: 1.20, 5: 1.24, 6: 1.27, 7: 1.30, 8: 1.32, 9: 1.35, 10: 1.38 };
   if (Array.isArray(FLOORS)) {
     FLOORS.forEach((fl) => {
@@ -294,6 +294,15 @@ const NEW_LV3_SKILL_DEFS_V2194 = {
     if (WEAPON_TYPES && WEAPON_TYPES[wTypeId]) {
       WEAPON_TYPES[wTypeId].skillPool = [...list];
       WEAPON_TYPES[wTypeId].skills = [...list];
+    }
+  });
+
+  // V21.121: Increase ALL player skill cooldowns by +2.0 seconds!
+  Object.values(SKILLS).forEach((sk) => {
+    if (!sk || sk._cdPlus2V21121) return;
+    if (typeof sk.cd === 'number' && Number.isFinite(sk.cd)) {
+      sk.cd = Number((sk.cd + 2.0).toFixed(2));
+      sk._cdPlus2V21121 = true;
     }
   });
 })();
@@ -10034,17 +10043,12 @@ function performAttack(skillObj = null) {
   } else if (sid === 'shield_bash') {
     // 검방패 1번 [실드 배시 (Shield Bash)] v21.44:
     // 왼손 방패 응축 -> 전방 강타 돌진 + 대형 푸른 방패 충격파 벽 + 가벼운 넉백 & 막대한 무력화(52)!
-    state.player.swingTimer = 0.68;
-    state.player.skillLockTimer = 0.72;
+    state.player.swingTimer = 0.54;
+    state.player.skillLockTimer = 0.58;
+    combatVfx.spawnHitSparks({ x: px0 + rightX * 0.42, y: 1.08, z: pz0 + rightZ * 0.42, color: 0x7dd3fc, count: 7 });
     state.pendingSkillEvents.push(
       {
         delay: 0.04,
-        fn: () => {
-          combatVfx.spawnHitSparks({ x: px0 + rightX * 0.42, y: 1.08, z: pz0 + rightZ * 0.42, color: 0x7dd3fc, count: 7 });
-        }
-      },
-      {
-        delay: 0.17,
         fn: () => {
           startSkillLunge(1.35, 0.16, 0.32);
           const sx = state.player.x, sz = state.player.z;
@@ -10072,8 +10076,8 @@ function performAttack(skillObj = null) {
   } else if (sid === 'howl') {
     // 검방패 2번 [하울 (Howl)] v21.36:
     // 방패를 높이 들고 기합을 내지르며 주변 몬스터와 보스의 헤이트를 대폭 높여 자신에게 어그로 고정!
-    state.player.swingTimer = 0.86;
-    state.player.skillLockTimer = 0.88;
+    state.player.swingTimer = 0.68;
+    state.player.skillLockTimer = 0.70;
     const tauntDur = Number(skillObj?.tauntDuration || 8.0);
     const tauntRad = Number(skillObj?.tauntRadius || 9.5);
 
@@ -10146,22 +10150,9 @@ function performAttack(skillObj = null) {
     };
 
     state.pendingSkillEvents.push(
-      // Beat 0 (0.05s): 왼손 방패 주변 기합 응축 스파크
+      // Beat 1 (0.06s — V21.121 synced directly with 0.71s Sword Skill charge release!)
       {
-        delay: 0.05,
-        fn: () => {
-          combatVfx.spawnHitSparks({
-            x: px0 + rightX * 0.45,
-            y: 1.15,
-            z: pz0 + rightZ * 0.45,
-            color: 0xfb923c,
-            count: 7
-          });
-        }
-      },
-      // Beat 1 (0.24s): 방패 치켜들며 기합 폭발! (3중 화염 음파 + 방패 파동 + 상승 투기 기둥 + 어그로 고정)
-      {
-        delay: 0.24,
+        delay: 0.06,
         fn: () => {
           combatVfx.spawnShieldBurst({
             x: state.player.x, z: state.player.z, rotY,
@@ -10186,9 +10177,9 @@ function performAttack(skillObj = null) {
           applyHowlTauntAndPulse();
         }
       },
-      // Beat 2 (0.42s): 2차 공명 포효 파동 (넓은 어그로 범위 시각화)
+      // Beat 2 (0.24s): 2차 공명 포효 파동 (넓은 어그로 범위 시각화)
       {
-        delay: 0.42,
+        delay: 0.24,
         fn: () => {
           combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0xfb923c, maxRadius: 7.4, duration: 0.54 });
           combatVfx.spawnHitSparks({ x: state.player.x, y: 1.55, z: state.player.z, color: 0xfde047, count: 9 });
@@ -10199,8 +10190,8 @@ function performAttack(skillObj = null) {
   } else if (sid === 'sunlight_slant') {
     // 검방패 2번 [선라이트 슬랜트 (Sunlight Slant)] v21.35:
     // 노란 검광 응축(0.04s) -> 몸을 살짝 돌려 우상단 -> 좌하단 강타 사선 베기(0.23s) -> 황금 충격파 & 묵직한 일격 적중(0.31s)
-    state.player.swingTimer = 0.76;
-    state.player.skillLockTimer = 0.80;
+    state.player.swingTimer = 0.58;
+    state.player.skillLockTimer = 0.62;
     const cx = px0 + aimX * 2.30;
     const cz = pz0 + aimZ * 2.30;
     const minDotSl = 0.14;
@@ -10256,22 +10247,9 @@ function performAttack(skillObj = null) {
     };
 
     state.pendingSkillEvents.push(
-      // Beat 0 (0.04s): 노란 검광 응축 스파크 (오른쪽 위 준비 자세)
+      // Beat 1 (0.05s — V21.121 snappy slash immediately after 0.71s charge!)
       {
-        delay: 0.04,
-        fn: () => {
-          combatVfx.spawnHitSparks({
-            x: px0 - rightX * 0.65,
-            y: 1.85,
-            z: pz0 - rightZ * 0.65,
-            color: 0xfef08a,
-            count: 7
-          });
-        }
-      },
-      // Beat 1 (0.23s): 우상단 -> 좌하단 강렬한 노란 사선 참격 광선 + 얇은 잔상!
-      {
-        delay: 0.23,
+        delay: 0.05,
         fn: () => {
           combatVfx.spawnHitSparks({ x: px0 + aimX * 0.55, y: 0.25, z: pz0 + aimZ * 0.55, color: 0xfacc15, count: 6 });
           combatVfx.spawnSaoSwordTrail({
@@ -10294,9 +10272,9 @@ function performAttack(skillObj = null) {
           });
         }
       },
-      // Beat 2 (0.31s): 황금 충격파 & 단타 강격 적중!
+      // Beat 2 (0.12s): 황금 충격파 & 단타 강격 적중!
       {
-        delay: 0.31,
+        delay: 0.12,
         fn: () => {
           combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xfacc15, maxRadius: 4.1, duration: 0.44 });
           combatVfx.spawnSkillWave({ x: cx, z: cz, color: 0xfef9c3, maxRadius: 2.6, duration: 0.30 });
@@ -10309,8 +10287,8 @@ function performAttack(skillObj = null) {
   } else if (sid === 'guardian_sanctuary') {
     // 검방 4번 [수호의 성역 (Guardian Sanctuary)] v21.37:
     // 파티 전원 7초 보호막(15초 쿨) + 황금·시안 성역 돔 전개 + 주변 몬스터·보스를 성역 범위(4.0m) 밖으로 강하게 날려버림!
-    state.player.swingTimer = 0.78;
-    state.player.skillLockTimer = 0.80;
+    state.player.swingTimer = 0.62;
+    state.player.skillLockTimer = 0.64;
     const sancRad = Number(skillObj?.sanctuaryRadius || 4.0);
 
     const triggerSanctuaryBlast = () => {
@@ -10412,13 +10390,7 @@ function performAttack(skillObj = null) {
 
     state.pendingSkillEvents.push(
       {
-        delay: 0.04,
-        fn: () => {
-          combatVfx.spawnHitSparks({ x: px0 + rightX * 0.45, y: 1.05, z: pz0 + rightZ * 0.45, color: 0xfde047, count: 7 });
-        }
-      },
-      {
-        delay: 0.20,
+        delay: 0.05,
         fn: triggerSanctuaryBlast
       }
     );
@@ -10535,15 +10507,15 @@ function performAttack(skillObj = null) {
     );
     return;
   } else if (sid === 'aegis_counter') {
-    // 검방패 5번 [이지스 카운터 (Aegis Counter)] v21.44:
+    // 검방패 5번 [이지스 카운터 (Aegis Counter)] v21.44 + v21.121:
     // ① 황금 방패 이지스 돔 & 충격파 벽(1타·25%) -> ② 황금 사선 반격 올려베기(2타·30%) -> ③ 5.4m 백금·황금 관통 반격 빔 & 잔상(3타·45%)!
-    state.player.swingTimer = 1.08;
-    state.player.skillLockTimer = 1.12;
+    state.player.swingTimer = 0.96;
+    state.player.skillLockTimer = 1.00;
     const cx = px0 + aimX * 2.35, cz = pz0 + aimZ * 2.35;
     state.pendingSkillEvents.push(
-      // Act 1 (0.12s): Golden Aegis Shield Dome + Shockwave Wall (1st Hit 25%)
+      // Act 1 (0.04s — V21.121 snappy 1st hit right after 0.71s charge!)
       {
-        delay: 0.12,
+        delay: 0.04,
         fn: () => {
           combatVfx.spawnSacredDome({ x: px0, z: pz0, radius: 2.9, color: 0xfbbf24, ringColor: 0xfef08a, opacity: 0.44, duration: 0.68 });
           combatVfx.spawnShieldBurst({ x: px0, z: pz0, rotY, color: 0xfbbf24, coreColor: 0xffffff, radius: 2.25, travelDist: 2.4, duration: 0.42 });
@@ -10551,9 +10523,9 @@ function performAttack(skillObj = null) {
           dealSkillAreaStrike({ ratio: 0.25, shake: 0.15, hitRange: 3.6, minDot: 0.10 });
         }
       },
-      // Act 2 (0.42s): Golden Counter Diagonal Upward Slash (2nd Hit 30%)
+      // Act 2 (0.32s): Golden Counter Diagonal Upward Slash (2nd Hit 30%)
       {
-        delay: 0.42,
+        delay: 0.32,
         fn: () => {
           combatVfx.spawnSaoSwordTrail({
             startX: cx - aimX * 0.5 - rightX * 1.65, startZ: cz - aimZ * 0.5 - rightZ * 1.65, startY: 0.30,
@@ -10564,9 +10536,9 @@ function performAttack(skillObj = null) {
           dealSkillAreaStrike({ ratio: 0.30, shake: 0.16, hitRange: 4.1, minDot: 0.12 });
         }
       },
-      // Act 3 (0.68s): Platinum-Gold Counter Lance Pierce Finisher (3rd Hit 45% + 15% Crit!)
+      // Act 3 (0.56s): Platinum-Gold Counter Lance Pierce Finisher (3rd Hit 45% + 15% Crit!)
       {
-        delay: 0.68,
+        delay: 0.56,
         fn: () => {
           combatVfx.spawnSaoSwordTrail({
             startX: px0 + aimX * 0.65, startZ: pz0 + aimZ * 0.65, y: 1.14,
@@ -10583,7 +10555,7 @@ function performAttack(skillObj = null) {
         }
       },
       {
-        delay: 0.76,
+        delay: 0.64,
         fn: () => {
           combatVfx.spawnSkillWave({ x: cx + aimX * 0.8, z: cz + aimZ * 0.8, color: 0xfbbf24, maxRadius: 4.7, duration: 0.48 });
           combatVfx.spawnSkillWave({ x: cx + aimX * 0.8, z: cz + aimZ * 0.8, color: 0xffffff, maxRadius: 3.1, duration: 0.34 });
@@ -18547,7 +18519,7 @@ function startSkillChargeCast(slotIdx, skillObj) {
       state.player.mp -= mpCost;
     }
 
-    const minCd = slotIdx === 1 ? 2.6 : 3.0;
+    const minCd = slotIdx === 1 ? 3.5 : 4.0;
     state.player[cdKey] = Math.max(minCd, castSkill.cd * (1 - sNow.cdr));
     performAttack(castSkill);
   });
@@ -19095,18 +19067,32 @@ function updateHud() {
     });
   })();
   const hasSkillPtsAlert = hasAnyUpgradeableSkill;
-  const spBadgeLabel = unspentSkillPts > 99 ? '99+' : `+${unspentSkillPts}`;
   const skQdBadge = document.getElementById('qd-badge-skills');
   if (skQdBadge) {
-    skQdBadge.classList.toggle('hidden', !hasSkillPtsAlert);
-    skQdBadge.textContent = hasSkillPtsAlert ? spBadgeLabel : '';
+    // V21.121: Crisp golden star (★) badge on Quick Menu '스킬' tile whenever SP can be spent
+    skQdBadge.classList.add('hidden');
+    skQdBadge.textContent = '';
   }
   const skQdTile = document.querySelector('#quick-drawer [data-qaction="skills"]');
-  if (skQdTile) skQdTile.classList.toggle('sao-has-skillpts', hasSkillPtsAlert);
+  if (skQdTile) {
+    skQdTile.classList.toggle('sao-has-skillpts', hasSkillPtsAlert);
+    let qdStar = skQdTile.querySelector(':scope > .sao-qd-star-badge');
+    if (hasSkillPtsAlert) {
+      if (!qdStar) {
+        qdStar = document.createElement('span');
+        qdStar.className = 'sao-qd-star-badge';
+        qdStar.setAttribute('aria-hidden', 'true');
+        qdStar.textContent = '★';
+        skQdTile.appendChild(qdStar);
+      }
+    } else if (qdStar) {
+      qdStar.remove();
+    }
+  }
   const skDockBadge = document.getElementById('skills-dock-sp-badge');
   if (skDockBadge) {
     skDockBadge.classList.toggle('hidden', !hasSkillPtsAlert);
-    skDockBadge.textContent = hasSkillPtsAlert ? spBadgeLabel : '';
+    skDockBadge.textContent = hasSkillPtsAlert ? '★' : '';
   }
   document.getElementById('btn-dock-skills')?.classList.toggle('sao-has-skillpts', hasSkillPtsAlert);
 
@@ -19583,7 +19569,7 @@ function renderThreeSlotSkillsModal() {
         </div>
       `;
     }
-    const minCd = sIdx === 0 ? 3.0 : 3.5;
+    const minCd = sIdx === 0 ? 3.5 : 4.0;
     const effCd = Math.max(minCd, (scaled.cd || 6) * (1 - cdrVal));
     return `
       <div class="sao-sk3-slot filled">
@@ -19614,7 +19600,7 @@ function renderThreeSlotSkillsModal() {
     const scaled = scaleWeaponSkill(baseSk, skLv);
     const equippedSlotIdx = slots.indexOf(sid);
     const dmgPct = Math.round(((scaled.scale?.phys || 0) + (scaled.scale?.mag || 0)) * 100);
-    const effCd = Math.max(3.0, (scaled.cd || 6) * (1 - cdrVal));
+    const effCd = Math.max(3.5, (scaled.cd || 6) * (1 - cdrVal));
     const canUpgrade = unl.unlocked && spNow > 0 && skLv < 10;
 
     const slotBtnsHtml = unl.unlocked
@@ -20025,8 +20011,19 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_121Note = {
+    version: 'v2.1.121 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[레벨 제한 장비 상세창 아이콘 오류 완전 수정] 캐릭터보다 레벨이 높은 장비를 상세보기할 때 좌측 상단 자물쇠 자리에 작은 PNG가 끼고 중앙에 옛날 아이콘이 뜨던 원인을 제거하고, 중앙 전용 박스에 실제 장비 PNG를 고정하며 좌측 상단에 깔끔한 🔒 배지만 표시하도록 수정',
+      '[1~10층 보스 체력 +30% 일괄 상향] 모든 층 보스 기본 HP 배율을 정확히 +30%(1층 1.50배 ~ 10층 2.31배) 상향 (2~4인 멀티·AI 파티 HP 배율 자동 연동)',
+      '[전 플레이어 스킬 쿨타임 +2초 증가] 모든 무기 스킬의 기본 쿨타임을 +2.0초씩 늘리고 최소 쿨타임 하한도 일관되게 조정',
+      '[검방패 스킬 후속 시전 지연 제거] 모든 무기의 사전 발광 준비시간(0.71초)은 동일했으나 검방패 스킬(실드 배시·하울·선라이트 슬랜트·수호의 성역·이지스 카운터)에만 남아 있던 발동 후 내부 선딜레이(0.17~0.31초)를 0.04~0.06초로 단축해 다른 무기와 동일한 즉각 반응감으로 교정',
+      '[퀵메뉴 스킬 포인트 별표(★) 알림 추가] 투자 가능한 스킬 포인트(SP)가 남아 있으면 퀵메뉴 [스킬] 칸 우측 상단에 금색 별표(★) 표시'
+    ]
+  };
   const v2_1_119Note = {
-    version: 'v2.1.119 (현재 버전)',
+    version: 'v2.1.119',
     date: '2026-12-09',
     items: [
       '[랭킹 보스 클리어 층수·레벨 표시 & 닉네임 클릭 친구추가] 전투력 랭킹(js/cloud.js + js/main.js)에 각 유저의 Lv와 보스 기준 최고 클리어 층수([🏆 N층 클리어] / [미클리어])를 함께 표시하고, 닉네임을 터치하면 바로 SAO 친구 신청 확인창이 뜨도록 연동',
@@ -21706,7 +21703,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -25851,6 +25848,91 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           detCard.classList.add('sao-inv-detail-fixed-card');
         } else {
           detCard.classList.add('sao-inv-detail-floating-card');
+        }
+
+        // V21.121: Bulletproof Equipment Detail Popup Icon Fix (fixes over-level items where tiny PNG stuffed into lock badge + old SVG in center!)
+        const repairDetCardIconBox = () => {
+          if (!detCard.isConnected) return;
+
+          const lvEl = Array.from(detCard.querySelectorAll('span, div')).find((el) => {
+            if (el.closest('button') || el.children.length > 0) return false;
+            return /^Lv\.?\s*\d+$/i.test((el.textContent || '').trim());
+          });
+          const iconBox = lvEl ? lvEl.parentElement : null;
+          if (!iconBox || iconBox === detCard || iconBox.querySelector('button, h3, h4')) return;
+
+          const detItemObj = findSelectedItemByTitle(detCard, null);
+          const misplacedImg = iconBox.querySelector('img[src*="/assets/gear/"], img[src*="/assets/weapons/"], img.wep-icon-img');
+          const detIconPath = (detItemObj ? getItemIconPath(detItemObj) : null) || misplacedImg?.getAttribute('src') || null;
+          if (!detIconPath) return;
+
+          iconBox.classList.add('sao-inv-det-ico-box');
+          lvEl.classList.add('sao-inv-lv-badge');
+
+          const playerLvNow = Math.max(1, Number(save?.level || 1));
+          const reqLvMatch = (lvEl.textContent || '').match(/(\d+)/);
+          const itemLvVal = detItemObj ? Number(detItemObj.itemLevel || 1) : (reqLvMatch ? Number(reqLvMatch[1]) : 1);
+          const isOverLvDet = itemLvVal > playerLvNow || /달성\s*시\s*장착\s*가능|필요/.test(detCard.textContent || '');
+          const isLockedDet = Boolean(detItemObj?.locked);
+
+          Array.from(iconBox.children).forEach((ch) => {
+            if (ch === lvEl) return;
+            if (ch.classList.contains('sao-inv-det-center-ico') || ch.classList.contains('sao-inv-lock-badge')) return;
+            const ct = (ch.textContent || '').trim();
+            const cls = String(ch.className || '');
+            if (/^\+\d+$/.test(ct) || /plus|enh/i.test(cls)) {
+              ch.classList.add('sao-inv-plus-badge');
+              return;
+            }
+            ch.remove();
+          });
+          Array.from(iconBox.childNodes).forEach((cn) => {
+            if (cn.nodeType === 3 && (cn.nodeValue || '').trim()) cn.nodeValue = '';
+          });
+
+          let centerWrap = iconBox.querySelector(':scope > .sao-inv-det-center-ico');
+          if (!centerWrap) {
+            centerWrap = document.createElement('span');
+            centerWrap.className = 'sao-inv-det-center-ico has-wep-img';
+            iconBox.insertBefore(centerWrap, iconBox.firstChild);
+          } else if (iconBox.firstChild !== centerWrap) {
+            iconBox.insertBefore(centerWrap, iconBox.firstChild);
+          }
+          const curImg = centerWrap.querySelector('img.sao-inv-fixed-img');
+          if (!curImg || curImg.getAttribute('src') !== detIconPath) {
+            centerWrap.innerHTML = `<img class="wep-icon-img sao-inv-fixed-img" src="${detIconPath}" alt="" draggable="false" />`;
+          }
+
+          let lockBadge = iconBox.querySelector(':scope > .sao-inv-lock-badge');
+          if (isOverLvDet || isLockedDet) {
+            if (!lockBadge) {
+              lockBadge = document.createElement('span');
+              lockBadge.className = 'sao-inv-lock-badge';
+              lockBadge.textContent = '🔒';
+              iconBox.appendChild(lockBadge);
+            } else {
+              lockBadge.querySelectorAll('img').forEach((im) => im.remove());
+              if (!lockBadge.textContent.trim()) lockBadge.textContent = '🔒';
+              if (iconBox.lastChild !== lockBadge) iconBox.appendChild(lockBadge);
+            }
+          } else if (lockBadge) {
+            lockBadge.remove();
+          }
+        };
+
+        repairDetCardIconBox();
+        if (!detCard._detIconFixScheduled) {
+          detCard._detIconFixScheduled = true;
+          requestAnimationFrame(() => {
+            repairDetCardIconBox();
+            setTimeout(() => {
+              repairDetCardIconBox();
+              setTimeout(() => {
+                repairDetCardIconBox();
+                detCard._detIconFixScheduled = false;
+              }, 140);
+            }, 60);
+          });
         }
       }
 
@@ -34411,6 +34493,52 @@ function ensureResponsivePcLandscapeUI() {
         font-size: 11px;
         font-weight: 800;
         color: #64748b;
+      }
+
+      /* =====================================================================
+         V21.121 QUICK MENU SKILL STAR (★) & DETAIL CARD ICON BOX FIX
+         ===================================================================== */
+      #quick-drawer .sao-qd-tile {
+        position: relative !important;
+      }
+      #quick-drawer .sao-qd-star-badge {
+        position: absolute !important;
+        top: 3px !important;
+        right: 5px !important;
+        z-index: 15 !important;
+        font-size: 14px !important;
+        line-height: 1 !important;
+        color: #fde047 !important;
+        text-shadow: 0 0 9px rgba(250, 204, 21, 0.96), 0 1px 2px rgba(0, 0, 0, 0.95) !important;
+        pointer-events: none !important;
+        animation: saoStatGoldPulse 1.6s ease-in-out infinite !important;
+      }
+      #modal-inventory .sao-inv-det-ico-box {
+        position: relative !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+      }
+      #modal-inventory .sao-inv-det-center-ico {
+        position: absolute !important;
+        top: 4px !important;
+        left: 5px !important;
+        right: 5px !important;
+        bottom: 18px !important;
+        z-index: 1 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
+      }
+      #modal-inventory .sao-inv-det-center-ico img.sao-inv-fixed-img {
+        width: 100% !important;
+        height: 100% !important;
+        max-width: 100% !important;
+        max-height: 100% !important;
+        object-fit: contain !important;
+        display: block !important;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
