@@ -5804,7 +5804,8 @@ function updateBossWorldHud(bossObj, w, h, modalOpen) {
     const sxRaw = ((_bossSideProjVec.x * 0.5 + 0.5) * w) | 0;
     const sy = ((-_bossSideProjVec.y * 0.5 + 0.5) * h) | 0;
     // Place semi-transparent stacked SAO bars up above the boss's head (upper-right), never covering boss body or telegraphs
-    const sx = Math.min(w - 78, sxRaw + 34);
+    const isPcBar = document.body.classList.contains('sao-vp-pc');
+    const sx = isPcBar ? Math.min(w - 134, sxRaw + 44) : Math.min(w - 78, sxRaw + 34);
 
     if (!bossObj.hudVisible) {
       bossObj.overheadEl.style.display = 'flex';
@@ -5909,7 +5910,8 @@ function updateMobHpBarsFrame() {
         _bossSideProjVec.set(m.x, 2.65, m.z).project(camera);
         const sideXRaw = ((_bossSideProjVec.x * 0.5 + 0.5) * w) | 0;
         const sideY = ((-_bossSideProjVec.y * 0.5 + 0.5) * h) | 0;
-        const sideX = Math.min(w - 70, sideXRaw + 28);
+        const isPcMidBar = document.body.classList.contains('sao-vp-pc');
+        const sideX = isPcMidBar ? Math.min(w - 118, sideXRaw + 38) : Math.min(w - 70, sideXRaw + 28);
         m.saoSideEl.style.transform = `translate3d(${sideX}px, ${Math.max(92, sideY - 4)}px, 0) translate(0, -100%)`;
         if (m.lastHpVal !== m.hp) {
           m.lastHpVal = m.hp;
@@ -20827,19 +20829,28 @@ window.addEventListener('keydown', (e) => {
   }
   if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
   if (e.code === 'Escape' && !e.repeat) {
+    window._saoLastEscKeydownMs = Date.now();
     const acm = document.getElementById('modal-sao-confirm');
     if (acm && !acm.classList.contains('hidden')) { e.preventDefault(); closeSaoActionConfirmModal(); return; }
     const dum = document.getElementById('modal-dual-unlock');
     if (dum && !dum.classList.contains('hidden')) { e.preventDefault(); closeDualBladesUnlockModal(); return; }
     const fcm = document.getElementById('modal-friend-confirm');
     if (fcm && !fcm.classList.contains('hidden')) { e.preventDefault(); closeFriendConfirmModal(); return; }
-    const pfa = document.getElementById('sao-party-floor-alert');
-    if (pfa) { e.preventDefault(); pfa.remove(); return; }
+    const customPop = document.getElementById('sao-select-overlay')
+      || document.getElementById('sao-sel-dismantle-confirm')
+      || document.getElementById('inv-salvage-confirm-overlay')
+      || document.getElementById('sao-party-floor-alert')
+      || document.getElementById('sao-forge-rates-overlay')
+      || document.getElementById('sao-floor-box-result');
+    if (customPop) { e.preventDefault(); customPop.remove(); return; }
+    const aiCm = document.getElementById('modal-ai-confirm');
+    if (aiCm && !aiCm.classList.contains('hidden')) { e.preventDefault(); if (typeof closeSoloAiConfirmModal === 'function') closeSoloAiConfirmModal(); else aiCm.classList.add('hidden'); return; }
     const qd = document.getElementById('quick-drawer');
     if (qd && qd.classList.contains('open')) {
       e.preventDefault();
       qd.classList.remove('open');
       if (typeof setQuickToggleArrowState === 'function') setQuickToggleArrowState(false);
+      if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
       return;
     }
     if (isAnyModalOpen()) {
@@ -23796,8 +23807,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_150Note = {
+    version: 'v2.1.150 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[PC 퀵메뉴(AINCRAD MENU) 눌림 현상 완전 교정] PC에서 타일 높이가 고정돼 원형 메달리온 아이콘이 납작한 타원처럼 찌그러지고 글자가 하단에 붙던 CSS 충돌을 해소 — 352px 균형 패널 + 정사각 비율 타일(94px) + 완전 정원(48×48px) 메달리온으로 깔끔하게 재정비',
+      '[PC 몬스터·중간보스·보스 체력바 확대] 데스크톱 해상도에서 너무 작게 보이던 3D 머리 위 몬스터·중간보스·층 보스 체력바(96~112px · 8~9px 두께)와 이름표·상단 보스 HP바 크기를 시인성 좋게 상향',
+      '[PC ESC 전체화면 풀림 & 종료 확인창 오작동 차단] PC 전체화면에서 Keyboard Lock API(Escape 잠금)를 적용해 ESC로 인벤토리 등 창을 닫을 때 전체화면이 풀리지 않도록 보호하고, 모바일 뒤로가기 전용 [정말 종료하시겠습니까?] 팝업이 PC ESC에서 절대 뜨지 않도록 분리'
+    ]
+  };
   const v2_1_149Note = {
-    version: 'v2.1.149 (현재 버전)',
+    version: 'v2.1.149',
     date: '2026-12-09',
     items: [
       '[우측 하단 퀘스트 바 클릭 시 게임 멈춤(프리징) 완전 수정] 퀘스트 창(#modal-quest) 열기 시 튜토리얼 옵저버(watchQuestModalForTutorials)와 전역 아이콘 변환 옵저버가 서로 DOM을 무한 재렌더링하며 충돌하던 원인을 제거 — 마운트 위치 판정을 부수 효과 없는 정적 구조로 단순화하고, 렌더링 중 옵저버 일시 해제(disconnect/takeRecords)·상태 변경 시에만 재렌더(renderSig)·과호출 차단(서킷 브레이커)을 적용해 프리징을 원천 차단'
@@ -25726,7 +25746,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28975,6 +28995,9 @@ function requestGameFullscreen() {
     if (p && typeof p.then === 'function') {
       p.then(() => {
         _fsWasActive = true;
+        if (navigator.keyboard && typeof navigator.keyboard.lock === 'function') {
+          try { navigator.keyboard.lock(['Escape']).catch(() => {}); } catch {}
+        }
         syncFullscreenSettingsUi();
         handleViewportResize();
       }).catch(() => {
@@ -29006,6 +29029,9 @@ function exitGameFullscreen(intentional = true) {
     _fsWasActive = false;
     syncFullscreenSettingsUi();
     return;
+  }
+  if (navigator.keyboard && typeof navigator.keyboard.unlock === 'function') {
+    try { navigator.keyboard.unlock(); } catch {}
   }
   const ex = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
   if (!ex) return;
@@ -29081,7 +29107,7 @@ function onCharacterEnterFullscreenAndGuard() {
     if (_fsPendingReenter && _fsWanted && !isGameFullscreen() && save && (state.mode === 'town' || state.mode === 'combat')) {
       const tag = e?.target?.tagName || '';
       const isFormInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-      const insideExit = Boolean(e?.target?.closest?.('#modal-exit-confirm'));
+      const insideExit = Boolean(e?.target?.closest?.('#modal-exit-confirm, #btn-sao-toggle-fullscreen'));
       if (!isFormInput && !insideExit) {
         _fsPendingReenter = false;
         requestGameFullscreen();
@@ -29203,7 +29229,7 @@ function onCharacterEnterFullscreenAndGuard() {
     openExitConfirmUi();
   };
 
-  // Layer 1: Fullscreen Change Listener (On Android, Back in fullscreen exits fullscreen FIRST — never leaves the page!)
+  // Layer 1: Fullscreen Change Listener (Android Back guard; PC Desktop NEVER pops exit modal on ESC!)
   const onFullscreenChange = () => {
     const nowFs = isGameFullscreen();
     syncFullscreenSettingsUi();
@@ -29215,13 +29241,48 @@ function onCharacterEnterFullscreenAndGuard() {
       _fsWasActive = true;
       _fsIntentionalExit = false;
       _fsPendingReenter = false;
+      if (navigator.keyboard && typeof navigator.keyboard.lock === 'function') {
+        try { navigator.keyboard.lock(['Escape']).catch(() => {}); } catch {}
+      }
       return;
+    }
+
+    if (navigator.keyboard && typeof navigator.keyboard.unlock === 'function') {
+      try { navigator.keyboard.unlock(); } catch {}
     }
 
     const exitedUnexpectedly = _fsWasActive && !_fsIntentionalExit && !allowingExit;
     _fsWasActive = false;
     _fsIntentionalExit = false;
-    if (exitedUnexpectedly && save && (state.mode === 'town' || state.mode === 'combat')) {
+
+    const vpFs = typeof getViewportModeInfo === 'function' ? getViewportModeInfo() : { isPc: false };
+    const isDesktopPc = Boolean(vpFs.isPc && !_userUsedTouchRecently);
+    const escHandledRecently = (Date.now() - Number(window._saoLastEscKeydownMs || 0)) < 650;
+
+    // V21.150: On PC Desktop, exiting fullscreen via ESC must NEVER pop up the mobile "정말 종료하시겠습니까?" modal!
+    if (isDesktopPc) {
+      if (exitedUnexpectedly && save && (state.mode === 'town' || state.mode === 'combat')) {
+        if (_fsWanted && isAutoFullscreenPrefOn()) {
+          _fsPendingReenter = true;
+        }
+        // Fallback for non-Chromium browsers (Firefox/Safari) that swallow ESC keydown when leaving fullscreen:
+        // close any open modal/drawer cleanly, NEVER open the exit confirmation dialog!
+        if (!escHandledRecently) {
+          const qdFs = document.getElementById('quick-drawer');
+          if (qdFs && qdFs.classList.contains('open')) {
+            qdFs.classList.remove('open');
+            if (typeof setQuickToggleArrowState === 'function') setQuickToggleArrowState(false);
+            if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+          } else if (isAnyModalOpen()) {
+            closeAllModals();
+            if (typeof updatePcKeyHintBar === 'function') updatePcKeyHintBar();
+          }
+        }
+      }
+      return;
+    }
+
+    if (exitedUnexpectedly && !escHandledRecently && save && (state.mode === 'town' || state.mode === 'combat')) {
       handleInGameBackAction('fullscreen');
     }
   };
@@ -39532,68 +39593,143 @@ function ensureResponsivePcLandscapeUI() {
         -webkit-backdrop-filter: blur(8px) !important;
       }
 
-      /* PC Desktop Quick Menu (#quick-drawer): Much larger, roomier, effortless to read & click! */
-      body.sao-vp-pc #quick-drawer {
+      /* V21.150 PC Desktop Quick Menu (#quick-drawer): Crisp, balanced square tiles + 100% circular medallions (ZERO squish!) */
+      body.sao-vp-pc #quick-drawer.sao-qd {
         right: 26px !important;
         top: 76px !important;
       }
       body.sao-vp-pc #btn-quick-toggle {
-        width: 52px !important;
-        height: 52px !important;
+        width: 50px !important;
+        height: 50px !important;
       }
-      body.sao-vp-pc #quick-drawer .sao-qd-panel {
-        width: min(440px, calc(100vw - 110px)) !important;
-        max-width: 440px !important;
+      body.sao-vp-pc #quick-drawer.sao-qd .sao-qd-panel {
+        width: min(352px, calc(100vw - 110px)) !important;
+        max-width: 352px !important;
+        height: auto !important;
         max-height: calc(100dvh - 112px) !important;
-        padding: 16px 18px 18px !important;
-        border-radius: 18px !important;
+        padding: 15px 16px 16px !important;
+        border-radius: 16px !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
         box-sizing: border-box !important;
       }
-      body.sao-vp-pc #quick-drawer .sao-qd-header {
-        margin-bottom: 12px !important;
-        padding-bottom: 8px !important;
-        gap: 8px !important;
+      body.sao-vp-pc #quick-drawer.sao-qd .sao-qd-header {
+        margin-bottom: 11px !important;
+        padding-bottom: 7px !important;
+        gap: 7px !important;
       }
-      body.sao-vp-pc #quick-drawer .sao-qd-brand {
-        font-size: 15px !important;
+      body.sao-vp-pc #quick-drawer.sao-qd .sao-qd-brand {
+        font-size: 14px !important;
         letter-spacing: 0.14em !important;
       }
-      body.sao-vp-pc #quick-drawer .sao-qd-sub {
-        font-size: 12px !important;
+      body.sao-vp-pc #quick-drawer.sao-qd .sao-qd-sub {
+        font-size: 11px !important;
         letter-spacing: 0.16em !important;
       }
-      body.sao-vp-pc #quick-drawer .sao-qd-grid {
+      body.sao-vp-pc #quick-drawer.sao-qd .sao-qd-grid {
         display: grid !important;
         grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-        gap: 11px !important;
+        grid-auto-rows: auto !important;
+        gap: 10px !important;
         width: 100% !important;
         max-width: 100% !important;
         box-sizing: border-box !important;
       }
-      body.sao-vp-pc #quick-drawer .sao-qd-tile {
+      body.sao-vp-pc #quick-drawer.sao-qd .qd-btn.sao-qd-tile {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
         width: 100% !important;
         min-width: 0 !important;
-        min-height: 92px !important;
-        padding: 12px 8px 10px !important;
-        border-radius: 14px !important;
+        height: auto !important;
+        min-height: 94px !important;
+        max-height: none !important;
+        padding: 12px 6px 10px !important;
+        border-radius: 13px !important;
         gap: 7px !important;
         box-sizing: border-box !important;
+        overflow: visible !important;
       }
-      body.sao-vp-pc #quick-drawer .sao-qd-medallion {
-        width: 52px !important;
-        height: 52px !important;
+      body.sao-vp-pc #quick-drawer.sao-qd .qd-btn.sao-qd-tile .sao-qd-medallion {
+        width: 48px !important;
+        height: 48px !important;
+        min-width: 48px !important;
+        min-height: 48px !important;
+        max-width: 48px !important;
+        max-height: 48px !important;
+        aspect-ratio: 1 / 1 !important;
+        flex: 0 0 48px !important;
+        flex-shrink: 0 !important;
+        border-radius: 50% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
       }
-      body.sao-vp-pc #quick-drawer .sao-qd-svg,
-      body.sao-vp-pc #quick-drawer .sao-qd-svg svg {
-        width: 34px !important;
-        height: 34px !important;
+      body.sao-vp-pc #quick-drawer.sao-qd .qd-btn.sao-qd-tile .sao-qd-ring {
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        border-radius: 50% !important;
       }
-      body.sao-vp-pc #quick-drawer .sao-qd-label {
-        font-size: 13.5px !important;
+      body.sao-vp-pc #quick-drawer.sao-qd .qd-btn.sao-qd-tile .sao-qd-svg,
+      body.sao-vp-pc #quick-drawer.sao-qd .qd-btn.sao-qd-tile .sao-qd-svg svg {
+        width: 30px !important;
+        height: 30px !important;
+        min-width: 30px !important;
+        min-height: 30px !important;
+        flex-shrink: 0 !important;
+      }
+      body.sao-vp-pc #quick-drawer.sao-qd .qd-btn.sao-qd-tile .sao-qd-label {
+        font-size: 12.5px !important;
         font-weight: 800 !important;
+        line-height: 1.2 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        flex-shrink: 0 !important;
         letter-spacing: -0.01em !important;
+      }
+
+      /* V21.150 PC Floating Enemy / Mid-Boss / Floor-Boss HP Bars: Larger, crisper & easy to read on desktop! */
+      body.sao-vp-pc .sao-boss-overhead {
+        gap: 4px !important;
+      }
+      body.sao-vp-pc .sao-boss-overhead .sao-boss-cursor {
+        width: 12px !important;
+        height: 12px !important;
+      }
+      body.sao-vp-pc .sao-boss-overhead .sao-boss-world-name {
+        font-size: 13.5px !important;
+        font-weight: 900 !important;
+        padding: 2px 8px !important;
+      }
+      body.sao-vp-pc .sao-boss-sidebars {
+        gap: 4px !important;
+      }
+      body.sao-vp-pc .sao-boss-sidebars .sao-side-bar-track {
+        width: 112px !important;
+        height: 9px !important;
+        border-width: 1.5px !important;
+      }
+      body.sao-vp-pc .sao-boss-sidebars.midboss .sao-side-bar-track {
+        width: 96px !important;
+        height: 8.5px !important;
+        border-width: 1.5px !important;
+      }
+      body.sao-vp-pc .mob-hp-bar .mob-hp-track {
+        width: 66px !important;
+        height: 8px !important;
+        border-radius: 4px !important;
+      }
+      body.sao-vp-pc .mob-hp-bar.midboss .mob-hp-track {
+        width: 92px !important;
+        height: 10px !important;
+      }
+      body.sao-vp-pc #boss-hud .boss-hp-wrap {
+        height: 18px !important;
       }
 
       /* =====================================================================
