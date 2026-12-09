@@ -19848,8 +19848,8 @@ function updateBoss(dt) {
     const tdx = target.ref.x - b.x;
     const tdz = target.ref.z - b.z;
     const aimAng = Math.atan2(tdx, tdz);
-    // V21.154: Floor 3 Goblin Archmage significantly faster pattern cadence & cast windup!
-    const spdMult = b.phase2 ? 0.56 : 0.68;
+    // V21.159: Slightly ease Floor 3 Goblin Archmage attack speed from v21.154
+    const spdMult = b.phase2 ? 0.72 : 0.84;
     b.rotY = aimAng;
     b.mesh.rotation.y = aimAng;
     b.lockedAimAng = aimAng;
@@ -20245,7 +20245,7 @@ function updateBoss(dt) {
     }
 
     if (b.isChasing && dist > stopGoal) {
-      const spd = isFloor2Assassin ? (b.phase2 ? 4.4 : 3.5) : (isFloor3Mage ? (b.phase2 ? 4.15 : 3.45) : (b.phase2 ? 3.5 : 2.6));
+      const spd = isFloor2Assassin ? (b.phase2 ? 4.4 : 3.5) : (isFloor3Mage ? (b.phase2 ? 3.55 : 2.95) : (b.phase2 ? 3.5 : 2.6));
       const step = Math.min(spd * dt, dist - stopGoal);
       b.x += (dx / dist) * step;
       b.z += (dz / dist) * step;
@@ -20269,7 +20269,7 @@ function updateBoss(dt) {
     b.actionTimer = isFloor2Assassin
       ? (b.phase2 ? 2.15 : 2.85)
       : isFloor3Mage
-        ? (b.phase2 ? 1.12 : 1.48)
+        ? (b.phase2 ? 1.50 : 1.92)
         : isFloor4Orc
           ? (b.phase2 ? 2.15 : 2.75)
           : isFloor5Troll
@@ -20462,7 +20462,7 @@ function updateBoss(dt) {
       // === FLOOR 3 BOSS: GOBLIN ARCHMAGE ===
       // Periodically weaves 2 Ranged AoE Magic Skills + random Ranged Single Orb & Melee Staff Swipe!
       b.mageSkillCd = Math.max(0, (b.mageSkillCd || 0) - 1);
-      const canCastSkill = b.mageSkillCd <= 0 && Math.random() < 0.64;
+      const canCastSkill = b.mageSkillCd <= 0 && Math.random() < 0.54;
       if (canCastSkill) {
         // Alternate / random between the 2 Ranged AoE Magic Skills
         const nextSkill = b.lastMageSkill === 'skill_meteor'
@@ -23885,8 +23885,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_159Note = {
+    version: 'v2.1.159 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[3층 보스 공격 속도·패턴 템포 소폭 완화] 고블린 대마법사의 시전 가속·이동 속도·행동 주기를 v21.154 대비 살짝 낮춰 회피와 패링 대응 여지를 확보',
+      '[상점 포션 가격 50% 인하] 하급·중급·상급·최상급 체력 포션과 경험치·행운 포션(및 일일 특가 포션 묶음)의 Col 가격을 절반(50%)으로 인하'
+    ]
+  };
   const v2_1_158Note = {
-    version: 'v2.1.158 (현재 버전)',
+    version: 'v2.1.158',
     date: '2026-12-09',
     items: [
       '[모든 공격력 -15% 추가 하향] 무기·스탯·세트·펫·길드가 합산된 전체 공격력에 0.85배(-15%)를 적용해 평타·스킬·AI 동료 화력을 전반적으로 하향 조정',
@@ -25886,7 +25894,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28041,7 +28049,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.158';
+const SAO_CLIENT_VERSION = '2.1.159';
 const saoAutoUpdater = (() => {
   const AUTO_TRY_STORAGE_KEY = 'aincrad_auto_patch_attempt_v1';
   const POLL_INTERVAL_MS = 45000;
@@ -34301,7 +34309,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     const useTopHp = maxFl >= 5 && Boolean(ids.idHpTop);
     const hpDealCid = useTopHp ? ids.idHpTop : (ids.idHpHigh || ids.idHpMid || ids.idHpLow);
     const hpDealName = useTopHp ? '최상급 체력 포션' : '상급 체력 포션';
-    const hpDealOrig = (useTopHp ? 3200 : 1200) * 5;
+    const hpDealOrig = (useTopHp ? 1600 : 600) * 5;
     const hpDealPrice = Math.round(hpDealOrig * 0.75);
 
     return [
@@ -34517,10 +34525,10 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
     if (_saoShopState.mode === 'consumables') {
       const hpList = [
-        { cid: ids.idHpLow,  name: '하급 체력 포션',   desc: '전투 중 사용 시 최대 체력의 30%를 즉시 회복합니다.',   price: 150,  accent: '#4ade80' },
-        { cid: ids.idHpMid,  name: '중급 체력 포션',   desc: '전투 중 사용 시 최대 체력의 50%를 즉시 회복합니다.',   price: 450,  accent: '#38bdf8' },
-        { cid: ids.idHpHigh, name: '상급 체력 포션',   desc: '전투 중 사용 시 최대 체력의 75%를 즉시 회복합니다.',   price: 1200, accent: '#c084fc' },
-        { cid: ids.idHpTop,  name: '최상급 체력 포션', desc: '전투 중 사용 시 최대 체력의 100%를 완전 회복합니다.', price: 3200, accent: '#fbbf24' }
+        { cid: ids.idHpLow,  name: '하급 체력 포션',   desc: '전투 중 사용 시 최대 체력의 30%를 즉시 회복합니다.',   price: 75,   accent: '#4ade80' },
+        { cid: ids.idHpMid,  name: '중급 체력 포션',   desc: '전투 중 사용 시 최대 체력의 50%를 즉시 회복합니다.',   price: 225,  accent: '#38bdf8' },
+        { cid: ids.idHpHigh, name: '상급 체력 포션',   desc: '전투 중 사용 시 최대 체력의 75%를 즉시 회복합니다.',   price: 600,  accent: '#c084fc' },
+        { cid: ids.idHpTop,  name: '최상급 체력 포션', desc: '전투 중 사용 시 최대 체력의 100%를 완전 회복합니다.', price: 1600, accent: '#fbbf24' }
       ].filter((p) => Boolean(p.cid));
 
       htmlBody = `
@@ -34569,7 +34577,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           desc: ids.idExp
             ? '인벤토리 [소모품]에서 사용 시 3판 동안 획득 경험치(EXP) +30% 증가!'
             : '구매 즉시 3판 동안 획득 경험치(EXP) +30% 효과가 누적됩니다.',
-          price: 1800,
+          price: 900,
           bulkQty: 5
         },
         {
@@ -34582,7 +34590,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           desc: ids.idLuck
             ? '인벤토리 [소모품]에서 사용 시 3판 동안 장비·재료 드랍률 1.5배 상승!'
             : '구매 즉시 3판 동안 장비·재료 드랍률 1.5배 효과가 누적됩니다.',
-          price: 2400,
+          price: 1200,
           bulkQty: 5
         },
         {
