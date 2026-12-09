@@ -1,9 +1,9 @@
 {
-  "version": "2.1.169",
+  "version": "2.1.170",
   "releasedAt": "2026-12-10",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
   "maintenanceMessage": "현재 서버 점검을 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
-  "rtdbUrl": "",
-  "note": "Firebase Realtime Database(RTDB) 하이브리드 연동 — 마을 실시간 이동·접속자·채팅 RTDB 전환"
+  "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
+  "note": "RTDB 주소 내장 + 마을·온라인 파티 전투·1:1 결투장 실시간 동기화 전면 RTDB 확장"
 }
