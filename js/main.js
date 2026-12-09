@@ -1727,18 +1727,34 @@ const COMBAT_TPS_TEST_PREF_KEY = 'aincrad_test_combat_tps_v21124';
 const combatTpsCam = {
   enabled: false,
   yaw: 0,
+  yawVel: 0,
+  bodyYawOffset: 0,
+  lookShift: 0,
   initialized: false,
   touchId: null,
   lastX: 0
 };
 
-function applyTpsJoystickTurn(rawMx, dt, turnSpeed = 2.55) {
-  const dead = 0.14;
-  if (Math.abs(rawMx) <= dead) return false;
-  const turnIn = Math.sign(rawMx) * Math.min(1, (Math.abs(rawMx) - dead) / (1 - dead));
-  combatTpsCam.yaw -= turnIn * turnSpeed * dt;
+function applyTpsJoystickTurn(rawMx, dt, turnSpeed = 1.48) {
+  const dead = 0.15;
+  let targetVel = 0;
+  let active = false;
+  if (Math.abs(rawMx) > dead) {
+    const norm = Math.min(1, (Math.abs(rawMx) - dead) / (1 - dead));
+    // Gentle ease-in curve (norm^1.25) so tiny nudges don't jerk the view while full hold curves smoothly!
+    const curved = Math.sign(rawMx) * Math.pow(norm, 1.25);
+    targetVel = -curved * turnSpeed;
+    active = true;
+  }
+  const smoothAlpha = Math.min(1, 1 - Math.exp(-8.0 * dt));
+  combatTpsCam.yawVel += (targetVel - combatTpsCam.yawVel) * smoothAlpha;
+  if (Math.abs(combatTpsCam.yawVel) > 0.0005) {
+    combatTpsCam.yaw += combatTpsCam.yawVel * dt;
+  } else if (!active) {
+    combatTpsCam.yawVel = 0;
+  }
   state.player.rotY = combatTpsCam.yaw + Math.PI;
-  return true;
+  return active;
 }
 try {
   if (localStorage.getItem(COMBAT_TPS_TEST_PREF_KEY) === '1') {
@@ -1758,6 +1774,9 @@ function isCombatTpsActive() {
 function resetCombatTpsCamera() {
   const pRot = typeof state?.player?.rotY === 'number' ? state.player.rotY : Math.PI;
   combatTpsCam.yaw = pRot + Math.PI;
+  combatTpsCam.yawVel = 0;
+  combatTpsCam.bodyYawOffset = 0;
+  combatTpsCam.lookShift = 0;
   combatTpsCam.initialized = true;
   combatTpsCam.touchId = null;
 }
@@ -20216,8 +20235,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_127Note = {
+    version: 'v2.1.127 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[3인칭 시점 좌우 달리기 이동 & 자연스러운 시야 회전 보강] 조이스틱 좌우 입력 시 제자리 회전 대신 캐릭터가 좌우로 힘차게 달리며(run 모션 + 진행 방향 자연 기울임) 관성 보간(ease-in/out)이 적용된 카메라가 부드럽게 시야를 따라 틀어지도록 개선',
+      '[3인칭 뒷걸음질 속도 상향] 뒤로 이동할 때의 뒷걸음질 속도를 기존 0.78배 → 1.06배로 높이고 빠른 달리기 모션을 연동해 보스·몬스터 공격 회피와 거리 조절이 훨씬 쾌적하도록 조정'
+    ]
+  };
   const v2_1_126Note = {
-    version: 'v2.1.126 (현재 버전)',
+    version: 'v2.1.126',
     date: '2026-12-09',
     items: [
       '[3인칭 시점 흔들림 완전 제거 · 캐릭터 화면 고정 구조 개편] 지연 추격(lerp)과 조이스틱↔카메라 순환 회전으로 화면이 흔들리던 원인을 전면 제거 — 캐릭터를 화면 정중앙 정면 방향에 100% 단단히 고정하고 시야(카메라)만 부드럽게 회전하도록 개편',
@@ -21948,7 +21975,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -23255,17 +23282,29 @@ function animate(now) {
         state.player.rotY = Math.atan2(mx / Math.max(1, len), mz / Math.max(1, len));
       }
     } else if (tpsActiveNow && !state.player.downed) {
-      // V21.126 Character-Fixed TPS Movement: Joystick X turns the view smoothly, Joystick Y moves forward/back cleanly!
-      const turnedNow = applyTpsJoystickTurn(rawMx, dt, 2.55);
-      const fwdIn = -rawMz;
-      if (Math.abs(fwdIn) > 0.08) {
+      // V21.127 Natural TPS Movement: Full-speed lateral strafe-run + brisk backpedal + gentle inertia-smoothed camera curve!
+      const isBackpedaling = rawMz > 0.35 && Math.abs(rawMx) < 0.45;
+      // Gently pan view when running left/right (reduced during pure backpedal so retreating stays rock-steady)
+      const camTurnSpd = isBackpedaling ? 0.65 : 1.48;
+      const turnedNow = applyTpsJoystickTurn(rawMx, dt, camTurnSpd);
+
+      if (rawLen > 0.06) {
         engageCombatOnPlayerAction();
         const slowMult = (state.player.mudSlowTimer || 0) > 0 ? 0.58 : 1.0;
+        const normDiv = Math.max(1, rawLen);
+        const nx = rawMx / normDiv;
+        const nz = rawMz / normDiv;
+        const fwdAmt = -nz; // +1 forward, -1 backward
+        const sideAmt = nx; // +1 right, -1 left
+        // Forward: 1.00x, Sideways run: 0.98x, Fast backpedal: 1.06x!
+        const fwdScaled = fwdAmt >= 0 ? fwdAmt : (fwdAmt * 1.06);
+        const sideScaled = sideAmt * 0.98;
         const fwdX = -Math.sin(combatTpsCam.yaw);
         const fwdZ = -Math.cos(combatTpsCam.yaw);
-        const speedSign = fwdIn >= 0 ? Math.min(1, fwdIn) : (-Math.min(1, -fwdIn) * 0.78);
-        cvx = fwdX * stats.moveSpeed * slowMult * speedSign;
-        cvz = fwdZ * stats.moveSpeed * slowMult * speedSign;
+        const rightX = Math.cos(combatTpsCam.yaw);
+        const rightZ = -Math.sin(combatTpsCam.yaw);
+        cvx = (fwdX * fwdScaled + rightX * sideScaled) * stats.moveSpeed * slowMult;
+        cvz = (fwdZ * fwdScaled + rightZ * sideScaled) * stats.moveSpeed * slowMult;
         state.player.x += cvx * dt;
         state.player.z += cvz * dt;
         clampArenaPos(state.player);
@@ -23327,10 +23366,11 @@ function animate(now) {
         state.player.mesh.rotation.z = 0;
         pCtrl.downed = Boolean(state.player.downed);
         if (state.player.swingTimer > 0) state.player.swingTimer = Math.max(0, state.player.swingTimer - dt);
-        const _tpsMoveMag = tpsActiveNow ? Math.abs(rawMz) : len;
-        const _tpsPivotTurn = tpsActiveNow && Math.abs(rawMx) > 0.14 && _tpsMoveMag <= 0.08;
-        if (!isSwingingNow && _tpsMoveMag > 0.55 && !state.player.downed) pCtrl.setLocomotion('run', 0.94);
-        else if (!isSwingingNow && (_tpsMoveMag > 0.08 || _tpsPivotTurn) && !state.player.downed) pCtrl.setLocomotion('walk', _tpsPivotTurn ? 0.85 : 1.0);
+        const _tpsMoveMag = tpsActiveNow ? rawLen : len;
+        const _tpsBackNow = tpsActiveNow && rawMz > 0.25 && Math.abs(rawMx) < 0.65;
+        const _tpsRunSpeed = _tpsBackNow ? 1.08 : 0.98;
+        if (!isSwingingNow && _tpsMoveMag > 0.38 && !state.player.downed) pCtrl.setLocomotion('run', _tpsRunSpeed);
+        else if (!isSwingingNow && _tpsMoveMag > 0.06 && !state.player.downed) pCtrl.setLocomotion('walk', 1.05);
         else pCtrl.setLocomotion('idle', 1.0);
         pCtrl.update(dt);
       } else {
@@ -23562,13 +23602,38 @@ function animate(now) {
         }
       }
     } else if (isCombatTpsActive()) {
-      // V21.126: Rock-Solid Character-Fixed TPS Camera (ZERO lag drift, ZERO wobble, damped hit-shake!)
+      // V21.127: Rock-Solid Character-Anchored TPS Camera + Subtle Lateral Run Lean & Smooth Look-Lead
       if (!combatTpsCam.initialized) {
         combatTpsCam.yaw = (state.player.rotY || Math.PI) + Math.PI;
         combatTpsCam.initialized = true;
       }
+      // Damp yawVel gently when player is attacking/dashing/downed so camera glides smoothly to rest
+      if (state.player.swingTimer > 0 || state.player.dashTimer > 0 || state.player.downed) {
+        const restAlpha = Math.min(1, 1 - Math.exp(-10.0 * dt));
+        combatTpsCam.yawVel *= (1 - restAlpha);
+        if (Math.abs(combatTpsCam.yawVel) > 0.0005) {
+          combatTpsCam.yaw += combatTpsCam.yawVel * dt;
+        }
+      }
       state.player.rotY = combatTpsCam.yaw + Math.PI;
-      if (state.player.mesh) state.player.mesh.rotation.y = state.player.rotY;
+
+      // Subtle visual body lean (±32°) ONLY while running left/right (returns smoothly to 0 on forward/back/attack/guard!)
+      const isActionLocked = state.player.swingTimer > 0 || Boolean(state.player.skillCharge) || (state.player.guardTimer || 0) > 0 || state.player.dashTimer > 0 || state.player.downed;
+      const isPureBack = rawMz > 0.35 && Math.abs(rawMx) < 0.45;
+      const targetBodyOff = (!isActionLocked && !isPureBack && Math.abs(rawMx) > 0.14)
+        ? (-Math.max(-1, Math.min(1, rawMx)) * 0.56)
+        : 0;
+      const bodyAlpha = Math.min(1, 1 - Math.exp(-11.0 * dt));
+      combatTpsCam.bodyYawOffset += (targetBodyOff - combatTpsCam.bodyYawOffset) * bodyAlpha;
+      if (state.player.mesh) {
+        state.player.mesh.rotation.y = state.player.rotY + combatTpsCam.bodyYawOffset;
+      }
+
+      // Subtle cinematic look-lead into turns (max ±0.42m) so curving left/right feels organic without shaking!
+      const targetLookShift = (!isActionLocked && Math.abs(rawMx) > 0.14)
+        ? (Math.max(-1, Math.min(1, rawMx)) * 0.42)
+        : 0;
+      combatTpsCam.lookShift += (targetLookShift - combatTpsCam.lookShift) * Math.min(1, 1 - Math.exp(-6.5 * dt));
 
       const tpsDist = vpB.isPortrait ? 9.0 : (vpB.isMobileLandscape ? 8.4 : 8.8);
       const tpsPitch = vpB.isPortrait ? 0.36 : 0.33;
@@ -23577,18 +23642,19 @@ function animate(now) {
       const horizDist = Math.cos(tpsPitch) * tpsDist;
       const camY = 1.55 + Math.sin(tpsPitch) * tpsDist;
 
-      // Damped subtle hit-shake (10%) so close-up 3rd-person view stays calm and steady!
       const tpsShakeX = shakeX * 0.10;
       const tpsShakeZ = shakeZ * 0.10;
+      const rightX = Math.cos(combatTpsCam.yaw);
+      const rightZ = -Math.sin(combatTpsCam.yaw);
 
-      // Rigid lock to (player.x, player.z) + combatTpsCam.yaw so character stays 100% anchored on screen!
+      // Rigid lock to (player.x, player.z) + combatTpsCam.yaw so character stays anchored & wobble-free!
       camera.position.set(
         state.player.x + Math.sin(combatTpsCam.yaw) * horizDist + tpsShakeX,
         camY,
         state.player.z + Math.cos(combatTpsCam.yaw) * horizDist + tpsShakeZ
       );
-      const lookX = state.player.x - Math.sin(combatTpsCam.yaw) * tpsLookAhead;
-      const lookZ = state.player.z - Math.cos(combatTpsCam.yaw) * tpsLookAhead;
+      const lookX = state.player.x - Math.sin(combatTpsCam.yaw) * tpsLookAhead + rightX * combatTpsCam.lookShift;
+      const lookZ = state.player.z - Math.cos(combatTpsCam.yaw) * tpsLookAhead + rightZ * combatTpsCam.lookShift;
       camera.lookAt(lookX, tpsLookY, lookZ);
     } else {
       _camGoalVec.set(state.player.x + shakeX, cY, state.player.z + cZ + shakeZ);
