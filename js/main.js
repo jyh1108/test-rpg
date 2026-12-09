@@ -5762,7 +5762,7 @@ function spawnFloor9BossCrew() {
     const cMesh = buildMobMesh(9, false, 'sea_occultist');
     cMesh.position.set(pt.x, 0, pt.z);
     scene.add(cMesh);
-    const cHp = Math.round(dg9.mobHp * 0.92);
+    const cHp = scaleEnemyHpForParty(Math.round(dg9.mobHp * 0.92));
     const cAtk = Math.round(dg9.mobAtk * 0.92);
     state.mobs.push({
       id: `f9_boss_crew_${i}_${Date.now()}`,
@@ -6365,7 +6365,7 @@ function spawnFloor10SkeletonLegion(count = 7, { isAwaken = false } = {}) {
     sMesh.position.set(pt.x, 0, pt.z);
     scene.add(sMesh);
     // Balanced horde HP/ATK so a 7-skeleton legion feels epic and clearable
-    const sHp = Math.round(dg10.mobHp * 0.68);
+    const sHp = scaleEnemyHpForParty(Math.round(dg10.mobHp * 0.68));
     const sAtk = Math.round(dg10.mobAtk * 0.80);
     state.mobs.push({
       id: `f10_boss_skel_${i}_${Date.now()}`,
@@ -6739,6 +6739,42 @@ function randomizeAiSquadWeapons(charObj = save, alsoShuffleNames = false) {
   return next;
 }
 
+// ==============================================================================
+// V21.114 PARTY-SIZE MONSTER HP SCALING (2P / 3P / 4P — ONLINE MULTI & AI SQUAD)
+// ==============================================================================
+function getPartyMonsterHpScaleInfo() {
+  if (save && isOnlineMultiParty(save)) {
+    const others = typeof getOtherPartyMembersList === 'function'
+      ? getOtherPartyMembersList(getPartyRoleInfo(save))
+      : [];
+    const totalMembers = Math.max(2, Math.min(4, 1 + others.length));
+    // Online Real Players (100% player DPS each): 2P 1.60x / 3P 2.20x / 4P 2.80x
+    const multiMultMap = { 1: 1.00, 2: 1.60, 3: 2.20, 4: 2.80 };
+    return {
+      totalMembers,
+      isAiParty: false,
+      mult: multiMultMap[totalMembers] || 1.00
+    };
+  }
+  const aiCount = Array.isArray(state.allies) ? state.allies.length : 0;
+  if (aiCount > 0) {
+    const totalMembers = Math.max(2, Math.min(4, 1 + aiCount));
+    // AI Companions (~28% player ATK each): balanced +25% per AI -> 2P 1.25x / 3P 1.50x / 4P 1.75x
+    const aiMultMap = { 1: 1.00, 2: 1.25, 3: 1.50, 4: 1.75 };
+    return {
+      totalMembers,
+      isAiParty: true,
+      mult: aiMultMap[totalMembers] || 1.00
+    };
+  }
+  return { totalMembers: 1, isAiParty: false, mult: 1.00 };
+}
+
+function scaleEnemyHpForParty(baseHp) {
+  const { mult } = getPartyMonsterHpScaleInfo();
+  return Math.max(1, Math.round(Number(baseHp || 1) * mult));
+}
+
 function spawnAiSquad(stats) {
   if (!save.aiSquad || isOnlineMultiParty(save)) return;
   const AI_STAT_RATIO = 0.70; // 30% weaker than player across HP, DEF, Crit, CDR, AtkSpd, MoveSpd
@@ -6783,6 +6819,9 @@ function spawnAiSquad(stats) {
       lastCastSkillCd: 6.0,
       lastBotSkillId: null,
       pendingBotEvents: [],
+      potionCharges: 3,
+      maxPotionCharges: 3,
+      potionCd: 0,
       supportTimer: 6.5,
       mesh
     });
@@ -7417,7 +7456,12 @@ function updateDuelHudDisplay() {
 
   const meFill = document.getElementById('duel-me-hp-fill');
   const oppFill = document.getElementById('duel-opp-hp-fill');
-  if (meFill) meFill.style.width = `${(meHp / meMax) * 100}%`;
+  const mePct = (meHp / meMax) * 100;
+  if (meFill) {
+    meFill.style.width = `${mePct}%`;
+    meFill.classList.toggle('mid', mePct <= 60 && mePct > 30);
+    meFill.classList.toggle('low', mePct <= 30);
+  }
   if (oppFill) oppFill.style.width = `${(oppHp / oppMax) * 100}%`;
 
   const meTxt = document.getElementById('duel-me-hp-txt');
@@ -8305,6 +8349,11 @@ function startDungeonCombat(dungeonId, opts = {}) {
   setupCommonCombatHud(stats, floorData, getEffectiveMobPortraitKey(dg.floor, false));
   setCombatArenaVisual(dg.floor, false, dg.id);
   document.getElementById('hud-floor-tag').textContent = `DUNGEON // ${dg.id}`;
+  const _dgPartyScale = getPartyMonsterHpScaleInfo();
+  if (_dgPartyScale.totalMembers >= 2) {
+    const _ptLabel = _dgPartyScale.isAiParty ? `${_dgPartyScale.totalMembers}인 AI 파티` : `${_dgPartyScale.totalMembers}인 파티`;
+    showToast(`👥 ${_ptLabel} 보정 적용 — 몬스터 HP ×${_dgPartyScale.mult.toFixed(2)}`);
+  }
   if (!isOnlineClient(save)) {
     spawnDungeonWave(1);
     if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
@@ -8330,7 +8379,7 @@ function spawnDungeonWave(waveNum) {
           name: '오크 한손검 대장',
           mobKind: 'orc_warrior',
           x: -2.9, z: -4.8,
-          hp: Math.round(dg.midBossHp * 0.76),
+          hp: scaleEnemyHpForParty(Math.round(dg.midBossHp * 0.76)),
           atk: Math.round(dg.midBossAtk * 0.96),
           speed: 3.45, range: 2.85, atkTimer: 0.95
         },
@@ -8339,7 +8388,7 @@ function spawnDungeonWave(waveNum) {
           name: '오크 아처 대장',
           mobKind: 'orc_archer',
           x: 2.9, z: -6.4,
-          hp: Math.round(dg.midBossHp * 0.64),
+          hp: scaleEnemyHpForParty(Math.round(dg.midBossHp * 0.64)),
           atk: Math.round(dg.midBossAtk * 0.90),
           speed: 3.20, range: 8.2, atkTimer: 1.30
         }
@@ -8369,7 +8418,7 @@ function spawnDungeonWave(waveNum) {
     state.mobs.push({
       id: `w${waveNum}_mb`, name: dg.midBossName, isMidBoss: true, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : (dg.floor === 7 ? 'magma_golem' : (dg.floor === 8 ? 'bog_golem' : (dg.floor === 9 ? 'sea_occultist' : (dg.floor === 10 ? 'skeleton_warrior' : null))))), element: getSafeDungeonMobElement(dg.floor, true),
       x: 0, z: -5, rotY: 0,
-      hp: dg.midBossHp, maxHp: dg.midBossHp,
+      hp: scaleEnemyHpForParty(dg.midBossHp), maxHp: scaleEnemyHpForParty(dg.midBossHp),
       atk: dg.midBossAtk, speed: 3.25, range: 2.8,
       atkTimer: 1.15, stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
       mesh: mbMesh
@@ -8382,7 +8431,7 @@ function spawnDungeonWave(waveNum) {
       state.mobs.push({
         id: `w${waveNum}_e${eIdx}`, name: dg.mobName, isMidBoss: false, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : (dg.floor === 7 ? 'magma_golem' : (dg.floor === 8 ? 'bog_golem' : (dg.floor === 9 ? 'sea_occultist' : (dg.floor === 10 ? 'skeleton_warrior' : null))))), element: getSafeDungeonMobElement(dg.floor, false),
         x: mx, z: -4.5, rotY: 0,
-        hp: dg.mobHp, maxHp: dg.mobHp,
+        hp: scaleEnemyHpForParty(dg.mobHp), maxHp: scaleEnemyHpForParty(dg.mobHp),
         atk: dg.mobAtk, speed: 3.55, range: 2.15,
         atkTimer: 0.65 + Math.random() * 0.65, stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
         mesh: mMesh
@@ -8426,8 +8475,8 @@ function spawnDungeonWave(waveNum) {
           mobKind: kind,
           element: getDungeonMobElement(dg.floor, false),
           x: mx, z: mz, rotY: 0,
-          hp: Math.round(dg.mobHp * (isArch ? 0.86 : 1.08)),
-          maxHp: Math.round(dg.mobHp * (isArch ? 0.86 : 1.08)),
+          hp: scaleEnemyHpForParty(Math.round(dg.mobHp * (isArch ? 0.86 : 1.08))),
+          maxHp: scaleEnemyHpForParty(Math.round(dg.mobHp * (isArch ? 0.86 : 1.08))),
           atk: Math.round(dg.mobAtk * (isArch ? 0.90 : 1.02)),
           speed: isArch ? 3.25 : (3.55 + Math.random() * 0.35),
           range: isArch ? 7.6 : 2.35,
@@ -8452,7 +8501,7 @@ function spawnDungeonWave(waveNum) {
       state.mobs.push({
         id: `w${waveNum}_m${i}`, name: dg.mobName, isMidBoss: false, mobKind: dg.floor === 5 ? 'ghoul' : (dg.floor === 6 ? 'tree_golem' : (dg.floor === 7 ? 'magma_golem' : (dg.floor === 8 ? 'bog_golem' : (dg.floor === 9 ? 'sea_occultist' : (dg.floor === 10 ? 'skeleton_warrior' : null))))), element: getSafeDungeonMobElement(dg.floor, false),
         x: mx, z: mz, rotY: 0,
-        hp: dg.mobHp, maxHp: dg.mobHp,
+        hp: scaleEnemyHpForParty(dg.mobHp), maxHp: scaleEnemyHpForParty(dg.mobHp),
         atk: dg.mobAtk, speed: 3.45 + Math.random() * 0.45, range: 2.15,
         atkTimer: 0.65 + Math.random() * 0.7, stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
         mesh: mMesh
@@ -8530,7 +8579,7 @@ function startFloorCombat(floorNum, opts = {}) {
 
   state.boss = {
     data: floorData, element: getSafeFloorBossElement(floorNum), x: 0, z: -5, rotY: 0,
-    hp: floorData.maxHp, maxHp: floorData.maxHp,
+    hp: scaleEnemyHpForParty(floorData.maxHp), maxHp: scaleEnemyHpForParty(floorData.maxHp),
     stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: 1.8,
     lockedAimAng: null, summonedArcherCaptain: false, summonedWarriorCaptain: false,
     summonedTrollGhouls: false, summonedGhoulCaptain: false, regenTimer: 0, regenTickAccum: 0,
@@ -8570,6 +8619,11 @@ function startFloorCombat(floorNum, opts = {}) {
   document.getElementById('boss-hud-floor').textContent = `${floorNum}F BOSS`;
   document.getElementById('boss-hud-name').textContent = floorData.name;
   document.getElementById('hud-floor-tag').textContent = `BATTLE // ${floorNum}F`;
+  const _bossPartyScale = getPartyMonsterHpScaleInfo();
+  if (_bossPartyScale.totalMembers >= 2) {
+    const _ptLabel = _bossPartyScale.isAiParty ? `${_bossPartyScale.totalMembers}인 AI 파티` : `${_bossPartyScale.totalMembers}인 파티`;
+    showToast(`👥 ${_ptLabel} 보정 적용 — 보스 HP ×${_bossPartyScale.mult.toFixed(2)}`);
+  }
   if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
   syncOnlinePartyFrame(save, state.player, 'combat', 0, 0, true);
   updateHud();
@@ -12510,7 +12564,7 @@ function spawnFloor5BossGhoul(isCaptain = false) {
     const gMesh = buildMobMesh(5, isCaptain, 'ghoul');
     gMesh.position.set(pt.x, 0, pt.z);
     scene.add(gMesh);
-    const gHp = isCaptain ? dg5.midBossHp : dg5.mobHp;
+    const gHp = scaleEnemyHpForParty(isCaptain ? dg5.midBossHp : dg5.mobHp);
     const gAtk = isCaptain ? dg5.midBossAtk : dg5.mobAtk;
     state.mobs.push({
       id: `f5_boss_ghoul_${isCaptain ? 'cap' : i}_${Date.now()}`,
@@ -12552,7 +12606,7 @@ function spawnFloor4BossCaptain(kind) {
   const capMesh = buildMobMesh(4, true, kind);
   capMesh.position.set(pt.x, 0, pt.z);
   scene.add(capMesh);
-  const capHp = dg4.midBossHp;
+  const capHp = scaleEnemyHpForParty(dg4.midBossHp);
   const capAtk = Math.round(dg4.midBossAtk * (isArcher ? 0.90 : 0.96));
   const capName = isArcher ? '오크 아처 대장' : '오크 한손검 대장';
   state.mobs.push({
@@ -13088,7 +13142,11 @@ function updateSpectateHudUi() {
   const curHp = Math.max(0, Math.round(peer.hp || 0));
   const maxHp = Math.max(1, Math.round(peer.maxHp || 1));
   const pct = Math.max(0, Math.min(100, (curHp / maxHp) * 100));
-  if (hpFill) hpFill.style.width = `${pct.toFixed(1)}%`;
+  if (hpFill) {
+    hpFill.style.width = `${pct.toFixed(1)}%`;
+    hpFill.classList.toggle('mid', pct <= 60 && pct > 30);
+    hpFill.classList.toggle('low', pct <= 30);
+  }
   if (hpTxt) hpTxt.textContent = `${curHp.toLocaleString()} / ${maxHp.toLocaleString()}`;
 
   const multiTargets = alive.length > 1;
@@ -16618,6 +16676,19 @@ function updateAllies(dt) {
     }
     if (aCtrl) aCtrl.downed = false;
     else a.mesh.rotation.z = 0;
+
+    // V21.114: AI Companion Medium HP Potion (Up to 3 uses per battle when HP < 50%, heals 50% maxHP!)
+    if ((a.potionCd || 0) > 0) a.potionCd = Math.max(0, a.potionCd - dt);
+    if (a.hp > 0 && a.hp < a.maxHp * 0.50 && (a.potionCharges || 0) > 0 && (a.potionCd || 0) <= 0) {
+      const healAmt = Math.max(1, Math.round(a.maxHp * 0.50));
+      a.hp = Math.min(a.maxHp, a.hp + healAmt);
+      a.potionCharges -= 1;
+      a.potionCd = 4.5;
+      combatVfx.spawnSkillWave({ x: a.x, z: a.z, color: 0x4ade80, maxRadius: 1.45, duration: 0.34 });
+      combatVfx.spawnHitSparks({ x: a.x, y: 1.05, z: a.z, color: 0x4ade80, count: 10 });
+      spawnFloatingText(`🧪 중급포션 +${healAmt}`, a.x, a.z, '#4ade80');
+    }
+
     if (a.isSupport) {
       a.supportTimer -= dt;
       if (a.supportTimer <= 0) {
@@ -18384,8 +18455,8 @@ function updateHud() {
   const shPct = Math.min(100, (state.player.shield / state.player.maxHp) * 100);
   const hpFill = document.getElementById('hud-hp-fill');
   hpFill.style.width = `${hpPct}%`;
-  hpFill.classList.toggle('mid', hpPct < 50 && hpPct >= 25);
-  hpFill.classList.toggle('low', hpPct < 25);
+  hpFill.classList.toggle('mid', hpPct <= 60 && hpPct > 30);
+  hpFill.classList.toggle('low', hpPct <= 30);
   const lowHpVig = document.getElementById('low-hp-vignette');
   if (lowHpVig) {
     if (state.mode === 'combat' && hpPct < 50) {
@@ -18394,7 +18465,7 @@ function updateHud() {
       const vigAlpha = Number((0.12 + Math.pow(danger, 1.12) * 0.88).toFixed(3));
       lowHpVig.style.opacity = String(vigAlpha);
       lowHpVig.style.setProperty('--low-hp-danger', danger.toFixed(3));
-      lowHpVig.classList.toggle('critical', hpPct < 25);
+      lowHpVig.classList.toggle('critical', hpPct <= 30);
     } else {
       lowHpVig.style.opacity = '0';
       lowHpVig.classList.remove('critical');
@@ -18442,7 +18513,7 @@ function updateHud() {
     const pct = isDowned ? 0 : Math.max(0, Math.min(100, ((hpVal || 0) / maxH) * 100));
     const shPct = isDowned ? 0 : Math.max(0, Math.min(100, ((shieldVal || 0) / maxH) * 100));
     const hasShield = shPct > 0.5;
-    const hpStateCls = isDowned ? 'dead' : (pct < 25 ? 'low' : (pct < 50 ? 'mid' : ''));
+    const hpStateCls = isDowned ? 'dead' : (pct <= 30 ? 'low' : (pct <= 60 ? 'mid' : ''));
     return `<div class="sao-party-row${isDowned ? ' downed' : ''}${hasShield ? ' shielded' : ''}">`
       + `<div class="sao-p-notch" aria-hidden="true"><svg viewBox="0 0 8 20" preserveAspectRatio="none"><path d="M0.5,0.5 L7.5,0.5 L7.5,19.5 L0.5,19.5 L0.5,14.8 L3.2,14.8 C5.2,14.8 5.9,13 5.9,10 C5.9,7 5.2,5.2 3.2,5.2 L0.5,5.2 Z" fill="rgba(164, 170, 178, 0.40)" stroke="rgba(235, 240, 245, 0.42)" stroke-width="0.9"/></svg></div>`
       + `<div class="sao-p-plate">`
@@ -19618,8 +19689,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_114Note = {
+    version: 'v2.1.114 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[파티 인원별 몬스터·보스 HP 자동 보정 (AI 포함)] 온라인 멀티 파티(2인 1.60배 · 3인 2.20배 · 4인 2.80배)와 AI 동행 파티(2인 1.25배 · 3인 1.50배 · 4인 1.75배) 인원 수에 맞춰 일반 몹·중간보스·층 보스·보스 소환 몬스터 HP가 균형 있게 증가하도록 적용',
+      '[AI 동료 중급 체력 포션 자동 사용 (전투당 3회)] 던전·보스전에 참전한 AI 동료가 HP 50% 미만으로 내려가면 전투당 최대 3회까지 중급 포션(최대 HP 50% 회복 · 쿨타임 4.5초)을 자동으로 마시며 회복 이펙트와 텍스트를 표시',
+      '[SAO 3단계 체력바 색상 실시간 전환] 내 체력바(메인 HUD·결투장)와 모든 파티원 체력바(온라인·AI·관전)가 HP 60% 초과 시 초록색, 60%~30% 구간은 노란색, 30% 이하는 빨간색으로 실시간 변경되며 포션·힐로 회복 시 즉시 원래 색상으로 복구'
+    ]
+  };
   const v2_1_113Note = {
-    version: 'v2.1.113 (현재 버전)',
+    version: 'v2.1.113',
     date: '2026-12-09',
     items: [
       '[패링 사운드 즉시 반응 보정 & 퍼펙트 패링 임팩트 연출 강화] 패링 효과음 앞쪽 0.295초의 잔잔한 도입부를 건너뛰어 금속 충격음이 0ms 즉발로 터지도록 교정 / 패링 성공 순간 황금+시안 이중 충격파·방패 탄성 플래시·스파크 32개·화면 테두리 골드 플래시·강화된 히트스톱(0.095s) 임팩트 추가',
@@ -21246,7 +21326,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -33288,6 +33368,30 @@ function ensureResponsivePcLandscapeUI() {
       }
       #sao-parry-impact-flash.active {
         animation: saoParryImpactPulse 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+
+      /* =====================================================================
+         V21.114 SAO 3-STAGE HP BAR COLORS (Green >60% · Yellow 60%~30% · Red <=30%)
+         ===================================================================== */
+      #hud-hp-fill,
+      .sao-p-hp-fill,
+      #spec-target-hp-fill,
+      #duel-me-hp-fill {
+        transition: width 0.16s ease, background 0.22s ease, box-shadow 0.22s ease;
+      }
+      #hud-hp-fill.mid,
+      .sao-p-hp-fill.mid,
+      #spec-target-hp-fill.mid,
+      #duel-me-hp-fill.mid {
+        background: linear-gradient(180deg, #fef08a 0%, #facc15 52%, #ca8a04 100%) !important;
+        box-shadow: 0 0 10px rgba(250, 204, 21, 0.58) !important;
+      }
+      #hud-hp-fill.low,
+      .sao-p-hp-fill.low,
+      #spec-target-hp-fill.low,
+      #duel-me-hp-fill.low {
+        background: linear-gradient(180deg, #fca5a5 0%, #ef4444 52%, #b91c1c 100%) !important;
+        box-shadow: 0 0 12px rgba(239, 68, 68, 0.72) !important;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
