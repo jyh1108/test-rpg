@@ -820,6 +820,125 @@ function purgeRemovedConsumablesFromSave(charObj) {
   }
 }
 
+// ==============================================================================
+// V21.134 HP POTION % HEALING (30% / 50% / 75% / 100%) & UNIFIED RARITY COLORS
+// Syncs Shop, Inventory Grid, Inventory Detail Card, Quickslot, & Actual Combat Heal!
+// ==============================================================================
+function getHpPotionSpecV21134(cid, def = null) {
+  const d = def || CONSUMABLE_ITEMS?.[cid];
+  if (!cid && !d) return null;
+  if (cid && isRemovedConsumableId(cid)) return null;
+  const hay = `${cid || ''} ${d?.name || ''} ${d?.shortName || ''}`;
+  const isHpPot = Boolean(
+    d?.type === 'hp' ||
+    d?.category === 'hp' ||
+    /hp|체력|생명\s*비약/i.test(hay)
+  ) && !/경험치|행운|상자|선물|exp|luck|box|gift/i.test(hay);
+  if (!isHpPot) return null;
+
+  if (/최상급|생명\s*비약|top|elixir|full/i.test(hay)) {
+    return {
+      tier: 'top',
+      pct: 1.00,
+      pctNum: 100,
+      rarityId: 'legendary',
+      accent: '#fbbf24',
+      desc: '전투 중 사용 시 최대 체력의 100%를 완전 회복합니다.',
+      shortDesc: '최대 체력의 100%를 완전 회복합니다.'
+    };
+  }
+  if (/상급|high|large|big/i.test(hay) && !/최상급/.test(hay)) {
+    return {
+      tier: 'high',
+      pct: 0.75,
+      pctNum: 75,
+      rarityId: 'epic',
+      accent: '#c084fc',
+      desc: '전투 중 사용 시 최대 체력의 75%를 즉시 회복합니다.',
+      shortDesc: '최대 체력의 75%를 즉시 회복합니다.'
+    };
+  }
+  if (/중급|mid|medium/i.test(hay)) {
+    return {
+      tier: 'mid',
+      pct: 0.50,
+      pctNum: 50,
+      rarityId: 'rare',
+      accent: '#38bdf8',
+      desc: '전투 중 사용 시 최대 체력의 50%를 즉시 회복합니다.',
+      shortDesc: '최대 체력의 50%를 즉시 회복합니다.'
+    };
+  }
+  if (/하급|low|small|minor/i.test(hay)) {
+    return {
+      tier: 'low',
+      pct: 0.30,
+      pctNum: 30,
+      rarityId: 'uncommon',
+      accent: '#4ade80',
+      desc: '전투 중 사용 시 최대 체력의 30%를 즉시 회복합니다.',
+      shortDesc: '최대 체력의 30%를 즉시 회복합니다.'
+    };
+  }
+  return null;
+}
+
+(function normalizeHpPotionsV21134() {
+  if (!CONSUMABLE_ITEMS || typeof CONSUMABLE_ITEMS !== 'object') return;
+  Object.entries(CONSUMABLE_ITEMS).forEach(([cid, def]) => {
+    if (!def) return;
+    const spec = getHpPotionSpecV21134(cid, def);
+    if (!spec) return;
+    def.rarityId = spec.rarityId;
+    if ('rarity' in def) def.rarity = spec.rarityId;
+    def.healPct = spec.pct;
+    def.desc = spec.shortDesc;
+    if ('description' in def) def.description = spec.shortDesc;
+  });
+})();
+
+function useHpPercentPotionV21134(charObj, playerObj, itemId) {
+  const def = CONSUMABLE_ITEMS?.[itemId];
+  const spec = getHpPotionSpecV21134(itemId, def);
+  if (!spec || !charObj || !playerObj) return null;
+
+  if (state.mode !== 'combat') {
+    showToast('💡 대기실에서는 항상 풀피입니다. 전투 중 퀵슬롯(1)으로 사용하세요!');
+    return false;
+  }
+  if (playerObj.downed) return false;
+  if ((playerObj.potionCd || 0) > 0) return false;
+
+  const qty = getConsumableCount(charObj, itemId);
+  if (qty <= 0) {
+    showToast('⚠️ 보유한 체력 포션이 부족합니다!');
+    return false;
+  }
+  const maxHp = Math.max(1, Math.round(Number(playerObj.maxHp || 1)));
+  if (playerObj.hp >= maxHp) {
+    showToast('💚 이미 체력이 가득 차 있습니다!');
+    return false;
+  }
+
+  ensureConsumablesSave(charObj);
+  charObj.consumables[itemId] = Math.max(0, qty - 1);
+  const targetHeal = spec.pct >= 1.0 ? maxHp : Math.max(1, Math.round(maxHp * spec.pct));
+  const prevHp = playerObj.hp;
+  playerObj.hp = Math.min(maxHp, playerObj.hp + targetHeal);
+  const actualHeal = Math.max(1, Math.round(playerObj.hp - prevHp));
+  const cdSec = Math.max(1.5, Number(def?.cd || def?.cooldown || 3.0));
+  playerObj.potionCd = cdSec;
+
+  if (typeof combatVfx !== 'undefined') {
+    combatVfx.spawnSkillWave({ x: playerObj.x, z: playerObj.z, color: 0x4ade80, maxRadius: 1.85, duration: 0.36 });
+    combatVfx.spawnHitSparks({ x: playerObj.x, y: 1.05, z: playerObj.z, color: 0x86efac, count: 10 });
+  }
+  spawnFloatingText(`🧪 +${actualHeal.toLocaleString()} (${spec.pctNum}%)`, playerObj.x, playerObj.z, '#4ade80');
+  persistSave();
+  updateHud();
+  return true;
+}
+
 // === v21.64 FLOOR-SPECIFIC DUNGEON GIFT BOXES (1~2 Floor Equipment) & BOSS FIRST-CLEAR ONLY ===
 const BASE_GIFT_BOX_ENTRY = Object.entries(CONSUMABLE_ITEMS || {}).find(
   ([cid, d]) => d && !isRemovedConsumableId(cid) && (d.type === 'box' || d.category === 'box' || /선물|상자/.test(d.name || d.shortName || '') || cid.includes('box') || cid.includes('gift'))
@@ -3487,6 +3606,8 @@ initInventoryUI({
     if (CONSUMABLE_ITEMS?.[itemId]?.isFloorGearBox) {
       return openFloorGearGiftBox(save, itemId);
     }
+    const pctRes = useHpPercentPotionV21134(save, state.player, itemId);
+    if (pctRes !== null) return pctRes;
     const res = useConsumableItem(save, state.player, itemId, {
       onStatChange: () => { syncPlayerMaxHp(); updateHud(); },
       spawnText: spawnFloatingText,
@@ -19330,6 +19451,7 @@ function triggerQuickSlot(idx) {
   if (!itemId || isRemovedConsumableId(itemId)) {
     return showToast('비어있는 퀵슬롯입니다. 인벤토리 [소모품] 탭에서 포션을 장착하세요!');
   }
+  if (useHpPercentPotionV21134(save, state.player, itemId) !== null) return;
   useConsumableItem(save, state.player, itemId, {
     onStatChange: () => { syncPlayerMaxHp(); updateHud(); },
     spawnText: spawnFloatingText,
@@ -20808,8 +20930,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_134Note = {
+    version: 'v2.1.134 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[체력 포션 최대 HP % 회복 전환 & 설명/등급 통일] 하급(30% · 고급 초록) · 중급(50% · 희귀 파랑) · 상급(75% · 영웅 보라) · 최상급 생명 비약(100% · 전설 황금)의 실제 전투 회복량과 인벤토리·상점·퀵슬롯의 설명 및 등급 색상을 100% 통일',
+      '[수동 클라우드 저장 버튼 제거 & 자동 동기화] 프로필 및 랭킹 탭의 수동 클라우드 저장 버튼을 제거하고 모든 저장 및 랭킹 동기화가 백그라운드에서 자동 처리되도록 정리',
+      '[테스트 지원 도구 버튼 전면 제거] 설정 탭의 테스트 루비 지급 · 무기 6종 체험 지급 · 데이터 복구 버튼을 모두 삭제하고, 3인칭 시점·시점 고정 옵션만 깔끔한 [🎥 전투 카메라 · 시점 설정] 섹션으로 분리 정식화'
+    ]
+  };
   const v2_1_133_1Note = {
-    version: 'v2.1.133.1 (현재 버전)',
+    version: 'v2.1.133.1',
     date: '2026-12-09',
     items: [
       '[긴급 핫픽스 — 로딩 5% 멈춤 현상 완전 해결] v21.133에 js/cloud.js가 빠져 구버전/캐시된 cloud.js와 충돌하던 정적 import(fetchPvpDuelLeaderboard)를 안전 동적 참조로 교체하고 최신 js/cloud.js를 함께 패키징해 어떤 캐시 상태에서도 5%에서 멈추지 않고 즉시 로딩되도록 수정'
@@ -22608,7 +22739,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -23067,11 +23198,6 @@ function renderPartyModal() {
           <span class="sao-list-txt"><strong>패치노트 &amp; 드랍 확률표</strong><small>최신 업데이트 내역 및 속성 상성표</small></span>
           <span class="sao-list-arr">›</span>
         </button>
-        <button type="button" class="sao-list-btn" id="btn-sao-save-quick">
-          <span class="sao-list-ico">☁️</span>
-          <span class="sao-list-txt"><strong>즉시 클라우드 저장</strong><small>현재 캐릭터 데이터 및 랭킹 동기화</small></span>
-          <span class="sao-list-arr">›</span>
-        </button>
       </div>
     `;
 
@@ -23083,15 +23209,6 @@ function renderPartyModal() {
       closeAllModals();
       renderPatchModal();
       document.getElementById('modal-patch')?.classList.remove('hidden');
-    });
-    document.getElementById('btn-sao-save-quick')?.addEventListener('click', async () => {
-      try {
-        await saveCloudAccountNow(account);
-        updateHud();
-        showToast('☁️ 클라우드 저장 및 랭킹 등록 완료!');
-      } catch {
-        showToast('⚠️ 서버 저장 실패 (네트워크 확인)');
-      }
     });
     return;
   }
@@ -23106,7 +23223,7 @@ function renderPartyModal() {
       <div class="sao-section-box">
         <div class="sao-sec-head">
           <span>☁️ 서버 연동 (${cs.status === 'online' ? '접속됨' : '로컬 저장'})</span>
-          <button type="button" class="sao-mini-btn" id="btn-cloud-save-now">💾 즉시 저장</button>
+          <small>자동 동기화</small>
         </div>
         <div class="sao-rank-subtabs">
           <button type="button" class="sao-rank-subtab${rankSub === 'cp' ? ' active' : ''}" data-ranktab="cp">⚔️ 전투력 랭킹</button>
@@ -23128,16 +23245,10 @@ function renderPartyModal() {
         renderPartyModal();
       });
     });
-    document.getElementById('btn-cloud-save-now')?.addEventListener('click', async () => {
-      try {
-        await saveCloudAccountNow(account);
-        updateHud();
-        showToast('☁️ 클라우드 저장 및 랭킹 등록 완료!');
-        refreshLeaderboardUi();
-      } catch {
-        showToast('⚠️ 서버 저장 실패 (네트워크 확인)');
-      }
-    });
+    // V21.134: Silently sync current character to cloud in background when opening Ranking (no manual save button needed!)
+    if (cs.status === 'online') {
+      saveCloudAccountNow(account).then(() => refreshLeaderboardUi()).catch(() => {});
+    }
     refreshLeaderboardUi();
     return;
   }
@@ -23219,28 +23330,15 @@ function renderPartyModal() {
 
       <div class="sao-section-box">
         <div class="sao-sec-head">
-          <span>🧪 테스트 지원 도구</span>
-          <small>보유 ♦️ ${(save.ruby || 0).toLocaleString()}</small>
+          <span>🎥 전투 카메라 · 시점 설정</span>
+          <small>던전 · 보스 · 결투장</small>
         </div>
         <div class="sao-test-row">
-          <button type="button" class="sao-test-btn ruby" id="btn-test-ruby-500">
-            🎁 테스트 루비 +500
-          </button>
-          <button type="button" class="sao-test-btn wep" id="btn-test-weapons-5">
-            ⚔️ 무기 6종 체험 지급 (이도류 포함)
-          </button>
-        </div>
-        <div class="sao-test-row" style="margin-top:6px">
           <button type="button" class="sao-test-btn wep${combatTpsCam.enabled ? ' active' : ''}" id="btn-test-tps-b-settings">
             ${combatTpsCam.enabled ? '🎥 3인칭 추격 시점: ON' : '🎥 3인칭 추격 시점: OFF'}
           </button>
           <button type="button" class="sao-test-btn wep${combatTpsCam.enabled && combatTpsCam.lockOn ? ' active' : ''}" id="btn-test-tps-a-settings">
             ${combatTpsCam.enabled && combatTpsCam.lockOn ? '🎯 시점 고정 (타겟 전환): ON' : '🎯 시점 고정 (타겟 전환): OFF'}
-          </button>
-        </div>
-        <div class="sao-test-row" style="margin-top:6px">
-          <button type="button" class="sao-test-btn restore" id="btn-restore-geomsa17" style="grid-column:1 / -1">
-            🛠️ 검사_17 (Lv.29 · 5층 · 재화/재료/장비) 데이터 복구
           </button>
         </div>
       </div>
@@ -23278,134 +23376,6 @@ function renderPartyModal() {
       toggleCombatTpsLockOn();
     });
 
-    document.getElementById('btn-test-ruby-500')?.addEventListener('click', () => {
-      if (!save) return;
-      save.ruby = (save.ruby || 0) + 500;
-      persistSave();
-      updateHud();
-      renderPartyModal();
-      showToast(`🎁 테스트 루비 +500 지급 완료! (보유: ♦️ ${save.ruby.toLocaleString()})`);
-    });
-
-    document.getElementById('btn-test-weapons-5')?.addEventListener('click', () => {
-      if (!save) return;
-      const fl = Math.max(1, Math.min(10, save.unlockedFloor || 1));
-      ACTIVE_WEAPON_ORDER.forEach((wid) => {
-        const it = generateLootItem({ floorNum: fl, forcedSlot: 'weapon', forcedWeaponType: wid, forcedRarity: 'rare' });
-        addGearToBagOrStorage(save, it);
-      });
-      persistSave();
-      updateHud();
-      showToast('⚔️ 무기 6종(검방·한손검·레이피어·단검·대검·이도류)을 가방에 지급했습니다!');
-    });
-
-    document.getElementById('btn-restore-geomsa17')?.addEventListener('click', async () => {
-      if (!save) return;
-      if (!confirm('현재 캐릭터를 [검사_17 · Lv.29 · 5층 해금 · COL 51,731 · 강화석 460 · 루비 1,468 · 재료/포션/선물상자 49개 · 룬 골렘+1 · 6종 장비] 상태로 복구할까요?')) {
-        return;
-      }
-      // 1) Core character identity, level, progression & currencies (matched from v21.49 screenshots)
-      save.name = '검사_17';
-      save.level = 29;
-      save.exp = 0;
-      save.unlockedFloor = 5;
-      save.clearedFloors = [1, 2, 3, 4];
-      save.clearedDungeons = ['1-1', '2-1', '3-1', '4-1', '5-1'];
-      save.bossKills = Math.max(save.bossKills || 0, 12);
-      save.mobKills = Math.max(save.mobKills || 0, 120);
-      save.col = 51731;
-      save.stone = 460;
-      save.ruby = 1468;
-      save.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0 };
-      save.statPoints = 29 * STAT_PTS_PER_LV;
-      save.skillPoints = Math.max(29 * SKILL_POINTS_PER_LEVEL, 26);
-
-      // 2) Floor 1~5 Exclusive Crafting Materials (exact counts from Forge screenshot)
-      ensureMaterialsSave(save);
-      save.materials.mat_f1 = 140;
-      save.materials.mat_f2 = 20;
-      save.materials.mat_f3 = 9;
-      save.materials.mat_f4 = 3;
-      save.materials.mat_f5 = 1;
-
-      // 3) Consumables: HP하급 x138, HP중급 x33 (Q1), HP상급 x10, HP최상급 x1, 선물상자 x49
-      ensureConsumablesSave(save);
-      save.consumables = {};
-      const consEntries = Object.entries(CONSUMABLE_ITEMS || {});
-      const findConsId = (pred) => {
-        const hit = consEntries.find(([cid, def]) => def && !isRemovedConsumableId(cid) && pred(cid, def));
-        return hit ? hit[0] : null;
-      };
-      const idHpLow  = findConsId((id, d) => /하급/.test(d.name || d.shortName || '') && /hp|체력/i.test(`${id} ${d.name} ${d.shortName}`));
-      const idHpMid  = findConsId((id, d) => /중급/.test(d.name || d.shortName || '') && /hp|체력/i.test(`${id} ${d.name} ${d.shortName}`));
-      const idHpHigh = findConsId((id, d) => /상급/.test(d.name || d.shortName || '') && !/최상급/.test(d.name || d.shortName || '') && /hp|체력/i.test(`${id} ${d.name} ${d.shortName}`));
-      const idHpTop  = findConsId((id, d) => /최상급/.test(d.name || d.shortName || '') && /hp|체력/i.test(`${id} ${d.name} ${d.shortName}`));
-      const idGift   = findConsId((id, d) => /선물|상자/.test(d.name || d.shortName || '') || d.type === 'box' || id.includes('box') || id.includes('gift'));
-
-      if (idHpLow)  save.consumables[idHpLow] = 138;
-      if (idHpMid)  save.consumables[idHpMid] = 33;
-      if (idHpHigh) save.consumables[idHpHigh] = 10;
-      if (idHpTop)  save.consumables[idHpTop] = 1;
-      if (idGift)   save.consumables[idGift] = 49;
-      save.quickSlots = [idHpMid || idHpLow || null, null, null];
-
-      // 4) Pet: 룬 골렘 +1 (auto-probe native pets.js storage format safely)
-      ensurePetsSave(save);
-      if (PET_CATALOG && typeof PET_CATALOG === 'object') {
-        const golemEntry = Object.entries(PET_CATALOG).find(([, p]) => p && /룬\s*골렘|골렘/.test(p.name || ''));
-        if (golemEntry) {
-          const [pid] = golemEntry;
-          try {
-            const probeNum = getEquippedPetBonuses({ pets: { [pid]: 2 }, equippedPetId: pid });
-            if (probeNum && probeNum.pet && (probeNum.dupLv || 0) >= 1) {
-              save.pets[pid] = 2;
-            } else {
-              save.pets[pid] = { count: 2, dupLv: 1 };
-            }
-          } catch {
-            save.pets[pid] = 2;
-          }
-          save.equippedPetId = pid;
-        }
-      }
-
-      // 5) Equipped Gear (Kobold Vanguard 4-Set + +4 Epic Dual Blades) & Bag 6-Weapon Set + Lv.20 Heroic Gear
-      const eqDual = generateLootItem({ floorNum: 3, forcedSlot: 'weapon', forcedWeaponType: 'dual_blades', forcedRarity: 'rare', forcedLevel: 10, forcedSetId: 'f1_kobold' });
-      eqDual.plus = 4;
-      save.equipped = {
-        weapon: eqDual,
-        head: generateLootItem({ floorNum: 2, forcedSlot: 'head', forcedRarity: 'rare', forcedLevel: 8, forcedSetId: 'f1_kobold' }),
-        chest: generateLootItem({ floorNum: 2, forcedSlot: 'chest', forcedRarity: 'epic', forcedLevel: 10, forcedSetId: 'f1_kobold' }),
-        legs: generateLootItem({ floorNum: 2, forcedSlot: 'legs', forcedRarity: 'rare', forcedLevel: 7, forcedSetId: 'f1_kobold' }),
-        boots: generateLootItem({ floorNum: 2, forcedSlot: 'boots', forcedRarity: 'rare', forcedLevel: 5, forcedSetId: 'f1_kobold' }),
-        cloak: generateLootItem({ floorNum: 2, forcedSlot: 'cloak', forcedRarity: 'uncommon', forcedLevel: 5, forcedSetId: 'f1_kobold' }),
-        necklace: generateLootItem({ floorNum: 2, forcedSlot: 'necklace', forcedRarity: 'rare', forcedLevel: 8, forcedSetId: 'f1_kobold' }),
-        accessory: generateLootItem({ floorNum: 5, forcedSlot: 'accessory', forcedRarity: 'epic', forcedLevel: 20, forcedSetId: 'f1_kobold' })
-      };
-
-      const restoredBag = [
-        generateLootItem({ floorNum: 5, forcedSlot: 'weapon', forcedWeaponType: 'greatsword', forcedRarity: 'rare', forcedLevel: 18 }),
-        generateLootItem({ floorNum: 4, forcedSlot: 'weapon', forcedWeaponType: 'one_hand_sword', forcedRarity: 'epic', forcedLevel: 15 }),
-        generateLootItem({ floorNum: 4, forcedSlot: 'weapon', forcedWeaponType: 'sword_shield', forcedRarity: 'rare', forcedLevel: 14 }),
-        generateLootItem({ floorNum: 4, forcedSlot: 'weapon', forcedWeaponType: 'rapier', forcedRarity: 'rare', forcedLevel: 14 }),
-        generateLootItem({ floorNum: 4, forcedSlot: 'weapon', forcedWeaponType: 'dagger', forcedRarity: 'rare', forcedLevel: 14 }),
-        generateLootItem({ floorNum: 5, forcedSlot: 'legs', forcedRarity: 'epic', forcedLevel: 20 }),
-        generateLootItem({ floorNum: 5, forcedSlot: 'accessory', forcedRarity: 'epic', forcedLevel: 20 }),
-        generateLootItem({ floorNum: 3, forcedSlot: 'legs', forcedRarity: 'legendary', forcedLevel: 6 })
-      ];
-      save.bag = restoredBag;
-      ensureWeaponSystemSave(save);
-      hydrateCharacter(save);
-      sortGearListByRarity(save.bag);
-      syncPlayerMaxHp();
-      state.player.hp = state.player.maxHp;
-      rebuildPlayerMesh();
-      persistSave();
-      try { await saveCloudAccountNow(account); } catch {}
-      updateHud();
-      renderPartyModal();
-      showToast('🛠️ 검사_17 (Lv.29 · 5층 · 재화/재료/포션/장비) 데이터 복구 및 클라우드 저장 완료!');
-    });
 
     return;
   }
@@ -26905,6 +26875,26 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       // 2) Clean Equipment Detail Card: show crisp 3-tier Set label + Attack Speed / Crit INSIDE the inner stat box!
       const detCard = root.querySelector('.inv-detail-card');
       if (detCard) {
+        // V21.134: Guarantee HP Potion Detail Card shows exact % heal description (never stale flat HP!)
+        const detCardTxt = detCard.textContent || '';
+        const detPotSpec = /하급\s*체력\s*포션/.test(detCardTxt)
+          ? getHpPotionSpecV21134('hp_low', { name: '하급 체력 포션' })
+          : (/중급\s*체력\s*포션/.test(detCardTxt)
+              ? getHpPotionSpecV21134('hp_mid', { name: '중급 체력 포션' })
+              : (/상급\s*체력\s*포션/.test(detCardTxt) && !/최상급/.test(detCardTxt)
+                  ? getHpPotionSpecV21134('hp_high', { name: '상급 체력 포션' })
+                  : (/최상급\s*(?:생명\s*비약|체력\s*포션)/.test(detCardTxt)
+                      ? getHpPotionSpecV21134('hp_top', { name: '최상급 생명 비약' })
+                      : null)));
+        if (detPotSpec) {
+          detCard.querySelectorAll('div, p, span').forEach((el) => {
+            if (el.children.length > 0) return;
+            const t = (el.textContent || '').trim();
+            if (/즉시\s*체력을\s*[\d,]+\s*회복합니다/.test(t) || /체력을\s*[\d,]+\s*회복/.test(t)) {
+              el.textContent = detPotSpec.shortDesc;
+            }
+          });
+        }
         const detItemForSet = findSelectedItemByTitle(detCard, null);
         const detTierDef = detItemForSet ? TIER_SET_DEFS[getTierSetIdForLevel(detItemForSet.itemLevel || 1)] : null;
         detCard.querySelectorAll('div').forEach((d) => {
