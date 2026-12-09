@@ -21546,7 +21546,7 @@ function layoutGuardButton() {
     let s3Left, s3Top;
 
     if (vp.isMobileLandscape || vp.isPc) {
-      const hGap = 16;
+      const hGap = vp.isPc ? 18 : 16;
       s3Left = Math.round(r2.left - s3Size - hGap);
       s3Top = Math.round(r2.top);
     } else {
@@ -21586,9 +21586,9 @@ function layoutGuardButton() {
     if ((vp.isMobileLandscape || vp.isPc) && r1 && r1.width >= 20) {
       const qBtn = qsBar.querySelector('.qslot-btn');
       const rq = qBtn ? qBtn.getBoundingClientRect() : qsBar.getBoundingClientRect();
-      const qW = rq.width >= 20 ? rq.width : (vp.isMobileLandscape ? 40 : 52);
-      const qH = rq.height >= 20 ? rq.height : (vp.isMobileLandscape ? 40 : 52);
-      const gap = 16;
+      const qW = rq.width >= 20 ? rq.width : (vp.isMobileLandscape ? 40 : 72);
+      const qH = rq.height >= 20 ? rq.height : (vp.isMobileLandscape ? 40 : 72);
+      const gap = vp.isPc ? 18 : 16;
       const qLeft = Math.max(12, Math.round(r1.left - qW - gap));
       const qTop = Math.max(46, Math.min(window.innerHeight - qH - 8, Math.round(r1.top + (r1.height - qH) * 0.5)));
       const { ox: qOx, oy: qOy } = getOffsetParentOrigin(qsBar);
@@ -21609,15 +21609,15 @@ function layoutGuardButton() {
   const r3 = s3RectCalc || (sk3 ? sk3.getBoundingClientRect() : null);
   const anchorRect = (r3 && r3.width >= 20) ? r3 : r2;
 
-  const minG = vp.isMobileLandscape ? 38 : 44;
-  const maxG = vp.isMobileLandscape ? 40 : (vp.isPc ? 56 : 50);
-  const gSize = Math.max(minG, Math.min(maxG, Math.round(r2.width * (vp.isMobileLandscape ? 0.90 : 0.86))));
+  const minG = vp.isMobileLandscape ? 38 : (vp.isPc ? 64 : 44);
+  const maxG = vp.isMobileLandscape ? 40 : (vp.isPc ? 74 : 50);
+  const gSize = Math.max(minG, Math.min(maxG, Math.round(r2.width * (vp.isPc ? 0.95 : (vp.isMobileLandscape ? 0.90 : 0.86)))));
   gBtn.style.width = `${gSize}px`;
   gBtn.style.height = `${gSize}px`;
 
   let targetLeft, targetTop;
   if (vp.isMobileLandscape || vp.isPc) {
-    const gGap = 16;
+    const gGap = vp.isPc ? 18 : 16;
     targetLeft = anchorRect.left - gSize - gGap;
     targetTop = anchorRect.top + (anchorRect.height - gSize) * 0.5;
     if (qsBar) {
@@ -23881,8 +23881,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_156Note = {
+    version: 'v2.1.156 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[PC 전체 HUD UI 대폭 확대 (보스 체력바 제외)] PC 화면에서 작아 보였던 상단 플레이어 체력바·파티원 체력바·우측 재화/메뉴 바·타겟 고정/해제 버튼·우측 하단 공격/스킬/회피/가드/포션 버튼 및 키캡·좌측 하단 조작 가이드·마을 미니 채팅·퀘스트 바·상호작용 버튼·결투장 HUD를 전부 시원하게 확대해 시인성을 대폭 개선 (보스 체력바 크기 그대로 유지)'
+    ]
+  };
   const v2_1_155Note = {
-    version: 'v2.1.155 (현재 버전)',
+    version: 'v2.1.155',
     date: '2026-12-09',
     items: [
       '[실시간 자동 패치 감지 & 전투 안전 자동 업데이트 시스템 도입] 새 패치(version.json + Firestore 실시간 신호)가 배포되면 접속 중인 모든 유저에게 안내 배너를 띄운 뒤 자동 저장 및 캐시 무시 새로고침을 실행',
@@ -25859,7 +25866,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28014,7 +28021,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.155';
+const SAO_CLIENT_VERSION = '2.1.156';
 const saoAutoUpdater = (() => {
   const AUTO_TRY_STORAGE_KEY = 'aincrad_auto_patch_attempt_v1';
   const POLL_INTERVAL_MS = 45000;
@@ -40443,6 +40450,275 @@ function ensureResponsivePcLandscapeUI() {
         font-weight: 900;
         cursor: pointer;
         white-space: nowrap;
+      }
+
+      /* =====================================================================
+         V21.156 PC HUD GLOBAL VISIBILITY ENLARGEMENT (EXCLUDING BOSS HP BAR!)
+         Enlarges Top-Left Player & Party HP, Top-Right Currency/Menu & Target Lock,
+         Bottom-Right Combat Action/Skill/Guard/Potion Buttons, Bottom-Left PC Key Guide,
+         Town Mini Chat, Quest Bar, Interact Button, Duel HUD & Toasts on Desktop PC!
+         (#boss-hud & world-space boss HP bars intentionally left untouched!)
+         ===================================================================== */
+      body.sao-vp-pc .top-bar,
+      body.sao-vp-pc #top-bar {
+        padding: 12px 24px 6px !important;
+        align-items: flex-start !important;
+      }
+      body.sao-vp-pc .top-bar > :first-child,
+      body.sao-vp-pc #top-bar > :first-child {
+        transform: scale(1.38) !important;
+        transform-origin: top left !important;
+      }
+      body.sao-vp-pc .top-bar > :last-child,
+      body.sao-vp-pc #top-bar > :last-child {
+        transform: scale(1.32) !important;
+        transform-origin: top right !important;
+      }
+
+      /* Party / AI Companion Mini HP Bars (Top-Left, below enlarged Player HP Bar) */
+      body.sao-vp-pc #party-mini-list {
+        top: 90px !important;
+        left: 24px !important;
+        max-width: 240px !important;
+        transform: scale(1.36) !important;
+        transform-origin: top left !important;
+      }
+
+      /* Target Lock & Unlock Pills (Top-Right, below enlarged Currency/Menu Bar) */
+      body.sao-vp-pc #sao-tps-test-group.sao-tps-test-group,
+      body.sao-vp-pc #sao-tps-test-group.sao-tps-test-group.is-duel {
+        top: 76px !important;
+        right: 24px !important;
+        gap: 8px !important;
+      }
+      body.sao-vp-pc #sao-tps-test-group .sao-tps-test-btn {
+        padding: 8px 14px !important;
+        font-size: 14px !important;
+        border-width: 2px !important;
+        gap: 7px !important;
+      }
+      body.sao-vp-pc #sao-tps-test-group .sao-tps-test-btn.mode-unlock {
+        padding: 8px 12px !important;
+      }
+      body.sao-vp-pc #sao-tps-test-group .sao-tps-kbd {
+        font-size: 12px !important;
+        min-width: 22px !important;
+        padding: 2px 7px !important;
+        border-radius: 6px !important;
+      }
+
+      /* Bottom-Right Combat Action Buttons (Attack · Dodge · Skills 1/2/3 · Guard · Potion Quickslot) */
+      body.sao-vp-pc #btn-attack {
+        width: 96px !important;
+        height: 96px !important;
+        right: 32px !important;
+        bottom: 26px !important;
+      }
+      body.sao-vp-pc #btn-dodge {
+        width: 72px !important;
+        height: 72px !important;
+        right: 36px !important;
+        bottom: 140px !important;
+      }
+      body.sao-vp-pc #btn-skill1 {
+        width: 74px !important;
+        height: 74px !important;
+        right: 148px !important;
+        bottom: 28px !important;
+      }
+      body.sao-vp-pc #btn-skill2 {
+        width: 74px !important;
+        height: 74px !important;
+        right: 138px !important;
+        bottom: 122px !important;
+      }
+      body.sao-vp-pc #btn-attack small {
+        font-size: 13.5px !important;
+      }
+      body.sao-vp-pc #btn-skill1 small,
+      body.sao-vp-pc #btn-skill2 small,
+      body.sao-vp-pc #btn-skill3 small,
+      body.sao-vp-pc #btn-dodge small,
+      body.sao-vp-pc #btn-guard small {
+        font-size: 11.5px !important;
+      }
+      body.sao-vp-pc #combat-controls .sk-mp-tag {
+        font-size: 11px !important;
+        padding: 2px 6px !important;
+      }
+      body.sao-vp-pc #combat-controls .cd-overlay {
+        font-size: 21px !important;
+      }
+      body.sao-vp-pc.sao-input-pc .act-btn > kbd.sao-pc-keycap,
+      body.sao-vp-pc.sao-input-pc .qslot-btn > kbd.sao-pc-keycap {
+        top: 3px !important;
+        min-width: 22px !important;
+        padding: 2px 6px !important;
+        border-radius: 5px !important;
+        font-size: 11.5px !important;
+        line-height: 1.2 !important;
+      }
+
+      /* Potion Quickslot on PC (Crisp 72x72px aligned left of Skill 1) */
+      body.sao-vp-pc #quickslot-bar .qslot-btn {
+        position: relative !important;
+        width: 72px !important;
+        height: 72px !important;
+        border-radius: 14px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+      }
+      body.sao-vp-pc #quickslot-bar .qslot-btn .qslot-icon {
+        position: absolute !important;
+        top: 18px !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        width: 34px !important;
+        height: 34px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 24px !important;
+        line-height: 1 !important;
+        pointer-events: none !important;
+      }
+      body.sao-vp-pc #quickslot-bar .qslot-btn .qslot-potion-img {
+        width: 34px !important;
+        height: 34px !important;
+        max-width: 34px !important;
+        max-height: 34px !important;
+        object-fit: contain !important;
+        display: block !important;
+        margin: 0 auto !important;
+      }
+      body.sao-vp-pc #quickslot-bar .qslot-btn .qslot-label {
+        position: absolute !important;
+        bottom: 4px !important;
+        left: 3px !important;
+        right: 3px !important;
+        text-align: center !important;
+        font-size: 10.5px !important;
+        font-weight: 800 !important;
+        line-height: 1.15 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        margin: 0 !important;
+      }
+      body.sao-vp-pc #quickslot-bar .qslot-btn .qslot-qty {
+        position: absolute !important;
+        top: 5px !important;
+        right: 6px !important;
+        font-size: 11.5px !important;
+        font-weight: 900 !important;
+        line-height: 1 !important;
+        margin: 0 !important;
+      }
+      body.sao-vp-pc.sao-input-pc #quickslot-bar .qslot-btn .qslot-key {
+        display: none !important;
+      }
+
+      /* Bottom-Left PC Controls Hint Bar */
+      body.sao-vp-pc #sao-pc-keyhint {
+        left: 24px !important;
+        bottom: 22px !important;
+        padding: 11px 16px !important;
+        border-radius: 14px !important;
+        font-size: 14px !important;
+        line-height: 1.55 !important;
+        max-width: 600px !important;
+      }
+      body.sao-vp-pc #sao-pc-keyhint kbd {
+        padding: 2px 7px !important;
+        border-radius: 5px !important;
+        font-size: 13px !important;
+      }
+
+      /* Town UI on PC (Mini Chat · Quest Bar · Interact Button · Quick Menu Orb) */
+      body.sao-vp-pc #town-chat-mini.town-chat-mini {
+        top: 94px !important;
+        left: 24px !important;
+        width: 356px !important;
+        padding: 11px 14px !important;
+        border-radius: 14px !important;
+      }
+      body.sao-vp-pc #town-chat-mini .tcm-head {
+        margin-bottom: 6px !important;
+        padding-bottom: 5px !important;
+      }
+      body.sao-vp-pc #town-chat-mini .tcm-title {
+        font-size: 13.5px !important;
+      }
+      body.sao-vp-pc #town-chat-mini .tcm-online-pill {
+        font-size: 12px !important;
+        padding: 2px 9px !important;
+      }
+      body.sao-vp-pc #town-chat-mini .tcm-line {
+        font-size: 13.5px !important;
+        line-height: 1.45 !important;
+      }
+      body.sao-vp-pc #town-quest-bar {
+        right: 24px !important;
+        bottom: 18px !important;
+        min-width: 290px !important;
+        max-width: min(44vw, 440px) !important;
+        padding: 10px 15px !important;
+        border-radius: 14px !important;
+        font-size: 14px !important;
+      }
+      body.sao-vp-pc #town-quest-bar .sao-tut-bar-pill {
+        font-size: 12px !important;
+        padding: 3px 9px !important;
+      }
+      body.sao-vp-pc #town-quest-bar .sao-tut-bar-title {
+        font-size: 14px !important;
+      }
+      body.sao-vp-pc #town-quest-bar .sao-tut-bar-more {
+        font-size: 13px !important;
+      }
+      body.sao-vp-pc #btn-town-interact {
+        bottom: 78px !important;
+        right: 24px !important;
+        transform: scale(1.24) !important;
+        transform-origin: bottom right !important;
+      }
+      body.sao-vp-pc #quick-drawer.sao-qd {
+        top: 84px !important;
+        right: 24px !important;
+      }
+      body.sao-vp-pc #btn-quick-toggle {
+        width: 56px !important;
+        height: 56px !important;
+      }
+
+      /* Duel HUD & Toast Banner on PC */
+      body.sao-vp-pc #duel-hud {
+        width: min(52vw, 600px) !important;
+        max-width: 600px !important;
+        padding: 10px 16px !important;
+      }
+      body.sao-vp-pc #duel-me-name,
+      body.sao-vp-pc #duel-opp-name {
+        font-size: 14px !important;
+      }
+      body.sao-vp-pc #duel-me-hp-txt,
+      body.sao-vp-pc #duel-opp-hp-txt {
+        font-size: 13px !important;
+      }
+      body.sao-vp-pc #duel-timer-val {
+        font-size: 22px !important;
+      }
+      body.sao-vp-pc #toast-banner {
+        font-size: 14.5px !important;
+        padding: 10px 18px !important;
+      }
+      body.sao-vp-pc #spectate-bar {
+        transform: translateX(-50%) scale(1.20) !important;
+        transform-origin: bottom center !important;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
