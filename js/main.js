@@ -9207,14 +9207,15 @@ function spawnBossProjectile(sx, sz, dirX, dirZ, opts = {}) {
 
 function getMeleeAimMinDot(weaponTypeId, isSkill) {
   if (isSkill) {
-    if (weaponTypeId === 'rapier') return 0.60;
-    if (weaponTypeId === 'greatsword') return 0.28;
-    return 0.42;
+    if (weaponTypeId === 'rapier') return 0.52;
+    if (weaponTypeId === 'greatsword') return 0.22;
+    return 0.36;
   }
-  if (weaponTypeId === 'rapier') return 0.72; // Long narrow linear thrust (~88°)
-  if (weaponTypeId === 'dagger') return 0.62; // Short tight stab (~103°)
-  if (weaponTypeId === 'greatsword') return 0.32; // Broad sweeping two-handed cleave (~142°)
-  return 0.50; // Standard frontal slash (~120°) for sword/shield, 1h sword, dual blades
+  // V21.119: Wider, more comfortable basic attack hit arcs across all melee weapons!
+  if (weaponTypeId === 'rapier') return 0.42;     // Widened frontal thrust (~130°)
+  if (weaponTypeId === 'dagger') return 0.30;     // Widened fast slash (~145°)
+  if (weaponTypeId === 'greatsword') return 0.05; // Huge sweeping cleave (~174°)
+  return 0.20; // Wide comfortable frontal slash (~157°) for sword/shield, 1h sword, dual blades
 }
 
 function isTargetInAimCone(tx, tz, aimX, aimZ, maxRange, minDot, targetRadius = 0.38) {
@@ -9224,8 +9225,8 @@ function isTargetInAimCone(tx, tz, aimX, aimZ, maxRange, minDot, targetRadius = 
   if (dist > maxRange + targetRadius) return false;
   if (dist < 0.001) return true;
   const forwardProj = dx * aimX + dz * aimZ;
-  if (forwardProj < -0.05) return false;
-  if (dist <= 0.52 && forwardProj >= 0) return true;
+  if (forwardProj < -0.22) return false;
+  if (dist <= 0.85 && forwardProj >= -0.12) return true;
   const dot = forwardProj / dist;
   return dot >= minDot;
 }
@@ -12375,7 +12376,7 @@ function performAttack(skillObj = null) {
 
   if (state.combatType === 'duel') {
     const minDotDuel = getMeleeAimMinDot(wt.id, Boolean(skillObj));
-    applyDuelStrike({ ratio: 1.0, shake: skillObj ? 0.12 : 0.06, hitRange: range, minDot: minDotDuel });
+    applyDuelStrike({ ratio: 1.0, shake: skillObj ? 0.12 : 0.06, hitRange: skillObj ? range : (range + 0.28), minDot: minDotDuel });
     return;
   }
 
@@ -12408,12 +12409,13 @@ function performAttack(skillObj = null) {
       return;
     }
 
-    // Melee dungeon attack: stand in place and hit enemies strictly within weapon reach & facing cone
+    // Melee dungeon attack: generous frontal sweep for basic attacks (V21.119)
     const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
+    const effMeleeRange = skillObj ? range : (range + 0.38);
     const hitTargets = state.mobs.filter((m) => {
       if (!m || m.hp <= 0) return false;
-      const mobRadius = m.isMidBoss ? 0.68 : 0.38;
-      return isTargetInAimCone(m.x, m.z, aimX, aimZ, range, minDot, mobRadius);
+      const mobRadius = m.isMidBoss ? 0.82 : (skillObj ? 0.44 : 0.62);
+      return isTargetInAimCone(m.x, m.z, aimX, aimZ, effMeleeRange, minDot, mobRadius);
     });
 
     if (hitTargets.length > 0) {
@@ -12470,19 +12472,20 @@ function performAttack(skillObj = null) {
   }
 
   const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
+  const effBossMeleeRange = skillObj ? range : (range + 0.38);
 
   for (let ti = state.totems.length - 1; ti >= 0; ti--) {
     const t = state.totems[ti];
-    if (isTargetInAimCone(t.x, t.z, aimX, aimZ, range, minDot, 0.52)) {
+    if (isTargetInAimCone(t.x, t.z, aimX, aimZ, effBossMeleeRange, minDot, 0.66)) {
       applyHitToBossEntity(t, true);
     }
   }
   if (state.mobs.length > 0) {
-    state.mobs.filter((m) => m && m.hp > 0 && isTargetInAimCone(m.x, m.z, aimX, aimZ, range, minDot, m.isMidBoss ? 0.68 : 0.42)).forEach((m) => {
+    state.mobs.filter((m) => m && m.hp > 0 && isTargetInAimCone(m.x, m.z, aimX, aimZ, effBossMeleeRange, minDot, m.isMidBoss ? 0.82 : 0.62)).forEach((m) => {
       applyHitToBossEntity(m, false);
     });
   }
-  if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, range, minDot, 1.05)) {
+  if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, effBossMeleeRange, minDot, 1.22)) {
     applyHitToBossEntity(state.boss, false);
   }
 }
@@ -13515,6 +13518,7 @@ function handleVictory() {
   recordGuildActivity(save, 'boss', 1);
   if (!Array.isArray(save.clearedFloors)) save.clearedFloors = [];
   if (!save.clearedFloors.includes(f.floor)) save.clearedFloors.push(f.floor);
+  save.clearedBossFloor = Math.max(Number(save.clearedBossFloor || 0), ...save.clearedFloors.map((fl) => Math.floor(Number(fl) || 0)));
 
   const expBoostActive = (save.boosters?.expBattles || 0) > 0;
   const luckBoostActive = (save.boosters?.luckBattles || 0) > 0;
@@ -19558,8 +19562,8 @@ function renderThreeSlotSkillsModal() {
     const isDualLocked = wid === 'dual_blades' && !dualUnlocked;
     return `
       <button type="button" class="sao-sk3-wep-tab${isAct ? ' active' : ''}${isEq ? ' equipped' : ''}${isDualLocked ? ' wep-locked' : ''}" data-skwep="${wid}">
-        <span>${isDualLocked ? '🔒' : (wt.icon || '⚔️')} ${wt.shortName || wt.name}</span>
-        ${isEq ? '<em class="sao-sk3-eq-tag">장착</em>' : (isDualLocked ? '<em class="sao-sk3-lock-tag">민첩15</em>' : '')}
+        <span>${isDualLocked ? '🔒 ???' : `${wt.icon || '⚔️'} ${wt.shortName || wt.name}`}</span>
+        ${isEq ? '<em class="sao-sk3-eq-tag">장착</em>' : ''}
       </button>
     `;
   }).join('');
@@ -19662,14 +19666,26 @@ function renderThreeSlotSkillsModal() {
         </div>
       </div>
       <div class="sao-sk3-wep-bar">${wepTabsHtml}</div>
-      <div class="sao-sk3-roadmap-strip">
-        <span>🔓 스킬 해금:</span>
-        <strong>Lv.1</strong> · <strong class="lv3">Lv.3</strong> · <strong>Lv.8</strong> · <strong>Lv.16</strong> · <strong>Lv.26</strong> · <strong>Lv.38</strong>
-        <span style="margin-left:4px;color:#fde047;">| 3레벨마다 +1 SP</span>
-      </div>
-      ${isViewingLockedDual ? `<div class="sao-sk3-dual-lock-banner">⚔️ 히든 무기 <strong>[이도류]</strong> 잠금 중 — 인벤토리 [능력치]에서 <strong>순수 민첩(AGI) 15</strong>를 찍으면 즉시 해금됩니다! (현재 순수 민첩: <strong>${pureAgiNow} / 15</strong>)</div>` : ''}
-      <div class="sao-sk3-loadout-grid">${loadoutBarHtml}</div>
-      <div class="sao-sk3-list">${cardsHtml}</div>
+      ${isViewingLockedDual ? `
+        <div class="sao-sk3-secret-panel">
+          <div class="sao-sk3-secret-orb" aria-hidden="true">🔒</div>
+          <h4 class="sao-sk3-secret-title">???</h4>
+          <p class="sao-sk3-secret-desc">아직 봉인된 히든 무기입니다.<br/>해금 전에는 스킬 정보와 조건을 확인할 수 없습니다.</p>
+          <div class="sao-sk3-secret-slots">
+            <span class="sao-sk3-secret-chip">슬롯 1 · ???</span>
+            <span class="sao-sk3-secret-chip">슬롯 2 · ???</span>
+            <span class="sao-sk3-secret-chip">슬롯 3 · ???</span>
+          </div>
+        </div>
+      ` : `
+        <div class="sao-sk3-roadmap-strip">
+          <span>🔓 스킬 해금:</span>
+          <strong>Lv.1</strong> · <strong class="lv3">Lv.3</strong> · <strong>Lv.8</strong> · <strong>Lv.16</strong> · <strong>Lv.26</strong> · <strong>Lv.38</strong>
+          <span style="margin-left:4px;color:#fde047;">| 3레벨마다 +1 SP</span>
+        </div>
+        <div class="sao-sk3-loadout-grid">${loadoutBarHtml}</div>
+        <div class="sao-sk3-list">${cardsHtml}</div>
+      `}
     </div>
   `;
 
@@ -20009,8 +20025,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_119Note = {
+    version: 'v2.1.119 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[랭킹 보스 클리어 층수·레벨 표시 & 닉네임 클릭 친구추가] 전투력 랭킹(js/cloud.js + js/main.js)에 각 유저의 Lv와 보스 기준 최고 클리어 층수([🏆 N층 클리어] / [미클리어])를 함께 표시하고, 닉네임을 터치하면 바로 SAO 친구 신청 확인창이 뜨도록 연동',
+      '[스킬 창 미해금 히든 무기 완전 비밀 처리 (???)] 이도류 해금 전에는 스킬 창 탭을 [🔒 ???]로 표시하고 내부 스킬 목록·슬롯·해금 조건을 전부 가림 (인벤토리 특성 창의 민첩 투자 해금 조건 표기는 그대로 유지)',
+      '[기본 평타 타격 범위(넓이) 확대] 모든 근접 무기의 기본 평타 부채꼴 판정 각도와 근접 타격 반경·사거리를 여유 있게 넓혀 이동 중인 몬스터와 보스에도 평타가 시원하게 적중하도록 개선'
+    ]
+  };
   const v2_1_118Note = {
-    version: 'v2.1.118 (현재 버전)',
+    version: 'v2.1.118',
     date: '2026-12-09',
     items: [
       '[기본 몬스터 평타 경직 시스템 추가] 일반 몬스터가 캐릭터 평타에 적중되면 0.34초간 경직(후방 밀림·몸체 흔들림·공격 준비 끊김)이 걸리도록 액션 손맛 강화 (중간보스·층 보스 제외)',
@@ -21681,7 +21706,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -22513,25 +22538,155 @@ function renderPartyModal() {
   });
 }
 
+function getBossClearedFloor(charObj = save) {
+  if (!charObj) return 0;
+  const arr = Array.isArray(charObj.clearedFloors) ? charObj.clearedFloors : [];
+  const maxArr = arr.length > 0 ? Math.max(0, ...arr.map((n) => Math.floor(Number(n) || 0))) : 0;
+  return Math.max(maxArr, Math.floor(Number(charObj.clearedBossFloor || 0)));
+}
+
 async function refreshLeaderboardUi() {
   const listEl = document.getElementById('cloud-lb-list');
   if (!listEl) return;
   try {
-    const rows = await fetchCpLeaderboard(15);
+    const rows = await fetchCpLeaderboard(20);
     if (!rows || rows.length === 0) {
       listEl.innerHTML = '<div style="color:#94a3b8;font-size:11px;text-align:center;padding:10px">아직 등록된 랭킹 데이터가 없습니다.</div>';
       return;
     }
-    listEl.innerHTML = rows.map((r, idx) => {
+
+    // Hydrate live presence data for leaderboard players (weapon icon, latest boss clear floor, online status)
+    const missingUids = rows
+      .map((r) => r?.ownerUid)
+      .filter((uid) => uid && !socialState.presenceMap[uid]);
+    if (missingUids.length > 0) {
+      try {
+        const fetched = await fetchPresenceByUids(missingUids);
+        Object.assign(socialState.presenceMap, fetched);
+      } catch {}
+    }
+
+    const myUid = getCloudStatus().uid;
+    const enriched = rows.map((r) => {
+      const isMe = Boolean((save && r.charId === save.id) || (myUid && r.ownerUid && r.ownerUid === myUid));
+      const pres = r.ownerUid ? (socialState.presenceMap[r.ownerUid] || null) : null;
+      let bossClearFloor = 0;
+      if (isMe && save) {
+        bossClearFloor = getBossClearedFloor(save);
+      } else if (typeof r.clearedBossFloor === 'number' && Number.isFinite(r.clearedBossFloor)) {
+        bossClearFloor = Math.max(0, Math.floor(r.clearedBossFloor));
+      } else if (Array.isArray(r.clearedFloors) && r.clearedFloors.length > 0) {
+        bossClearFloor = Math.max(0, ...r.clearedFloors.map((n) => Math.floor(Number(n) || 0)));
+      } else if (pres && typeof pres.clearedBossFloor === 'number' && Number.isFinite(pres.clearedBossFloor)) {
+        bossClearFloor = Math.max(0, Math.floor(pres.clearedBossFloor));
+      } else {
+        // Legacy record fallback before player re-saves: unlockedFloor - 1 (boss clear unlocks next floor)
+        bossClearFloor = Math.max(0, Math.floor(Number(r.unlockedFloor || pres?.unlockedFloor || 1)) - 1);
+      }
+      const wepId = isMe
+        ? (save?.equipped?.weapon?.weaponTypeId || 'sword_shield')
+        : (r.weaponTypeId || pres?.weaponTypeId || 'sword_shield');
+      const rel = r.ownerUid ? getFriendRelationTo(r.ownerUid) : (isMe ? 'self' : 'none');
+      return { r, isMe, pres, bossClearFloor, wepId, rel };
+    });
+
+    listEl.innerHTML = enriched.map(({ r, isMe, bossClearFloor, wepId, rel }, idx) => {
+      const wt = WEAPON_TYPES[wepId];
       const jb = JOB_CLASSES[r.jobId] || JOB_CLASSES.warrior;
-      const isMe = save && r.charId === save.id;
+      const ico = wt?.icon || jb.icon || '⚔️';
+      const safeName = escapeSocialHtml(r.name || '모험가');
+      const floorBadge = bossClearFloor > 0
+        ? `<span class="sao-lb-clear-pill cleared">🏆 ${bossClearFloor}층 클리어</span>`
+        : `<span class="sao-lb-clear-pill none">미클리어</span>`;
+      const relTag = isMe
+        ? '<span class="sao-lb-rel-tag me">나</span>'
+        : (rel === 'friend'
+            ? '<span class="sao-lb-rel-tag friend">친구</span>'
+            : (rel === 'outgoing' ? '<span class="sao-lb-rel-tag sent">신청함</span>' : '<span class="sao-lb-rel-tag add">+친구</span>'));
       return `
-        <div class="cloud-lb-row ${isMe ? 'me' : ''}">
+        <div class="cloud-lb-row sao-lb-row-v2 ${isMe ? 'me' : ''}">
           <span class="cloud-lb-rank">#${idx + 1}</span>
-          <span class="cloud-lb-name">${jb.icon} ${r.name} <small style="color:#94a3b8">Lv.${r.level || 1}</small></span>
+          <div class="sao-lb-main">
+            <div class="sao-lb-top-line">
+              <button type="button" class="sao-lb-name-btn ${isMe ? 'is-me' : 'clickable'}" data-lb-idx="${idx}" title="${isMe ? '내 캐릭터' : '클릭하여 친구 신청'}">
+                <span class="sao-lb-ico">${ico}</span>
+                <strong class="sao-lb-nick">${safeName}</strong>
+                ${relTag}
+              </button>
+            </div>
+            <div class="sao-lb-sub-line">
+              <span class="sao-lb-lv-pill">Lv.${r.level || 1}</span>
+              ${floorBadge}
+            </div>
+          </div>
           <span class="cloud-lb-cp">⚔️ ${(r.cp || 0).toLocaleString()}</span>
         </div>`;
     }).join('');
+
+    listEl.querySelectorAll('.sao-lb-name-btn.clickable[data-lb-idx]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const idx = Number(btn.dataset.lbIdx);
+        const item = enriched[idx];
+        if (!item || item.isMe) return;
+        const targetName = String(item.r.name || '모험가').trim();
+        let targetUid = item.r.ownerUid || null;
+        let targetLv = Number(item.r.level || 1);
+        let targetWep = item.wepId || 'sword_shield';
+
+        if (!targetUid) {
+          btn.disabled = true;
+          try {
+            const sr = await searchPlayerByNickname(targetName);
+            if (sr.ok && sr.player && sr.player.uid) {
+              targetUid = sr.player.uid;
+              if (sr.player.level) targetLv = Number(sr.player.level);
+              if (sr.player.weaponTypeId) targetWep = sr.player.weaponTypeId;
+              if (sr.player.presence) socialState.presenceMap[targetUid] = sr.player.presence;
+            }
+          } finally {
+            btn.disabled = false;
+          }
+        }
+        if (!targetUid) {
+          showToast(`⚠️ [${targetName}] 님의 계정 정보를 찾을 수 없습니다.`);
+          return;
+        }
+        if (targetUid === getCloudStatus().uid) {
+          showToast('ℹ️ 본인 계정의 캐릭터입니다.');
+          return;
+        }
+        const rel = getFriendRelationTo(targetUid);
+        if (rel === 'friend') {
+          showToast(`🤝 [${targetName}] 님은 이미 친구입니다.`);
+          return;
+        }
+        if (rel === 'outgoing') {
+          showToast(`📤 [${targetName}] 님에게 이미 친구 신청을 보냈습니다.`);
+          return;
+        }
+        openFriendConfirmModal({
+          mode: rel === 'incoming' ? 'accept' : 'request',
+          uid: targetUid,
+          name: targetName,
+          level: targetLv,
+          weaponTypeId: targetWep,
+          onConfirm: async () => {
+            const res = await sendFriendRequest(getMySocialProfile('마을'), {
+              uid: targetUid,
+              name: targetName,
+              level: targetLv,
+              weaponTypeId: targetWep
+            });
+            if (res.ok) {
+              showToast(res.autoAccepted ? `🎉 [${targetName}] 님과 친구가 되었습니다!` : `📩 [${targetName}] 님에게 친구 신청을 보냈습니다!`);
+              refreshLeaderboardUi();
+            } else {
+              showToast(`⚠️ ${res.error || '친구 신청에 실패했습니다.'}`);
+            }
+          }
+        });
+      });
+    });
   } catch {
     listEl.innerHTML = '<div style="color:#94a3b8;font-size:11px;text-align:center;padding:10px">랭킹을 불러올 수 없습니다.</div>';
   }
@@ -23699,6 +23854,7 @@ function getMySocialProfile(locationOverride = null) {
     level: save.level || 1,
     weaponTypeId: save.equipped?.weapon?.weaponTypeId || 'sword_shield',
     unlockedFloor: save.unlockedFloor || 1,
+    clearedBossFloor: getBossClearedFloor(save),
     cp,
     location: loc
   };
@@ -34087,6 +34243,174 @@ function ensureResponsivePcLandscapeUI() {
         min-width: 0 !important;
         flex: 1 1 auto !important;
         overflow: hidden !important;
+      }
+
+      /* =====================================================================
+         V21.119 RANKING BOSS CLEAR FLOOR + FRIEND CLICK & SEALED ??? PANEL
+         ===================================================================== */
+      .cloud-lb-row.sao-lb-row-v2 {
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        padding: 7px 9px !important;
+      }
+      .sao-lb-main {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .sao-lb-top-line {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+      }
+      .sao-lb-name-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        max-width: 100%;
+        padding: 1px 4px 1px 0;
+        margin: 0;
+        background: transparent;
+        border: none;
+        color: #f8fafc;
+        font-size: 12.5px;
+        font-weight: 800;
+        text-align: left;
+        min-width: 0;
+      }
+      .sao-lb-name-btn.clickable {
+        cursor: pointer;
+      }
+      .sao-lb-name-btn.clickable:hover .sao-lb-nick,
+      .sao-lb-name-btn.clickable:active .sao-lb-nick {
+        color: #7dd3fc;
+        text-decoration: underline;
+      }
+      .sao-lb-nick {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sao-lb-rel-tag {
+        font-size: 9px;
+        font-weight: 900;
+        padding: 1px 5px;
+        border-radius: 999px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .sao-lb-rel-tag.add {
+        background: rgba(14, 165, 233, 0.20);
+        border: 1px solid rgba(56, 189, 248, 0.52);
+        color: #7dd3fc;
+      }
+      .sao-lb-rel-tag.friend {
+        background: rgba(34, 197, 94, 0.18);
+        border: 1px solid rgba(74, 222, 128, 0.48);
+        color: #86efac;
+      }
+      .sao-lb-rel-tag.sent {
+        background: rgba(245, 158, 11, 0.18);
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        color: #fde68a;
+      }
+      .sao-lb-rel-tag.me {
+        background: rgba(148, 163, 184, 0.22);
+        border: 1px solid rgba(148, 163, 184, 0.42);
+        color: #e2e8f0;
+      }
+      .sao-lb-sub-line {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+      .sao-lb-lv-pill {
+        font-size: 10px;
+        font-weight: 800;
+        color: #cbd5e1;
+        background: rgba(30, 41, 59, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.30);
+        padding: 1px 6px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .sao-lb-clear-pill {
+        font-size: 10px;
+        font-weight: 900;
+        padding: 1px 6px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .sao-lb-clear-pill.cleared {
+        background: rgba(245, 158, 11, 0.18);
+        border: 1px solid rgba(251, 191, 36, 0.52);
+        color: #fde047;
+      }
+      .sao-lb-clear-pill.none {
+        background: rgba(51, 65, 85, 0.55);
+        border: 1px solid rgba(100, 116, 139, 0.35);
+        color: #94a3b8;
+      }
+
+      /* Sealed Hidden Weapon "???" Panel inside Skills Modal */
+      .sao-sk3-secret-panel {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 28px 18px;
+        margin-top: 8px;
+        border-radius: 14px;
+        background: radial-gradient(circle at 50% 30%, rgba(56, 189, 248, 0.10), rgba(15, 23, 42, 0.86));
+        border: 1.5px dashed rgba(148, 163, 184, 0.34);
+        gap: 10px;
+      }
+      .sao-sk3-secret-orb {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        background: rgba(15, 23, 42, 0.92);
+        border: 1.5px solid rgba(148, 163, 184, 0.45);
+        box-shadow: 0 0 22px rgba(56, 189, 248, 0.18);
+      }
+      .sao-sk3-secret-title {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 900;
+        letter-spacing: 0.24em;
+        color: #e2e8f0;
+      }
+      .sao-sk3-secret-desc {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.55;
+        color: #94a3b8;
+      }
+      .sao-sk3-secret-slots {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        justify-content: center;
+        margin-top: 6px;
+      }
+      .sao-sk3-secret-chip {
+        padding: 4px 10px;
+        border-radius: 8px;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(100, 116, 139, 0.36);
+        font-size: 11px;
+        font-weight: 800;
+        color: #64748b;
       }
     `;
     (document.head || document.documentElement).appendChild(st);

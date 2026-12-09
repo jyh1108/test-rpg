@@ -624,6 +624,11 @@ export async function saveCloudAccountNow(accountObj) {
     (accountObj.characters || []).find((c) => c.id === accountObj.lastCharId) ||
     (accountObj.characters || [])[0];
   if (activeChar) {
+    const clearedArr = Array.isArray(activeChar.clearedFloors) ? activeChar.clearedFloors : [];
+    const maxClearedFromArr = clearedArr.length > 0
+      ? Math.max(0, ...clearedArr.map((fl) => Math.floor(Number(fl) || 0)))
+      : 0;
+    const clearedBossFloor = Math.max(maxClearedFromArr, Math.floor(Number(activeChar.clearedBossFloor || 0)));
     await setDoc(
       doc(db, 'leaderboard', activeChar.id),
       {
@@ -633,6 +638,8 @@ export async function saveCloudAccountNow(accountObj) {
         jobId: activeChar.jobId,
         level: activeChar.level || 1,
         unlockedFloor: activeChar.unlockedFloor || 1,
+        clearedBossFloor,
+        weaponTypeId: activeChar.equipped?.weapon?.weaponTypeId || 'sword_shield',
         cp: activeChar.lastCp || 100,
         weaponElem: activeChar.equipped?.weapon?.element || 'none',
         petId: activeChar.equippedPetId || null,
@@ -840,6 +847,9 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
     payload.level = Number(profile.level || 1);
     payload.weaponTypeId = profile.weaponTypeId || 'sword_shield';
     payload.unlockedFloor = Number(profile.unlockedFloor || 1);
+    if (profile.clearedBossFloor !== undefined) {
+      payload.clearedBossFloor = Math.max(0, Math.floor(Number(profile.clearedBossFloor || 0)));
+    }
     payload.cp = Number(profile.cp || 0);
   }
   if (profile && profile.location) {
@@ -1050,7 +1060,8 @@ export async function searchPlayerByNickname(rawName) {
               name: ld.name || trimmed,
               level: Number(ld.level || 1),
               cp: Number(ld.cp || 0),
-              weaponTypeId: 'sword_shield'
+              clearedBossFloor: typeof ld.clearedBossFloor === 'number' ? Number(ld.clearedBossFloor) : undefined,
+              weaponTypeId: ld.weaponTypeId || 'sword_shield'
             };
           }
         }
