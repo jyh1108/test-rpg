@@ -151,7 +151,8 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
       if (!wt || wt._rebalV2195) return;
       wt._rebalV2195 = true;
       if (wt.scale && typeof wt.scale.phys === 'number') {
-        wt.scale.phys = Number((wt.scale.phys * 0.78).toFixed(3));
+        // V21.157: -10% Basic Attack Damage nerf (0.78 -> 0.702)
+        wt.scale.phys = Number((wt.scale.phys * 0.702).toFixed(3));
       }
       if (typeof wt.atkCd === 'number') {
         wt.atkCd = Number((wt.atkCd * 1.08).toFixed(2));
@@ -207,8 +208,8 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   }
 
   // 4) Floor-Progressive Boss Difficulty + EXP x0.78 (V21.121: Exact +30% Boss HP across all 1~10F!)
-  // V21.154: Boost Floor 3 Boss HP (+30%) and Floor 4 Boss HP (+25%)
-  const FLOOR_BOSS_HP_MULT  = { 1: 1.50, 2: 1.64, 3: 2.30, 4: 2.38, 5: 2.00, 6: 2.08, 7: 2.15, 8: 2.21, 9: 2.26, 10: 2.31 };
+  // V21.154 (3F +30%, 4F +25%) + V21.157 (5F~10F Boss HP +20%!)
+  const FLOOR_BOSS_HP_MULT  = { 1: 1.50, 2: 1.64, 3: 2.30, 4: 2.38, 5: 2.40, 6: 2.50, 7: 2.58, 8: 2.65, 9: 2.71, 10: 2.77 };
   const FLOOR_BOSS_ATK_MULT = { 1: 1.00, 2: 1.08, 3: 1.14, 4: 1.20, 5: 1.24, 6: 1.27, 7: 1.30, 8: 1.32, 9: 1.35, 10: 1.38 };
   if (Array.isArray(FLOORS)) {
     FLOORS.forEach((fl) => {
@@ -11357,7 +11358,7 @@ function performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow, aimX,
 
   const isCrit = Math.random() < stats.crit;
   const rawScaled = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-  const pvpDmg = Math.max(18, Math.round(rawScaled * (isCrit ? 1.55 : 1.0) * 0.42));
+  const pvpDmg = Math.max(18, Math.round(rawScaled * (isCrit ? 1.24 : 1.0) * 0.42));
 
   const applyPvpHitToOpp = () => {
     if (!state.duel || state.duel.phase !== 'fight' || state.duel.settled) return;
@@ -11922,7 +11923,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
                 const oppCritChance = Math.min(0.80, (opp.crit || 0.10) + (isCritFlag ? 0.12 : 0));
                 const isAiCrit = Math.random() < oppCritChance;
                 // V21.132 Exact Player PvP Skill Damage Formula (0.56 PvP mult, exact opp.patk & skill scale!)
-                const hitDmg = Math.max(4, Math.round(opp.patk * skPhysScale * ratio * (isAiCrit ? 1.50 : 1.0) * 0.56));
+                const hitDmg = Math.max(4, Math.round(opp.patk * skPhysScale * ratio * (isAiCrit ? 1.20 : 1.0) * 0.56));
                 handleDuelIncomingHit({ dmg: hitDmg, crit: isAiCrit, elem: 'none' });
               }
             }
@@ -11948,7 +11949,7 @@ function updateDuelCombatFrame(dt, cvx, cvz) {
           const effBasicPatk = typeof getEffectiveBasicAttackPatk === 'function' ? getEffectiveBasicAttackPatk(opp.patk) : opp.patk;
           const wepPhysScale = Number(opp.wep?.scale?.phys || 0.78);
           const isAiBasicCrit = Math.random() < Math.min(0.70, opp.crit || 0.08);
-          const rawAiDmg = Math.max(12, Math.round(effBasicPatk * wepPhysScale * (isAiBasicCrit ? 1.50 : 1.0) * 0.56));
+          const rawAiDmg = Math.max(12, Math.round(effBasicPatk * wepPhysScale * (isAiBasicCrit ? 1.20 : 1.0) * 0.56));
           handleDuelIncomingHit({ dmg: rawAiDmg, crit: isAiBasicCrit, elem: 'none' });
         } else {
           const desiredDist = Math.max(1.15, (opp.wep?.range || 1.75) * 0.86);
@@ -13387,7 +13388,7 @@ function performAttack(skillObj = null) {
     const effAtkStat = skillObj ? stats.patk : getEffectiveBasicAttackPatk(stats.patk);
     const rawScaled = (effAtkStat * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
     const minHit = ratio >= 0.8 ? 18 : 4;
-    const pvpDmg = Math.max(minHit, Math.round(rawScaled * (isCritHit ? 1.50 : 1.0) * 0.56));
+    const pvpDmg = Math.max(minHit, Math.round(rawScaled * (isCritHit ? 1.20 : 1.0) * 0.56));
 
     if (state.duel.isAi) {
       if (opp.invulnTimer > 0) {
@@ -13484,7 +13485,7 @@ function performAttack(skillObj = null) {
     if (state.mode !== 'combat' || state.player.downed) return;
     const isCritHit = Math.random() < Math.min(0.96, stats.crit + critBonus);
     const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-    const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
+    const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
     const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
     state.shakeTimer = Math.max(state.shakeTimer || 0, shake);
 
@@ -13727,7 +13728,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const shoutDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
+      const shoutDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.20);
       spawnFloatingText('📣 하울! 어그로 집중', state.player.x, state.player.z, '#fb923c');
 
@@ -13847,7 +13848,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.22);
 
       if (state.combatType === 'dungeon') {
@@ -13939,7 +13940,7 @@ function performAttack(skillObj = null) {
       const sz = state.player.z;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const blastDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
+      const blastDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.22);
 
       // Radiant Sanctuary Dome + Expanding Golden/Cyan Knockback Shockwaves
@@ -14059,7 +14060,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -14255,7 +14256,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -14398,7 +14399,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -14544,7 +14545,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -14726,7 +14727,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.12) : stats.crit);
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -14849,7 +14850,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -14996,7 +14997,7 @@ function performAttack(skillObj = null) {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.50 : 1.0)));
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -15997,7 +15998,7 @@ function performAttack(skillObj = null) {
   const isCrit = Math.random() < stats.crit;
   const effAtkForBasic = skillObj ? stats.patk : getEffectiveBasicAttackPatk(stats.patk);
   const rawScaled = effAtkForBasic * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-  const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.50 : 1.0)));
+  const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.20 : 1.0)));
 
   if (state.combatType === 'dungeon') {
     if (wt.isRanged) {
@@ -20737,7 +20738,7 @@ function updateAllies(dt) {
             const hitR = a.wep.range + (extraRange || 1.2);
             const hitMobs = state.mobs.filter((m) => m && m.hp > 0 && Math.hypot(m.x - a.x, m.z - a.z) <= hitR + 1.2);
             const isCrit = Boolean(isCritFlag) || Math.random() < (a.crit || 0.06);
-            const skDmg = Math.max(1, Math.round(a.atk * 1.45 * ratio * (isCrit ? 1.50 : 1.0)));
+            const skDmg = Math.max(1, Math.round(a.atk * 1.45 * ratio * (isCrit ? 1.20 : 1.0)));
             const skStag = Math.max(1, Math.round((a.weaponTypeId === 'sword_shield' ? 18 : 10) * ratio));
             hitMobs.forEach((m) => damageMob(m, skDmg, isCrit, skStag, 'phys'));
           }
@@ -20752,7 +20753,7 @@ function updateAllies(dt) {
         a.swingTimer = Math.max(0.34, Math.min(0.62, a.wep.atkCd * 0.65));
         if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.triggerAttack(null, a.wep.atkCd); }
         const isCrit = Math.random() < (a.crit || 0.06);
-        const hitDmg = Math.max(1, Math.round(a.atk * (isCrit ? 1.50 : 1.0)));
+        const hitDmg = Math.max(1, Math.round(a.atk * (isCrit ? 1.20 : 1.0)));
         damageMob(targetMob, hitDmg, isCrit, a.weaponTypeId === 'sword_shield' ? 12 : 5, a.wep.dmgType);
       } else {
         const stopGoal = Math.max(1.2, a.wep.range - 0.12);
@@ -20822,7 +20823,7 @@ function updateAllies(dt) {
           if (state.mode !== 'combat' || state.combatType !== 'boss' || !state.boss || state.boss.hp <= 0 || a.downed) return;
           if ((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) return;
           const isCrit = Boolean(isCritFlag) || Math.random() < (a.crit || 0.06);
-          const skDmg = Math.max(1, Math.round(a.atk * 1.45 * ratio * (isCrit ? 1.50 : 1.0)));
+          const skDmg = Math.max(1, Math.round(a.atk * 1.45 * ratio * (isCrit ? 1.20 : 1.0)));
           const skStag = Math.max(1, Math.round((a.weaponTypeId === 'sword_shield' ? 18 : 10) * ratio));
           applyBossDamage(skDmg, isCrit, false, skStag, 'phys');
           if (state.mobs.length > 0) {
@@ -20842,7 +20843,7 @@ function updateAllies(dt) {
       a.swingTimer = Math.max(0.34, Math.min(0.62, a.wep.atkCd * 0.65));
       if (aCtrl) { aCtrl.setLocomotion('idle', 1.0); aCtrl.triggerAttack(null, a.wep.atkCd); }
       const isCrit = Math.random() < (a.crit || 0.06);
-      const hitDmg = Math.max(1, Math.round(a.atk * (isCrit ? 1.50 : 1.0)));
+      const hitDmg = Math.max(1, Math.round(a.atk * (isCrit ? 1.20 : 1.0)));
       if (targetTotem) {
         targetTotem.hp -= hitDmg;
         if (targetTotem.hp <= 0) {
@@ -23881,8 +23882,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_157Note = {
+    version: 'v2.1.157 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[5~10층 보스 체력 +20% 상향] 4층 이후(5층~10층) 모든 층 보스의 최대 체력을 20% 상향해 중·후반 레이드 공략 긴장감을 강화',
+      '[기본 평타 대미지 -10% & 크리티컬 대미지 -20% 하향] 모든 무기 기본 평타 계수를 10% 하향하고, 치명타 대미지 배율을 기존 150%에서 120%(-20%)로 조정해 전투 밸런스를 정교화'
+    ]
+  };
   const v2_1_156Note = {
-    version: 'v2.1.156 (현재 버전)',
+    version: 'v2.1.156',
     date: '2026-12-09',
     items: [
       '[PC 전체 HUD UI 대폭 확대 (보스 체력바 제외)] PC 화면에서 작아 보였던 상단 플레이어 체력바·파티원 체력바·우측 재화/메뉴 바·타겟 고정/해제 버튼·우측 하단 공격/스킬/회피/가드/포션 버튼 및 키캡·좌측 하단 조작 가이드·마을 미니 채팅·퀘스트 바·상호작용 버튼·결투장 HUD를 전부 시원하게 확대해 시인성을 대폭 개선 (보스 체력바 크기 그대로 유지)'
@@ -25866,7 +25875,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28021,7 +28030,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.156';
+const SAO_CLIENT_VERSION = '2.1.157';
 const saoAutoUpdater = (() => {
   const AUTO_TRY_STORAGE_KEY = 'aincrad_auto_patch_attempt_v1';
   const POLL_INTERVAL_MS = 45000;
