@@ -2520,10 +2520,10 @@ const saoTownNpcScaler = (() => {
 })();
 
 // ==============================================================================
-// V21.138 SAO FLOOR 1 "TOWN OF BEGINNINGS" (시작의 마을) ARCHITECTURAL & MARKET OVERHAUL
-// Transforms plain outer white walls & empty horizon into sunlit medieval stone walls,
-// arched city gates, conical red-tiled watchtowers, domed cathedral skyline,
-// European pastel/limestone houses, green fountain lawns, shade trees, market stalls & bunting flags!
+// V21.141 SAO FLOOR 1 "TOWN OF BEGINNINGS" (시작의 마을) SCENIC WALL & ZERO-OVERLAP OVERHAUL
+// - Rebuilt balanced 3.85m medieval sandstone city wall & open 6.2m arched gates
+// - Harmonized warm honey-sandstone masonry + slate-stone base + terracotta/royal-blue accents
+// - Strict unified 3D footprint registry (`existingBoxes` + `placedBoxes`) -> ZERO building overlaps!
 // ==============================================================================
 const saoTownBeginningsDecor = (() => {
   const root = new THREE.Group();
@@ -2539,7 +2539,7 @@ const saoTownBeginningsDecor = (() => {
     return _seed / 4294967296;
   };
 
-  // --- Procedural High-Clarity CanvasTextures (zero external fetches, sharp on mobile!) ---
+  // --- Procedural High-Clarity CanvasTextures (zero external fetches, crisp on mobile!) ---
   const makeCanvasTex = (w, h, drawFn, repX = 1, repY = 1) => {
     const cv = document.createElement('canvas');
     cv.width = w;
@@ -2555,35 +2555,45 @@ const saoTownBeginningsDecor = (() => {
     return tex;
   };
 
-  // [1] Warm Limestone Masonry Stone Wall Texture
+  // [1] V21.141 Rich Warm Honey-Sandstone Masonry + Weathered Slate Foundation Plinth!
+  // Contrasts cleanly with light grey cobblestone & ivory houses while harmonizing with terracotta & blue roofs.
   const texStoneWall = makeCanvasTex(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#d9ccb2';
+    ctx.fillStyle = '#8b7355';
     ctx.fillRect(0, 0, w, h);
     const rows = 8;
     const rowH = h / rows;
-    const tones = ['#dfd3ba', '#d5c6a8', '#e5dac3', '#cbbba0', '#d8cab0'];
+    const upperTones = ['#bfa27a', '#b3946c', '#c7ac85', '#a78861', '#ba9d76'];
+    const baseTones  = ['#7c736b', '#6f6760', '#877e75', '#686059'];
     for (let r = 0; r < rows; r++) {
       const y = r * rowH;
-      const offset = (r % 2) * 32;
+      const isBaseCourse = r >= 6;
+      const tones = isBaseCourse ? baseTones : upperTones;
+      const offset = (r % 2) * 30;
       let x = -offset;
       let col = 0;
       while (x < w) {
-        const bw = 46 + ((r * 13 + col * 29) % 24);
+        const bw = 44 + ((r * 17 + col * 29) % 24);
         ctx.fillStyle = tones[(r * 3 + col * 5) % tones.length];
         ctx.fillRect(x + 2, y + 2, bw - 3, rowH - 3);
-        ctx.fillStyle = 'rgba(255,250,238,0.22)';
+        // Sunlit top bevel
+        ctx.fillStyle = isBaseCourse ? 'rgba(220,214,205,0.18)' : 'rgba(255,244,220,0.24)';
         ctx.fillRect(x + 2, y + 2, bw - 3, 4);
-        ctx.fillStyle = 'rgba(92,76,56,0.26)';
+        // Shadowed bottom edge
+        ctx.fillStyle = 'rgba(54,42,30,0.34)';
         ctx.fillRect(x + 2, y + rowH - 4, bw - 3, 2);
         x += bw;
         col++;
       }
-      ctx.fillStyle = 'rgba(104,88,68,0.34)';
-      ctx.fillRect(0, y, w, 2);
+      // Crisp mortar line
+      ctx.fillStyle = 'rgba(66,52,38,0.48)';
+      ctx.fillRect(0, y, w, 2.5);
     }
+    // Subtle decorative terracotta-ochre trim band along top course
+    ctx.fillStyle = 'rgba(154, 88, 62, 0.34)';
+    ctx.fillRect(0, 6, w, 8);
   }, 2, 1);
 
-  // [2] European Townhouse Facade Textures (4 iconic Town of Beginnings palettes)
+  // [2] Harmonized European Townhouse Facade Textures (Warm Cream · Soft Sage · Warm Terracotta · Sunlit Ochre)
   const makeHouseFacadeTex = (baseHex, trimHex, winHex, accentHex, hasStoneBase = true) => {
     return makeCanvasTex(256, 256, (ctx, w, h) => {
       ctx.fillStyle = baseHex;
@@ -2595,7 +2605,7 @@ const saoTownBeginningsDecor = (() => {
       if (hasStoneBase) {
         ctx.fillStyle = trimHex;
         ctx.fillRect(0, h * 0.72, w, h * 0.28);
-        ctx.fillStyle = 'rgba(80,68,52,0.28)';
+        ctx.fillStyle = 'rgba(72,60,48,0.30)';
         for (let r = 0; r < 4; r++) {
           ctx.fillRect(0, h * 0.72 + r * 18, w, 2);
         }
@@ -2658,13 +2668,13 @@ const saoTownBeginningsDecor = (() => {
   };
 
   const houseFacadeMats = [
-    new THREE.MeshStandardMaterial({ map: makeHouseFacadeTex('#ebe0c9', '#cbbba0', '#2b444c', '#6e523c', true), roughness: 0.88 }),
-    new THREE.MeshStandardMaterial({ map: makeHouseFacadeTex('#bed6c5', '#9ab4a2', '#26424a', '#4a7a78', true), roughness: 0.88 }),
-    new THREE.MeshStandardMaterial({ map: makeHouseFacadeTex('#e4baa6', '#c99c87', '#323f49', '#7d4c3e', true), roughness: 0.88 }),
-    new THREE.MeshStandardMaterial({ map: makeHouseFacadeTex('#e6cd9e', '#c7ab7c', '#2d4148', '#78553a', true), roughness: 0.88 })
+    new THREE.MeshStandardMaterial({ map: makeHouseFacadeTex('#ece2cf', '#b8a588', '#2b444c', '#6e523c', true), roughness: 0.88 }),
+    new THREE.MeshStandardMaterial({ map: makeHouseFacadeTex('#c5dacb', '#8fa898', '#26424a', '#4a7a78', true), roughness: 0.88 }),
+    new THREE.MeshStandardMaterial({ map: makeHouseFacadeTex('#e6c2ad', '#ba927b', '#323f49', '#7d4c3e', true), roughness: 0.88 }),
+    new THREE.MeshStandardMaterial({ map: makeHouseFacadeTex('#e8d2a9', '#bba074', '#2d4148', '#78553a', true), roughness: 0.88 })
   ];
 
-  // [3] Roof Tile Textures
+  // [3] Roof Tile Textures (Terracotta Red · Aincrad Cobalt-Slate · Warm Ochre-Tile · Deep Plum-Slate)
   const makeRoofTex = (c1, c2) => makeCanvasTex(128, 128, (ctx, w, h) => {
     ctx.fillStyle = c1;
     ctx.fillRect(0, 0, w, h);
@@ -2680,10 +2690,10 @@ const saoTownBeginningsDecor = (() => {
   }, 2, 2);
 
   const roofMats = [
-    new THREE.MeshStandardMaterial({ map: makeRoofTex('#a64d42', '#7d342b'), roughness: 0.82 }),
-    new THREE.MeshStandardMaterial({ map: makeRoofTex('#7d4d5c', '#59323f'), roughness: 0.82 }),
-    new THREE.MeshStandardMaterial({ map: makeRoofTex('#b86246', '#8a422c'), roughness: 0.82 }),
-    new THREE.MeshStandardMaterial({ map: makeRoofTex('#5f7185', '#425163'), roughness: 0.82 })
+    new THREE.MeshStandardMaterial({ map: makeRoofTex('#ae4e3c', '#823426'), roughness: 0.80 }),
+    new THREE.MeshStandardMaterial({ map: makeRoofTex('#3f6185', '#2a4563'), roughness: 0.80 }),
+    new THREE.MeshStandardMaterial({ map: makeRoofTex('#c06a45', '#91482a'), roughness: 0.80 }),
+    new THREE.MeshStandardMaterial({ map: makeRoofTex('#6f5062', '#4f3545'), roughness: 0.80 })
   ];
 
   // [4] Striped Market Awning Textures
@@ -2726,15 +2736,19 @@ const saoTownBeginningsDecor = (() => {
     polygonOffsetUnits: -1
   });
 
-  const stoneWallMat = new THREE.MeshStandardMaterial({ map: texStoneWall, roughness: 0.88 });
-  const stoneTrimMat = new THREE.MeshStandardMaterial({ color: 0xe6dac2, roughness: 0.84 });
-  const brickCurbMat = new THREE.MeshStandardMaterial({ color: 0xb66a50, roughness: 0.88 });
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x7a5234, roughness: 0.88 });
-  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x523520, roughness: 0.90 });
-  const redClothMat = new THREE.MeshStandardMaterial({ color: 0xb93848, roughness: 0.82 });
-  const clayMat = new THREE.MeshStandardMaterial({ color: 0xb06b49, roughness: 0.78 });
-  const domeMat = new THREE.MeshStandardMaterial({ color: 0x7c98ad, roughness: 0.42, metalness: 0.25 });
-  const domeGoldMat = new THREE.MeshStandardMaterial({ color: 0xe8c468, roughness: 0.35, metalness: 0.55 });
+  // Harmonized Wall & Trim Materials
+  const stoneWallMat    = new THREE.MeshStandardMaterial({ map: texStoneWall, roughness: 0.86 });
+  const stoneTrimMat    = new THREE.MeshStandardMaterial({ color: 0xdccbb0, roughness: 0.82 });
+  const wallAccentMat   = new THREE.MeshStandardMaterial({ color: 0x9c5a44, roughness: 0.82 }); // Warm terracotta stone trim
+  const slateTrimMat    = new THREE.MeshStandardMaterial({ color: 0x4e667e, roughness: 0.78 }); // Royal slate-blue accent
+  const stonePlinthMat  = new THREE.MeshStandardMaterial({ color: 0x736a62, roughness: 0.90 }); // Grounded dark-stone base
+  const brickCurbMat    = new THREE.MeshStandardMaterial({ color: 0xb66a50, roughness: 0.88 });
+  const woodMat         = new THREE.MeshStandardMaterial({ color: 0x7a5234, roughness: 0.88 });
+  const darkWoodMat     = new THREE.MeshStandardMaterial({ color: 0x523520, roughness: 0.90 });
+  const redClothMat     = new THREE.MeshStandardMaterial({ color: 0xb93848, roughness: 0.82 });
+  const clayMat         = new THREE.MeshStandardMaterial({ color: 0xb06b49, roughness: 0.78 });
+  const domeMat         = new THREE.MeshStandardMaterial({ color: 0x6f90ab, roughness: 0.42, metalness: 0.25 });
+  const domeGoldMat     = new THREE.MeshStandardMaterial({ color: 0xe8c468, roughness: 0.35, metalness: 0.55 });
   const leafMats = [
     new THREE.MeshStandardMaterial({ color: 0x4f9638, roughness: 0.88 }),
     new THREE.MeshStandardMaterial({ color: 0x62ab44, roughness: 0.88 }),
@@ -2750,7 +2764,7 @@ const saoTownBeginningsDecor = (() => {
   const ropeMat = new THREE.MeshBasicMaterial({ color: 0x5c4632 });
   const archDarkMat = new THREE.MeshBasicMaterial({ color: 0x2d3f4a });
 
-  // --- Step 1: Probe Walkable Bounds + Scan ALL Existing `town.js` Building 3D Footprints (Zero-Overlap Guard!) ---
+  // --- Step 1: Probe Walkable Bounds + Unified 3D Footprint Registry (Existing Buildings + Newly Placed Objects!) ---
   let minWalkR = 999;
   let maxWalkR = 0;
   for (let i = 0; i < 16; i++) {
@@ -2767,9 +2781,10 @@ const saoTownBeginningsDecor = (() => {
   }
   const walkRadius = (minWalkR < 900 && maxWalkR > 12) ? Math.max(22, Math.min(34, maxWalkR)) : 26;
 
-  // Scan every existing solid building/structure mesh in `_townRootObjs` so nothing EVER clips or overlaps!
   const existingBuildingBoxes = [];
-  let maxExistingBldgOuterR = walkRadius + 5.0;
+  const placedDecorBoxes = [];
+  let innerBldgOuterR = walkRadius + 2.5;
+
   (() => {
     const _b = new THREE.Box3();
     const _s = new THREE.Vector3();
@@ -2788,12 +2803,12 @@ const saoTownBeginningsDecor = (() => {
         const horizMax = Math.max(_s.x, _s.z);
         const horizMin = Math.min(_s.x, _s.z);
 
-        // Skip ground planes, sky domes, clouds, or faraway floating Aincrad Tower (>58m or >24m tall)
+        // Skip ground planes, sky domes, floating clouds, or faraway floating Aincrad Tower
         if (_s.y < 1.05 || _b.min.y > 4.5) return;
         if (horizMax > 36 || distFromCenter > 56) return;
         if (_s.y > 24 && distFromCenter > 22) return;
 
-        // Upgrade stark plain white outer perimeter barrier slabs into lower, warm carved stone parapets!
+        // Upgrade stark plain white perimeter barrier slabs from `town.js` to match our warm honey-sandstone palette!
         const gt = ch.geometry.type || '';
         const isPlainBox = gt === 'BoxGeometry' || gt === 'BoxBufferGeometry';
         let upgradedBarrier = false;
@@ -2804,14 +2819,13 @@ const saoTownBeginningsDecor = (() => {
             if (hsl.s <= 0.16 && hsl.l >= 0.72) {
               const wallCloneMat = stoneWallMat.clone();
               wallCloneMat.map = texStoneWall.clone();
-              wallCloneMat.map.repeat.set(Math.max(1, Math.round(horizMax / 3.5)), 1);
+              wallCloneMat.map.repeat.set(Math.max(1, Math.round(horizMax / 3.2)), 1);
               wallCloneMat.map.needsUpdate = true;
               ch.material = wallCloneMat;
 
-              // Gently lower overly tall plain white barrier slabs to an airy ~1.75m stone parapet!
               let capY = _b.max.y + 0.08;
-              if (_s.y > 1.95 && _b.min.y <= 0.35) {
-                const trimRatio = 1.75 / _s.y;
+              if (_s.y > 2.2 && _b.min.y <= 0.35) {
+                const trimRatio = 2.0 / _s.y;
                 const oldMinY = _b.min.y;
                 ch.scale.y *= trimRatio;
                 ch.updateMatrixWorld(true);
@@ -2825,51 +2839,77 @@ const saoTownBeginningsDecor = (() => {
               }
 
               const cap = new THREE.Mesh(
-                new THREE.BoxGeometry(_s.x + 0.16, 0.18, _s.z + 0.16),
+                new THREE.BoxGeometry(_s.x + 0.18, 0.20, _s.z + 0.18),
                 stoneTrimMat
               );
               cap.position.set(_c.x, capY, _c.z);
               root.add(cap);
+              const trimBand = new THREE.Mesh(
+                new THREE.BoxGeometry(_s.x + 0.12, 0.12, _s.z + 0.12),
+                wallAccentMat
+              );
+              trimBand.position.set(_c.x, capY - 0.16, _c.z);
+              root.add(trimBand);
               upgradedBarrier = true;
             }
           }
         }
 
-        // Record actual 3D footprint of existing houses, booths, pillars, and barriers!
-        if (!upgradedBarrier && horizMax >= 1.6 && _s.y >= 1.6 && distFromCenter >= 7.0) {
+        // Record actual 3D footprint of every existing building / booth / structure in `town.js`
+        if (horizMax >= 1.5 && _s.y >= 1.4 && distFromCenter >= 7.0) {
           existingBuildingBoxes.push({
             minX: _b.min.x,
             maxX: _b.max.x,
             minZ: _b.min.z,
             maxZ: _b.max.z
           });
-          // Track outermost corner radius of existing town.js buildings (excluding distant north gate > 48m)
-          const cornerR = Math.max(
-            Math.hypot(_b.min.x, _b.min.z),
-            Math.hypot(_b.max.x, _b.min.z),
-            Math.hypot(_b.min.x, _b.max.z),
-            Math.hypot(_b.max.x, _b.max.z)
-          );
-          if (cornerR < 46 && cornerR > maxExistingBldgOuterR) {
-            maxExistingBldgOuterR = cornerR;
+          // Measure real town plaza buildings (within 38m radius) so city wall wraps cleanly right outside them!
+          if (!upgradedBarrier && distFromCenter < 38.0 && horizMax <= 20.0 && _s.y >= 2.2 && _s.y <= 18.0) {
+            const cornerR = Math.max(
+              Math.hypot(_b.min.x, _b.min.z),
+              Math.hypot(_b.max.x, _b.min.z),
+              Math.hypot(_b.min.x, _b.max.z),
+              Math.hypot(_b.max.x, _b.max.z)
+            );
+            if (cornerR < 38.5 && cornerR > innerBldgOuterR) {
+              innerBldgOuterR = cornerR;
+            }
           }
         }
       });
     });
   })();
 
-  const overlapsExistingBuilding = (x, z, halfW = 1.5, halfD = 1.5, pad = 1.6) => {
-    const aMinX = x - halfW - pad;
-    const aMaxX = x + halfW + pad;
-    const aMinZ = z - halfD - pad;
-    const aMaxZ = z + halfD + pad;
+  const makeRotatedAabb = (x, z, halfW, halfD, rotY = 0) => {
+    const c = Math.abs(Math.cos(rotY));
+    const s = Math.abs(Math.sin(rotY));
+    const rx = c * halfW + s * halfD;
+    const rz = s * halfW + c * halfD;
+    return { minX: x - rx, maxX: x + rx, minZ: z - rz, maxZ: z + rz };
+  };
+
+  const boxesIntersect = (a, b, pad = 0) => (
+    (a.maxX + pad) > b.minX &&
+    (a.minX - pad) < b.maxX &&
+    (a.maxZ + pad) > b.minZ &&
+    (a.minZ - pad) < b.maxZ
+  );
+
+  const isFootprintClear = (x, z, halfW, halfD, rotY = 0, padExisting = 1.8, padPlaced = 1.2) => {
+    const cand = makeRotatedAabb(x, z, halfW, halfD, rotY);
     for (let i = 0; i < existingBuildingBoxes.length; i++) {
-      const b = existingBuildingBoxes[i];
-      if (aMaxX > b.minX && aMinX < b.maxX && aMaxZ > b.minZ && aMinZ < b.maxZ) {
-        return true;
+      if (boxesIntersect(cand, existingBuildingBoxes[i], padExisting)) return false;
+    }
+    if (padPlaced >= 0) {
+      for (let i = 0; i < placedDecorBoxes.length; i++) {
+        if (boxesIntersect(cand, placedDecorBoxes[i], padPlaced)) return false;
       }
     }
-    return false;
+    return true;
+  };
+
+  const registerFootprint = (x, z, halfW, halfD, rotY = 0) => {
+    placedDecorBoxes.push(makeRotatedAabb(x, z, halfW, halfD, rotY));
   };
 
   const exclusions = [
@@ -2888,17 +2928,18 @@ const saoTownBeginningsDecor = (() => {
   }
   const isClearOfStations = (x, z, pad = 0) => {
     if (Math.abs(x) < 3.8 + pad * 0.4 || Math.abs(z) < 3.8 + pad * 0.4) return false;
-    if (z < -9 && Math.abs(x) < 8.2 + pad) return false;
+    if (z < -9 && Math.abs(x) < 8.4 + pad) return false;
     for (let i = 0; i < exclusions.length; i++) {
       const ex = exclusions[i];
       if (Math.hypot(x - ex.x, z - ex.z) < ex.r + pad) return false;
     }
-    if (overlapsExistingBuilding(x, z, 1.4 + pad * 0.5, 1.4 + pad * 0.5, 1.4)) return false;
-    return true;
+    return isFootprintClear(x, z, 1.3 + pad * 0.45, 1.3 + pad * 0.45, 0, 1.5, 1.0);
   };
 
-  // --- Helper Builders ---
-  const addTree = (x, z, scale = 1.0) => {
+  // --- Helper Builders (Each Registers Its Footprint So ZERO Structures Overlap!) ---
+  const addTree = (x, z, scale = 1.0, checkClear = true) => {
+    const rFoot = 1.35 * scale;
+    if (checkClear && !isFootprintClear(x, z, rFoot, rFoot, 0, 1.4, 0.8)) return false;
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * scale, 0.36 * scale, 2.7 * scale, 8), woodMat);
@@ -2919,6 +2960,8 @@ const saoTownBeginningsDecor = (() => {
       g.add(leaf);
     });
     root.add(g);
+    registerFootprint(x, z, rFoot, rFoot, 0);
+    return true;
   };
 
   const addBush = (x, z, scale = 1.0) => {
@@ -2929,6 +2972,7 @@ const saoTownBeginningsDecor = (() => {
   };
 
   const addMarketStall = (x, z, rotY, awningIdx = 0) => {
+    if (!isFootprintClear(x, z, 1.85, 1.25, rotY, 1.6, 1.2)) return false;
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
@@ -2972,9 +3016,12 @@ const saoTownBeginningsDecor = (() => {
     g.add(barrel);
 
     root.add(g);
+    registerFootprint(x, z, 1.85, 1.25, rotY);
+    return true;
   };
 
   const addRedMarketTable = (x, z, rotY) => {
+    if (!isFootprintClear(x, z, 1.2, 0.75, rotY, 1.2, 0.6)) return false;
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
@@ -2992,87 +3039,121 @@ const saoTownBeginningsDecor = (() => {
     itemB.position.set(0.52, 0.98, -0.08);
     g.add(itemB);
     root.add(g);
+    registerFootprint(x, z, 1.2, 0.75, rotY);
+    return true;
   };
 
-  const addWatchtower = (x, z, height = 11.2, radius = 2.25, roofMatIdx = 0) => {
-    if (overlapsExistingBuilding(x, z, radius + 0.6, radius + 0.6, 1.5)) return;
+  const addWatchtower = (x, z, height = 11.8, radius = 2.35, roofMatIdx = 0) => {
+    if (!isFootprintClear(x, z, radius + 0.5, radius + 0.5, 0, 1.8, 0.8)) return false;
     const g = new THREE.Group();
     g.position.set(x, 0, z);
 
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.92, radius * 1.04, height, 14), stoneWallMat);
+    // Dark grounded stone plinth
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.12, radius * 1.18, 1.35, 14), stonePlinthMat);
+    plinth.position.y = 0.675;
+    g.add(plinth);
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.92, radius * 1.05, height, 14), stoneWallMat);
     shaft.position.y = height * 0.5;
     g.add(shaft);
 
-    const ledge = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.22, radius * 0.96, 0.95, 14), stoneTrimMat);
+    // Warm terracotta accent band + stone corbel ledge
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.04, radius * 1.04, 0.42, 14), wallAccentMat);
+    band.position.y = height - 1.55;
+    g.add(band);
+
+    const ledge = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.24, radius * 0.96, 0.98, 14), stoneTrimMat);
     ledge.position.y = height - 0.72;
     g.add(ledge);
 
-    const belfryH = 1.85;
+    const belfryH = 1.95;
     const belfryCore = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.74, radius * 0.74, belfryH, 12), archDarkMat);
     belfryCore.position.y = height + belfryH * 0.42;
     g.add(belfryCore);
     for (let k = 0; k < 8; k++) {
       const pa = (k / 8) * Math.PI * 2;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, belfryH, 6), stoneTrimMat);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, belfryH, 6), stoneTrimMat);
       col.position.set(Math.sin(pa) * radius * 1.04, height + belfryH * 0.45, Math.cos(pa) * radius * 1.04);
       g.add(col);
     }
 
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(radius * 1.44, 3.8, 14), roofMats[roofMatIdx % roofMats.length]);
-    cone.position.y = height + belfryH + 1.75;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(radius * 1.46, 4.1, 14), roofMats[roofMatIdx % roofMats.length]);
+    cone.position.y = height + belfryH + 1.85;
     g.add(cone);
 
-    const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 1.15, 6), domeGoldMat);
-    finial.position.y = height + belfryH + 4.10;
+    const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.13, 1.25, 6), domeGoldMat);
+    finial.position.y = height + belfryH + 4.35;
     g.add(finial);
 
     root.add(g);
+    registerFootprint(x, z, radius + 0.55, radius + 0.55, 0);
+    return true;
   };
 
-  // V21.139 Open, Proportionate Arched Stone Gateway (lower & wider archway, placed far outside buildings!)
-  const addArchedCityGate = (x, z, rotY, withTower = true) => {
-    if (overlapsExistingBuilding(x, z, 4.8, 2.4, 2.0)) return;
+  // V21.141 Rebuilt Harmonized Arched Stone City Gate (6.2m tall, warm sandstone + slate-blue/terracotta trim!)
+  const addArchedCityGate = (x, z, rotY, withTower = true, towerRoofIdx = 0) => {
+    if (!isFootprintClear(x, z, 5.1, 1.8, rotY, 2.0, 1.0)) return false;
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
 
-    const pierGeo = new THREE.BoxGeometry(2.4, 5.2, 1.9);
+    // Grounded stone plinths
+    const plinthGeo = new THREE.BoxGeometry(2.85, 0.95, 2.35);
+    const lpBase = new THREE.Mesh(plinthGeo, stonePlinthMat);
+    lpBase.position.set(-3.6, 0.475, 0);
+    g.add(lpBase);
+    const rpBase = new THREE.Mesh(plinthGeo, stonePlinthMat);
+    rpBase.position.set(3.6, 0.475, 0);
+    g.add(rpBase);
+
+    const pierGeo = new THREE.BoxGeometry(2.6, 5.8, 2.1);
     const leftPier = new THREE.Mesh(pierGeo, stoneWallMat);
-    leftPier.position.set(-3.4, 2.6, 0);
+    leftPier.position.set(-3.6, 2.9, 0);
     g.add(leftPier);
     const rightPier = new THREE.Mesh(pierGeo, stoneWallMat);
-    rightPier.position.set(3.4, 2.6, 0);
+    rightPier.position.set(3.6, 2.9, 0);
     g.add(rightPier);
 
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(9.2, 1.65, 1.9), stoneWallMat);
-    lintel.position.set(0, 4.45, 0);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(9.8, 1.9, 2.1), stoneWallMat);
+    lintel.position.set(0, 4.85, 0);
     g.add(lintel);
 
-    const archRing = new THREE.Mesh(new THREE.TorusGeometry(2.20, 0.28, 8, 16, Math.PI), stoneTrimMat);
-    archRing.position.set(0, 2.15, 0.85);
-    g.add(archRing);
+    // Warm terracotta decorative band & carved limestone arch ring
+    const accentBand = new THREE.Mesh(new THREE.BoxGeometry(9.95, 0.28, 2.24), wallAccentMat);
+    accentBand.position.set(0, 5.65, 0);
+    g.add(accentBand);
 
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(9.45, 0.26, 2.10), stoneTrimMat);
-    cap.position.set(0, 5.36, 0);
+    const archRing = new THREE.Mesh(new THREE.TorusGeometry(2.30, 0.30, 8, 16, Math.PI), stoneTrimMat);
+    archRing.position.set(0, 2.15, 0.96);
+    g.add(archRing);
+    const archKeystone = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.46), slateTrimMat);
+    archKeystone.position.set(0, 4.48, 0.98);
+    g.add(archKeystone);
+
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.28, 2.32), stoneTrimMat);
+    cap.position.set(0, 5.92, 0);
     g.add(cap);
 
     for (let m = -4; m <= 4; m += 2) {
-      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.56, 0.56), stoneTrimMat);
-      merlon.position.set(m * 1.0, 5.75, 0.72);
+      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.62, 0.60), stoneTrimMat);
+      merlon.position.set(m * 1.05, 6.36, 0.78);
       g.add(merlon);
     }
 
     root.add(g);
+    registerFootprint(x, z, 5.1, 1.6, rotY);
 
     if (withTower) {
-      const tx = x + Math.cos(rotY) * 6.2;
-      const tz = z - Math.sin(rotY) * 6.2;
-      addWatchtower(tx, tz, 11.4, 2.25, 0);
+      const tx = x + Math.cos(rotY) * 7.2;
+      const tz = z - Math.sin(rotY) * 7.2;
+      addWatchtower(tx, tz, 12.2, 2.35, towerRoofIdx);
     }
+    return true;
   };
 
   const addTownHouse = (x, z, rotY, w, h, d, facadeIdx, roofIdx, flatParapet = false) => {
-    if (overlapsExistingBuilding(x, z, w * 0.55, d * 0.55, 2.4)) return;
+    // Check generously against existing town.js buildings, the wall, gates, towers, AND other new houses!
+    if (!isFootprintClear(x, z, w * 0.54, d * 0.54, rotY, 2.8, 2.2)) return false;
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
@@ -3093,7 +3174,7 @@ const saoTownBeginningsDecor = (() => {
         g.add(merlon);
       }
     } else {
-      const roofH = Math.min(3.2, Math.max(1.9, w * 0.34));
+      const roofH = Math.min(3.3, Math.max(1.9, w * 0.34));
       const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.74, roofH, 4), roofMats[roofIdx % roofMats.length]);
       roof.position.y = h + roofH * 0.5 - 0.05;
       roof.rotation.y = Math.PI / 4;
@@ -3108,6 +3189,8 @@ const saoTownBeginningsDecor = (() => {
     }
 
     root.add(g);
+    registerFootprint(x, z, w * 0.56, d * 0.56, rotY);
+    return true;
   };
 
   const addFestiveBuntingString = (x1, y1, z1, x2, y2, z2, flagCount = 9) => {
@@ -3140,42 +3223,20 @@ const saoTownBeginningsDecor = (() => {
     }
   };
 
-  // --- Step 2: Lush Green Plaza Grass Lawns, Brick Curbs & Shade Trees (Strictly Clear of Existing Buildings!) ---
-  const lawnQuads = [
-    { x: -10.5, z: -10.2, w: 6.0, d: 5.8, treeOff: [-1.6, -1.5] },
-    { x:  10.5, z: -10.2, w: 6.0, d: 5.8, treeOff: [ 1.6, -1.5] },
-    { x: -10.5, z:  10.6, w: 6.0, d: 5.6, treeOff: [-1.6,  1.5] },
-    { x:  10.5, z:  10.6, w: 6.0, d: 5.6, treeOff: [ 1.6,  1.5] }
-  ];
-  lawnQuads.forEach((q, idx) => {
-    if (!isClearOfStations(q.x, q.z, 2.4)) return;
-    if (overlapsExistingBuilding(q.x, q.z, q.w * 0.52, q.d * 0.52, 1.4)) return;
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(q.w + 0.52, 0.14, q.d + 0.52), brickCurbMat);
-    curb.position.set(q.x, 0.05, q.z);
-    root.add(curb);
+  // --- Step 2: Rebuilt Medieval Sandstone City Wall Ring (3.85m High) + Arched Gates & Watchtowers! ---
+  // Wraps cleanly 3.2m OUTSIDE every real `town.js` building (zero overlap, clearly visible & scenic!)
+  const wallR = Math.max(walkRadius + 5.5, Math.min(39.5, innerBldgOuterR + 3.2));
 
-    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(q.w, q.d), grassMat);
-    lawn.rotation.x = -Math.PI / 2;
-    lawn.position.set(q.x, 0.135, q.z);
-    root.add(lawn);
+  // Place Gates & Framing Watchtowers FIRST so the wall segments smoothly connect around them without overlapping!
+  addArchedCityGate(0, wallR, Math.PI, true, 0);
+  addArchedCityGate(wallR, 0, -Math.PI / 2, true, 1);
+  addArchedCityGate(-wallR, 0, Math.PI / 2, true, 0);
+  addWatchtower(-12.2, -wallR + 0.6, 12.8, 2.45, 1);
+  addWatchtower( 12.2, -wallR + 0.6, 12.8, 2.45, 0);
 
-    const tx = q.x + q.treeOff[0];
-    const tz = q.z + q.treeOff[1];
-    addTree(tx, tz, idx === 0 || idx === 2 ? 1.18 : 1.04);
-    addBush(q.x - q.treeOff[0] * 0.72, q.z + q.treeOff[1] * 0.55, 0.92);
-    addBush(q.x + q.treeOff[0] * 0.45, q.z - q.treeOff[1] * 0.72, 0.78);
-
-    const tblX = q.x - Math.sign(q.x) * (q.w * 0.5 + 1.0);
-    const tblZ = q.z;
-    if (isClearOfStations(tblX, tblZ, 0.8)) {
-      addRedMarketTable(tblX, tblZ, q.x < 0 ? Math.PI / 2 : -Math.PI / 2);
-    }
-  });
-
-  // --- Step 3: Airy, Low Outer Stone Parapet Wall Placed OUTSIDE All Existing Buildings (Zero Overlap & Open Sky!) ---
-  const wallR = Math.max(walkRadius + 11.5, maxExistingBldgOuterR + 4.8);
   const wallSegs = 36;
-  const segLen = (2 * Math.PI * wallR) / wallSegs + 0.40;
+  const segLen = (2 * Math.PI * wallR) / wallSegs + 0.38;
+  const wallH = 3.85;
   for (let i = 0; i < wallSegs; i++) {
     const ang = (i / wallSegs) * Math.PI * 2;
     const wx = Math.sin(ang) * wallR;
@@ -3185,128 +3246,192 @@ const saoTownBeginningsDecor = (() => {
     const distEast  = Math.abs(Math.atan2(Math.sin(ang - Math.PI / 2), Math.cos(ang - Math.PI / 2)));
     const distWest  = Math.abs(Math.atan2(Math.sin(ang + Math.PI / 2), Math.cos(ang + Math.PI / 2)));
     if (distNorth < 0.30 || distSouth < 0.14 || distEast < 0.14 || distWest < 0.14) continue;
-    if (overlapsExistingBuilding(wx, wz, segLen * 0.45, 1.4, 2.0)) continue;
+    // Skip any segment that would clip an existing building or already-placed gate/watchtower!
+    if (!isFootprintClear(wx, wz, segLen * 0.44, 0.95, ang, 1.4, -1)) continue;
+    // Check specifically against already-placed gates & watchtowers (allow slight overlap only with neighbor walls)
+    const wallCand = makeRotatedAabb(wx, wz, segLen * 0.36, 0.85, ang);
+    let hitsGateOrTower = false;
+    for (let k = 0; k < placedDecorBoxes.length; k++) {
+      if (boxesIntersect(wallCand, placedDecorBoxes[k], 0.25)) {
+        hitsGateOrTower = true;
+        break;
+      }
+    }
+    if (hitsGateOrTower) continue;
 
-    // Low scenic medieval parapet (2.35m high instead of 5.2m fortress wall -> open, breathable sky & skyline!)
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(segLen, 2.35, 1.15), stoneWallMat);
-    wall.position.set(wx, 1.175, wz);
+    // Grounded dark-stone base plinth
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.04, 0.82, 1.56), stonePlinthMat);
+    plinth.position.set(wx, 0.41, wz);
+    plinth.rotation.y = ang;
+    root.add(plinth);
+
+    // Warm honey-sandstone masonry wall body
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(segLen, wallH, 1.36), stoneWallMat);
+    wall.position.set(wx, wallH * 0.5, wz);
     wall.rotation.y = ang;
     root.add(wall);
 
-    const coping = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.08, 0.24, 1.38), stoneTrimMat);
-    coping.position.set(wx, 2.46, wz);
+    // Subtle terracotta accent course near the top
+    const band = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.06, 0.22, 1.46), wallAccentMat);
+    band.position.set(wx, wallH - 0.22, wz);
+    band.rotation.y = ang;
+    root.add(band);
+
+    // Carved cream-limestone top coping ledge
+    const coping = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.10, 0.26, 1.62), stoneTrimMat);
+    coping.position.set(wx, wallH + 0.11, wz);
     coping.rotation.y = ang;
     root.add(coping);
 
+    // Alternating stone battlements (merlons)
     for (let m = -1; m <= 1; m += 2) {
-      const mer = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.42, 0.52), stoneTrimMat);
+      const mer = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.58, 0.56), stoneTrimMat);
       const mx = wx + Math.cos(ang) * (m * segLen * 0.25);
       const mz = wz - Math.sin(ang) * (m * segLen * 0.25);
-      mer.position.set(mx, 2.78, mz);
+      mer.position.set(mx, wallH + 0.52, mz);
       mer.rotation.y = ang;
       root.add(mer);
     }
+
+    // Periodic wall buttress pillar every 3 segments for rich medieval silhouette
+    if (i % 3 === 0) {
+      const buttress = new THREE.Mesh(new THREE.BoxGeometry(0.95, wallH + 0.25, 1.82), stoneTrimMat);
+      buttress.position.set(wx, (wallH + 0.25) * 0.5, wz);
+      buttress.rotation.y = ang;
+      root.add(buttress);
+    }
+  }
+  // Register the circular wall band into placedDecorBoxes so outer houses & inner trees NEVER clip the wall!
+  for (let i = 0; i < wallSegs; i++) {
+    const ang = (i / wallSegs) * Math.PI * 2;
+    registerFootprint(Math.sin(ang) * wallR, Math.cos(ang) * wallR, segLen * 0.45, 1.15, ang);
   }
 
-  // Open Arched Stone Gates well outside existing town buildings + framing watchtowers!
-  addArchedCityGate(0, wallR, Math.PI, true);
-  addArchedCityGate(wallR, 0, -Math.PI / 2, true);
-  addArchedCityGate(-wallR, 0, Math.PI / 2, true);
-  addWatchtower(-12.5, -wallR + 0.5, 12.2, 2.45, 0);
-  addWatchtower( 12.5, -wallR + 0.5, 12.2, 2.45, 1);
+  // --- Step 3: Lush Green Plaza Grass Lawns, Brick Curbs & Shade Trees (Zero Overlap!) ---
+  const lawnQuads = [
+    { x: -10.5, z: -10.2, w: 5.8, d: 5.6, treeOff: [-1.5, -1.4] },
+    { x:  10.5, z: -10.2, w: 5.8, d: 5.6, treeOff: [ 1.5, -1.4] },
+    { x: -10.5, z:  10.6, w: 5.8, d: 5.4, treeOff: [-1.5,  1.4] },
+    { x:  10.5, z:  10.6, w: 5.8, d: 5.4, treeOff: [ 1.5,  1.4] }
+  ];
+  lawnQuads.forEach((q, idx) => {
+    if (!isClearOfStations(q.x, q.z, 2.2)) return;
+    if (!isFootprintClear(q.x, q.z, q.w * 0.54, q.d * 0.54, 0, 1.6, 1.2)) return;
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(q.w + 0.50, 0.14, q.d + 0.50), brickCurbMat);
+    curb.position.set(q.x, 0.05, q.z);
+    root.add(curb);
 
-  // --- Step 4: Market Stalls & Perimeter Trees (Checked Against Existing Buildings for Zero Clipping!) ---
-  const stallR = walkRadius - 1.6;
+    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(q.w, q.d), grassMat);
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.position.set(q.x, 0.135, q.z);
+    root.add(lawn);
+    registerFootprint(q.x, q.z, q.w * 0.54, q.d * 0.54, 0);
+
+    const tx = q.x + q.treeOff[0];
+    const tz = q.z + q.treeOff[1];
+    addTree(tx, tz, idx === 0 || idx === 2 ? 1.16 : 1.02, false);
+    addBush(q.x - q.treeOff[0] * 0.72, q.z + q.treeOff[1] * 0.55, 0.90);
+    addBush(q.x + q.treeOff[0] * 0.45, q.z - q.treeOff[1] * 0.72, 0.76);
+
+    const tblX = q.x - Math.sign(q.x) * (q.w * 0.5 + 1.05);
+    const tblZ = q.z;
+    if (isClearOfStations(tblX, tblZ, 0.6)) {
+      addRedMarketTable(tblX, tblZ, q.x < 0 ? Math.PI / 2 : -Math.PI / 2);
+    }
+  });
+
+  // --- Step 4: Market Stalls & Perimeter Trees Inside the Wall (Strict Zero-Overlap Check!) ---
+  const stallR = Math.min(walkRadius - 1.5, wallR - 4.2);
   const stallAngles = [0.42, 0.88, 1.98, 2.42, 3.86, 4.30, 5.40, 5.84];
   stallAngles.forEach((ang, idx) => {
     const sx = Math.sin(ang) * stallR;
     const sz = Math.cos(ang) * stallR;
-    if (!isClearOfStations(sx, sz, 1.4)) return;
-    if (overlapsExistingBuilding(sx, sz, 1.9, 1.4, 1.8)) return;
+    if (!isClearOfStations(sx, sz, 1.2)) return;
     addMarketStall(sx, sz, ang + Math.PI, idx);
   });
 
   const edgeTreeAngles = [0.30, 0.72, 1.18, 1.88, 2.34, 2.74, 3.54, 3.96, 4.42, 5.06, 5.52, 5.96];
   edgeTreeAngles.forEach((ang, idx) => {
-    const tx = Math.sin(ang) * (wallR - 2.6);
-    const tz = Math.cos(ang) * (wallR - 2.6);
-    if (!isClearOfStations(tx, tz, 1.0)) return;
-    if (overlapsExistingBuilding(tx, tz, 1.8, 1.8, 1.8)) return;
-    addTree(tx, tz, 0.96 + (idx % 3) * 0.16);
+    const tx = Math.sin(ang) * (wallR - 2.8);
+    const tz = Math.cos(ang) * (wallR - 2.8);
+    if (!isClearOfStations(tx, tz, 0.8)) return;
+    addTree(tx, tz, 0.96 + (idx % 3) * 0.14, true);
   });
 
-  // --- Step 5: Spacious Ring of Sunlit European Townhouses Behind the Low Parapet Wall ---
-  const houseRingR = wallR + 10.5;
-  const houseCount = 20;
+  // --- Step 5: Well-Spaced European Townhouses Outside the City Wall (Guaranteed ZERO Overlap!) ---
+  const houseRingR = wallR + 9.8;
+  const houseCount = 18;
   for (let i = 0; i < houseCount; i++) {
     const ang = (i / houseCount) * Math.PI * 2 + 0.08;
     const distNorth = Math.abs(Math.atan2(Math.sin(ang - Math.PI), Math.cos(ang - Math.PI)));
     if (distNorth < 0.28) continue;
 
-    const rJitter = (i % 3) * 2.6;
+    const rJitter = (i % 3) * 2.4;
     const hr = houseRingR + rJitter;
     const hx = Math.sin(ang) * hr;
     const hz = Math.cos(ang) * hr;
-    const hw = 6.0 + (i % 4) * 1.05;
-    const hh = 6.2 + ((i * 3) % 4) * 1.35;
-    const hd = 5.4 + (i % 3) * 0.85;
+    const hw = 6.2 + (i % 3) * 1.05;
+    const hh = 7.0 + ((i * 3) % 4) * 1.45;
+    const hd = 5.4 + (i % 3) * 0.80;
     const flatParapet = (i % 3) === 0;
     addTownHouse(hx, hz, ang + Math.PI, hw, hh, hd, i % 4, (i * 3) % 4, flatParapet);
   }
 
-  // --- Step 6: Distant Silver-Blue Cathedral Domes & Spires Skyline ---
-  const skylineR = wallR + 24.0;
+  // --- Step 6: Distant Silver-Blue Cathedral Domes & Spires Skyline (Well Outside House Ring!) ---
+  const skylineR = wallR + 24.5;
   const domeClusters = [
-    { ang: 2.32, scale: 1.22 },
-    { ang: 3.96, scale: 1.15 },
-    { ang: 0.72, scale: 1.08 },
-    { ang: 5.56, scale: 1.08 }
+    { ang: 2.32, scale: 1.24 },
+    { ang: 3.96, scale: 1.16 },
+    { ang: 0.72, scale: 1.10 },
+    { ang: 5.56, scale: 1.10 }
   ];
   domeClusters.forEach(({ ang, scale }) => {
     const dx = Math.sin(ang) * skylineR;
     const dz = Math.cos(ang) * skylineR;
+    if (!isFootprintClear(dx, dz, 6.5 * scale, 5.5 * scale, ang + Math.PI, 2.0, 2.0)) return;
     const g = new THREE.Group();
     g.position.set(dx, 0, dz);
     g.rotation.y = ang + Math.PI;
 
-    const base = new THREE.Mesh(new THREE.BoxGeometry(10.5 * scale, 9.8 * scale, 8.5 * scale), houseFacadeMats[0]);
-    base.position.y = 4.9 * scale;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(10.5 * scale, 10.2 * scale, 8.5 * scale), houseFacadeMats[0]);
+    base.position.y = 5.1 * scale;
     g.add(base);
 
     const mainDrum = new THREE.Mesh(new THREE.CylinderGeometry(3.4 * scale, 3.6 * scale, 3.0 * scale, 16), stoneTrimMat);
-    mainDrum.position.y = 11.2 * scale;
+    mainDrum.position.y = 11.6 * scale;
     g.add(mainDrum);
     const mainDome = new THREE.Mesh(new THREE.SphereGeometry(3.55 * scale, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), domeMat);
-    mainDome.position.y = 12.6 * scale;
+    mainDome.position.y = 13.0 * scale;
     g.add(mainDome);
     const mainPin = new THREE.Mesh(new THREE.ConeGeometry(0.26 * scale, 2.4 * scale, 8), domeGoldMat);
-    mainPin.position.y = 17.0 * scale;
+    mainPin.position.y = 17.4 * scale;
     g.add(mainPin);
 
     const subDome = new THREE.Mesh(new THREE.SphereGeometry(2.2 * scale, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), domeMat);
-    subDome.position.set(-4.0 * scale, 10.2 * scale, 0.8 * scale);
+    subDome.position.set(-4.0 * scale, 10.6 * scale, 0.8 * scale);
     g.add(subDome);
 
-    const spireBase = new THREE.Mesh(new THREE.CylinderGeometry(0.90 * scale, 1.18 * scale, 13.5 * scale, 10), stoneWallMat);
-    spireBase.position.set(5.0 * scale, 6.75 * scale, 0.4 * scale);
+    const spireBase = new THREE.Mesh(new THREE.CylinderGeometry(0.90 * scale, 1.18 * scale, 13.8 * scale, 10), stoneWallMat);
+    spireBase.position.set(5.0 * scale, 6.9 * scale, 0.4 * scale);
     g.add(spireBase);
     const spireTop = new THREE.Mesh(new THREE.ConeGeometry(1.12 * scale, 4.8 * scale, 10), domeMat);
-    spireTop.position.set(5.0 * scale, 15.8 * scale, 0.4 * scale);
+    spireTop.position.set(5.0 * scale, 16.2 * scale, 0.4 * scale);
     g.add(spireTop);
 
     root.add(g);
+    registerFootprint(dx, dz, 6.5 * scale, 5.5 * scale, ang + Math.PI);
   });
 
-  // Soft sunlit outer green meadow skirt starting cleanly outside the low wall (never covers town stone pavement!)
-  const outerMeadow = new THREE.Mesh(new THREE.RingGeometry(Math.max(walkRadius + 2.0, wallR - 2.2), wallR + 62, 48), grassMat);
+  // Sunlit outer green meadow skirt cleanly outside the city wall
+  const outerMeadow = new THREE.Mesh(new THREE.RingGeometry(wallR - 1.2, wallR + 64, 48), grassMat);
   outerMeadow.rotation.x = -Math.PI / 2;
   outerMeadow.position.y = -0.14;
   root.add(outerMeadow);
 
-  // --- Step 7: High, Airy Festive Bunting Strings Spanning Over Open Gate Approaches (Zero Roof Clipping!) ---
-  const bSpanR = wallR - 3.2;
-  addFestiveBuntingString(-8.5, 7.6, -bSpanR + 3.0,  8.5, 7.6, -bSpanR + 3.0, 9);
-  addFestiveBuntingString(-8.0, 7.4,  bSpanR - 2.0,  8.0, 7.4,  bSpanR - 2.0, 9);
+  // --- Step 7: High, Airy Festive Bunting Strings Across the Open Gate Approaches ---
+  const bSpanR = wallR - 2.6;
+  addFestiveBuntingString(-8.5, 7.6, -bSpanR + 2.5,  8.5, 7.6, -bSpanR + 2.5, 9);
+  addFestiveBuntingString(-8.0, 7.2,  bSpanR - 1.8,  8.0, 7.2,  bSpanR - 1.8, 9);
 
   const setVisible = (v) => {
     root.visible = Boolean(v);
@@ -22447,8 +22572,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_141Note = {
+    version: 'v2.1.141 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[시작의 마을 석조 성벽 재구축 & 따뜻한 사암·테라코타·슬레이트 색감 통일] 낮아졌던 성벽을 답답하지 않으면서도 존재감 있는 3.85m 중세 성벽(6.2m 아치 성문 · 12m 감시탑 · 벽체 부벽 기둥)으로 재구축하고, 기존 회색 바닥·파랑/주황 지붕과 자연스럽게 어우러지는 따뜻한 황토 사암 벽돌 + 짙은 석재 기단 + 테라코타/코발트 블루 포인트 컬러로 전면 리컬러',
+      '[통합 3D 점유 영역 충돌 검사로 건물·성벽 겹침 0% 보장] 기존 마을 건물뿐 아니라 새로 배치되는 성벽·성문·감시탑·유럽풍 가옥·노점·나무까지 전부 회전 바운딩 박스(AABB)로 상호 등록·검사해 어떤 건물이나 구조물도 서로 겹치지 않고 깔끔한 골목 간격을 유지하도록 교정'
+    ]
+  };
   const v2_1_140Note = {
-    version: 'v2.1.140 (현재 버전)',
+    version: 'v2.1.140',
     date: '2026-12-09',
     items: [
       '[멀티플레이 결투장·던전·보스전 캐릭터 미세 끊김 전면 해결] 상대방·파티원 움직임이 촘촘하게 끊겨 보이던 핵심 원인 3가지(내 위치 전송 시 Firestore 에코 재수신으로 상대 위치가 뒤로 튀는 현상 · 패킷 간 과도한 즉시 스냅으로 인한 점프-정지 반복 · 달리기↔대기 모션 깜빡임)를 통합 스냅샷 보간 엔진(saoNetSmooth)으로 전면 교체',
@@ -24304,7 +24437,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
