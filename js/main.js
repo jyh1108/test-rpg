@@ -4776,6 +4776,12 @@ function setTownEnvironment(isTown) {
     if (townChatMiniOn) townChatMiniOn.classList.remove('hidden');
     if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
   } else {
+    if (typeof _townPoseSyncState !== 'undefined') {
+      _townPoseSyncState.sessionSeq = (_townPoseSyncState.sessionSeq || 0) + 1;
+      _townPoseSyncState.inFlight = false;
+      _townPoseSyncState.stopSent = true;
+      _townPoseSyncState.wasMoving = false;
+    }
     scene.background.setHex(0x090f1d);
     scene.fog.color.setHex(0x090f1d);
     scene.fog.density = 0.022;
@@ -4925,23 +4931,86 @@ initSkillsUI({
   openInventoryStats: () => openInventoryModal('stats')
 });
 
+// V21.165: Forge Enhancement Failure Pity Bonus -> +3% per failure (overrides forge.js +15% cleanly)
+const FORGE_FAIL_PITY_STEP = 3;
+const _forgePitySnapMap = new Map();
+
+function snapshotForgePityAll() {
+  _forgePitySnapMap.clear();
+  if (!save) return;
+  const record = (it) => {
+    if (it && it.uid) _forgePitySnapMap.set(String(it.uid), Math.max(0, Number(it.pity || 0)));
+  };
+  Object.values(save.equipped || {}).forEach(record);
+  (save.bag || []).forEach(record);
+  (save.storage || []).forEach(record);
+}
+
+function reconcileForgeFailPityTo3() {
+  if (!save) return false;
+  let adjusted = false;
+  const check = (it) => {
+    if (!it || !it.uid) return;
+    const key = String(it.uid);
+    const curPity = Math.max(0, Number(it.pity || 0));
+    if (_forgePitySnapMap.has(key)) {
+      const prevPity = _forgePitySnapMap.get(key);
+      if (curPity > prevPity) {
+        const nextPity = Math.min(100, prevPity + FORGE_FAIL_PITY_STEP);
+        if (curPity !== nextPity) {
+          it.pity = nextPity;
+          adjusted = true;
+        }
+      }
+    }
+    _forgePitySnapMap.set(key, Math.max(0, Number(it.pity || 0)));
+  };
+  Object.values(save.equipped || {}).forEach(check);
+  (save.bag || []).forEach(check);
+  (save.storage || []).forEach(check);
+  return adjusted;
+}
+
+if (typeof document !== 'undefined') {
+  const _snapForgeBeforeEnhance = (ev) => {
+    if (!save) return;
+    const modalF = document.getElementById('modal-forge');
+    if (!modalF || modalF.classList.contains('hidden')) return;
+    if (ev.target && ev.target.closest && ev.target.closest('#modal-forge')) {
+      snapshotForgePityAll();
+    }
+  };
+  document.addEventListener('pointerdown', _snapForgeBeforeEnhance, true);
+  document.addEventListener('click', _snapForgeBeforeEnhance, true);
+}
+
 initForgeUI({
   getSave: () => save,
   getEffectiveItemValues,
   generateLootItem,
-  persistSave,
+  persistSave: (...args) => {
+    reconcileForgeFailPityTo3();
+    return persistSave(...args);
+  },
   syncPlayerMaxHp,
   updateHud,
   showToast: (msg, ...args) => {
-    if (typeof msg === 'string') {
-      if (/강화/.test(msg) && /(성공|실패|\+\d|완료)/.test(msg) && !/부족|불가|없습니다/.test(msg)) {
+    reconcileForgeFailPityTo3();
+    let finalMsg = msg;
+    if (typeof finalMsg === 'string') {
+      if (/강화/.test(finalMsg) && /실패/.test(finalMsg)) {
+        finalMsg = finalMsg
+          .replace(/천장\s*보정\s*\+\s*\d+%/g, `천장 보정 +${FORGE_FAIL_PITY_STEP}%`)
+          .replace(/보정\s*\+\s*\d+%/g, `보정 +${FORGE_FAIL_PITY_STEP}%`);
+      }
+      if (/강화/.test(finalMsg) && /(성공|실패|\+\d|완료)/.test(finalMsg) && !/부족|불가|없습니다/.test(finalMsg)) {
         if (typeof markTutorialQuestFlag === 'function') markTutorialQuestFlag('enhancedWeapon', { notify: false });
       }
-      if (/분해/.test(msg) && !/불가|없습니다|취소/.test(msg)) {
+      if (/분해/.test(finalMsg) && !/불가|없습니다|취소/.test(finalMsg)) {
         if (typeof markTutorialQuestFlag === 'function') markTutorialQuestFlag('dismantledGear', { notify: false });
       }
     }
-    return showToast(msg, ...args);
+    return showToast(finalMsg, ...args);
   },
   closeAllModals
 });
@@ -6260,7 +6329,8 @@ function syncTownCrowdPeersFromPresence() {
     if (myUid && p.uid === myUid) return false;
     if (myCharId && p.charId && String(p.charId) === myCharId) return false;
     if (!isPresenceOnline(p, nowMs)) return false;
-    const inTownNow = p.inTown === true || (p.inTown !== false && String(p.location || '') === '마을');
+    const locStr = String(p.location || '').trim();
+    const inTownNow = p.inTown === true && (!locStr || locStr === '마을');
     if (!inTownNow) return false;
     if (isPlayerRenderedInRemotePeers(p)) return false;
     return true;
@@ -6339,7 +6409,7 @@ function syncTownCrowdPeersFromPresence() {
     peer.inMyParty = pStatus.inMyParty;
     peer.isPartyHost = pStatus.isHost;
     if (hasPose) {
-      // V21.142: Feed into `saoNetSmooth` with `poseAt` timestamp so stale echoes & clock skew NEVER snap/teleport!
+      // V21.165: Use pure sender poseAt (NEVER serverLastSeenAt!) + allow real position deltas to pass immediately!
       if (typeof saoNetSmooth !== 'undefined' && typeof saoNetSmooth.pushPose === 'function') {
         saoNetSmooth.pushPose(peer, {
           x: p.x,
@@ -6347,7 +6417,7 @@ function syncTownCrowdPeersFromPresence() {
           vx: Number(p.vx || 0),
           vz: Number(p.vz || 0),
           r: targetRot,
-          poseAt: Number(p.poseAt || p.lastSeenAt || 0) || null
+          poseAt: Number(p.poseAt || 0) || null
         }, { maxSpeed: 10.5 });
       } else {
         peer.tx = p.x;
@@ -6396,17 +6466,17 @@ function updateTownCrowdPeersFrame(dt) {
     }
 
     const townStep = saoNetSmooth.stepEntity(peer, dt, {
-      minDelayMs: 220,
-      maxDelayMs: 480,
-      maxExtrapSec: 0.95,
-      followRate: 9.5,
+      minDelayMs: 120,
+      maxDelayMs: 280,
+      maxExtrapSec: 0.48,
+      followRate: 12.5,
       clampTown: true,
       snapDist: 16.0,
       headingFromMotion: true,
-      runEnter: 2.8,
-      runExit: 1.7,
-      walkEnter: 0.30,
-      walkExit: 0.14
+      runEnter: 2.6,
+      runExit: 1.5,
+      walkEnter: 0.28,
+      walkExit: 0.12
     });
 
     peer.mesh.position.set(peer.x, 0, peer.z);
@@ -6444,6 +6514,7 @@ function updateTownCrowdPeersFrame(dt) {
 }
 
 const _townPoseSyncState = {
+  sessionSeq: 0,
   lastSentAt: 0,
   lastFullSyncAt: 0,
   inFlight: false,
@@ -6461,8 +6532,8 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   if (document.hidden && !force) return;
   const nowMs = Date.now();
   if (!force && nowMs < (_townPoseSyncState.backoffUntil || 0)) return;
-  // Release stale in-flight guard after 2000ms so slow networks never stall updates
-  if (_townPoseSyncState.inFlight && nowMs - _townPoseSyncState.inFlightSince > 2000) {
+  // Release stale in-flight guard after 900ms so slow networks never stall live movement
+  if (_townPoseSyncState.inFlight && nowMs - _townPoseSyncState.inFlightSince > 900) {
     _townPoseSyncState.inFlight = false;
   }
 
@@ -6477,14 +6548,14 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   let shouldSend = Boolean(force);
   if (!shouldSend && isMoving) {
     _townPoseSyncState.stopSent = false;
-    // V21.163: Quota-safe Town sync (~1.1s cadence + smooth velocity dead-reckoning — cuts Firestore writes/reads by ~88%!)
-    if (elapsed >= 1100 && (movedDist >= 0.65 || rotDiff >= 0.35)) {
+    // V21.165: Responsive real-time Town sync (280ms while moving, 0 writes while idle!)
+    if (elapsed >= 280 && (movedDist >= 0.20 || rotDiff >= 0.20)) {
       shouldSend = true;
-    } else if (elapsed >= 650 && rotDiff >= 0.85 && movedDist >= 0.45) {
+    } else if (elapsed >= 160 && rotDiff >= 0.55 && movedDist >= 0.14) {
       shouldSend = true;
     }
   } else if (!shouldSend && !isMoving && (_townPoseSyncState.wasMoving || !_townPoseSyncState.stopSent)) {
-    if (elapsed >= 350) {
+    if (elapsed >= 110) {
       shouldSend = true;
       _townPoseSyncState.stopSent = true;
     }
@@ -6494,6 +6565,7 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   if (!shouldSend) return;
   if (!force && _townPoseSyncState.inFlight) return;
 
+  const mySeq = _townPoseSyncState.sessionSeq;
   _townPoseSyncState.lastSentAt = nowMs;
   _townPoseSyncState.lastX = px;
   _townPoseSyncState.lastZ = pz;
@@ -6502,7 +6574,7 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   _townPoseSyncState.inFlightSince = nowMs;
 
   const fastFn = _saoCloudModule?.updateMyTownPoseFast;
-  const needFullProfile = Boolean(force) || (nowMs - _townPoseSyncState.lastFullSyncAt >= 50000) || typeof fastFn !== 'function';
+  const needFullProfile = Boolean(force) || (nowMs - _townPoseSyncState.lastFullSyncAt >= 30000) || typeof fastFn !== 'function';
 
   let reqPromise;
   if (!needFullProfile) {
@@ -6530,13 +6602,18 @@ function syncMyTownPresencePose(tvx = 0, tvz = 0, force = false) {
   }
 
   Promise.resolve(reqPromise)
-    .then((ok) => {
-      if (ok === false) {
-        _townPoseSyncState.backoffUntil = Date.now() + 30000;
+    .then((res) => {
+      if (state.mode !== 'town' || mySeq !== _townPoseSyncState.sessionSeq) return;
+      const failed = res === false || (res && typeof res === 'object' && res.ok === false);
+      if (failed) {
+        const isQuota = Boolean(res && typeof res === 'object' && res.quota);
+        _townPoseSyncState.backoffUntil = Date.now() + (isQuota ? 20000 : 2500);
+      } else {
+        _townPoseSyncState.backoffUntil = 0;
       }
     })
     .catch(() => {
-      _townPoseSyncState.backoffUntil = Date.now() + 30000;
+      _townPoseSyncState.backoffUntil = Date.now() + 2500;
     })
     .finally(() => {
       _townPoseSyncState.inFlight = false;
@@ -6592,18 +6669,17 @@ const saoNetSmooth = (() => {
           ? remote.poseAt
           : ((typeof remote.t === 'number' && remote.t > 0) ? remote.t : null));
 
-    // [1] Stale-Echo Rejection: ignore unchanged Firestore document echoes triggered by OUR own writes!
-    if (rawTs !== null && ns.lastRawTs !== null) {
-      if (rawTs <= ns.lastRawTs) {
-        return false;
-      }
-    }
     const posDiff = Math.hypot(rx - ns.lastRawX, rz - ns.lastRawZ);
     const velDiff = Math.hypot(rvx - ns.lastRawVx, rvz - ns.lastRawVz);
     const rotDiff = Math.abs((((rr - ns.lastRawR) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     const sinceLastMs = now - ns.lastSampleMs;
+    const hasRealMotionDelta = posDiff >= 0.04 || velDiff >= 0.15 || rotDiff >= 0.08;
 
-    if (rawTs === null && posDiff < 0.008 && velDiff < 0.05 && rotDiff < 0.03 && sinceLastMs < 480) {
+    // [1] V21.165 Stale-Echo Rejection: ONLY drop unchanged echoes — NEVER drop genuine movement due to clock skew!
+    if (rawTs !== null && ns.lastRawTs !== null && rawTs <= ns.lastRawTs && !hasRealMotionDelta) {
+      return false;
+    }
+    if (!hasRealMotionDelta && sinceLastMs < 480) {
       return false;
     }
 
@@ -10880,6 +10956,13 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   if (typeof pushMySocialPresence === 'function') {
     const locTxt = state.combatType === 'duel' ? '결투장' : (state.combatType === 'boss' ? `${state.currentFloor || 1}F 보스전` : `${state.currentFloor || 1}F 던전`);
     pushMySocialPresence(locTxt);
+    // V21.165: Confirm combat presence after 550ms so any prior in-flight Town pose write can NEVER leave player stuck in Town!
+    setTimeout(() => {
+      if (state.mode === 'combat' && save && typeof pushMySocialPresence === 'function') {
+        const curLoc = state.combatType === 'duel' ? '결투장' : (state.combatType === 'boss' ? `${state.currentFloor || 1}F 보스전` : `${state.currentFloor || 1}F 던전`);
+        pushMySocialPresence(curLoc);
+      }
+    }, 550);
   }
 }
 
@@ -23961,8 +24044,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_165Note = {
+    version: 'v2.1.165 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[마을 실시간 멀티플레이 이동·던전 입장 즉시 연동 복구] 시계 오차로 인해 이동 패킷이 무시되던 보간 잠금 버그를 제거하고 이동 동기화를 280ms 실시간 주기로 복원(정지 시 쓰기 0회 유지), 던전·보스·결투장 입장 시 마을 위치 패킷 역덮어쓰기 차단 및 실시간 스냅샷 정리·6초 워치독을 추가해 다른 유저의 이동과 던전 퇴장이 즉시 반영되도록 개선',
+      '[대장간 강화 실패 시 천장 보정 확률 +3%로 변경] 장비 강화 실패 시 누적되는 천장 보정 확률을 기존 +15%에서 +3%로 조정하고 알림 및 확률 안내 문구를 일괄 동기화'
+    ]
+  };
   const v2_1_164Note = {
-    version: 'v2.1.164 (현재 버전)',
+    version: 'v2.1.164',
     date: '2026-12-09',
     items: [
       '[8층 보스 소환 오브젝트(생명의 꽃) HP -60% & 제한시간 +40% 완화] 꽃 나무골렘이 소환하는 파괴 대상 [생명의 꽃] 체력을 60% 낮추고(솔로 4.2%→1.68% / 파티 5.2%→2.08%), 꽃 파괴 제한시간을 기존 12.0초에서 16.8초(+40%)로 늘려 안정적으로 패턴을 파훼할 수 있도록 개선'
@@ -26011,7 +26102,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28166,7 +28257,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.164';
+const SAO_CLIENT_VERSION = '2.1.165';
 const saoAutoUpdater = (() => {
   const AUTO_TRY_STORAGE_KEY = 'aincrad_auto_patch_attempt_v1';
   const POLL_INTERVAL_MS = 45000;
@@ -28692,6 +28783,7 @@ function teardownSocialSubscriptions() {
   if (socialState.unsubPresence) { try { socialState.unsubPresence(); } catch {} socialState.unsubPresence = null; }
   if (socialState.unsubFriends) { try { socialState.unsubFriends(); } catch {} socialState.unsubFriends = null; }
   if (socialState.friendsTickTimer) { clearInterval(socialState.friendsTickTimer); socialState.friendsTickTimer = null; }
+  if (socialState.townWatchdogTimer) { clearInterval(socialState.townWatchdogTimer); socialState.townWatchdogTimer = null; }
   socialState.subscribedUid = null;
   socialState.acceptedFriends = [];
   socialState.incomingRequests = [];
@@ -29386,31 +29478,63 @@ function startSocialSystems() {
     });
   }
 
+  const applyPresenceListUpdate = (list) => {
+    const nowLive = Date.now();
+    socialState.lastPresenceSnapAt = nowLive;
+    const seenUids = new Set();
+    const myUidCur = getCloudStatus().uid;
+    const friendUidSet = new Set([
+      ...(socialState.acceptedFriends || []).map((x) => x.otherUid),
+      ...(socialState.incomingRequests || []).map((x) => x.otherUid),
+      ...(socialState.outgoingRequests || []).map((x) => x.otherUid)
+    ]);
+
+    (list || []).forEach((p) => {
+      if (!p || !p.uid) return;
+      seenUids.add(p.uid);
+      const prev = socialState.presenceMap[p.uid];
+      const changed = !prev
+        || prev.x !== p.x
+        || prev.z !== p.z
+        || prev.inTown !== p.inTown
+        || prev.location !== p.location
+        || prev.poseSeq !== p.poseSeq
+        || prev.poseAt !== p.poseAt
+        || prev.lastSeenAt !== p.lastSeenAt;
+      const mergedLiveAt = p.online === false
+        ? 0
+        : Math.max(
+            Number(p._liveUpdatedAt || 0),
+            changed ? nowLive : Number(prev?._liveUpdatedAt || 0)
+          );
+      socialState.presenceMap[p.uid] = {
+        ...p,
+        _liveUpdatedAt: mergedLiveAt
+      };
+    });
+
+    // V21.165: Prune stale non-friend UIDs that fell out of the live snapshot so ghost players never linger in Town!
+    Object.keys(socialState.presenceMap).forEach((uid) => {
+      if (seenUids.has(uid) || uid === myUidCur || friendUidSet.has(uid)) return;
+      delete socialState.presenceMap[uid];
+    });
+
+    if (typeof saoAutoUpdater !== 'undefined' && typeof saoAutoUpdater.observePresenceList === 'function') {
+      saoAutoUpdater.observePresenceList(list);
+    }
+    if (state.mode === 'town' && typeof syncTownCrowdPeersFromPresence === 'function') {
+      syncTownCrowdPeersFromPresence();
+    }
+  };
+
   if (!socialState.unsubPresence) {
     let lastPresenceUiMs = 0;
     let lastPresenceCount = -1;
     socialState.unsubPresence = subscribePresenceList((list) => {
-      const nowLive = Date.now();
-      list.forEach((p) => {
-        if (!p || !p.uid) return;
-        const prev = socialState.presenceMap[p.uid];
-        // Preserve local live heartbeat if server doc hasn't changed yet
-        const mergedLiveAt = Math.max(Number(p._liveUpdatedAt || 0), (prev && p.online !== false && prev.lastSeenAt === p.lastSeenAt) ? Number(prev._liveUpdatedAt || 0) : 0);
-        socialState.presenceMap[p.uid] = {
-          ...p,
-          _liveUpdatedAt: mergedLiveAt || (p.online !== false && Math.abs(nowLive - Number(p.lastSeenAt || 0)) < 180000 ? nowLive : 0)
-        };
-      });
-      if (typeof saoAutoUpdater !== 'undefined' && typeof saoAutoUpdater.observePresenceList === 'function') {
-        saoAutoUpdater.observePresenceList(list);
-      }
-      // Immediately feed latest poses into Town Crowd smooth interpolation buffer!
-      if (state.mode === 'town' && typeof syncTownCrowdPeersFromPresence === 'function') {
-        syncTownCrowdPeersFromPresence();
-      }
+      applyPresenceListUpdate(list);
       const nowUi = Date.now();
       const cntNow = Array.isArray(list) ? list.length : 0;
-      if (cntNow !== lastPresenceCount || nowUi - lastPresenceUiMs >= 1000) {
+      if (cntNow !== lastPresenceCount || nowUi - lastPresenceUiMs >= 650) {
         lastPresenceCount = cntNow;
         lastPresenceUiMs = nowUi;
         refreshOnlineCountBadges();
@@ -29420,10 +29544,26 @@ function startSocialSystems() {
         }
       }
     }, (err) => {
-      // V21.163: Auto-recover presence subscription if Firestore disconnects or temporarily errors!
+      // V21.165: Auto-recover presence subscription if Firestore disconnects or temporarily errors!
       socialState.unsubPresence = null;
       scheduleSocialReconnect(err, 'presence');
     });
+  }
+
+  // V21.165 Town Live-Sync Watchdog: if WebSocket onSnapshot silently stalls >10s while in Town, force-refresh via getDocs!
+  if (!socialState.townWatchdogTimer) {
+    socialState.townWatchdogTimer = setInterval(async () => {
+      if (!save || document.hidden || state.mode !== 'town') return;
+      const sinceSnap = Date.now() - Number(socialState.lastPresenceSnapAt || 0);
+      if (sinceSnap < 10000) return;
+      if (typeof _saoCloudModule?.fetchPresenceListOnce === 'function') {
+        const res = await _saoCloudModule.fetchPresenceListOnce(60);
+        if (res && res.ok) {
+          applyPresenceListUpdate(res.list);
+          refreshOnlineCountBadges();
+        }
+      }
+    }, 6000);
   }
 
   if (socialState.subscribedUid !== cs.uid) {
@@ -30409,6 +30549,18 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     };
 
     if (modalId === 'modal-forge' && save) {
+      // V21.165: Sync any Forge Rate Info text showing old failure pity (+15% / +10%) -> +3%
+      const fgPityWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let fgTn;
+      while ((fgTn = fgPityWalker.nextNode())) {
+        const fv = fgTn.nodeValue || '';
+        if (!fv || !/(천장|보정|실패)/.test(fv)) continue;
+        const nextFv = fv
+          .replace(/(천장\s*보정\s*)\+\s*(?:15|10|8|5)%/g, '$1+3%')
+          .replace(/(실패\s*시[^0-9+\n]{0,14})\+\s*(?:15|10|8|5)%/g, '$1+3%')
+          .replace(/(실패당\s*)\+\s*(?:15|10|8|5)%/g, '$1+3%');
+        if (nextFv !== fv) fgTn.nodeValue = nextFv;
+      }
       const fullTxt = root.textContent || '';
       const isEnhanceView = /강화\s*성공\s*확률|강화하기|최대\s*강화\s*레벨/.test(fullTxt);
       const fixForgeHeroPedestal = () => {

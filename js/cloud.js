@@ -44,7 +44,7 @@ const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{1,6}$/;
 // V21.144 BETA TEST SEASON 1 CLEAN EPOCH:
 // Automatically isolates & resets all pre-beta characters, chat, rankings, guilds, friends, and nicknames!
 export const BETA_TEST_EPOCH = 'beta_s1_20261209';
-export const CLIENT_APP_VERSION = '2.1.164';
+export const CLIENT_APP_VERSION = '2.1.165';
 
 export function compareClientVersions(a, b) {
   const parse = (v) => String(v || '')
@@ -1032,18 +1032,19 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
     payload.inTown = String(profile.location) === '마을';
   }
   if (profile && typeof profile.x === 'number' && Number.isFinite(profile.x) && typeof profile.z === 'number' && Number.isFinite(profile.z)) {
+    _myTownPoseSeq += 1;
     payload.x = Number(profile.x.toFixed(2));
     payload.z = Number(profile.z.toFixed(2));
     if (typeof profile.rotY === 'number' && Number.isFinite(profile.rotY)) {
       payload.rotY = Number(profile.rotY.toFixed(3));
     }
-    if (typeof profile.vx === 'number' && Number.isFinite(profile.vx)) {
-      payload.vx = Number(profile.vx.toFixed(2));
-    }
-    if (typeof profile.vz === 'number' && Number.isFinite(profile.vz)) {
-      payload.vz = Number(profile.vz.toFixed(2));
-    }
+    payload.vx = (typeof profile.vx === 'number' && Number.isFinite(profile.vx)) ? Number(profile.vx.toFixed(2)) : 0;
+    payload.vz = (typeof profile.vz === 'number' && Number.isFinite(profile.vz)) ? Number(profile.vz.toFixed(2)) : 0;
+    payload.poseSeq = _myTownPoseSeq;
     payload.poseAt = nowTs;
+  } else if (!payload.inTown) {
+    payload.vx = 0;
+    payload.vz = 0;
   }
   try {
     await setDoc(doc(db, 'presence', uid), payload, { merge: true });
@@ -1054,14 +1055,17 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
   }
 }
 
-// V21.142: Ultra-lightweight Town pose update (writes ONLY tiny position/velocity delta for 150ms silky movement!)
+let _myTownPoseSeq = 0;
+
+// V21.165: Real-Time Town Pose Update (with monotonic poseSeq & quota-status reporting)
 export async function updateMyTownPoseFast(pose = {}) {
   const uid = cloudState.uid;
-  if (!uid) return false;
+  if (!uid) return { ok: false, quota: false };
   const x = Number(pose.x);
   const z = Number(pose.z);
-  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return { ok: false, quota: false };
   const nowTs = Date.now();
+  _myTownPoseSeq += 1;
   const payload = {
     uid,
     online: true,
@@ -1073,6 +1077,7 @@ export async function updateMyTownPoseFast(pose = {}) {
     vx: Number.isFinite(Number(pose.vx)) ? Number(Number(pose.vx).toFixed(2)) : 0,
     vz: Number.isFinite(Number(pose.vz)) ? Number(Number(pose.vz).toFixed(2)) : 0,
     betaEpoch: BETA_TEST_EPOCH,
+    poseSeq: _myTownPoseSeq,
     poseAt: nowTs,
     lastSeenAt: nowTs,
     serverLastSeenAt: serverTimestamp()
@@ -1080,12 +1085,11 @@ export async function updateMyTownPoseFast(pose = {}) {
   try {
     await setDoc(doc(db, 'presence', uid), payload, { merge: true });
     cloudState.quotaLimited = false;
-    return true;
+    return { ok: true, quota: false };
   } catch (err) {
-    if (err && (err.code === 'resource-exhausted' || /quota|resource-exhausted/i.test(String(err.message || '')))) {
-      cloudState.quotaLimited = true;
-    }
-    return false;
+    const isQuota = Boolean(err && (err.code === 'resource-exhausted' || /quota|resource-exhausted/i.test(String(err.message || ''))));
+    if (isQuota) cloudState.quotaLimited = true;
+    return { ok: false, quota: isQuota };
   }
 }
 
@@ -1098,7 +1102,10 @@ export async function markMyPresenceOffline() {
         uid: cloudState.uid,
         online: false,
         inTown: false,
-        lastSeenAt: Date.now()
+        vx: 0,
+        vz: 0,
+        lastSeenAt: Date.now(),
+        serverLastSeenAt: serverTimestamp()
       },
       { merge: true }
     );
@@ -1108,7 +1115,7 @@ export async function markMyPresenceOffline() {
   }
 }
 
-export function subscribePresenceList(onList, onError, maxCount = 40) {
+export function subscribePresenceList(onList, onError, maxCount = 60) {
   const q = query(collection(db, 'presence'), orderBy('lastSeenAt', 'desc'), limit(maxCount));
   let hydrated = false;
   const liveSeenMap = new Map();
@@ -1126,6 +1133,8 @@ export function subscribePresenceList(onList, onError, maxCount = 40) {
             } else {
               liveSeenMap.delete(chg.doc.id);
             }
+          } else if (chg.type === 'removed') {
+            liveSeenMap.delete(chg.doc.id);
           }
         });
       }
@@ -1153,6 +1162,30 @@ export function subscribePresenceList(onList, onError, maxCount = 40) {
       if (onError) onError(err);
     }
   );
+}
+
+export async function fetchPresenceListOnce(maxCount = 60) {
+  try {
+    const q = query(collection(db, 'presence'), orderBy('lastSeenAt', 'desc'), limit(maxCount));
+    const snap = await getDocs(q);
+    cloudState.quotaLimited = false;
+    const list = [];
+    snap.forEach((d) => {
+      const data = d.data();
+      if (!isCurrentBetaDoc(data)) return;
+      const srvMs = extractPresenceSeenMs(data);
+      list.push({
+        uid: d.id,
+        ...data,
+        lastSeenAt: srvMs || Number(data.lastSeenAt || 0)
+      });
+    });
+    return { ok: true, list };
+  } catch (err) {
+    const isQuota = Boolean(err && (err.code === 'resource-exhausted' || /quota|resource-exhausted/i.test(String(err.message || ''))));
+    if (isQuota) cloudState.quotaLimited = true;
+    return { ok: false, quota: isQuota, list: [] };
+  }
 }
 
 export async function fetchPresenceByUids(uids = []) {
