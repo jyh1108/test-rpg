@@ -220,7 +220,7 @@
           hideHint();
           return;
         }
-        var maxGain = Math.max(0, Math.min(0.089, Math.pow(bgmPct / 100, 1.5) * 0.089));
+        var maxGain = Math.max(0, Math.min(0.098, Math.pow(bgmPct / 100, 1.5) * 0.098));
         var fadeTimer = null;
         var startFade = function() {
           if (fadeTimer || window.__saoBootBgmState.handedOff) return;
@@ -242,9 +242,9 @@
           var pr = a.play();
           if (pr && typeof pr.then === 'function') {
             pr.then(function() {
-              if (window.__saoBootBgmState.handedOff) return;
               window.__saoBootBgmState.unlocked = true;
               hideHint();
+              if (window.__saoBootBgmState.handedOff) return;
               startFade();
             }).catch(function() {});
           }
@@ -256,6 +256,8 @@
         window.addEventListener('touchstart', tryPlayEarly, { passive: true, capture: true });
         window.addEventListener('touchend', tryPlayEarly, { passive: true, capture: true });
         window.addEventListener('click', tryPlayEarly, { passive: true, capture: true });
+        window.addEventListener('touchmove', tryPlayEarly, { passive: true, capture: true });
+        a.addEventListener('canplay', function() { if (!window.__saoBootBgmState.unlocked) tryPlayEarly(); }, { once: true });
       } catch (e) {}
     })();
   </script>
