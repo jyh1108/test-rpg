@@ -1252,6 +1252,33 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
     quickSlots: starterCons.quickSlots,
     materials: {},
     claimedQuests: [],
+    _statRebalV2156: true,
+    _spRebalV2199: true,
+    tutorialQuests: {
+      flags: {
+        equippedGear: false,
+        investedStat: false,
+        swappedWeapon: false,
+        enhancedWeapon: false,
+        dismantledGear: false,
+        upgradedSkill: false,
+        usedDuel: false
+      },
+      claimed: [],
+      finalRewardClaimed: false,
+      initialWeaponUid: starterWeapon?.uid || null,
+      initialWeaponTypeId: starterWeapon?.weaponTypeId || 'sword_shield',
+      initialEquippedUids: {
+        weapon: starterWeapon?.uid || null,
+        head: null,
+        chest: starterChest?.uid || null,
+        legs: starterLegs?.uid || null,
+        boots: null,
+        cloak: null,
+        necklace: null,
+        accessory: null
+      }
+    },
     bagCapacity: 60,
     storageCapacity: 60,
     enhanceScrolls: 0,
@@ -1399,6 +1426,7 @@ function hydrateCharacter(c) {
   try { c.quickSlots = compactTwoQuickSlots(c.quickSlots, c); } catch (e) { console.error(e); }
   try { ensureMaterialsSave(c); ensureExtendedMaterials(c); } catch (e) { console.error(e); }
   try { ensureQuestsSave(c); } catch (e) { console.error(e); }
+  try { if (typeof ensureTutorialQuestsSave === 'function') ensureTutorialQuestsSave(c); } catch (e) { console.error(e); }
   try { ensureShopSave(c); } catch (e) { console.error(e); }
   try { ensurePetsSave(c); } catch (e) { console.error(e); }
   try { ensurePresetsSave(c); } catch (e) { console.error(e); }
@@ -1531,6 +1559,9 @@ function persistAccount() {
 function persistSave() {
   if (save) {
     purgeRemovedConsumablesFromSave(save);
+    if (typeof syncTutorialQuestProgress === 'function') {
+      syncTutorialQuestProgress(save, { notify: true });
+    }
     if (Array.isArray(save.bag) && save.bag.length > getEffectiveBagCapacity(save)) {
       enforceBagCapacityToStorage(save, { notify: true });
     }
@@ -1869,7 +1900,7 @@ function syncViewportLayoutMode() {
 // ==============================================================================
 const COMBAT_TPS_TEST_PREF_KEY = 'aincrad_test_combat_tps_v21131';
 const combatTpsCam = {
-  enabled: false,
+  enabled: true, // V21.145: Always 3rd-Person in Dungeon, Boss & Duel!
   lockOn: false,
   yaw: 0,
   yawVel: 0,
@@ -1890,20 +1921,20 @@ try {
   if (savedRaw) {
     const p = JSON.parse(savedRaw);
     if (p && typeof p === 'object') {
-      combatTpsCam.enabled = Boolean(p.enabled);
       combatTpsCam.lockOn = Boolean(p.lockOn);
     }
   } else {
     const legacy = localStorage.getItem('aincrad_test_combat_tps_v21128');
-    if (legacy === 'follow') { combatTpsCam.enabled = true; combatTpsCam.lockOn = false; }
-    else if (legacy === 'lockon') { combatTpsCam.enabled = true; combatTpsCam.lockOn = true; }
+    if (legacy === 'lockon') combatTpsCam.lockOn = true;
   }
+  combatTpsCam.enabled = true;
 } catch {}
 
 function saveCombatTpsPrefs() {
+  combatTpsCam.enabled = true;
   try {
     localStorage.setItem(COMBAT_TPS_TEST_PREF_KEY, JSON.stringify({
-      enabled: Boolean(combatTpsCam.enabled),
+      enabled: true,
       lockOn: Boolean(combatTpsCam.lockOn)
     }));
   } catch {}
@@ -1911,7 +1942,6 @@ function saveCombatTpsPrefs() {
 
 function getCombatTpsMode() {
   if (
-    combatTpsCam.enabled &&
     state?.mode === 'combat' &&
     !state?.spectateMode &&
     (state?.combatType === 'dungeon' || state?.combatType === 'boss' || state?.combatType === 'duel')
@@ -2071,7 +2101,7 @@ function bindTpsMultiTouchBtn(el, onPress) {
 }
 
 function syncCombatTpsButtonUi() {
-  const on = Boolean(combatTpsCam.enabled);
+  combatTpsCam.enabled = true;
   const lockOn = Boolean(combatTpsCam.lockOn);
   const showInCombat = Boolean(
     state?.mode === 'combat' &&
@@ -2079,7 +2109,7 @@ function syncCombatTpsButtonUi() {
     (state?.combatType === 'dungeon' || state?.combatType === 'boss' || state?.combatType === 'duel')
   );
   const targets = showInCombat ? getCombatTpsLockableTargets() : [];
-  const activeTgt = (on && lockOn && targets.length > 0) ? getCombatTpsLockTarget() : null;
+  const activeTgt = (lockOn && targets.length > 0) ? getCombatTpsLockTarget() : null;
   const activeIdx = activeTgt ? targets.findIndex((t) => t.id === activeTgt.id) : -1;
   const multiTargets = targets.length > 1;
 
@@ -2088,19 +2118,17 @@ function syncCombatTpsButtonUi() {
     group.classList.toggle('hidden', !showInCombat);
     group.classList.toggle('is-duel', state?.combatType === 'duel');
   }
-  const btnTps = document.getElementById('btn-test-tps-b');
-  if (btnTps) {
-    btnTps.classList.toggle('active', on);
-    btnTps.textContent = on ? '🎥 3인칭 ON' : '🎥 3인칭';
-  }
+  const legacyTpsBtn = document.getElementById('btn-test-tps-b');
+  if (legacyTpsBtn) legacyTpsBtn.remove();
+
   const btnUnlock = document.getElementById('btn-test-tps-unlock');
   if (btnUnlock) {
-    btnUnlock.classList.toggle('hidden', !(on && lockOn && multiTargets));
+    btnUnlock.classList.toggle('hidden', !(lockOn && multiTargets));
   }
   const btnLock = document.getElementById('btn-test-tps-a');
   if (btnLock) {
-    btnLock.classList.toggle('hidden', !on);
-    btnLock.classList.toggle('active', on && lockOn);
+    btnLock.classList.remove('hidden');
+    btnLock.classList.toggle('active', lockOn);
     if (!lockOn) {
       btnLock.textContent = '🎯 시점 고정';
     } else if (activeTgt && multiTargets) {
@@ -2111,15 +2139,10 @@ function syncCombatTpsButtonUi() {
       btnLock.textContent = '🎯 시점 고정 ON';
     }
   }
-  const sysTps = document.getElementById('btn-test-tps-b-settings');
-  if (sysTps) {
-    sysTps.classList.toggle('active', on);
-    sysTps.textContent = on ? '🎥 3인칭 추격 시점: ON' : '🎥 3인칭 추격 시점: OFF';
-  }
   const sysLock = document.getElementById('btn-test-tps-a-settings');
   if (sysLock) {
-    sysLock.classList.toggle('active', on && lockOn);
-    sysLock.textContent = (on && lockOn) ? '🎯 시점 고정 (타겟 전환): ON' : '🎯 시점 고정 (타겟 전환): OFF';
+    sysLock.classList.toggle('active', lockOn);
+    sysLock.textContent = lockOn ? '🎯 시점 고정 (타겟 전환): ON' : '🎯 시점 고정 (타겟 전환): OFF';
   }
 }
 
@@ -2143,20 +2166,12 @@ function ensureCombatTpsTestButtonUi() {
     const btnLock = document.createElement('button');
     btnLock.id = 'btn-test-tps-a';
     btnLock.type = 'button';
-    btnLock.className = 'sao-tps-test-btn mode-a hidden';
+    btnLock.className = 'sao-tps-test-btn mode-a';
     btnLock.title = '시점 고정 켜기 / 다수 대상일 때 누를 때마다 타겟 전환';
     bindTpsMultiTouchBtn(btnLock, () => handleCombatTpsLockBtnTap());
 
-    const btnTps = document.createElement('button');
-    btnTps.id = 'btn-test-tps-b';
-    btnTps.type = 'button';
-    btnTps.className = 'sao-tps-test-btn mode-b';
-    btnTps.title = '3인칭 추격 시점 켜기/끄기';
-    bindTpsMultiTouchBtn(btnTps, () => toggleCombatTpsEnabled());
-
     group.appendChild(btnUnlock);
     group.appendChild(btnLock);
-    group.appendChild(btnTps);
     host.appendChild(group);
   }
   syncCombatTpsButtonUi();
@@ -2217,22 +2232,11 @@ function handleCombatTpsLockBtnTap() {
   setCombatTpsLockOff();
 }
 
-function toggleCombatTpsEnabled(forceVal = null) {
-  combatTpsCam.enabled = typeof forceVal === 'boolean' ? forceVal : !combatTpsCam.enabled;
+function toggleCombatTpsEnabled() {
+  combatTpsCam.enabled = true;
   saveCombatTpsPrefs();
-  resetCombatTpsCamera();
-  if (typeof applyTownCameraFov === 'function') {
-    applyTownCameraFov(state?.mode === 'town');
-  }
   syncCombatTpsButtonUi();
-  if (typeof showToast === 'function') {
-    showToast(
-      combatTpsCam.enabled
-        ? '🎥 3인칭 시점 ON (던전 · 보스전 · 결투장 적용 · [🎯 시점 고정] 타겟 전환 지원)'
-        : '🎥 기본 탑뷰 시점으로 전환했습니다.'
-    );
-  }
-  return combatTpsCam.enabled;
+  return true;
 }
 
 function toggleCombatTpsLockOn(forceVal = null) {
@@ -4299,7 +4303,8 @@ function updateTownProximityAndLabels(modalOpen) {
   // Project 3D world anchor points onto 2D screen for each NPC / Building label
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const hasQuestAlert = !document.getElementById('quest-dock-badge')?.classList.contains('hidden');
+  const hasQuestAlert = !document.getElementById('quest-dock-badge')?.classList.contains('hidden')
+    || (typeof getTutorialQuestSummary === 'function' && save && (getTutorialQuestSummary(save).claimable.length > 0 || getTutorialQuestSummary(save).finalRewardReady));
   const hasGuildAlert = !document.getElementById('guild-alert-badge')?.classList.contains('hidden');
   const hasShopAlert = !document.getElementById('shop-fresh-badge')?.classList.contains('hidden');
   const hasSkillAlert = Boolean(save && ((save.statPoints || 0) > 0 || (save.skillPoints || 0) > 0));
@@ -4552,7 +4557,12 @@ initInventoryUI({
   rebuildPlayerMesh,
   syncPlayerMaxHp,
   updateHud,
-  showToast,
+  showToast: (msg, ...args) => {
+    if (typeof msg === 'string' && /분해/.test(msg) && !/불가|없습니다|실패|취소/.test(msg)) {
+      if (typeof markTutorialQuestFlag === 'function') markTutorialQuestFlag('dismantledGear', { notify: false });
+    }
+    return showToast(msg, ...args);
+  },
   closeAllModals,
   formatStatBadges,
   openForgeForItem: (itemUid) => {
@@ -4585,7 +4595,17 @@ initForgeUI({
   persistSave,
   syncPlayerMaxHp,
   updateHud,
-  showToast,
+  showToast: (msg, ...args) => {
+    if (typeof msg === 'string') {
+      if (/강화/.test(msg) && /(성공|실패|\+\d|완료)/.test(msg) && !/부족|불가|없습니다/.test(msg)) {
+        if (typeof markTutorialQuestFlag === 'function') markTutorialQuestFlag('enhancedWeapon', { notify: false });
+      }
+      if (/분해/.test(msg) && !/불가|없습니다|취소/.test(msg)) {
+        if (typeof markTutorialQuestFlag === 'function') markTutorialQuestFlag('dismantledGear', { notify: false });
+      }
+    }
+    return showToast(msg, ...args);
+  },
   closeAllModals
 });
 
@@ -4600,6 +4620,562 @@ initQuestsUI({
     document.getElementById('modal-tower').classList.remove('hidden');
   }
 });
+
+// ==============================================================================
+// V21.145 TUTORIAL QUESTS SYSTEM [7 BEGINNER GUIDE QUESTS]
+// Rewards: Col + Enhance Stones ONLY [NO SP]
+// Final Completion Reward [7/7]: All 5 Non-Dual-Blades Weapons at Lv.2 Common!
+// ==============================================================================
+const SAO_TUTORIAL_QUEST_DEFS = [
+  {
+    id: 'tut_equip_gear',
+    flagKey: 'equippedGear',
+    icon: '🎒',
+    title: '장비 1개 장착하기',
+    desc: '인벤토리 [가방]에서 투구·신발 등 장비를 1개 장착해 보세요.',
+    goLabel: '인벤토리 ›',
+    rewards: { col: 300, stone: 3 },
+    rewardLabels: ['🪙 300 Col', '💎 강화석 ×3'],
+    onGo: () => {
+      closeAllModals();
+      openTownMenuAction('inventory');
+    }
+  },
+  {
+    id: 'tut_invest_stat',
+    flagKey: 'investedStat',
+    icon: '📊',
+    title: '특성포인트 투자하기',
+    desc: '인벤토리 [특성] 탭에서 특성 포인트를 1 이상 투자하세요.',
+    goLabel: '특성 탭 ›',
+    rewards: { col: 300, stone: 3 },
+    rewardLabels: ['🪙 300 Col', '💎 강화석 ×3'],
+    onGo: () => {
+      closeAllModals();
+      invAvatarState.lastLabel = '';
+      openInventoryModal('stats');
+    }
+  },
+  {
+    id: 'tut_swap_weapon',
+    flagKey: 'swappedWeapon',
+    icon: '⚔️',
+    title: '무기 바꾸기',
+    desc: '인벤토리에서 가방 속 다른 무기(예: 한손검)로 교체 장착하세요.',
+    goLabel: '인벤토리 ›',
+    rewards: { col: 400, stone: 4 },
+    rewardLabels: ['🪙 400 Col', '💎 강화석 ×4'],
+    onGo: () => {
+      closeAllModals();
+      openTownMenuAction('inventory');
+    }
+  },
+  {
+    id: 'tut_enhance_weapon',
+    flagKey: 'enhancedWeapon',
+    icon: '🔨',
+    title: '무기 강화하기',
+    desc: '대장간에서 장착 중이거나 가방 속 무기를 1회 이상 강화하세요.',
+    goLabel: '대장간 ›',
+    rewards: { col: 500, stone: 5 },
+    rewardLabels: ['🪙 500 Col', '💎 강화석 ×5'],
+    onGo: () => {
+      closeAllModals();
+      openTownMenuAction('forge');
+    }
+  },
+  {
+    id: 'tut_dismantle_gear',
+    flagKey: 'dismantledGear',
+    icon: '🔥',
+    title: '장비 분해하기',
+    desc: '대장간 [장비 분해] 또는 인벤토리에서 불필요한 장비를 1개 분해하세요.',
+    goLabel: '분해 탭 ›',
+    rewards: { col: 400, stone: 4 },
+    rewardLabels: ['🪙 400 Col', '💎 강화석 ×4'],
+    onGo: () => {
+      closeAllModals();
+      openTownMenuAction('forge');
+      setTimeout(() => {
+        document.getElementById('btn-sao-forge-dismantle-tab')?.click();
+      }, 60);
+    }
+  },
+  {
+    id: 'tut_upgrade_skill',
+    flagKey: 'upgradedSkill',
+    icon: '⚡',
+    title: '스킬 강화하기',
+    desc: '스킬 창에서 소드 스킬 1개를 강화하세요. (Lv.3 달성 시 SP 획득)',
+    goLabel: '스킬 창 ›',
+    rewards: { col: 500, stone: 5 },
+    rewardLabels: ['🪙 500 Col', '💎 강화석 ×5'],
+    onGo: () => {
+      closeAllModals();
+      openTownMenuAction('skills');
+    }
+  },
+  {
+    id: 'tut_use_duel',
+    flagKey: 'usedDuel',
+    icon: '🥊',
+    title: '결투장 이용하기',
+    desc: '결투장(AI 대련 또는 온라인 1:1 결투)에 1회 입장해 대결해 보세요.',
+    goLabel: '결투장 ›',
+    rewards: { col: 600, stone: 6 },
+    rewardLabels: ['🪙 600 Col', '💎 강화석 ×6'],
+    onGo: () => {
+      closeAllModals();
+      openTownMenuAction('arena');
+    }
+  }
+];
+
+const SAO_TUTORIAL_FINAL_WEAPONS = ['sword_shield', 'one_hand_sword', 'rapier', 'dagger', 'greatsword'];
+let _saoTutCollapsedAllDone = true;
+
+function ensureTutorialQuestsSave(charObj = save) {
+  if (!charObj || typeof charObj !== 'object') return null;
+  if (!charObj.tutorialQuests || typeof charObj.tutorialQuests !== 'object') {
+    charObj.tutorialQuests = {};
+  }
+  const tq = charObj.tutorialQuests;
+  if (!tq.flags || typeof tq.flags !== 'object') {
+    tq.flags = {};
+  }
+  const reqKeys = ['equippedGear', 'investedStat', 'swappedWeapon', 'enhancedWeapon', 'dismantledGear', 'upgradedSkill', 'usedDuel'];
+  reqKeys.forEach((k) => {
+    if (typeof tq.flags[k] !== 'boolean') tq.flags[k] = false;
+  });
+  if (!Array.isArray(tq.claimed)) tq.claimed = [];
+  if (typeof tq.finalRewardClaimed !== 'boolean') tq.finalRewardClaimed = false;
+  if (tq.initialWeaponUid === undefined) {
+    tq.initialWeaponUid = charObj.equipped?.weapon?.uid || null;
+  }
+  if (!tq.initialWeaponTypeId) {
+    tq.initialWeaponTypeId = charObj.equipped?.weapon?.weaponTypeId || 'sword_shield';
+  }
+  if (!tq.initialEquippedUids || typeof tq.initialEquippedUids !== 'object') {
+    const eq = charObj.equipped || {};
+    tq.initialEquippedUids = {
+      weapon: eq.weapon?.uid || null,
+      head: eq.head?.uid || null,
+      chest: eq.chest?.uid || null,
+      legs: eq.legs?.uid || null,
+      boots: eq.boots?.uid || null,
+      cloak: eq.cloak?.uid || null,
+      necklace: eq.necklace?.uid || null,
+      accessory: eq.accessory?.uid || null
+    };
+  }
+  return tq;
+}
+
+function markTutorialQuestFlag(flagKey, { notify = true } = {}) {
+  if (!save || !flagKey) return;
+  const tq = ensureTutorialQuestsSave(save);
+  if (!tq) return;
+  const wasDone = Boolean(tq.flags[flagKey]);
+  tq.flags[flagKey] = true;
+  if (!wasDone && notify && typeof showToast === 'function') {
+    const def = SAO_TUTORIAL_QUEST_DEFS.find((q) => q.flagKey === flagKey);
+    if (def && !tq.claimed.includes(def.id)) {
+      showToast(`🎓 튜토리얼 퀘스트 완료! [${def.title}] — 퀘스트 창에서 보상을 수령하세요!`);
+    }
+  }
+}
+
+function syncTutorialQuestProgress(charObj = save, { notify = false } = {}) {
+  if (!charObj) return false;
+  const tq = ensureTutorialQuestsSave(charObj);
+  if (!tq) return false;
+  const f = tq.flags;
+  let newlyDone = null;
+
+  const markIfNew = (key) => {
+    if (!f[key]) {
+      f[key] = true;
+      const def = SAO_TUTORIAL_QUEST_DEFS.find((q) => q.flagKey === key);
+      if (def && !tq.claimed.includes(def.id) && !newlyDone) {
+        newlyDone = def;
+      }
+    }
+  };
+
+  // [1] 장비 1개 장착하기
+  if (!f.equippedGear) {
+    const eq = charObj.equipped || {};
+    const initMap = tq.initialEquippedUids || {};
+    const extraSlots = ['head', 'boots', 'cloak', 'necklace', 'accessory'];
+    const hasExtraSlot = extraSlots.some((sl) => Boolean(eq[sl]));
+    const changedAnySlot = ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'].some((sl) => {
+      const curUid = eq[sl]?.uid || null;
+      return Boolean(curUid && curUid !== (initMap[sl] || null));
+    });
+    if (hasExtraSlot || changedAnySlot) markIfNew('equippedGear');
+  }
+
+  // [2] 특성포인트 투자하기
+  if (!f.investedStat) {
+    const a = charObj.allocStats || {};
+    const spent = ['str', 'vit', 'agi', 'dex', 'res'].reduce((s, k) => s + Math.max(0, Number(a[k] || 0)), 0);
+    if (spent >= 1) markIfNew('investedStat');
+  }
+
+  // [3] 무기 바꾸기
+  if (!f.swappedWeapon) {
+    const curWep = charObj.equipped?.weapon || null;
+    if (curWep) {
+      const uidChanged = Boolean(tq.initialWeaponUid && curWep.uid && curWep.uid !== tq.initialWeaponUid);
+      const typeChanged = Boolean(tq.initialWeaponTypeId && curWep.weaponTypeId && curWep.weaponTypeId !== tq.initialWeaponTypeId);
+      if (uidChanged || typeChanged) markIfNew('swappedWeapon');
+    }
+  }
+
+  // [4] 무기 강화하기
+  if (!f.enhancedWeapon) {
+    const allItems = [
+      ...Object.values(charObj.equipped || {}),
+      ...(Array.isArray(charObj.bag) ? charObj.bag : []),
+      ...(Array.isArray(charObj.storage) ? charObj.storage : [])
+    ];
+    const hasEnhancedWeapon = allItems.some((it) => it && it.slot === 'weapon' && Number(it.plus || 0) >= 1);
+    if (hasEnhancedWeapon) markIfNew('enhancedWeapon');
+  }
+
+  // [6] 스킬 강화하기
+  if (!f.upgradedSkill) {
+    const anyUp = Object.values(charObj.skillLevels || {}).some((lv) => Number(lv || 1) >= 2);
+    if (anyUp) markIfNew('upgradedSkill');
+  }
+
+  // [7] 결투장 이용하기
+  if (!f.usedDuel) {
+    const duelRecs = (charObj.pvpDuelWins || 0) + (charObj.pvpDuelLosses || 0) + (charObj.pvpDuelDraws || 0)
+      + (charObj.duelWins || 0) + (charObj.duelLosses || 0);
+    if (duelRecs > 0) markIfNew('usedDuel');
+  }
+
+  if (notify && newlyDone && typeof showToast === 'function') {
+    showToast(`🎓 튜토리얼 완료! [${newlyDone.title}] — 퀘스트에서 보상을 받으세요!`);
+  }
+  return Boolean(newlyDone);
+}
+
+function getTutorialQuestSummary(charObj = save) {
+  if (!charObj) {
+    return {
+      items: [], claimable: [], pending: [], claimedCount: 0,
+      total: SAO_TUTORIAL_QUEST_DEFS.length, allQuestsClaimed: true,
+      finalRewardReady: false, finalRewardClaimed: true, allComplete: true
+    };
+  }
+  syncTutorialQuestProgress(charObj, { notify: false });
+  const tq = ensureTutorialQuestsSave(charObj);
+  const items = SAO_TUTORIAL_QUEST_DEFS.map((def) => {
+    const done = Boolean(tq.flags[def.flagKey]);
+    const claimed = tq.claimed.includes(def.id);
+    return { ...def, done, claimed, claimable: done && !claimed };
+  });
+  const claimable = items.filter((it) => it.claimable);
+  const pending = items.filter((it) => !it.claimed);
+  const claimedCount = items.filter((it) => it.claimed).length;
+  const allQuestsClaimed = claimedCount >= items.length;
+  const finalRewardClaimed = Boolean(tq.finalRewardClaimed);
+  const finalRewardReady = allQuestsClaimed && !finalRewardClaimed;
+  return {
+    items,
+    claimable,
+    pending,
+    claimedCount,
+    total: items.length,
+    allQuestsClaimed,
+    finalRewardReady,
+    finalRewardClaimed,
+    allComplete: allQuestsClaimed && finalRewardClaimed
+  };
+}
+
+function grantTutorialFinalWeaponsPack() {
+  if (!save) return false;
+  const tq = ensureTutorialQuestsSave(save);
+  if (!tq || tq.finalRewardClaimed) return false;
+  const allClaimedNow = SAO_TUTORIAL_QUEST_DEFS.every((q) => tq.claimed.includes(q.id));
+  if (!allClaimedNow) return false;
+
+  tq.finalRewardClaimed = true;
+  const weaponIds = (Array.isArray(REGULAR_WEAPON_IDS) && REGULAR_WEAPON_IDS.length > 0)
+    ? REGULAR_WEAPON_IDS.filter((wid) => wid !== 'dual_blades')
+    : SAO_TUTORIAL_FINAL_WEAPONS;
+
+  let toStorageCnt = 0;
+  weaponIds.forEach((wid) => {
+    const wp = generateLootItem({
+      floorNum: 1,
+      jobId: save.jobId || 'adventurer',
+      forcedSlot: 'weapon',
+      forcedWeaponType: wid,
+      forcedRarity: 'common',
+      forcedLevel: 2
+    });
+    if (addGearToBagOrStorage(save, wp) === 'storage') toStorageCnt++;
+  });
+  if (typeof sortGearListByRarity === 'function') sortGearListByRarity(save.bag);
+  if (typeof showToast === 'function') {
+    const locNote = toStorageCnt > 0 ? ` (일부 ${toStorageCnt}개 창고 보관)` : '';
+    showToast(`🏆 튜토리얼 전체 완료 보상! [Lv.2 일반] 무기 5종(검방·한손검·레이피어·단검·대검) 지급 완료!${locNote}`);
+  }
+  return true;
+}
+
+function grantTutorialQuestReward(def) {
+  if (!save || !def) return false;
+  const tq = ensureTutorialQuestsSave(save);
+  if (!tq || !tq.flags[def.flagKey] || tq.claimed.includes(def.id)) return false;
+
+  tq.claimed.push(def.id);
+  const r = def.rewards || {};
+  if (r.col) save.col = (save.col || 0) + r.col;
+  if (r.stone) save.stone = (save.stone || 0) + r.stone;
+  return true;
+}
+
+function claimTutorialQuestById(questId) {
+  const def = SAO_TUTORIAL_QUEST_DEFS.find((q) => q.id === questId);
+  if (!def) return;
+  if (!grantTutorialQuestReward(def)) return;
+  const grantedFinal = grantTutorialFinalWeaponsPack();
+  persistSave();
+  updateHud();
+  renderTutorialQuestsInModal();
+  if (!grantedFinal && typeof showToast === 'function') {
+    showToast(`🎁 [${def.title}] 보상 수령! (${def.rewardLabels.join(' · ')})`);
+  }
+}
+
+function claimAllTutorialQuests() {
+  const sum = getTutorialQuestSummary(save);
+  let cnt = 0;
+  sum.claimable.forEach((it) => {
+    if (grantTutorialQuestReward(it)) cnt++;
+  });
+  const grantedFinal = grantTutorialFinalWeaponsPack();
+  if (cnt > 0 || grantedFinal) {
+    persistSave();
+    updateHud();
+    renderTutorialQuestsInModal();
+    if (!grantedFinal && cnt > 0 && typeof showToast === 'function') {
+      showToast(`🎁 튜토리얼 퀘스트 ${cnt}개 보상을 모두 수령했습니다!`);
+    }
+  }
+}
+
+function syncTutorialQuestHudWidgets() {
+  if (!save) return;
+  const sum = getTutorialQuestSummary(save);
+  const hasClaimable = sum.claimable.length > 0 || sum.finalRewardReady;
+
+  if (hasClaimable) {
+    const dockBadge = document.getElementById('quest-dock-badge');
+    if (dockBadge) {
+      dockBadge.classList.remove('hidden');
+      if (!dockBadge.textContent) dockBadge.textContent = '!';
+    }
+  }
+
+  const bar = document.getElementById('town-quest-bar');
+  if (bar) {
+    const showTutBar = state.mode === 'town' && !sum.allComplete;
+    bar.classList.toggle('sao-tut-mode', showTutBar);
+    bar.classList.toggle('sao-tut-claimable', showTutBar && hasClaimable);
+    let inner = bar.querySelector(':scope > .sao-tut-bar-content');
+    if (showTutBar) {
+      if (!inner) {
+        inner = document.createElement('div');
+        inner.className = 'sao-tut-bar-content';
+        bar.appendChild(inner);
+      }
+      const focusQ = sum.claimable[0] || sum.pending[0];
+      const badgeTxt = hasClaimable ? '✓ 완료' : `튜토리얼 ${sum.claimedCount}/${sum.total}`;
+      const titleTxt = sum.finalRewardReady
+        ? '🏆 완료 보상: Lv.2 일반 무기 5종'
+        : (focusQ ? `${focusQ.icon} ${focusQ.title}` : '튜토리얼 진행');
+      const actTxt = hasClaimable ? '보상 ›' : '목록 ›';
+      const sig = `${badgeTxt}|${titleTxt}|${actTxt}`;
+      if (inner.dataset.sig !== sig) {
+        inner.dataset.sig = sig;
+        inner.innerHTML = `
+          <span class="sao-tut-bar-pill ${hasClaimable ? 'ready' : ''}">${badgeTxt}</span>
+          <span class="sao-tut-bar-title">${titleTxt}</span>
+          <span class="sao-tut-bar-more">${actTxt}</span>
+        `;
+      }
+    } else if (inner) {
+      inner.remove();
+    }
+  }
+}
+
+function findQuestModalListHost(modalEl) {
+  if (!modalEl) return null;
+  const direct = modalEl.querySelector('#quest-list, .quest-list, #quests-list, .quests-list, .modal-body');
+  if (direct) return direct;
+  const card = modalEl.querySelector('.modal-card, .modal-content') || modalEl.firstElementChild;
+  if (!card) return null;
+  for (let i = 0; i < card.children.length; i++) {
+    const ch = card.children[i];
+    if (ch.id === 'sao-tutorial-quest-section') continue;
+    if (ch.tagName === 'HEADER' || ch.classList.contains('modal-head') || ch.classList.contains('modal-header')) continue;
+    if (ch.children.length > 0 || ch.tagName === 'DIV') return ch;
+  }
+  return card;
+}
+
+function renderTutorialQuestsInModal() {
+  const modal = document.getElementById('modal-quest');
+  if (!modal || !save) return;
+  const host = findQuestModalListHost(modal);
+  if (!host) return;
+
+  const sum = getTutorialQuestSummary(save);
+  let sec = modal.querySelector('#sao-tutorial-quest-section');
+  if (!sec) {
+    sec = document.createElement('div');
+    sec.id = 'sao-tutorial-quest-section';
+    sec.className = 'sao-tut-quest-sec';
+    host.insertAdjacentElement('afterbegin', sec);
+  } else if (sec.parentElement !== host || host.firstElementChild !== sec) {
+    host.insertAdjacentElement('afterbegin', sec);
+  }
+
+  const collapsed = sum.allComplete && _saoTutCollapsedAllDone;
+  const claimAllHtml = sum.claimable.length >= 2
+    ? `<button type="button" class="sao-tut-claim-all-btn" id="btn-tut-claim-all">🎁 일괄 수령 (${sum.claimable.length})</button>`
+    : '';
+  const toggleDoneHtml = sum.allComplete
+    ? `<button type="button" class="sao-tut-toggle-btn" id="btn-tut-toggle-collapse">${collapsed ? '펼치기 ▾' : '접기 ▴'}</button>`
+    : '';
+
+  const finalRewardBannerHtml = collapsed ? '' : `
+    <div class="sao-tut-final-box ${sum.finalRewardClaimed ? 'claimed' : (sum.finalRewardReady ? 'ready' : '')}">
+      <div class="sao-tut-final-info">
+        <strong>🏆 튜토리얼 전체 완료 보상 (${sum.claimedCount}/${sum.total})</strong>
+        <span>⚔️ 이도류 제외 무기 5종 [Lv.2 일반] 지급 (검방·한손검·레이피어·단검·대검)</span>
+      </div>
+      ${sum.finalRewardClaimed
+        ? '<span class="sao-tut-done-tag">✓ 지급됨</span>'
+        : (sum.finalRewardReady
+            ? '<button type="button" class="sao-tut-act-btn claim" id="btn-tut-claim-final">🎁 5종 받기</button>'
+            : '<span class="sao-tut-final-lock">7/7 달성 시 자동 지급</span>')}
+    </div>
+  `;
+
+  const cardsHtml = collapsed ? '' : `
+    ${finalRewardBannerHtml}
+    <div class="sao-tut-list">
+      ${sum.items.map((it) => {
+        const statusCls = it.claimed ? 'is-claimed' : (it.claimable ? 'is-ready' : 'is-pending');
+        const rewHtml = it.rewardLabels.map((lb) => `<span class="sao-tut-rew-chip">${lb}</span>`).join('');
+        let actHtml = '';
+        if (it.claimed) {
+          actHtml = `<span class="sao-tut-done-tag">✓ 완료</span>`;
+        } else if (it.claimable) {
+          actHtml = `<button type="button" class="sao-tut-act-btn claim" data-tut-claim="${it.id}">🎁 보상 수령</button>`;
+        } else {
+          actHtml = `<button type="button" class="sao-tut-act-btn go" data-tut-go="${it.id}">${it.goLabel}</button>`;
+        }
+        return `
+          <div class="sao-tut-card ${statusCls}">
+            <div class="sao-tut-ico">${it.icon}</div>
+            <div class="sao-tut-info">
+              <div class="sao-tut-title-row">
+                <strong>${it.title}</strong>
+                <span class="sao-tut-prog ${it.done ? 'done' : ''}">${it.done ? '1/1' : '0/1'}</span>
+              </div>
+              <p class="sao-tut-desc">${it.desc}</p>
+              <div class="sao-tut-rew-row">${rewHtml}</div>
+            </div>
+            <div class="sao-tut-act-col">${actHtml}</div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+
+  sec.classList.toggle('all-done', sum.allComplete);
+  sec.innerHTML = `
+    <div class="sao-tut-head">
+      <div class="sao-tut-head-left">
+        <span class="sao-tut-head-title">🎓 튜토리얼 퀘스트</span>
+        <span class="sao-tut-head-cnt ${sum.allComplete ? 'done' : ''}">${sum.allComplete ? `✓ 모두 완료 (${sum.total}/${sum.total})` : `${sum.claimedCount}/${sum.total} 완료`}</span>
+      </div>
+      <div class="sao-tut-head-right">
+        ${claimAllHtml}
+        ${toggleDoneHtml}
+      </div>
+    </div>
+    ${cardsHtml}
+  `;
+
+  sec.querySelector('#btn-tut-claim-all')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    claimAllTutorialQuests();
+  });
+  sec.querySelector('#btn-tut-claim-final')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (grantTutorialFinalWeaponsPack()) {
+      persistSave();
+      updateHud();
+      renderTutorialQuestsInModal();
+    }
+  });
+  sec.querySelector('#btn-tut-toggle-collapse')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    _saoTutCollapsedAllDone = !_saoTutCollapsedAllDone;
+    renderTutorialQuestsInModal();
+  });
+  sec.querySelectorAll('[data-tut-claim]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      claimTutorialQuestById(btn.dataset.tutClaim);
+    });
+  });
+  sec.querySelectorAll('[data-tut-go]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const def = SAO_TUTORIAL_QUEST_DEFS.find((q) => q.id === btn.dataset.tutGo);
+      if (def && typeof def.onGo === 'function') def.onGo();
+    });
+  });
+}
+
+function openQuestModalWithTutorials() {
+  if (save) syncTutorialQuestProgress(save, { notify: false });
+  openQuestModal();
+  requestAnimationFrame(() => renderTutorialQuestsInModal());
+  setTimeout(() => renderTutorialQuestsInModal(), 60);
+}
+
+(function watchQuestModalForTutorials() {
+  const modal = document.getElementById('modal-quest');
+  if (!modal || modal.dataset.saoTutWatched) return;
+  modal.dataset.saoTutWatched = '1';
+  let scheduled = false;
+  const obs = new MutationObserver(() => {
+    if (modal.classList.contains('hidden')) return;
+    const host = findQuestModalListHost(modal);
+    const sec = modal.querySelector('#sao-tutorial-quest-section');
+    if (!sec || (host && host.firstElementChild !== sec)) {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        if (!modal.classList.contains('hidden')) renderTutorialQuestsInModal();
+      });
+    }
+  });
+  obs.observe(modal, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+})();
 
 initShopUI({
   getSave: () => save,
@@ -9946,6 +10522,9 @@ function startDuelCombat(cfg) {
       leaveOnlineDuelRoom(false);
       return;
     }
+  }
+  if (typeof markTutorialQuestFlag === 'function') {
+    markTutorialQuestFlag('usedDuel', { notify: true });
   }
   persistSave();
 
@@ -21660,13 +22239,15 @@ function updateHud() {
   }
 
   updateQuestHudWidgets(save, state.mode === 'town');
+  if (typeof syncTutorialQuestHudWidgets === 'function') syncTutorialQuestHudWidgets();
   updateShopHudWidget(save, state.mode === 'town');
   updateGuildHudWidget(save, state.mode === 'town');
 
   if (typeof updatePcKeyHintBar === 'function') updatePcKeyHintBar();
   if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
   // Mirror Quest / Guild / Shop alerts to the collapsible < / > Quick Drawer
-  const hasQuestAlert = !document.getElementById('quest-dock-badge')?.classList.contains('hidden');
+  const hasQuestAlert = !document.getElementById('quest-dock-badge')?.classList.contains('hidden')
+    || (typeof getTutorialQuestSummary === 'function' && save && (getTutorialQuestSummary(save).claimable.length > 0 || getTutorialQuestSummary(save).finalRewardReady));
   const hasGuildAlert = !document.getElementById('guild-alert-badge')?.classList.contains('hidden');
   const hasShopAlert = !document.getElementById('shop-fresh-badge')?.classList.contains('hidden');
   const hasPartyAlert = hasPartyBoardAlert(save);
@@ -21788,14 +22369,14 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
     if (target === 'modal-inventory') { invAvatarState.lastLabel = ''; openInventoryModal('bag'); requestAnimationFrame(refreshWeaponIcons); return; }
     if (target === 'modal-skills') { openThreeSlotSkillsModal(); return; }
     if (target === 'modal-forge') { window.dispatchEvent(new Event('sao-forge-reset-dismantle')); openForgeModal(null); requestAnimationFrame(refreshWeaponIcons); return; }
-    if (target === 'modal-quest') { openQuestModal(); return; }
+    if (target === 'modal-quest') { openQuestModalWithTutorials(); return; }
     if (target === 'modal-tower') renderTowerModal();
     if (target === 'modal-patch') renderPatchModal();
     document.getElementById(target).classList.remove('hidden');
   });
 });
 
-document.getElementById('town-quest-bar').addEventListener('click', () => openQuestModal());
+document.getElementById('town-quest-bar').addEventListener('click', () => openQuestModalWithTutorials());
 function safeOpenShopModal(tab) {
   try {
     if (save) {
@@ -22380,6 +22961,9 @@ function renderThreeSlotSkillsModal() {
       if (!save.skillLevels) save.skillLevels = {};
       save.skillLevels[sid] = curLv + 1;
       save.skillPoints = Math.max(0, (save.skillPoints || 0) - 1);
+      if (typeof markTutorialQuestFlag === 'function') {
+        markTutorialQuestFlag('upgradedSkill', { notify: false });
+      }
       persistSave();
       updateHud();
       showToast(`✨ [${SKILLS[sid]?.name || sid}] Lv.${curLv + 1} 강화 완료!`);
@@ -22479,7 +23063,7 @@ function openTownMenuAction(actionId) {
     openGuildModal();
     window.dispatchEvent(new Event('sao-guild-open'));
   } else if (actionId === 'quest') {
-    openQuestModal();
+    openQuestModalWithTutorials();
   } else if (actionId === 'partyboard') {
     openPartyBoardModal(); window.dispatchEvent(new Event('sao-partyboard-open'));
   } else if (actionId === 'arena') {
@@ -22675,8 +23259,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_145Note = {
+    version: 'v2.1.145 (현재 버전)',
+    date: '2026-12-09',
+    items: [
+      '[던전·보스·결투장 3인칭 시점 상시 고정 & 3인칭 선택 버튼 제거] 전투 화면 우측 상단과 설정 탭의 [🎥 3인칭] 전환 버튼을 삭제하고 모든 던전·보스전·결투장이 항상 3인칭 시점으로 고정되도록 정식화 ([🎯 시점 고정] 타겟 전환 버튼은 그대로 유지)',
+      '[튜토리얼 퀘스트 7종 신설 (Col·강화석 보상 전용 · SP 미지급)] 퀘스트 창 상단 및 마을 하단 퀘스트 바에 [🎒 장비 1개 장착하기 · 📊 특성포인트 투자하기 · ⚔️ 무기 바꾸기 · 🔨 무기 강화하기 · 🔥 장비 분해하기 · ⚡ 스킬 강화하기 · 🥊 결투장 이용하기] 7종을 추가 — 개별 보상은 Col과 강화석으로 구성',
+      '[튜토리얼 전체 완료 보상: 이도류 제외 무기 5종 Lv.2 일반 지급] 튜토리얼 퀘스트 7종을 모두 완료·수령하면 검방·한손검·레이피어·단검·대검 5종 무기를 [Lv.2 일반] 등급으로 자동 지급 (가방 가득 시 창고 자동 보관)'
+    ]
+  };
   const v2_1_144Note = {
-    version: 'v2.1.144 (현재 버전)',
+    version: 'v2.1.144',
     date: '2026-12-09',
     items: [
       '[온라인 1:1 결투장 상대 스킬 이펙트 · 가드 · 패링 임팩트 완전 구현] 결투장에서 보이지 않던 상대방 소드 스킬 이펙트·발광 충전·가드 방어막·가드 방어 충돌(🛡️ GUARD!)·퍼펙트 패링 충격파(⚡ PARRY!)와 경직을 실시간 동기화해 양쪽 화면 모두에서 선명하게 보이도록 수정',
@@ -24565,7 +25158,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -25157,14 +25750,11 @@ function renderPartyModal() {
       <div class="sao-section-box">
         <div class="sao-sec-head">
           <span>🎥 전투 카메라 · 시점 설정</span>
-          <small>던전 · 보스 · 결투장</small>
+          <small>3인칭 시점 상시 적용</small>
         </div>
         <div class="sao-test-row">
-          <button type="button" class="sao-test-btn wep${combatTpsCam.enabled ? ' active' : ''}" id="btn-test-tps-b-settings">
-            ${combatTpsCam.enabled ? '🎥 3인칭 추격 시점: ON' : '🎥 3인칭 추격 시점: OFF'}
-          </button>
-          <button type="button" class="sao-test-btn wep${combatTpsCam.enabled && combatTpsCam.lockOn ? ' active' : ''}" id="btn-test-tps-a-settings">
-            ${combatTpsCam.enabled && combatTpsCam.lockOn ? '🎯 시점 고정 (타겟 전환): ON' : '🎯 시점 고정 (타겟 전환): OFF'}
+          <button type="button" class="sao-test-btn wep${combatTpsCam.lockOn ? ' active' : ''}" id="btn-test-tps-a-settings" style="grid-column:1 / -1">
+            ${combatTpsCam.lockOn ? '🎯 시점 고정 (타겟 전환): ON' : '🎯 시점 고정 (타겟 전환): OFF'}
           </button>
         </div>
       </div>
@@ -25195,9 +25785,6 @@ function renderPartyModal() {
       }
     });
 
-    document.getElementById('btn-test-tps-b-settings')?.addEventListener('click', () => {
-      toggleCombatTpsEnabled();
-    });
     document.getElementById('btn-test-tps-a-settings')?.addEventListener('click', () => {
       toggleCombatTpsLockOn();
     });
@@ -32334,6 +32921,9 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         save.stone = (save.stone || 0) + gainStone;
         _forgeDismantleState.selectedUids.clear();
 
+        if (removedCount > 0 && typeof markTutorialQuestFlag === 'function') {
+          markTutorialQuestFlag('dismantledGear', { notify: false });
+        }
         persistSave();
         updateHud();
         syncForgeHeaderCurrencyDom(forgeModal);
@@ -37976,6 +38566,292 @@ function ensureResponsivePcLandscapeUI() {
         z-index: 26;
         border-color: rgba(251, 191, 36, 0.92);
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.44), 0 0 12px rgba(250, 204, 21, 0.34);
+      }
+
+      /* =====================================================================
+         V21.145 TUTORIAL QUESTS SECTION (#modal-quest) & TRACKER BAR (#town-quest-bar)
+         ===================================================================== */
+      #town-quest-bar.sao-tut-mode > :not(.sao-tut-bar-content) {
+        display: none !important;
+      }
+      #town-quest-bar.sao-tut-claimable {
+        border-color: rgba(250, 204, 21, 0.85) !important;
+        box-shadow: 0 0 14px rgba(250, 204, 21, 0.36), 0 4px 12px rgba(0, 0, 0, 0.45) !important;
+      }
+      .sao-tut-bar-content {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        width: 100%;
+        min-width: 0;
+      }
+      .sao-tut-bar-pill {
+        flex-shrink: 0;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 900;
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.32), rgba(37, 99, 235, 0.40));
+        border: 1px solid rgba(125, 211, 252, 0.72);
+        color: #e0f2fe;
+        white-space: nowrap;
+      }
+      .sao-tut-bar-pill.ready {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.44), rgba(234, 179, 8, 0.56));
+        border-color: rgba(254, 240, 138, 0.92);
+        color: #fef9c3;
+      }
+      .sao-tut-bar-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #f8fafc;
+      }
+      .sao-tut-bar-more {
+        flex-shrink: 0;
+        font-size: 10.5px;
+        font-weight: 800;
+        color: #93c5fd;
+        white-space: nowrap;
+      }
+
+      .sao-tut-quest-sec {
+        margin: 0 0 12px;
+        padding: 10px;
+        border-radius: 12px;
+        background: linear-gradient(160deg, rgba(14, 116, 144, 0.18), rgba(15, 23, 42, 0.86));
+        border: 1.5px solid rgba(56, 189, 248, 0.45);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
+      }
+      .sao-tut-quest-sec.all-done {
+        background: linear-gradient(160deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.82));
+        border-color: rgba(52, 211, 153, 0.42);
+      }
+      .sao-tut-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .sao-tut-head-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .sao-tut-head-title {
+        font-size: 12.5px;
+        font-weight: 900;
+        color: #e0f2fe;
+        letter-spacing: -0.01em;
+      }
+      .sao-tut-head-cnt {
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 900;
+        background: rgba(56, 189, 248, 0.18);
+        border: 1px solid rgba(56, 189, 248, 0.46);
+        color: #7dd3fc;
+      }
+      .sao-tut-head-cnt.done {
+        background: rgba(16, 185, 129, 0.22);
+        border-color: rgba(52, 211, 153, 0.62);
+        color: #6ee7b7;
+      }
+      .sao-tut-head-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .sao-tut-claim-all-btn {
+        padding: 4px 9px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #f59e0b, #eab308);
+        border: 1px solid #fef08a;
+        color: #1c1917;
+        font-size: 10.5px;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: 0 0 10px rgba(250, 204, 21, 0.45);
+      }
+      .sao-tut-toggle-btn {
+        padding: 3px 8px;
+        border-radius: 7px;
+        background: rgba(30, 41, 59, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.36);
+        color: #cbd5e1;
+        font-size: 10px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .sao-tut-final-box {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 8px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(30, 41, 59, 0.88));
+        border: 1px solid rgba(251, 191, 36, 0.46);
+      }
+      .sao-tut-final-box.ready {
+        border-color: rgba(254, 240, 138, 0.92);
+        box-shadow: 0 0 12px rgba(250, 204, 21, 0.32);
+      }
+      .sao-tut-final-box.claimed {
+        background: rgba(16, 185, 129, 0.12);
+        border-color: rgba(52, 211, 153, 0.38);
+      }
+      .sao-tut-final-info {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .sao-tut-final-info strong {
+        font-size: 11px;
+        font-weight: 900;
+        color: #fde68a;
+      }
+      .sao-tut-final-info span {
+        font-size: 10px;
+        font-weight: 700;
+        color: #e2e8f0;
+        line-height: 1.3;
+      }
+      .sao-tut-final-lock {
+        flex-shrink: 0;
+        font-size: 9.5px;
+        font-weight: 800;
+        padding: 3px 7px;
+        border-radius: 7px;
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid rgba(148, 163, 184, 0.34);
+        color: #94a3b8;
+        white-space: nowrap;
+      }
+      .sao-tut-list {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        margin-top: 8px;
+      }
+      .sao-tut-card {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 9px;
+        border-radius: 10px;
+        background: rgba(15, 23, 42, 0.84);
+        border: 1px solid rgba(148, 163, 184, 0.26);
+      }
+      .sao-tut-card.is-ready {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(15, 23, 42, 0.90));
+        border-color: rgba(251, 191, 36, 0.78);
+        box-shadow: 0 0 12px rgba(250, 204, 21, 0.24);
+      }
+      .sao-tut-card.is-claimed {
+        opacity: 0.62;
+        border-color: rgba(52, 211, 153, 0.28);
+      }
+      .sao-tut-ico {
+        width: 34px;
+        height: 34px;
+        flex-shrink: 0;
+        border-radius: 9px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 17px;
+        background: rgba(30, 41, 59, 0.90);
+        border: 1px solid rgba(148, 163, 184, 0.30);
+      }
+      .sao-tut-info {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .sao-tut-title-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 2px;
+      }
+      .sao-tut-title-row strong {
+        font-size: 12px;
+        font-weight: 900;
+        color: #f8fafc;
+      }
+      .sao-tut-prog {
+        font-size: 9.5px;
+        font-weight: 900;
+        padding: 1px 5px;
+        border-radius: 999px;
+        background: rgba(51, 65, 85, 0.72);
+        color: #cbd5e1;
+      }
+      .sao-tut-prog.done {
+        background: rgba(34, 197, 94, 0.24);
+        color: #86efac;
+      }
+      .sao-tut-desc {
+        margin: 0 0 5px;
+        font-size: 10.5px;
+        line-height: 1.32;
+        color: #94a3b8;
+      }
+      .sao-tut-rew-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .sao-tut-rew-chip {
+        font-size: 9.5px;
+        font-weight: 800;
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: rgba(30, 41, 59, 0.92);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        color: #e2e8f0;
+        white-space: nowrap;
+      }
+      .sao-tut-act-col {
+        flex-shrink: 0;
+      }
+      .sao-tut-act-btn {
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 10.5px;
+        font-weight: 900;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .sao-tut-act-btn.go {
+        background: rgba(14, 165, 233, 0.22);
+        border: 1px solid rgba(56, 189, 248, 0.62);
+        color: #bae6fd;
+      }
+      .sao-tut-act-btn.claim {
+        background: linear-gradient(135deg, #f59e0b, #eab308);
+        border: 1px solid #fef08a;
+        color: #1c1917;
+        box-shadow: 0 0 10px rgba(250, 204, 21, 0.45);
+      }
+      .sao-tut-done-tag {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 7px;
+        font-size: 10px;
+        font-weight: 900;
+        background: rgba(16, 185, 129, 0.18);
+        border: 1px solid rgba(52, 211, 153, 0.45);
+        color: #6ee7b7;
+        white-space: nowrap;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
