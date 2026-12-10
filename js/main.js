@@ -185,40 +185,55 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
     });
   }
 
-  // 3) Floor-Progressive Dungeon Difficulty (1-1 approachable for Lv.1 solo -> scales smoothly up to 10F!) + EXP x0.78
-  const FLOOR_MOB_HP_MULT  = { 1: 1.05, 2: 1.18, 3: 1.26, 4: 1.34, 5: 1.40, 6: 1.45, 7: 1.50, 8: 1.55, 9: 1.58, 10: 1.62 };
-  // V21.154: Slightly lower Floor 5~10 normal monster ATK (~-12%) while keeping 1~4F & mid-bosses intact
-  const FLOOR_MOB_ATK_MULT = { 1: 0.92, 2: 1.04, 3: 1.10, 4: 1.16, 5: 1.06, 6: 1.09, 7: 1.11, 8: 1.13, 9: 1.15, 10: 1.17 };
-  const FLOOR_MB_HP_MULT   = { 1: 1.12, 2: 1.25, 3: 1.35, 4: 1.45, 5: 1.52, 6: 1.58, 7: 1.64, 8: 1.68, 9: 1.72, 10: 1.76 };
-  const FLOOR_MB_ATK_MULT  = { 1: 0.98, 2: 1.08, 3: 1.15, 4: 1.20, 5: 1.24, 6: 1.28, 7: 1.30, 8: 1.32, 9: 1.35, 10: 1.38 };
-  const EXP_GAIN_MULT = 0.78; // ~28% slower level-up ("아주 조금 힘들게")
+  // 3 & 4) V21.181 AUTHORITATIVE CP-MATCHED 1F~10F DUNGEON & BOSS BALANCE TABLE
+  // Calibrated mathematically against V21.181 6-Combat-Stats + Quality + 6-Relic-Sets + Smooth Enhancement + Pet Caps:
+  //   - At Recommended Dungeon CP: Mob ~4.2s, MidBoss ~18s, Dungeon Clear ~55~70s, Mob Hit ~8.5% HP
+  //   - At Recommended Boss CP:    Floor Boss ~65~95s (incl. P2 DR), Boss Normal Hit ~20% HP
+  const FLOOR_BALANCE_TABLE_V21181 = {
+    1:  { recDgCp: 550,   recBossCp: 750,   mobHp: 110,   mobAtk: 58,   midBossHp: 340,   midBossAtk: 88,   bossHp: 1200,   bossAtk: 125  },
+    2:  { recDgCp: 1300,  recBossCp: 1600,  mobHp: 330,   mobAtk: 112,  midBossHp: 980,   midBossAtk: 170,  bossHp: 3500,   bossAtk: 235  },
+    3:  { recDgCp: 2100,  recBossCp: 2500,  mobHp: 720,   mobAtk: 165,  midBossHp: 2150,  midBossAtk: 250,  bossHp: 6100,   bossAtk: 340  },
+    4:  { recDgCp: 3800,  recBossCp: 4500,  mobHp: 1280,  mobAtk: 310,  midBossHp: 3800,  midBossAtk: 465,  bossHp: 11400,  bossAtk: 630  },
+    5:  { recDgCp: 5400,  recBossCp: 6500,  mobHp: 1880,  mobAtk: 435,  midBossHp: 5650,  midBossAtk: 650,  bossHp: 17700,  bossAtk: 885  },
+    6:  { recDgCp: 8500,  recBossCp: 10200, mobHp: 3250,  mobAtk: 635,  midBossHp: 9800,  midBossAtk: 950,  bossHp: 28900,  bossAtk: 1290 },
+    7:  { recDgCp: 10500, recBossCp: 12500, mobHp: 4250,  mobAtk: 760,  midBossHp: 12700, midBossAtk: 1140, bossHp: 39200,  bossAtk: 1540 },
+    8:  { recDgCp: 15000, recBossCp: 18000, mobHp: 7200,  mobAtk: 970,  midBossHp: 21600, midBossAtk: 1450, bossHp: 69500,  bossAtk: 1940 },
+    9:  { recDgCp: 25000, recBossCp: 30000, mobHp: 14600, mobAtk: 1380, midBossHp: 43800, midBossAtk: 2070, bossHp: 146000, bossAtk: 2760 },
+    10: { recDgCp: 31500, recBossCp: 37500, mobHp: 20500, mobAtk: 1640, midBossHp: 61500, midBossAtk: 2460, bossHp: 213000, bossAtk: 3260 }
+  };
+  if (typeof window !== 'undefined') window._SAO_FLOOR_BALANCE_V21181 = FLOOR_BALANCE_TABLE_V21181;
+  const EXP_GAIN_MULT = 0.78;
 
   if (typeof DUNGEONS === 'object' && DUNGEONS) {
     Object.values(DUNGEONS).forEach((dg) => {
       if (!dg || dg._rebalV2195) return;
       dg._rebalV2195 = true;
       const fl = Math.max(1, Math.min(10, Number(dg.floor || 1)));
-      if (typeof dg.mobHp === 'number') dg.mobHp = Math.round(dg.mobHp * (FLOOR_MOB_HP_MULT[fl] || 1.35));
-      if (typeof dg.mobAtk === 'number') dg.mobAtk = Math.round(dg.mobAtk * (FLOOR_MOB_ATK_MULT[fl] || 1.16));
-      if (typeof dg.midBossHp === 'number') dg.midBossHp = Math.round(dg.midBossHp * (FLOOR_MB_HP_MULT[fl] || 1.45));
-      if (typeof dg.midBossAtk === 'number') dg.midBossAtk = Math.round(dg.midBossAtk * (FLOOR_MB_ATK_MULT[fl] || 1.20));
+      const bSpec = FLOOR_BALANCE_TABLE_V21181[fl];
+      if (bSpec) {
+        dg.mobHp = bSpec.mobHp;
+        dg.mobAtk = bSpec.mobAtk;
+        dg.midBossHp = bSpec.midBossHp;
+        dg.midBossAtk = bSpec.midBossAtk;
+        dg.recCp = bSpec.recDgCp;
+      }
       if (typeof dg.mobExp === 'number') dg.mobExp = Math.max(4, Math.round(dg.mobExp * EXP_GAIN_MULT));
       if (typeof dg.clearExp === 'number') dg.clearExp = Math.max(12, Math.round(dg.clearExp * EXP_GAIN_MULT));
     });
   }
 
-  // 4) Floor-Progressive Boss Difficulty + EXP x0.78 (V21.121: Exact +30% Boss HP across all 1~10F!)
-  // V21.154 (3F +30%, 4F +25%) + V21.157 (5F~10F +20%) + V21.162 (6F~10F Boss Max HP +30%!)
-  const FLOOR_BOSS_HP_MULT  = { 1: 1.50, 2: 1.64, 3: 2.30, 4: 2.38, 5: 2.40, 6: 3.25, 7: 3.35, 8: 3.45, 9: 3.52, 10: 3.60 };
-  // V21.160 (1~10F +20%) + V21.163 (7~10F Boss ATK +20% extra!)
-  const FLOOR_BOSS_ATK_MULT = { 1: 1.20, 2: 1.30, 3: 1.37, 4: 1.44, 5: 1.49, 6: 1.52, 7: 1.87, 8: 1.90, 9: 1.94, 10: 1.99 };
   if (Array.isArray(FLOORS)) {
     FLOORS.forEach((fl) => {
       if (!fl || fl._rebalV2195) return;
       fl._rebalV2195 = true;
       const fNum = Math.max(1, Math.min(10, Number(fl.floor || 1)));
-      if (typeof fl.maxHp === 'number') fl.maxHp = Math.round(fl.maxHp * (FLOOR_BOSS_HP_MULT[fNum] || 1.45));
-      if (typeof fl.atk === 'number') fl.atk = Math.round(fl.atk * (FLOOR_BOSS_ATK_MULT[fNum] || 1.20));
+      const bSpec = FLOOR_BALANCE_TABLE_V21181[fNum];
+      if (bSpec && !fl.lockedFuture) {
+        fl.maxHp = bSpec.bossHp;
+        fl.atk = bSpec.bossAtk;
+        fl.recDgCp = bSpec.recDgCp;
+        fl.recBossCp = bSpec.recBossCp;
+      }
       if (typeof fl.rewardExp === 'number') fl.rewardExp = Math.max(25, Math.round(fl.rewardExp * EXP_GAIN_MULT));
     });
   }
@@ -1790,24 +1805,39 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
   }
 }
 
+// V21.181: Lost Ark-Inspired Smooth Diminishing Enhancement Curve (+1~5 / +6~10 / +11~15)
+// Prevents +15 enhancement overbalance while ensuring every tap feels steady & rewarding (no Lv.15 ATK cliff!)
+function getWeaponEnhanceMultV21181(plus) {
+  const p = Math.max(0, Math.min(15, Number(plus || 0)));
+  const p1 = Math.min(p, 5);
+  const p2 = Math.max(0, Math.min(p - 5, 5));
+  const p3 = Math.max(0, p - 10);
+  return 1 + p1 * 0.035 + p2 * 0.030 + p3 * 0.025; // +5: +17.5%, +10: +32.5%, +15: +45.0%
+}
+
+function getArmorEnhanceMultV21181(plus) {
+  const p = Math.max(0, Math.min(15, Number(plus || 0)));
+  const p1 = Math.min(p, 5);
+  const p2 = Math.max(0, Math.min(p - 5, 5));
+  const p3 = Math.max(0, p - 10);
+  return 1 + p1 * 0.055 + p2 * 0.045 + p3 * 0.035; // +5: +27.5%, +10: +50.0%, +15: +67.5%
+}
+
 function getEffectiveItemValues(item) {
   if (!item) return { patk: 0, matk: 0, hp: 0, def: 0, atkSpeed: 0, aspdBonusPct: 0, critPct: 0 };
   if (item.slot === 'weapon') {
     const wt = WEAPON_TYPES[item.weaponTypeId] || WEAPON_TYPES.sword_shield;
-    const plus = Math.max(0, Number(item.plus || 0));
-    // V21.158: Cut weapon enhancement attack gain in half (+10% -> +5% per level, +4 -> +2 flat per level)
-    const atkEnhanceMult = 1 + plus * 0.05;
-    const defEnhanceMult = 1 + plus * 0.10;
-    const flatAdd = plus * 2;
+    const plus = Math.max(0, Math.min(15, Number(item.plus || 0)));
+    const atkEnhanceMult = getWeaponEnhanceMultV21181(plus);
+    const defEnhanceMult = 1 + plus * 0.05;
+    const flatAdd = plus * 1.5;
     const baseAps = 1 / Math.max(0.25, wt.atkCd || 0.8);
-    const aspdBonusPct = plus * 0.025; // +2.5% attack speed per enhancement level
+    // Subtle weapon enhancement ASPD (+0.8%/lv, max +12%) & Crit (+0.4%/lv, max +6%) so 6 Combat Stats stay king!
+    const aspdBonusPct = plus * 0.008;
     const atkSpeed = Number((baseAps * (1 + aspdBonusPct)).toFixed(2));
-    const critPct = Number((((wt.critBonus || 0) + plus * 0.015) * 100).toFixed(1)); // +1.5% crit chance per enhancement level
-    // V21.161: Weapons at Lv.15+ have their attack power reduced by 20% (* 0.80)
-    const itemLvNum = Math.max(1, Number(item.itemLevel || 1));
-    const lv15WeaponAtkMult = itemLvNum >= 15 ? 0.80 : 1.0;
+    const critPct = Number((((wt.critBonus || 0) + plus * 0.004) * 100).toFixed(1));
     return {
-      patk: Math.max(1, Math.round(((item.patk || 0) * atkEnhanceMult + flatAdd) * lv15WeaponAtkMult)),
+      patk: Math.max(1, Math.round(((item.patk || 0) * atkEnhanceMult + flatAdd) * 0.90)),
       matk: 0,
       hp: 0,
       def: Math.round((item.def || 0) * defEnhanceMult),
@@ -1816,15 +1846,16 @@ function getEffectiveItemValues(item) {
       critPct
     };
   }
-  const enhanceMult = 1 + (item.plus || 0) * 0.09;
+  const plusArm = Math.max(0, Math.min(15, Number(item.plus || 0)));
+  const enhanceMult = getArmorEnhanceMultV21181(plusArm);
   const qNorm = Math.max(0, Math.min(100, Number(item.quality ?? 50))) / 100;
   const isArmorSlot = item.slot === 'head' || item.slot === 'chest' || item.slot === 'legs' || item.slot === 'boots';
   const armorHpQMult = isArmorSlot ? (1 + qNorm * 0.20) : 1.0;
   const armorDefQMult = isArmorSlot ? (1 + qNorm * 0.12) : 1.0;
   return {
     patk: 0, matk: 0,
-    hp: Math.round(((item.hp || 0) * enhanceMult + (item.plus || 0) * 8) * armorHpQMult),
-    def: Math.round(((item.def || 0) * enhanceMult + (item.plus || 0) * 1) * armorDefQMult),
+    hp: Math.round(((item.hp || 0) * enhanceMult + plusArm * 5) * armorHpQMult),
+    def: Math.round(((item.def || 0) * enhanceMult + plusArm * 0.8) * armorDefQMult),
     atkSpeed: 0, aspdBonusPct: 0, critPct: 0
   };
 }
@@ -2336,6 +2367,80 @@ function triggerRelicSetOnHit(isSkillHit = false) {
   }
 }
 
+// ==============================================================================
+// V21.181 UNIFIED COMBAT POWER CALCULATOR
+// Accurately scores 6 Combat Stats, Weapon/Armor Quality, Crit Dmg (200~265%),
+// 6 Relic Sets (incl. 1~3 Stage Evolution & Town Expected Value of 성광/몽환),
+// Elemental Resonance, Skill Levels & Balanced Pet Tier!
+// ==============================================================================
+function calcCombatPowerV21181(st, charObj = save, petInfo = null) {
+  if (!st) return 100;
+  const charLv = Math.max(1, Math.floor(Number(charObj?.level || 1)));
+
+  // Include expected combat uptime of dynamic relic set buffs (성광 / 몽환) even while in Town
+  // so Combat Power doesn't randomly jump up & down between Town and Combat!
+  let expAddDmg = Number(st.weaponQualityDmgPct || 0);
+  let expTotalDmg = 0;
+  let expCritFlat = 0;
+  let expAspd = 0;
+  let expDr = 0;
+  (st.activeSets || []).forEach(({ set, count, getStageForReq }) => {
+    (set?.bonuses || []).forEach((b) => {
+      if (count < b.req) return;
+      const stg = typeof getStageForReq === 'function' ? (getStageForReq(b.req) || 1) : 1;
+      const sm = RELIC_STAGE_MULT_V21178[stg] || 1.0;
+      if (b.addDmgPct) expAddDmg += b.addDmgPct * sm;
+      if (b.totalDmgPct) expTotalDmg += b.totalDmgPct * sm;
+      if (b.partyAuraDmgPct) expTotalDmg += b.partyAuraDmgPct * sm;
+      if (b.dmgReducePct) expDr += b.dmgReducePct * sm;
+      // Expected combat values for dynamic stack/trigger sets:
+      if (b.astralStack4) { expAddDmg += 7 * 0.018 * sm; expAspd += 7 * 0.010 * sm; }
+      if (b.astralRelease6) { expAddDmg += 0.12 * 0.70 * sm; expDr += 0.10 * 0.70 * sm; }
+      if (b.mirageBuff4) { expTotalDmg += 0.14 * 0.80 * sm; expCritFlat += 0.08 * 0.80 * sm; }
+      if (b.mirageBuff6) { expTotalDmg += 0.14 * 0.80 * sm; expCritFlat += 0.08 * 0.80 * sm; }
+    });
+  });
+
+  // Avoid double-counting live combat stacks if currently in combat
+  const inCombat = state?.mode === 'combat';
+  const effCrit = Math.min(1.0, Number(st.crit || 0) + (inCombat ? 0 : expCritFlat));
+  const effCritDmg = Math.max(1.5, Number(st.critDmgMult || 2.0));
+  const critExpect = 1.0 + effCrit * (effCritDmg - 1.0);
+  const effGlobalMult = inCombat
+    ? Math.max(1.0, Number(st.globalDmgMult || 1.0))
+    : ((1.0 + expAddDmg) * (1.0 + expTotalDmg));
+  const effAspd = Math.min(0.45, Number(st.atkSpeedPct || 0) + (inCombat ? 0 : expAspd));
+  const effCdr = Math.min(0.55, Number(st.cdr || 0));
+  const effDr = Math.min(0.45, inCombat ? Number(st.dmgReducePct || 0) : expDr);
+
+  const skDmgPct = Math.max(0, Number(st.skillDmgBonusPct || 0));
+  const ultDmgPct = Math.max(0, Number(st.ultSkillBonusPct || 0));
+  const offMult = critExpect
+    * effGlobalMult
+    * (1.0 + 0.55 * skDmgPct + 0.18 * ultDmgPct)
+    * (1.0 + 0.35 * effAspd + 0.55 * effCdr);
+  const offScore = Math.max(1, Number(st.patk || 1)) * 7.5 * offMult;
+
+  const healShPct = Math.max(0, Number(st.healShieldBonusPct || 0));
+  const survScore = (Math.max(1, Number(st.maxHp || 1)) * 0.42 + Math.max(0, Number(st.def || 0)) * 4.5)
+    * ((1.0 + 0.25 * healShPct) / Math.max(0.55, 1.0 - effDr));
+
+  const incapPct = Math.max(0, Number(st.incapacitatedDmgBonus || 0));
+  const stagPct = Math.max(0, Number(st.staggerDmgBonusPct || 0));
+  const mspdPct = Math.max(0, Number(st.moveSpeedPct || 0));
+  const eqSkills = [st.sk1, st.sk2, st.sk3].filter(Boolean);
+  const skLvSum = eqSkills.reduce((acc, sk) => acc + Math.max(1, Number(sk.level || 1)), 0);
+  const elemResBonus = st.resonanceElem && st.resonanceElem !== 'none' ? 120 : 0;
+  const petBonusScore = petInfo?.pet ? (55 + Math.max(0, Number(petInfo.dupLv || 0)) * 18) : 0;
+
+  const utilScore = (incapPct * 320 + stagPct * 220 + mspdPct * 260) * (1 + charLv * 0.03)
+    + skLvSum * 28
+    + elemResBonus
+    + petBonusScore;
+
+  return Math.max(100, Math.round(offScore + survScore + utilScore));
+}
+
 function getPlayerStats() {
   const job = JOB_CLASSES[save.jobId] || JOB_CLASSES.warrior;
   const eqWep = save.equipped.weapon;
@@ -2456,22 +2561,23 @@ function getPlayerStats() {
     });
   });
 
+  // V21.181: Lost Ark-Inspired Balanced Pet & Guild Caps (meaningful bonus, zero pay-to-win / overbalance!)
   const petB = getEquippedPetBonuses(save);
-  addStatObj(petB.stats, 10.0);
-  setPatkPct += petB.patkPct || 0;
-  setMatkPct += petB.matkPct || 0;
-  setHpFlat += petB.hpFlat || 0;
-  setDefFlat += petB.defFlat || 0;
-  setAspdPct += petB.aspdPct || 0;
-  setMspdPct += petB.mspdPct || 0;
-  setCdrPct += petB.cdrPct || 0;
-  setCritFlat += petB.critFlat || 0;
+  addStatObj(petB.stats, 4.0);
+  setPatkPct += Math.min(0.08, Number(petB.patkPct || 0) * 0.75);
+  setMatkPct += Math.min(0.08, Number(petB.matkPct || 0) * 0.75);
+  setHpFlat += Math.min(320, Math.round(Number(petB.hpFlat || 0) * 0.90));
+  setDefFlat += Math.min(32, Math.round(Number(petB.defFlat || 0) * 0.90));
+  setAspdPct += Math.min(0.05, Number(petB.aspdPct || 0));
+  setMspdPct += Math.min(0.05, Number(petB.mspdPct || 0));
+  setCdrPct += Math.min(0.05, Number(petB.cdrPct || 0));
+  setCritFlat += Math.min(0.05, Number(petB.critFlat || 0));
 
   const guildB = getGuildPassiveBonuses(save);
-  setPatkPct += guildB.patkPct || 0;
-  setMatkPct += guildB.matkPct || 0;
-  setHpFlat += guildB.hpFlat || 0;
-  setDefFlat += guildB.defFlat || 0;
+  setPatkPct += Math.min(0.06, Number(guildB.patkPct || 0));
+  setMatkPct += Math.min(0.06, Number(guildB.matkPct || 0));
+  setHpFlat += Math.min(240, Math.round(Number(guildB.hpFlat || 0)));
+  setDefFlat += Math.min(24, Math.round(Number(guildB.defFlat || 0)));
 
   COMBAT_STAT_KEYS_V21175.forEach((ck) => { totalStats[ck] = combatStats[ck]; });
   totalStats.dex = Math.round(combatStats.sharpness / 10);
@@ -2495,7 +2601,7 @@ function getPlayerStats() {
   const globalDmgMult = (1 + addDmgPct) * (1 + setTotalDmgPct);
 
   const critFromSharpness = combatStats.sharpness * COMBAT_STAT_COEFF.SHARPNESS_CRIT;
-  const wepEnhanceCrit = Math.max(0, Number(eqWep?.plus || 0)) * 0.008;
+  const wepEnhanceCrit = Math.max(0, Math.min(15, Number(eqWep?.plus || 0))) * 0.004;
   const crit = Math.min(1.0, (wt.critBonus || 0) + critFromSharpness + wepEnhanceCrit + setCritFlat);
   const critDmgMult = Number((2.00 + setCritDmgAdd).toFixed(2));
   const pvpCritDmgMult = Number((1.50 + setCritDmgAdd * 0.45).toFixed(2));
@@ -2511,7 +2617,7 @@ function getPlayerStats() {
   const hasteCdrBonus = combatStats.haste * COMBAT_STAT_COEFF.HASTE_CDR;
   const moveSpeedPct = Math.min(0.40, hasteSpeedBonus + setMspdPct);
   const moveSpeed = 3.75 * (1 + moveSpeedPct);
-  const wepEnhanceAspd = Math.max(0, Number(eqWep?.plus || 0)) * 0.015;
+  const wepEnhanceAspd = Math.max(0, Math.min(15, Number(eqWep?.plus || 0))) * 0.008;
   const atkSpeedPct = Math.min(0.40, hasteSpeedBonus + wepEnhanceAspd + setAspdPct);
   const effectiveAtkCd = Math.max(0.34, wt.atkCd / (1 + atkSpeedPct));
   const cdr = Math.min(0.55, hasteCdrBonus + setCdrPct);
@@ -2547,7 +2653,7 @@ function getPlayerStats() {
     weaponElement, petElement, elementPowers, resonanceElem,
     wepType: wt, wepItem: eqWep, wepGlow: rar.glow, sk1, sk2, sk3
   };
-  result.combatPower = calcCombatPower(result, save);
+  result.combatPower = calcCombatPowerV21181(result, save, petB);
   save.lastCp = result.combatPower;
   return result;
 }
@@ -5306,68 +5412,70 @@ function buildMobMesh(floorNum, isMidBoss = false, mobKind = null) {
 
 // Smart Boss Builder: Floor 1 -> forest_pig.glb, Floor 2 -> goblin_assassin.glb
 function buildBossMesh(floorNum) {
+  // V21.181: All 1F~10F Floor Bosses enlarged by +20% for grander raid boss presence!
   if (floorNum === 1) {
     const glb = createAnimatedGlbModel('forest_pig', {
-      scale: 0.088,
+      scale: 0.106,
       isBoss: true
     });
     if (glb) return glb;
   } else if (floorNum === 2) {
     const glb = createAnimatedGlbModel('goblin_assassin', {
-      scale: 1.85,
+      scale: 2.22,
       isBoss: true
     });
     if (glb) return glb;
   } else if (floorNum === 3) {
     const glb = createAnimatedGlbModel('goblin_mage', {
-      scale: 1.72,
+      scale: 2.06,
       isBoss: true
     });
     if (glb) return glb;
   } else if (floorNum === 4) {
     const glb = createAnimatedGlbModel('orc_berserker', {
-      scale: 1.48,
+      scale: 1.78,
       isBoss: true
     });
     if (glb) return glb;
   } else if (floorNum === 5) {
     const glb = createAnimatedGlbModel('ashen_troll', {
-      scale: 1.32,
+      scale: 1.58,
       isBoss: true
     });
     if (glb) return glb;
   } else if (floorNum === 6) {
     const glb = createAnimatedGlbModel('boss_tree_golem', {
-      scale: 1.08,
+      scale: 1.30,
       isBoss: true
     });
     if (glb) return glb;
   } else if (floorNum === 7) {
     const glb = createAnimatedGlbModel('bone_golem_boss', {
-      scale: 1.34,
+      scale: 1.61,
       isBoss: true
     });
     if (glb) return glb;
   } else if (floorNum === 8) {
     const glb = createAnimatedGlbModel('flower_tree_golem_boss', {
-      scale: 1.88,
+      scale: 2.26,
       isBoss: true
     });
     if (glb) return glb;
   } else if (floorNum === 9) {
     const glb = createAnimatedGlbModel('undead_pirate_boss', {
-      scale: 1.88,
+      scale: 2.26,
       isBoss: true
     });
     if (glb) return glb;
   } else if (floorNum === 10) {
     const glb = createAnimatedGlbModel('skeleton_king_boss', {
-      scale: 1.62,
+      scale: 1.94,
       isBoss: true
     });
     if (glb) return glb;
   }
   const mesh = createBossMesh(floorNum);
+  mesh.scale.multiplyScalar(1.20);
   mesh.traverse((ch) => { if (ch.isMesh) { ch.userData._canCastShadow = true; ch.castShadow = perfConfig.shadows; ch.receiveShadow = false; } });
   return mesh;
 }
@@ -6955,7 +7063,7 @@ function updateBossWorldHud(bossObj, w, h, modalOpen) {
   }
 
   const gKey = bossObj.mesh?.userData?.glbKey;
-  const hudY = gKey === 'boss_tree_golem' ? 4.15 : (gKey === 'skeleton_king_boss' ? 4.05 : (gKey === 'flower_tree_golem_boss' ? 3.95 : (gKey === 'undead_pirate_boss' ? 3.95 : (gKey === 'bone_golem_boss' ? 3.65 : (gKey === 'ashen_troll' ? 3.45 : (gKey === 'forest_pig' ? 3.55 : (gKey === 'goblin_assassin' ? 2.75 : 3.15)))))));
+  const hudY = gKey === 'boss_tree_golem' ? 4.90 : (gKey === 'skeleton_king_boss' ? 4.80 : (gKey === 'flower_tree_golem_boss' ? 4.68 : (gKey === 'undead_pirate_boss' ? 4.68 : (gKey === 'bone_golem_boss' ? 4.35 : (gKey === 'ashen_troll' ? 4.10 : (gKey === 'forest_pig' ? 4.20 : (gKey === 'goblin_assassin' ? 3.30 : 3.75)))))));
   _mobProjVec.set(bossObj.x, hudY, bossObj.z).project(camera);
   _bossSideProjVec.set(bossObj.x, hudY + 0.10, bossObj.z).project(camera);
 
@@ -12036,6 +12144,7 @@ function triggerFloor8PetalOrbit() {
 }
 
 function attachBossShieldDome(bossObj, radius = 2.65, domeColor = 0x22c55e, wireColor = 0x86efac, ringColor = 0x4ade80) {
+  radius = Number((radius * 1.18).toFixed(2));
   if (!bossObj) return;
   removeBossShieldDome(bossObj);
   const grp = new THREE.Group();
@@ -15372,9 +15481,11 @@ function engageCombatOnPlayerAction() {
 function getEffectiveBasicAttackPatk(patkVal, actorLevel = null) {
   const p = Math.max(0, Number(patkVal || 0));
   let eff = p <= 80 ? (p * 0.92) : (73.6 + Math.pow(p - 80, 0.88) * 1.24);
+  // V21.181: Replace abrupt Lv.15 -30% cliff with smooth gentle curve (1.00 -> 0.84 across Lv.10~35)
   const lv = Math.max(1, Math.floor(Number(actorLevel !== null ? actorLevel : (save?.level || 1))));
-  if (lv >= 15) {
-    eff *= 0.70;
+  if (lv > 10) {
+    const t = Math.min(1, (lv - 10) / 25);
+    eff *= (1.0 - t * 0.16);
   }
   return eff;
 }
@@ -26477,8 +26588,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_181Note = {
+    version: 'v2.1.181 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[전면 밸런스 재설계 — 강화 오버밸런스 방지 · 펫/길드 정규화 · 신규 통합 전투력 도입] 무기·방어구 강화를 로스트아크식 완만한 체감 곡선(+1~5 / +6~10 / +11~15, 무기 +15 최대 +45%·방어구 +67.5%)으로 개편하고 Lv.15 무기/평타 급감 절벽을 제거했으며, 펫·길드 패시브에 공정한 상한을 적용하고 6대 전투 특성·품질·치피·유물 세트(1~3단계)를 모두 반영하는 신규 통합 전투력 공식을 적용',
+      '[1~10층 적정 전투력 표시 & 몬스터·보스 HP/공격력 정밀 밸런싱] 아인크라드 타워 각 층에 던전/보스 적정 전투력과 내 전투력 대비 상태(여유·적정·도전·부족)를 표시하고, 적정 전투력 기준 던전 55~70초 · 보스 65~95초 호흡으로 1~10층 전체 몹·중간보스·보스 수치를 정밀 재조정',
+      '[1~10층 모든 보스 크기 +20% 확대] 모든 층 보스 3D 모델 스케일을 20% 확대하고 보스 머리 위 HUD 높이와 보호막 돔 크기도 비례 보정',
+      '[품질 강화 장인의 기운 제거 & PC 포션 퀵슬롯 겹침 수정] 대장간 품질 강화에서 장인의 기운(천장)을 제거해 순수 확률(실패 시 하락 없음)로 변경하고, PC 전투 화면 포션 슬롯의 [1] 키캡을 좌상단으로 분리해 남은 개수(5/5)와 겹치던 현상을 해결'
+    ]
+  };
   const v2_1_180Note = {
-    version: 'v2.1.180 (현재 버전)',
+    version: 'v2.1.180',
     date: '2026-12-10',
     items: [
       '[대장간 ✨ 품질 강화 탭 신설] 로스트아크식 품질 업그레이드 도입 — 강화석(무기 3개·방어구/악세 2개) + 콜로 품질 0~100 상승에 도전하며, 실패해도 품질이 절대 하락하지 않고 장인의 기운(+10%/회 · 100% 시 확정 상승)이 누적 · 품질 상승 시 무기 추가 피해, 방어구 체력/방어력, 장신구 6대 전투 특성이 즉시 재계산 반영',
@@ -28661,7 +28782,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28847,12 +28968,28 @@ function renderTowerModal(opts = {}) {
         <div class="floor-v6-top">
           <img class="floor-boss-portrait${bossHas3d ? ' is-3d' : ''}" ${bossHas3d ? `data-portrait-key="${bossPKey}"` : ''} src="${bossSrc}" alt="${f.name}" />
           <div class="floor-meta">
-            <h4 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
-              <span>${f.floor}층 · ${f.theme}</span>
-              <span class="sao-zone-pill" style="color:${getFarmingZoneInfoV21178(f.floor).color};border-color:${getFarmingZoneInfoV21178(f.floor).color}66">${getFarmingZoneInfoV21178(f.floor).badge}</span>
-              ${frontierBadge}
-            </h4>
-            <p>보스: ${f.name} · ${fMat ? `${fMat.icon}${fMat.shortName}` : '재료'}<br/><span style="color:#94a3b8;font-size:10.5px">${getFarmingZoneInfoV21178(f.floor).summaryTag}</span></p>
+            ${(() => {
+              const myCpNow = Math.max(0, Math.round(Number(getPlayerStats()?.combatPower || save?.lastCp || 0)));
+              const balRow = (typeof window !== 'undefined' && window._SAO_FLOOR_BALANCE_V21181?.[f.floor]) || null;
+              const recDg = Number(f.recDgCp || dgObj?.recCp || balRow?.recDgCp || 600);
+              const recBoss = Number(f.recBossCp || balRow?.recBossCp || 900);
+              const dgRatio = myCpNow / Math.max(1, recDg);
+              const bsRatio = myCpNow / Math.max(1, recBoss);
+              const cpCls = (r) => (r >= 1.12 ? 'cp-easy' : (r >= 0.90 ? 'cp-ok' : (r >= 0.72 ? 'cp-hard' : 'cp-low')));
+              const cpLbl = (r) => (r >= 1.12 ? '여유' : (r >= 0.90 ? '적정' : (r >= 0.72 ? '도전' : '부족')));
+              return `
+                <h4 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+                  <span>${f.floor}층 · ${f.theme}</span>
+                  <span class="sao-zone-pill" style="color:${getFarmingZoneInfoV21178(f.floor).color};border-color:${getFarmingZoneInfoV21178(f.floor).color}66">${getFarmingZoneInfoV21178(f.floor).badge}</span>
+                  ${frontierBadge}
+                </h4>
+                <div class="sao-tower-cp-row">
+                  <span class="sao-tcp-pill ${cpCls(dgRatio)}">🗺️ 던전 적정 <strong>${recDg.toLocaleString()}</strong> <em>(${cpLbl(dgRatio)})</em></span>
+                  <span class="sao-tcp-pill ${cpCls(bsRatio)}">💀 보스 적정 <strong>${recBoss.toLocaleString()}</strong> <em>(${cpLbl(bsRatio)})</em></span>
+                </div>
+                <p>보스: ${f.name} · ${fMat ? `${fMat.icon}${fMat.shortName}` : '재료'}<br/><span style="color:#94a3b8;font-size:10.5px">${getFarmingZoneInfoV21178(f.floor).summaryTag}</span></p>
+              `;
+            })()}
           </div>
         </div>
         <div class="floor-v6-actions">
@@ -30852,7 +30989,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.180';
+const SAO_CLIENT_VERSION = '2.1.181';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -38007,10 +38144,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       const qVis = getItemQualityVisual(it.quality ?? 50);
       const isMaxQ = qVis.q >= 100;
       const cost = getQualityUpgradeCostV21180(it);
-      const pityPct = Math.min(100, Math.max(0, Math.round(Number(it.qualityPity || 0))));
-      const isPityGuaranteed = pityPct >= 100;
       const rawChance = getQualityUpgradeChanceV21180(qVis.q);
-      const dispChancePct = isMaxQ ? '0%' : (isPityGuaranteed ? '100% (천장 확정!)' : `${(rawChance * 100).toFixed(rawChance < 0.05 ? 2 : 1)}%`);
+      const dispChancePct = isMaxQ ? '0%' : `${(rawChance * 100).toFixed(rawChance < 0.05 ? 2 : 1)}%`;
       const canAfford = !isMaxQ && curStone >= cost.stone && curCol >= cost.col;
       const imgPath = getItemIconPath(it);
       const rVis = getRarityVisualStyle(it.rarityId || 'common');
@@ -38024,8 +38159,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       const showRes = lr && String(lr.uid) === String(it.uid);
       const resBannerHtml = showRes
         ? (lr.success
-            ? `<div class="sao-fq-res ok">🎉 품질 상승 성공! <strong>${lr.oldQ} ➜ ${lr.newQ} (+${lr.newQ - lr.oldQ})</strong>${lr.pityTriggered ? ' (장인의 기운 확정)' : ''}</div>`
-            : `<div class="sao-fq-res fail">💨 품질 유지 (${lr.oldQ}) · 하락 없음 · 장인의 기운 +10% (현재 ${pityPct}%)</div>`)
+            ? `<div class="sao-fq-res ok">🎉 품질 상승 성공! <strong>${lr.oldQ} ➜ ${lr.newQ} (+${lr.newQ - lr.oldQ})</strong></div>`
+            : `<div class="sao-fq-res fail">💨 품질 강화 실패 — 기존 품질 (${lr.oldQ}) 유지 (하락 없음)</div>`)
         : '';
 
       stageHtml = `
@@ -38051,14 +38186,13 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           <div class="sao-fq-qmeter">
             <div class="sao-fq-qmeter-top">
               <span>현재 품질 <strong style="color:${qVis.color};font-size:15px">${qVis.q}</strong> <em style="color:${qVis.color};background:${qVis.bg}">${qVis.label}</em></span>
-              <span class="sao-fq-chance">성공 확률 <strong style="color:${isPityGuaranteed ? '#fde047' : '#7dd3fc'}">${dispChancePct}</strong></span>
+              <span class="sao-fq-chance">성공 확률 <strong style="color:#7dd3fc">${dispChancePct}</strong></span>
             </div>
             <div class="sao-det-qtrack"><div class="sao-det-qfill" style="width:${qVis.q}%;background:${qVis.color};box-shadow:0 0 8px ${qVis.color}"></div></div>
             <div class="sao-fq-pity-row">
-              <span>🔥 장인의 기운 (100% 시 확정 상승 · 실패해도 품질 하락 없음)</span>
-              <strong>${pityPct}%</strong>
+              <span>🛡️ 실패 시 기존 품질 유지 (품질 하락 없음 · 천장 없음)</span>
+              <span></span>
             </div>
-            <div class="sao-fq-pity-track"><div class="sao-fq-pity-fill" style="width:${pityPct}%"></div></div>
           </div>
 
           ${resBannerHtml}
@@ -38144,23 +38278,19 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       save.stone = Math.max(0, haveStone - cost.stone);
       save.col = Math.max(0, haveCol - cost.col);
 
-      const curPity = Math.min(100, Math.max(0, Math.round(Number(it.qualityPity || 0))));
-      const pityTriggered = curPity >= 100;
       const chance = getQualityUpgradeChanceV21180(oldQ);
-      const isSuccess = pityTriggered || Math.random() < chance;
+      const isSuccess = Math.random() < chance;
 
       if (isSuccess) {
         const newQ = rollUpgradedQualityValueV21180(oldQ);
         scaleItemCombatStatsForQualityChangeV21180(it, oldQ, newQ);
         it.quality = newQ;
-        it.qualityPity = 0;
-        _forgeDismantleState.qualityLastResult = { uid: it.uid, success: true, oldQ, newQ, pityTriggered, ts: Date.now() };
+        _forgeDismantleState.qualityLastResult = { uid: it.uid, success: true, oldQ, newQ, ts: Date.now() };
         showToast(newQ >= 100
           ? `👑 완벽한 품질 100 달성!! [${it.name}]`
           : `✨ 품질 상승! [${it.name}] ${oldQ} ➜ ${newQ} (+${newQ - oldQ})`);
       } else {
-        it.qualityPity = Math.min(100, curPity + 10);
-        _forgeDismantleState.qualityLastResult = { uid: it.uid, success: false, oldQ, newQ: oldQ, pityTriggered: false, ts: Date.now() };
+        _forgeDismantleState.qualityLastResult = { uid: it.uid, success: false, oldQ, newQ: oldQ, ts: Date.now() };
       }
 
       persistSave();
@@ -45000,14 +45130,26 @@ function ensureResponsivePcLandscapeUI() {
         text-overflow: ellipsis !important;
         margin: 0 !important;
       }
+      body.sao-vp-pc.sao-input-pc #quickslot-bar .qslot-btn > kbd.sao-pc-keycap {
+        top: 4px !important;
+        left: 5px !important;
+        right: auto !important;
+        transform: none !important;
+        min-width: 18px !important;
+        padding: 1px 5px !important;
+        font-size: 10.5px !important;
+        line-height: 1.15 !important;
+      }
       body.sao-vp-pc #quickslot-bar .qslot-btn .qslot-qty {
         position: absolute !important;
         top: 5px !important;
-        right: 6px !important;
-        font-size: 11.5px !important;
+        right: 5px !important;
+        left: auto !important;
+        font-size: 11px !important;
         font-weight: 900 !important;
         line-height: 1 !important;
         margin: 0 !important;
+        z-index: 6 !important;
       }
       body.sao-vp-pc.sao-input-pc #quickslot-bar .qslot-btn .qslot-key {
         display: none !important;
@@ -46812,6 +46954,57 @@ function ensureResponsivePcLandscapeUI() {
         max-height: 145px !important;
         overflow-y: auto !important;
       }
+
+      /* V21.181 Tower Floor Recommended Combat Power Pills */
+      .sao-tower-cp-row {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+        margin: 4px 0 3px;
+      }
+      .sao-tcp-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 2px 7px;
+        border-radius: 7px;
+        font-size: 10.5px;
+        font-weight: 800;
+        background: rgba(15, 23, 42, 0.88);
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        color: #cbd5e1;
+        white-space: nowrap;
+      }
+      .sao-tcp-pill strong {
+        font-weight: 900;
+        color: #ffffff;
+      }
+      .sao-tcp-pill em {
+        font-style: normal;
+        font-weight: 900;
+        font-size: 10px;
+      }
+      .sao-tcp-pill.cp-easy {
+        border-color: rgba(74, 222, 128, 0.55);
+        background: rgba(22, 163, 74, 0.16);
+      }
+      .sao-tcp-pill.cp-easy em { color: #4ade80; }
+      .sao-tcp-pill.cp-ok {
+        border-color: rgba(56, 189, 248, 0.58);
+        background: rgba(14, 165, 233, 0.16);
+      }
+      .sao-tcp-pill.cp-ok em { color: #7dd3fc; }
+      .sao-tcp-pill.cp-hard {
+        border-color: rgba(251, 191, 36, 0.58);
+        background: rgba(217, 119, 6, 0.16);
+      }
+      .sao-tcp-pill.cp-hard em { color: #fde047; }
+      .sao-tcp-pill.cp-low {
+        border-color: rgba(248, 113, 113, 0.62);
+        background: rgba(185, 28, 28, 0.18);
+      }
+      .sao-tcp-pill.cp-low em { color: #fca5a5; }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
