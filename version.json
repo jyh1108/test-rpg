@@ -1,9 +1,9 @@
 {
-  "version": "2.1.180",
+  "version": "2.1.181",
   "releasedAt": "2026-12-10",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 대장간 품질 강화·장비 계승 업데이트를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 전면 밸런스·UI 개선 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "대장간 ✨ 품질 강화(0~100·장인의 기운) 및 🔁 장비 계승(품질·강화·유물 세트 계승) 탭 추가"
+  "note": "신규 통합 전투력 + 강화/펫/1~10층 몬스터·보스 전면 밸런스 + 층별 적정 CP + 보스 +20% 확대 + 장인의 기운 제거 + PC 포션 겹침 수정"
 }
