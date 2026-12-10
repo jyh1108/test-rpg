@@ -1,9 +1,9 @@
 {
-  "version": "2.1.171",
+  "version": "2.1.172",
   "releasedAt": "2026-12-10",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검을 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 파티 시스템 업그레이드를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "마을 RTDB 반응속도 3배 개선(델타 동기화·115ms) 및 파티 보스 패턴 누락(4개 중 3개) 무손실 큐 해결"
+  "note": "점검 모드 재활성화 + PC 파티 모집/💀깜빡임 수정 + 파티 해산 전용 UI + 로스트아크식 실시간 입장 수락/거절 창 도입"
 }
