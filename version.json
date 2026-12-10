@@ -1,9 +1,9 @@
 {
-  "version": "2.1.174",
+  "version": "2.1.176",
   "releasedAt": "2026-12-10",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 가드 이펙트 개편 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 품질 바·6대 유물 세트 개편 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "가드 전방 방벽 이펙트 제거 및 무기 자체 발광 가드 모션 적용"
+  "note": "장비 품질(0~100) 등급 바 + 오리지널 6대 유물 세트(2/4/6세트) 및 무료 원터치 세트 변환 추가"
 }
