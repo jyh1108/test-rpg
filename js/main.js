@@ -26477,8 +26477,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_180Note = {
+    version: 'v2.1.180 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[대장간 ✨ 품질 강화 탭 신설] 로스트아크식 품질 업그레이드 도입 — 강화석(무기 3개·방어구/악세 2개) + 콜로 품질 0~100 상승에 도전하며, 실패해도 품질이 절대 하락하지 않고 장인의 기운(+10%/회 · 100% 시 확정 상승)이 누적 · 품질 상승 시 무기 추가 피해, 방어구 체력/방어력, 장신구 6대 전투 특성이 즉시 재계산 반영',
+      '[대장간 🔁 장비 계승 탭 신설 (품질·강화·유물 세트 계승)] 같은 부위의 기존 장비를 새 장비에 계승해 두 장비 중 더 높은 품질을 무조건 보존하고, 동일 티어는 강화 100%·세트 진화 단계까지 그대로 계승 / 상위 티어(예: 1티어 → 2티어 0강)는 강화를 40% 소프트리셋 계승(+15강 → +6강) · 착용 중인 장비를 재료로 쓰면 새 장비가 자동으로 즉시 장착'
+    ]
+  };
   const v2_1_179Note = {
-    version: 'v2.1.179 (현재 버전)',
+    version: 'v2.1.179',
     date: '2026-12-10',
     items: [
       '[랜덤 유물 세트 변환 & 유지/적용 선택 도입] 🔮 세트 코어 1개 + 1,200 Col로 현재 세트를 제외한 5종 중 하나를 랜덤 변환하고, [기존 세트]와 [새 세트] 옵션을 나란히 비교한 뒤 [↩️ 기존 세트 유지] 또는 [✅ 새 세트 적용]을 직접 선택할 수 있도록 개편',
@@ -28653,7 +28661,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -30844,7 +30852,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.179';
+const SAO_CLIENT_VERSION = '2.1.180';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -35580,7 +35588,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       const btn = target.closest('button');
       const bTxt = (btn?.textContent || '').trim();
       const isModalClose = Boolean(btn && (btn.classList.contains('modal-close') || btn.id?.includes('close') || (/^[×✕X]$/.test(bTxt) && !btn.closest('.inv-detail-card'))));
-      const isTopTab = Boolean(btn && /^(장비\s*강화|장비\s*제작|🔥?\s*장비\s*분해)$/.test(bTxt));
+      const isTopTab = Boolean(btn && /^(장비\s*강화|장비\s*제작|🔥?\s*장비\s*분해|✨?\s*품질\s*강화|🔁?\s*장비\s*계승)$/.test(bTxt));
       if (isModalClose || isTopTab) {
         _modalScrollSnap['modal-forge'].entries = [];
         _modalScrollSnap['modal-forge'].winY = 0;
@@ -37215,11 +37223,18 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
   // === v21.78 FORGE CUSTOM TABS: 1F~10F CRAFT + ENHANCE-STYLE 5-COL RARITY-BORDER DISMANTLE ===
   const _forgeDismantleState = {
-    mode: 'enhance', // 'enhance' | 'craft' | 'dismantle'
+    mode: 'enhance', // 'enhance' | 'craft' | 'quality' | 'transfer' | 'dismantle'
     locFilter: 'all', // 'all' | 'bag' | 'storage'
     selectedUids: new Set(),
     craftFloor: null,
-    lastCrafted: null // { item, loc }
+    lastCrafted: null, // { item, loc }
+    qualityLoc: 'all', // 'all' | 'equipped' | 'bag' | 'storage'
+    qualityUid: null,
+    qualityLastResult: null,
+    transferTargetUid: null,
+    transferSourceUid: null,
+    transferInheritSet: true,
+    transferLastResult: null
   };
 
   const FORGE_CRAFT_COL_COSTS = {
@@ -37297,7 +37312,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     Array.from(parentBox.children).forEach((ch) => {
       if (ch === tabBar) { afterTabBar = true; return; }
       if (!afterTabBar) return;
-      if (ch.id === 'sao-forge-dismantle-pane' || ch.id === 'sao-forge-craft-pane') return;
+      if (ch.id === 'sao-forge-dismantle-pane' || ch.id === 'sao-forge-craft-pane' || ch.id === 'sao-forge-quality-pane' || ch.id === 'sao-forge-transfer-pane') return;
       if (ch.dataset.saoFdHidden !== '1') {
         ch.dataset.saoFdOrigDisp = ch.style.display || '';
         ch.dataset.saoFdHidden = '1';
@@ -37306,20 +37321,29 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     });
   }
 
+  function removeAllCustomForgePanes(forgeModal, exceptId = null) {
+    if (!forgeModal) return;
+    ['sao-forge-dismantle-pane', 'sao-forge-craft-pane', 'sao-forge-quality-pane', 'sao-forge-transfer-pane'].forEach((pid) => {
+      if (pid !== exceptId) forgeModal.querySelector(`#${pid}`)?.remove();
+    });
+  }
+
   function closeForgeDismantlePane(forgeModal) {
     _forgeDismantleState.mode = 'enhance';
     _forgeDismantleState.selectedUids.clear();
     _forgeDismantleState.lastCrafted = null;
+    _forgeDismantleState.qualityLastResult = null;
+    _forgeDismantleState.transferLastResult = null;
     if (!forgeModal) return;
-    forgeModal.querySelector('#sao-forge-dismantle-pane')?.remove();
-    forgeModal.querySelector('#sao-forge-craft-pane')?.remove();
+    removeAllCustomForgePanes(forgeModal, null);
     forgeModal.querySelectorAll('[data-sao-fd-hidden="1"]').forEach((el) => {
       el.style.display = el.dataset.saoFdOrigDisp || '';
       delete el.dataset.saoFdHidden;
       delete el.dataset.saoFdOrigDisp;
     });
-    const disBtn = forgeModal.querySelector('#btn-sao-forge-dismantle-tab');
-    if (disBtn) disBtn.classList.remove('active');
+    ['#btn-sao-forge-dismantle-tab', '#btn-sao-forge-quality-tab', '#btn-sao-forge-transfer-tab'].forEach((sel) => {
+      forgeModal.querySelector(sel)?.classList.remove('active');
+    });
   }
 
   function showForgeCraftRatesModal(forgeModal, fl) {
@@ -37373,7 +37397,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     const craftBtn = btns.find((b) => /^장비\s*제작$/.test((b.textContent || '').replace(/[^\uAC00-\uD7A3\s]/g, '').trim()));
     btns.forEach((b) => b.classList.toggle('active', b === craftBtn));
 
-    forgeModal.querySelector('#sao-forge-dismantle-pane')?.remove();
+    removeAllCustomForgePanes(forgeModal, 'sao-forge-craft-pane');
     hideOriginalForgeBodySiblings(tabBar);
 
     let pane = forgeModal.querySelector('#sao-forge-craft-pane');
@@ -37584,7 +37608,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       b.classList.toggle('active', b.id === 'btn-sao-forge-dismantle-tab');
     });
 
-    forgeModal.querySelector('#sao-forge-craft-pane')?.remove();
+    removeAllCustomForgePanes(forgeModal, 'sao-forge-dismantle-pane');
     hideOriginalForgeBodySiblings(tabBar);
 
     let pane = forgeModal.querySelector('#sao-forge-dismantle-pane');
@@ -37803,6 +37827,645 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     });
   }
 
+  // ============================================================================
+  // V21.180 FORGE QUALITY UPGRADE (✨ 품질 강화) & GEAR TRANSFER (🔁 장비 계승)
+  // ============================================================================
+  const FORGE_SLOT_KR_V21180 = {
+    weapon: '무기', head: '머리', chest: '몸통', legs: '다리',
+    boots: '신발', cloak: '망토', necklace: '목걸이', accessory: '반지'
+  };
+
+  function getAllOwnedGearEntriesV21180(locFilter = 'all') {
+    if (!save) return [];
+    const eqList = Object.entries(save.equipped || {})
+      .filter(([slot, it]) => it && ALL_EQUIP_SLOTS_V21177.has(slot))
+      .map(([, item]) => { ensureItemLevel(item); return { item, loc: 'equipped' }; });
+    const bagList = (Array.isArray(save.bag) ? save.bag : [])
+      .filter((it) => it && ALL_EQUIP_SLOTS_V21177.has(it.slot))
+      .map((item) => { ensureItemLevel(item); return { item, loc: 'bag' }; });
+    const stoList = (Array.isArray(save.storage) ? save.storage : [])
+      .filter((it) => it && ALL_EQUIP_SLOTS_V21177.has(it.slot))
+      .map((item) => { ensureItemLevel(item); return { item, loc: 'storage' }; });
+    if (locFilter === 'equipped') return eqList;
+    if (locFilter === 'bag') return bagList;
+    if (locFilter === 'storage') return stoList;
+    return [...eqList, ...bagList, ...stoList];
+  }
+
+  function scaleItemCombatStatsForQualityChangeV21180(item, oldQ, newQ) {
+    if (!item || !item.stats || typeof item.stats !== 'object') return;
+    const oq = Math.max(0, Math.min(100, Number(oldQ ?? 50)));
+    const nq = Math.max(0, Math.min(100, Number(newQ ?? 50)));
+    if (nq <= oq) return;
+    const oldMult = 0.75 + 0.45 * (oq / 100);
+    const newMult = 0.75 + 0.45 * (nq / 100);
+    const ratio = newMult / Math.max(0.1, oldMult);
+    Object.keys(item.stats).forEach((k) => {
+      const cur = Number(item.stats[k] || 0);
+      if (cur > 0) {
+        item.stats[k] = Math.max(cur, Math.round(cur * ratio));
+      }
+    });
+  }
+
+  function getQualityUpgradeCostV21180(item) {
+    if (!item) return { stone: 2, col: 500 };
+    if (item.slot === 'weapon') return { stone: 3, col: 800 };
+    return { stone: 2, col: 500 };
+  }
+
+  function getQualityUpgradeChanceV21180(rawQ) {
+    const q = Math.max(0, Math.min(100, Math.round(Number(rawQ ?? 50))));
+    if (q >= 100) return 0;
+    if (q < 30) return Math.max(0.45, 0.96 - q * 0.015);
+    if (q < 70) return Math.max(0.115, 0.45 - (q - 30) * 0.0085);
+    if (q < 90) return Math.max(0.024, 0.11 - (q - 70) * 0.0044);
+    if (q < 95) return Math.max(0.011, 0.022 - (q - 90) * 0.0026);
+    return Math.max(0.0025, 0.010 - (q - 95) * 0.0018);
+  }
+
+  function rollUpgradedQualityValueV21180(curQ) {
+    const q = Math.max(0, Math.min(99, Math.round(Number(curQ ?? 50))));
+    const rem = 100 - q;
+    if (rem <= 1) return 100;
+    // Skewed power curve: lower quality can jump big, high quality climbs carefully with rare jackpots!
+    const exp = q < 50 ? 1.85 : (q < 80 ? 2.55 : (q < 92 ? 3.25 : 3.9));
+    let gain = 1 + Math.floor(Math.pow(Math.random(), exp) * rem);
+    // Small exciting jackpot roll for 90~100!
+    if (q >= 70 && Math.random() < 0.06) {
+      gain = Math.max(gain, Math.min(rem, Math.ceil(rem * (0.45 + Math.random() * 0.55))));
+    }
+    return Math.min(100, q + Math.max(1, gain));
+  }
+
+  function getItemTierChapterV21180(item) {
+    if (!item) return 1;
+    if (typeof item.tierChapter === 'number' && item.tierChapter >= 1) return Math.floor(item.tierChapter);
+    const fl = Math.max(1, Number(item.floor || 1));
+    return Math.max(1, Math.ceil(fl / 10));
+  }
+
+  function previewGearTransferV21180(target, source, inheritSet = true) {
+    if (!target || !source || target.uid === source.uid) return null;
+    if (target.slot !== source.slot) return null;
+    ensureItemLevel(target);
+    ensureItemLevel(source);
+
+    const oldQ = Math.max(0, Math.min(100, Math.round(Number(target.quality ?? 50))));
+    const srcQ = Math.max(0, Math.min(100, Math.round(Number(source.quality ?? 50))));
+    const newQ = Math.max(oldQ, srcQ);
+
+    const tTier = getItemTierChapterV21180(target);
+    const sTier = getItemTierChapterV21180(source);
+    const isNextTier = tTier > sTier;
+
+    const oldPlus = Math.max(0, Math.floor(Number(target.plus || 0)));
+    const srcPlus = Math.max(0, Math.floor(Number(source.plus || 0)));
+    const transferredPlus = isNextTier ? Math.floor(srcPlus * 0.40) : srcPlus;
+    const newPlus = Math.min(15, Math.max(oldPlus, transferredPlus));
+
+    const isSetSlot = SET_GEAR_SLOTS_V21176.has(target.slot);
+    const oldStage = isSetSlot ? getRelicSetStage(target) : 0;
+    const srcStage = isSetSlot ? getRelicSetStage(source) : 0;
+    const newStage = isSetSlot ? (isNextTier ? oldStage : Math.max(oldStage, srcStage)) : 0;
+
+    const oldSetId = isSetSlot ? (getRelicSetDefForItem(target)?.id || 'relic_astral') : null;
+    const srcSetId = isSetSlot ? (getRelicSetDefForItem(source)?.id || null) : null;
+    const newSetId = isSetSlot ? ((inheritSet && srcSetId) ? srcSetId : oldSetId) : null;
+
+    const colCost = isNextTier ? 2000 : 1000;
+    const hasGain = (newQ > oldQ) || (newPlus > oldPlus) || (newStage > oldStage) || (Boolean(newSetId) && newSetId !== oldSetId);
+
+    return {
+      isNextTier, tTier, sTier,
+      oldQ, srcQ, newQ,
+      oldPlus, srcPlus, newPlus,
+      isSetSlot, oldStage, srcStage, newStage,
+      oldSetId, srcSetId, newSetId,
+      colCost,
+      hasGain
+    };
+  }
+
+  function removeItemEntryFromOwnerV21180(entry) {
+    if (!save || !entry || !entry.item) return false;
+    const uidStr = String(entry.item.uid || '');
+    if (entry.loc === 'equipped') {
+      if (save.equipped?.[entry.item.slot]?.uid === entry.item.uid) {
+        save.equipped[entry.item.slot] = null;
+        return true;
+      }
+    } else if (entry.loc === 'bag' && Array.isArray(save.bag)) {
+      const idx = save.bag.findIndex((x) => x && String(x.uid) === uidStr);
+      if (idx >= 0) { save.bag.splice(idx, 1); return true; }
+    } else if (entry.loc === 'storage' && Array.isArray(save.storage)) {
+      const idx = save.storage.findIndex((x) => x && String(x.uid) === uidStr);
+      if (idx >= 0) { save.storage.splice(idx, 1); return true; }
+    }
+    return false;
+  }
+
+  function renderForgeQualityPane(forgeModal) {
+    if (!forgeModal || !save) return;
+    ensureGuildFixedSizeStyle();
+    const tabBar = forgeModal.querySelector('#btn-sao-forge-quality-tab')?.parentElement;
+    if (!tabBar) return;
+
+    Array.from(tabBar.querySelectorAll('button')).forEach((b) => {
+      b.classList.toggle('active', b.id === 'btn-sao-forge-quality-tab');
+    });
+
+    removeAllCustomForgePanes(forgeModal, 'sao-forge-quality-pane');
+    hideOriginalForgeBodySiblings(tabBar);
+
+    let pane = forgeModal.querySelector('#sao-forge-quality-pane');
+    if (!pane) {
+      pane = document.createElement('div');
+      pane.id = 'sao-forge-quality-pane';
+      tabBar.insertAdjacentElement('afterend', pane);
+    }
+
+    const allGear = getAllOwnedGearEntriesV21180('all');
+    const visibleGear = getAllOwnedGearEntriesV21180(_forgeDismantleState.qualityLoc);
+    let selEntry = allGear.find((e) => String(e.item.uid) === String(_forgeDismantleState.qualityUid || ''))
+      || visibleGear[0]
+      || allGear[0]
+      || null;
+    if (selEntry) {
+      _forgeDismantleState.qualityUid = selEntry.item.uid;
+    }
+
+    const eqCnt = getAllOwnedGearEntriesV21180('equipped').length;
+    const bagCnt = getAllOwnedGearEntriesV21180('bag').length;
+    const stoCnt = getAllOwnedGearEntriesV21180('storage').length;
+    const curCol = Math.max(0, Math.floor(Number(save.col || 0)));
+    const curStone = Math.max(0, Math.floor(Number(save.stone || 0)));
+
+    let stageHtml = `<div class="sao-fq-empty">품질 강화를 진행할 장비가 없습니다.</div>`;
+    if (selEntry) {
+      const it = selEntry.item;
+      const qVis = getItemQualityVisual(it.quality ?? 50);
+      const isMaxQ = qVis.q >= 100;
+      const cost = getQualityUpgradeCostV21180(it);
+      const pityPct = Math.min(100, Math.max(0, Math.round(Number(it.qualityPity || 0))));
+      const isPityGuaranteed = pityPct >= 100;
+      const rawChance = getQualityUpgradeChanceV21180(qVis.q);
+      const dispChancePct = isMaxQ ? '0%' : (isPityGuaranteed ? '100% (천장 확정!)' : `${(rawChance * 100).toFixed(rawChance < 0.05 ? 2 : 1)}%`);
+      const canAfford = !isMaxQ && curStone >= cost.stone && curCol >= cost.col;
+      const imgPath = getItemIconPath(it);
+      const rVis = getRarityVisualStyle(it.rarityId || 'common');
+      const maxEffText = it.slot === 'weapon'
+        ? '추가 피해 +20.0%'
+        : ((it.slot === 'necklace' || it.slot === 'accessory' || it.slot === 'cloak')
+            ? '전투 특성 효율 120%'
+            : '체력 +20.0% · 방어력 +12.0%');
+
+      const lr = _forgeDismantleState.qualityLastResult;
+      const showRes = lr && String(lr.uid) === String(it.uid);
+      const resBannerHtml = showRes
+        ? (lr.success
+            ? `<div class="sao-fq-res ok">🎉 품질 상승 성공! <strong>${lr.oldQ} ➜ ${lr.newQ} (+${lr.newQ - lr.oldQ})</strong>${lr.pityTriggered ? ' (장인의 기운 확정)' : ''}</div>`
+            : `<div class="sao-fq-res fail">💨 품질 유지 (${lr.oldQ}) · 하락 없음 · 장인의 기운 +10% (현재 ${pityPct}%)</div>`)
+        : '';
+
+      stageHtml = `
+        <div class="sao-fq-stage">
+          <div class="sao-fq-head">
+            <div class="sao-fq-icon" style="border-color:${rVis.border};box-shadow:inset 0 0 10px ${rVis.glow}">
+              ${imgPath ? `<img src="${imgPath}" alt="" draggable="false" />` : '<span>⚔️</span>'}
+              ${(it.plus || 0) > 0 ? `<span class="sao-fd-plus">+${it.plus}</span>` : ''}
+            </div>
+            <div class="sao-fq-meta">
+              <div class="sao-fq-name-row">
+                <span class="sao-fq-loc ${selEntry.loc}">${selEntry.loc === 'equipped' ? '착용' : (selEntry.loc === 'bag' ? '가방' : '창고')}</span>
+                <strong style="color:${rVis.text}">${escapeSocialHtml(it.name)}</strong>
+              </div>
+              <div class="sao-fq-sub">${FORGE_SLOT_KR_V21180[it.slot] || it.slot} · Lv.${it.itemLevel || 1}${it.stats ? ` · ${formatStatBadges(it.stats)}` : ''}</div>
+              <div class="sao-fq-eff-row">
+                <span>현재: <strong style="color:${qVis.color}">${getItemQualityEffectSummary(it)}</strong></span>
+                <span class="sao-fq-max-hint">최대(100): ${maxEffText}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sao-fq-qmeter">
+            <div class="sao-fq-qmeter-top">
+              <span>현재 품질 <strong style="color:${qVis.color};font-size:15px">${qVis.q}</strong> <em style="color:${qVis.color};background:${qVis.bg}">${qVis.label}</em></span>
+              <span class="sao-fq-chance">성공 확률 <strong style="color:${isPityGuaranteed ? '#fde047' : '#7dd3fc'}">${dispChancePct}</strong></span>
+            </div>
+            <div class="sao-det-qtrack"><div class="sao-det-qfill" style="width:${qVis.q}%;background:${qVis.color};box-shadow:0 0 8px ${qVis.color}"></div></div>
+            <div class="sao-fq-pity-row">
+              <span>🔥 장인의 기운 (100% 시 확정 상승 · 실패해도 품질 하락 없음)</span>
+              <strong>${pityPct}%</strong>
+            </div>
+            <div class="sao-fq-pity-track"><div class="sao-fq-pity-fill" style="width:${pityPct}%"></div></div>
+          </div>
+
+          ${resBannerHtml}
+
+          <div class="sao-fq-action-row">
+            <div class="sao-fq-cost-chips">
+              <span class="${curStone >= cost.stone ? 'ok' : 'no'}">💎 강화석 ${cost.stone}개 <small>(보유 ${curStone})</small></span>
+              <span class="${curCol >= cost.col ? 'ok' : 'no'}">💰 ${cost.col.toLocaleString()} Col</span>
+            </div>
+            <button type="button" class="sao-fq-btn${canAfford ? '' : ' disabled'}" id="btn-sao-fq-upgrade" ${isMaxQ ? 'disabled' : ''}>
+              ${isMaxQ ? '★ 품질 100 완벽 달성!' : '✨ 품질 강화'}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    const tilesHtml = visibleGear.length === 0
+      ? `<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:12px;padding:20px 8px;">선택한 보관함에 장비가 없습니다.</div>`
+      : visibleGear.map(({ item, loc }) => {
+          const rId = item.rarityId || 'common';
+          const rVis = getRarityVisualStyle(rId);
+          const qVisT = getItemQualityVisual(item.quality ?? 50);
+          const isSel = selEntry && String(selEntry.item.uid) === String(item.uid);
+          const imgPath = getItemIconPath(item);
+          return `
+            <div class="sao-fd-tile sao-fq-tile rarity-${rId}${isSel ? ' selected' : ''}" data-fq-uid="${item.uid}" style="border-color:${isSel ? '#fde047' : rVis.border};box-shadow:inset 0 0 10px ${rVis.glow};">
+              <span class="sao-fd-loc ${loc}">${loc === 'equipped' ? '착용' : (loc === 'bag' ? '가방' : '창고')}</span>
+              ${(item.plus || 0) > 0 ? `<span class="sao-fd-plus">+${item.plus}</span>` : ''}
+              ${imgPath ? `<img src="${imgPath}" alt="" draggable="false" />` : `<span style="font-size:22px;">⚔️</span>`}
+              <span class="sao-fd-lv sao-fq-lv">Lv.${item.itemLevel || 1}</span>
+              <span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, qVisT.q)}%;background:${qVisT.color}"></span></span>
+            </div>
+          `;
+        }).join('');
+
+    pane.innerHTML = `
+      ${stageHtml}
+      <div class="sao-fq-subtabs">
+        <button type="button" class="sao-fd-subtab${_forgeDismantleState.qualityLoc === 'all' ? ' active' : ''}" data-fq-loc="all">전체 (${allGear.length})</button>
+        <button type="button" class="sao-fd-subtab${_forgeDismantleState.qualityLoc === 'equipped' ? ' active' : ''}" data-fq-loc="equipped">착용 (${eqCnt})</button>
+        <button type="button" class="sao-fd-subtab${_forgeDismantleState.qualityLoc === 'bag' ? ' active' : ''}" data-fq-loc="bag">가방 (${bagCnt})</button>
+        <button type="button" class="sao-fd-subtab${_forgeDismantleState.qualityLoc === 'storage' ? ' active' : ''}" data-fq-loc="storage">창고 (${stoCnt})</button>
+      </div>
+      <div class="sao-fd-grid sao-fq-grid">${tilesHtml}</div>
+    `;
+
+    pane.querySelectorAll('[data-fq-loc]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        _forgeDismantleState.qualityLoc = btn.dataset.fqLoc || 'all';
+        renderForgeQualityPane(forgeModal);
+      });
+    });
+
+    pane.querySelectorAll('[data-fq-uid]').forEach((tile) => {
+      tile.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        _forgeDismantleState.qualityUid = tile.dataset.fqUid;
+        _forgeDismantleState.qualityLastResult = null;
+        renderForgeQualityPane(forgeModal);
+      });
+    });
+
+    pane.querySelector('#btn-sao-fq-upgrade')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (!selEntry) return;
+      const it = selEntry.item;
+      const oldQ = Math.max(0, Math.min(100, Math.round(Number(it.quality ?? 50))));
+      if (oldQ >= 100) return;
+      const cost = getQualityUpgradeCostV21180(it);
+      const haveStone = Math.max(0, Math.floor(Number(save.stone || 0)));
+      const haveCol = Math.max(0, Math.floor(Number(save.col || 0)));
+      if (haveStone < cost.stone) {
+        showToast(`⚠️ 💎 강화석이 부족합니다! (필요 ${cost.stone}개 / 보유 ${haveStone}개)`);
+        return;
+      }
+      if (haveCol < cost.col) {
+        showToast(`⚠️ 💰 콜이 부족합니다! (필요 ${cost.col.toLocaleString()} Col)`);
+        return;
+      }
+
+      save.stone = Math.max(0, haveStone - cost.stone);
+      save.col = Math.max(0, haveCol - cost.col);
+
+      const curPity = Math.min(100, Math.max(0, Math.round(Number(it.qualityPity || 0))));
+      const pityTriggered = curPity >= 100;
+      const chance = getQualityUpgradeChanceV21180(oldQ);
+      const isSuccess = pityTriggered || Math.random() < chance;
+
+      if (isSuccess) {
+        const newQ = rollUpgradedQualityValueV21180(oldQ);
+        scaleItemCombatStatsForQualityChangeV21180(it, oldQ, newQ);
+        it.quality = newQ;
+        it.qualityPity = 0;
+        _forgeDismantleState.qualityLastResult = { uid: it.uid, success: true, oldQ, newQ, pityTriggered, ts: Date.now() };
+        showToast(newQ >= 100
+          ? `👑 완벽한 품질 100 달성!! [${it.name}]`
+          : `✨ 품질 상승! [${it.name}] ${oldQ} ➜ ${newQ} (+${newQ - oldQ})`);
+      } else {
+        it.qualityPity = Math.min(100, curPity + 10);
+        _forgeDismantleState.qualityLastResult = { uid: it.uid, success: false, oldQ, newQ: oldQ, pityTriggered: false, ts: Date.now() };
+      }
+
+      persistSave();
+      syncPlayerMaxHp();
+      updateHud();
+      syncForgeHeaderCurrencyDom(forgeModal);
+      const prevScroll = pane.querySelector('.sao-fq-grid')?.scrollTop || 0;
+      renderForgeQualityPane(forgeModal);
+      const nextGrid = forgeModal.querySelector('#sao-forge-quality-pane .sao-fq-grid');
+      if (nextGrid) nextGrid.scrollTop = prevScroll;
+    });
+  }
+
+  function renderForgeTransferPane(forgeModal) {
+    if (!forgeModal || !save) return;
+    ensureGuildFixedSizeStyle();
+    const tabBar = forgeModal.querySelector('#btn-sao-forge-transfer-tab')?.parentElement;
+    if (!tabBar) return;
+
+    Array.from(tabBar.querySelectorAll('button')).forEach((b) => {
+      b.classList.toggle('active', b.id === 'btn-sao-forge-transfer-tab');
+    });
+
+    removeAllCustomForgePanes(forgeModal, 'sao-forge-transfer-pane');
+    hideOriginalForgeBodySiblings(tabBar);
+
+    let pane = forgeModal.querySelector('#sao-forge-transfer-pane');
+    if (!pane) {
+      pane = document.createElement('div');
+      pane.id = 'sao-forge-transfer-pane';
+      tabBar.insertAdjacentElement('afterend', pane);
+    }
+
+    const allGear = getAllOwnedGearEntriesV21180('all');
+    let targetEntry = allGear.find((e) => String(e.item.uid) === String(_forgeDismantleState.transferTargetUid || '')) || null;
+    if (!targetEntry) {
+      // Auto-pick first non-equipped item that has a valid same-slot source, or first item overall
+      targetEntry = allGear.find((cand) => cand.loc !== 'equipped' && allGear.some((src) => src.item.uid !== cand.item.uid && src.item.slot === cand.item.slot && !src.item.locked))
+        || allGear[0]
+        || null;
+      if (targetEntry) _forgeDismantleState.transferTargetUid = targetEntry.item.uid;
+    }
+
+    const matchingSources = targetEntry
+      ? allGear.filter((e) => e.item.uid !== targetEntry.item.uid && e.item.slot === targetEntry.item.slot)
+      : [];
+
+    let sourceEntry = matchingSources.find((e) => !e.item.locked && String(e.item.uid) === String(_forgeDismantleState.transferSourceUid || '')) || null;
+    if (!sourceEntry && matchingSources.length > 0) {
+      sourceEntry = matchingSources.find((e) => !e.item.locked && previewGearTransferV21180(targetEntry.item, e.item, _forgeDismantleState.transferInheritSet)?.hasGain)
+        || matchingSources.find((e) => !e.item.locked)
+        || null;
+      _forgeDismantleState.transferSourceUid = sourceEntry ? sourceEntry.item.uid : null;
+    }
+
+    const preview = (targetEntry && sourceEntry && !sourceEntry.item.locked)
+      ? previewGearTransferV21180(targetEntry.item, sourceEntry.item, _forgeDismantleState.transferInheritSet)
+      : null;
+
+    const curCol = Math.max(0, Math.floor(Number(save.col || 0)));
+    const lr = _forgeDismantleState.transferLastResult;
+    const lastBannerHtml = lr
+      ? `<div class="sao-fq-res ok">✅ [${escapeSocialHtml(lr.targetName)}] 계승 완료! 품질 ${lr.oldQ}➜${lr.newQ} · 강화 +${lr.oldPlus}➜+${lr.newPlus}${lr.newStage > lr.oldStage ? ` · 세트 ${lr.oldStage}➜${lr.newStage}단계` : ''}</div>`
+      : '';
+
+    const renderMiniCard = (entry, emptyLabel, roleCls) => {
+      if (!entry) return `<div class="sao-ft-slot-card empty ${roleCls}">${emptyLabel}</div>`;
+      const it = entry.item;
+      const rVis = getRarityVisualStyle(it.rarityId || 'common');
+      const qVis = getItemQualityVisual(it.quality ?? 50);
+      const imgPath = getItemIconPath(it);
+      const tCh = getItemTierChapterV21180(it);
+      const rDef = SET_GEAR_SLOTS_V21176.has(it.slot) ? getRelicSetDefForItem(it) : null;
+      const stg = rDef ? getRelicSetStage(it) : 0;
+      return `
+        <div class="sao-ft-slot-card ${roleCls}" style="border-color:${rVis.border}">
+          <div class="sao-ft-card-role">${roleCls === 'target' ? '📥 계승 받을 장비' : '📤 재료 장비 (소모)'}</div>
+          <div class="sao-ft-card-body">
+            <div class="sao-ft-ico" style="border-color:${rVis.border}">
+              ${imgPath ? `<img src="${imgPath}" alt="" draggable="false" />` : '<span>⚔️</span>'}
+            </div>
+            <div class="sao-ft-info">
+              <strong style="color:${rVis.text}">${escapeSocialHtml(it.name)}</strong>
+              <small>${tCh}티어 · ${FORGE_SLOT_KR_V21180[it.slot] || it.slot} · +${it.plus || 0}강 · Lv.${it.itemLevel || 1}</small>
+              <small style="color:${qVis.color};font-weight:900">품질 ${qVis.q} (${qVis.label})${rDef ? ` · ${rDef.name} ${stg}단계` : ''}</small>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
+    let previewHtml = '';
+    if (preview) {
+      const qOldVis = getItemQualityVisual(preview.oldQ);
+      const qNewVis = getItemQualityVisual(preview.newQ);
+      const oldSetDef = preview.oldSetId ? RELIC_SET_DEFS_V21176[preview.oldSetId] : null;
+      const newSetDef = preview.newSetId ? RELIC_SET_DEFS_V21176[preview.newSetId] : null;
+      const canDo = preview.hasGain && curCol >= preview.colCost;
+      const autoEqNote = sourceEntry.loc === 'equipped'
+        ? `<div class="sao-ft-note ok">✨ 재료 장비가 착용 중이므로 계승 완료 시 새 장비가 <strong>자동으로 장착</strong>됩니다!</div>`
+        : '';
+
+      previewHtml = `
+        <div class="sao-ft-preview">
+          <div class="sao-ft-prev-title">🔁 계승 결과 미리보기 <em>${preview.isNextTier ? `(${preview.sTier}티어 ➜ ${preview.tTier}티어 상위 계승 · 강화 40% 계승)` : '(동일 티어 계승 · 강화 100% 계승)'}</em></div>
+          <div class="sao-ft-prev-grid">
+            <div class="sao-ft-prev-row">
+              <span>품질 (높은 수치 보존)</span>
+              <strong><em style="color:${qOldVis.color}">${preview.oldQ}</em> ➜ <em style="color:${qNewVis.color}">${preview.newQ}</em>${preview.newQ > preview.oldQ ? ' <b class="up">▲</b>' : ''}</strong>
+            </div>
+            <div class="sao-ft-prev-row">
+              <span>강화 단계</span>
+              <strong>+${preview.oldPlus} ➜ +${preview.newPlus}${preview.newPlus > preview.oldPlus ? ' <b class="up">▲</b>' : ''}</strong>
+            </div>
+            ${preview.isSetSlot ? `
+              <div class="sao-ft-prev-row">
+                <span>유물 세트 · 진화</span>
+                <strong>${oldSetDef?.name || ''} ${preview.oldStage}단계 ➜ <em style="color:${newSetDef?.accent?.col || '#fde047'}">${newSetDef?.name || ''} ${preview.newStage}단계</em></strong>
+              </div>
+            ` : ''}
+          </div>
+          ${preview.isSetSlot ? `
+            <label class="sao-ft-chk-row">
+              <input type="checkbox" id="chk-sao-ft-inherit-set" ${_forgeDismantleState.transferInheritSet ? 'checked' : ''} />
+              <span>재료 장비의 유물 세트(${RELIC_SET_DEFS_V21176[preview.srcSetId]?.displayName || '유물'})도 함께 계승</span>
+            </label>
+          ` : ''}
+          ${autoEqNote}
+          ${!preview.hasGain ? `<div class="sao-ft-note warn">⚠️ 재료 장비의 품질·강화·세트 단계가 대상 장비보다 높지 않아 계승할 이득이 없습니다.</div>` : ''}
+          <div class="sao-fq-action-row" style="margin-top:6px">
+            <div class="sao-fq-cost-chips">
+              <span class="${curCol >= preview.colCost ? 'ok' : 'no'}">💰 비용 ${preview.colCost.toLocaleString()} Col</span>
+              <span style="color:#fca5a5">⚠️ 재료 장비 소모</span>
+            </div>
+            <button type="button" class="sao-ft-exec-btn${canDo ? '' : ' disabled'}" id="btn-sao-ft-exec" ${canDo ? '' : 'disabled'}>🔁 장비 계승 실행</button>
+          </div>
+        </div>
+      `;
+    } else if (targetEntry) {
+      previewHtml = `<div class="sao-ft-note warn">ℹ️ 같은 부위(<strong>${FORGE_SLOT_KR_V21180[targetEntry.item.slot] || targetEntry.item.slot}</strong>)의 잠금 해제된 재료 장비를 아래에서 선택하세요.</div>`;
+    }
+
+    const targetTilesHtml = allGear.length === 0
+      ? `<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:12px;padding:16px 8px;">보유 중인 장비가 없습니다.</div>`
+      : allGear.map(({ item, loc }) => {
+          const rId = item.rarityId || 'common';
+          const rVis = getRarityVisualStyle(rId);
+          const qVisT = getItemQualityVisual(item.quality ?? 50);
+          const isSel = targetEntry && String(targetEntry.item.uid) === String(item.uid);
+          const imgPath = getItemIconPath(item);
+          return `
+            <div class="sao-fd-tile sao-fq-tile rarity-${rId}${isSel ? ' selected' : ''}" data-ft-target="${item.uid}" style="border-color:${isSel ? '#38bdf8' : rVis.border};box-shadow:inset 0 0 10px ${rVis.glow};">
+              <span class="sao-fd-loc ${loc}">${loc === 'equipped' ? '착용' : (loc === 'bag' ? '가방' : '창고')}</span>
+              ${(item.plus || 0) > 0 ? `<span class="sao-fd-plus">+${item.plus}</span>` : ''}
+              ${imgPath ? `<img src="${imgPath}" alt="" draggable="false" />` : `<span style="font-size:22px;">⚔️</span>`}
+              <span class="sao-fd-lv sao-fq-lv">Lv.${item.itemLevel || 1}</span>
+              <span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, qVisT.q)}%;background:${qVisT.color}"></span></span>
+            </div>
+          `;
+        }).join('');
+
+    const sourceTilesHtml = matchingSources.length === 0
+      ? `<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:11.5px;padding:14px 8px;">같은 부위(${targetEntry ? (FORGE_SLOT_KR_V21180[targetEntry.item.slot] || '') : '-'})의 다른 장비가 없습니다.</div>`
+      : matchingSources.map(({ item, loc }) => {
+          const rId = item.rarityId || 'common';
+          const rVis = getRarityVisualStyle(rId);
+          const qVisT = getItemQualityVisual(item.quality ?? 50);
+          const isLocked = Boolean(item.locked);
+          const isSel = sourceEntry && String(sourceEntry.item.uid) === String(item.uid);
+          const imgPath = getItemIconPath(item);
+          return `
+            <div class="sao-fd-tile sao-fq-tile rarity-${rId}${isSel ? ' selected' : ''}${isLocked ? ' locked' : ''}" data-ft-source="${item.uid}" style="border-color:${isSel ? '#fde047' : rVis.border};box-shadow:inset 0 0 10px ${rVis.glow};">
+              <span class="sao-fd-loc ${loc}">${loc === 'equipped' ? '착용' : (loc === 'bag' ? '가방' : '창고')}</span>
+              ${(item.plus || 0) > 0 ? `<span class="sao-fd-plus">+${item.plus}</span>` : ''}
+              ${imgPath ? `<img src="${imgPath}" alt="" draggable="false" />` : `<span style="font-size:22px;">⚔️</span>`}
+              <span class="sao-fd-lv sao-fq-lv">Lv.${item.itemLevel || 1}</span>
+              ${isLocked ? `<span class="sao-fd-chk" style="background:#475569;color:#f8fafc;">🔒</span>` : ''}
+              <span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, qVisT.q)}%;background:${qVisT.color}"></span></span>
+            </div>
+          `;
+        }).join('');
+
+    pane.innerHTML = `
+      ${lastBannerHtml}
+      <div class="sao-ft-stage-pair">
+        ${renderMiniCard(targetEntry, '1️⃣ 계승 받을 새 장비 선택', 'target')}
+        <div class="sao-ft-arrow" aria-hidden="true">⬅️</div>
+        ${renderMiniCard(sourceEntry, '2️⃣ 계승 재료 장비 선택', 'source')}
+      </div>
+      ${previewHtml}
+      <div class="sao-ft-sec-hdr">1️⃣ 계승 받을 장비 선택 <em>(착용 · 가방 · 창고)</em></div>
+      <div class="sao-fd-grid sao-ft-grid">${targetTilesHtml}</div>
+      <div class="sao-ft-sec-hdr">2️⃣ 계승 재료 장비 선택 <em>(같은 부위 · 소모됨 · 잠금 장비 제외)</em></div>
+      <div class="sao-fd-grid sao-ft-grid">${sourceTilesHtml}</div>
+    `;
+
+    pane.querySelector('#chk-sao-ft-inherit-set')?.addEventListener('change', (ev) => {
+      _forgeDismantleState.transferInheritSet = Boolean(ev.target.checked);
+      renderForgeTransferPane(forgeModal);
+    });
+
+    pane.querySelectorAll('[data-ft-target]').forEach((tile) => {
+      tile.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        _forgeDismantleState.transferTargetUid = tile.dataset.ftTarget;
+        _forgeDismantleState.transferSourceUid = null;
+        _forgeDismantleState.transferLastResult = null;
+        renderForgeTransferPane(forgeModal);
+      });
+    });
+
+    pane.querySelectorAll('[data-ft-source]').forEach((tile) => {
+      tile.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const sid = tile.dataset.ftSource;
+        const hit = matchingSources.find((e) => String(e.item.uid) === String(sid));
+        if (!hit) return;
+        if (hit.item.locked) {
+          showToast('🔒 잠긴 장비는 계승 재료로 사용할 수 없습니다. 인벤토리에서 잠금을 해제해 주세요.');
+          return;
+        }
+        _forgeDismantleState.transferSourceUid = hit.item.uid;
+        _forgeDismantleState.transferLastResult = null;
+        renderForgeTransferPane(forgeModal);
+      });
+    });
+
+    pane.querySelector('#btn-sao-ft-exec')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (!targetEntry || !sourceEntry || !preview || !preview.hasGain) return;
+      if (sourceEntry.item.locked) {
+        showToast('🔒 잠긴 장비는 계승 재료로 사용할 수 없습니다.');
+        return;
+      }
+      if ((save.col || 0) < preview.colCost) {
+        showToast(`⚠️ 💰 콜이 부족합니다! (필요 ${preview.colCost.toLocaleString()} Col)`);
+        return;
+      }
+      openSaoActionConfirmModal({
+        tag: 'FORGE // GEAR TRANSFER',
+        emblem: '🔁',
+        title: '장비 계승 확인',
+        badgeText: `품질 ${preview.oldQ}→${preview.newQ} · 강화 +${preview.oldPlus}→+${preview.newPlus}`,
+        descHtml: `<strong>${escapeSocialHtml(sourceEntry.item.name)}</strong>의 품질과 강화를 <strong>${escapeSocialHtml(targetEntry.item.name)}</strong>에 계승할까요?`,
+        subText: `계승 비용 ${preview.colCost.toLocaleString()} Col이 소모되며, 재료 장비는 파괴됩니다.${sourceEntry.loc === 'equipped' ? ' (새 장비 자동 장착)' : ''}`,
+        okText: '🔁 장비 계승하기',
+        cancelText: '취소',
+        tone: 'amber',
+        onConfirm: () => {
+          const curColLive = Math.max(0, Math.floor(Number(save.col || 0)));
+          if (curColLive < preview.colCost) {
+            showToast(`⚠️ 💰 콜이 부족합니다!`);
+            return;
+          }
+          const tItem = targetEntry.item;
+          const sItem = sourceEntry.item;
+          const wasSourceEquipped = sourceEntry.loc === 'equipped';
+
+          save.col = Math.max(0, curColLive - preview.colCost);
+
+          if (preview.newQ > preview.oldQ) {
+            scaleItemCombatStatsForQualityChangeV21180(tItem, preview.oldQ, preview.newQ);
+            tItem.quality = preview.newQ;
+            tItem.qualityPity = 0;
+          }
+          if (preview.newPlus > preview.oldPlus) {
+            tItem.plus = preview.newPlus;
+            tItem.pity = 0;
+          }
+          if (preview.isSetSlot) {
+            tItem.relicSetStage = preview.newStage;
+            if (preview.newSetId) tItem.relicSetId = preview.newSetId;
+          }
+
+          // Consume source item & auto-equip target if source was worn!
+          removeItemEntryFromOwnerV21180(sourceEntry);
+          if (wasSourceEquipped && targetEntry.loc !== 'equipped') {
+            removeItemEntryFromOwnerV21180(targetEntry);
+            save.equipped[tItem.slot] = tItem;
+          }
+
+          _forgeDismantleState.transferSourceUid = null;
+          _forgeDismantleState.transferTargetUid = tItem.uid;
+          _forgeDismantleState.transferLastResult = {
+            targetName: tItem.name,
+            oldQ: preview.oldQ,
+            newQ: preview.newQ,
+            oldPlus: preview.oldPlus,
+            newPlus: preview.newPlus,
+            oldStage: preview.oldStage,
+            newStage: preview.newStage
+          };
+
+          persistSave();
+          rebuildPlayerMesh();
+          syncPlayerMaxHp();
+          updateHud();
+          syncForgeHeaderCurrencyDom(forgeModal);
+          renderForgeTransferPane(forgeModal);
+          showToast(`🔁 [${tItem.name}] 장비 계승 완료! (품질 ${preview.newQ} · +${preview.newPlus}강)`);
+        }
+      });
+    });
+  }
+
   function ensureForgeSingleRowHeader(forgeModal) {
     if (!forgeModal) return;
     const shell = forgeModal.querySelector('#forge-root') || forgeModal.firstElementChild;
@@ -37839,12 +38502,49 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     const tabBar = enhBtn?.parentElement && enhBtn.parentElement === craftBtn?.parentElement ? enhBtn.parentElement : null;
     if (!tabBar) return;
 
+    tabBar.classList.add('sao-forge-5tabs');
+    const baseTabCls = (craftBtn.className || enhBtn.className || '').replace(/\bactive\b/g, '').trim();
+
+    let qualBtn = tabBar.querySelector('#btn-sao-forge-quality-tab');
+    if (!qualBtn) {
+      qualBtn = document.createElement('button');
+      qualBtn.type = 'button';
+      qualBtn.id = 'btn-sao-forge-quality-tab';
+      qualBtn.className = baseTabCls;
+      qualBtn.textContent = '✨ 품질 강화';
+      tabBar.appendChild(qualBtn);
+      qualBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        _forgeDismantleState.mode = 'quality';
+        _forgeDismantleState.qualityLastResult = null;
+        renderForgeQualityPane(forgeModal);
+      });
+    }
+
+    let transBtn = tabBar.querySelector('#btn-sao-forge-transfer-tab');
+    if (!transBtn) {
+      transBtn = document.createElement('button');
+      transBtn.type = 'button';
+      transBtn.id = 'btn-sao-forge-transfer-tab';
+      transBtn.className = baseTabCls;
+      transBtn.textContent = '🔁 장비 계승';
+      tabBar.appendChild(transBtn);
+      transBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        _forgeDismantleState.mode = 'transfer';
+        _forgeDismantleState.transferLastResult = null;
+        renderForgeTransferPane(forgeModal);
+      });
+    }
+
     let disBtn = tabBar.querySelector('#btn-sao-forge-dismantle-tab');
     if (!disBtn) {
       disBtn = document.createElement('button');
       disBtn.type = 'button';
       disBtn.id = 'btn-sao-forge-dismantle-tab';
-      disBtn.className = (craftBtn.className || enhBtn.className || '').replace(/\bactive\b/g, '').trim();
+      disBtn.className = baseTabCls;
       disBtn.textContent = '🔥 장비 분해';
       tabBar.appendChild(disBtn);
 
@@ -37886,6 +38586,10 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       renderForgeDismantlePane(forgeModal);
     } else if (_forgeDismantleState.mode === 'craft' && !forgeModal.querySelector('#sao-forge-craft-pane')) {
       renderForgeCraftPane(forgeModal);
+    } else if (_forgeDismantleState.mode === 'quality' && !forgeModal.querySelector('#sao-forge-quality-pane')) {
+      renderForgeQualityPane(forgeModal);
+    } else if (_forgeDismantleState.mode === 'transfer' && !forgeModal.querySelector('#sao-forge-transfer-pane')) {
+      renderForgeTransferPane(forgeModal);
     } else if (_forgeDismantleState.mode === 'enhance' && craftBtn?.classList.contains('active') && !forgeModal.querySelector('#sao-forge-craft-pane')) {
       _forgeDismantleState.mode = 'craft';
       renderForgeCraftPane(forgeModal);
@@ -45697,6 +46401,416 @@ function ensureResponsivePcLandscapeUI() {
         border-color: #86efac;
         color: #052e16;
         box-shadow: 0 6px 18px rgba(34, 197, 94, 0.36);
+      }
+
+      /* =====================================================================
+         V21.180 FORGE 5-TAB LAYOUT + QUALITY UPGRADE + GEAR TRANSFER UI
+         ===================================================================== */
+      #modal-forge .sao-forge-5tabs {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 5px !important;
+      }
+      #modal-forge .sao-forge-5tabs > button {
+        flex: 1 1 calc(33.3% - 6px) !important;
+        min-width: 82px !important;
+        padding: 7px 5px !important;
+        font-size: 11.5px !important;
+        white-space: nowrap !important;
+      }
+      body.sao-vp-wide #modal-forge .sao-forge-5tabs > button {
+        flex: 1 1 calc(20% - 6px) !important;
+        min-width: 0 !important;
+        font-size: 12px !important;
+      }
+
+      #sao-forge-quality-pane,
+      #sao-forge-transfer-pane {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        width: 100%;
+        padding: 4px 2px 10px;
+        box-sizing: border-box;
+      }
+      .sao-fq-empty {
+        text-align: center;
+        color: #94a3b8;
+        font-size: 12.5px;
+        padding: 20px 10px;
+      }
+      .sao-fq-stage {
+        background: linear-gradient(160deg, rgba(19, 25, 48, 0.96), rgba(11, 15, 32, 0.98));
+        border: 1.5px solid rgba(168, 85, 247, 0.48);
+        border-radius: 13px;
+        padding: 11px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .sao-fq-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .sao-fq-icon {
+        position: relative;
+        width: 56px;
+        height: 56px;
+        border-radius: 11px;
+        border: 2px solid #94a3b8;
+        background: rgba(15, 23, 42, 0.92);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        overflow: hidden;
+      }
+      .sao-fq-icon img {
+        width: 86%;
+        height: 86%;
+        object-fit: contain;
+      }
+      .sao-fq-meta {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .sao-fq-name-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        font-size: 13.5px;
+      }
+      .sao-fq-loc {
+        padding: 1px 6px;
+        border-radius: 5px;
+        font-size: 10px;
+        font-weight: 900;
+        background: rgba(51, 65, 85, 0.90);
+        color: #e2e8f0;
+      }
+      .sao-fq-loc.equipped {
+        background: rgba(16, 185, 129, 0.25);
+        color: #6ee7b7;
+      }
+      .sao-fq-sub {
+        font-size: 11px;
+        color: #cbd5e1;
+      }
+      .sao-fq-eff-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: wrap;
+        font-size: 11.5px;
+        color: #e2e8f0;
+      }
+      .sao-fq-max-hint {
+        font-size: 10.5px;
+        color: #94a3b8;
+      }
+      .sao-fq-qmeter {
+        background: rgba(8, 12, 26, 0.78);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        border-radius: 10px;
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .sao-fq-qmeter-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+        color: #e2e8f0;
+      }
+      .sao-fq-qmeter-top em {
+        font-style: normal;
+        font-size: 10px;
+        font-weight: 900;
+        padding: 1px 6px;
+        border-radius: 999px;
+      }
+      .sao-fq-chance {
+        font-size: 11.5px;
+        color: #cbd5e1;
+      }
+      .sao-fq-pity-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        font-size: 10.5px;
+        color: #94a3b8;
+        margin-top: 2px;
+      }
+      .sao-fq-pity-row strong {
+        color: #fde047;
+      }
+      .sao-fq-pity-track {
+        width: 100%;
+        height: 5px;
+        border-radius: 999px;
+        background: rgba(30, 41, 59, 0.92);
+        overflow: hidden;
+      }
+      .sao-fq-pity-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #f97316, #facc15);
+        transition: width 0.2s ease;
+      }
+      .sao-fq-res {
+        padding: 7px 10px;
+        border-radius: 9px;
+        font-size: 12px;
+        font-weight: 900;
+        text-align: center;
+      }
+      .sao-fq-res.ok {
+        background: rgba(22, 163, 74, 0.22);
+        border: 1px solid rgba(74, 222, 128, 0.65);
+        color: #86efac;
+      }
+      .sao-fq-res.fail {
+        background: rgba(245, 158, 11, 0.16);
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        color: #fde68a;
+      }
+      .sao-fq-action-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .sao-fq-cost-chips {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 11.5px;
+        font-weight: 800;
+      }
+      .sao-fq-cost-chips .ok { color: #86efac; }
+      .sao-fq-cost-chips .no { color: #fca5a5; }
+      .sao-fq-cost-chips small { font-weight: 700; opacity: 0.85; }
+      .sao-fq-btn,
+      .sao-ft-exec-btn {
+        padding: 9px 16px;
+        border-radius: 10px;
+        border: 1.5px solid #c084fc;
+        background: linear-gradient(135deg, #7c3aed, #2563eb);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 900;
+        cursor: pointer;
+        white-space: nowrap;
+        box-shadow: 0 6px 16px rgba(124, 58, 237, 0.35);
+      }
+      .sao-ft-exec-btn {
+        border-color: #fde047;
+        background: linear-gradient(135deg, #d97706, #ea580c);
+        box-shadow: 0 6px 16px rgba(234, 88, 12, 0.35);
+      }
+      .sao-fq-btn.disabled,
+      .sao-ft-exec-btn.disabled {
+        opacity: 0.45;
+      }
+      .sao-fq-subtabs {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 5px;
+      }
+      .sao-fq-tile .sao-fq-lv {
+        bottom: 7px !important;
+      }
+      .sao-fq-tile .sao-fd-loc.equipped {
+        background: rgba(16, 185, 129, 0.85) !important;
+        color: #052e16 !important;
+      }
+      .sao-fq-grid {
+        max-height: 230px !important;
+        overflow-y: auto !important;
+      }
+
+      /* Gear Transfer Panel */
+      .sao-ft-stage-pair {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 7px;
+      }
+      @media (max-width: 520px) {
+        .sao-ft-stage-pair {
+          grid-template-columns: 1fr;
+        }
+        .sao-ft-arrow {
+          transform: rotate(90deg);
+        }
+      }
+      .sao-ft-arrow {
+        text-align: center;
+        font-size: 18px;
+        font-weight: 900;
+      }
+      .sao-ft-slot-card {
+        background: rgba(15, 23, 42, 0.92);
+        border: 1.5px solid rgba(148, 163, 184, 0.35);
+        border-radius: 11px;
+        padding: 8px 9px;
+      }
+      .sao-ft-slot-card.empty {
+        text-align: center;
+        color: #94a3b8;
+        font-size: 12px;
+        padding: 18px 8px;
+        border-style: dashed;
+      }
+      .sao-ft-card-role {
+        font-size: 10px;
+        font-weight: 900;
+        color: #7dd3fc;
+        margin-bottom: 5px;
+      }
+      .sao-ft-slot-card.source .sao-ft-card-role {
+        color: #fca5a5;
+      }
+      .sao-ft-card-body {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .sao-ft-ico {
+        width: 42px;
+        height: 42px;
+        border-radius: 9px;
+        border: 1.5px solid #94a3b8;
+        background: rgba(8, 12, 26, 0.90);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        overflow: hidden;
+      }
+      .sao-ft-ico img {
+        width: 86%;
+        height: 86%;
+        object-fit: contain;
+      }
+      .sao-ft-info {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 11.5px;
+      }
+      .sao-ft-info strong {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .sao-ft-info small {
+        font-size: 10px;
+        color: #cbd5e1;
+      }
+      .sao-ft-preview {
+        background: rgba(15, 23, 42, 0.90);
+        border: 1px solid rgba(56, 189, 248, 0.42);
+        border-radius: 11px;
+        padding: 9px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .sao-ft-prev-title {
+        font-size: 12px;
+        font-weight: 900;
+        color: #f8fafc;
+      }
+      .sao-ft-prev-title em {
+        font-style: normal;
+        font-size: 10.5px;
+        color: #7dd3fc;
+        font-weight: 700;
+      }
+      .sao-ft-prev-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .sao-ft-prev-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 11.5px;
+        color: #cbd5e1;
+        padding: 4px 7px;
+        border-radius: 7px;
+        background: rgba(30, 41, 59, 0.65);
+      }
+      .sao-ft-prev-row strong {
+        color: #ffffff;
+        font-weight: 900;
+      }
+      .sao-ft-prev-row em {
+        font-style: normal;
+      }
+      .sao-ft-prev-row b.up {
+        color: #4ade80;
+      }
+      .sao-ft-chk-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 11.5px;
+        color: #e2e8f0;
+        cursor: pointer;
+        user-select: none;
+      }
+      .sao-ft-chk-row input {
+        width: auto !important;
+        margin: 0 !important;
+      }
+      .sao-ft-note {
+        padding: 6px 9px;
+        border-radius: 8px;
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .sao-ft-note.ok {
+        background: rgba(16, 185, 129, 0.16);
+        border: 1px solid rgba(52, 211, 153, 0.48);
+        color: #6ee7b7;
+      }
+      .sao-ft-note.warn {
+        background: rgba(245, 158, 11, 0.14);
+        border: 1px solid rgba(251, 191, 36, 0.42);
+        color: #fde68a;
+      }
+      .sao-ft-sec-hdr {
+        font-size: 11.5px;
+        font-weight: 900;
+        color: #e2e8f0;
+      }
+      .sao-ft-sec-hdr em {
+        font-style: normal;
+        font-size: 10.5px;
+        color: #94a3b8;
+        font-weight: 700;
+      }
+      .sao-ft-grid {
+        max-height: 145px !important;
+        overflow-y: auto !important;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
