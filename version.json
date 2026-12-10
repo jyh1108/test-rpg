@@ -1,9 +1,9 @@
 {
-  "version": "2.1.179",
+  "version": "2.1.180",
   "releasedAt": "2026-12-10",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 랜덤 세트 변환·10층 보상 개편 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 대장간 품질 강화·장비 계승 업데이트를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "랜덤 세트 변환(유지/적용 선택) + 각 10층 클리어 시 다음 티어 랜덤 6부위 세트(+0강) 지급 + 진화 재료 밸런스 상향"
+  "note": "대장간 ✨ 품질 강화(0~100·장인의 기운) 및 🔁 장비 계승(품질·강화·유물 세트 계승) 탭 추가"
 }
