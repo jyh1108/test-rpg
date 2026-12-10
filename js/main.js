@@ -17,6 +17,7 @@ import {
   EQUIP_SLOTS,
   SLOT_BASE_STATS,
   SLOT_ITEM_SUFFIX,
+  STAT_DEFS,
   SKILLS,
   WEAPON_TYPES,
   GEAR_SETS,
@@ -191,17 +192,18 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   //   - At Recommended Dungeon CP: Mob ~4.2s, MidBoss ~18s, Dungeon Clear ~55~70s, Mob Hit ~8.5% HP
   //   - At Recommended Boss CP:    Floor Boss ~65~95s (incl. P2 DR), Boss Normal Hit ~20% HP
   // V21.186: Common Passive Boss DR (-40%/-10%) REMOVED -> Honest Damage Numbers + Epic 2~3 Min Raid Boss HP Pool!
+  // V21.188: Reduced Dungeon Mob & Mid-Boss ATK (~-40%) across 1F~10F so multi-mob waves feel fair at Recommended CP (Floor Boss ATK unchanged!)
   const FLOOR_BALANCE_TABLE_V21181 = {
-    1:  { recDgCp: 600,   recBossCp: 750,   mobHp: 110,   mobAtk: 62,   midBossHp: 330,   midBossAtk: 95,   bossHp: 1500,   bossAtk: 130  },
-    2:  { recDgCp: 1280,  recBossCp: 1580,  mobHp: 310,   mobAtk: 115,  midBossHp: 920,   midBossAtk: 173,  bossHp: 4800,   bossAtk: 235  },
-    3:  { recDgCp: 2010,  recBossCp: 2500,  mobHp: 660,   mobAtk: 168,  midBossHp: 1990,  midBossAtk: 250,  bossHp: 12000,  bossAtk: 345  },
-    4:  { recDgCp: 3690,  recBossCp: 4550,  mobHp: 1150,  mobAtk: 326,  midBossHp: 3450,  midBossAtk: 481,  bossHp: 22500,  bossAtk: 655  },
-    5:  { recDgCp: 5180,  recBossCp: 6400,  mobHp: 1630,  mobAtk: 449,  midBossHp: 4880,  midBossAtk: 667,  bossHp: 35000,  bossAtk: 910  },
-    6:  { recDgCp: 7950,  recBossCp: 9800,  mobHp: 2650,  mobAtk: 654,  midBossHp: 7950,  midBossAtk: 973,  bossHp: 62000,  bossAtk: 1320 },
-    7:  { recDgCp: 9610,  recBossCp: 11800, mobHp: 3270,  mobAtk: 782,  midBossHp: 9810,  midBossAtk: 1162, bossHp: 84000,  bossAtk: 1580 },
-    8:  { recDgCp: 11330, recBossCp: 14000, mobHp: 3960,  mobAtk: 912,  midBossHp: 11850, midBossAtk: 1354, bossHp: 112000, bossAtk: 1840 },
-    9:  { recDgCp: 17050, recBossCp: 21000, mobHp: 6530,  mobAtk: 1290, midBossHp: 19570, midBossAtk: 1917, bossHp: 198000, bossAtk: 2600 },
-    10: { recDgCp: 20350, recBossCp: 25000, mobHp: 8220,  mobAtk: 1516, midBossHp: 24620, midBossAtk: 2252, bossHp: 275000, bossAtk: 3060 }
+    1:  { recDgCp: 600,   recBossCp: 750,   mobHp: 110,   mobAtk: 38,   midBossHp: 330,   midBossAtk: 60,   bossHp: 1500,   bossAtk: 130  },
+    2:  { recDgCp: 1280,  recBossCp: 1580,  mobHp: 310,   mobAtk: 68,   midBossHp: 920,   midBossAtk: 106,  bossHp: 4800,   bossAtk: 235  },
+    3:  { recDgCp: 2010,  recBossCp: 2500,  mobHp: 660,   mobAtk: 102,  midBossHp: 1990,  midBossAtk: 158,  bossHp: 12000,  bossAtk: 345  },
+    4:  { recDgCp: 3690,  recBossCp: 4550,  mobHp: 1150,  mobAtk: 192,  midBossHp: 3450,  midBossAtk: 295,  bossHp: 22500,  bossAtk: 655  },
+    5:  { recDgCp: 5180,  recBossCp: 6400,  mobHp: 1630,  mobAtk: 262,  midBossHp: 4880,  midBossAtk: 405,  bossHp: 35000,  bossAtk: 910  },
+    6:  { recDgCp: 7950,  recBossCp: 9800,  mobHp: 2650,  mobAtk: 380,  midBossHp: 7950,  midBossAtk: 585,  bossHp: 62000,  bossAtk: 1320 },
+    7:  { recDgCp: 9610,  recBossCp: 11800, mobHp: 3270,  mobAtk: 455,  midBossHp: 9810,  midBossAtk: 700,  bossHp: 84000,  bossAtk: 1580 },
+    8:  { recDgCp: 11330, recBossCp: 14000, mobHp: 3960,  mobAtk: 545,  midBossHp: 11850, midBossAtk: 835,  bossHp: 112000, bossAtk: 1840 },
+    9:  { recDgCp: 17050, recBossCp: 21000, mobHp: 6530,  mobAtk: 765,  midBossHp: 19570, midBossAtk: 1170, bossHp: 198000, bossAtk: 2600 },
+    10: { recDgCp: 20350, recBossCp: 25000, mobHp: 8220,  mobAtk: 895,  midBossHp: 24620, midBossAtk: 1370, bossHp: 275000, bossAtk: 3060 }
   };
   if (typeof window !== 'undefined') window._SAO_FLOOR_BALANCE_V21181 = FLOOR_BALANCE_TABLE_V21181;
   // V21.183: Smooth 100-Floor EXP curve (1.12x so Lv.1 -> Lv.35+ flows naturally across 1F~10F for SP & skill unlocks)
@@ -658,6 +660,23 @@ const LEGACY_TO_COMBAT_STAT_MAP = {
   vit: 'fortitude',
   res: 'focus'
 };
+// V21.188: Register all 6 Combat Stats onto shared STAT_DEFS so forge.js / inventory.js / shop.js ALWAYS render Korean names!
+if (typeof STAT_DEFS === 'object' && STAT_DEFS) {
+  Object.entries(COMBAT_STAT_DEFS_V21175).forEach(([k, def]) => {
+    STAT_DEFS[k] = {
+      ...(STAT_DEFS[k] || {}),
+      id: k,
+      key: k,
+      name: def.name,
+      shortName: def.name,
+      label: def.name,
+      icon: def.icon,
+      color: def.color,
+      desc: def.desc
+    };
+  });
+}
+
 const COMBAT_STAT_COEFF = {
   SHARPNESS_CRIT:       0.0003578,
   MASTERY_SKILL_DMG:    0.0005500,
@@ -27274,8 +27293,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_188Note = {
+    version: 'v2.1.188 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[장비 추가 능력치 영문 표기(focus·sharpness 등) 한글 완전 수정] 공유 STAT_DEFS 및 대장간·인벤토리 UI에 6대 전투 특성 한글명(예리·극의·파쇄·질풍·강인·집중)을 등록·치환하고, 대장간 강화 패널의 잔여 Lv 표기와 세트 효과도 1T·NF 및 실제 유물 세트명으로 깔끔하게 동기화',
+      '[1~10층 일반 던전 몬스터 & 중간보스 공격력 약 40% 하향] 2-1 던전 등 다수의 몹이 동시에 공격하는 구간에서 적정 전투력으로 막히지 않도록 모든 던전 잡몹·중간보스 공격력을 대폭 낮춰 쾌적한 파밍 밸런스로 조정 (층 보스 공격력과 기믹 난이도는 유지)'
+    ]
+  };
   const v2_1_187Note = {
-    version: 'v2.1.187 (현재 버전)',
+    version: 'v2.1.187',
     date: '2026-12-10',
     items: [
       '[PC 대장간 왼쪽 사이드바 겹침·삐져나옴 완전 수정] 왼쪽 5탭 사이드바에 걸려 있던 고정 최소 너비(146px)를 제거해 Grid 1열 너비(100%) 안에 정확히 맞춰지도록 수정 — [장비 강화] 버튼이 [강화 대상 미선택] 배지를 덮거나 중앙 강화 패널에 [장비 제작·품질 강화·장비 계승] 버튼 오른쪽 끝이 잘리던 현상을 완전히 해결'
@@ -29522,7 +29549,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -31729,7 +31756,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.187';
+const SAO_CLIENT_VERSION = '2.1.188';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -34451,14 +34478,30 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
     if (modalId === 'modal-forge' && save) {
       // V21.165: Sync forge rate-info text mentioning old failure pity bonus (+15% / +10% -> +3%)
+      const STAT_EN_TO_KR_V21188 = {
+        sharpness: '예리',
+        mastery: '극의',
+        breaker: '파쇄',
+        haste: '질풍',
+        fortitude: '강인',
+        focus: '집중'
+      };
       const fgTxtW = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let fgTn;
       while ((fgTn = fgTxtW.nextNode())) {
-        const fv = fgTn.nodeValue || '';
-        if (fv && /(실패|천장|보정)/.test(fv) && /\+(?:15|10|8|5)%/.test(fv) && !/주문서/.test(fv)) {
-          const nextFv = fv.replace(/((?:실패|천장|보정)[^+\r\n]{0,16})\+(?:15|10|8|5)%/g, '$1+3%');
-          if (nextFv !== fv) fgTn.nodeValue = nextFv;
+        let fv = fgTn.nodeValue || '';
+        if (!fv) continue;
+        let nextFv = fv;
+        if (/(실패|천장|보정)/.test(nextFv) && /\+(?:15|10|8|5)%/.test(nextFv) && !/주문서/.test(nextFv)) {
+          nextFv = nextFv.replace(/((?:실패|천장|보정)[^+\r\n]{0,16})\+(?:15|10|8|5)%/g, '$1+3%');
         }
+        if (/\b(?:sharpness|mastery|breaker|haste|fortitude|focus)\b/i.test(nextFv)) {
+          nextFv = nextFv.replace(/\b(sharpness|mastery|breaker|haste|fortitude|focus)\b/gi, (m) => STAT_EN_TO_KR_V21188[m.toLowerCase()] || m);
+        }
+        if (/부위\s*·\s*요구\s*레벨/.test(nextFv)) {
+          nextFv = nextFv.replace(/부위\s*·\s*요구\s*레벨/g, '부위 · 티어');
+        }
+        if (nextFv !== fv) fgTn.nodeValue = nextFv;
       }
       const fullTxt = root.textContent || '';
       const isEnhanceView = /강화\s*성공\s*확률|강화하기|최대\s*강화\s*레벨/.test(fullTxt);
@@ -34534,7 +34577,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             });
           };
 
-          // 1) Fix Center Forge Enhance Pedestal Box (select the box containing Lv.X, NOT the Lv.X span itself!)
+          // 1) Fix Center Forge Enhance Pedestal Box & sync `1T·NF` + Relic Set name in Forge Stat Card!
+          const selTfStr = getTierFloorLabelV21185(selItem);
           if (iconPath) {
             const lvLeafs = Array.from(root.querySelectorAll('span, div')).filter((el) => {
               if (el.closest('button') || el.closest('[data-uid]')) return false;
@@ -34543,7 +34587,39 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             });
             const heroTileBox = lvLeafs.length > 0 ? lvLeafs[0].parentElement : null;
             if (heroTileBox && heroTileBox !== root && !heroTileBox.closest('button')) {
+              if (lvLeafs[0].textContent.trim() !== selTfStr) lvLeafs[0].textContent = selTfStr;
               cleanGearTileToPngOnly(heroTileBox, iconPath, true);
+            }
+          }
+          // Replace residual `· Lv.N` in Forge Enhance stat box (e.g. "몸통 방어구 · Lv.3" -> "몸통 방어구 · 1T·1F")
+          // and sync legacy set name ("개척자 (1F)") -> real Relic Set name!
+          const fgStatWalker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          let fsn;
+          while ((fsn = fgStatWalker.nextNode())) {
+            const pEl = fsn.parentElement;
+            if (!pEl || pEl.closest('[data-uid], #sao-forge-craft-pane, #sao-forge-dismantle-pane, #sao-forge-quality-pane, #sao-forge-transfer-pane')) continue;
+            const raw = fsn.nodeValue || '';
+            if (/\bLv\.?\s*\d+\b/i.test(raw) && !/최대\s*강화/.test(raw)) {
+              const nextR = raw.replace(/\bLv\.?\s*\d+\b/gi, selTfStr);
+              if (nextR !== raw) fsn.nodeValue = nextR;
+            }
+          }
+          const setLblEl = Array.from(root.querySelectorAll('span, div')).find(
+            (el) => el.children.length === 0 && /^세트\s*효과$/.test((el.textContent || '').trim())
+          );
+          if (setLblEl && setLblEl.nextElementSibling) {
+            const setValEl = setLblEl.nextElementSibling;
+            if (SET_GEAR_SLOTS_V21176.has(selItem.slot)) {
+              const rDef = getRelicSetDefForItem(selItem);
+              const rStg = getRelicSetStage(selItem);
+              const wantSetTxt = rDef ? `${rDef.name} (${rStg}단계)` : '유물 세트';
+              if (setValEl.textContent.trim() !== wantSetTxt) {
+                setValEl.textContent = wantSetTxt;
+                if (rDef?.accent?.col) setValEl.style.color = rDef.accent.col;
+              }
+            } else {
+              const wantAccSet = '장신구 (강화 불가)';
+              if (setValEl.textContent.trim() !== wantAccSet) setValEl.textContent = wantAccSet;
             }
           }
 
@@ -34966,13 +35042,19 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           if (lvEl.textContent.trim() !== tierFloorDet) lvEl.textContent = tierFloorDet;
           const detTxtWalker = document.createTreeWalker(detCard, NodeFilter.SHOW_TEXT);
           let detTn;
+          const DET_EN_TO_KR = { sharpness: '예리', mastery: '극의', breaker: '파쇄', haste: '질풍', fortitude: '강인', focus: '집중' };
           while ((detTn = detTxtWalker.nextNode())) {
             const pEl = detTn.parentElement;
             if (!pEl || pEl === lvEl || pEl.closest('button')) continue;
             const raw = detTn.nodeValue || '';
-            if (/Lv\.?\s*\d+/i.test(raw)) {
-              detTn.nodeValue = raw.replace(/Lv\.?\s*\d+/gi, tierStrDet);
+            let nextRaw = raw;
+            if (/Lv\.?\s*\d+/i.test(nextRaw)) {
+              nextRaw = nextRaw.replace(/Lv\.?\s*\d+/gi, tierStrDet);
             }
+            if (/\b(?:sharpness|mastery|breaker|haste|fortitude|focus)\b/i.test(nextRaw)) {
+              nextRaw = nextRaw.replace(/\b(sharpness|mastery|breaker|haste|fortitude|focus)\b/gi, (m) => DET_EN_TO_KR[m.toLowerCase()] || m);
+            }
+            if (nextRaw !== raw) detTn.nodeValue = nextRaw;
           }
 
           const flReqDet = detItemObj ? checkGearFloorRequirementV21182(detItemObj, save) : { ok: true, reqFloor: 1 };
