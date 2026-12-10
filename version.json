@@ -1,9 +1,9 @@
 {
-  "version": "2.1.183",
+  "version": "2.1.184",
   "releasedAt": "2026-12-10",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 티어 표기·장신구 파밍·품질 확률 개편 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 품질 확률·UI 개선 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "1T·2T 티어 표기 + 중반(4~7F) 전 부위 드랍 + 로아식 순수 파밍 장신구 + 층별·부위별 품질 확률 곡선 + 100층 경험치·스킬·특성 밸런스"
+  "note": "장신구 강화 불가능 문구 정리 + 6대 장비 80+/90+(<1%) 희귀화 + 계승 불가 장신구 고품질 확률 상향"
 }
