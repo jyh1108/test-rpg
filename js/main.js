@@ -190,18 +190,18 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   // Calibrated mathematically against V21.181 6-Combat-Stats + Quality + 6-Relic-Sets + Smooth Enhancement + Pet Caps:
   //   - At Recommended Dungeon CP: Mob ~4.2s, MidBoss ~18s, Dungeon Clear ~55~70s, Mob Hit ~8.5% HP
   //   - At Recommended Boss CP:    Floor Boss ~65~95s (incl. P2 DR), Boss Normal Hit ~20% HP
-  // V21.183: Recalibrated for 100-Floor Combat Stat Curve + Mid-Zone All-Slot Drops + Lost Ark Accessories
+  // V21.186: Common Passive Boss DR (-40%/-10%) REMOVED -> Honest Damage Numbers + Epic 2~3 Min Raid Boss HP Pool!
   const FLOOR_BALANCE_TABLE_V21181 = {
-    1:  { recDgCp: 600,   recBossCp: 720,   mobHp: 110,   mobAtk: 62,   midBossHp: 330,   midBossAtk: 95,   bossHp: 1100,   bossAtk: 130  },
-    2:  { recDgCp: 1280,  recBossCp: 1520,  mobHp: 310,   mobAtk: 115,  midBossHp: 920,   midBossAtk: 173,  bossHp: 3300,   bossAtk: 235  },
-    3:  { recDgCp: 2010,  recBossCp: 2400,  mobHp: 660,   mobAtk: 168,  midBossHp: 1990,  midBossAtk: 250,  bossHp: 5700,   bossAtk: 339  },
-    4:  { recDgCp: 3690,  recBossCp: 4410,  mobHp: 1150,  mobAtk: 326,  midBossHp: 3450,  midBossAtk: 481,  bossHp: 10300,  bossAtk: 649  },
-    5:  { recDgCp: 5180,  recBossCp: 6180,  mobHp: 1630,  mobAtk: 449,  midBossHp: 4880,  midBossAtk: 667,  bossHp: 15300,  bossAtk: 903  },
-    6:  { recDgCp: 7950,  recBossCp: 9490,  mobHp: 2650,  mobAtk: 654,  midBossHp: 7950,  midBossAtk: 973,  bossHp: 23500,  bossAtk: 1317 },
-    7:  { recDgCp: 9610,  recBossCp: 11460, mobHp: 3270,  mobAtk: 782,  midBossHp: 9810,  midBossAtk: 1162, bossHp: 30200,  bossAtk: 1573 },
-    8:  { recDgCp: 11330, recBossCp: 13510, mobHp: 3960,  mobAtk: 912,  midBossHp: 11850, midBossAtk: 1354, bossHp: 38000,  bossAtk: 1834 },
-    9:  { recDgCp: 17050, recBossCp: 20350, mobHp: 6530,  mobAtk: 1290, midBossHp: 19570, midBossAtk: 1917, bossHp: 65300,  bossAtk: 2596 },
-    10: { recDgCp: 20350, recBossCp: 24280, mobHp: 8220,  mobAtk: 1516, midBossHp: 24620, midBossAtk: 2252, bossHp: 85300,  bossAtk: 3050 }
+    1:  { recDgCp: 600,   recBossCp: 750,   mobHp: 110,   mobAtk: 62,   midBossHp: 330,   midBossAtk: 95,   bossHp: 1500,   bossAtk: 130  },
+    2:  { recDgCp: 1280,  recBossCp: 1580,  mobHp: 310,   mobAtk: 115,  midBossHp: 920,   midBossAtk: 173,  bossHp: 4800,   bossAtk: 235  },
+    3:  { recDgCp: 2010,  recBossCp: 2500,  mobHp: 660,   mobAtk: 168,  midBossHp: 1990,  midBossAtk: 250,  bossHp: 12000,  bossAtk: 345  },
+    4:  { recDgCp: 3690,  recBossCp: 4550,  mobHp: 1150,  mobAtk: 326,  midBossHp: 3450,  midBossAtk: 481,  bossHp: 22500,  bossAtk: 655  },
+    5:  { recDgCp: 5180,  recBossCp: 6400,  mobHp: 1630,  mobAtk: 449,  midBossHp: 4880,  midBossAtk: 667,  bossHp: 35000,  bossAtk: 910  },
+    6:  { recDgCp: 7950,  recBossCp: 9800,  mobHp: 2650,  mobAtk: 654,  midBossHp: 7950,  midBossAtk: 973,  bossHp: 62000,  bossAtk: 1320 },
+    7:  { recDgCp: 9610,  recBossCp: 11800, mobHp: 3270,  mobAtk: 782,  midBossHp: 9810,  midBossAtk: 1162, bossHp: 84000,  bossAtk: 1580 },
+    8:  { recDgCp: 11330, recBossCp: 14000, mobHp: 3960,  mobAtk: 912,  midBossHp: 11850, midBossAtk: 1354, bossHp: 112000, bossAtk: 1840 },
+    9:  { recDgCp: 17050, recBossCp: 21000, mobHp: 6530,  mobAtk: 1290, midBossHp: 19570, midBossAtk: 1917, bossHp: 198000, bossAtk: 2600 },
+    10: { recDgCp: 20350, recBossCp: 25000, mobHp: 8220,  mobAtk: 1516, midBossHp: 24620, midBossAtk: 2252, bossHp: 275000, bossAtk: 3060 }
   };
   if (typeof window !== 'undefined') window._SAO_FLOOR_BALANCE_V21181 = FLOOR_BALANCE_TABLE_V21181;
   // V21.183: Smooth 100-Floor EXP curve (1.12x so Lv.1 -> Lv.35+ flows naturally across 1F~10F for SP & skill unlocks)
@@ -726,13 +726,28 @@ function isAccessorySlotV21183(slot) {
   return ACCESSORY_SLOTS_V21183.has(String(slot || ''));
 }
 
+// V21.185 Direction B: Keep per-floor base stat scaling & display clear Tier·Floor tag ("1T·6F") everywhere!
+const TIER_OR_LV_BADGE_RE_V21185 = /^(?:Lv\.?\s*\d+|\d+T(?:[·\s]*\d+F)?)$/i;
+
+function getItemFloorNumV21185(item) {
+  if (!item) return 1;
+  if (typeof item.floor === 'number' && item.floor >= 1) return Math.floor(item.floor);
+  const lv = Math.max(1, Number(item.itemLevel || 1));
+  return Math.max(1, Math.ceil(lv / 4.5));
+}
+
 function getTierLabelV21183(item) {
   if (!item) return '1T';
-  if (typeof item.tierChapter === 'number' && item.tierChapter >= 1) {
-    return `${Math.floor(item.tierChapter)}T`;
-  }
-  const fl = Math.max(1, Number(item.floor || 1));
-  return `${Math.max(1, Math.ceil(fl / 10))}T`;
+  const fl = getItemFloorNumV21185(item);
+  const tCh = (typeof item.tierChapter === 'number' && item.tierChapter >= 1)
+    ? Math.floor(item.tierChapter)
+    : Math.max(1, Math.ceil(fl / 10));
+  return `${tCh}T`;
+}
+
+function getTierFloorLabelV21185(item) {
+  if (!item) return '1T·1F';
+  return `${getTierLabelV21183(item)}·${getItemFloorNumV21185(item)}F`;
 }
 
 const FARMING_ZONES_V21178 = {
@@ -1704,17 +1719,21 @@ function showFloorGearBoxResultPopup(def, openCount, opened, storageCnt) {
   overlay.id = 'sao-floor-box-result';
   overlay.className = 'inv-confirm-overlay';
   const rowsHtml = opened.map((it) => {
+    ensureItemLevel(it);
     const rar = RARITIES[it.rarityId] || RARITIES.common;
     const rVis = getRarityVisualStyle(it.rarityId);
+    const qVisGb = getItemQualityVisual(it.quality ?? 50);
+    const tfLblGb = getTierFloorLabelV21185(it);
     const imgPath = getItemIconPath(it);
-    const icoHtml = imgPath
-      ? `<img src="${imgPath}" alt="" style="width:32px;height:32px;object-fit:contain;flex-shrink:0;border-radius:6px;background:rgba(15,23,42,0.75);padding:2px;" />`
-      : `<span style="font-size:20px">⚔️</span>`;
+    const icoHtml = `<div class="sao-drop-ico-box" style="border-color:${rVis.border}">
+      ${imgPath ? `<img src="${imgPath}" alt="" />` : `<span style="font-size:20px">⚔️</span>`}
+      <span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, qVisGb.q)}%;background:${qVisGb.color}"></span></span>
+    </div>`;
     return `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(15,23,42,0.72);border:1.5px solid ${rVis.border};margin-bottom:5px;text-align:left">
       ${icoHtml}
       <div style="min-width:0;flex:1">
         <div style="font-size:12px;font-weight:800;color:${rVis.text}">[${rar.name}] ${it.name}</div>
-        <div style="font-size:10.5px;color:#cbd5e1">Lv.${it.itemLevel || 1} · ${it.slot === 'weapon' ? `공격력 ${getEffectiveItemValues(it).patk}` : `HP +${it.hp} / 방어 +${it.def}`}</div>
+        <div style="font-size:10.5px;color:#cbd5e1">${tfLblGb} · <strong style="color:${qVisGb.color}">품질 ${qVisGb.q} (${qVisGb.label})</strong> · ${it.slot === 'weapon' ? `공격력 ${getEffectiveItemValues(it).patk}` : `HP +${it.hp} / 방어 +${it.def}`}</div>
       </div>
     </div>`;
   }).join('');
@@ -6049,6 +6068,7 @@ const state = {
   f9AnchorDrops: [],
   f10BoneCages: [],
   f10ClockBlades: [],
+  raidWipeEvents: [],
   duel: null,
   hitstopTimer: 0,
   shakeTimer: 0,
@@ -10998,9 +11018,8 @@ function triggerFloor8HealingFlowers() {
 
   const isPartyMode = isOnlineMultiParty(save);
   const flowerCount = isPartyMode ? 5 : 3;
-  // V21.164: Reduce Floor 8 destructible Healing Flower HP by 60% (* 0.40)
-  const baseFlowerHp = Math.max(1200, Math.round(b.maxHp * (isPartyMode ? 0.052 : 0.042)));
-  const flowerHp = Math.max(480, Math.round(baseFlowerHp * 0.40));
+  // V21.186: Floor 8 Healing Flowers break in exactly 4 hits (`hitBased: true`) & extended 21.0s duration!
+  const flowerHits = 4;
   const ringR = 8.8;
   const baseAng = Math.random() * Math.PI * 2;
 
@@ -11020,27 +11039,28 @@ function triggerFloor8HealingFlowers() {
     state.totems.push({
       id: `f8_flower_${Date.now()}_${i}`,
       isF8Flower: true,
+      hitBased: true,
       x: pt.x, z: pt.z,
-      hp: flowerHp, maxHp: flowerHp,
+      hp: flowerHits, maxHp: flowerHits,
       mesh, tetherMesh,
       hpBarEl: null, hpFillEl: null, hpVisible: false
     });
     combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0xf472b6, maxRadius: 2.4, duration: 0.40 });
   }
 
-  // V21.164: Increase Floor 8 Healing Flower pattern duration by 40% (12.0s -> 16.8s)
-  b.f8FlowerTimer = 16.8;
+  b.f8FlowerTimer = 21.0;
   b.f8FlowerActive = true;
-  spawnFloatingText(`🌺 생명의 꽃 ${flowerCount}개 소환! (16.8초)`, b.x, b.z, '#f472b6');
-  showToast(`🌺 HP 3줄 감소! 생명의 꽃 ${flowerCount}개(${isPartyMode ? '파티 5개' : '솔로 3개'}) 출현! 16.8초 내 파괴하지 못하면 남은 꽃 1개당 보스 HP 20% 회복!`);
+  spawnFloatingText(`🌺 생명의 꽃 ${flowerCount}개 소환! (4타 파괴 · 21초)`, b.x, b.z, '#f472b6');
+  showToast(`🌺 생명의 꽃 ${flowerCount}개(${isPartyMode ? '파티 5개' : '솔로 3개'} · 각 4타 파괴) 출현! 21초 내 파괴하지 못하면 남은 꽃 1개당 보스 HP 20% 회복!`);
 }
 
 function triggerFloor8SafeFlowerJudgment() {
   if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
   const b = state.boss;
   const bCtrl = b.mesh?.userData?.animCtrl;
-  const flowerCount = b.phase2 ? 3 : 5;
-  const castDur = b.phase2 ? 3.35 : 3.85;
+  const isPartyF8 = isOnlineMultiParty(save);
+  const flowerCount = isPartyF8 ? (b.phase2 ? 2 : 4) : (b.phase2 ? 3 : 5);
+  const castDur = b.phase2 ? 4.10 : 4.60;
   const safeR = 2.65;
 
   b.castingSpecial = true;
@@ -11079,7 +11099,7 @@ function triggerFloor8SafeFlowerJudgment() {
 
   combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf472b6, maxRadius: 7.0, duration: 0.50 });
   spawnFloatingText(`🌸 만개의 심판! 꽃 발판(${flowerCount}개) 위로!`, b.x, b.z, '#f9a8d4');
-  showToast(`🌸 [만개의 심판] 원형 꽃 모양 안전지대 ${flowerCount}개 생성! ${castDur.toFixed(1)}초 내 꽃 위에 올라서지 않으면 최대 HP 70% 피해!`);
+  showToast(`🌸 [만개의 심판] 꽃 안전지대 ${flowerCount}개 생성! ${castDur.toFixed(1)}초 내 꽃 위로 대피하세요 (${b.phase2 ? '2페이즈 이탈 시 즉사!' : '이탈 시 최대 HP 75% 피해'})`);
 }
 
 function triggerFloor8SeedDonut(targetRef) {
@@ -11090,7 +11110,7 @@ function triggerFloor8SeedDonut(targetRef) {
   const cz = targetRef.z;
   const innerSafeR = 2.25;
   const outerHitR = 5.85;
-  const castDur = b.phase2 ? 1.35 : 1.60;
+  const castDur = b.phase2 ? 1.75 : 2.00;
 
   b.swingTimer = castDur + 0.45;
   if (bCtrl) bCtrl.triggerWindup(castDur);
@@ -11396,16 +11416,18 @@ function triggerFloor9PowderKegs(kegCount = 3) {
     }
   }
 
-  // V21.165: Reduce Floor 9 Boss Cursed Powder Keg HP by 60% (* 0.40)
-  const baseKegHp = Math.max(1100, Math.round(b.maxHp * 0.036));
-  const kegHp = Math.max(440, Math.round(baseKegHp * 0.40));
+  // V21.186: Floor 9 Cursed Powder Kegs break in exactly 4 hits (`hitBased: true`) — Solo 13s (3 kegs) / Party 10s (4 kegs)!
+  const isPartyF9 = isOnlineMultiParty(save);
+  const actualKegCount = isPartyF9 ? Math.max(4, kegCount) : kegCount;
+  const fuseDur = isPartyF9 ? 10.0 : 13.0;
+  const kegHits = 4;
   const baseAng = Math.random() * Math.PI * 2;
   if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerAttack(1);
   combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf97316, maxRadius: 8.0, duration: 0.50 });
   state.shakeTimer = Math.max(state.shakeTimer || 0, 0.24);
 
-  for (let i = 0; i < kegCount; i++) {
-    const a = baseAng + (i / kegCount) * Math.PI * 2;
+  for (let i = 0; i < actualKegCount; i++) {
+    const a = baseAng + (i / actualKegCount) * Math.PI * 2;
     const distR = i === 0 ? 4.4 : 7.6;
     const pt = { x: b.x + Math.cos(a) * distR, z: b.z + Math.sin(a) * distR };
     clampArenaPos(pt);
@@ -11415,18 +11437,19 @@ function triggerFloor9PowderKegs(kegCount = 3) {
     state.totems.push({
       id: `f9_keg_${Date.now()}_${i}`,
       isF9Keg: true,
+      hitBased: true,
       x: pt.x, z: pt.z,
-      hp: kegHp, maxHp: kegHp,
+      hp: kegHits, maxHp: kegHits,
       mesh,
       hpBarEl: null, hpFillEl: null, hpVisible: false
     });
     combatVfx.spawnHitSparks({ x: pt.x, y: 1.0, z: pt.z, color: 0xf97316, count: 12 });
   }
 
-  b.f9KegTimer = 10.0;
+  b.f9KegTimer = fuseDur;
   b.f9KegActive = true;
-  spawnFloatingText(`💣 저주 화약통 ${kegCount}개 투하! (10초)`, b.x, b.z, '#fb923c');
-  showToast(`💣 저주받은 화약통 ${kegCount}개 투하! 10초 내 파괴 시 보스 근처(5.8m)면 4% 폭발피해+2초 경직, 방치 시 대폭발!`);
+  spawnFloatingText(`💣 저주 화약통 ${actualKegCount}개 투하! (4타 · ${fuseDur}초)`, b.x, b.z, '#fb923c');
+  showToast(`💣 저주 화약통 ${actualKegCount}개(${isPartyF9 ? '파티 10초' : '솔로 13초'} · 각 4타 파괴) 투하! 보스 근처 폭파 시 4% 피해+2초 경직, 방치 시 전멸급 대폭발!`);
 }
 
 function spawnFloor9BossCrew() {
@@ -11550,6 +11573,537 @@ function clearFloor10BossEffects() {
   if (Array.isArray(state.f10ClockBlades)) {
     state.f10ClockBlades.forEach((cb) => disposeGroupMeshes(cb.mesh));
     state.f10ClockBlades = [];
+  }
+}
+
+
+// ==============================================================================
+// V21.186 LOST ARK-STYLE RAID WIPE (즉사기), STAGGER CHECK & SOLO/PARTY GIMMICK ENGINE
+// Covers Floors 3F ~ 10F with visual 3D safe zones, quadrant wipes, pizza wedges,
+// ring-sequence earthquakes, and cooperative stagger checks!
+// ==============================================================================
+function clearRaidWipeEventsV21186() {
+  if (!Array.isArray(state.raidWipeEvents)) { state.raidWipeEvents = []; return; }
+  state.raidWipeEvents.forEach((ev) => {
+    if (ev.group) disposeGroupMeshes(ev.group);
+  });
+  state.raidWipeEvents = [];
+}
+
+function applyLethalRaidWipeHitV21186(title, isLethal = true, pctFallback = 0.72) {
+  if (!state.player || state.player.downed) return;
+  const dmg = isLethal ? Math.max(999999, state.player.maxHp * 3) : Math.max(1, Math.round(state.player.maxHp * pctFallback));
+  state.player.hp = isLethal ? 0 : Math.max(0, state.player.hp - dmg);
+  if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerHit();
+  combatVfx.spawnHitSparks({ x: state.player.x, y: 1.25, z: state.player.z, color: 0xf43f5e, count: 26 });
+  spawnFloatingText(isLethal ? `💀 [즉사] ${title}` : `💥 ${title} -${dmg}`, state.player.x, state.player.z, '#fb7185');
+  showToast(isLethal
+    ? `💀 [전멸기 즉사] ${title} 회피 실패로 즉사했습니다!`
+    : `💥 ${title} 피격! (-${dmg.toLocaleString()})`);
+  if (state.player.hp <= 0) {
+    onPlayerDowned(`💀 [${title}] 전멸기에 당해 전투 불능이 되었습니다!`);
+  }
+}
+
+function spawnSafeCircleWipeV21186({ title, hudTag, floorNum, safeCount = 1, safeRadius = 3.2, duration = 4.4, warnColor = 0xe11d48 }) {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  const grp = new THREE.Group();
+  const warnMat = new THREE.MeshBasicMaterial({ color: warnColor, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
+  const arenaDisc = new THREE.Mesh(new THREE.CircleGeometry(17.8, 44), warnMat);
+  arenaDisc.rotation.x = -Math.PI / 2;
+  arenaDisc.position.y = 0.04;
+  grp.add(arenaDisc);
+
+  const zones = [];
+  const baseAng = Math.random() * Math.PI * 2;
+  for (let i = 0; i < safeCount; i++) {
+    const a = baseAng + (i / Math.max(1, safeCount)) * Math.PI * 2;
+    const distR = safeCount === 1 ? (5.5 + Math.random() * 3.5) : 8.2;
+    const pt = { x: Math.cos(a) * distR, z: Math.sin(a) * distR };
+    clampArenaPos(pt);
+    const zGrp = new THREE.Group();
+    const sDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(safeRadius, 32),
+      new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+    );
+    sDisc.rotation.x = -Math.PI / 2;
+    sDisc.position.y = 0.065;
+    const sBorder = new THREE.Mesh(
+      new THREE.RingGeometry(safeRadius - 0.18, safeRadius, 32),
+      new THREE.MeshBasicMaterial({ color: 0x86efac, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+    );
+    sBorder.rotation.x = -Math.PI / 2;
+    sBorder.position.y = 0.075;
+    const cdRing = new THREE.Mesh(
+      new THREE.RingGeometry(safeRadius - 0.25, safeRadius, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+    );
+    cdRing.rotation.x = -Math.PI / 2;
+    cdRing.position.y = 0.082;
+    zGrp.add(sDisc, sBorder, cdRing);
+    zGrp.position.set(pt.x, 0, pt.z);
+    grp.add(zGrp);
+    zones.push({ x: pt.x, z: pt.z, radius: safeRadius, cdRing });
+  }
+  scene.add(grp);
+
+  b.castingSpecial = true;
+  b.swingTimer = Math.max(b.swingTimer || 0, duration + 0.6);
+  if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerWindup(duration);
+
+  state.raidWipeEvents.push({
+    kind: 'safe_circles',
+    floorNum,
+    title,
+    hudTag,
+    timer: duration,
+    maxDuration: duration,
+    group: grp,
+    warnMat,
+    zones
+  });
+  setMechanicBanner(`💀 [즉사기] ${title} — ${duration.toFixed(1)}초 내 초록 안전 결계(${safeCount}곳) 안으로 대피!`);
+  spawnFloatingText(`💀 ${title}! (안전 결계로!)`, b.x, b.z, '#fde047');
+  showToast(`💀 [${title}] ${duration.toFixed(1)}초 뒤 전장 즉사 폭발! 초록 안전 결계(${safeCount}곳) 안으로 피하세요!`);
+}
+
+function spawnStaggerCheckWipeV21186({ title, hudTag, floorNum, duration = 9.0, staggerNeed = 110 }) {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  const grp = new THREE.Group();
+  const warnMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.20, side: THREE.DoubleSide, depthWrite: false });
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(17.5, 44), warnMat);
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.045;
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.90, side: THREE.DoubleSide, depthWrite: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.6, 36), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(b.x, 0.08, b.z);
+  grp.add(disc, ring);
+  scene.add(grp);
+
+  b.castingSpecial = true;
+  b.swingTimer = Math.max(b.swingTimer || 0, duration + 0.5);
+  if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerWindup(duration);
+
+  state.raidWipeEvents.push({
+    kind: 'stagger_check',
+    floorNum,
+    title,
+    hudTag,
+    timer: duration,
+    maxDuration: duration,
+    staggerNeed,
+    staggerDone: 0,
+    group: grp,
+    warnMat,
+    ring
+  });
+  setMechanicBanner(`⚡ [무력화 저지 즉사기] ${title} — ${duration.toFixed(1)}초 내 스킬로 무력화시켜 저지하세요!`);
+  spawnFloatingText(`⚡ ${title}! 무력화 저지!`, b.x, b.z, '#fde047');
+  showToast(`⚡ [무력화 저지] ${title} 시전 중! ${duration.toFixed(1)}초 내 스킬·공격으로 무력화하지 못하면 전장 즉사!`);
+}
+
+function spawnRingSequenceWipeV21186({ title, hudTag, floorNum, sequence = ['in', 'out', 'in'], waveDur = 1.9, innerR = 5.4 }) {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  const makeStepMesh = (safeMode) => {
+    const g = new THREE.Group();
+    const safeMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+    const dmgMat = new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
+    const inner = new THREE.Mesh(new THREE.CircleGeometry(innerR, 36), safeMode === 'in' ? safeMat : dmgMat);
+    inner.rotation.x = -Math.PI / 2;
+    inner.position.y = 0.06;
+    const outer = new THREE.Mesh(new THREE.RingGeometry(innerR, 17.8, 42), safeMode === 'out' ? safeMat : dmgMat);
+    outer.rotation.x = -Math.PI / 2;
+    outer.position.y = 0.055;
+    const border = new THREE.Mesh(
+      new THREE.RingGeometry(innerR - 0.16, innerR + 0.16, 36),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.90, side: THREE.DoubleSide, depthWrite: false })
+    );
+    border.rotation.x = -Math.PI / 2;
+    border.position.y = 0.075;
+    g.add(inner, outer, border);
+    g.position.set(b.x, 0, b.z);
+    scene.add(g);
+    return { g, dmgMat };
+  };
+
+  const first = makeStepMesh(sequence[0]);
+  b.castingSpecial = true;
+  b.swingTimer = Math.max(b.swingTimer || 0, waveDur * sequence.length + 0.7);
+  if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerWindup(waveDur);
+
+  state.raidWipeEvents.push({
+    kind: 'ring_sequence',
+    floorNum,
+    title,
+    hudTag,
+    sequence,
+    stepIdx: 0,
+    waveDur,
+    timer: waveDur,
+    maxDuration: waveDur,
+    innerR,
+    cx: b.x,
+    cz: b.z,
+    group: first.g,
+    warnMat: first.dmgMat,
+    makeStepMesh
+  });
+  const firstLabel = sequence[0] === 'in' ? '안쪽(보스 근처) 안전' : '바깥쪽 안전';
+  setMechanicBanner(`💀 [${title}] ${sequence.length}연속 지진 (최종타 즉사)! 1타: ${firstLabel}`);
+  showToast(`💀 [${title}] ${sequence.length}연속 안/밖 교차 지진! 마지막 타격은 즉사 — 초록 안전 구역으로 이동하세요!`);
+}
+
+function spawnQuadrantWipeV21186({ title, hudTag, floorNum, waves = 2, waveDur = 4.0 }) {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  const makeQuadMesh = (safeQ) => {
+    const g = new THREE.Group();
+    let warnMatRef = null;
+    for (let q = 0; q < 4; q++) {
+      const startA = q * (Math.PI / 2);
+      const isSafe = q === safeQ;
+      const mat = new THREE.MeshBasicMaterial({
+        color: isSafe ? 0x22c55e : 0xe11d48,
+        transparent: true,
+        opacity: isSafe ? 0.28 : 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      if (!isSafe && !warnMatRef) warnMatRef = mat;
+      const wedge = new THREE.Mesh(new THREE.CircleGeometry(17.8, 22, startA, Math.PI / 2), mat);
+      wedge.rotation.x = -Math.PI / 2;
+      wedge.position.y = isSafe ? 0.065 : 0.05;
+      g.add(wedge);
+    }
+    scene.add(g);
+    return { g, warnMat: warnMatRef };
+  };
+
+  const firstSafeQ = Math.floor(Math.random() * 4);
+  const built = makeQuadMesh(firstSafeQ);
+  b.castingSpecial = true;
+  b.swingTimer = Math.max(b.swingTimer || 0, waveDur * waves + 0.6);
+  if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerWindup(waveDur);
+
+  state.raidWipeEvents.push({
+    kind: 'quadrant_wipe',
+    floorNum,
+    title,
+    hudTag,
+    safeQ: firstSafeQ,
+    wavesLeft: waves,
+    waveDur,
+    timer: waveDur,
+    maxDuration: waveDur,
+    group: built.g,
+    warnMat: built.warnMat,
+    makeQuadMesh
+  });
+  setMechanicBanner(`💀 [즉사 함포 포격] ${title} — ${waveDur.toFixed(1)}초 내 초록 안전 사분면으로 대피!`);
+  showToast(`💀 [${title}] 4분면 중 1곳만 안전! ${waveDur.toFixed(1)}초 내 초록 구역으로 이동하지 않으면 즉사!`);
+}
+
+function spawnPizzaSafeWipeV21186({ title, hudTag, floorNum, waves = 2, waveDur = 4.1, safeArc = Math.PI * 0.42 }) {
+  if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
+  const b = state.boss;
+  const makePizzaMesh = (safeCenterAng) => {
+    const g = new THREE.Group();
+    const halfArc = safeArc * 0.5;
+    const dangerMat = new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+    const safeMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
+    const dangerDisc = new THREE.Mesh(new THREE.CircleGeometry(17.8, 44), dangerMat);
+    dangerDisc.rotation.x = -Math.PI / 2;
+    dangerDisc.position.y = 0.048;
+    const safeWedge = new THREE.Mesh(new THREE.CircleGeometry(17.8, 24, safeCenterAng - halfArc, safeArc), safeMat);
+    safeWedge.rotation.x = -Math.PI / 2;
+    safeWedge.position.y = 0.068;
+    g.add(dangerDisc, safeWedge);
+    g.position.set(b.x, 0, b.z);
+    scene.add(g);
+    return { g, warnMat: dangerMat };
+  };
+
+  const firstAng = Math.random() * Math.PI * 2;
+  const built = makePizzaMesh(firstAng);
+  b.castingSpecial = true;
+  b.swingTimer = Math.max(b.swingTimer || 0, waveDur * waves + 0.6);
+  if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerWindup(waveDur);
+
+  state.raidWipeEvents.push({
+    kind: 'pizza_safe',
+    floorNum,
+    title,
+    hudTag,
+    safeCenterAng: firstAng,
+    safeArc,
+    cx: b.x,
+    cz: b.z,
+    wavesLeft: waves,
+    waveDur,
+    timer: waveDur,
+    maxDuration: waveDur,
+    group: built.g,
+    warnMat: built.warnMat,
+    makePizzaMesh
+  });
+  setMechanicBanner(`💀 [즉사 심판] ${title} — ${waveDur.toFixed(1)}초 내 초록 안전 피자 각도로 이동!`);
+  showToast(`💀 [${title}] ${waves}연속 사신의 피자 심판! 초록 안전 각도 밖은 즉사!`);
+}
+
+function updateRaidWipeEventsV21186(dt) {
+  if (!Array.isArray(state.raidWipeEvents) || state.raidWipeEvents.length === 0) return;
+  const b = state.boss;
+  if (!b || b.hp <= 0 || state.combatType !== 'boss') {
+    clearRaidWipeEventsV21186();
+    return;
+  }
+
+  for (let i = state.raidWipeEvents.length - 1; i >= 0; i--) {
+    const ev = state.raidWipeEvents[i];
+    ev.timer -= dt;
+    const prog = Math.max(0, Math.min(1, 1 - ev.timer / Math.max(0.01, ev.maxDuration)));
+
+    if (ev.warnMat) {
+      ev.warnMat.opacity = 0.14 + prog * 0.28;
+    }
+
+    if (ev.kind === 'safe_circles') {
+      ev.zones.forEach((z) => {
+        if (z.cdRing) z.cdRing.scale.set(Math.max(0.08, 1 - prog), Math.max(0.08, 1 - prog), 1);
+      });
+      if (ev.timer <= 0) {
+        disposeGroupMeshes(ev.group);
+        state.raidWipeEvents.splice(i, 1);
+        b.castingSpecial = false;
+        setMechanicBanner('');
+        state.shakeTimer = 0.42;
+        combatVfx.spawnSkillWave({ x: 0, z: 0, color: 0xf43f5e, maxRadius: 18.0, duration: 0.56 });
+        const safe = ev.zones.some((z) => Math.hypot(state.player.x - z.x, state.player.z - z.z) <= z.radius + 0.28);
+        if (safe) {
+          spawnFloatingText(`🛡️ ${ev.title} 회피 성공!`, state.player.x, state.player.z, '#4ade80');
+          showToast(`🛡️ [${ev.title}] 안전 결계로 즉사기를 완벽 회피했습니다!`);
+        } else {
+          applyLethalRaidWipeHitV21186(ev.title, true);
+        }
+        state.allies.forEach((a) => {
+          if (a.downed) return;
+          const aSafe = ev.zones.some((z) => Math.hypot(a.x - z.x, a.z - z.z) <= z.radius + 1.2);
+          if (!aSafe) { a.hp = Math.max(1, Math.round(a.hp * 0.35)); }
+        });
+      }
+    } else if (ev.kind === 'stagger_check') {
+      if (ev.ring) {
+        ev.ring.position.set(b.x, 0.08, b.z);
+        ev.ring.rotation.z += dt * 3.0;
+      }
+      if (ev.staggerDone >= ev.staggerNeed || (b.staggeredTimer || 0) > 0 || (b.parryStunTimer || 0) > 0) {
+        disposeGroupMeshes(ev.group);
+        state.raidWipeEvents.splice(i, 1);
+        b.castingSpecial = false;
+        b.staggeredTimer = Math.max(b.staggeredTimer || 0, 3.5);
+        setMechanicBanner('');
+        combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xfde047, maxRadius: 7.5, duration: 0.50 });
+        spawnFloatingText('⚡ 무력화 저지 성공! (3.5초 경직)', b.x, b.z, '#fde047');
+        showToast(`⚡ [${ev.title}] 무력화 저지 성공! 보스가 3.5초간 대경직에 빠집니다!`);
+      } else if (ev.timer <= 0) {
+        disposeGroupMeshes(ev.group);
+        state.raidWipeEvents.splice(i, 1);
+        b.castingSpecial = false;
+        setMechanicBanner('');
+        state.shakeTimer = 0.48;
+        combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf43f5e, maxRadius: 18.0, duration: 0.60 });
+        applyLethalRaidWipeHitV21186(ev.title, true);
+      }
+    } else if (ev.kind === 'ring_sequence') {
+      if (ev.timer <= 0) {
+        const curSafeMode = ev.sequence[ev.stepIdx];
+        const isFinalWave = ev.stepIdx >= ev.sequence.length - 1;
+        disposeGroupMeshes(ev.group);
+        state.shakeTimer = 0.34;
+        combatVfx.spawnSkillWave({ x: ev.cx, z: ev.cz, color: isFinalWave ? 0xf43f5e : 0xf97316, maxRadius: curSafeMode === 'in' ? 17.5 : ev.innerR, duration: 0.45 });
+
+        const dFromCenter = Math.hypot(state.player.x - ev.cx, state.player.z - ev.cz);
+        const isSafeNow = curSafeMode === 'in' ? (dFromCenter <= ev.innerR + 0.25) : (dFromCenter >= ev.innerR - 0.25);
+        if (isSafeNow) {
+          spawnFloatingText(`✓ ${ev.stepIdx + 1}타 회피!`, state.player.x, state.player.z, '#4ade80');
+        } else {
+          applyLethalRaidWipeHitV21186(`${ev.title} (${ev.stepIdx + 1}타)`, isFinalWave, 0.55);
+        }
+
+        if (isFinalWave) {
+          state.raidWipeEvents.splice(i, 1);
+          b.castingSpecial = false;
+          setMechanicBanner('');
+        } else {
+          ev.stepIdx += 1;
+          ev.timer = ev.waveDur;
+          ev.maxDuration = ev.waveDur;
+          const nextBuilt = ev.makeStepMesh(ev.sequence[ev.stepIdx]);
+          ev.group = nextBuilt.g;
+          ev.warnMat = nextBuilt.dmgMat;
+          const nextLbl = ev.sequence[ev.stepIdx] === 'in' ? '안쪽 안전' : '바깥쪽 안전';
+          setMechanicBanner(`💀 [${ev.title}] ${ev.stepIdx + 1}/${ev.sequence.length}타: ${nextLbl}${ev.stepIdx === ev.sequence.length - 1 ? ' (즉사!)' : ''}`);
+        }
+      }
+    } else if (ev.kind === 'quadrant_wipe') {
+      if (ev.timer <= 0) {
+        disposeGroupMeshes(ev.group);
+        state.shakeTimer = 0.42;
+        combatVfx.spawnSkillWave({ x: 0, z: 0, color: 0xf43f5e, maxRadius: 18.0, duration: 0.52 });
+        let pAng = Math.atan2(-state.player.z, state.player.x);
+        if (pAng < 0) pAng += Math.PI * 2;
+        const playerQ = Math.floor(pAng / (Math.PI / 2)) % 4;
+        if (playerQ === ev.safeQ) {
+          spawnFloatingText('🛡️ 함포 안전 구역 생존!', state.player.x, state.player.z, '#4ade80');
+        } else {
+          applyLethalRaidWipeHitV21186(ev.title, true);
+        }
+        ev.wavesLeft -= 1;
+        if (ev.wavesLeft <= 0) {
+          state.raidWipeEvents.splice(i, 1);
+          b.castingSpecial = false;
+          setMechanicBanner('');
+        } else {
+          ev.safeQ = (ev.safeQ + 1 + Math.floor(Math.random() * 3)) % 4;
+          ev.timer = ev.waveDur;
+          ev.maxDuration = ev.waveDur;
+          const nextQ = ev.makeQuadMesh(ev.safeQ);
+          ev.group = nextQ.g;
+          ev.warnMat = nextQ.warnMat;
+          setMechanicBanner(`💀 [즉사 함포 포격 2차] 새 초록 안전 사분면으로 이동! (${ev.waveDur.toFixed(1)}s)`);
+        }
+      }
+    } else if (ev.kind === 'pizza_safe') {
+      if (ev.timer <= 0) {
+        disposeGroupMeshes(ev.group);
+        state.shakeTimer = 0.44;
+        combatVfx.spawnSkillWave({ x: ev.cx, z: ev.cz, color: 0xa855f7, maxRadius: 18.0, duration: 0.54 });
+        const pAng = Math.atan2(-(state.player.z - ev.cz), state.player.x - ev.cx);
+        let diff = pAng - ev.safeCenterAng;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const isSafe = Math.abs(diff) <= (ev.safeArc * 0.5 + 0.10);
+        if (isSafe) {
+          spawnFloatingText('🛡️ 사신의 심판 안전각 생존!', state.player.x, state.player.z, '#4ade80');
+        } else {
+          applyLethalRaidWipeHitV21186(ev.title, true);
+        }
+        ev.wavesLeft -= 1;
+        if (ev.wavesLeft <= 0) {
+          state.raidWipeEvents.splice(i, 1);
+          b.castingSpecial = false;
+          setMechanicBanner('');
+        } else {
+          ev.safeCenterAng = (ev.safeCenterAng + Math.PI * (0.65 + Math.random() * 0.70)) % (Math.PI * 2);
+          ev.timer = ev.waveDur;
+          ev.maxDuration = ev.waveDur;
+          const nextP = ev.makePizzaMesh(ev.safeCenterAng);
+          ev.group = nextP.g;
+          ev.warnMat = nextP.warnMat;
+          setMechanicBanner(`💀 [${ev.title} 2차] 새 초록 안전 각도로 이동! (${ev.waveDur.toFixed(1)}s)`);
+        }
+      }
+    }
+  }
+}
+
+function triggerFloor3ArcaneCrossV21186() {
+  if (!state.boss || state.boss.hp <= 0) return;
+  const b = state.boss;
+  const fire = (diag) => {
+    if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+    const baseA = diag ? Math.PI / 4 : 0;
+    for (let k = 0; k < 4; k++) {
+      const ang = baseA + k * (Math.PI / 2);
+      createTelegraph({
+        type: 'line', x: b.x, z: b.z, radius: 15.0, width: 2.3, angle: ang,
+        duration: 1.35, color: diag ? 0xf43f5e : 0xa855f7,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0) return;
+          if (!state.player.downed) {
+            const dx = state.player.x - b.x, dz = state.player.z - b.z;
+            const proj = dx * Math.sin(ang) + dz * Math.cos(ang);
+            const perp = Math.abs(dx * Math.cos(ang) - dz * Math.sin(ang));
+            if (proj >= -0.4 && proj <= 15.0 && perp <= 1.25) {
+              damagePlayer(Math.round(b.data.atk * 1.25), b.element || 'none', b, { unblockable: true });
+            }
+          }
+        }
+      });
+    }
+  };
+  b.swingTimer = 2.6;
+  spawnFloatingText('🔮 비전 십자→X자 폭발!', b.x, b.z, '#c084fc');
+  fire(false);
+  setTimeout(() => fire(true), 1200);
+}
+
+function triggerFloor4QuakeDonutV21186() {
+  if (!state.boss || state.boss.hp <= 0) return;
+  const b = state.boss;
+  b.swingTimer = 2.0;
+  spawnFloatingText('💥 대지 도넛 충격파! (안쪽 안전)', b.x, b.z, '#fbbf24');
+  createTelegraph({
+    type: 'circle', x: b.x, z: b.z, radius: 11.5, duration: 1.55, color: 0xf97316,
+    onResolve: () => {
+      if (!state.boss || state.boss.hp <= 0) return;
+      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf97316, maxRadius: 11.5, duration: 0.45 });
+      const d = Math.hypot(state.player.x - b.x, state.player.z - b.z);
+      if (!state.player.downed && d >= 3.8 && d <= 11.5) {
+        damagePlayer(Math.round(b.data.atk * 1.35), b.element || 'none', b, { unblockable: true });
+      }
+    }
+  });
+}
+
+function triggerFloor5ToxicMeteorV21186() {
+  if (!state.boss || state.boss.hp <= 0) return;
+  const b = state.boss;
+  b.swingTimer = 2.6;
+  spawnFloatingText('☄️ 맹독 바위 3연속 낙하!', b.x, b.z, '#86efac');
+  for (let w = 0; w < 3; w++) {
+    setTimeout(() => {
+      if (!state.boss || state.boss.hp <= 0 || state.combatType !== 'boss') return;
+      const tx = state.player.x, tz = state.player.z;
+      createTelegraph({
+        type: 'circle', x: tx, z: tz, radius: 3.1, duration: 1.15, color: 0x22c55e,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0) return;
+          combatVfx.spawnSkillWave({ x: tx, z: tz, color: 0x4ade80, maxRadius: 3.1, duration: 0.36 });
+          if (!state.player.downed && Math.hypot(state.player.x - tx, state.player.z - tz) <= 3.1) {
+            damagePlayer(Math.round(b.data.atk * 1.20), b.element || 'none', b, { unblockable: true });
+          }
+        }
+      });
+    }, w * 650);
+  }
+}
+
+function triggerFloor7AbyssPizzaV21186() {
+  if (!state.boss || state.boss.hp <= 0) return;
+  const b = state.boss;
+  const baseA = Math.atan2(state.player.x - b.x, state.player.z - b.z);
+  b.swingTimer = 2.2;
+  spawnFloatingText('💀 심연 3방향 절단!', b.x, b.z, '#fde68a');
+  for (let k = 0; k < 3; k++) {
+    const ang = baseA + (k - 1) * 0.72;
+    createTelegraph({
+      type: 'line', x: b.x, z: b.z, radius: 14.5, width: 2.5, angle: ang,
+      duration: 1.35, color: 0xf43f5e,
+      onResolve: () => {
+        if (!state.boss || state.boss.hp <= 0) return;
+        const dx = state.player.x - b.x, dz = state.player.z - b.z;
+        const proj = dx * Math.sin(ang) + dz * Math.cos(ang);
+        const perp = Math.abs(dx * Math.cos(ang) - dz * Math.sin(ang));
+        if (!state.player.downed && proj >= -0.3 && proj <= 14.5 && perp <= 1.35) {
+          damagePlayer(Math.round(b.data.atk * 1.32), b.element || 'none', b, { unblockable: true });
+        }
+      }
+    });
   }
 }
 
@@ -11991,16 +12545,18 @@ function triggerFloor10SoulCrystals(crystalCount = 2, hasTimer = false) {
     }
   }
 
-  // V21.165: Reduce Floor 10 Boss Soul Crystal HP by 60% (* 0.40)
-  const baseCrystalHp = Math.max(1500, Math.round(b.maxHp * (hasTimer ? 0.036 : 0.042)));
-  const cHp = Math.max(600, Math.round(baseCrystalHp * 0.40));
+  // V21.186: Floor 10 Soul Crystals = 8 hits each (`hitBased: true`), NO timeout vanish,
+  // +20% Boss DR per alive crystal (crystals ignore DR), and after 8s unbroken heals Boss +3% HP every 3s!
+  const isPartyF10 = isOnlineMultiParty(save);
+  const actualCount = isPartyF10 ? (crystalCount + 1) : crystalCount;
+  const crystalHits = 8;
   const baseAng = Math.random() * Math.PI * 2;
   if (b.mesh?.userData?.animCtrl) b.mesh.userData.animCtrl.triggerAttack(1);
   combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xa855f7, maxRadius: 8.5, duration: 0.52 });
   state.shakeTimer = Math.max(state.shakeTimer || 0, 0.26);
 
-  for (let i = 0; i < crystalCount; i++) {
-    const a = baseAng + (i / crystalCount) * Math.PI * 2;
+  for (let i = 0; i < actualCount; i++) {
+    const a = baseAng + (i / actualCount) * Math.PI * 2;
     const distR = 8.4;
     const pt = { x: b.x + Math.cos(a) * distR, z: b.z + Math.sin(a) * distR };
     clampArenaPos(pt);
@@ -12010,9 +12566,10 @@ function triggerFloor10SoulCrystals(crystalCount = 2, hasTimer = false) {
     state.totems.push({
       id: `f10_crystal_${Date.now()}_${i}`,
       isF10Phylactery: true,
-      isAwakenWave: hasTimer,
+      isAwakenWave: Boolean(hasTimer),
+      hitBased: true,
       x: pt.x, z: pt.z,
-      hp: cHp, maxHp: cHp,
+      hp: crystalHits, maxHp: crystalHits,
       mesh,
       hpBarEl: null, hpFillEl: null, hpVisible: false
     });
@@ -12020,19 +12577,17 @@ function triggerFloor10SoulCrystals(crystalCount = 2, hasTimer = false) {
   }
 
   b.f10CrystalActive = true;
-  b.f10CrystalHasTimer = Boolean(hasTimer);
-  b.f10CrystalTimer = hasTimer ? 14.0 : 0;
+  b.f10CrystalHasTimer = false;
+  b.f10CrystalTimer = 0;
+  b.f10CrystalAge = 0;
+  b.f10CrystalHealAccum = 0;
 
-  if (hasTimer) {
-    spawnFloatingText(`🔮 불멸 영혼석 ${crystalCount}개 각성! (14초)`, b.x, b.z, '#e879f9');
-    showToast(`🔮 HP 3줄 감소 [불멸 각성]! 14초 내 영혼석 ${crystalCount}개 전부 파괴 시 회복 저지+3초 대경직, 실패 시 개당 12% 회복!`);
-  } else {
-    spawnFloatingText(`🔮 망령 영혼석 ${crystalCount}개 소환! (피해 -55%)`, b.x, b.z, '#c084fc');
-    showToast(`🔮 HP 1줄 감소! [망령 영혼석 ${crystalCount}개]가 보스의 피해를 55% 감소시킵니다! 영혼석을 파괴해 결계를 해제하세요!`);
-  }
+  const drPctNow = Math.min(80, actualCount * 20);
+  spawnFloatingText(`🔮 영혼석 ${actualCount}개 소환! (8타 · 피해 -${drPctNow}%)`, b.x, b.z, '#e879f9');
+  showToast(`🔮 영혼석 ${actualCount}개 출현(각 8타 파괴)! 생존 시 보스 피해감소 개당 +20%(현재 -${drPctNow}%), 8초 미파괴 시 3초마다 HP +3% 회복!`);
 }
 
-function spawnFloor10SkeletonLegion(count = 7, { isAwaken = false } = {}) {
+function spawnFloor10SkeletonLegion(count = 5, { isAwaken = false } = {}) {
   if (!state.boss || state.combatType !== 'boss') return;
   const dg10 = DUNGEONS['10-1'] || { mobHp: 8000, mobAtk: 380 };
   const b = state.boss;
@@ -12269,6 +12824,7 @@ function clearCombatEntities() {
   clearFloor8BossEffects();
   clearFloor9BossEffects();
   clearFloor10BossEffects();
+  if (typeof clearRaidWipeEventsV21186 === 'function') clearRaidWipeEventsV21186();
   clearAllMobHpBars();
   state.mobs.forEach((m) => scene.remove(m.mesh)); state.mobs = [];
   state.totems.forEach((t) => removeTotemAndCleanup(t)); state.totems = [];
@@ -15151,10 +15707,13 @@ function buildClearLootIconsHtml({ gearList = [], materials = [], consumables = 
       : `<span class="result-loot-emoji">${slotMeta.icon}</span>`;
     let elemBadge = '';
     // v21.19: No element badge on loot tiles
-    const tBadge = getTierLabelV21183(item);
-    const tip = `[${rar.name} · ${tBadge}] ${item.name}`;
+    ensureItemLevel(item);
+    const tfBadge = getTierFloorLabelV21185(item);
+    const qVisL = getItemQualityVisual(item.quality ?? 50);
+    const tip = `[${rar.name} · ${tfBadge} · 품질 ${qVisL.q}(${qVisL.label})] ${item.name}`;
+    const qBarHtml = `<span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, qVisL.q)}%;background:${qVisL.color}"></span></span>`;
     tiles.push(
-      `<button type="button" class="result-loot-slot rarity-${item.rarityId || 'common'}" data-loottip="${tip.replaceAll('"', '&quot;')}">${elemBadge}${inner}<span class="result-loot-badge">${tBadge}</span></button>`
+      `<button type="button" class="result-loot-slot sao-loot-has-qbar rarity-${item.rarityId || 'common'}" data-loottip="${tip.replaceAll('"', '&quot;')}">${elemBadge}${inner}<span class="result-loot-badge sao-loot-tf-badge">${tfBadge}</span>${qBarHtml}</button>`
     );
   });
 
@@ -15763,9 +16322,7 @@ function performAttack(skillObj = null) {
       for (let ti = state.totems.length - 1; ti >= 0; ti--) {
         const t = state.totems[ti];
         if (checkHit(t.x, t.z, 0.65)) {
-          t.hp -= strikeDmg;
-          spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
-          if (t.hp <= 0) { onTotemDestroyedAt(ti); }
+          damageTotemAtV21186(ti, strikeDmg);
         }
       }
       if (state.mobs.length > 0) {
@@ -16120,11 +16677,7 @@ function performAttack(skillObj = null) {
         for (let ti = state.totems.length - 1; ti >= 0; ti--) {
           const t = state.totems[ti];
           if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeSl, minDotSl, 0.62)) {
-            t.hp -= strikeDmg;
-            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
-            if (t.hp <= 0) {
-              onTotemDestroyedAt(ti);
-            }
+            damageTotemAtV21186(ti, strikeDmg);
           }
         }
         if (state.mobs.length > 0) {
@@ -16244,11 +16797,7 @@ function performAttack(skillObj = null) {
         for (let ti = state.totems.length - 1; ti >= 0; ti--) {
           const t = state.totems[ti];
           if (Math.hypot(t.x - sx, t.z - sz) <= sancRad + 0.6) {
-            t.hp -= blastDmg;
-            spawnFloatingText(`-${blastDmg}`, t.x, t.z, '#e879f9');
-            if (t.hp <= 0) {
-              onTotemDestroyedAt(ti);
-            }
+            damageTotemAtV21186(ti, blastDmg);
           }
         }
         const b = state.boss;
@@ -16333,11 +16882,7 @@ function performAttack(skillObj = null) {
         for (let ti = state.totems.length - 1; ti >= 0; ti--) {
           const t = state.totems[ti];
           if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeVa, minDotVa, 0.55)) {
-            t.hp -= strikeDmg;
-            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
-            if (t.hp <= 0) {
-              onTotemDestroyedAt(ti);
-            }
+            damageTotemAtV21186(ti, strikeDmg);
           }
         }
         if (state.mobs.length > 0) {
@@ -16529,11 +17074,7 @@ function performAttack(skillObj = null) {
         for (let ti = state.totems.length - 1; ti >= 0; ti--) {
           const t = state.totems[ti];
           if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeHs, minDotHs, 0.65)) {
-            t.hp -= strikeDmg;
-            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
-            if (t.hp <= 0) {
-              onTotemDestroyedAt(ti);
-            }
+            damageTotemAtV21186(ti, strikeDmg);
           }
         }
         if (state.mobs.length > 0) {
@@ -16672,11 +17213,7 @@ function performAttack(skillObj = null) {
         for (let ti = state.totems.length - 1; ti >= 0; ti--) {
           const t = state.totems[ti];
           if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeSn, minDotSn, 0.62)) {
-            t.hp -= strikeDmg;
-            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
-            if (t.hp <= 0) {
-              onTotemDestroyedAt(ti);
-            }
+            damageTotemAtV21186(ti, strikeDmg);
           }
         }
         if (state.mobs.length > 0) {
@@ -16820,11 +17357,7 @@ function performAttack(skillObj = null) {
         for (let ti = state.totems.length - 1; ti >= 0; ti--) {
           const t = state.totems[ti];
           if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeNa, minDotNa, 0.68)) {
-            t.hp -= strikeDmg;
-            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
-            if (t.hp <= 0) {
-              onTotemDestroyedAt(ti);
-            }
+            damageTotemAtV21186(ti, strikeDmg);
           }
         }
         if (state.mobs.length > 0) {
@@ -17000,11 +17533,7 @@ function performAttack(skillObj = null) {
         for (let ti = state.totems.length - 1; ti >= 0; ti--) {
           const t = state.totems[ti];
           if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeQp, minDotQp, 0.60)) {
-            t.hp -= strikeDmg;
-            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
-            if (t.hp <= 0) {
-              onTotemDestroyedAt(ti);
-            }
+            damageTotemAtV21186(ti, strikeDmg);
           }
         }
         if (state.mobs.length > 0) {
@@ -17123,11 +17652,7 @@ function performAttack(skillObj = null) {
         for (let ti = state.totems.length - 1; ti >= 0; ti--) {
           const t = state.totems[ti];
           if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeLs, minDotLs, 0.65)) {
-            t.hp -= strikeDmg;
-            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
-            if (t.hp <= 0) {
-              onTotemDestroyedAt(ti);
-            }
+            damageTotemAtV21186(ti, strikeDmg);
           }
         }
         if (state.mobs.length > 0) {
@@ -17272,11 +17797,7 @@ function performAttack(skillObj = null) {
         for (let ti = state.totems.length - 1; ti >= 0; ti--) {
           const t = state.totems[ti];
           if (isTargetInAimCone(t.x, t.z, aimX, aimZ, hitRangeSs, minDotSs, 0.68)) {
-            t.hp -= strikeDmg;
-            spawnFloatingText(`-${strikeDmg}`, t.x, t.z, '#e879f9');
-            if (t.hp <= 0) {
-              onTotemDestroyedAt(ti);
-            }
+            damageTotemAtV21186(ti, strikeDmg);
           }
         }
         if (state.mobs.length > 0) {
@@ -18311,12 +18832,7 @@ function performAttack(skillObj = null) {
     if (isTotem) {
       const idx = state.totems.indexOf(targetEntity);
       if (idx !== -1) {
-        targetEntity.hp -= dmg;
-        combatVfx.spawnHitSparks({ x: targetEntity.x, y: 1.2, z: targetEntity.z, color: targetEntity.isF8Flower ? 0xf472b6 : 0xe879f9, count: 8 });
-        spawnFloatingText(`-${dmg}`, targetEntity.x, targetEntity.z, targetEntity.isF8Flower ? '#f9a8d4' : '#e879f9');
-        if (targetEntity.hp <= 0) {
-          onTotemDestroyedAt(idx);
-        }
+        damageTotemAtV21186(idx, dmg);
       }
     } else if (state.boss) {
       const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
@@ -18512,8 +19028,7 @@ function triggerFloor7BoneArmorRoar(isFinal = false) {
 function triggerFloor6SanctuaryBlessing(isFinal = false) {
   if (!state.boss || state.combatType !== 'boss' || state.boss.hp <= 0) return;
   const b = state.boss;
-  // V21.161: Strictly cap Floor 6 World Tree Shield & Heal to max 2 uses per fight!
-  if ((b.f6BlessCastCount || 0) >= 2) return;
+  // V21.186: Removed 2-use limit -> repeats infinitely until boss dies (with reduced heal amount)!
   b.f6BlessCastCount = (b.f6BlessCastCount || 0) + 1;
   const bCtrl = b.mesh?.userData?.animCtrl;
   const aimAng = Math.atan2(state.player.x - b.x, state.player.z - b.z);
@@ -18771,6 +19286,33 @@ function spawnFloor4BossCaptain(kind) {
   if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
 }
 
+// V21.186: Unified Totem Damage Helper (Hit-Count based for F8 Flowers=4, F9 Kegs=4, F10 Soul Crystals=8!)
+function damageTotemAtV21186(idx, rawDmg) {
+  if (idx < 0 || idx >= state.totems.length) return;
+  const t = state.totems[idx];
+  if (!t || (t.hp || 0) <= 0) return;
+  if (t.hitBased) {
+    const nowMs = performance.now();
+    if (nowMs - (t._lastHitAt || 0) < 85) return;
+    t._lastHitAt = nowMs;
+    t.hp = Math.max(0, t.hp - 1);
+    const doneHits = Math.max(1, (t.maxHp || 4) - t.hp);
+    const sparkCol = t.isF8Flower ? 0xf472b6 : (t.isF9Keg ? 0xf97316 : 0xc084fc);
+    const txtCol = t.isF8Flower ? '#f9a8d4' : (t.isF9Keg ? '#fdba74' : '#e879f9');
+    const ico = t.isF8Flower ? '🌺' : (t.isF9Keg ? '💣' : '🔮');
+    combatVfx.spawnHitSparks({ x: t.x, y: 1.25, z: t.z, color: sparkCol, count: 9 });
+    spawnFloatingText(`${ico} ${doneHits}/${t.maxHp}타`, t.x, t.z, txtCol);
+  } else {
+    const d = Math.max(1, Math.round(Number(rawDmg || 1)));
+    t.hp -= d;
+    combatVfx.spawnHitSparks({ x: t.x, y: 1.2, z: t.z, color: 0xe879f9, count: 7 });
+    spawnFloatingText(`-${d}`, t.x, t.z, '#e879f9');
+  }
+  if (t.hp <= 0) {
+    onTotemDestroyedAt(idx);
+  }
+}
+
 function onTotemDestroyedAt(idx) {
   if (idx < 0 || idx >= state.totems.length) return;
   const t = state.totems[idx];
@@ -18874,20 +19416,14 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     if (brkBonusB > 0) dmg = Math.max(1, Math.round(dmg * (1 + brkBonusB)));
   }
 
-  // V21.162: Floor 6+ Bosses always have 10% permanent Damage Reduction (* 0.90) from Phase 1!
-  if (!fromRemote && Number(state.boss.data?.floor || 0) >= 6) {
-    dmg = Math.max(1, Math.round(dmg * 0.90));
-  }
-
-  // V21.161: Floor 3+ Bosses always gain 40% Damage Reduction (* 0.60) during Phase 2!
-  // (Applied on !fromRemote so online co-op clients don't double-reduce with host)
-  if (!fromRemote && state.boss.phase2 && Number(state.boss.data?.floor || 0) >= 3) {
-    dmg = Math.max(1, Math.round(dmg * 0.60));
-  }
-
-  // v21.72 Floor 10 Boss: Alive Soul Crystals grant 55% Damage Reduction until shattered
-  if (state.boss.data?.floor === 10 && !state.boss._bypassF10CrystalDR && state.totems.some((t) => t && t.isF10Phylactery && t.hp > 0)) {
-    dmg = Math.max(1, Math.round(dmg * 0.45));
+  // V21.186: Common passive Boss DR (-10% P1 / -40% P2) REMOVED for transparent damage & epic HP pools!
+  // V21.186 Floor 10 Boss: Each alive Soul Crystal grants +20% Boss Damage Reduction (capped at 80%; crystals ignore DR!)
+  if (state.boss.data?.floor === 10 && !state.boss._bypassF10CrystalDR) {
+    const aliveF10Crystals = state.totems.filter((t) => t && t.isF10Phylactery && t.hp > 0).length;
+    if (aliveF10Crystals > 0) {
+      const crystalDr = Math.min(0.80, aliveF10Crystals * 0.20);
+      dmg = Math.max(1, Math.round(dmg * (1 - crystalDr)));
+    }
   }
 
   if (!fromRemote) {
@@ -18947,6 +19483,13 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     state.boss.hp = Math.max(0, state.boss.hp - hpDmgToApply);
   }
   if (state.boss.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerHit();
+  if (Array.isArray(state.raidWipeEvents) && staggerGain > 0) {
+    state.raidWipeEvents.forEach((ev) => {
+      if (ev && ev.kind === 'stagger_check') {
+        ev.staggerDone = (ev.staggerDone || 0) + staggerGain;
+      }
+    });
+  }
   if (state.boss.staggeredTimer <= 0 && staggerGain > 0) {
     const extraPeers = Object.values(state.remotePeers).filter((p) => p && !p.downed && p.mode === 'combat').length;
     const bossBreakRes = 1 + (state.boss.staggerBreakCount || 0) * 0.50;
@@ -18960,6 +19503,48 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       showToast('💥 보스 무력화(STAGGER BREAK)!');
     }
   }
+  // V21.186 LOST ARK-STYLE SIGNATURE LETHAL WIPE GIMMICKS (3F ~ 10F, Solo/Party-Adaptive!)
+  const _isPtWipe = isOnlineMultiParty(save);
+  const _hpRatio = state.boss.hp / Math.max(1, state.boss.maxHp);
+  const _bFl = Number(state.boss.data?.floor || 0);
+  if (state.boss.hp > 0 && (!state.raidWipeEvents || state.raidWipeEvents.length === 0)) {
+    if (_bFl === 3 && !state.boss.f3Wipe60Done && _hpRatio <= 0.60) {
+      state.boss.f3Wipe60Done = true;
+      spawnSafeCircleWipeV21186({ title: '대마법: 파멸의 운석', hudTag: '☄️파멸의 운석', floorNum: 3, safeCount: _isPtWipe ? 2 : 1, safeRadius: _isPtWipe ? 2.7 : 3.3, duration: _isPtWipe ? 3.9 : 4.4 });
+    } else if (_bFl === 3 && !state.boss.f3Wipe25Done && _hpRatio <= 0.25) {
+      state.boss.f3Wipe25Done = true;
+      spawnSafeCircleWipeV21186({ title: '대마법: 종말의 운석', hudTag: '☄️종말의 운석', floorNum: 3, safeCount: _isPtWipe ? 2 : 1, safeRadius: _isPtWipe ? 2.5 : 3.0, duration: _isPtWipe ? 3.6 : 4.1 });
+    } else if (_bFl === 4 && !state.boss.f4Stag40Done && _hpRatio <= 0.40) {
+      state.boss.f4Stag40Done = true;
+      const partyScaleStag = _isPtWipe ? (1 + Object.keys(state.remotePeers || {}).length * 0.55) : 1.0;
+      spawnStaggerCheckWipeV21186({ title: '광전사의 심판: 피의 처형', hudTag: '⚡무력화 저지', floorNum: 4, duration: _isPtWipe ? 8.5 : 9.5, staggerNeed: Math.round(95 * partyScaleStag) });
+    } else if (_bFl === 5 && !state.boss.f5Ring35Done && _hpRatio <= 0.35) {
+      state.boss.f5Ring35Done = true;
+      spawnRingSequenceWipeV21186({ title: '잿빛 대지 붕괴', hudTag: '🌋대지 붕괴', floorNum: 5, sequence: ['in', 'out', 'in'], waveDur: _isPtWipe ? 1.55 : 1.85, innerR: 5.4 });
+    } else if (_bFl === 6 && !state.boss.f6Wipe65Done && _hpRatio <= 0.65) {
+      state.boss.f6Wipe65Done = true;
+      spawnSafeCircleWipeV21186({ title: '세계수의 진노: 생명의 결계', hudTag: '🌿생명의 결계', floorNum: 6, safeCount: _isPtWipe ? 2 : 1, safeRadius: _isPtWipe ? 2.6 : 3.2, duration: _isPtWipe ? 4.1 : 4.6 });
+    } else if (_bFl === 6 && !state.boss.f6Wipe30Done && _hpRatio <= 0.30) {
+      state.boss.f6Wipe30Done = true;
+      spawnSafeCircleWipeV21186({ title: '세계수의 진노: 최종 심판', hudTag: '🌿최종 심판', floorNum: 6, safeCount: _isPtWipe ? 2 : 1, safeRadius: _isPtWipe ? 2.5 : 3.0, duration: _isPtWipe ? 3.8 : 4.3 });
+    } else if (_bFl === 7 && !state.boss.f7Ring65Done && _hpRatio <= 0.65) {
+      state.boss.f7Ring65Done = true;
+      spawnRingSequenceWipeV21186({ title: '심연 백골 처형파', hudTag: '💀백골 처형파', floorNum: 7, sequence: ['out', 'in'], waveDur: _isPtWipe ? 1.85 : 2.20, innerR: 5.5 });
+    } else if (_bFl === 7 && !state.boss.f7Ring20Done && _hpRatio <= 0.20) {
+      state.boss.f7Ring20Done = true;
+      spawnRingSequenceWipeV21186({ title: '심연 최종 처형파', hudTag: '💀최종 처형파', floorNum: 7, sequence: ['in', 'out', 'in'], waveDur: _isPtWipe ? 1.65 : 1.95, innerR: 5.5 });
+    } else if (_bFl === 9 && !state.boss.f9Quad40Done && _hpRatio <= 0.40) {
+      state.boss.f9Quad40Done = true;
+      spawnQuadrantWipeV21186({ title: '유령선 전방위 함포 포격', hudTag: '⚓전방위 포격', floorNum: 9, waves: 2, waveDur: _isPtWipe ? 3.6 : 4.2 });
+    } else if (_bFl === 10 && !state.boss.f10Pizza60Done && _hpRatio <= 0.60) {
+      state.boss.f10Pizza60Done = true;
+      spawnPizzaSafeWipeV21186({ title: '군주의 종말: 사신의 심판', hudTag: '☠️사신의 심판', floorNum: 10, waves: 2, waveDur: _isPtWipe ? 3.7 : 4.3 });
+    } else if (_bFl === 10 && !state.boss.f10Pizza15Done && _hpRatio <= 0.15) {
+      state.boss.f10Pizza15Done = true;
+      spawnPizzaSafeWipeV21186({ title: '불멸 군주의 최종 처형', hudTag: '☠️최종 처형', floorNum: 10, waves: 2, waveDur: _isPtWipe ? 3.4 : 4.0 });
+    }
+  }
+
   // v21.69 Floor 8 Boss: 1 bar lost (<=75%) -> 8s Thorn Vine Immunity + 30% Reflect!
   if (state.boss.data.floor === 8 && state.boss.hp > 0 && !state.boss.f8Thorn75Done && state.boss.hp <= state.boss.maxHp * 0.75) {
     state.boss.f8Thorn75Done = true;
@@ -19008,11 +19593,11 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     } else if (state.boss.data.floor === 3) {
       state.boss.phase2 = true;
       state.shakeTimer = 0.32;
-      showToast('🔮 HP 50% 이하! 고블린 대마법사 2페이즈 각성! (받는 피해 -40%)');
+      showToast('🔮 HP 50% 이하! 고블린 대마법사 2페이즈 각성! 비전 십자 마력 폭발 해방!');
     } else if (state.boss.data.floor === 4) {
       state.boss.phase2 = true;
       state.shakeTimer = 0.34;
-      showToast('💥 HP 50% 이하! 철퇴 오크 군주 2페이즈 각성 — 연쇄 여진 개방 & 받는 피해 -40%!');
+      showToast('💥 HP 50% 이하! 철퇴 오크 군주 2페이즈 각성 — 연쇄 여진 & 대지 도넛 해방!');
     } else if (state.boss.data.floor === 5) {
       state.boss.phase2 = true;
       state.shakeTimer = 0.36;
@@ -19058,7 +19643,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       state.boss.f10GuillotineCd = 4.5 + Math.random() * 3.0;
       if (!state.boss.f10Legion50Done) {
         state.boss.f10Legion50Done = true;
-        spawnFloor10SkeletonLegion(7, { isAwaken: false });
+        spawnFloor10SkeletonLegion(5, { isAwaken: false });
       }
     }
   }
@@ -19088,7 +19673,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   if (state.boss.data.floor === 10 && state.boss.hp > 0 && !state.boss.f10Awaken25Done && state.boss.hp <= state.boss.maxHp * 0.25) {
     state.boss.f10Awaken25Done = true;
     triggerFloor10SoulCrystals(3, true);
-    spawnFloor10SkeletonLegion(7, { isAwaken: true });
+    spawnFloor10SkeletonLegion(5, { isAwaken: true });
   }
   if (state.boss.hp <= 0 && !state.victoryPending) {
     removeBossShieldDome(state.boss);
@@ -19096,6 +19681,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     clearFloor8BossEffects();
     clearFloor9BossEffects();
     clearFloor10BossEffects();
+    if (typeof clearRaidWipeEventsV21186 === 'function') clearRaidWipeEventsV21186();
     clearAllTelegraphs();
     state.totems.forEach((t) => removeTotemAndCleanup(t)); state.totems = [];
     state.mobs.forEach((m) => {
@@ -20458,6 +21044,8 @@ function updateBoss(dt) {
   const isFloor9PirateCaptain = b.data.floor === 9;
   const isFloor10SkeletonKing = b.data.floor === 10;
 
+  updateRaidWipeEventsV21186(dt);
+
   // === v21.72 FLOOR 10 BOSS: IMMORTAL SKELETON LORD TICKERS (Soul Crystal Pulse & 14s Awakening Timer, Bone Cage Inside/Outside Sweep) ===
   if (isFloor10SkeletonKing && b.hp > 0) {
     if ((b.f10CrossCd || 0) > 0) b.f10CrossCd = Math.max(0, b.f10CrossCd - dt);
@@ -20478,30 +21066,24 @@ function updateBoss(dt) {
           cr.mesh.userData.orbitRing.rotation.z += dt * 2.8;
         }
       });
-      if (b.f10CrystalHasTimer) {
-        b.f10CrystalTimer = Math.max(0, (b.f10CrystalTimer || 0) - dt);
-        if (b.f10CrystalTimer <= 0) {
-          b.f10CrystalActive = false;
-          b.f10CrystalHasTimer = false;
-          const survCount = aliveCrystals.length;
-          const healAmt = Math.round(b.maxHp * 0.12 * survCount);
+      // V21.186: No vanish timer — after 8.0s unbroken, boss heals +3% Max HP every 3.0s until all crystals break!
+      b.f10CrystalAge = (b.f10CrystalAge || 0) + dt;
+      if (b.f10CrystalAge >= 8.0) {
+        b.f10CrystalHealAccum = (b.f10CrystalHealAccum || 0) + dt;
+        if (b.f10CrystalHealAccum >= 3.0) {
+          b.f10CrystalHealAccum -= 3.0;
+          const healAmt = Math.max(100, Math.round(b.maxHp * 0.03));
           b.hp = Math.min(b.maxHp, b.hp + healAmt);
-          for (let ti = state.totems.length - 1; ti >= 0; ti--) {
-            const cr = state.totems[ti];
-            if (!cr?.isF10Phylactery) continue;
-            combatVfx.spawnSkillWave({ x: cr.x, z: cr.z, color: 0xa855f7, maxRadius: 4.5, duration: 0.45 });
-            removeTotemAndCleanup(cr);
-            state.totems.splice(ti, 1);
-          }
-          combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0x4ade80, maxRadius: 7.5, duration: 0.52 });
-          spawnFloatingText(`🔮 불멸 영혼 흡수! +${healAmt.toLocaleString()} HP`, b.x, b.z, '#c084fc');
-          showToast(`🔮 제한시간 초과! 남은 영혼석 ${survCount}개를 흡수해 보스가 HP +${healAmt.toLocaleString()} 회복했습니다!`);
+          combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xa855f7, maxRadius: 6.2, duration: 0.46 });
+          spawnFloatingText(`🔮 영혼 흡수 +${healAmt.toLocaleString()} (+3%)`, b.x, b.z, '#c084fc');
         }
       }
     } else if (b.f10CrystalActive) {
       b.f10CrystalActive = false;
       b.f10CrystalTimer = 0;
       b.f10CrystalHasTimer = false;
+      b.f10CrystalAge = 0;
+      b.f10CrystalHealAccum = 0;
     }
 
     // 2) Bone Cage Ring (Inside-Safe / Outside-Safe Execution)
@@ -20843,7 +21425,7 @@ function updateBoss(dt) {
           combatVfx.spawnHitSparks({ x: kx, y: 1.4, z: kz, color: 0xf97316, count: 24 });
           if (!hitPlayer && !state.player.downed && Math.hypot(state.player.x - kx, state.player.z - kz) <= 8.5) {
             hitPlayer = true;
-            damagePlayer(Math.round(state.player.maxHp * 0.38), b.element || 'none', b, { unblockable: true });
+            damagePlayer(Math.round(state.player.maxHp * (isOnlineMultiParty(save) ? 0.95 : 0.75)), b.element || 'none', b, { unblockable: true });
           }
           state.allies.forEach((a) => {
             if (!a.downed && Math.hypot(a.x - kx, a.z - kz) <= 8.5) {
@@ -21116,12 +21698,15 @@ function updateBoss(dt) {
               combatVfx.spawnHitSparks({ x: state.player.x, y: 1.2, z: state.player.z, color: 0x86efac, count: 14 });
               spawnFloatingText('🌸 꽃 안전지대 회피!', state.player.x, state.player.z, '#4ade80');
             } else {
-              const pct70Dmg = Math.max(1, Math.round(state.player.maxHp * 0.70));
-              state.player.hp = Math.max(0, state.player.hp - pct70Dmg);
+              const isLethalF8 = Boolean(b.phase2);
+              const wipeDmg = isLethalF8 ? Math.max(99999, state.player.maxHp * 2) : Math.max(1, Math.round(state.player.maxHp * 0.75));
+              state.player.hp = isLethalF8 ? 0 : Math.max(0, state.player.hp - wipeDmg);
               if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerHit();
-              combatVfx.spawnHitSparks({ x: state.player.x, y: 1.1, z: state.player.z, color: 0xf43f5e, count: 18 });
-              spawnFloatingText(`🌺 만개의 심판 -${pct70Dmg} (HP 70%)`, state.player.x, state.player.z, '#fb7185');
-              showToast(`🌺 꽃 안전지대 이탈! 최대 HP 70%(-${pct70Dmg.toLocaleString()}) 피해를 입었습니다!`);
+              combatVfx.spawnHitSparks({ x: state.player.x, y: 1.1, z: state.player.z, color: 0xf43f5e, count: 24 });
+              spawnFloatingText(isLethalF8 ? '💀 만개의 즉사 심판!' : `🌺 만개의 심판 -${wipeDmg} (HP 75%)`, state.player.x, state.player.z, '#fb7185');
+              showToast(isLethalF8
+                ? '💀 [즉사] 2페이즈 만개의 심판 — 꽃 안전지대 이탈로 즉사했습니다!'
+                : `🌺 꽃 안전지대 이탈! 최대 HP 75%(-${wipeDmg.toLocaleString()}) 피해를 입었습니다!`);
               if (state.player.hp <= 0) {
                 onPlayerDowned();
               }
@@ -21505,7 +22090,7 @@ function updateBoss(dt) {
         b.healTickAccum = (b.healTickAccum || 0) + dt;
         if (b.healTickAccum >= 1.0) {
           b.healTickAccum -= 1.0;
-          const healAmt = Math.max(25, Math.round(b.maxHp * 0.015));
+          const healAmt = Math.max(25, Math.round(b.maxHp * 0.0055));
           b.hp = Math.min(b.maxHp, b.hp + healAmt);
           combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0x34d399, maxRadius: 3.3, duration: 0.36 });
           spawnFloatingText(`💚 세계수 치유 +${healAmt}`, b.x, b.z, '#4ade80');
@@ -22747,16 +23332,25 @@ function updateBoss(dt) {
             const r = Math.random();
             nextSkill = r < 0.40 ? 'skill_bone_spikes' : (r < 0.72 ? 'skill_bone_volley' : 'skill_bone_crush_line');
           }
-          b.lastBoneSkill = nextSkill;
-          b.boneSkillCd = 1;
-          triggerBoneColossusMove(nextSkill);
+          if (b.phase2 && b.lastBoneSkill !== 'skill_abyss_pizza' && Math.random() < 0.32) {
+            b.lastBoneSkill = 'skill_abyss_pizza';
+            b.boneSkillCd = 1;
+            triggerFloor7AbyssPizzaV21186();
+          } else {
+            b.lastBoneSkill = nextSkill;
+            b.boneSkillCd = 1;
+            triggerBoneColossusMove(nextSkill);
+          }
         } else {
           triggerBoneColossusMove('basic_cleave');
         }
       }
     } else if (isFloor6Colossus) {
-      // === FLOOR 6 BOSS: ANCIENT ROOT COLOSSUS (V21.161: Shield & Heal strictly fires 2 times at 50%/25% HP — no recurring casts!) ===
-      {
+      // === FLOOR 6 BOSS: ANCIENT ROOT COLOSSUS (V21.186: Unlimited Recurring Shield & Lowered Heal Gimmick!) ===
+      if (b.phase2 && (b.shield || 0) <= 0 && (b.f6BlessCooldown || 0) <= 0 && !b.castingSpecial && Math.random() < 0.36) {
+        b.f6BlessCooldown = 23.0;
+        triggerFloor6SanctuaryBlessing(b.hp <= b.maxHp * 0.30);
+      } else {
       b.colossusSkillCd = Math.max(0, (b.colossusSkillCd || 0) - 1);
       if (b.colossusSkillCd <= 0 && Math.random() < 0.65) {
         let nextSkill;
@@ -22788,9 +23382,15 @@ function updateBoss(dt) {
           const r = Math.random();
           nextSkill = r < 0.42 ? 'skill_double_slam' : (r < 0.72 ? 'skill_boulder_barrage' : 'skill_roar_quake');
         }
-        b.lastTrollSkill = nextSkill;
-        b.trollSkillCd = 1;
-        triggerAshenTrollMove(nextSkill);
+        if (b.phase2 && b.lastTrollSkill !== 'skill_toxic_meteor' && Math.random() < 0.30) {
+          b.lastTrollSkill = 'skill_toxic_meteor';
+          b.trollSkillCd = 1;
+          triggerFloor5ToxicMeteorV21186();
+        } else {
+          b.lastTrollSkill = nextSkill;
+          b.trollSkillCd = 1;
+          triggerAshenTrollMove(nextSkill);
+        }
       } else {
         triggerAshenTrollMove('basic_swipe');
       }
@@ -22799,6 +23399,12 @@ function updateBoss(dt) {
       b.orcSkillCd = Math.max(0, (b.orcSkillCd || 0) - 1);
       if (b.orcSkillCd <= 0 && Math.random() < 0.56) {
         let nextSkill;
+        if (b.phase2 && Math.random() < 0.28 && b.lastOrcSkill !== 'skill_quake_donut') {
+          b.lastOrcSkill = 'skill_quake_donut';
+          b.orcSkillCd = 1;
+          triggerFloor4QuakeDonutV21186();
+          return;
+        }
         if (b.phase2 && Math.random() < 0.36 && b.lastOrcSkill !== 'skill_aftershock') {
           nextSkill = 'skill_aftershock';
         } else if (dist > 5.0 || (b.lastOrcSkill === 'skill_slam' && Math.random() < 0.72)) {
@@ -22819,12 +23425,18 @@ function updateBoss(dt) {
       const canCastSkill = b.mageSkillCd <= 0 && Math.random() < 0.54;
       if (canCastSkill) {
         // Alternate / random between the 2 Ranged AoE Magic Skills
-        const nextSkill = b.lastMageSkill === 'skill_meteor'
-          ? (Math.random() < 0.72 ? 'skill_beam' : 'skill_meteor')
-          : (Math.random() < 0.5 ? 'skill_meteor' : 'skill_beam');
-        b.lastMageSkill = nextSkill;
-        b.mageSkillCd = 1; // Guarantee at least 1 basic attack (orb or staff swipe) in between skills!
-        triggerGoblinMageMove(nextSkill);
+        if (b.phase2 && b.lastMageSkill !== 'skill_arcane_cross' && Math.random() < 0.34) {
+          b.lastMageSkill = 'skill_arcane_cross';
+          b.mageSkillCd = 1;
+          triggerFloor3ArcaneCrossV21186();
+        } else {
+          const nextSkill = b.lastMageSkill === 'skill_meteor'
+            ? (Math.random() < 0.72 ? 'skill_beam' : 'skill_meteor')
+            : (Math.random() < 0.5 ? 'skill_meteor' : 'skill_beam');
+          b.lastMageSkill = nextSkill;
+          b.mageSkillCd = 1;
+          triggerGoblinMageMove(nextSkill);
+        }
       } else {
         // Basic attack: randomly pick between Ranged Magic Orb OR Close-Range Staff Swipe!
         if (dist <= 4.35) {
@@ -23202,11 +23814,8 @@ function updateAllies(dt) {
       const isCrit = Math.random() < (a.crit || 0.06);
       const hitDmg = Math.max(1, Math.round(a.atk * (isCrit ? 1.20 : 1.0)));
       if (targetTotem) {
-        targetTotem.hp -= hitDmg;
-        if (targetTotem.hp <= 0) {
-          const tIdx = state.totems.indexOf(targetTotem);
-          if (tIdx !== -1) onTotemDestroyedAt(tIdx);
-        }
+        const tIdx = state.totems.indexOf(targetTotem);
+        if (tIdx !== -1) damageTotemAtV21186(tIdx, hitDmg);
       } else {
         applyBossDamage(hitDmg, isCrit, false, a.weaponTypeId === 'sword_shield' ? 12 : 5, a.wep.dmgType);
       }
@@ -25212,25 +25821,25 @@ function updateHud() {
     const remF8Fl = isF8Flowers ? state.totems.filter((t) => t && t.isF8Flower && t.hp > 0).length : 0;
     const remF9Kg = isF9Kegs ? state.totems.filter((t) => t && t.isF9Keg && t.hp > 0).length : 0;
     const remF10Cr = isF10Crystals ? state.totems.filter((t) => t && t.isF10Phylactery && t.hp > 0).length : 0;
-    document.getElementById('boss-hud-name').textContent = isF8Reflect
-      ? `${state.boss.data.name} 🌹반사 ${state.boss.f8ReflectTimer.toFixed(1)}s`
-      : (isF8Flowers
-        ? `${state.boss.data.name} 🌺꽃 ${remF8Fl}개 (${state.boss.f8FlowerTimer.toFixed(1)}s)`
-        : (isF9Kegs
-          ? `${state.boss.data.name} 💣화약통 ${remF9Kg}개 (${state.boss.f9KegTimer.toFixed(1)}s)`
-          : (isF10Crystals && remF10Cr > 0
-            ? (state.boss.f10CrystalHasTimer
-              ? `${state.boss.data.name} 🔮영혼석 ${remF10Cr}개 (${state.boss.f10CrystalTimer.toFixed(1)}s)`
-              : `${state.boss.data.name} 🔮영혼석 ${remF10Cr}개 (피해 -55%)`)
-            : (bossHasShield
-              ? `${state.boss.data.name} 🛡️${state.boss.shield.toLocaleString()}`
-              : (Number(state.boss.data?.floor || 0) >= 6
-                ? (state.boss.phase2
-                  ? `${state.boss.data.name} 🛡️피해-46%`
-                  : `${state.boss.data.name} 🛡️피해-10%`)
-                : (state.boss.phase2 && Number(state.boss.data?.floor || 0) >= 3
-                  ? `${state.boss.data.name} 🛡️피해-40%`
-                  : state.boss.data.name))))));
+    const activeWipeEv = Array.isArray(state.raidWipeEvents) && state.raidWipeEvents.length > 0 ? state.raidWipeEvents[0] : null;
+    const f10DrNow = Math.min(80, remF10Cr * 20);
+    const f10GraceRem = Math.max(0, 8.0 - (state.boss.f10CrystalAge || 0));
+    const f10HudTxt = f10GraceRem > 0.05
+      ? `${state.boss.data.name} 🔮영혼석 ${remF10Cr}개 (피해-${f10DrNow}% · ${f10GraceRem.toFixed(1)}s후 회복)`
+      : `${state.boss.data.name} 🔮영혼석 ${remF10Cr}개 (피해-${f10DrNow}% · 3초마다+3%)`;
+    document.getElementById('boss-hud-name').textContent = activeWipeEv
+      ? `${state.boss.data.name} ${activeWipeEv.hudTag} (${Math.max(0, activeWipeEv.timer).toFixed(1)}s)`
+      : (isF8Reflect
+        ? `${state.boss.data.name} 🌹반사 ${state.boss.f8ReflectTimer.toFixed(1)}s`
+        : (isF8Flowers
+          ? `${state.boss.data.name} 🌺꽃 ${remF8Fl}개(4타) ${state.boss.f8FlowerTimer.toFixed(1)}s`
+          : (isF9Kegs
+            ? `${state.boss.data.name} 💣화약통 ${remF9Kg}개(4타) ${state.boss.f9KegTimer.toFixed(1)}s`
+            : (isF10Crystals && remF10Cr > 0
+              ? f10HudTxt
+              : (bossHasShield
+                ? `${state.boss.data.name} 🛡️${state.boss.shield.toLocaleString()}`
+                : state.boss.data.name)))));
     if (bossBarsBadge) {
       bossBarsBadge.classList.add('hidden');
     }
@@ -26665,8 +27274,27 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_186Note = {
+    version: 'v2.1.186 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[공통 보스 피해감소 패시브 삭제 & 레이드 보스 HP 전면 재조정] 3층+ 2페이즈 피해 -40% 및 6층+ 상시 피해 -10% 패시브를 완전히 제거해 대미지가 정직하게 들어가도록 개편하고, 적정 전투력 기준 기믹·전투를 섞어 2~3분간 묵직하게 공략할 수 있도록 1~10층 보스 체력을 재설계',
+      '[3층~10층 로스트아크식 신규 패턴·즉사기(전멸기) & 솔로/파티 분기 기믹 추가] 3층 파멸의 운석·비전 십자폭발, 4층 무력화 저지 즉사기·대지 도넛, 5층 안→밖→안 3연속 대지붕괴·맹독 바위낙하, 6층 생명의 결계 즉사기, 7층 백골 처형파·3방향 절단, 8층 2페 만개의 즉사 심판, 9층 4분면 함포 즉사 포격, 10층 사신의 피자 즉사 심판을 추가 (파티 플레이 시 안전지대·무력화·화약통·영혼석이 협동 전용으로 변화)',
+      '[6층·8층·9층·10층 지정 기믹 정밀 개편] 6층 수호막&치유 2회 제한 삭제(무한 반복 · 초당 회복 1.5%→0.55% 하향), 8층 생명의 꽃 4타 파괴 & 패턴 시간 연장(21초), 9층 화약통 4타 파괴 & 도화선 솔로 13초/파티 10초, 10층 영혼석 8타 파괴·제한시간 삭제·개당 보스 피해감소 +20%(영혼석 미적용)·미파괴 8초 후 3초마다 HP +3% 회복·스켈레톤 군단 5마리 소환으로 개편'
+    ]
+  };
+  const v2_1_185Note = {
+    version: 'v2.1.185',
+    date: '2026-12-10',
+    items: [
+      '[방향 B 확정 — 티어·층(1T·6F) 표기 통일 & 상세창 Lv 잔여 표기 완전 제거] 층별 기본 스탯 성장 구조를 유지하면서 모든 장비 아이콘·상세창·대장간에 티어와 획득 층(예: 1T·6F)을 명확히 함께 표시하고, 상세창 부제목에 남아있던 Lv.N 표기를 완전히 제거',
+      '[보스·던전 드랍 아이콘 & 선물상자·제작 결과에 품질 게이지 바 추가] 몬스터·보스 클리어 보상창, 층별 선물상자 개봉창, 대장간 제작 결과창의 장비 아이콘 하단에도 0~100 색상 품질 게이지 바를 즉시 표시해 드랍 순간부터 고품질 여부를 한눈에 확인 가능',
+      '[PC 대장간 5탭 세로 사이드바 레이아웃 깨짐 수정] PC 와이드 화면에서 [🔥 장비 분해] 버튼이 2열로 튕겨 나가고 [대장간 안내]가 중간에 끼이던 버그를 수정해 5개 탭이 세로 1열로 깔끔하게 정렬되도록 개선',
+      '[장비 이미지 간헐적 깨짐 현상 수정] 인벤토리·상세창·대장간의 모든 아이콘 보정기가 1T·NF 표기를 정상 인식하도록 통일해 이미지 겹침·깜빡임 버그를 해결'
+    ]
+  };
   const v2_1_184Note = {
-    version: 'v2.1.184 (현재 버전)',
+    version: 'v2.1.184',
     date: '2026-12-10',
     items: [
       '[장신구 안내 문구 개선] 인벤토리 상세창과 대장간의 장신구 강화 제한 문구를 직관적인 [장신구는 강화 불가능.]으로 변경',
@@ -28887,7 +29515,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -31094,7 +31722,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.184';
+const SAO_CLIENT_VERSION = '2.1.186';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -33794,14 +34422,17 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       const txtAll = container.textContent || '';
       const titleMatch = txtAll.match(/\[(?:초라한|일반|고급|희귀|영웅|전설|유일한)\]\s*(?:\+(\d+)\s*)?([^\n\r]+)/);
       const lvMatch = txtAll.match(/Lv\.?\s*(\d+)/i);
+      const flMatch = txtAll.match(/(?:\d+T[·\s]*)?(\d+)F\b/i);
       const wantPlus = titleMatch && titleMatch[1] ? Number(titleMatch[1]) : 0;
       const wantLv = lvMatch ? Number(lvMatch[1]) : null;
+      const wantFl = flMatch ? Number(flMatch[1]) : null;
       if (titleMatch) {
         const rawRest = titleMatch[2].trim();
         const byExact = allItems.find((it) => {
           if (!it?.name || !rawRest.startsWith(it.name)) return false;
           if ((it.plus || 0) !== wantPlus) return false;
           if (wantLv !== null && (it.itemLevel || 1) !== wantLv) return false;
+          if (wantLv === null && wantFl !== null && getItemFloorNumV21185(it) !== wantFl) return false;
           return true;
         });
         if (byExact) return byExact;
@@ -33864,7 +34495,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             Array.from(tileEl.childNodes).forEach((cn) => {
               if (cn.nodeType === 3) {
                 const rawT = (cn.nodeValue || '').trim();
-                if (rawT && !/^(\+\d+|Lv\.?\s*\d+|착용|가방|창고)$/i.test(rawT)) {
+                if (rawT && !/^(\+\d+|Lv\.?\s*\d+|\d+T(?:[·\s]*\d+F)?|착용|가방|창고)$/i.test(rawT)) {
                   cn.nodeValue = '';
                 }
               }
@@ -33875,7 +34506,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               if (ch === mainImg) return;
               const ct = (ch.textContent || '').trim();
               const cls = String(ch.className || '');
-              if (/^Lv\.?\s*\d+$/i.test(ct) || /badge-lv|fg-lv|tile-lv/i.test(cls)) {
+              if (TIER_OR_LV_BADGE_RE_V21185.test(ct) || /badge-lv|fg-lv|tile-lv/i.test(cls)) {
                 ch.classList.add('sao-tile-badge-lv');
                 return;
               }
@@ -33887,7 +34518,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
                 ch.classList.add('sao-tile-badge-loc');
                 return;
               }
-              if (/badge-lock|badge-check|badge-elem|check/i.test(cls) || ct === '✓' || ct === '✔') {
+              if (ch.classList.contains('sao-tile-qbar') || /badge-lock|badge-check|badge-elem|check/i.test(cls) || ct === '✓' || ct === '✔') {
                 ch.style.zIndex = '4';
                 return;
               }
@@ -33901,7 +34532,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             const lvLeafs = Array.from(root.querySelectorAll('span, div')).filter((el) => {
               if (el.closest('button') || el.closest('[data-uid]')) return false;
               const t = (el.textContent || '').trim();
-              return /^Lv\.?\s*\d+$/i.test(t) && el.children.length === 0;
+              return TIER_OR_LV_BADGE_RE_V21185.test(t) && el.children.length === 0;
             });
             const heroTileBox = lvLeafs.length > 0 ? lvLeafs[0].parentElement : null;
             if (heroTileBox && heroTileBox !== root && !heroTileBox.closest('button')) {
@@ -33991,14 +34622,14 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           Array.from(tile.childNodes).forEach((cn) => {
             if (cn.nodeType === 3) {
               const rawT = (cn.nodeValue || '').trim();
-              if (rawT && !/^(\+\d+|Lv\.?\s*\d+|착용|가방|창고)$/i.test(rawT)) cn.nodeValue = '';
+              if (rawT && !/^(\+\d+|Lv\.?\s*\d+|\d+T(?:[·\s]*\d+F)?|착용|가방|창고)$/i.test(rawT)) cn.nodeValue = '';
             }
           });
           Array.from(tile.children).forEach((ch) => {
             if (ch === mainImg) return;
             const ct = (ch.textContent || '').trim();
             const cls = String(ch.className || '');
-            if (/^Lv\.?\s*\d+$/i.test(ct) || /badge-lv|fg-lv|tile-lv/i.test(cls)) {
+            if (TIER_OR_LV_BADGE_RE_V21185.test(ct) || /badge-lv|fg-lv|tile-lv/i.test(cls)) {
               ch.classList.add('sao-tile-badge-lv');
               return;
             }
@@ -34010,7 +34641,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               ch.classList.add('sao-tile-badge-loc');
               return;
             }
-            if (/badge-lock|badge-check|badge-elem|check/i.test(cls) || ct === '✓' || ct === '✔') {
+            if (ch.classList.contains('sao-tile-qbar') || /badge-lock|badge-check|badge-elem|check/i.test(cls) || ct === '✓' || ct === '✔') {
               ch.style.zIndex = '4';
               return;
             }
@@ -34306,7 +34937,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
           const lvEl = Array.from(detCard.querySelectorAll('span, div')).find((el) => {
             if (el.closest('button') || el.children.length > 0) return false;
-            return /^Lv\.?\s*\d+$/i.test((el.textContent || '').trim());
+            return TIER_OR_LV_BADGE_RE_V21185.test((el.textContent || '').trim());
           });
           const iconBox = lvEl ? lvEl.parentElement : null;
           if (!iconBox || iconBox === detCard || iconBox.querySelector('button, h3, h4')) return;
@@ -34322,16 +34953,20 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           lvEl.classList.remove('lv-req-fail', 'over-lv', 'locked', 'danger');
           lvEl.style.color = '#f8fafc';
 
-          // V21.183: Replace equipment Lv.N badge & subtitle text with Tier label (1T, 2T...)!
+          // V21.185: Show crisp `1T·6F` on icon box & replace ALL `Lv.N` text nodes in Detail Card (even beside <span>거래가능</span>!)
           const tierStrDet = detItemObj ? getTierLabelV21183(detItemObj) : '1T';
-          if (lvEl.textContent.trim() !== tierStrDet) lvEl.textContent = tierStrDet;
-          detCard.querySelectorAll('div, span, p').forEach((el) => {
-            if (el.children.length > 0) return;
-            const raw = el.textContent || '';
-            if (/\bLv\.?\s*\d+\b/i.test(raw)) {
-              el.textContent = raw.replace(/\bLv\.?\s*\d+\b/gi, tierStrDet);
+          const tierFloorDet = detItemObj ? getTierFloorLabelV21185(detItemObj) : '1T·1F';
+          if (lvEl.textContent.trim() !== tierFloorDet) lvEl.textContent = tierFloorDet;
+          const detTxtWalker = document.createTreeWalker(detCard, NodeFilter.SHOW_TEXT);
+          let detTn;
+          while ((detTn = detTxtWalker.nextNode())) {
+            const pEl = detTn.parentElement;
+            if (!pEl || pEl === lvEl || pEl.closest('button')) continue;
+            const raw = detTn.nodeValue || '';
+            if (/Lv\.?\s*\d+/i.test(raw)) {
+              detTn.nodeValue = raw.replace(/Lv\.?\s*\d+/gi, tierStrDet);
             }
-          });
+          }
 
           const flReqDet = detItemObj ? checkGearFloorRequirementV21182(detItemObj, save) : { ok: true, reqFloor: 1 };
           const isDetAcc = Boolean(detItemObj && isAccessorySlotV21183(detItemObj.slot));
@@ -35090,7 +35725,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           const p = im.parentElement;
           const gp = p?.parentElement;
           if (!p || !gp || !isSingleGearTile(gp)) return;
-          if (p.tagName === 'BUTTON' || /Lv\.?\s*\d+/i.test(p.textContent || '')) return;
+          if (p.tagName === 'BUTTON' || /(?:Lv\.?\s*\d+|\d+T(?:[·\s]*\d+F)?)/i.test(p.textContent || '')) return;
 
           let pIsCorner = false;
           const pCls = String(p.className || '');
@@ -35129,7 +35764,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             if (!el || isExplicitIconClass(el)) return false;
             const cls = String(el.className || '');
             const txt = (el.textContent || '').trim();
-            if (/^(Lv\.?\s*\d+|\+\d+|✓|✔|착용|가방|창고|NEW|E)$/i.test(txt)) return true;
+            if (/^(Lv\.?\s*\d+|\d+T(?:[·\s]*\d+F)?|\+\d+|✓|✔|착용|가방|창고|NEW|E)$/i.test(txt)) return true;
             if (/(?:^|\s|[-_])(lv|lvl|level|plus|enh|loc|elem|chk|check)(?:$|\s|[-_])/i.test(cls)) return true;
             return false;
           };
@@ -35163,12 +35798,12 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           // Step 1: Tag Lv.N / +N badges (keep strictly on top of gear PNG) & clean any misplaced <img> out of corner lock badges
           children.forEach((ch) => {
             const chTxt = (ch.textContent || '').trim();
-            if (/^(?:Lv\.?\s*\d+|\d+T)$/i.test(chTxt)) {
+            if (TIER_OR_LV_BADGE_RE_V21185.test(chTxt)) {
               ch.classList.add('sao-inv-lv-badge');
               ch.classList.remove('lv-req-fail', 'over-lv', 'locked', 'danger');
               ch.style.color = '#f8fafc';
               if (item) {
-                const wantTier = getTierLabelV21183(item);
+                const wantTier = getTierFloorLabelV21185(item);
                 if (ch.textContent.trim() !== wantTier) ch.textContent = wantTier;
               }
               return;
@@ -35211,7 +35846,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
           if (!iconHolder) {
             Array.from(tile.childNodes).forEach((cn) => {
-              if (cn.nodeType === 3 && (cn.nodeValue || '').trim() && !/^(Lv\.?\s*\d+|\+\d+)$/i.test(cn.nodeValue.trim())) {
+              if (cn.nodeType === 3 && (cn.nodeValue || '').trim() && !/^(Lv\.?\s*\d+|\d+T(?:[·\s]*\d+F)?|\+\d+)$/i.test(cn.nodeValue.trim())) {
                 cn.nodeValue = '';
               }
             });
@@ -35341,12 +35976,12 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             if (ch === centerHolderEq || ch.classList.contains('sao-tile-qbar')) return;
             const t = (ch.textContent || '').trim();
             const cls = String(ch.className || '');
-            if (/^(?:Lv\.?\s*\d+|\d+T)$/i.test(t)) {
+            if (TIER_OR_LV_BADGE_RE_V21185.test(t)) {
               lvElEq = ch;
               ch.classList.add('sao-inv-lv-badge');
               ch.classList.remove('lv-req-fail', 'over-lv', 'locked', 'danger');
               ch.style.color = '#f8fafc';
-              const wantEqTier = getTierLabelV21183(eqItem);
+              const wantEqTier = getTierFloorLabelV21185(eqItem);
               if (ch.textContent.trim() !== wantEqTier) ch.textContent = wantEqTier;
               return;
             }
@@ -37785,17 +38420,23 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     let lastResHtml = '';
     if (_forgeDismantleState.lastCrafted?.item) {
       const ci = _forgeDismantleState.lastCrafted.item;
+      ensureItemLevel(ci);
       const cloc = _forgeDismantleState.lastCrafted.loc;
       const cRar = RARITIES[ci.rarityId] || RARITIES.common;
       const cVis = getRarityVisualStyle(ci.rarityId);
+      const cQVis = getItemQualityVisual(ci.quality ?? 50);
+      const cTf = getTierFloorLabelV21185(ci);
       const cImg = getItemIconPath(ci);
       const statTxt = ci.slot === 'weapon' ? `공격력 ${ci.patk}` : `HP +${ci.hp} · 방어 +${ci.def}`;
       lastResHtml = `
         <div class="sao-fc-result-banner" style="border-color:${cVis.border};box-shadow:0 0 12px ${cVis.glow};">
-          ${cImg ? `<img src="${cImg}" alt="" />` : '<span style="font-size:24px;">⚔️</span>'}
+          <div class="sao-drop-ico-box" style="border-color:${cVis.border}">
+            ${cImg ? `<img src="${cImg}" alt="" />` : '<span style="font-size:24px;">⚔️</span>'}
+            <span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, cQVis.q)}%;background:${cQVis.color}"></span></span>
+          </div>
           <div style="min-width:0;flex:1;">
             <div style="font-size:12.5px;font-weight:900;color:${cVis.text};">✨ 제작 성공! [${cRar.name}] ${ci.name}</div>
-            <div style="font-size:11px;color:#cbd5e1;">Lv.${ci.itemLevel || 1} · ${statTxt} · ${cloc === 'storage' ? '📦 창고 보관' : '🎒 가방 지급'}</div>
+            <div style="font-size:11px;color:#cbd5e1;">${cTf} · <strong style="color:${cQVis.color}">품질 ${cQVis.q} (${cQVis.label})</strong> · ${statTxt} · ${cloc === 'storage' ? '📦 창고 보관' : '🎒 가방 지급'}</div>
           </div>
         </div>
       `;
@@ -38001,7 +38642,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               <span class="sao-fd-loc ${loc}">${loc === 'bag' ? '가방' : '창고'}</span>
               ${(item.plus || 0) > 0 ? `<span class="sao-fd-plus">+${item.plus}</span>` : ''}
               ${iconHtml}
-              <span class="sao-fd-lv">${getTierLabelV21183(item)}</span>
+              <span class="sao-fd-lv">${getTierFloorLabelV21185(item)}</span>
               ${isLocked ? `<span class="sao-fd-chk" style="background:#475569;color:#f8fafc;">🔒</span>` : (isSel ? `<span class="sao-fd-chk">✓</span>` : '')}
             </div>
           `;
@@ -38384,7 +39025,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
                 <span class="sao-fq-loc ${selEntry.loc}">${selEntry.loc === 'equipped' ? '착용' : (selEntry.loc === 'bag' ? '가방' : '창고')}</span>
                 <strong style="color:${rVis.text}">${escapeSocialHtml(it.name)}</strong>
               </div>
-              <div class="sao-fq-sub">${getTierLabelV21183(it)} · ${FORGE_SLOT_KR_V21180[it.slot] || it.slot}${it.stats ? ` · ${formatStatBadges(it.stats)}` : ''}</div>
+              <div class="sao-fq-sub">${getTierFloorLabelV21185(it)} · ${FORGE_SLOT_KR_V21180[it.slot] || it.slot}${it.stats ? ` · ${formatStatBadges(it.stats)}` : ''}</div>
               <div class="sao-fq-eff-row">
                 <span>현재: <strong style="color:${qVis.color}">${getItemQualityEffectSummary(it)}</strong></span>
                 <span class="sao-fq-max-hint">최대(100): ${maxEffText}</span>
@@ -38432,7 +39073,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               <span class="sao-fd-loc ${loc}">${loc === 'equipped' ? '착용' : (loc === 'bag' ? '가방' : '창고')}</span>
               ${(item.plus || 0) > 0 ? `<span class="sao-fd-plus">+${item.plus}</span>` : ''}
               ${imgPath ? `<img src="${imgPath}" alt="" draggable="false" />` : `<span style="font-size:22px;">⚔️</span>`}
-              <span class="sao-fd-lv sao-fq-lv">${getTierLabelV21183(item)}</span>
+              <span class="sao-fd-lv sao-fq-lv">${getTierFloorLabelV21185(item)}</span>
               <span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, qVisT.q)}%;background:${qVisT.color}"></span></span>
             </div>
           `;
@@ -38583,7 +39224,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             </div>
             <div class="sao-ft-info">
               <strong style="color:${rVis.text}">${escapeSocialHtml(it.name)}</strong>
-              <small>${tCh}T · ${FORGE_SLOT_KR_V21180[it.slot] || it.slot} · +${it.plus || 0}강</small>
+              <small>${getTierFloorLabelV21185(it)} · ${FORGE_SLOT_KR_V21180[it.slot] || it.slot} · +${it.plus || 0}강</small>
               <small style="color:${qVis.color};font-weight:900">품질 ${qVis.q} (${qVis.label})${rDef ? ` · ${rDef.name} ${stg}단계` : ''}</small>
             </div>
           </div>
@@ -38655,7 +39296,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               <span class="sao-fd-loc ${loc}">${loc === 'equipped' ? '착용' : (loc === 'bag' ? '가방' : '창고')}</span>
               ${(item.plus || 0) > 0 ? `<span class="sao-fd-plus">+${item.plus}</span>` : ''}
               ${imgPath ? `<img src="${imgPath}" alt="" draggable="false" />` : `<span style="font-size:22px;">⚔️</span>`}
-              <span class="sao-fd-lv sao-fq-lv">${getTierLabelV21183(item)}</span>
+              <span class="sao-fd-lv sao-fq-lv">${getTierFloorLabelV21185(item)}</span>
               <span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, qVisT.q)}%;background:${qVisT.color}"></span></span>
             </div>
           `;
@@ -38675,7 +39316,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               <span class="sao-fd-loc ${loc}">${loc === 'equipped' ? '착용' : (loc === 'bag' ? '가방' : '창고')}</span>
               ${(item.plus || 0) > 0 ? `<span class="sao-fd-plus">+${item.plus}</span>` : ''}
               ${imgPath ? `<img src="${imgPath}" alt="" draggable="false" />` : `<span style="font-size:22px;">⚔️</span>`}
-              <span class="sao-fd-lv sao-fq-lv">${getTierLabelV21183(item)}</span>
+              <span class="sao-fd-lv sao-fq-lv">${getTierFloorLabelV21185(item)}</span>
               ${isLocked ? `<span class="sao-fd-chk" style="background:#475569;color:#f8fafc;">🔒</span>` : ''}
               <span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, qVisT.q)}%;background:${qVisT.color}"></span></span>
             </div>
@@ -38842,6 +39483,19 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     if (!tabBar) return;
 
     tabBar.classList.add('sao-forge-5tabs');
+    // V21.185: Detect whether Forge tabBar is a PC vertical sidebar or mobile horizontal bar!
+    const hasGuideBoxInside = Array.from(tabBar.children || []).some((ch) => ch.tagName !== 'BUTTON' && /대장간\s*안내/.test(ch.textContent || ''));
+    let isVerticalSidebar = hasGuideBoxInside || document.body.classList.contains('sao-vp-wide') || document.body.classList.contains('sao-vp-pc');
+    if (!hasGuideBoxInside && tabBar.getBoundingClientRect) {
+      try {
+        const csTb = window.getComputedStyle(tabBar);
+        const rTb = tabBar.getBoundingClientRect();
+        if (csTb.flexDirection === 'column' || (rTb.height > 120 && rTb.width < 280)) isVerticalSidebar = true;
+        else if (rTb.width > 340 && rTb.height > 0 && rTb.height < 110) isVerticalSidebar = false;
+      } catch {}
+    }
+    tabBar.classList.toggle('sao-forge-5tabs-col', isVerticalSidebar);
+    tabBar.classList.toggle('sao-forge-5tabs-row', !isVerticalSidebar);
     const baseTabCls = (craftBtn.className || enhBtn.className || '').replace(/\bactive\b/g, '').trim();
 
     let qualBtn = tabBar.querySelector('#btn-sao-forge-quality-tab');
@@ -38851,7 +39505,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       qualBtn.id = 'btn-sao-forge-quality-tab';
       qualBtn.className = baseTabCls;
       qualBtn.textContent = '✨ 품질 강화';
-      tabBar.appendChild(qualBtn);
+      craftBtn.insertAdjacentElement('afterend', qualBtn);
       qualBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -38868,7 +39522,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       transBtn.id = 'btn-sao-forge-transfer-tab';
       transBtn.className = baseTabCls;
       transBtn.textContent = '🔁 장비 계승';
-      tabBar.appendChild(transBtn);
+      qualBtn.insertAdjacentElement('afterend', transBtn);
       transBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -38885,7 +39539,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       disBtn.id = 'btn-sao-forge-dismantle-tab';
       disBtn.className = baseTabCls;
       disBtn.textContent = '🔥 장비 분해';
-      tabBar.appendChild(disBtn);
+      transBtn.insertAdjacentElement('afterend', disBtn);
 
       disBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
@@ -38894,6 +39548,11 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         renderForgeDismantlePane(forgeModal);
       });
     }
+
+    // Keep exact button order right after craftBtn so [대장간 안내] box always sits neatly at the very bottom!
+    if (craftBtn.nextElementSibling !== qualBtn) craftBtn.insertAdjacentElement('afterend', qualBtn);
+    if (qualBtn.nextElementSibling !== transBtn) qualBtn.insertAdjacentElement('afterend', transBtn);
+    if (transBtn.nextElementSibling !== disBtn) transBtn.insertAdjacentElement('afterend', disBtn);
 
     if (craftBtn && craftBtn.dataset.saoFcBound !== '1') {
       craftBtn.dataset.saoFcBound = '1';
@@ -38944,10 +39603,10 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         const uidVal = tile.dataset.fguid || tile.dataset.uid || tile.dataset.itemuid;
         const itObj = uidVal ? allByUid.get(String(uidVal)) : null;
         if (!itObj) return;
-        const tStr = getTierLabelV21183(itObj);
+        const tStr = getTierFloorLabelV21185(itObj);
         tile.querySelectorAll('span, div').forEach((ch) => {
-          if (ch.children.length === 0 && /^Lv\.?\s*\d+$/i.test((ch.textContent || '').trim())) {
-            ch.textContent = tStr;
+          if (ch.children.length === 0 && TIER_OR_LV_BADGE_RE_V21185.test((ch.textContent || '').trim())) {
+            if (ch.textContent.trim() !== tStr) ch.textContent = tStr;
           }
         });
         if (isAccessorySlotV21183(itObj.slot)) {
@@ -46803,22 +47462,64 @@ function ensureResponsivePcLandscapeUI() {
       /* =====================================================================
          V21.180 FORGE 5-TAB LAYOUT + QUALITY UPGRADE + GEAR TRANSFER UI
          ===================================================================== */
-      #modal-forge .sao-forge-5tabs {
+      /* Mobile horizontal 5-tab bar */
+      #modal-forge .sao-forge-5tabs.sao-forge-5tabs-row {
         display: flex !important;
+        flex-direction: row !important;
         flex-wrap: wrap !important;
         gap: 5px !important;
       }
-      #modal-forge .sao-forge-5tabs > button {
+      #modal-forge .sao-forge-5tabs.sao-forge-5tabs-row > button {
         flex: 1 1 calc(33.3% - 6px) !important;
         min-width: 82px !important;
         padding: 7px 5px !important;
         font-size: 11.5px !important;
         white-space: nowrap !important;
       }
-      body.sao-vp-wide #modal-forge .sao-forge-5tabs > button {
-        flex: 1 1 calc(20% - 6px) !important;
+      /* PC / Wide vertical 1-column sidebar (NEVER wraps into 2 columns!) */
+      #modal-forge .sao-forge-5tabs.sao-forge-5tabs-col {
+        display: flex !important;
+        flex-direction: column !important;
+        flex-wrap: nowrap !important;
+        align-items: stretch !important;
+        justify-content: flex-start !important;
+        gap: 6px !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        min-width: 146px !important;
+        max-width: 176px !important;
+        box-sizing: border-box !important;
+      }
+      #modal-forge .sao-forge-5tabs.sao-forge-5tabs-col > button {
+        flex: 0 0 auto !important;
+        width: 100% !important;
         min-width: 0 !important;
-        font-size: 12px !important;
+        height: auto !important;
+        min-height: 40px !important;
+        padding: 9px 10px !important;
+        font-size: 12.5px !important;
+        white-space: nowrap !important;
+        box-sizing: border-box !important;
+      }
+      #modal-forge .sao-forge-5tabs.sao-forge-5tabs-col > :not(button) {
+        flex: 0 0 auto !important;
+        width: 100% !important;
+        margin-top: auto !important;
+        box-sizing: border-box !important;
+      }
+      body.sao-vp-wide #sao-forge-craft-pane,
+      body.sao-vp-wide #sao-forge-quality-pane,
+      body.sao-vp-wide #sao-forge-transfer-pane,
+      body.sao-vp-wide #sao-forge-dismantle-pane,
+      body.sao-vp-pc #sao-forge-craft-pane,
+      body.sao-vp-pc #sao-forge-quality-pane,
+      body.sao-vp-pc #sao-forge-transfer-pane,
+      body.sao-vp-pc #sao-forge-dismantle-pane {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        grid-column: 2 / -1 !important;
+        overflow-y: auto !important;
+        max-height: 100% !important;
       }
 
       #sao-forge-quality-pane,
@@ -47273,6 +47974,51 @@ function ensureResponsivePcLandscapeUI() {
       #modal-forge .sao-forge-acc-locked {
         opacity: 0.48 !important;
         filter: grayscale(0.55) !important;
+      }
+
+      /* V21.185 Quality Gauge Bar on Boss/Dungeon Loot Drop Icons & Gift Box / Craft Icons */
+      .result-loot-slot.sao-loot-has-qbar {
+        position: relative !important;
+        overflow: hidden !important;
+        padding-bottom: 6px !important;
+      }
+      .result-loot-slot.sao-loot-has-qbar .result-loot-img {
+        transform: translateY(-3px) !important;
+      }
+      .result-loot-slot.sao-loot-has-qbar .result-loot-badge.sao-loot-tf-badge {
+        bottom: 7px !important;
+        left: 2px !important;
+        right: 2px !important;
+        font-size: 9px !important;
+        text-align: center !important;
+        padding: 0 2px !important;
+        line-height: 1.15 !important;
+        z-index: 6 !important;
+      }
+      .sao-drop-ico-box {
+        position: relative;
+        width: 42px;
+        height: 42px;
+        border-radius: 8px;
+        border: 1.5px solid #94a3b8;
+        background: rgba(15, 23, 42, 0.85);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        overflow: hidden;
+        padding-bottom: 5px;
+        box-sizing: border-box;
+      }
+      .sao-drop-ico-box img {
+        width: 32px;
+        height: 32px;
+        object-fit: contain;
+      }
+      /* Slightly tighter font so "1T·10F" fits neatly inside compact tiles */
+      #modal-inventory .sao-inv-lv-badge {
+        font-size: 9.2px !important;
+        letter-spacing: -0.02em !important;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
