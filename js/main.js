@@ -4100,11 +4100,16 @@ function attachHeroWeaponGlowGuard(hero) {
   let glowActive = false;
   let glowStartedAt = 0;
   let glowDeadlineAt = 0;
+  let guardGlowActive = false;
+  let guardGlowStartedAt = 0;
+  let guardGlowDeadlineAt = 0;
   let idleWatchdogAccum = 0;
 
   const forceResetWeaponGlow = () => {
     glowActive = false;
     glowDeadlineAt = 0;
+    guardGlowActive = false;
+    guardGlowDeadlineAt = 0;
     for (let i = 0; i < glowRefs.length; i++) {
       const rec = glowRefs[i];
       const g = rec.gRef;
@@ -4137,6 +4142,51 @@ function attachHeroWeaponGlowGuard(hero) {
     }
   };
 
+  // V21.174: Luminous weapon/shield glow while holding Guard stance (bright parry flash on first 0.30s -> crisp sky-cyan pulse!)
+  const applyGuardWeaponGlow = (nowMs) => {
+    const elapsedMs = Math.max(0, nowMs - guardGlowStartedAt);
+    const inParryWin = elapsedMs <= 300;
+    const pulse = 0.5 + 0.5 * Math.sin(elapsedMs * 0.012);
+    const mainHex = inParryWin ? 0xe0f2fe : 0x38bdf8;
+    const coreHex = inParryWin ? 0xfef08a : 0xe0f2fe;
+    const emInt = inParryWin ? (1.85 + pulse * 0.35) : (1.15 + pulse * 0.30);
+    const auraOp = inParryWin ? 0.58 : (0.34 + pulse * 0.14);
+    const coreOp = inParryWin ? 0.42 : (0.20 + pulse * 0.10);
+
+    for (let i = 0; i < glowRefs.length; i++) {
+      const rec = glowRefs[i];
+      const g = rec.gRef;
+      if (g.auraMesh) {
+        g.auraMesh.visible = true;
+        if (rec.origAuraScale) {
+          const sc = inParryWin ? 1.12 : (1.02 + pulse * 0.05);
+          g.auraMesh.scale.set(rec.origAuraScale.x * sc, rec.origAuraScale.y * sc, rec.origAuraScale.z * sc);
+        }
+      }
+      if (g.auraMat) {
+        if (g.auraMat.color && typeof g.auraMat.color.setHex === 'function') g.auraMat.color.setHex(mainHex);
+        if (typeof g.auraMat.opacity === 'number') g.auraMat.opacity = auraOp;
+      }
+      if (g.coreMesh) {
+        g.coreMesh.visible = true;
+        if (rec.origCoreScale) g.coreMesh.scale.copy(rec.origCoreScale);
+      }
+      if (g.coreMat) {
+        if (g.coreMat.color && typeof g.coreMat.color.setHex === 'function') g.coreMat.color.setHex(coreHex);
+        if (typeof g.coreMat.opacity === 'number') g.coreMat.opacity = coreOp;
+      }
+    }
+    for (let i = 0; i < matSnapshots.length; i++) {
+      const s = matSnapshots[i];
+      if (s.mat.emissive && typeof s.mat.emissive.setHex === 'function') {
+        s.mat.emissive.setHex(mainHex);
+      }
+      if (typeof s.mat.emissiveIntensity === 'number') {
+        s.mat.emissiveIntensity = emInt;
+      }
+    }
+  };
+
   const hasStuckGlowVisual = () => {
     for (let i = 0; i < glowRefs.length; i++) {
       const g = glowRefs[i].gRef;
@@ -4160,6 +4210,8 @@ function attachHeroWeaponGlowGuard(hero) {
   if (typeof ctrl.triggerSkillCharge === 'function') {
     const origCharge = ctrl.triggerSkillCharge.bind(ctrl);
     ctrl.triggerSkillCharge = (sid, dur = 0.57) => {
+      guardGlowActive = false;
+      guardGlowDeadlineAt = 0;
       const now = performance.now();
       glowActive = true;
       glowStartedAt = now;
@@ -4178,6 +4230,8 @@ function attachHeroWeaponGlowGuard(hero) {
   if (typeof ctrl.triggerSkill === 'function') {
     const origSkill = ctrl.triggerSkill.bind(ctrl);
     ctrl.triggerSkill = (slot, sid) => {
+      guardGlowActive = false;
+      guardGlowDeadlineAt = 0;
       const res = origSkill(slot, sid);
       const now = performance.now();
       const durSec = Number(ctrl.actionDuration || 0.9);
@@ -4189,7 +4243,20 @@ function attachHeroWeaponGlowGuard(hero) {
       return res;
     };
   }
-  ['triggerAttack', 'triggerDodge', 'triggerGuard', 'cancelGuard', 'triggerDeath'].forEach((mKey) => {
+  if (typeof ctrl.triggerGuard === 'function') {
+    const origGuard = ctrl.triggerGuard.bind(ctrl);
+    ctrl.triggerGuard = (dur = 2.0) => {
+      forceResetWeaponGlow();
+      const res = origGuard(dur);
+      const now = performance.now();
+      guardGlowActive = true;
+      guardGlowStartedAt = now;
+      guardGlowDeadlineAt = now + Math.min(2600, Math.max(250, (Number(dur) || 2.0) * 1000));
+      applyGuardWeaponGlow(now);
+      return res;
+    };
+  }
+  ['triggerAttack', 'triggerDodge', 'cancelGuard', 'triggerDeath'].forEach((mKey) => {
     if (typeof ctrl[mKey] !== 'function') return;
     const origFn = ctrl[mKey].bind(ctrl);
     ctrl[mKey] = (...args) => {
@@ -4205,7 +4272,16 @@ function attachHeroWeaponGlowGuard(hero) {
       origUpdate(dt);
       const isSkillAction = ctrl.actionType === 'skill1' || ctrl.actionType === 'skill2' || ctrl.actionType === 'skill3' || ctrl.actionType === 'skill_charge';
       if (ctrl.dead || ctrl.downed) {
-        if (glowActive || hasStuckGlowVisual()) forceResetWeaponGlow();
+        if (glowActive || guardGlowActive || hasStuckGlowVisual()) forceResetWeaponGlow();
+        return;
+      }
+      if (guardGlowActive) {
+        const now = performance.now();
+        if (now >= guardGlowDeadlineAt) {
+          forceResetWeaponGlow();
+        } else {
+          applyGuardWeaponGlow(now);
+        }
         return;
       }
       if (glowActive) {
@@ -7444,8 +7520,7 @@ function spawnRemotePeerActionVfx(peer, actionType, actionVal) {
     return;
   }
   if (actionType === 'guard') {
-    combatVfx.spawnShieldBurst({ x: px, z: pz, rotY, color: 0x38bdf8, coreColor: 0xe0f2fe, radius: 1.50, travelDist: 0.65, duration: 0.32 });
-    combatVfx.spawnSkillWave({ x: px, z: pz, color: 0x7dd3fc, maxRadius: 1.55, duration: 0.30 });
+    // V21.174: Remote peer guard uses clean weapon glow + guard stance (no curved wall burst!)
     return;
   }
   if (actionType === 'guard_block') {
@@ -22576,8 +22651,8 @@ function startGuardHold() {
   state.player.guardElapsed = 0;
   state.player.parryWindowTimer = 0.30;
   const pCtrl = state.player.mesh?.userData?.animCtrl;
+  // V21.174: Clean Guard Stance + Weapon Glow (removed forward curved barrier wall!)
   if (pCtrl && typeof pCtrl.triggerGuard === 'function') pCtrl.triggerGuard(2.0);
-  combatVfx.spawnShieldBurst({ x: state.player.x, z: state.player.z, rotY: state.player.rotY || 0, color: 0x38bdf8, coreColor: 0xe0f2fe, radius: 1.42, travelDist: 0.55, duration: 0.28 });
   document.getElementById('btn-guard')?.classList.add('guarding');
   if (state.combatType === 'duel') {
     if (!state.duel?.isAi) {
@@ -25229,8 +25304,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_174Note = {
+    version: 'v2.1.174 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[가드 이펙트 전면 개편 — 전방 방벽 발사 제거 & 무기 자체 발광 가드 모션 적용] 가드 버튼을 누를 때 앞으로 튀어나가던 곡면 방벽 이펙트(spawnShieldBurst)를 제거하고, 가드 모션과 함께 장착 중인 무기(검방패는 방패 포함) 자체가 밝게 빛나도록 변경 (초반 0.3초 퍼펙트 패링 구간 밝은 황금·백광 → 유지 중 하늘빛 오라, 가드 해제 시 원본 색상 즉시 복원)'
+    ]
+  };
   const v2_1_173Note = {
-    version: 'v2.1.173 (현재 버전)',
+    version: 'v2.1.173',
     date: '2026-12-10',
     items: [
       '[스킬 사용 후 무기·방패 색상이 돌아오지 않던 현상 완전 해결] 모든 3D 영웅 모델(플레이어·AI 동료·파티원·결투 상대)에 무기·방패 원본 발광(Emissive)·오라 상태 스냅샷 가드를 적용해, 스킬/차지 종료·피격·회피·가드·기본공격 인터럽트 시 무기·방패 색상이 항상 원래대로 복원되도록 수정',
@@ -27354,7 +27436,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -29534,7 +29616,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.173';
+const SAO_CLIENT_VERSION = '2.1.174';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
