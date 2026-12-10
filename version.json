@@ -1,9 +1,9 @@
 {
-  "version": "2.1.186",
+  "version": "2.1.187",
   "releasedAt": "2026-12-10",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 3~10층 로아식 레이드 보스·기믹 개편 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 PC 대장간 사이드바 레이아웃 수정 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "공통 보스 피해감소 삭제 & 레이드 HP 상향 + 3~10층 즉사기/솔로·파티 기믹 추가 + 6/8/9/10층 오브젝트 타수·기믹 전면 개편"
+  "note": "PC 대장간 왼쪽 5탭 사이드바 우측 삐져나옴·중앙 패널 겹침 버그 완전 수정"
 }
