@@ -4020,6 +4020,216 @@ function getWeaponModelTier(weaponItemOrLevel) {
   return 3;
 }
 
+// ==============================================================================
+// V21.173 HERO WEAPON & SHIELD SKILL GLOW AUTO-RESTORER
+// Prevents weapon/shield materials & energy auras from staying stuck in skill color
+// when skills or charges finish, overlap, or get interrupted by attack/dodge/guard/down!
+// ==============================================================================
+function attachHeroWeaponGlowGuard(hero) {
+  if (!hero || !hero.userData?.animCtrl) return hero;
+  const ctrl = hero.userData.animCtrl;
+  if (ctrl._weaponGlowGuardV21173) return hero;
+  ctrl._weaponGlowGuardV21173 = true;
+
+  const glowRefs = [];
+  const matSnapshots = [];
+  const seenMats = new Set();
+
+  const registerMat = (mat, fallbackBaseHex = null, fallbackBaseInt = null) => {
+    if (!mat || seenMats.has(mat)) return;
+    if (!mat.emissive && !mat.color) return;
+    seenMats.add(mat);
+    const origEmissiveHex = fallbackBaseHex !== null
+      ? fallbackBaseHex
+      : (mat.emissive && typeof mat.emissive.getHex === 'function' ? mat.emissive.getHex() : null);
+    const origEmissiveInt = fallbackBaseInt !== null
+      ? fallbackBaseInt
+      : (typeof mat.emissiveIntensity === 'number' ? mat.emissiveIntensity : null);
+    const origColorHex = mat.color && typeof mat.color.getHex === 'function' ? mat.color.getHex() : null;
+    matSnapshots.push({
+      mat,
+      origEmissiveHex,
+      origEmissiveInt,
+      origColorHex
+    });
+  };
+
+  const registerGlowRef = (gRef) => {
+    if (!gRef || typeof gRef !== 'object') return;
+    const baseHex = gRef.baseEmissive && typeof gRef.baseEmissive.getHex === 'function'
+      ? gRef.baseEmissive.getHex()
+      : null;
+    const baseInt = typeof gRef.baseEmissiveInt === 'number' ? gRef.baseEmissiveInt : null;
+    glowRefs.push({
+      gRef,
+      baseHex,
+      baseInt,
+      origAuraScale: gRef.auraMesh?.scale ? gRef.auraMesh.scale.clone() : null,
+      origCoreScale: gRef.coreMesh?.scale ? gRef.coreMesh.scale.clone() : null
+    });
+    if (gRef.targetMat) registerMat(gRef.targetMat, baseHex, baseInt);
+    if (Array.isArray(gRef.targetMats)) {
+      gRef.targetMats.forEach((m) => registerMat(m, baseHex, baseInt));
+    }
+  };
+
+  const isWeaponMountNode = (node) => {
+    const nm = String(node?.name || '');
+    return nm === '__kiritoWeaponMount' || nm === '__kiritoShieldMount' || nm === '__kiritoOffhandMount' || nm.includes('WeaponMount') || nm.includes('ShieldMount');
+  };
+
+  hero.traverse((obj) => {
+    if (!obj) return;
+    if (obj.userData?._rightGlow) registerGlowRef(obj.userData._rightGlow);
+    if (obj.userData?._leftGlow) registerGlowRef(obj.userData._leftGlow);
+    if (isWeaponMountNode(obj)) {
+      obj.traverse((ch) => {
+        if (!ch || !ch.isMesh) return;
+        // Skip additive aura/core meshes (handled via glowRefs)
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        mats.forEach((m) => {
+          if (!m || m.blending === THREE.AdditiveBlending) return;
+          if (m.emissive) registerMat(m, null, null);
+        });
+      });
+    }
+  });
+
+  if (glowRefs.length === 0 && matSnapshots.length === 0) return hero;
+
+  let glowActive = false;
+  let glowStartedAt = 0;
+  let glowDeadlineAt = 0;
+  let idleWatchdogAccum = 0;
+
+  const forceResetWeaponGlow = () => {
+    glowActive = false;
+    glowDeadlineAt = 0;
+    for (let i = 0; i < glowRefs.length; i++) {
+      const rec = glowRefs[i];
+      const g = rec.gRef;
+      if (g.auraMesh) {
+        g.auraMesh.visible = false;
+        if (rec.origAuraScale) g.auraMesh.scale.copy(rec.origAuraScale);
+      }
+      if (g.auraMat && typeof g.auraMat.opacity === 'number') {
+        g.auraMat.opacity = 0;
+      }
+      if (g.coreMesh) {
+        g.coreMesh.visible = false;
+        if (rec.origCoreScale) g.coreMesh.scale.copy(rec.origCoreScale);
+      }
+      if (g.coreMat && typeof g.coreMat.opacity === 'number') {
+        g.coreMat.opacity = 0;
+      }
+    }
+    for (let i = 0; i < matSnapshots.length; i++) {
+      const s = matSnapshots[i];
+      if (s.origEmissiveHex !== null && s.mat.emissive && typeof s.mat.emissive.setHex === 'function') {
+        s.mat.emissive.setHex(s.origEmissiveHex);
+      }
+      if (s.origEmissiveInt !== null && typeof s.mat.emissiveIntensity === 'number') {
+        s.mat.emissiveIntensity = s.origEmissiveInt;
+      }
+      if (s.origColorHex !== null && s.mat.color && typeof s.mat.color.setHex === 'function') {
+        s.mat.color.setHex(s.origColorHex);
+      }
+    }
+  };
+
+  const hasStuckGlowVisual = () => {
+    for (let i = 0; i < glowRefs.length; i++) {
+      const g = glowRefs[i].gRef;
+      if ((g.auraMesh && g.auraMesh.visible) || (g.coreMesh && g.coreMesh.visible)) return true;
+      if ((g.auraMat && (g.auraMat.opacity || 0) > 0.01) || (g.coreMat && (g.coreMat.opacity || 0) > 0.01)) return true;
+    }
+    for (let i = 0; i < matSnapshots.length; i++) {
+      const s = matSnapshots[i];
+      if (s.origEmissiveInt !== null && typeof s.mat.emissiveIntensity === 'number') {
+        if (Math.abs(s.mat.emissiveIntensity - s.origEmissiveInt) > 0.06) return true;
+      }
+      if (s.origEmissiveHex !== null && s.mat.emissive && typeof s.mat.emissive.getHex === 'function') {
+        if (s.mat.emissive.getHex() !== s.origEmissiveHex) return true;
+      }
+    }
+    return false;
+  };
+
+  ctrl.forceResetWeaponGlow = forceResetWeaponGlow;
+
+  if (typeof ctrl.triggerSkillCharge === 'function') {
+    const origCharge = ctrl.triggerSkillCharge.bind(ctrl);
+    ctrl.triggerSkillCharge = (sid, dur = 0.57) => {
+      const now = performance.now();
+      glowActive = true;
+      glowStartedAt = now;
+      glowDeadlineAt = now + Math.min(2400, Math.max(700, (Number(dur) || 0.57) * 1000 + 350));
+      return origCharge(sid, dur);
+    };
+  }
+  if (typeof ctrl.cancelSkillCharge === 'function') {
+    const origCancelCharge = ctrl.cancelSkillCharge.bind(ctrl);
+    ctrl.cancelSkillCharge = () => {
+      const res = origCancelCharge();
+      forceResetWeaponGlow();
+      return res;
+    };
+  }
+  if (typeof ctrl.triggerSkill === 'function') {
+    const origSkill = ctrl.triggerSkill.bind(ctrl);
+    ctrl.triggerSkill = (slot, sid) => {
+      const res = origSkill(slot, sid);
+      const now = performance.now();
+      const durSec = Number(ctrl.actionDuration || 0.9);
+      const isLongDual = sid === 'starburst_stream' || sid === 'the_eclipse';
+      const maxGlowMs = isLongDual ? 2850 : Math.min(2000, Math.max(950, durSec * 1000 + 320));
+      glowActive = true;
+      glowStartedAt = now;
+      glowDeadlineAt = now + maxGlowMs;
+      return res;
+    };
+  }
+  ['triggerAttack', 'triggerDodge', 'triggerGuard', 'cancelGuard', 'triggerDeath'].forEach((mKey) => {
+    if (typeof ctrl[mKey] !== 'function') return;
+    const origFn = ctrl[mKey].bind(ctrl);
+    ctrl[mKey] = (...args) => {
+      const res = origFn(...args);
+      forceResetWeaponGlow();
+      return res;
+    };
+  });
+
+  if (typeof ctrl.update === 'function') {
+    const origUpdate = ctrl.update.bind(ctrl);
+    ctrl.update = (dt) => {
+      origUpdate(dt);
+      const isSkillAction = ctrl.actionType === 'skill1' || ctrl.actionType === 'skill2' || ctrl.actionType === 'skill3' || ctrl.actionType === 'skill_charge';
+      if (ctrl.dead || ctrl.downed) {
+        if (glowActive || hasStuckGlowVisual()) forceResetWeaponGlow();
+        return;
+      }
+      if (glowActive) {
+        const now = performance.now();
+        const pastDeadline = now >= glowDeadlineAt;
+        const skillEndedCleanly = !isSkillAction && (ctrl.actionTimer || 0) <= 0 && (now - glowStartedAt) >= 180;
+        if (pastDeadline || skillEndedCleanly) {
+          forceResetWeaponGlow();
+        }
+      } else if (!isSkillAction && (ctrl.actionTimer || 0) <= 0) {
+        idleWatchdogAccum += Math.max(0, Number(dt || 0));
+        if (idleWatchdogAccum >= 0.25) {
+          idleWatchdogAccum = 0;
+          if (hasStuckGlowVisual()) {
+            forceResetWeaponGlow();
+          }
+        }
+      }
+    };
+  }
+
+  return hero;
+}
+
 function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gender = 'male', ringColor = null, weaponTier = 1) {
   weaponTypeId = resolveActiveBladeWeaponId(weaponTypeId);
   const cleanTier = Math.max(1, Math.min(3, Math.round(Number(weaponTier) || 1)));
@@ -4035,7 +4245,7 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gende
       glowColor,
       ringColor
     });
-    if (hero) return hero;
+    if (hero) return attachHeroWeaponGlowGuard(hero);
     if (isFemale) {
       const fallbackMale = createAnimatedGlbModel('kirito', {
         scale: Number((0.92 * charBoost).toFixed(3)),
@@ -4045,7 +4255,7 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gende
         glowColor,
         ringColor
       });
-      if (fallbackMale) return fallbackMale;
+      if (fallbackMale) return attachHeroWeaponGlowGuard(fallbackMale);
     }
     if (weaponTypeId === 'sword_shield') {
       const glb = createAnimatedGlbModel('warrior_sword_shield', {
@@ -4054,7 +4264,7 @@ function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gende
         glowColor,
         ringColor
       });
-      if (glb) return glb;
+      if (glb) return attachHeroWeaponGlowGuard(glb);
     }
   }
   if (ACTIVE_WEAPON_ORDER.includes(weaponTypeId) && weaponTypeId !== 'sword_shield') {
@@ -23357,6 +23567,9 @@ function cancelActiveSkillCharge({ clearAnim = true } = {}) {
     if (pCtrl && typeof pCtrl.cancelSkillCharge === 'function') {
       pCtrl.cancelSkillCharge();
     }
+    if (pCtrl && typeof pCtrl.forceResetWeaponGlow === 'function') {
+      pCtrl.forceResetWeaponGlow();
+    }
   }
   syncSkillChargeButtonUi();
 }
@@ -24090,6 +24303,7 @@ function closeAllModals() {
   if (typeof saoPcKeybinds !== 'undefined' && saoPcKeybinds.isListening()) saoPcKeybinds.cancelListening();
   document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden'));
   try { window.dispatchEvent(new Event('sao-forge-reset-dismantle')); } catch {}
+  try { window.dispatchEvent(new Event('sao-modals-closed')); } catch {}
   if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
 }
 document.querySelectorAll('.close-modal').forEach((btn) => btn.addEventListener('click', closeAllModals));
@@ -24475,9 +24689,13 @@ function openThreeSlotSkillsModal(initialWeaponId = null) {
   if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
 }
 
-function renderThreeSlotSkillsModal() {
+function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
   const root = document.getElementById('skills-root');
   if (!root || !save) return;
+  const prevListTop = preserveScroll ? (root.querySelector('.sao-sk3-list')?.scrollTop || 0) : 0;
+  const prevRootTop = preserveScroll ? (root.scrollTop || 0) : 0;
+  const skillsModalEl = document.getElementById('modal-skills');
+  const prevModalTop = preserveScroll && skillsModalEl ? (skillsModalEl.scrollTop || 0) : 0;
 
   const eqWepId = save.equipped?.weapon?.weaponTypeId || 'sword_shield';
   const activeWepId = WEAPON_SKILL_ROADMAP_V2194[_skillsModalWeaponTab] ? _skillsModalWeaponTab : eqWepId;
@@ -24656,7 +24874,7 @@ function renderThreeSlotSkillsModal() {
         save.skillPoints = Math.max(0, Math.floor(Number(save.skillPoints || 0))) + liveRefund;
         persistSave();
         updateHud();
-        renderThreeSlotSkillsModal();
+        renderThreeSlotSkillsModal({ preserveScroll: true });
         showToast(`🔄 SP 초기화 완료! 스킬 포인트 +${liveRefund} SP가 반환되었습니다.`);
       }
     });
@@ -24665,7 +24883,7 @@ function renderThreeSlotSkillsModal() {
   root.querySelectorAll('[data-skwep]').forEach((btn) => {
     btn.addEventListener('click', () => {
       _skillsModalWeaponTab = btn.dataset.skwep;
-      renderThreeSlotSkillsModal();
+      renderThreeSlotSkillsModal({ preserveScroll: false });
     });
   });
 
@@ -24675,7 +24893,7 @@ function renderThreeSlotSkillsModal() {
       if (setThreeSlotLoadoutSkill(save, activeWepId, sIdx, null)) {
         persistSave();
         updateHud();
-        renderThreeSlotSkillsModal();
+        renderThreeSlotSkillsModal({ preserveScroll: true });
       }
     });
   });
@@ -24688,7 +24906,7 @@ function renderThreeSlotSkillsModal() {
         persistSave();
         updateHud();
         showToast(`⚡ [${SKILLS[sid]?.name || sid}] → 슬롯 ${sIdx + 1} 장착 완료!`);
-        renderThreeSlotSkillsModal();
+        renderThreeSlotSkillsModal({ preserveScroll: true });
       }
     });
   });
@@ -24707,9 +24925,21 @@ function renderThreeSlotSkillsModal() {
       persistSave();
       updateHud();
       showToast(`✨ [${SKILLS[sid]?.name || sid}] Lv.${curLv + 1} 강화 완료!`);
-      renderThreeSlotSkillsModal();
+      renderThreeSlotSkillsModal({ preserveScroll: true });
     });
   });
+
+  // V21.173: Restore exact scroll position after Skill Upgrade / Slot Equip / Slot Unequip!
+  if (preserveScroll) {
+    const applySkScroll = () => {
+      const listEl = root.querySelector('.sao-sk3-list');
+      if (listEl) listEl.scrollTop = prevListTop;
+      if (prevRootTop > 0) root.scrollTop = prevRootTop;
+      if (skillsModalEl && prevModalTop > 0) skillsModalEl.scrollTop = prevModalTop;
+    };
+    applySkScroll();
+    requestAnimationFrame(applySkScroll);
+  }
 }
 
 // ==============================================================================
@@ -24999,8 +25229,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_173Note = {
+    version: 'v2.1.173 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[스킬 사용 후 무기·방패 색상이 돌아오지 않던 현상 완전 해결] 모든 3D 영웅 모델(플레이어·AI 동료·파티원·결투 상대)에 무기·방패 원본 발광(Emissive)·오라 상태 스냅샷 가드를 적용해, 스킬/차지 종료·피격·회피·가드·기본공격 인터럽트 시 무기·방패 색상이 항상 원래대로 복원되도록 수정',
+      '[PC 인벤토리 상단 장비 선택 후 닫기 시 스크롤이 중간으로 튀던 현상 수정] 스크롤 위치가 맨 위(0)일 때도 정확히 스냅샷을 갱신하고 모달 닫기·탭 전환 시 이전 스냅샷을 완전히 초기화해, 휠을 내리지 않고 맨 앞 장비를 열었다 닫아도 제자리를 유지하도록 개선',
+      '[무기 스킬 창 강화·슬롯 변경 시 맨 위로 스크롤 이동 방지] 스킬 강화(+1), 슬롯 1/2/3 장착·변경, 슬롯 해제 시 현재 스킬 목록 스크롤 위치를 그대로 유지하도록 개선'
+    ]
+  };
   const v2_1_172Note = {
-    version: 'v2.1.172 (현재 버전)',
+    version: 'v2.1.172',
     date: '2026-12-10',
     items: [
       '[PC 파티 모집 선택창 오류 · 해골(💀) 깜빡임 · 생성창 미닫힘 완전 수정] 커스텀 선택 버튼(.sao-select-trigger)과 전역 SVG 치환기 간 충돌로 발생하던 💀 깜빡임과 PC 층수/던전 표시 미갱신을 해결하고, 파티 생성 완료 시 생성창이 깔끔하게 닫히도록 수정',
@@ -27115,7 +27354,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -29295,7 +29534,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.172';
+const SAO_CLIENT_VERSION = '2.1.173';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -33560,7 +33799,18 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     'modal-shop': { entries: [], winY: 0, lockUntil: 0 }
   };
 
-  function captureModalScrollEntries(modalId) {
+  function resetAllModalScrollSnaps() {
+    Object.values(_modalScrollSnap).forEach((st) => {
+      if (!st) return;
+      st.entries = [];
+      st.winY = 0;
+      st.lockUntil = 0;
+      if ('detailOpenSnap' in st) st.detailOpenSnap = null;
+    });
+  }
+  window.addEventListener('sao-modals-closed', resetAllModalScrollSnaps);
+
+  function captureModalScrollEntries(modalId, includeZeroScrollables = false) {
     const modal = document.getElementById(modalId);
     if (!modal || modal.classList.contains('hidden')) return null;
     const entries = [];
@@ -33569,15 +33819,18 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
       if (!el) continue;
+      if (el.closest?.('.inv-detail-card, .inv-detail-overlay, .inv-detail-backdrop')) continue;
       const clsKey = `${el.tagName}|${el.id || ''}|${String(el.className || '').replace(/\s+/g, ' ').trim()}`;
       const ord = clsOrdinal.get(clsKey) || 0;
       clsOrdinal.set(clsKey, ord + 1);
-      if (el.scrollTop > 0) {
+      const isScrollable = el.scrollHeight > el.clientHeight + 2;
+      if (el.scrollTop > 0 || (includeZeroScrollables && isScrollable)) {
         entries.push({ el, clsKey, ord, top: el.scrollTop });
       }
     }
     return {
       entries,
+      includeZero: Boolean(includeZeroScrollables),
       winY: window.scrollY || document.documentElement?.scrollTop || 0
     };
   }
@@ -33592,13 +33845,15 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       for (let i = 0; i < nodes.length; i++) {
         const el = nodes[i];
         if (!el) continue;
+        if (el.closest?.('.inv-detail-card, .inv-detail-overlay, .inv-detail-backdrop')) continue;
         const clsKey = `${el.tagName}|${el.id || ''}|${String(el.className || '').replace(/\s+/g, ' ').trim()}`;
         let list = byKey.get(clsKey);
         if (!list) { list = []; byKey.set(clsKey, list); }
         list.push(el);
       }
       snap.entries.forEach((ent) => {
-        if (ent.top <= 0) return;
+        if (typeof ent.top !== 'number' || ent.top < 0) return;
+        if (!snap.includeZero && ent.top <= 0) return;
         let targetEl = (ent.el && ent.el.isConnected && modal.contains(ent.el)) ? ent.el : null;
         if (!targetEl) {
           const cand = byKey.get(ent.clsKey);
@@ -33606,7 +33861,9 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           else if (cand && cand[0]) targetEl = cand[0];
         }
         if (targetEl && targetEl.scrollHeight > targetEl.clientHeight + 2) {
-          targetEl.scrollTop = ent.top;
+          if (Math.abs(targetEl.scrollTop - ent.top) > 1) {
+            targetEl.scrollTop = ent.top;
+          }
         }
       });
     }
@@ -33625,14 +33882,16 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   document.addEventListener('touchmove', cancelPendingModalScrollRestore, { passive: true, capture: true });
   document.addEventListener('wheel', cancelPendingModalScrollRestore, { passive: true, capture: true });
 
-  function scheduleModalScrollRestore(modalId, snap) {
+  function scheduleModalScrollRestore(modalId, snap, lockMs = 280) {
     if (!snap || ((!snap.entries || snap.entries.length === 0) && !(snap.winY > 0))) return;
     const myGen = ++_scrollRestoreGen;
     const st = _modalScrollSnap[modalId];
+    const effLock = modalId === 'modal-inventory' ? Math.max(lockMs, 720) : lockMs;
     if (st) {
       st.entries = snap.entries;
+      st.includeZero = Boolean(snap.includeZero);
       st.winY = snap.winY;
-      st.lockUntil = performance.now() + 260;
+      st.lockUntil = performance.now() + effLock;
     }
     const run = () => {
       if (myGen !== _scrollRestoreGen) return;
@@ -33644,6 +33903,11 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       requestAnimationFrame(run);
     });
     setTimeout(run, 40);
+    if (modalId === 'modal-inventory') {
+      setTimeout(run, 130);
+      setTimeout(run, 300);
+      setTimeout(run, 540);
+    }
   }
 
   // Track live scroll inside Forge & Inventory (ignoring abrupt resets to 0 during a locked restore window)
@@ -33658,9 +33922,10 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     if (performance.now() < st.lockUntil) return;
     // Do not overwrite saved scroll while an Inventory detail popup is covering the list
     if (mid === 'modal-inventory' && modal.querySelector('.inv-detail-card')) return;
-    const snap = captureModalScrollEntries(mid);
+    const snap = captureModalScrollEntries(mid, mid === 'modal-inventory');
     if (snap) {
       st.entries = snap.entries;
+      st.includeZero = Boolean(snap.includeZero);
       st.winY = snap.winY;
     }
   }, true);
@@ -33851,7 +34116,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       if (btn && (btn.classList.contains('sao-as-ghead') || btn.classList.contains('sao-allsets-toggle-all'))) {
         return;
       }
-      const isMainInvTab = Boolean(btn && /^(장비|소모품|능력치|펫|분해|창고|프리셋|상세|특성)$/.test(bTxt));
+      const isMainInvTab = Boolean(btn && (btn.matches?.('[data-rail], .inv-rail-btn') || /^(가방|장비|소모품|능력치|펫|분해|창고|프리셋|상세|특성)$/.test(bTxt)));
       const isEntireModalClose = Boolean(btn && !btn.closest('.inv-detail-card') && (btn.classList.contains('modal-close') || btn.id?.includes('close') || btn.closest('.modal-header')));
       if (isMainInvTab || isEntireModalClose) {
         _modalScrollSnap['modal-inventory'].entries = [];
@@ -33864,23 +34129,22 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       const inDetail = Boolean(target.closest('.inv-detail-card, .inv-detail-overlay, .inv-detail-backdrop'));
       const hasDetailOpen = Boolean(invModal.querySelector('.inv-detail-card'));
       if (inDetail || hasDetailOpen) {
-        // Closing detail card (X button / backdrop) or clicking an action inside detail card:
-        // restore the scroll snapshot taken right BEFORE the detail card opened!
-        const snapToUse = _modalScrollSnap['modal-inventory'].detailOpenSnap || {
-          entries: _modalScrollSnap['modal-inventory'].entries,
-          winY: _modalScrollSnap['modal-inventory'].winY
-        };
+        // V21.173: Closing detail card (닫기 / X / backdrop) or clicking an action inside detail card:
+        // ALWAYS restore the exact snapshot (including top: 0!) captured when the item was clicked!
+        const snapToUse = _modalScrollSnap['modal-inventory'].detailOpenSnap
+          || captureModalScrollEntries('modal-inventory', true);
         if (snapToUse && ((snapToUse.entries && snapToUse.entries.length > 0) || snapToUse.winY > 0)) {
-          scheduleModalScrollRestore('modal-inventory', snapToUse);
+          scheduleModalScrollRestore('modal-inventory', snapToUse, 740);
         }
       } else {
         // Only capture/restore scroll when tapping an actual tile or interactive button (never on blank scroll release!)
         const hitActionable = target.closest('[data-uid], [data-cid], [data-cons-id], [data-item-id], button');
         if (hitActionable) {
-          const snapNow = captureModalScrollEntries('modal-inventory');
-          if (snapNow && (snapNow.entries.length > 0 || snapNow.winY > 0)) {
+          // V21.173: Always capture with includeZero=true so scrollTop=0 overwrites any stale snapshot!
+          const snapNow = captureModalScrollEntries('modal-inventory', true);
+          if (snapNow) {
             _modalScrollSnap['modal-inventory'].detailOpenSnap = snapNow;
-            scheduleModalScrollRestore('modal-inventory', snapNow);
+            scheduleModalScrollRestore('modal-inventory', snapNow, 740);
           }
         }
       }
