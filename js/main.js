@@ -952,9 +952,9 @@ function consumeZoneMaterialsV21178(charObj, minFl, maxFl, qtyNeeded) {
   return rem <= 0;
 }
 
-// V21.183: Intra-Tier Floor-Progressive Quality Curve (Separate Odds for Core Gear vs Pure-Farm Accessories!)
-//   - Core 6 Gear (can be upgraded in Forge): 1F 80+ ~5.7% (avg 20) -> 10F 80+ ~13.3% (avg 43), 100 = 0.14%~0.81%
-//   - Accessories (pure drop farm only):      1F 80+ ~7.9% (avg 33) -> 10F 80+ ~20.8% (avg 60), 100 = 0.23%~1.20%
+// V21.184: Unlimited-Farming Quality Odds (0~100 on ALL floors!)
+//   - Core 6 Gear (Transferable & Upgradeable): 80+ sharply lowered (0.8%~3.3%), 90+ STRICTLY < 1.0% (0.17%~0.88%)!
+//   - Accessories (Non-Transferable & Non-Upgradeable): Generous high-quality odds (80+ 20%~45%, 90+ 7%~22%, 100 0.7%~2.9%)!
 function rollItemQualityV21176(rarityId = 'common', seedUid = null, maxQ = 100, minQ = 0, slot = 'chest', floorNum = 1) {
   let rngState = seedUid ? hashSeedStrV21175(`q_${seedUid}`) : 0;
   const nextRand = () => {
@@ -963,29 +963,42 @@ function rollItemQualityV21176(rarityId = 'common', seedUid = null, maxQ = 100, 
     return rngState / 4294967296;
   };
   const fl = Math.max(1, Math.floor(Number(floorNum) || 1));
-  const tierStep = ((fl - 1) % 10) / 9.0; // 0.0 at 1F/11F -> 1.0 at 10F/20F
+  const t = ((fl - 1) % 10) / 9.0; // 0.0 at 1F/11F -> 1.0 at 10F/20F
   const isAcc = isAccessorySlotV21183(slot);
-  const rarBonus = { shabby: -0.05, common: 0.0, uncommon: 0.02, rare: 0.04, epic: 0.07, legendary: 0.10, unique: 0.14 }[rarityId] || 0.0;
+  const rarScale = { shabby: 0.85, common: 0.92, uncommon: 0.96, rare: 1.00, epic: 1.06, legendary: 1.12, unique: 1.18 }[rarityId] || 1.0;
 
-  let exp, floorMinQ, jackP;
+  const r = nextRand();
+  let q;
   if (isAcc) {
-    exp = Math.max(1.55, 3.25 - tierStep * 1.35 - rarBonus * 1.4);
-    floorMinQ = Math.round(12 + tierStep * 24);
-    jackP = 0.0010 + tierStep * 0.0060;
+    const p100 = (0.007 + t * 0.018) * rarScale;
+    const p90  = (0.065 + t * 0.110) * rarScale;
+    const p80  = (0.120 + t * 0.120) * rarScale;
+    const p70  = (0.190 + t * 0.050) * rarScale;
+    if (r < p100) q = 100;
+    else if (r < p100 + p90) q = 90 + Math.floor(nextRand() * 10);
+    else if (r < p100 + p90 + p80) q = 80 + Math.floor(nextRand() * 10);
+    else if (r < p100 + p90 + p80 + p70) q = 70 + Math.floor(nextRand() * 10);
+    else {
+      const loAcc = Math.round(15 + t * 20);
+      q = loAcc + Math.floor(nextRand() * Math.max(1, 70 - loAcc));
+    }
   } else {
-    exp = Math.max(1.85, 4.10 - tierStep * 1.85 - rarBonus * 1.6);
-    floorMinQ = Math.round(0 + tierStep * 14);
-    jackP = 0.0006 + tierStep * 0.0044;
+    const p100 = Math.min(0.0006, (0.0001 + t * 0.0004) * rarScale);
+    const p90  = Math.min(0.0082, (0.0016 + t * 0.0056) * rarScale);
+    const p80  = Math.min(0.0250, (0.0060 + t * 0.0155) * rarScale);
+    const p70  = Math.min(0.0680, (0.0180 + t * 0.0400) * rarScale);
+    if (r < p100) q = 100;
+    else if (r < p100 + p90) q = 90 + Math.floor(nextRand() * 10);
+    else if (r < p100 + p90 + p80) q = 80 + Math.floor(nextRand() * 10);
+    else if (r < p100 + p90 + p80 + p70) q = 70 + Math.floor(nextRand() * 10);
+    else {
+      const u = nextRand();
+      q = Math.round(69 * Math.pow(u, 1.35 - t * 0.40));
+    }
   }
-
-  const lo = Math.max(floorMinQ, Math.min(100, Math.round(Number(minQ) || 0)));
-  const hi = Math.max(lo, Math.min(100, Math.round(Number(maxQ) || 100)));
-  const u = nextRand();
-  let q = Math.round(lo + (hi - lo) * Math.pow(u, exp));
-  if (hi >= 100 && nextRand() < jackP) {
-    q = 100;
-  }
-  return Math.max(0, Math.min(100, q));
+  const loClamp = Math.max(0, Math.min(100, Math.round(Number(minQ) || 0)));
+  const hiClamp = Math.max(loClamp, Math.min(100, Math.round(Number(maxQ) || 100)));
+  return Math.max(loClamp, Math.min(hiClamp, q));
 }
 
 function getItemQualityEffectSummary(item) {
@@ -26652,8 +26665,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_184Note = {
+    version: 'v2.1.184 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[장신구 안내 문구 개선] 인벤토리 상세창과 대장간의 장신구 강화 제한 문구를 직관적인 [장신구는 강화 불가능.]으로 변경',
+      '[무한 파밍 기준 품질 확률 정밀 재조정] 모든 층에서 0~100 품질이 등장하되, 계승 가능한 6대 장비는 80+ 확률을 대폭 하향(1F 0.8% → 10F 3.3%)하고 90+ 구간은 드랍(0.17%~0.88%)과 대장간 품질 강화(Q90: 0.85% → Q99: 0.08%) 모두 1% 미만으로 설정',
+      '[계승 불가 장신구 고품질 확률 상향] 목걸이·반지는 교체 파밍 전용 특성에 맞춰 고품질 드랍 확률을 대폭 상향 (4~5F 80+ 약 30%·90+ 약 13% → 10F 80+ 약 44%·90+ 약 20%)'
+    ]
+  };
   const v2_1_183Note = {
-    version: 'v2.1.183 (현재 버전)',
+    version: 'v2.1.183',
     date: '2026-12-10',
     items: [
       '[장비 Lv 표기 완전 제거 → 1T · 2T 티어 표기 통일] 모든 장비 아이콘·착용창·상세창·보상창·대장간의 Lv.N 표기를 1T·2T… 티어 표기로 교체하고, 캐릭터 레벨 제한 없이 도달 층수 조건만으로 깔끔하게 착용 가능',
@@ -28865,7 +28887,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -31072,7 +31094,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.183';
+const SAO_CLIENT_VERSION = '2.1.184';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -34181,7 +34203,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               d.style.color = detRelicDef.accent.col;
               d.style.fontWeight = '900';
             } else if (detItemForSet && !detIsSetSlot) {
-              const wantAccTxt = '장신구 (순수 드랍 파밍 · 강화/품질재련 불가 · 전투 특성 핵심)';
+              const wantAccTxt = '장신구는 강화 불가능. (전투 특성 핵심 파밍)';
               if ((d.textContent || '').trim() !== wantAccTxt) d.textContent = wantAccTxt;
               d.style.color = '#7dd3fc';
               d.style.fontWeight = '800';
@@ -34323,7 +34345,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             const bt = (eb.textContent || '').trim();
             if (isDetAcc && /강화하기/.test(bt)) {
               eb.disabled = true;
-              eb.textContent = '🔒 순수 파밍 (강화 불가)';
+              eb.textContent = '🔒 장신구는 강화 불가능.';
               eb.classList.add('sao-acc-no-enhance-btn');
               return;
             }
@@ -38196,14 +38218,16 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     return { stone: 2, col: 500 };
   }
 
+  // V21.184: Unlimited-Farming Calibrated Forge Quality Upgrade Curve (80+ sharply lowered, 90+ STRICTLY < 1.0%!)
   function getQualityUpgradeChanceV21180(rawQ) {
     const q = Math.max(0, Math.min(100, Math.round(Number(rawQ ?? 50))));
     if (q >= 100) return 0;
-    if (q < 30) return Math.max(0.45, 0.96 - q * 0.015);
-    if (q < 70) return Math.max(0.115, 0.45 - (q - 30) * 0.0085);
-    if (q < 90) return Math.max(0.024, 0.11 - (q - 70) * 0.0044);
-    if (q < 95) return Math.max(0.011, 0.022 - (q - 90) * 0.0026);
-    return Math.max(0.0025, 0.010 - (q - 95) * 0.0018);
+    if (q < 30) return Math.max(0.42, 0.90 - q * 0.016);        // Q0: 90% -> Q29: 43.6%
+    if (q < 70) return Math.max(0.080, 0.42 - (q - 30) * 0.0085); // Q30: 42% -> Q69: 8.85%
+    if (q < 80) return Math.max(0.030, 0.078 - (q - 70) * 0.0050); // Q70: 7.8% -> Q79: 3.3%
+    if (q < 90) return Math.max(0.010, 0.026 - (q - 80) * 0.0017); // Q80: 2.6% -> Q89: 1.07%
+    if (q < 95) return Math.max(0.0042, 0.0085 - (q - 90) * 0.0010); // Q90: 0.85% -> Q94: 0.45% (< 1%!)
+    return Math.max(0.0008, 0.0036 - (q - 95) * 0.0007);         // Q95: 0.36% -> Q99: 0.08%
   }
 
   function rollUpgradedQualityValueV21180(curQ) {
@@ -38330,7 +38354,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       const isMaxQ = qVis.q >= 100;
       const cost = getQualityUpgradeCostV21180(it);
       const rawChance = getQualityUpgradeChanceV21180(qVis.q);
-      const dispChancePct = isMaxQ ? '0%' : `${(rawChance * 100).toFixed(rawChance < 0.05 ? 2 : 1)}%`;
+      const dispChancePct = isMaxQ ? '0%' : `${(rawChance * 100).toFixed(rawChance < 0.03 ? 2 : 1)}%`;
       const canAfford = !isMaxQ && curStone >= cost.stone && curCol >= cost.col;
       const imgPath = getItemIconPath(it);
       const rVis = getRarityVisualStyle(it.rarityId || 'common');
@@ -38943,7 +38967,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         if (/강화\s*(?:시도|하기|실행)?$/.test(bt) && !/품질/.test(bt)) {
           if (isAccSelected) {
             b.disabled = true;
-            b.textContent = '🔒 장신구 강화 불가 (순수 파밍)';
+            b.textContent = '🔒 장신구는 강화 불가능.';
             b.classList.add('sao-acc-no-enhance-btn');
           } else if (b.classList.contains('sao-acc-no-enhance-btn')) {
             b.disabled = false;
