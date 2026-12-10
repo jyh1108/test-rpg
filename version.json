@@ -1,9 +1,9 @@
 {
-  "version": "2.1.173",
+  "version": "2.1.174",
   "releasedAt": "2026-12-10",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 UI·전투 안정화 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 가드 이펙트 개편 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "스킬 후 무기 색상 미복구 해결, PC 인벤토리 닫기 시 스크롤 튐 수정, 스킬 강화/슬롯 변경 시 스크롤 위치 유지"
+  "note": "가드 전방 방벽 이펙트 제거 및 무기 자체 발광 가드 모션 적용"
 }
