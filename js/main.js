@@ -695,25 +695,248 @@ function getItemQualityVisual(rawQ) {
   return { q, label: '불량', color: '#f87171', bg: 'rgba(248, 113, 113, 0.16)', tierCls: 'q-red' };
 }
 
-function rollItemQualityV21176(rarityId = 'common', seedUid = null) {
+// ==============================================================================
+// V21.178 3-ZONE FARMING ARCHITECTURE (1~10F TIER 1 CHAPTER) + CORES + 3-STAGE SETS
+//   - 초입 (1~3F):  희귀 상한 · 품질 ~60 · 무기/방어구 4부위 · 세트 1단계 기본
+//   - 중반 (4~7F):  희귀~전설 · 품질 ~85 · +망토/반지 해금 · 세트 코어(25%) · 2단계 재료 · 재화 x2.0
+//   - 심층 (8~10F): 영웅~유일 · 품질 ~100 · +목걸이(특성2종) 해금 · 세트 코어(55%) · 3단계 재료 · 재화 x3.5
+// ==============================================================================
+const FARMING_ZONES_V21178 = {
+  early: {
+    id: 'early',
+    label: '초입',
+    badge: '🌱 초입 (1~3F)',
+    color: '#4ade80',
+    minFloor: 1,
+    maxFloor: 3,
+    minQuality: 0,
+    maxQuality: 60,
+    maxRarity: 'rare',
+    slots: ['weapon', 'head', 'chest', 'legs', 'boots'],
+    nonWeaponSlots: ['head', 'chest', 'legs', 'boots'],
+    mobRates:   { shabby: 42, common: 44, rare: 14, epic: 0, legendary: 0, unique: 0 },
+    bossRates:  { shabby: 14, common: 48, rare: 38, epic: 0, legendary: 0, unique: 0 },
+    craftRates: { shabby: 0,  common: 52, rare: 48, epic: 0, legendary: 0, unique: 0 },
+    rewardMult: 1.0,
+    midbossCoreChance: 0,
+    bossCoreChance: 0,
+    summaryTag: '희귀 상한 · 품질 ~60 · 무기/방어구'
+  },
+  mid: {
+    id: 'mid',
+    label: '중반',
+    badge: '⚔️ 중반 (4~7F)',
+    color: '#38bdf8',
+    minFloor: 4,
+    maxFloor: 7,
+    minQuality: 22,
+    maxQuality: 85,
+    maxRarity: 'legendary',
+    slots: ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'accessory'],
+    nonWeaponSlots: ['head', 'chest', 'legs', 'boots', 'cloak', 'accessory'],
+    mobRates:   { shabby: 0, common: 0, rare: 62, epic: 30, legendary: 8,  unique: 0 },
+    bossRates:  { shabby: 0, common: 0, rare: 42, epic: 40, legendary: 18, unique: 0 },
+    craftRates: { shabby: 0, common: 0, rare: 44, epic: 38, legendary: 18, unique: 0 },
+    rewardMult: 2.0,
+    midbossCoreChance: 0.08,
+    bossCoreChance: 0.25,
+    summaryTag: '희귀~전설 · 품질 ~85 · +망토/반지 · 코어·2단계'
+  },
+  deep: {
+    id: 'deep',
+    label: '심층',
+    badge: '🔥 심층 (8~10F)',
+    color: '#fbbf24',
+    minFloor: 8,
+    maxFloor: 10,
+    minQuality: 50,
+    maxQuality: 100,
+    maxRarity: 'unique',
+    slots: ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'accessory', 'necklace'],
+    nonWeaponSlots: ['head', 'chest', 'legs', 'boots', 'cloak', 'accessory', 'necklace'],
+    mobRates:   { shabby: 0, common: 0, rare: 0, epic: 64, legendary: 28, unique: 8 },
+    bossRates:  { shabby: 0, common: 0, rare: 0, epic: 46, legendary: 38, unique: 16 },
+    craftRates: { shabby: 0, common: 0, rare: 0, epic: 48, legendary: 38, unique: 14 },
+    rewardMult: 3.5,
+    midbossCoreChance: 0.18,
+    bossCoreChance: 0.55,
+    summaryTag: '영웅~유일 · 품질 ~100 · +목걸이(특성2종) · 코어↑·3단계'
+  }
+};
+
+const RELIC_STAGE_MULT_V21178 = { 1: 1.0, 2: 1.25, 3: 1.50 };
+const RELIC_SET_CONVERT_COST_V21178 = { cores: 1, col: 1200 };
+const RELIC_SET_EVOLVE_COST_V21178 = {
+  2: { minFl: 4, maxFl: 7,  matQty: 10, cores: 0, col: 2500, zoneLabel: '중반(4~7F) 보스 재료' },
+  3: { minFl: 8, maxFl: 10, matQty: 15, cores: 1, col: 5000, zoneLabel: '심층(8~10F) 보스 재료' }
+};
+
+// V21.179: Every 10th-Floor Milestone Clear Reward (10F -> Tier 2 11F+, 20F -> Tier 3 21F+, ... 100F)
+// Grants ALL 6 set gear slots (weapon, head, chest, legs, boots, cloak) at +0강 with random Relic Sets, rarity, quality & stats!
+const NEXT_TIER_MILESTONE_RATES_V21179 = { shabby: 0, common: 0, rare: 55, epic: 35, legendary: 10, unique: 0 };
+
+function generateNextTierMilestoneSetRewardsV21179(clearedFloor, charObj = save) {
+  const fl = Math.max(10, Math.floor(Number(clearedFloor) || 10));
+  const nextChapterTier = Math.floor(fl / 10) + 1; // 10F -> Tier 2 (11~20F)
+  const nextStartFloor = fl + 1;
+  const nextMinLv = (nextChapterTier - 1) * 45 + 1; // Tier 2: Lv.46~50
+  const nextMaxLv = nextMinLv + 4;
+  const allSetSlots = ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak'];
+  const rewards = [];
+
+  allSetSlots.forEach((slot) => {
+    const itemLevel = nextMinLv + Math.floor(Math.random() * (nextMaxLv - nextMinLv + 1));
+    const rarityId = rollRarityFromRates(NEXT_TIER_MILESTONE_RATES_V21179);
+    const rarity = RARITIES[rarityId] || RARITIES.rare;
+    const lvScale = 1 + (itemLevel - 1) * 0.13;
+    const quality = rollItemQualityV21176(rarityId, null, 72, 20);
+    const relicSetId = rollRelicSetIdV21176(slot, null, null);
+    const setId = getTierSetIdForLevel(itemLevel);
+    const setObj = TIER_SET_DEFS[setId] || GEAR_SETS[setId] || TIER_SET_DEFS.tier3_eternal || TIER_SET_DEFS.tier1_pioneer;
+    const stats = rollCombatStatsForItemV21175(slot, itemLevel, rarity.mult, null, null, quality);
+
+    if (slot === 'weapon') {
+      let wepPool = getDroppableWeaponPool(charObj);
+      if (typeof isDualBladesUnlocked === 'function' && !isDualBladesUnlocked(charObj)) {
+        wepPool = wepPool.filter((id) => id !== 'dual_blades');
+      }
+      if (!wepPool || wepPool.length === 0) wepPool = ['sword_shield', 'one_hand_sword', 'rapier', 'dagger', 'greatsword'];
+      const wTypeId = wepPool[Math.floor(Math.random() * wepPool.length)];
+      const wt = WEAPON_TYPES[wTypeId] || WEAPON_TYPES.sword_shield;
+      const patk = Math.round(wt.basePatk * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
+      const def = Math.round((wt.defBonus || 0) * lvScale * rarity.mult);
+      const element = rollWeaponElement(wTypeId, Math.min(10, fl), false);
+      const baseWepName = getWeaponTierName(wTypeId, itemLevel, false);
+      rewards.push({
+        uid: uid('wp'),
+        slot: 'weapon',
+        weaponTypeId: wTypeId,
+        element,
+        rarityId,
+        floor: nextStartFloor,
+        tierChapter: nextChapterTier,
+        itemLevel,
+        setId,
+        relicSetId,
+        relicSetStage: 1,
+        quality,
+        farmingZone: 'early',
+        isStarter: false,
+        isMilestoneReward: true,
+        _balVer: ITEM_BALANCE_VER,
+        _subStatVer: ITEM_SUBSTAT_VER,
+        _combatStatVer: ITEM_COMBAT_STAT_VER,
+        _qualSetVer: ITEM_QUALITY_SET_VER,
+        iconTier: getWeaponIconTier({ slot: 'weapon', weaponTypeId: wTypeId, itemLevel, isStarter: false, tradeable: true }),
+        name: `[${nextChapterTier}티어] ${baseWepName}`,
+        patk,
+        matk: 0,
+        hp: 0,
+        def,
+        stats,
+        plus: 0,
+        pity: 0,
+        locked: false,
+        tradeable: true
+      });
+    } else {
+      const base = SLOT_BASE_STATS[slot] || SLOT_BASE_STATS.chest;
+      const hp = Math.round(base.hp * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
+      const def = Math.round(base.def * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
+      rewards.push({
+        uid: uid('gr'),
+        slot,
+        rarityId,
+        floor: nextStartFloor,
+        tierChapter: nextChapterTier,
+        itemLevel,
+        setId,
+        relicSetId,
+        relicSetStage: 1,
+        quality,
+        farmingZone: 'early',
+        isStarter: false,
+        isMilestoneReward: true,
+        _balVer: ITEM_BALANCE_VER,
+        _subStatVer: ITEM_SUBSTAT_VER,
+        _combatStatVer: ITEM_COMBAT_STAT_VER,
+        _qualSetVer: ITEM_QUALITY_SET_VER,
+        name: `[${nextChapterTier}티어] ${setObj.name} ${SLOT_ITEM_SUFFIX[slot] || '장비'}`,
+        patk: 0,
+        matk: 0,
+        hp,
+        def,
+        stats,
+        plus: 0,
+        pity: 0,
+        locked: false,
+        tradeable: true
+      });
+    }
+  });
+
+  return {
+    nextChapterTier,
+    nextStartFloor,
+    items: rewards
+  };
+}
+
+function getFarmingZoneInfoV21178(floorNum) {
+  const fl = Math.max(1, Number(floorNum) || 1);
+  if (fl >= 8) return FARMING_ZONES_V21178.deep;
+  if (fl >= 4) return FARMING_ZONES_V21178.mid;
+  return FARMING_ZONES_V21178.early;
+}
+
+function getRelicSetStage(item) {
+  const st = Math.round(Number(item?.relicSetStage || 1));
+  return Math.max(1, Math.min(3, Number.isFinite(st) ? st : 1));
+}
+
+function getZoneMaterialCountV21178(charObj, minFl, maxFl) {
+  if (!charObj || !charObj.materials) return 0;
+  let sum = 0;
+  for (let fl = minFl; fl <= maxFl; fl++) {
+    sum += Math.max(0, Math.floor(Number(charObj.materials[`mat_f${fl}`] || 0)));
+  }
+  return sum;
+}
+
+function consumeZoneMaterialsV21178(charObj, minFl, maxFl, qtyNeeded) {
+  if (!charObj || !charObj.materials) return false;
+  if (getZoneMaterialCountV21178(charObj, minFl, maxFl) < qtyNeeded) return false;
+  let rem = qtyNeeded;
+  for (let fl = minFl; fl <= maxFl && rem > 0; fl++) {
+    const k = `mat_f${fl}`;
+    const have = Math.max(0, Math.floor(Number(charObj.materials[k] || 0)));
+    if (have <= 0) continue;
+    const take = Math.min(have, rem);
+    charObj.materials[k] = have - take;
+    rem -= take;
+  }
+  return rem <= 0;
+}
+
+function rollItemQualityV21176(rarityId = 'common', seedUid = null, maxQ = 100, minQ = 0) {
   let rngState = seedUid ? hashSeedStrV21175(`q_${seedUid}`) : 0;
   const nextRand = () => {
     if (!seedUid) return Math.random();
     rngState = (Math.imul(rngState, 1664525) + 1013904223) >>> 0;
     return rngState / 4294967296;
   };
-  // Weighted RPG quality roll: high rarities skew slightly better, 90~100 feels exciting!
-  const rarFloorBias = { shabby: 0, common: 6, rare: 12, epic: 18, legendary: 24, unique: 32 };
-  const bias = rarFloorBias[rarityId] || 6;
-  const r1 = nextRand();
-  const r2 = nextRand();
-  const bell = (r1 + r2) * 0.5; // 0..1 centered around 0.5
-  let q = Math.round(bias + bell * (100 - bias));
-  // Small exciting jackpot chance for 95~100
-  const jack = nextRand();
-  if (jack < 0.012) q = 100;
-  else if (jack < 0.065) q = Math.max(q, 90 + Math.floor(nextRand() * 10));
-  return Math.max(0, Math.min(100, q));
+  const lo = Math.max(0, Math.min(100, Math.round(Number(minQ) || 0)));
+  const hi = Math.max(lo, Math.min(100, Math.round(Number(maxQ) || 100)));
+  const rarFloorBias = { shabby: 0, common: 5, rare: 10, epic: 16, legendary: 22, unique: 30 };
+  const effLo = Math.min(hi, Math.max(lo, rarFloorBias[rarityId] || 0));
+  const bell = (nextRand() + nextRand()) * 0.5;
+  let q = Math.round(effLo + bell * (hi - effLo));
+  if (hi >= 95) {
+    const jack = nextRand();
+    if (jack < 0.015) q = hi;
+    else if (jack < 0.075) q = Math.max(q, Math.min(hi, 90 + Math.floor(nextRand() * 10)));
+  }
+  return Math.max(lo, Math.min(hi, q));
 }
 
 function getItemQualityEffectSummary(item) {
@@ -753,8 +976,7 @@ function isBetterThanEquippedV21177(item, charObj = save) {
   if (!item || !charObj || !ALL_EQUIP_SLOTS_V21177.has(item.slot)) return false;
   const eq = charObj.equipped?.[item.slot] || null;
   if (eq && eq.uid && item.uid && eq.uid === item.uid) return false;
-  const playerLv = Math.max(1, Math.floor(Number(charObj.level || 1)));
-  if (Number(item.itemLevel || 1) > playerLv) return false;
+  // V21.178: Equipment character-level restrictions removed — reached floor is the natural gate!
   if (!eq) return true;
   return calcGearCompareScoreV21177(item) > calcGearCompareScoreV21177(eq) * 1.005;
 }
@@ -1484,21 +1706,37 @@ function compactTwoQuickSlots(slots, charObj = null) {
   return [s0, null, null];
 }
 
-function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, customRates = null, forcedSetId = null, forcedLevel = null, forcedElement = null, isStarter = false }) {
+function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forcedWeaponType = null, forcedRarity = null, customRates = null, forcedSetId = null, forcedLevel = null, forcedElement = null, isStarter = false, sourceKind = 'mob' }) {
   const floorData = FLOORS.find((f) => f.floor === floorNum) || FLOORS[0];
+  const zoneInfo = getFarmingZoneInfoV21178(floorData.floor || floorNum || 1);
   const job = JOB_CLASSES[jobId] || JOB_CLASSES.warrior;
-  const rarityId = forcedRarity || (customRates ? rollRarityFromRates(customRates) : rollRarity(floorNum));
-  const rarity = RARITIES[rarityId];
+
+  let rarityId = forcedRarity;
+  if (!rarityId) {
+    const zRates = sourceKind === 'craft' ? zoneInfo.craftRates : ((sourceKind === 'boss' || sourceKind === 'midboss') ? zoneInfo.bossRates : zoneInfo.mobRates);
+    if (customRates) {
+      rarityId = rollRarityFromRates(customRates);
+      if (!zRates[rarityId] || zRates[rarityId] <= 0) {
+        rarityId = rollRarityFromRates(zRates);
+      }
+    } else {
+      rarityId = rollRarityFromRates(zRates);
+    }
+  }
+  const rarity = RARITIES[rarityId] || RARITIES.common;
 
   const minLv = floorData.minLv || 1;
   const maxLv = floorData.maxLv || 5;
   const itemLevel = forcedLevel !== null ? forcedLevel : (minLv + Math.floor(Math.random() * (maxLv - minLv + 1)));
   const lvScale = 1 + (itemLevel - 1) * 0.13;
 
-  const slotPool = ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
+  const slotPool = zoneInfo.slots || ['weapon', 'head', 'chest', 'legs', 'boots'];
   const slot = forcedSlot || slotPool[Math.floor(Math.random() * slotPool.length)];
   const setId = (forcedSetId && TIER_SET_DEFS[forcedSetId]) ? forcedSetId : getTierSetIdForLevel(itemLevel);
   const setObj = TIER_SET_DEFS[setId] || GEAR_SETS[setId] || TIER_SET_DEFS.tier1_pioneer;
+  const quality = isStarter
+    ? 50
+    : rollItemQualityV21176(rarityId, null, zoneInfo.maxQuality, zoneInfo.minQuality);
 
   if (slot === 'weapon') {
     let wepPool = getDroppableWeaponPool(save);
@@ -1512,7 +1750,6 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     const patk = Math.round(wt.basePatk * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
     const matk = 0;
     const def = Math.round((wt.defBonus || 0) * lvScale * rarity.mult);
-    const quality = isStarter ? 55 : rollItemQualityV21176(rarityId, null);
     const relicSetId = isStarter ? 'relic_astral' : rollRelicSetIdV21176('weapon', null, wTypeId);
     const stats = rollCombatStatsForItemV21175('weapon', itemLevel, rarity.mult, null, null, quality);
 
@@ -1520,7 +1757,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     const tierWeaponName = getWeaponTierName(wTypeId, itemLevel, isStarter);
     return {
       uid: uid('wp'), slot: 'weapon', weaponTypeId: wTypeId, element, rarityId, floor: floorNum, itemLevel, setId,
-      relicSetId, quality,
+      relicSetId, relicSetStage: 1, quality, farmingZone: zoneInfo.id,
       isStarter: Boolean(isStarter),
       _balVer: ITEM_BALANCE_VER,
       _subStatVer: ITEM_SUBSTAT_VER,
@@ -1534,7 +1771,6 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     const base = SLOT_BASE_STATS[slot] || SLOT_BASE_STATS.chest;
     const hp = Math.round(base.hp * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
     const def = Math.round(base.def * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
-    const quality = isStarter ? 55 : rollItemQualityV21176(rarityId, null);
     const relicSetId = SET_GEAR_SLOTS_V21176.has(slot)
       ? (isStarter ? 'relic_astral' : rollRelicSetIdV21176(slot, null, null))
       : null;
@@ -1542,7 +1778,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
 
     return {
       uid: uid('gr'), slot, rarityId, floor: floorNum, itemLevel, setId,
-      relicSetId, quality,
+      relicSetId, relicSetStage: relicSetId ? 1 : 0, quality, farmingZone: zoneInfo.id,
       isStarter: Boolean(isStarter),
       _balVer: ITEM_BALANCE_VER,
       _subStatVer: ITEM_SUBSTAT_VER,
@@ -1633,7 +1869,7 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
     clearedFloors: [],
     bossKills: 0,
     mobKills: 0,
-    col: 600, stone: 8, aiSquad: true,
+    col: 600, stone: 8, relicCores: 0, aiSquad: true,
     statPoints: STAT_PTS_PER_LV,
     skillPoints: 0,
     allocStats: { str: 0, vit: 0, agi: 0, dex: 0, res: 0 },
@@ -1816,6 +2052,9 @@ function ensureItemLevel(it) {
     }
     it._qualSetVer = ITEM_QUALITY_SET_VER;
   }
+  if (SET_GEAR_SLOTS_V21176.has(it.slot)) {
+    if (typeof it.relicSetStage !== 'number' || it.relicSetStage < 1) it.relicSetStage = 1;
+  }
 }
 
 function hydrateCharacter(c) {
@@ -1881,6 +2120,7 @@ function hydrateCharacter(c) {
   // V21.175: Manual stat allocation removed — zero out statPoints & allocStats cleanly (gear-farming system!)
   c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0 };
   c.statPoints = 0;
+  c.relicCores = Math.max(0, Math.floor(Number(c.relicCores || 0)));
   c._statRebalV2156 = true;
   // v21.99: One-time SP budget rebalance for Way A (1 SP earned every 3 character levels: floor(level / 3))
   if (!c._spRebalV2199) {
@@ -2029,21 +2269,27 @@ function getEquippedWeaponSkills() {
 
 function getActiveSetSummary() {
   if (!save) return [];
-  const counts = {};
+  const bucket = {};
   Object.values(save.equipped || {}).forEach((item) => {
     if (!item || !SET_GEAR_SLOTS_V21176.has(item.slot)) return;
     const def = getRelicSetDefForItem(item);
-    if (def) {
-      counts[def.id] = (counts[def.id] || 0) + 1;
-    }
+    if (!def) return;
+    if (!bucket[def.id]) bucket[def.id] = [];
+    bucket[def.id].push(getRelicSetStage(item));
   });
-  return Object.entries(counts)
-    .map(([setId, count]) => ({
-      setId,
-      tier: 3,
-      set: RELIC_SET_DEFS_V21176[setId],
-      count
-    }))
+  return Object.entries(bucket)
+    .map(([setId, stages]) => {
+      const stagesDesc = stages.sort((a, b) => b - a);
+      return {
+        setId,
+        tier: 3,
+        set: RELIC_SET_DEFS_V21176[setId],
+        count: stagesDesc.length,
+        stagesDesc,
+        maxStage: stagesDesc[0] || 1,
+        getStageForReq: (req) => (stagesDesc.length >= req ? (stagesDesc[req - 1] || 1) : 0)
+      };
+    })
     .sort((a, b) => (b.count >= 2 ? 1 : 0) - (a.count >= 2 ? 1 : 0) || (b.count - a.count) || RELIC_SET_ORDER_V21176.indexOf(a.setId) - RELIC_SET_ORDER_V21176.indexOf(b.setId));
 }
 
@@ -2159,50 +2405,52 @@ function getPlayerStats() {
   const mirageActiveNow = inCombatLive && (rbLive.mirageTimer || 0) > 0;
 
   const activeSets = getActiveSetSummary();
-  activeSets.forEach(({ set, count }) => {
+  activeSets.forEach(({ set, count, getStageForReq }) => {
     (set?.bonuses || []).forEach((b) => {
       if (count >= b.req) {
-        if (b.patkPct) setPatkPct += b.patkPct;
-        if (b.hpFlat) tierSetHpFlat += b.hpFlat;
-        if (b.defFlat) tierSetDefFlat += b.defFlat;
-        if (b.hpPct) setHpPct += b.hpPct;
-        if (b.defPct) setDefPct += b.defPct;
-        if (b.aspdPct) setAspdPct += b.aspdPct;
-        if (b.mspdPct) setMspdPct += b.mspdPct;
-        if (b.cdrPct) setCdrPct += b.cdrPct;
-        if (b.critFlat) setCritFlat += b.critFlat;
-        if (b.addDmgPct) setAddDmgPct += b.addDmgPct;
-        if (b.totalDmgPct) setTotalDmgPct += b.totalDmgPct;
-        if (b.critDmgAdd) setCritDmgAdd += b.critDmgAdd;
-        if (b.skillDmgPct) setSkillDmgPct += b.skillDmgPct;
-        if (b.ultDmgPct) setUltDmgPct += b.ultDmgPct;
-        if (b.incapDmgAdd) setIncapDmgAdd += b.incapDmgAdd;
-        if (b.healShieldPct) setHealShieldPct += b.healShieldPct;
-        if (b.dmgReducePct) setDmgReducePct += b.dmgReducePct;
-        if (b.dodgeCdrPct) setDodgeCdrPct += b.dodgeCdrPct;
+        const stg = typeof getStageForReq === 'function' ? (getStageForReq(b.req) || 1) : 1;
+        const sm = RELIC_STAGE_MULT_V21178[stg] || 1.0;
+        if (b.patkPct) setPatkPct += b.patkPct * sm;
+        if (b.hpFlat) tierSetHpFlat += Math.round(b.hpFlat * sm);
+        if (b.defFlat) tierSetDefFlat += Math.round(b.defFlat * sm);
+        if (b.hpPct) setHpPct += b.hpPct * sm;
+        if (b.defPct) setDefPct += b.defPct * sm;
+        if (b.aspdPct) setAspdPct += b.aspdPct * sm;
+        if (b.mspdPct) setMspdPct += b.mspdPct * sm;
+        if (b.cdrPct) setCdrPct += b.cdrPct * sm;
+        if (b.critFlat) setCritFlat += b.critFlat * sm;
+        if (b.addDmgPct) setAddDmgPct += b.addDmgPct * sm;
+        if (b.totalDmgPct) setTotalDmgPct += b.totalDmgPct * sm;
+        if (b.critDmgAdd) setCritDmgAdd += b.critDmgAdd * sm;
+        if (b.skillDmgPct) setSkillDmgPct += b.skillDmgPct * sm;
+        if (b.ultDmgPct) setUltDmgPct += b.ultDmgPct * sm;
+        if (b.incapDmgAdd) setIncapDmgAdd += b.incapDmgAdd * sm;
+        if (b.healShieldPct) setHealShieldPct += b.healShieldPct * sm;
+        if (b.dmgReducePct) setDmgReducePct += b.dmgReducePct * sm;
+        if (b.dodgeCdrPct) setDodgeCdrPct += b.dodgeCdrPct * sm;
         if (b.partyAuraAtkPct) {
-          setPartyAuraAtkPct += b.partyAuraAtkPct;
-          setPatkPct += b.partyAuraAtkPct;
+          setPartyAuraAtkPct += b.partyAuraAtkPct * sm;
+          setPatkPct += b.partyAuraAtkPct * sm;
         }
         if (b.partyAuraDmgPct) {
-          setPartyAuraDmgPct += b.partyAuraDmgPct;
-          setTotalDmgPct += b.partyAuraDmgPct;
+          setPartyAuraDmgPct += b.partyAuraDmgPct * sm;
+          setTotalDmgPct += b.partyAuraDmgPct * sm;
         }
         if (b.astralStack4 && astralStacksNow > 0) {
-          setAddDmgPct += astralStacksNow * 0.018;
-          setAspdPct += astralStacksNow * 0.010;
+          setAddDmgPct += astralStacksNow * 0.018 * sm;
+          setAspdPct += astralStacksNow * 0.010 * sm;
         }
         if (b.astralRelease6 && astralStacksNow >= 10) {
-          setAddDmgPct += 0.12;
-          setDmgReducePct += 0.10;
+          setAddDmgPct += 0.12 * sm;
+          setDmgReducePct += 0.10 * sm;
         }
         if (b.mirageBuff4 && mirageActiveNow) {
-          setTotalDmgPct += 0.14;
-          setCritFlat += 0.08;
+          setTotalDmgPct += 0.14 * sm;
+          setCritFlat += 0.08 * sm;
         }
         if (b.mirageBuff6 && mirageActiveNow) {
-          setTotalDmgPct += 0.14;
-          setCritFlat += 0.08;
+          setTotalDmgPct += 0.14 * sm;
+          setCritFlat += 0.08 * sm;
         }
       }
     });
@@ -13958,6 +14206,7 @@ function startDungeonCombat(dungeonId, opts = {}) {
   state.dungeonMaterials = [];
   state.dungeonExp = 0;
   state.dungeonCol = 0;
+  state.dungeonRelicCores = 0;
 
   const stats = getPlayerStats();
   const spSlot = isOnlineMultiParty(save) ? getMyPartySpawnSlot(save) : { x: 0, z: 8 };
@@ -14802,15 +15051,23 @@ function grantPersonalMobKillReward(mob) {
   const luckMult = (save.boosters?.luckBattles || 0) > 0 ? 1.5 : 1.0;
 
   if (mob.isMidBoss) {
+    const zMobInfo = getFarmingZoneInfoV21178(dg.floor);
     if (Math.random() < Math.min(0.95, MIDBOSS_DROP_CHANCE * luckMult)) {
-      const d1 = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MIDBOSS_DROP_RATES });
+      const d1 = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, sourceKind: 'midboss' });
       state.dungeonLoot.push(d1);
       const dest1 = addGearToBagOrStorage(save, d1);
       showToast(dest1 === 'storage'
-        ? `📦 가방 가득 참(70/70) → 창고 보관: [${RARITIES[d1.rarityId].name} Lv.${d1.itemLevel}] ${d1.name}`
-        : `🎁 중간보스 드랍: [${RARITIES[d1.rarityId].name} Lv.${d1.itemLevel}] ${d1.name}!`);
+        ? `📦 가방 가득 참(70/70) → 창고 보관: [${RARITIES[d1.rarityId].name} · 품질 ${d1.quality}] ${d1.name}`
+        : `🎁 중간보스 드랍: [${RARITIES[d1.rarityId].name} · 품질 ${d1.quality}] ${d1.name}!`);
     } else {
       showToast('💨 중간보스 처치! (장비 미드랍)');
+    }
+
+    if (zMobInfo.midbossCoreChance > 0 && Math.random() < Math.min(0.85, zMobInfo.midbossCoreChance * luckMult)) {
+      save.relicCores = Math.max(0, Math.floor(Number(save.relicCores || 0))) + 1;
+      state.dungeonRelicCores = (state.dungeonRelicCores || 0) + 1;
+      spawnFloatingText('🔮 세트 코어 +1!', mob.x, mob.z, '#e879f9');
+      showToast('🔮 희귀 드랍! [세트 코어] x1 획득!');
     }
 
     const mDrop = rollSafeMaterialDrop(dg.floor, 'midboss');
@@ -14833,7 +15090,7 @@ function grantPersonalMobKillReward(mob) {
     state.dungeonExp += dg.mobExp;
     state.dungeonCol += dg.mobCol;
     if (Math.random() < Math.min(0.5, MOB_DROP_CHANCE * luckMult)) {
-      const drop = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, customRates: MOB_DROP_RATES });
+      const drop = generateLootItem({ floorNum: dg.floor, jobId: save.jobId, sourceKind: 'mob' });
       state.dungeonLoot.push(drop);
       const destMob = addGearToBagOrStorage(save, drop);
       const r = RARITIES[drop.rarityId];
@@ -15035,8 +15292,10 @@ function handleDungeonVictory() {
   const luckBoostActive = (save.boosters?.luckBattles || 0) > 0;
   const baseExp = state.dungeonExp + dg.clearExp;
   const totalExp = expBoostActive ? Math.round(baseExp * 1.3) : baseExp;
-  const totalCol = state.dungeonCol + dg.clearCol;
-  const totalStone = dg.clearStone;
+  const zDgInfo = getFarmingZoneInfoV21178(dg.floor);
+  const totalCol = Math.round((state.dungeonCol + dg.clearCol) * zDgInfo.rewardMult);
+  const totalStone = Math.max(1, Math.round(dg.clearStone * zDgInfo.rewardMult));
+  const dgCoresSnapshot = Math.max(0, Math.floor(Number(state.dungeonRelicCores || 0)));
   const lootSnapshot = [...state.dungeonLoot];
   const consSummary = mergeConsumableSummary(state.dungeonConsumables);
   const matSummary = mergeMaterialSummary(state.dungeonMaterials);
@@ -15084,6 +15343,7 @@ function handleDungeonVictory() {
       <span class="result-curr-chip">💎 강화석 <strong>+${totalStone}</strong></span>
       <span class="result-curr-chip">♦️ 루비 <strong>+${totalRuby}</strong></span>
       <span class="result-curr-chip">✨ EXP <strong>+${totalExp}</strong></span>
+      ${dgCoresSnapshot > 0 ? `<span class="result-curr-chip" style="border-color:#c084fc;color:#e9d5ff">🔮 세트 코어 <strong>+${dgCoresSnapshot}</strong></span>` : ''}
     </div>
     ${bossUnlockHtml}
     ${unlockHtml}
@@ -19031,9 +19291,12 @@ function handleVictory() {
   clearCombatEntities();
   state.mode = 'town';
 
+  const zBossInfo = getFarmingZoneInfoV21178(f.floor);
+  const bossColReward = Math.round(f.rewardCol * zBossInfo.rewardMult);
+  const bossStoneReward = Math.max(1, Math.round(f.rewardStone * zBossInfo.rewardMult));
   const rewardRuby = 5 + f.floor * 2;
-  save.col += f.rewardCol;
-  save.stone += f.rewardStone;
+  save.col += bossColReward;
+  save.stone += bossStoneReward;
   save.ruby = (save.ruby || 0) + rewardRuby;
   save.bossKills = (save.bossKills || 0) + 1;
   recordGuildActivity(save, 'boss', 1);
@@ -19057,13 +19320,32 @@ function handleVictory() {
     (sid) => !unlockedBefore.has(sid) && checkSkillUnlockV2194(SKILLS[sid], save).unlocked
   );
 
-  const gearSlots = ['head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
+  const gearSlots = zBossInfo.nonWeaponSlots || ['head', 'chest', 'legs', 'boots'];
   const drops = [
-    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: 'weapon' }),
-    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: gearSlots[Math.floor(Math.random() * gearSlots.length)] }),
-    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: gearSlots[Math.floor(Math.random() * gearSlots.length)] })
+    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: 'weapon', sourceKind: 'boss' }),
+    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: gearSlots[Math.floor(Math.random() * gearSlots.length)], sourceKind: 'boss' }),
+    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: gearSlots[Math.floor(Math.random() * gearSlots.length)], sourceKind: 'boss' })
   ];
-  if (Math.random() < (luckBoostActive ? 0.375 : 0.25)) drops.push(generateLootItem({ floorNum: f.floor, jobId: save.jobId }));
+  if (Math.random() < (luckBoostActive ? 0.375 : 0.25)) {
+    drops.push(generateLootItem({ floorNum: f.floor, jobId: save.jobId, sourceKind: 'boss' }));
+  }
+  let bossCoreGained = 0;
+  const effCoreChance = zBossInfo.bossCoreChance * (luckBoostActive ? 1.5 : 1.0);
+  if (effCoreChance > 0 && Math.random() < Math.min(0.95, effCoreChance)) {
+    bossCoreGained = 1;
+    save.relicCores = Math.max(0, Math.floor(Number(save.relicCores || 0))) + 1;
+    showToast(`🔮 보스 희귀 드랍! [세트 코어] x1 획득! (보유 ${save.relicCores}개)`);
+  }
+  // V21.179: Every 10th-floor boss clear (10F, 20F, ... 100F) grants a full 6-piece random Next-Tier Set (+0강)!
+  let milestoneSetReward = null;
+  let milestoneBannerHtml = '';
+  if (f.floor > 0 && f.floor % 10 === 0) {
+    milestoneSetReward = generateNextTierMilestoneSetRewardsV21179(f.floor, save);
+    milestoneSetReward.items.forEach((it) => drops.push(it));
+    milestoneBannerHtml = `<div style="margin-top:6px;padding:7px 9px;border-radius:9px;background:rgba(245,158,11,0.16);border:1px solid rgba(251,191,36,0.65);color:#fde047;font-size:11.5px;font-weight:900">🏆 ${f.floor}층 돌파 클리어 보상! 다음 구역 [${milestoneSetReward.nextChapterTier}티어 · ${milestoneSetReward.nextStartFloor}F+] 랜덤 유물 세트 전 6부위 (+0강) 지급!</div>`;
+    showToast(`🏆 ${f.floor}층 클리어 보상! [${milestoneSetReward.nextChapterTier}티어] 랜덤 유물 세트 6부위(+0강) 획득!`);
+  }
+
   let bossOverflowCnt = 0;
   drops.forEach((item) => {
     if (addGearToBagOrStorage(save, item) === 'storage') bossOverflowCnt++;
@@ -19109,11 +19391,13 @@ function handleVictory() {
   document.getElementById('result-rewards').innerHTML = `
     ${lvUpHtml}
     <div class="result-currency-row">
-      <span class="result-curr-chip">💰 콜 <strong>+${f.rewardCol.toLocaleString()}</strong></span>
-      <span class="result-curr-chip">💎 강화석 <strong>+${f.rewardStone}</strong></span>
+      <span class="result-curr-chip">💰 콜 <strong>+${bossColReward.toLocaleString()}</strong></span>
+      <span class="result-curr-chip">💎 강화석 <strong>+${bossStoneReward}</strong></span>
       <span class="result-curr-chip">♦️ 루비 <strong>+${rewardRuby}</strong></span>
       <span class="result-curr-chip">✨ EXP <strong>+${expGain}</strong></span>
+      ${bossCoreGained > 0 ? `<span class="result-curr-chip" style="border-color:#c084fc;color:#e9d5ff">🔮 세트 코어 <strong>+${bossCoreGained}</strong></span>` : ''}
     </div>
+    ${milestoneBannerHtml}
     ${firstBossGiftHtml}
     ${unlockHtml}
   `;
@@ -24908,87 +25192,354 @@ function updateCdOverlay(id, val) {
 // ==============================================================================
 // V21.176 LOST ARK-STYLE FREE RELIC SET CONVERSION MODAL (1-PIECE OR ALL 6-PIECE!)
 // ==============================================================================
-function openRelicSetConvertModal({ targetItem = null } = {}) {
+// V21.178: Level-Free Equipment Equipper (replaces legacy charLv >= itemLevel block!)
+function equipItemDirectV21178(item) {
+  if (!save || !item || !ALL_EQUIP_SLOTS_V21177.has(item.slot)) return false;
+  const uidStr = String(item.uid || '');
+  if (!uidStr) return false;
+
+  let srcArr = null;
+  let srcIdx = -1;
+  if (Array.isArray(save.bag)) {
+    srcIdx = save.bag.findIndex((x) => x && String(x.uid) === uidStr);
+    if (srcIdx >= 0) srcArr = save.bag;
+  }
+  if (!srcArr && Array.isArray(save.storage)) {
+    srcIdx = save.storage.findIndex((x) => x && String(x.uid) === uidStr);
+    if (srcIdx >= 0) srcArr = save.storage;
+  }
+  if (!srcArr || srcIdx < 0) return false;
+
+  const prevEq = save.equipped?.[item.slot] || null;
+  srcArr.splice(srcIdx, 1);
+  if (prevEq) {
+    srcArr.unshift(prevEq);
+  }
+  save.equipped[item.slot] = item;
+
+  if (typeof markTutorialQuestFlag === 'function') {
+    markTutorialQuestFlag('equippedGear', { notify: false });
+    if (item.slot === 'weapon') markTutorialQuestFlag('swappedWeapon', { notify: false });
+  }
+  persistSave();
+  rebuildPlayerMesh();
+  syncPlayerMaxHp();
+  updateHud();
+  const reopenMode = srcArr === save.storage ? 'storage' : 'bag';
+  openInventoryModal(reopenMode);
+  requestAnimationFrame(refreshWeaponIcons);
+  showToast(`⚔️ [${item.name}] 장착 완료!`);
+  return true;
+}
+
+function openRelicSetConvertModal({ targetItem = null, initialMode = 'convert' } = {}) {
   if (!save) return;
   const existing = document.getElementById('sao-set-convert-overlay');
   if (existing) existing.remove();
 
-  const isSingle = Boolean(targetItem && SET_GEAR_SLOTS_V21176.has(targetItem.slot));
-  const equippedSetItems = Object.values(save.equipped || {}).filter((it) => it && SET_GEAR_SLOTS_V21176.has(it.slot));
-  if (!isSingle && equippedSetItems.length === 0) {
-    showToast('⚠️ 변환할 장착 장비(무기·방어구 5부위)가 없습니다.');
+  const isSingleForced = Boolean(targetItem && SET_GEAR_SLOTS_V21176.has(targetItem.slot));
+  const getEquippedSetList = () => Object.values(save.equipped || {}).filter((it) => it && SET_GEAR_SLOTS_V21176.has(it.slot));
+  const initialPool = isSingleForced ? [targetItem] : getEquippedSetList();
+  if (initialPool.length === 0) {
+    showToast('⚠️ 관리할 장착 장비(무기·방어구 5부위)가 없습니다.');
     return;
   }
 
-  const curSingleSetId = isSingle ? (getRelicSetDefForItem(targetItem)?.id || 'relic_astral') : null;
+  const slotKrMap = { weapon: '무기', head: '머리', chest: '몸통', legs: '다리', boots: '신발', cloak: '망토' };
+  let activeTab = initialMode === 'evolve' ? 'evolve' : 'convert';
+  let selectedUid = String(initialPool[0].uid || '');
+  // Pending random roll result: { itemUid, oldSetId, newSetId } -> forces Keep or Apply choice!
+  let pendingRoll = null;
+
   const overlay = document.createElement('div');
   overlay.id = 'sao-set-convert-overlay';
   overlay.className = 'sao-setconv-overlay';
 
-  const cardsHtml = RELIC_SET_ORDER_V21176.map((sid) => {
-    const def = RELIC_SET_DEFS_V21176[sid];
-    const isCur = isSingle && curSingleSetId === sid;
-    const bonusLines = def.bonuses
-      .map((b) => `<div class="sao-sc-bline"><span>${b.req}세트</span><em>${b.desc}</em></div>`)
-      .join('');
-    return `
-      <button type="button" class="sao-sc-card${isCur ? ' current' : ''}" data-pick-set="${sid}" style="border-color:${def.accent.bd};background:${def.accent.bg}">
-        <div class="sao-sc-head">
-          <strong style="color:${def.accent.col}">${def.displayName}</strong>
-          <small>${isCur ? '✓ 현재 적용' : def.tag}</small>
-        </div>
-        <div class="sao-sc-bonuses">${bonusLines}</div>
-      </button>
-    `;
-  }).join('');
-
-  overlay.innerHTML = `
-    <div class="sao-sc-modal" role="dialog" aria-modal="true">
-      <div class="sao-sc-top">
-        <div>
-          <div class="sao-sc-tag">AINCRAD RELIC // SET CONVERSION</div>
-          <h3 class="sao-sc-title">${isSingle ? `🔄 [${escapeSocialHtml(targetItem.name)}] 세트 변환` : `🔄 장착 장비 전체 세트 변환 (${equippedSetItems.length}부위)`}</h3>
-        </div>
-        <button type="button" class="sao-sc-x" id="btn-sao-sc-close">✕</button>
-      </div>
-      <div class="sao-sc-sub">원하는 유물 세트를 선택하면 비용 없이 즉시 변환됩니다. (2·4·6세트 자유 조합 가능!)</div>
-      <div class="sao-sc-grid">${cardsHtml}</div>
-    </div>
-  `;
-
-  const close = () => overlay.remove();
+  const tryClose = () => {
+    if (pendingRoll) {
+      showToast('⚠️ 먼저 [기존 세트 유지] 또는 [새 세트 적용]을 선택해 주세요!');
+      return;
+    }
+    overlay.remove();
+  };
   overlay.addEventListener('click', (ev) => {
-    if (ev.target === overlay) close();
+    if (ev.target === overlay) tryClose();
   });
-  overlay.querySelector('#btn-sao-sc-close')?.addEventListener('click', close);
 
-  overlay.querySelectorAll('[data-pick-set]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const nextSetId = btn.dataset.pickSet;
-      const def = RELIC_SET_DEFS_V21176[nextSetId];
-      if (!def) return;
-      if (isSingle) {
-        targetItem.relicSetId = nextSetId;
-        showToast(`🔄 [${targetItem.name}] → ${def.displayName} 세트로 변환 완료!`);
+  const refreshInvIfOpen = () => {
+    const invM = document.getElementById('modal-inventory');
+    if (invM && !invM.classList.contains('hidden')) {
+      openInventoryModal('bag');
+      requestAnimationFrame(refreshWeaponIcons);
+    }
+  };
+
+  const renderSetCardLines = (def) => (def?.bonuses || [])
+    .map((b) => `<div class="sao-sc-bline"><span>${b.req}세트</span><em>${b.desc}</em></div>`)
+    .join('');
+
+  const renderModal = () => {
+    const myCores = Math.max(0, Math.floor(Number(save.relicCores || 0)));
+    const myCol = Math.max(0, Math.floor(Number(save.col || 0)));
+    const midMats = getZoneMaterialCountV21178(save, 4, 7);
+    const deepMats = getZoneMaterialCountV21178(save, 8, 10);
+    const pool = isSingleForced ? [targetItem] : getEquippedSetList();
+    let curItem = pool.find((x) => x && String(x.uid) === selectedUid) || pool[0];
+    if (curItem) {
+      ensureItemLevel(curItem);
+      selectedUid = String(curItem.uid || '');
+    }
+
+    let bodyHtml = '';
+    if (activeTab === 'convert' && curItem) {
+      const curDef = getRelicSetDefForItem(curItem) || RELIC_SET_DEFS_V21176.relic_astral;
+      const curStage = getRelicSetStage(curItem);
+      const reqCores = RELIC_SET_CONVERT_COST_V21178.cores;
+      const reqCol = RELIC_SET_CONVERT_COST_V21178.col;
+      const canRoll = !pendingRoll && myCores >= reqCores && myCol >= reqCol;
+
+      const pieceTabsHtml = !isSingleForced
+        ? `<div class="sao-sc-piece-bar">${pool.map((it) => {
+            const pDef = getRelicSetDefForItem(it);
+            const isSel = String(it.uid) === selectedUid;
+            return `<button type="button" class="sao-sc-piece-pill${isSel ? ' active' : ''}" data-pick-piece="${it.uid}"><span>${slotKrMap[it.slot] || it.slot}</span><em style="color:${pDef?.accent?.col || '#7dd3fc'}">${pDef?.icon || '🌌'} ${pDef?.name || ''}</em></button>`;
+          }).join('')}</div>`
+        : '';
+
+      if (pendingRoll && String(pendingRoll.itemUid) === selectedUid) {
+        const oldDef = RELIC_SET_DEFS_V21176[pendingRoll.oldSetId] || curDef;
+        const newDef = RELIC_SET_DEFS_V21176[pendingRoll.newSetId] || RELIC_SET_DEFS_V21176.relic_mirage;
+        bodyHtml = `
+          ${pieceTabsHtml}
+          <div class="sao-sc-sub" style="color:#fde047;font-weight:800">🎲 새 유물 세트가 등장했습니다! 기존 세트를 유지할지, 새 세트를 적용할지 선택하세요.</div>
+          <div class="sao-sc-compare-grid">
+            <div class="sao-sc-cmp-card old" style="border-color:${oldDef.accent.bd};background:${oldDef.accent.bg}">
+              <div class="sao-sc-cmp-badge">기존 세트</div>
+              <div class="sao-sc-cmp-name" style="color:${oldDef.accent.col}">${oldDef.displayName}</div>
+              <div class="sao-sc-bonuses">${renderSetCardLines(oldDef)}</div>
+            </div>
+            <div class="sao-sc-cmp-arrow" aria-hidden="true">➜</div>
+            <div class="sao-sc-cmp-card next" style="border-color:${newDef.accent.bd};background:${newDef.accent.bg}">
+              <div class="sao-sc-cmp-badge new">✨ 새 세트</div>
+              <div class="sao-sc-cmp-name" style="color:${newDef.accent.col}">${newDef.displayName}</div>
+              <div class="sao-sc-bonuses">${renderSetCardLines(newDef)}</div>
+            </div>
+          </div>
+          <div class="sao-sc-decision-row">
+            <button type="button" class="sao-sc-dec-btn keep" id="btn-sao-sc-keep">↩️ 기존 세트 유지</button>
+            <button type="button" class="sao-sc-dec-btn apply" id="btn-sao-sc-apply">✅ 새 세트 적용</button>
+          </div>
+        `;
       } else {
-        equippedSetItems.forEach((it) => {
-          it.relicSetId = nextSetId;
-        });
-        showToast(`🔄 장착 장비 ${equippedSetItems.length}부위 전체 → ${def.displayName} 세트 변환 완료!`);
+        const refGridHtml = RELIC_SET_ORDER_V21176.map((sid) => {
+          const d = RELIC_SET_DEFS_V21176[sid];
+          const isCur = sid === curDef.id;
+          return `
+            <div class="sao-sc-ref-chip${isCur ? ' is-cur' : ''}" style="border-color:${d.accent.bd};background:${d.accent.bg}">
+              <strong style="color:${d.accent.col}">${d.displayName}${isCur ? ' (현재)' : ''}</strong>
+              <small>${d.tag}</small>
+            </div>
+          `;
+        }).join('');
+
+        bodyHtml = `
+          ${pieceTabsHtml}
+          <div class="sao-sc-sub"><strong>🔮 세트 코어 ${reqCores}개 + 💰 ${reqCol.toLocaleString()} Col</strong>로 현재 세트를 제외한 5종 중 하나로 랜덤 변환합니다. 결과 확인 후 <strong>유지/적용</strong>을 선택할 수 있습니다.</div>
+          <div class="sao-sc-curbox" style="border-color:${curDef.accent.bd};background:${curDef.accent.bg}">
+            <div class="sao-sc-cur-top">
+              <div>
+                <span class="sao-sc-ev-slot">${slotKrMap[curItem.slot] || curItem.slot}</span>
+                <strong>${escapeSocialHtml(curItem.name)}</strong>
+                <span class="sao-sc-ev-stg stg-${curStage}">${curStage}단계</span>
+              </div>
+              <strong style="color:${curDef.accent.col};font-size:13.5px">${curDef.displayName}</strong>
+            </div>
+            <div class="sao-sc-bonuses">${renderSetCardLines(curDef)}</div>
+          </div>
+          <button type="button" class="sao-sc-roll-btn${canRoll ? '' : ' disabled'}" id="btn-sao-sc-roll">
+            🎲 랜덤 세트 변환 (🔮 코어 ${reqCores} · 💰 ${reqCol.toLocaleString()} Col)
+          </button>
+          <div class="sao-sc-ref-title">등장 가능 유물 세트 목록 (현재 세트 제외 5종 중 랜덤)</div>
+          <div class="sao-sc-ref-grid">${refGridHtml}</div>
+        `;
       }
+    } else {
+      const targetItems = pool;
+      const rowsHtml = targetItems.map((it) => {
+        ensureItemLevel(it);
+        const def = getRelicSetDefForItem(it);
+        const curStage = getRelicSetStage(it);
+        const nextStage = curStage < 3 ? curStage + 1 : 0;
+        const cost = nextStage ? RELIC_SET_EVOLVE_COST_V21178[nextStage] : null;
+        const haveMats = cost ? getZoneMaterialCountV21178(save, cost.minFl, cost.maxFl) : 0;
+        const canEvolve = Boolean(cost && haveMats >= cost.matQty && myCores >= cost.cores && myCol >= cost.col);
+        const stageMultPct = curStage === 3 ? '+50%' : (curStage === 2 ? '+25%' : '기본');
+        const nextMultPct = nextStage === 3 ? '+50%' : '+25%';
+        const costTxt = cost
+          ? `${cost.zoneLabel} ${haveMats}/${cost.matQty}${cost.cores > 0 ? ` · 🔮 코어 ${cost.cores}` : ''} · 💰 ${cost.col.toLocaleString()}`
+          : '최종 진화 단계 도달 (세트 효과 +50%)';
+        return `
+          <div class="sao-sc-ev-row" style="border-left-color:${def?.accent?.col || '#38bdf8'}">
+            <div class="sao-sc-ev-info">
+              <div class="sao-sc-ev-title">
+                <span class="sao-sc-ev-slot">${slotKrMap[it.slot] || it.slot}</span>
+                <strong>${escapeSocialHtml(it.name)}</strong>
+                <span class="sao-sc-ev-stg stg-${curStage}">${curStage}단계 (${stageMultPct})</span>
+              </div>
+              <div class="sao-sc-ev-set" style="color:${def?.accent?.col || '#7dd3fc'}">${def?.displayName || '유물 세트'}</div>
+              <div class="sao-sc-ev-cost">${costTxt}</div>
+            </div>
+            ${nextStage
+              ? `<button type="button" class="sao-sc-ev-btn${canEvolve ? '' : ' disabled'}" data-evolve-uid="${it.uid}">⬆️ ${nextStage}단계 (${nextMultPct})</button>`
+              : `<span class="sao-sc-ev-max">★ MAX</span>`}
+          </div>
+        `;
+      }).join('');
+      bodyHtml = `
+        <div class="sao-sc-sub">중반(4~7F)·심층(8~10F) 보스 재료를 모아 진화하면 <strong>2·4·6세트 효과가 2단계(+25%) · 3단계(+50%)</strong>로 강화됩니다!</div>
+        <div class="sao-sc-ev-list">${rowsHtml}</div>
+      `;
+    }
+
+    overlay.innerHTML = `
+      <div class="sao-sc-modal" role="dialog" aria-modal="true">
+        <div class="sao-sc-top">
+          <div>
+            <div class="sao-sc-tag">AINCRAD RELIC // RANDOM CONVERT &amp; EVOLUTION</div>
+            <h3 class="sao-sc-title">${isSingleForced ? `[${escapeSocialHtml(targetItem.name)}] 유물 세트 관리` : `유물 세트 랜덤 변환 · 진화`}</h3>
+          </div>
+          <button type="button" class="sao-sc-x" id="btn-sao-sc-close">✕</button>
+        </div>
+        <div class="sao-sc-resbar">
+          <span>🔮 세트 코어 <strong>${myCores}개</strong></span>
+          <span>⚔️ 중반 재료(4~7F) <strong>${midMats}개</strong></span>
+          <span>🔥 심층 재료(8~10F) <strong>${deepMats}개</strong></span>
+          <span>💰 <strong>${myCol.toLocaleString()}</strong></span>
+        </div>
+        <div class="sao-sc-tabs">
+          <button type="button" class="sao-sc-tab${activeTab === 'convert' ? ' active' : ''}" data-sc-tab="convert">🎲 랜덤 세트 변환</button>
+          <button type="button" class="sao-sc-tab${activeTab === 'evolve' ? ' active' : ''}" data-sc-tab="evolve">⬆️ 세트 진화 (1→3단계)</button>
+        </div>
+        ${bodyHtml}
+      </div>
+    `;
+
+    overlay.querySelector('#btn-sao-sc-close')?.addEventListener('click', tryClose);
+    overlay.querySelectorAll('[data-sc-tab]').forEach((tBtn) => {
+      tBtn.addEventListener('click', () => {
+        if (pendingRoll) {
+          showToast('⚠️ 먼저 [기존 세트 유지] 또는 [새 세트 적용]을 선택해 주세요!');
+          return;
+        }
+        activeTab = tBtn.dataset.scTab === 'evolve' ? 'evolve' : 'convert';
+        renderModal();
+      });
+    });
+
+    overlay.querySelectorAll('[data-pick-piece]').forEach((pBtn) => {
+      pBtn.addEventListener('click', () => {
+        if (pendingRoll) {
+          showToast('⚠️ 먼저 [기존 세트 유지] 또는 [새 세트 적용]을 선택해 주세요!');
+          return;
+        }
+        selectedUid = String(pBtn.dataset.pickPiece || '');
+        renderModal();
+      });
+    });
+
+    overlay.querySelector('#btn-sao-sc-roll')?.addEventListener('click', () => {
+      if (pendingRoll || !curItem) return;
+      const reqCores = RELIC_SET_CONVERT_COST_V21178.cores;
+      const reqCol = RELIC_SET_CONVERT_COST_V21178.col;
+      const curCoresNow = Math.max(0, Math.floor(Number(save.relicCores || 0)));
+      const curColNow = Math.max(0, Math.floor(Number(save.col || 0)));
+      if (curCoresNow < reqCores) {
+        showToast(`⚠️ 🔮 세트 코어가 부족합니다! (필요 ${reqCores}개 / 보유 ${curCoresNow}개 — 4~10층 보스 확률 드랍)`);
+        return;
+      }
+      if (curColNow < reqCol) {
+        showToast(`⚠️ 💰 콜이 부족합니다! (필요 ${reqCol.toLocaleString()} Col)`);
+        return;
+      }
+      const oldSetId = getRelicSetDefForItem(curItem)?.id || 'relic_astral';
+      const candidates = RELIC_SET_ORDER_V21176.filter((id) => id !== oldSetId);
+      const rolledSetId = candidates[Math.floor(Math.random() * candidates.length)] || 'relic_mirage';
+
+      save.relicCores = Math.max(0, curCoresNow - reqCores);
+      save.col = Math.max(0, curColNow - reqCol);
+      persistSave();
+      updateHud();
+
+      pendingRoll = {
+        itemUid: String(curItem.uid || ''),
+        oldSetId,
+        newSetId: rolledSetId
+      };
+      renderModal();
+    });
+
+    overlay.querySelector('#btn-sao-sc-keep')?.addEventListener('click', () => {
+      if (!pendingRoll) return;
+      const keptDef = RELIC_SET_DEFS_V21176[pendingRoll.oldSetId];
+      pendingRoll = null;
+      showToast(`↩️ 기존 세트 [${keptDef?.displayName || '유물 세트'}]를 유지했습니다.`);
+      renderModal();
+    });
+
+    overlay.querySelector('#btn-sao-sc-apply')?.addEventListener('click', () => {
+      if (!pendingRoll || !curItem) return;
+      const nextId = pendingRoll.newSetId;
+      const nextDef = RELIC_SET_DEFS_V21176[nextId];
+      curItem.relicSetId = nextId;
+      pendingRoll = null;
       persistSave();
       syncPlayerMaxHp();
       updateHud();
-      close();
-      // Refresh inventory modal cleanly to reflect the new set immediately!
-      const invM = document.getElementById('modal-inventory');
-      if (invM && !invM.classList.contains('hidden')) {
-        openInventoryModal('bag');
-        requestAnimationFrame(refreshWeaponIcons);
-      }
+      showToast(`✅ [${curItem.name}] → ${nextDef?.displayName || '새 세트'} 적용 완료!`);
+      refreshInvIfOpen();
+      renderModal();
     });
-  });
 
+    overlay.querySelectorAll('[data-evolve-uid]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tUid = btn.dataset.evolveUid;
+        const it = pool.find((x) => x && String(x.uid) === String(tUid));
+        if (!it) return;
+        const curStage = getRelicSetStage(it);
+        if (curStage >= 3) return;
+        const nextStage = curStage + 1;
+        const cost = RELIC_SET_EVOLVE_COST_V21178[nextStage];
+        if (!cost) return;
+        const haveM = getZoneMaterialCountV21178(save, cost.minFl, cost.maxFl);
+        const curCoresNow = Math.max(0, Math.floor(Number(save.relicCores || 0)));
+        const curColNow = Math.max(0, Math.floor(Number(save.col || 0)));
+        if (haveM < cost.matQty) {
+          showToast(`⚠️ ${cost.zoneLabel}이 부족합니다! (${haveM}/${cost.matQty}개)`);
+          return;
+        }
+        if (curCoresNow < cost.cores) {
+          showToast(`⚠️ 🔮 세트 코어가 부족합니다! (필요 ${cost.cores}개 / 보유 ${curCoresNow}개)`);
+          return;
+        }
+        if (curColNow < cost.col) {
+          showToast(`⚠️ 💰 콜이 부족합니다! (필요 ${cost.col.toLocaleString()} Col)`);
+          return;
+        }
+        consumeZoneMaterialsV21178(save, cost.minFl, cost.maxFl, cost.matQty);
+        save.relicCores = Math.max(0, curCoresNow - cost.cores);
+        save.col = Math.max(0, curColNow - cost.col);
+        it.relicSetStage = nextStage;
+        persistSave();
+        syncPlayerMaxHp();
+        updateHud();
+        showToast(`✨ [${it.name}] 유물 세트 ${nextStage}단계 진화 성공! (효과 ${nextStage === 3 ? '+50%' : '+25%'})`);
+        refreshInvIfOpen();
+        renderModal();
+      });
+    });
+  };
+
+  renderModal();
   document.body.appendChild(overlay);
 }
 
@@ -25926,8 +26477,26 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_179Note = {
+    version: 'v2.1.179 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[랜덤 유물 세트 변환 & 유지/적용 선택 도입] 🔮 세트 코어 1개 + 1,200 Col로 현재 세트를 제외한 5종 중 하나를 랜덤 변환하고, [기존 세트]와 [새 세트] 옵션을 나란히 비교한 뒤 [↩️ 기존 세트 유지] 또는 [✅ 새 세트 적용]을 직접 선택할 수 있도록 개편',
+      '[각 10층(10F·20F…100F) 보스 클리어 특별 보상 추가] 10층 단위 관문 보스 토벌 시 다음 구역(예: 10층 → 2티어 11F+)의 랜덤 유물 세트 전 6부위(무기·머리·몸통·다리·신발·망토 · 각 부위 랜덤 세트/등급/품질 · +0강)를 클리어 보상으로 지급',
+      '[중·후반 보스 반복 파밍용 세트 진화 비용 상향] 유물 세트 2단계(+25%)는 중반(4~7F) 보스 재료 10개 + 2,500 Col, 3단계(+50%)는 심층(8~10F) 보스 재료 15개 + 🔮 세트 코어 1개 + 5,000 Col로 조정해 중·후반 보스 반복 공략의 가치를 강화'
+    ]
+  };
+  const v2_1_178Note = {
+    version: 'v2.1.178',
+    date: '2026-12-10',
+    items: [
+      '[1~10층 3구역 파밍 체계 전면 도입 (초입 · 중반 · 심층)] 초입(1~3F: 희귀 상한 · 품질 ~60 · 무기/방어구4), 중반(4~7F: 희귀~전설 · 품질 ~85 · +망토/반지 해금 · 재화 x2.0 · 보스 세트 코어 25%), 심층(8~10F: 영웅~유일 · 품질 ~100 · +목걸이 특성2종 해금 · 재화 x3.5 · 보스 세트 코어 55%)으로 명확하게 분리해 고층 등반 파밍 동기를 극대화',
+      '[장비 캐릭터 레벨 착용 제한 전면 폐지] 도달한 층 자체가 관문이 되도록 기존 [Lv.N 달성 시 착용 가능] 잠금을 해제해, 뚫은 층에서 파밍한 장비를 즉시 장착할 수 있도록 개선',
+      '[보스 확률 드랍 🔮 세트 코어 & 유물 세트 1→2→3단계 진화 도입] 무료 세트 변환을 폐지하고 보스·중간보스 확률 드랍 [🔮 세트 코어 1개 + 1,200 Col]로 변환하도록 변경했으며, 중반(4~7F) 재료로 세트 2단계(+25%) · 심층(8~10F) 재료+코어로 세트 3단계(+50%)까지 진화할 수 있는 전용 UI를 추가'
+    ]
+  };
   const v2_1_177Note = {
-    version: 'v2.1.177 (현재 버전)',
+    version: 'v2.1.177',
     date: '2026-12-10',
     items: [
       '[장비 타일 UI 정리 — 품질 숫자 제거 · Lv 칸 잘림 수정 · 착용 장비 품질 바 추가] 인벤토리 아이콘 좌상단 품질 숫자를 제거해 깔끔하게 정리하고(상세창에서는 품질 수치·게이지 모두 유지), Lv 표기를 품질 게이지 위로 올려 잘림 현상을 해결했으며, 착용 중인 장비 8부위 슬롯에도 동일한 품질 게이지 바를 표시',
@@ -28084,7 +28653,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28271,9 +28840,11 @@ function renderTowerModal(opts = {}) {
           <img class="floor-boss-portrait${bossHas3d ? ' is-3d' : ''}" ${bossHas3d ? `data-portrait-key="${bossPKey}"` : ''} src="${bossSrc}" alt="${f.name}" />
           <div class="floor-meta">
             <h4 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
-              <span>${f.floor}층 · ${f.theme}</span>${frontierBadge}
+              <span>${f.floor}층 · ${f.theme}</span>
+              <span class="sao-zone-pill" style="color:${getFarmingZoneInfoV21178(f.floor).color};border-color:${getFarmingZoneInfoV21178(f.floor).color}66">${getFarmingZoneInfoV21178(f.floor).badge}</span>
+              ${frontierBadge}
             </h4>
-            <p>보스: ${f.name} (Lv.${f.minLv}~${f.maxLv} · ${f.floor <= 3 ? '1단계' : (f.floor <= 6 ? '2단계' : '3단계')} 외형 · ${fMat ? `${fMat.icon}${fMat.shortName}` : '재료'})</p>
+            <p>보스: ${f.name} · ${fMat ? `${fMat.icon}${fMat.shortName}` : '재료'}<br/><span style="color:#94a3b8;font-size:10.5px">${getFarmingZoneInfoV21178(f.floor).summaryTag}</span></p>
           </div>
         </div>
         <div class="floor-v6-actions">
@@ -30273,7 +30844,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.177';
+const SAO_CLIENT_VERSION = '2.1.179';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -33408,16 +33979,25 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             detBody.insertBefore(qBox, detBody.firstChild);
 
             if (detIsSetSlot && detRelicDef) {
+              const curStg = getRelicSetStage(detItemForSet);
               const convRow = document.createElement('div');
               convRow.className = 'sao-det-setconv-row';
               convRow.innerHTML = `
-                <span style="color:${detRelicDef.accent.col};font-weight:900">${detRelicDef.displayName}</span>
-                <button type="button" class="sao-det-setconv-btn">🔄 세트 변환</button>
+                <span style="color:${detRelicDef.accent.col};font-weight:900">${detRelicDef.displayName} <em class="sao-det-stg-pill stg-${curStg}">${curStg}단계</em></span>
+                <span class="sao-det-setbtns">
+                  <button type="button" class="sao-det-setconv-btn" data-det-act="convert">🔄 변환</button>
+                  <button type="button" class="sao-det-setev-btn" data-det-act="evolve">${curStg >= 3 ? '★ MAX' : `⬆️ ${curStg + 1}단계`}</button>
+                </span>
               `;
-              convRow.querySelector('.sao-det-setconv-btn')?.addEventListener('click', (ev) => {
+              convRow.querySelector('[data-det-act="convert"]')?.addEventListener('click', (ev) => {
                 ev.preventDefault();
                 ev.stopPropagation();
-                openRelicSetConvertModal({ targetItem: detItemForSet });
+                openRelicSetConvertModal({ targetItem: detItemForSet, initialMode: 'convert' });
+              });
+              convRow.querySelector('[data-det-act="evolve"]')?.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                openRelicSetConvertModal({ targetItem: detItemForSet, initialMode: 'evolve' });
               });
               detBody.appendChild(convRow);
             }
@@ -33489,10 +34069,30 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           iconBox.classList.add('sao-inv-det-ico-box');
           lvEl.classList.add('sao-inv-lv-badge');
 
-          const playerLvNow = Math.max(1, Number(save?.level || 1));
-          const reqLvMatch = (lvEl.textContent || '').match(/(\d+)/);
-          const itemLvVal = detItemObj ? Number(detItemObj.itemLevel || 1) : (reqLvMatch ? Number(reqLvMatch[1]) : 1);
-          const isOverLvDet = itemLvVal > playerLvNow || /달성\s*시\s*장착\s*가능|필요/.test(detCard.textContent || '');
+          detCard.querySelectorAll('.inv-req-warn').forEach((w) => w.remove());
+          detCard.querySelectorAll('button').forEach((eb) => {
+            const bt = (eb.textContent || '').trim();
+            if (eb.disabled && (/레벨|Lv\.|필요|부족|장착/.test(bt)) && !/분해|강화|잠금|보관|닫기/.test(bt)) {
+              eb.disabled = false;
+              eb.removeAttribute('disabled');
+              eb.textContent = '+ 장착하기';
+              eb.classList.add('sao-free-equip-btn');
+            }
+            if (detItemObj && eb.dataset.saoFreeEquipBound !== '1' && /^\+?\s*장착하기$/.test((eb.textContent || '').trim())) {
+              const isInBagOrSto = (Array.isArray(save?.bag) && save.bag.some((x) => x && x.uid === detItemObj.uid))
+                || (Array.isArray(save?.storage) && save.storage.some((x) => x && x.uid === detItemObj.uid));
+              if (isInBagOrSto && Number(detItemObj.itemLevel || 1) > Math.max(1, Number(save?.level || 1))) {
+                eb.dataset.saoFreeEquipBound = '1';
+                eb.addEventListener('click', (ev) => {
+                  ev.preventDefault();
+                  ev.stopPropagation();
+                  ev.stopImmediatePropagation();
+                  equipItemDirectV21178(detItemObj);
+                }, true);
+              }
+            }
+          });
+          const isOverLvDet = false;
           const isLockedDet = Boolean(detItemObj?.locked);
 
           Array.from(iconBox.children).forEach((ch) => {
@@ -33660,7 +34260,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
       if (setBox) {
         const activeSetsList = getActiveSetSummary();
-        const sig = activeSetsList.map((e) => `${e.setId}:${e.count}`).join('|') || 'none';
+        const myCoresNow = Math.max(0, Math.floor(Number(save.relicCores || 0)));
+        const sig = `${myCoresNow}|${activeSetsList.map((e) => `${e.setId}:${e.count}:${(e.stagesDesc || []).join(',')}`).join('|') || 'none'}`;
         let shell = setBox.querySelector(':scope > .sao-allsets-shell');
 
         const syncAllSetsAccordionUi = (targetShell) => {
@@ -33688,31 +34289,34 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           setBox.classList.add('sao-allsets-card');
 
           const activeCountSets = activeSetsList.filter((e) => e.count >= 2).length;
+          const corePillHtml = `<small class="sao-allsets-core-pill">🔮 코어 ${myCoresNow}</small>`;
           const titleHtml = activeCountSets >= 2
-            ? `◆ 세트 보너스 <small class="sao-allsets-stack-pill">중첩 ${activeCountSets}종</small>`
-            : `◆ 세트 보너스`;
+            ? `◆ 세트 보너스 <small class="sao-allsets-stack-pill">중첩 ${activeCountSets}종</small> ${corePillHtml}`
+            : `◆ 세트 보너스 ${corePillHtml}`;
 
           let totAddDmg = 0, totDmg = 0, totCrit = 0, totCritDmg = 0, totSkillDmg = 0, totCdr = 0, totAspd = 0, totHpPct = 0, totDefPct = 0, totDr = 0;
-          activeSetsList.forEach(({ set, count }) => {
+          activeSetsList.forEach(({ set, count, getStageForReq }) => {
             (set.bonuses || []).forEach((b) => {
               if (count >= b.req) {
-                totAddDmg += b.addDmgPct || 0;
-                totDmg += (b.totalDmgPct || 0) + (b.partyAuraDmgPct || 0);
-                totCrit += b.critFlat || 0;
-                totCritDmg += b.critDmgAdd || 0;
-                totSkillDmg += b.skillDmgPct || 0;
-                totCdr += b.cdrPct || 0;
-                totAspd += b.aspdPct || 0;
-                totHpPct += b.hpPct || 0;
-                totDefPct += b.defPct || 0;
-                totDr += b.dmgReducePct || 0;
+                const stg = typeof getStageForReq === 'function' ? (getStageForReq(b.req) || 1) : 1;
+                const sm = RELIC_STAGE_MULT_V21178[stg] || 1.0;
+                totAddDmg += (b.addDmgPct || 0) * sm;
+                totDmg += ((b.totalDmgPct || 0) + (b.partyAuraDmgPct || 0)) * sm;
+                totCrit += (b.critFlat || 0) * sm;
+                totCritDmg += (b.critDmgAdd || 0) * sm;
+                totSkillDmg += (b.skillDmgPct || 0) * sm;
+                totCdr += (b.cdrPct || 0) * sm;
+                totAspd += (b.aspdPct || 0) * sm;
+                totHpPct += (b.hpPct || 0) * sm;
+                totDefPct += (b.defPct || 0) * sm;
+                totDr += (b.dmgReducePct || 0) * sm;
               }
             });
           });
 
           const listHtml = activeSetsList.length === 0
             ? `<div class="sao-allsets-empty">장착 중인 유물 세트 장비가 없습니다. (무기·방어구 5부위 중 2·4·6세트 발동)</div>`
-            : activeSetsList.map(({ setId, set, count }) => {
+            : activeSetsList.map(({ setId, set, count, getStageForReq }) => {
                 const ac = set.accent || { col: '#38bdf8', bg: 'rgba(56, 189, 248, 0.13)', bd: 'rgba(56, 189, 248, 0.42)' };
                 const isOpen = _saoExpandedSetIds.has(setId);
                 const activeReqs = (set.bonuses || []).filter((b) => count >= b.req).map((b) => b.req);
@@ -33721,10 +34325,12 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
                   : `<span class="sao-as-state off">미발동</span>`;
                 const rowsHtml = (set.bonuses || []).map((b) => {
                   const isOn = count >= b.req;
+                  const stg = isOn && typeof getStageForReq === 'function' ? (getStageForReq(b.req) || 1) : 0;
+                  const stgTag = stg >= 2 ? ` <em class="sao-as-stg stg-${stg}">${stg}단계(${stg === 3 ? '+50%' : '+25%'})</em>` : '';
                   return `
                     <div class="sao-as-row ${isOn ? 'on' : 'off'}">
                       <span class="sao-as-req">${isOn ? '✓ ' : ''}${b.req}세트</span>
-                      <span class="sao-as-desc">${b.desc}</span>
+                      <span class="sao-as-desc">${b.desc}${stgTag}</span>
                     </div>
                   `;
                 }).join('');
@@ -33769,7 +34375,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             const convertAllBtn = document.createElement('button');
             convertAllBtn.type = 'button';
             convertAllBtn.className = 'sao-allsets-convert-btn';
-            convertAllBtn.textContent = '🔄 세트 변환';
+            convertAllBtn.textContent = '🔄 변환·진화';
             convertAllBtn.addEventListener('click', (ev) => {
               ev.preventDefault();
               ev.stopPropagation();
@@ -34226,7 +34832,8 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         // Repair each discovered single tile cleanly
         targetMap.forEach(({ item, iconPath }, tile) => {
           if (!tile || !tile.isConnected || !iconPath || !isSingleGearTile(tile)) return;
-          const isOverLv = item ? (Number(item.itemLevel || 1) > playerLv) : /over|unusable|lock|cant/i.test(String(tile.className || ''));
+          tile.classList.remove('lv-locked-item');
+          const isOverLv = false;
           const isLockedItem = Boolean(item?.locked);
           const children = Array.from(tile.children || []);
           const tileRect = tile.getBoundingClientRect ? tile.getBoundingClientRect() : null;
@@ -34351,6 +34958,10 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           // Step 4: Pin iconHolder as tile.firstChild & lockBadgeEl as tile.lastChild
           if (tile.firstChild !== iconHolder) {
             tile.insertBefore(iconHolder, tile.firstChild);
+          }
+          if (lockBadgeEl && !isLockedItem) {
+            lockBadgeEl.remove();
+            lockBadgeEl = null;
           }
           if (lockBadgeEl && tile.lastChild !== lockBadgeEl) {
             tile.appendChild(lockBadgeEl);
@@ -36625,9 +37236,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   };
 
   function getCraftRarityRatesForFloor(fl) {
-    // v21.96: Fixed 'uncommon' -> 'common' (일반) & removed 7~10F special boost (4~10F identical!)
-    if (fl >= 4) return { shabby: 0, common: 18, rare: 38, epic: 28, legendary: 13, unique: 3 };
-    return         { shabby: 0, common: 28, rare: 40, epic: 22, legendary: 8.5, unique: 1.5 };
+    return { ...getFarmingZoneInfoV21178(fl).craftRates };
   }
 
   function getCraftMatNeedForFloor(fl) {
@@ -36936,7 +37545,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         if (rKey === 'weapon') {
           forcedSlot = 'weapon';
         } else if (rKey === 'armor') {
-          const armorSlots = ['head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory'];
+          const armorSlots = getFarmingZoneInfoV21178(selFl).nonWeaponSlots || ['head', 'chest', 'legs', 'boots'];
           forcedSlot = armorSlots[Math.floor(Math.random() * armorSlots.length)];
         }
 
@@ -36944,6 +37553,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           floorNum: selFl,
           jobId: save.jobId || 'adventurer',
           forcedSlot,
+          sourceKind: 'craft',
           customRates: getCraftRarityRatesForFloor(selFl)
         });
         const placedLoc = addGearToBagOrStorage(save, crafted);
@@ -44725,6 +45335,368 @@ function ensureResponsivePcLandscapeUI() {
       .sao-sc-bline em {
         font-style: normal;
         color: #e2e8f0;
+      }
+
+      /* =====================================================================
+         V21.178 3-ZONE PILLS, RELIC CORE BAR & 1~3 STAGE SET EVOLUTION UI
+         ===================================================================== */
+      .sao-zone-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 7px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.45);
+        background: rgba(15, 23, 42, 0.85);
+        font-size: 10px;
+        font-weight: 900;
+        white-space: nowrap;
+      }
+      .sao-allsets-core-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: rgba(168, 85, 247, 0.22);
+        border: 1px solid rgba(192, 132, 252, 0.62);
+        color: #e9d5ff;
+        font-size: 10.5px;
+        font-weight: 900;
+        margin-left: 4px;
+      }
+      .sao-as-stg, .sao-det-stg-pill {
+        font-style: normal;
+        display: inline-block;
+        padding: 1px 5px;
+        border-radius: 5px;
+        font-size: 9.5px;
+        font-weight: 900;
+        margin-left: 3px;
+        background: rgba(56, 189, 248, 0.18);
+        color: #7dd3fc;
+      }
+      .sao-as-stg.stg-2, .sao-det-stg-pill.stg-2, .sao-sc-ev-stg.stg-2 {
+        background: rgba(168, 85, 247, 0.24);
+        color: #d8b4fe;
+      }
+      .sao-as-stg.stg-3, .sao-det-stg-pill.stg-3, .sao-sc-ev-stg.stg-3 {
+        background: rgba(245, 158, 11, 0.26);
+        color: #fde047;
+      }
+      .sao-det-setbtns {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .sao-det-setev-btn {
+        padding: 4px 8px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, rgba(168, 85, 247, 0.34), rgba(245, 158, 11, 0.34));
+        border: 1px solid rgba(251, 191, 36, 0.68);
+        color: #fef08a;
+        font-size: 11px;
+        font-weight: 900;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .sao-sc-resbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: wrap;
+        padding: 7px 10px;
+        border-radius: 10px;
+        background: rgba(15, 23, 42, 0.90);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        font-size: 11px;
+        color: #cbd5e1;
+        margin-bottom: 9px;
+      }
+      .sao-sc-resbar strong {
+        color: #fde047;
+        font-weight: 900;
+      }
+      .sao-sc-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        margin-bottom: 9px;
+      }
+      .sao-sc-tab {
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: rgba(30, 41, 59, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        color: #94a3b8;
+        font-size: 12px;
+        font-weight: 900;
+        cursor: pointer;
+      }
+      .sao-sc-tab.active {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.30), rgba(139, 92, 246, 0.32));
+        border-color: rgba(125, 211, 252, 0.72);
+        color: #ffffff;
+      }
+      .sao-sc-card.cant-afford {
+        opacity: 0.72;
+      }
+      .sao-sc-ev-list {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+      .sao-sc-ev-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px 11px;
+        border-radius: 11px;
+        background: rgba(15, 23, 42, 0.88);
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        border-left-width: 3px;
+      }
+      .sao-sc-ev-info {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .sao-sc-ev-title {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        color: #f8fafc;
+      }
+      .sao-sc-ev-slot {
+        padding: 1px 5px;
+        border-radius: 5px;
+        background: rgba(51, 65, 85, 0.9);
+        color: #cbd5e1;
+        font-size: 10px;
+        font-weight: 800;
+      }
+      .sao-sc-ev-stg {
+        padding: 1px 6px;
+        border-radius: 5px;
+        background: rgba(56, 189, 248, 0.18);
+        color: #7dd3fc;
+        font-size: 10px;
+        font-weight: 900;
+      }
+      .sao-sc-ev-set {
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .sao-sc-ev-cost {
+        font-size: 10.5px;
+        color: #94a3b8;
+      }
+      .sao-sc-ev-btn {
+        flex-shrink: 0;
+        padding: 7px 11px;
+        border-radius: 9px;
+        background: linear-gradient(135deg, #7c3aed, #d97706);
+        border: 1px solid #fde047;
+        color: #ffffff;
+        font-size: 11.5px;
+        font-weight: 900;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .sao-sc-ev-btn.disabled {
+        opacity: 0.45;
+      }
+      .sao-sc-ev-max {
+        flex-shrink: 0;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(245, 158, 11, 0.22);
+        border: 1px solid rgba(251, 191, 36, 0.65);
+        color: #fde047;
+        font-size: 11px;
+        font-weight: 900;
+      }
+      .sao-free-equip-btn {
+        opacity: 1 !important;
+        cursor: pointer !important;
+        filter: none !important;
+      }
+
+      /* V21.179 Random Set Conversion (Keep Old vs Apply New) UI */
+      .sao-sc-piece-bar {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+        margin-bottom: 9px;
+      }
+      .sao-sc-piece-pill {
+        padding: 5px 8px;
+        border-radius: 9px;
+        background: rgba(15, 23, 42, 0.88);
+        border: 1px solid rgba(148, 163, 184, 0.30);
+        color: #e2e8f0;
+        font-size: 11px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        cursor: pointer;
+      }
+      .sao-sc-piece-pill em {
+        font-style: normal;
+        font-weight: 900;
+        font-size: 10.5px;
+      }
+      .sao-sc-piece-pill.active {
+        border-color: #fde047;
+        background: rgba(30, 41, 59, 0.96);
+        box-shadow: 0 0 10px rgba(250, 204, 21, 0.25);
+      }
+      .sao-sc-curbox {
+        padding: 11px 12px;
+        border-radius: 12px;
+        border: 1.5px solid rgba(56, 189, 248, 0.55);
+        margin-bottom: 10px;
+      }
+      .sao-sc-cur-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 7px;
+        font-size: 12.5px;
+      }
+      .sao-sc-roll-btn {
+        width: 100%;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1.5px solid #c084fc;
+        background: linear-gradient(135deg, #6d28d9, #0284c7);
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: 0 8px 22px rgba(109, 40, 217, 0.38);
+        margin-bottom: 11px;
+      }
+      .sao-sc-roll-btn.disabled {
+        opacity: 0.48;
+      }
+      .sao-sc-ref-title {
+        font-size: 11px;
+        font-weight: 800;
+        color: #94a3b8;
+        margin-bottom: 6px;
+      }
+      .sao-sc-ref-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        overflow-y: auto;
+      }
+      .sao-sc-ref-chip {
+        padding: 6px 8px;
+        border-radius: 9px;
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .sao-sc-ref-chip.is-cur {
+        opacity: 0.52;
+      }
+      .sao-sc-ref-chip strong {
+        font-size: 11.5px;
+        font-weight: 900;
+      }
+      .sao-sc-ref-chip small {
+        font-size: 10px;
+        color: #cbd5e1;
+      }
+      .sao-sc-compare-grid {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: stretch;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      @media (max-width: 520px) {
+        .sao-sc-compare-grid {
+          grid-template-columns: 1fr;
+        }
+        .sao-sc-cmp-arrow {
+          transform: rotate(90deg);
+          padding: 0 !important;
+        }
+      }
+      .sao-sc-cmp-card {
+        padding: 10px 11px;
+        border-radius: 12px;
+        border: 1.5px solid rgba(148, 163, 184, 0.38);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .sao-sc-cmp-card.next {
+        box-shadow: 0 0 18px rgba(250, 204, 21, 0.25);
+      }
+      .sao-sc-cmp-badge {
+        display: inline-block;
+        align-self: flex-start;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(51, 65, 85, 0.90);
+        color: #cbd5e1;
+        font-size: 10px;
+        font-weight: 900;
+      }
+      .sao-sc-cmp-badge.new {
+        background: rgba(245, 158, 11, 0.28);
+        color: #fde047;
+      }
+      .sao-sc-cmp-name {
+        font-size: 14px;
+        font-weight: 900;
+      }
+      .sao-sc-cmp-arrow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        font-weight: 900;
+        color: #fde047;
+        padding: 0 2px;
+      }
+      .sao-sc-decision-row {
+        display: grid;
+        grid-template-columns: 1fr 1.25fr;
+        gap: 9px;
+      }
+      .sao-sc-dec-btn {
+        padding: 12px 12px;
+        border-radius: 12px;
+        font-size: 13.5px;
+        font-weight: 900;
+        cursor: pointer;
+        border: 1.5px solid transparent;
+      }
+      .sao-sc-dec-btn.keep {
+        background: rgba(51, 65, 85, 0.90);
+        border-color: rgba(148, 163, 184, 0.55);
+        color: #e2e8f0;
+      }
+      .sao-sc-dec-btn.apply {
+        background: linear-gradient(135deg, #16a34a, #22c55e);
+        border-color: #86efac;
+        color: #052e16;
+        box-shadow: 0 6px 18px rgba(34, 197, 94, 0.36);
       }
     `;
     (document.head || document.documentElement).appendChild(st);
