@@ -1,9 +1,9 @@
 {
-  "version": "2.1.176",
+  "version": "2.1.177",
   "releasedAt": "2026-12-10",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 품질 바·6대 유물 세트 개편 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 인벤토리 UI 개선 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "장비 품질(0~100) 등급 바 + 오리지널 6대 유물 세트(2/4/6세트) 및 무료 원터치 세트 변환 추가"
+  "note": "아이콘 품질 숫자 제거 · Lv 잘림 수정 · 착용 장비 품질 바 추가 · 상위 장비 초록색 상승 화살표(▲) 표시"
 }
