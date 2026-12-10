@@ -56,11 +56,12 @@ import {
 installWeaponSystem();
 
 // V21.154: Lower Skill Enhancement Damage Scaling Ratio (+14%/Lv -> +6%/Lv so high-level skill multipliers stay balanced)
+// V21.183: 100-Floor Balanced Skill Level Scaling (+5.0% dmg/Lv, +4.5% stagger/Lv, -2.5% CD/Lv)
 function scaleWeaponSkill(skill, level = 1) {
   if (!skill) return null;
   const maxLv = Math.max(10, Number(skill.maxLevel || 10));
   const lv = Math.max(1, Math.min(maxLv, Number(level) || 1));
-  const dmgMult = 1 + (lv - 1) * 0.06;
+  const dmgMult = 1 + (lv - 1) * 0.05;
   const baseScaled = typeof _baseScaleWeaponSkill === 'function' ? _baseScaleWeaponSkill(skill, lv) : null;
   return {
     ...(baseScaled || skill),
@@ -70,10 +71,10 @@ function scaleWeaponSkill(skill, level = 1) {
       phys: Number(((skill.scale?.phys || 0) * dmgMult).toFixed(2)),
       mag: Number(((skill.scale?.mag || 0) * dmgMult).toFixed(2))
     },
-    stagger: Math.round((skill.stagger || 20) * (1 + (lv - 1) * 0.06)),
-    healParty: skill.healParty ? Number((skill.healParty + (lv - 1) * 0.025).toFixed(2)) : 0,
-    shieldParty: skill.shieldParty ? Number((skill.shieldParty + (lv - 1) * 0.025).toFixed(2)) : 0,
-    cd: Number(Math.max(2.2, (skill.cd || 5) * (1 - (lv - 1) * 0.035)).toFixed(1))
+    stagger: Math.round((skill.stagger || 20) * (1 + (lv - 1) * 0.045)),
+    healParty: skill.healParty ? Number((skill.healParty + (lv - 1) * 0.020).toFixed(2)) : 0,
+    shieldParty: skill.shieldParty ? Number((skill.shieldParty + (lv - 1) * 0.020).toFixed(2)) : 0,
+    cd: Number(Math.max(2.4, (skill.cd || 5) * (1 - (lv - 1) * 0.025)).toFixed(1))
   };
 }
 
@@ -189,20 +190,22 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   // Calibrated mathematically against V21.181 6-Combat-Stats + Quality + 6-Relic-Sets + Smooth Enhancement + Pet Caps:
   //   - At Recommended Dungeon CP: Mob ~4.2s, MidBoss ~18s, Dungeon Clear ~55~70s, Mob Hit ~8.5% HP
   //   - At Recommended Boss CP:    Floor Boss ~65~95s (incl. P2 DR), Boss Normal Hit ~20% HP
+  // V21.183: Recalibrated for 100-Floor Combat Stat Curve + Mid-Zone All-Slot Drops + Lost Ark Accessories
   const FLOOR_BALANCE_TABLE_V21181 = {
-    1:  { recDgCp: 550,   recBossCp: 750,   mobHp: 110,   mobAtk: 58,   midBossHp: 340,   midBossAtk: 88,   bossHp: 1200,   bossAtk: 125  },
-    2:  { recDgCp: 1300,  recBossCp: 1600,  mobHp: 330,   mobAtk: 112,  midBossHp: 980,   midBossAtk: 170,  bossHp: 3500,   bossAtk: 235  },
-    3:  { recDgCp: 2100,  recBossCp: 2500,  mobHp: 720,   mobAtk: 165,  midBossHp: 2150,  midBossAtk: 250,  bossHp: 6100,   bossAtk: 340  },
-    4:  { recDgCp: 3800,  recBossCp: 4500,  mobHp: 1280,  mobAtk: 310,  midBossHp: 3800,  midBossAtk: 465,  bossHp: 11400,  bossAtk: 630  },
-    5:  { recDgCp: 5400,  recBossCp: 6500,  mobHp: 1880,  mobAtk: 435,  midBossHp: 5650,  midBossAtk: 650,  bossHp: 17700,  bossAtk: 885  },
-    6:  { recDgCp: 8500,  recBossCp: 10200, mobHp: 3250,  mobAtk: 635,  midBossHp: 9800,  midBossAtk: 950,  bossHp: 28900,  bossAtk: 1290 },
-    7:  { recDgCp: 10500, recBossCp: 12500, mobHp: 4250,  mobAtk: 760,  midBossHp: 12700, midBossAtk: 1140, bossHp: 39200,  bossAtk: 1540 },
-    8:  { recDgCp: 15000, recBossCp: 18000, mobHp: 7200,  mobAtk: 970,  midBossHp: 21600, midBossAtk: 1450, bossHp: 69500,  bossAtk: 1940 },
-    9:  { recDgCp: 25000, recBossCp: 30000, mobHp: 14600, mobAtk: 1380, midBossHp: 43800, midBossAtk: 2070, bossHp: 146000, bossAtk: 2760 },
-    10: { recDgCp: 31500, recBossCp: 37500, mobHp: 20500, mobAtk: 1640, midBossHp: 61500, midBossAtk: 2460, bossHp: 213000, bossAtk: 3260 }
+    1:  { recDgCp: 600,   recBossCp: 720,   mobHp: 110,   mobAtk: 62,   midBossHp: 330,   midBossAtk: 95,   bossHp: 1100,   bossAtk: 130  },
+    2:  { recDgCp: 1280,  recBossCp: 1520,  mobHp: 310,   mobAtk: 115,  midBossHp: 920,   midBossAtk: 173,  bossHp: 3300,   bossAtk: 235  },
+    3:  { recDgCp: 2010,  recBossCp: 2400,  mobHp: 660,   mobAtk: 168,  midBossHp: 1990,  midBossAtk: 250,  bossHp: 5700,   bossAtk: 339  },
+    4:  { recDgCp: 3690,  recBossCp: 4410,  mobHp: 1150,  mobAtk: 326,  midBossHp: 3450,  midBossAtk: 481,  bossHp: 10300,  bossAtk: 649  },
+    5:  { recDgCp: 5180,  recBossCp: 6180,  mobHp: 1630,  mobAtk: 449,  midBossHp: 4880,  midBossAtk: 667,  bossHp: 15300,  bossAtk: 903  },
+    6:  { recDgCp: 7950,  recBossCp: 9490,  mobHp: 2650,  mobAtk: 654,  midBossHp: 7950,  midBossAtk: 973,  bossHp: 23500,  bossAtk: 1317 },
+    7:  { recDgCp: 9610,  recBossCp: 11460, mobHp: 3270,  mobAtk: 782,  midBossHp: 9810,  midBossAtk: 1162, bossHp: 30200,  bossAtk: 1573 },
+    8:  { recDgCp: 11330, recBossCp: 13510, mobHp: 3960,  mobAtk: 912,  midBossHp: 11850, midBossAtk: 1354, bossHp: 38000,  bossAtk: 1834 },
+    9:  { recDgCp: 17050, recBossCp: 20350, mobHp: 6530,  mobAtk: 1290, midBossHp: 19570, midBossAtk: 1917, bossHp: 65300,  bossAtk: 2596 },
+    10: { recDgCp: 20350, recBossCp: 24280, mobHp: 8220,  mobAtk: 1516, midBossHp: 24620, midBossAtk: 2252, bossHp: 85300,  bossAtk: 3050 }
   };
   if (typeof window !== 'undefined') window._SAO_FLOOR_BALANCE_V21181 = FLOOR_BALANCE_TABLE_V21181;
-  const EXP_GAIN_MULT = 0.78;
+  // V21.183: Smooth 100-Floor EXP curve (1.12x so Lv.1 -> Lv.35+ flows naturally across 1F~10F for SP & skill unlocks)
+  const EXP_GAIN_MULT = 1.12;
 
   if (typeof DUNGEONS === 'object' && DUNGEONS) {
     Object.values(DUNGEONS).forEach((dg) => {
@@ -716,6 +719,22 @@ function getItemQualityVisual(rawQ) {
 //   - 중반 (4~7F):  희귀~전설 · 품질 ~85 · +망토/반지 해금 · 세트 코어(25%) · 2단계 재료 · 재화 x2.0
 //   - 심층 (8~10F): 영웅~유일 · 품질 ~100 · +목걸이(특성2종) 해금 · 세트 코어(55%) · 3단계 재료 · 재화 x3.5
 // ==============================================================================
+const ACCESSORY_SLOTS_V21183 = new Set(['necklace', 'accessory']);
+const CORE_UPGRADE_SLOTS_V21183 = new Set(['weapon', 'head', 'chest', 'legs', 'boots', 'cloak']);
+
+function isAccessorySlotV21183(slot) {
+  return ACCESSORY_SLOTS_V21183.has(String(slot || ''));
+}
+
+function getTierLabelV21183(item) {
+  if (!item) return '1T';
+  if (typeof item.tierChapter === 'number' && item.tierChapter >= 1) {
+    return `${Math.floor(item.tierChapter)}T`;
+  }
+  const fl = Math.max(1, Number(item.floor || 1));
+  return `${Math.max(1, Math.ceil(fl / 10))}T`;
+}
+
 const FARMING_ZONES_V21178 = {
   early: {
     id: 'early',
@@ -725,7 +744,7 @@ const FARMING_ZONES_V21178 = {
     minFloor: 1,
     maxFloor: 3,
     minQuality: 0,
-    maxQuality: 60,
+    maxQuality: 100,
     maxRarity: 'rare',
     slots: ['weapon', 'head', 'chest', 'legs', 'boots'],
     nonWeaponSlots: ['head', 'chest', 'legs', 'boots'],
@@ -735,7 +754,7 @@ const FARMING_ZONES_V21178 = {
     rewardMult: 1.0,
     midbossCoreChance: 0,
     bossCoreChance: 0,
-    summaryTag: '희귀 상한 · 품질 ~60 · 무기/방어구'
+    summaryTag: '희귀 상한 · 무기/방어구 4종 · 고품질 희귀 잭팟'
   },
   mid: {
     id: 'mid',
@@ -744,18 +763,18 @@ const FARMING_ZONES_V21178 = {
     color: '#38bdf8',
     minFloor: 4,
     maxFloor: 7,
-    minQuality: 22,
-    maxQuality: 85,
+    minQuality: 0,
+    maxQuality: 100,
     maxRarity: 'legendary',
-    slots: ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'accessory'],
-    nonWeaponSlots: ['head', 'chest', 'legs', 'boots', 'cloak', 'accessory'],
+    slots: ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'accessory', 'necklace'],
+    nonWeaponSlots: ['head', 'chest', 'legs', 'boots', 'cloak', 'accessory', 'necklace'],
     mobRates:   { shabby: 0, common: 0, rare: 62, epic: 30, legendary: 8,  unique: 0 },
     bossRates:  { shabby: 0, common: 0, rare: 42, epic: 40, legendary: 18, unique: 0 },
     craftRates: { shabby: 0, common: 0, rare: 44, epic: 38, legendary: 18, unique: 0 },
     rewardMult: 2.0,
     midbossCoreChance: 0.08,
     bossCoreChance: 0.25,
-    summaryTag: '희귀~전설 · 품질 ~85 · +망토/반지 · 코어·2단계'
+    summaryTag: '희귀~전설 · 전 부위(망토·반지·목걸이) 해금 · 코어·2단계'
   },
   deep: {
     id: 'deep',
@@ -764,7 +783,7 @@ const FARMING_ZONES_V21178 = {
     color: '#fbbf24',
     minFloor: 8,
     maxFloor: 10,
-    minQuality: 50,
+    minQuality: 0,
     maxQuality: 100,
     maxRarity: 'unique',
     slots: ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'accessory', 'necklace'],
@@ -775,7 +794,7 @@ const FARMING_ZONES_V21178 = {
     rewardMult: 3.5,
     midbossCoreChance: 0.18,
     bossCoreChance: 0.55,
-    summaryTag: '영웅~유일 · 품질 ~100 · +목걸이(특성2종) · 코어↑·3단계'
+    summaryTag: '영웅~유일 · 전 부위 최고 품질 확률 · 코어↑·3단계'
   }
 };
 
@@ -804,11 +823,11 @@ function generateNextTierMilestoneSetRewardsV21179(clearedFloor, charObj = save)
     const rarityId = rollRarityFromRates(NEXT_TIER_MILESTONE_RATES_V21179);
     const rarity = RARITIES[rarityId] || RARITIES.rare;
     const lvScale = 1 + (itemLevel - 1) * 0.13;
-    const quality = rollItemQualityV21176(rarityId, null, 72, 20);
+    const quality = rollItemQualityV21176(rarityId, null, 100, 0, slot, nextStartFloor);
     const relicSetId = rollRelicSetIdV21176(slot, null, null);
     const setId = getTierSetIdForLevel(itemLevel);
     const setObj = TIER_SET_DEFS[setId] || GEAR_SETS[setId] || TIER_SET_DEFS.tier3_eternal || TIER_SET_DEFS.tier1_pioneer;
-    const stats = rollCombatStatsForItemV21175(slot, itemLevel, rarity.mult, null, null, quality);
+    const stats = rollCombatStatsForItemV21175(slot, itemLevel, rarity.mult, null, null, quality, nextStartFloor);
 
     if (slot === 'weapon') {
       let wepPool = getDroppableWeaponPool(charObj);
@@ -933,25 +952,40 @@ function consumeZoneMaterialsV21178(charObj, minFl, maxFl, qtyNeeded) {
   return rem <= 0;
 }
 
-function rollItemQualityV21176(rarityId = 'common', seedUid = null, maxQ = 100, minQ = 0) {
+// V21.183: Intra-Tier Floor-Progressive Quality Curve (Separate Odds for Core Gear vs Pure-Farm Accessories!)
+//   - Core 6 Gear (can be upgraded in Forge): 1F 80+ ~5.7% (avg 20) -> 10F 80+ ~13.3% (avg 43), 100 = 0.14%~0.81%
+//   - Accessories (pure drop farm only):      1F 80+ ~7.9% (avg 33) -> 10F 80+ ~20.8% (avg 60), 100 = 0.23%~1.20%
+function rollItemQualityV21176(rarityId = 'common', seedUid = null, maxQ = 100, minQ = 0, slot = 'chest', floorNum = 1) {
   let rngState = seedUid ? hashSeedStrV21175(`q_${seedUid}`) : 0;
   const nextRand = () => {
     if (!seedUid) return Math.random();
     rngState = (Math.imul(rngState, 1664525) + 1013904223) >>> 0;
     return rngState / 4294967296;
   };
-  const lo = Math.max(0, Math.min(100, Math.round(Number(minQ) || 0)));
-  const hi = Math.max(lo, Math.min(100, Math.round(Number(maxQ) || 100)));
-  const rarFloorBias = { shabby: 0, common: 5, rare: 10, epic: 16, legendary: 22, unique: 30 };
-  const effLo = Math.min(hi, Math.max(lo, rarFloorBias[rarityId] || 0));
-  const bell = (nextRand() + nextRand()) * 0.5;
-  let q = Math.round(effLo + bell * (hi - effLo));
-  if (hi >= 95) {
-    const jack = nextRand();
-    if (jack < 0.015) q = hi;
-    else if (jack < 0.075) q = Math.max(q, Math.min(hi, 90 + Math.floor(nextRand() * 10)));
+  const fl = Math.max(1, Math.floor(Number(floorNum) || 1));
+  const tierStep = ((fl - 1) % 10) / 9.0; // 0.0 at 1F/11F -> 1.0 at 10F/20F
+  const isAcc = isAccessorySlotV21183(slot);
+  const rarBonus = { shabby: -0.05, common: 0.0, uncommon: 0.02, rare: 0.04, epic: 0.07, legendary: 0.10, unique: 0.14 }[rarityId] || 0.0;
+
+  let exp, floorMinQ, jackP;
+  if (isAcc) {
+    exp = Math.max(1.55, 3.25 - tierStep * 1.35 - rarBonus * 1.4);
+    floorMinQ = Math.round(12 + tierStep * 24);
+    jackP = 0.0010 + tierStep * 0.0060;
+  } else {
+    exp = Math.max(1.85, 4.10 - tierStep * 1.85 - rarBonus * 1.6);
+    floorMinQ = Math.round(0 + tierStep * 14);
+    jackP = 0.0006 + tierStep * 0.0044;
   }
-  return Math.max(lo, Math.min(hi, q));
+
+  const lo = Math.max(floorMinQ, Math.min(100, Math.round(Number(minQ) || 0)));
+  const hi = Math.max(lo, Math.min(100, Math.round(Number(maxQ) || 100)));
+  const u = nextRand();
+  let q = Math.round(lo + (hi - lo) * Math.pow(u, exp));
+  if (hi >= 100 && nextRand() < jackP) {
+    q = 100;
+  }
+  return Math.max(0, Math.min(100, q));
 }
 
 function getItemQualityEffectSummary(item) {
@@ -991,7 +1025,7 @@ function isBetterThanEquippedV21177(item, charObj = save) {
   if (!item || !charObj || !ALL_EQUIP_SLOTS_V21177.has(item.slot)) return false;
   const eq = charObj.equipped?.[item.slot] || null;
   if (eq && eq.uid && item.uid && eq.uid === item.uid) return false;
-  // V21.178: Equipment character-level restrictions removed — reached floor is the natural gate!
+  if (typeof checkGearFloorRequirementV21182 === 'function' && !checkGearFloorRequirementV21182(item, charObj).ok) return false;
   if (!eq) return true;
   return calcGearCompareScoreV21177(item) > calcGearCompareScoreV21177(eq) * 1.005;
 }
@@ -1111,8 +1145,15 @@ function getRelicSetDefForItem(item) {
   return RELIC_SET_DEFS_V21176.relic_astral;
 }
 
-function rollCombatStatsForItemV21175(slot, itemLevel, rarityMult, seedUid = null, preferredLegacyKeys = null, qualityVal = null) {
+function rollCombatStatsForItemV21175(slot, itemLevel, rarityMult, seedUid = null, preferredLegacyKeys = null, qualityVal = null, floorNum = null) {
   const lv = Math.max(1, Number(itemLevel || 1));
+  // Infer floor from floorNum or itemLevel (1~45 -> 1~10F, 46~90 -> 11~20F, etc.)
+  const inferredFl = floorNum !== null && Number.isFinite(Number(floorNum))
+    ? Math.max(1, Math.floor(Number(floorNum)))
+    : Math.max(1, Math.ceil(lv / 4.5));
+  const tierChapter = Math.max(1, Math.ceil(inferredFl / 10));
+  const flInTier = ((inferredFl - 1) % 10) + 1; // 1..10 within each 10-floor tier
+  const tierMult = 1.0 + (tierChapter - 1) * 0.14; // 100F (10T) = 2.26x of 1T -> ends right at ~530+530 necklace!
   const rm = Math.max(0.65, Number(rarityMult || 1.0));
   const slotClean = String(slot || 'chest');
   const isNecklace = slotClean === 'necklace';
@@ -1122,16 +1163,16 @@ function rollCombatStatsForItemV21175(slot, itemLevel, rarityMult, seedUid = nul
   let basePerStat = 0;
   let statCount = 1;
   if (isNecklace) {
-    basePerStat = (58 + lv * 7.4) * rm;
+    basePerStat = (42 + flInTier * 5.2) * rm * tierMult;
     statCount = 2;
   } else if (isRing) {
-    basePerStat = (44 + lv * 5.6) * rm;
+    basePerStat = (34 + flInTier * 4.2) * rm * tierMult;
     statCount = 1;
   } else if (isCloak) {
-    basePerStat = (36 + lv * 4.6) * rm;
+    basePerStat = (26 + flInTier * 3.2) * rm * tierMult;
     statCount = 1;
   } else {
-    basePerStat = (14 + lv * 1.75) * rm;
+    basePerStat = (11 + flInTier * 1.35) * rm * tierMult;
     statCount = 1;
   }
 
@@ -1751,7 +1792,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
   const setObj = TIER_SET_DEFS[setId] || GEAR_SETS[setId] || TIER_SET_DEFS.tier1_pioneer;
   const quality = isStarter
     ? 50
-    : rollItemQualityV21176(rarityId, null, zoneInfo.maxQuality, zoneInfo.minQuality);
+    : rollItemQualityV21176(rarityId, null, zoneInfo.maxQuality, zoneInfo.minQuality, slot, floorNum);
 
   if (slot === 'weapon') {
     let wepPool = getDroppableWeaponPool(save);
@@ -1766,7 +1807,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     const matk = 0;
     const def = Math.round((wt.defBonus || 0) * lvScale * rarity.mult);
     const relicSetId = isStarter ? 'relic_astral' : rollRelicSetIdV21176('weapon', null, wTypeId);
-    const stats = rollCombatStatsForItemV21175('weapon', itemLevel, rarity.mult, null, null, quality);
+    const stats = rollCombatStatsForItemV21175('weapon', itemLevel, rarity.mult, null, null, quality, floorNum);
 
     const element = forcedElement || rollWeaponElement(wTypeId, floorNum, isStarter);
     const tierWeaponName = getWeaponTierName(wTypeId, itemLevel, isStarter);
@@ -1789,7 +1830,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     const relicSetId = SET_GEAR_SLOTS_V21176.has(slot)
       ? (isStarter ? 'relic_astral' : rollRelicSetIdV21176(slot, null, null))
       : null;
-    const stats = rollCombatStatsForItemV21175(slot, itemLevel, rarity.mult, null, null, quality);
+    const stats = rollCombatStatsForItemV21175(slot, itemLevel, rarity.mult, null, null, quality, floorNum);
 
     return {
       uid: uid('gr'), slot, rarityId, floor: floorNum, itemLevel, setId,
@@ -1846,7 +1887,7 @@ function getEffectiveItemValues(item) {
       critPct
     };
   }
-  const plusArm = Math.max(0, Math.min(15, Number(item.plus || 0)));
+  const plusArm = isAccessorySlotV21183(item.slot) ? 0 : Math.max(0, Math.min(15, Number(item.plus || 0)));
   const enhanceMult = getArmorEnhanceMultV21181(plusArm);
   const qNorm = Math.max(0, Math.min(100, Number(item.quality ?? 50))) / 100;
   const isArmorSlot = item.slot === 'head' || item.slot === 'chest' || item.slot === 'legs' || item.slot === 'boots';
@@ -15097,9 +15138,10 @@ function buildClearLootIconsHtml({ gearList = [], materials = [], consumables = 
       : `<span class="result-loot-emoji">${slotMeta.icon}</span>`;
     let elemBadge = '';
     // v21.19: No element badge on loot tiles
-    const tip = `[${rar.name} Lv.${item.itemLevel || 1}] ${item.name}`;
+    const tBadge = getTierLabelV21183(item);
+    const tip = `[${rar.name} · ${tBadge}] ${item.name}`;
     tiles.push(
-      `<button type="button" class="result-loot-slot rarity-${item.rarityId || 'common'}" data-loottip="${tip.replaceAll('"', '&quot;')}">${elemBadge}${inner}<span class="result-loot-badge">Lv.${item.itemLevel || 1}</span></button>`
+      `<button type="button" class="result-loot-slot rarity-${item.rarityId || 'common'}" data-loottip="${tip.replaceAll('"', '&quot;')}">${elemBadge}${inner}<span class="result-loot-badge">${tBadge}</span></button>`
     );
   });
 
@@ -25303,8 +25345,30 @@ function updateCdOverlay(id, val) {
 // ==============================================================================
 // V21.176 LOST ARK-STYLE FREE RELIC SET CONVERSION MODAL (1-PIECE OR ALL 6-PIECE!)
 // ==============================================================================
-// V21.178: Level-Free Equipment Equipper (replaces legacy charLv >= itemLevel block!)
+// V21.182: Floor-Based Equipment Unlock Check (ZERO character-level lock — reached floor/tier is the ONLY gate!)
+function checkGearFloorRequirementV21182(item, charObj = save) {
+  if (!item || !charObj) return { ok: true, reqFloor: 1 };
+  const itemFl = Math.max(1, Math.floor(Number(item.floor || 1)));
+  const unlockedFl = Math.max(1, Math.floor(Number(charObj.unlockedFloor || 1)));
+  const clearedFl = Array.isArray(charObj.clearedFloors) ? charObj.clearedFloors : [];
+  // 10F/20F... milestone next-tier rewards (e.g. floor 11 from clearing 10F) are usable immediately after clearing floor-1!
+  if (item.isMilestoneReward || (itemFl > 10 && clearedFl.includes(itemFl - 1))) {
+    const reqBoss = Math.max(10, Math.floor((itemFl - 1) / 10) * 10);
+    const okMs = clearedFl.includes(reqBoss) || unlockedFl >= itemFl;
+    return { ok: okMs, reqFloor: itemFl, reqBossClear: reqBoss };
+  }
+  return { ok: unlockedFl >= itemFl, reqFloor: itemFl, reqBossClear: 0 };
+}
+
+// V21.178 + V21.182: Floor-Gated Equipment Equipper (completely bypasses legacy charLv >= itemLevel block!)
 function equipItemDirectV21178(item) {
+  const flReq = checkGearFloorRequirementV21182(item, save);
+  if (!flReq.ok) {
+    showToast(flReq.reqBossClear
+      ? `🔒 ${flReq.reqBossClear}층 보스 클리어 후 착용할 수 있는 장비입니다.`
+      : `🔒 ${flReq.reqFloor}층 도달 후 착용할 수 있는 장비입니다.`);
+    return false;
+  }
   if (!save || !item || !ALL_EQUIP_SLOTS_V21177.has(item.slot)) return false;
   const uidStr = String(item.uid || '');
   if (!uidStr) return false;
@@ -26588,8 +26652,27 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_183Note = {
+    version: 'v2.1.183 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[장비 Lv 표기 완전 제거 → 1T · 2T 티어 표기 통일] 모든 장비 아이콘·착용창·상세창·보상창·대장간의 Lv.N 표기를 1T·2T… 티어 표기로 교체하고, 캐릭터 레벨 제한 없이 도달 층수 조건만으로 깔끔하게 착용 가능',
+      '[중반(4~7F) 전 부위(8부위 전부) 드랍 개방] 4층 중반 구역부터 무기·방어구 4종·망토·반지·목걸이 전 부위가 모두 드랍되도록 확장',
+      '[로스트아크식 장신구 순수 파밍화] 목걸이와 반지는 대장간 일반 강화·품질 강화·장비 계승 대상에서 제외해 필드·보스에서 고품질과 원하는 전투 특성 조합을 줍는 순수 파밍 전용으로 개편',
+      '[층별·부위별 차등 품질 확률 곡선 도입] 전 층 0~100 품질을 열어두되 각 티어(1F→10F) 높은 층으로 갈수록 고품질 확률이 점진 상승하고 80 이상은 희귀하게 유지(1F 80+ 5.7% → 10F 13.3%), 장신구는 재련 불가 대신 드랍 품질 기대치를 한 단계 높게 설정',
+      '[100층 확장 대비 전투 특성·경험치·스킬 계수 재조정] 6대 전투 특성을 100층(10T) 기준 로아 종결치에 맞춰 스케일링하고, 경험치 배율(1.12x)과 스킬 레벨당 증가량(+5.0%/Lv · 쿨감 -2.5%/Lv) 및 1~10층 적정 전투력·몬스터 수치를 정밀 동기화'
+    ]
+  };
+  const v2_1_182Note = {
+    version: 'v2.1.182',
+    date: '2026-12-10',
+    items: [
+      '[캐릭터 레벨보다 높은 장비 착용 시 아이콘 깨짐·회색 버튼·빨간 Lv 표기 완전 수정] 착용 슬롯([data-eqslot])에도 통합 아이콘 보정을 적용해 구형 파란 SVG와 좌상단 축소 아이콘이 겹치던 버그를 해결하고, 장비 상세창의 [+ 장착하기] 버튼을 정상 활성 색상으로 복구했으며, Lv 표기를 빨간 경고색 대신 깔끔한 흰색 장비 등급으로 통일',
+      '[층 도달 기반 착용 조건 정리] 캐릭터 레벨 제한은 완전히 없애고, 도달한 층(또는 10층 보스 클리어 티어 해금) 기준으로만 착용 가능 여부를 판별하도록 정비'
+    ]
+  };
   const v2_1_181Note = {
-    version: 'v2.1.181 (현재 버전)',
+    version: 'v2.1.181',
     date: '2026-12-10',
     items: [
       '[전면 밸런스 재설계 — 강화 오버밸런스 방지 · 펫/길드 정규화 · 신규 통합 전투력 도입] 무기·방어구 강화를 로스트아크식 완만한 체감 곡선(+1~5 / +6~10 / +11~15, 무기 +15 최대 +45%·방어구 +67.5%)으로 개편하고 Lv.15 무기/평타 급감 절벽을 제거했으며, 펫·길드 패시브에 공정한 상한을 적용하고 6대 전투 특성·품질·치피·유물 세트(1~3단계)를 모두 반영하는 신규 통합 전투력 공식을 적용',
@@ -28782,7 +28865,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -30989,7 +31072,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.181';
+const SAO_CLIENT_VERSION = '2.1.183';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -34098,7 +34181,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               d.style.color = detRelicDef.accent.col;
               d.style.fontWeight = '900';
             } else if (detItemForSet && !detIsSetSlot) {
-              const wantAccTxt = '장신구 (전투 특성 핵심 파밍 · 세트 미적용)';
+              const wantAccTxt = '장신구 (순수 드랍 파밍 · 강화/품질재련 불가 · 전투 특성 핵심)';
               if ((d.textContent || '').trim() !== wantAccTxt) d.textContent = wantAccTxt;
               d.style.color = '#7dd3fc';
               d.style.fontWeight = '800';
@@ -34212,21 +34295,57 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           if (!detIconPath) return;
 
           iconBox.classList.add('sao-inv-det-ico-box');
+          iconBox.classList.remove('lv-locked-item');
           lvEl.classList.add('sao-inv-lv-badge');
+          lvEl.classList.remove('lv-req-fail', 'over-lv', 'locked', 'danger');
+          lvEl.style.color = '#f8fafc';
 
-          detCard.querySelectorAll('.inv-req-warn').forEach((w) => w.remove());
+          // V21.183: Replace equipment Lv.N badge & subtitle text with Tier label (1T, 2T...)!
+          const tierStrDet = detItemObj ? getTierLabelV21183(detItemObj) : '1T';
+          if (lvEl.textContent.trim() !== tierStrDet) lvEl.textContent = tierStrDet;
+          detCard.querySelectorAll('div, span, p').forEach((el) => {
+            if (el.children.length > 0) return;
+            const raw = el.textContent || '';
+            if (/\bLv\.?\s*\d+\b/i.test(raw)) {
+              el.textContent = raw.replace(/\bLv\.?\s*\d+\b/gi, tierStrDet);
+            }
+          });
+
+          const flReqDet = detItemObj ? checkGearFloorRequirementV21182(detItemObj, save) : { ok: true, reqFloor: 1 };
+          const isDetAcc = Boolean(detItemObj && isAccessorySlotV21183(detItemObj.slot));
+          detCard.querySelectorAll('.inv-req-warn').forEach((w) => {
+            if (flReqDet.ok) w.remove();
+            else w.textContent = flReqDet.reqBossClear
+              ? `🔒 ${flReqDet.reqBossClear}층 보스 클리어 시 착용 가능`
+              : `🔒 ${flReqDet.reqFloor}층 도달 시 착용 가능`;
+          });
           detCard.querySelectorAll('button').forEach((eb) => {
             const bt = (eb.textContent || '').trim();
-            if (eb.disabled && (/레벨|Lv\.|필요|부족|장착/.test(bt)) && !/분해|강화|잠금|보관|닫기/.test(bt)) {
+            if (isDetAcc && /강화하기/.test(bt)) {
+              eb.disabled = true;
+              eb.textContent = '🔒 순수 파밍 (강화 불가)';
+              eb.classList.add('sao-acc-no-enhance-btn');
+              return;
+            }
+            const isEquipBtn = (/레벨|Lv\.|필요|부족|장착/.test(bt)) && !/분해|강화|잠금|보관|닫기|해제|변환|단계/.test(bt);
+            if (!isEquipBtn) return;
+            if (!flReqDet.ok) {
+              eb.disabled = true;
+              eb.classList.remove('sao-free-equip-btn');
+              eb.textContent = flReqDet.reqBossClear ? `🔒 ${flReqDet.reqBossClear}F 보스 필요` : `🔒 ${flReqDet.reqFloor}F 도달 필요`;
+              return;
+            }
+            if (eb.disabled || /^\+?\s*장착하기$/.test(bt)) {
               eb.disabled = false;
               eb.removeAttribute('disabled');
+              eb.classList.remove('disabled', 'is-disabled', 'locked', 'btn-disabled');
               eb.textContent = '+ 장착하기';
               eb.classList.add('sao-free-equip-btn');
             }
             if (detItemObj && eb.dataset.saoFreeEquipBound !== '1' && /^\+?\s*장착하기$/.test((eb.textContent || '').trim())) {
               const isInBagOrSto = (Array.isArray(save?.bag) && save.bag.some((x) => x && x.uid === detItemObj.uid))
                 || (Array.isArray(save?.storage) && save.storage.some((x) => x && x.uid === detItemObj.uid));
-              if (isInBagOrSto && Number(detItemObj.itemLevel || 1) > Math.max(1, Number(save?.level || 1))) {
+              if (isInBagOrSto) {
                 eb.dataset.saoFreeEquipBound = '1';
                 eb.addEventListener('click', (ev) => {
                   ev.preventDefault();
@@ -34237,7 +34356,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               }
             }
           });
-          const isOverLvDet = false;
+          const isOverLvDet = !flReqDet.ok;
           const isLockedDet = Boolean(detItemObj?.locked);
 
           Array.from(iconBox.children).forEach((ch) => {
@@ -35022,8 +35141,14 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           // Step 1: Tag Lv.N / +N badges (keep strictly on top of gear PNG) & clean any misplaced <img> out of corner lock badges
           children.forEach((ch) => {
             const chTxt = (ch.textContent || '').trim();
-            if (/^Lv\.?\s*\d+$/i.test(chTxt)) {
+            if (/^(?:Lv\.?\s*\d+|\d+T)$/i.test(chTxt)) {
               ch.classList.add('sao-inv-lv-badge');
+              ch.classList.remove('lv-req-fail', 'over-lv', 'locked', 'danger');
+              ch.style.color = '#f8fafc';
+              if (item) {
+                const wantTier = getTierLabelV21183(item);
+                if (ch.textContent.trim() !== wantTier) ch.textContent = wantTier;
+              }
               return;
             }
             if (/^\+\d+$/.test(chTxt)) {
@@ -35163,35 +35288,94 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           }
         });
 
-        // V21.177: Also render Quality Gauge Bars on ALL Equipped Gear Slots (`[data-eqslot]`) without clipping Lv.N!
+        // V21.177 + V21.182: Full Icon Repair + Over-Level Lock Cleanup + Quality Bar on ALL Equipped Gear Slots (`[data-eqslot]`)!
         root.querySelectorAll('[data-eqslot]').forEach((eqTile) => {
           if (!eqTile || !eqTile.isConnected || eqTile.closest('.inv-detail-card')) return;
           const slotKey = String(eqTile.getAttribute('data-eqslot') || '').trim();
           if (!ALL_EQUIP_SLOTS_V21177.has(slotKey)) return;
           const eqItem = save.equipped?.[slotKey] || null;
 
-          // Clean any old numeric pill
           const oldEqQNum = eqTile.querySelector(':scope > .sao-tile-qnum');
           if (oldEqQNum) oldEqQNum.remove();
 
           if (!eqItem) {
-            eqTile.classList.remove('sao-eq-has-qbar', 'sao-has-qbar');
+            eqTile.classList.remove('sao-eq-has-qbar', 'sao-has-qbar', 'sao-inv-fixed-tile', 'lv-locked-item');
             const oldBar = eqTile.querySelector(':scope > .sao-tile-qbar');
             if (oldBar) oldBar.remove();
             return;
           }
 
           ensureItemLevel(eqItem);
-          eqTile.classList.add('sao-eq-has-qbar', 'sao-has-qbar');
+          eqTile.classList.remove('lv-locked-item');
+          eqTile.classList.add('sao-eq-has-qbar', 'sao-has-qbar', 'sao-inv-fixed-tile', 'has-wep-img');
 
-          // Ensure Lv.N label inside equipped slot is lifted above the quality bar so it never clips!
+          // 1) Classify existing children: keep Lv.N & +N badges, strip stray SVGs & misplaced over-level corner lock/PNG!
+          let lvElEq = null;
+          let plusElEq = null;
+          let centerHolderEq = eqTile.querySelector(':scope > .sao-inv-center-ico');
+          const eqLockedOnly = Boolean(eqItem.locked);
+
           Array.from(eqTile.children || []).forEach((ch) => {
+            if (ch === centerHolderEq || ch.classList.contains('sao-tile-qbar')) return;
             const t = (ch.textContent || '').trim();
-            if (/^Lv\.?\s*\d+$/i.test(t)) {
+            const cls = String(ch.className || '');
+            if (/^(?:Lv\.?\s*\d+|\d+T)$/i.test(t)) {
+              lvElEq = ch;
               ch.classList.add('sao-inv-lv-badge');
+              ch.classList.remove('lv-req-fail', 'over-lv', 'locked', 'danger');
+              ch.style.color = '#f8fafc';
+              const wantEqTier = getTierLabelV21183(eqItem);
+              if (ch.textContent.trim() !== wantEqTier) ch.textContent = wantEqTier;
+              return;
+            }
+            if (/^\+\d+$/.test(t) || /(?:^|\s|[-_])(plus|enh)(?:$|\s|[-_])/i.test(cls)) {
+              plusElEq = ch;
+              ch.classList.add('sao-inv-plus-badge');
+              return;
+            }
+            // Remove legacy SVG icons, misplaced corner lock badges (containing tiny PNGs!), and duplicate wrappers
+            if (ch.tagName.toLowerCase() === 'svg' || ch.querySelector('svg, img') || /lock|req|over|unusable|cant|block|warn|ban|dim|corner|rpg-icon|slot-icon|ico/i.test(cls) || /^(🔒|🔐)$/.test(t)) {
+              ch.remove();
             }
           });
+          Array.from(eqTile.childNodes || []).forEach((cn) => {
+            if (cn.nodeType === 3 && (cn.nodeValue || '').trim()) cn.nodeValue = '';
+          });
 
+          // 2) Render single crisp centered gear PNG inside `.sao-inv-center-ico`
+          const eqIconPath = getItemIconPath(eqItem);
+          if (eqIconPath) {
+            if (!centerHolderEq) {
+              centerHolderEq = document.createElement('span');
+              centerHolderEq.className = 'sao-inv-center-ico rpg-icon has-wep-img';
+              eqTile.insertBefore(centerHolderEq, eqTile.firstChild);
+            } else {
+              centerHolderEq.classList.add('sao-inv-center-ico', 'rpg-icon', 'has-wep-img');
+              if (eqTile.firstChild !== centerHolderEq) eqTile.insertBefore(centerHolderEq, eqTile.firstChild);
+            }
+            const eqImgs = centerHolderEq.querySelectorAll('img');
+            if (eqImgs.length !== 1 || eqImgs[0].getAttribute('src') !== eqIconPath || !eqImgs[0].classList.contains('sao-inv-fixed-img')) {
+              centerHolderEq.innerHTML = `<img class="wep-icon-img sao-inv-fixed-img" src="${eqIconPath}" alt="" draggable="false" />`;
+            }
+            eqTile.querySelectorAll('img').forEach((im) => {
+              if (!centerHolderEq.contains(im)) im.remove();
+            });
+          }
+
+          // 3) Re-add lock badge ONLY if user explicitly locked the item
+          let eqLockEl = eqTile.querySelector(':scope > .sao-inv-lock-badge');
+          if (eqLockedOnly) {
+            if (!eqLockEl) {
+              eqLockEl = document.createElement('span');
+              eqLockEl.className = 'sao-inv-lock-badge';
+              eqLockEl.textContent = '🔒';
+              eqTile.appendChild(eqLockEl);
+            }
+          } else if (eqLockEl) {
+            eqLockEl.remove();
+          }
+
+          // 4) Render Quality Bar along bottom edge
           const qVisEq = getItemQualityVisual(eqItem.quality ?? 50);
           let qBarEq = eqTile.querySelector(':scope > .sao-tile-qbar');
           if (!qBarEq) {
@@ -37795,7 +37979,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               <span class="sao-fd-loc ${loc}">${loc === 'bag' ? '가방' : '창고'}</span>
               ${(item.plus || 0) > 0 ? `<span class="sao-fd-plus">+${item.plus}</span>` : ''}
               ${iconHtml}
-              <span class="sao-fd-lv">Lv.${item.itemLevel || 1}</span>
+              <span class="sao-fd-lv">${getTierLabelV21183(item)}</span>
               ${isLocked ? `<span class="sao-fd-chk" style="background:#475569;color:#f8fafc;">🔒</span>` : (isSel ? `<span class="sao-fd-chk">✓</span>` : '')}
             </div>
           `;
@@ -37974,14 +38158,15 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
   function getAllOwnedGearEntriesV21180(locFilter = 'all') {
     if (!save) return [];
+    // V21.183: Lost Ark-style Accessories (necklace, accessory) are pure drop-farm only (excluded from Quality Upgrade & Transfer!)
     const eqList = Object.entries(save.equipped || {})
-      .filter(([slot, it]) => it && ALL_EQUIP_SLOTS_V21177.has(slot))
+      .filter(([slot, it]) => it && CORE_UPGRADE_SLOTS_V21183.has(slot))
       .map(([, item]) => { ensureItemLevel(item); return { item, loc: 'equipped' }; });
     const bagList = (Array.isArray(save.bag) ? save.bag : [])
-      .filter((it) => it && ALL_EQUIP_SLOTS_V21177.has(it.slot))
+      .filter((it) => it && CORE_UPGRADE_SLOTS_V21183.has(it.slot))
       .map((item) => { ensureItemLevel(item); return { item, loc: 'bag' }; });
     const stoList = (Array.isArray(save.storage) ? save.storage : [])
-      .filter((it) => it && ALL_EQUIP_SLOTS_V21177.has(it.slot))
+      .filter((it) => it && CORE_UPGRADE_SLOTS_V21183.has(it.slot))
       .map((item) => { ensureItemLevel(item); return { item, loc: 'storage' }; });
     if (locFilter === 'equipped') return eqList;
     if (locFilter === 'bag') return bagList;
@@ -38175,7 +38360,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
                 <span class="sao-fq-loc ${selEntry.loc}">${selEntry.loc === 'equipped' ? '착용' : (selEntry.loc === 'bag' ? '가방' : '창고')}</span>
                 <strong style="color:${rVis.text}">${escapeSocialHtml(it.name)}</strong>
               </div>
-              <div class="sao-fq-sub">${FORGE_SLOT_KR_V21180[it.slot] || it.slot} · Lv.${it.itemLevel || 1}${it.stats ? ` · ${formatStatBadges(it.stats)}` : ''}</div>
+              <div class="sao-fq-sub">${getTierLabelV21183(it)} · ${FORGE_SLOT_KR_V21180[it.slot] || it.slot}${it.stats ? ` · ${formatStatBadges(it.stats)}` : ''}</div>
               <div class="sao-fq-eff-row">
                 <span>현재: <strong style="color:${qVis.color}">${getItemQualityEffectSummary(it)}</strong></span>
                 <span class="sao-fq-max-hint">최대(100): ${maxEffText}</span>
@@ -38223,7 +38408,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               <span class="sao-fd-loc ${loc}">${loc === 'equipped' ? '착용' : (loc === 'bag' ? '가방' : '창고')}</span>
               ${(item.plus || 0) > 0 ? `<span class="sao-fd-plus">+${item.plus}</span>` : ''}
               ${imgPath ? `<img src="${imgPath}" alt="" draggable="false" />` : `<span style="font-size:22px;">⚔️</span>`}
-              <span class="sao-fd-lv sao-fq-lv">Lv.${item.itemLevel || 1}</span>
+              <span class="sao-fd-lv sao-fq-lv">${getTierLabelV21183(item)}</span>
               <span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, qVisT.q)}%;background:${qVisT.color}"></span></span>
             </div>
           `;
@@ -38374,7 +38559,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             </div>
             <div class="sao-ft-info">
               <strong style="color:${rVis.text}">${escapeSocialHtml(it.name)}</strong>
-              <small>${tCh}티어 · ${FORGE_SLOT_KR_V21180[it.slot] || it.slot} · +${it.plus || 0}강 · Lv.${it.itemLevel || 1}</small>
+              <small>${tCh}T · ${FORGE_SLOT_KR_V21180[it.slot] || it.slot} · +${it.plus || 0}강</small>
               <small style="color:${qVis.color};font-weight:900">품질 ${qVis.q} (${qVis.label})${rDef ? ` · ${rDef.name} ${stg}단계` : ''}</small>
             </div>
           </div>
@@ -38446,7 +38631,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               <span class="sao-fd-loc ${loc}">${loc === 'equipped' ? '착용' : (loc === 'bag' ? '가방' : '창고')}</span>
               ${(item.plus || 0) > 0 ? `<span class="sao-fd-plus">+${item.plus}</span>` : ''}
               ${imgPath ? `<img src="${imgPath}" alt="" draggable="false" />` : `<span style="font-size:22px;">⚔️</span>`}
-              <span class="sao-fd-lv sao-fq-lv">Lv.${item.itemLevel || 1}</span>
+              <span class="sao-fd-lv sao-fq-lv">${getTierLabelV21183(item)}</span>
               <span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, qVisT.q)}%;background:${qVisT.color}"></span></span>
             </div>
           `;
@@ -38466,7 +38651,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               <span class="sao-fd-loc ${loc}">${loc === 'equipped' ? '착용' : (loc === 'bag' ? '가방' : '창고')}</span>
               ${(item.plus || 0) > 0 ? `<span class="sao-fd-plus">+${item.plus}</span>` : ''}
               ${imgPath ? `<img src="${imgPath}" alt="" draggable="false" />` : `<span style="font-size:22px;">⚔️</span>`}
-              <span class="sao-fd-lv sao-fq-lv">Lv.${item.itemLevel || 1}</span>
+              <span class="sao-fd-lv sao-fq-lv">${getTierLabelV21183(item)}</span>
               ${isLocked ? `<span class="sao-fd-chk" style="background:#475569;color:#f8fafc;">🔒</span>` : ''}
               <span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, qVisT.q)}%;background:${qVisT.color}"></span></span>
             </div>
@@ -38723,6 +38908,50 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     } else if (_forgeDismantleState.mode === 'enhance' && craftBtn?.classList.contains('active') && !forgeModal.querySelector('#sao-forge-craft-pane')) {
       _forgeDismantleState.mode = 'craft';
       renderForgeCraftPane(forgeModal);
+    }
+
+    // V21.183: In native [장비 강화] tab, block enhancing Accessories (necklace / accessory) & convert Lv.N labels to 1T/2T!
+    if (_forgeDismantleState.mode === 'enhance') {
+      const allByUid = new Map();
+      [...Object.values(save.equipped || {}), ...(save.bag || []), ...(save.storage || [])].forEach((it) => {
+        if (it?.uid) allByUid.set(String(it.uid), it);
+      });
+      forgeModal.querySelectorAll('[data-fguid], [data-uid], [data-itemuid]').forEach((tile) => {
+        const uidVal = tile.dataset.fguid || tile.dataset.uid || tile.dataset.itemuid;
+        const itObj = uidVal ? allByUid.get(String(uidVal)) : null;
+        if (!itObj) return;
+        const tStr = getTierLabelV21183(itObj);
+        tile.querySelectorAll('span, div').forEach((ch) => {
+          if (ch.children.length === 0 && /^Lv\.?\s*\d+$/i.test((ch.textContent || '').trim())) {
+            ch.textContent = tStr;
+          }
+        });
+        if (isAccessorySlotV21183(itObj.slot)) {
+          tile.classList.add('sao-forge-acc-locked');
+        }
+      });
+
+      const activeTile = forgeModal.querySelector('.active[data-fguid], .selected[data-fguid], .active[data-uid], .selected[data-uid]');
+      const activeUid = activeTile?.dataset?.fguid || activeTile?.dataset?.uid || '';
+      const activeItem = activeUid ? allByUid.get(String(activeUid)) : null;
+      const isAccSelected = Boolean(activeItem && isAccessorySlotV21183(activeItem.slot))
+        || /(?:목걸이|반지)/.test((forgeModal.querySelector('.fg-stage, .forge-stage, .fg-detail')?.textContent || ''));
+
+      forgeModal.querySelectorAll('button').forEach((b) => {
+        if (b.closest('.sao-forge-5tabs') || b.classList.contains('modal-close') || b.id?.includes('close')) return;
+        const bt = (b.textContent || '').trim();
+        if (/강화\s*(?:시도|하기|실행)?$/.test(bt) && !/품질/.test(bt)) {
+          if (isAccSelected) {
+            b.disabled = true;
+            b.textContent = '🔒 장신구 강화 불가 (순수 파밍)';
+            b.classList.add('sao-acc-no-enhance-btn');
+          } else if (b.classList.contains('sao-acc-no-enhance-btn')) {
+            b.disabled = false;
+            b.textContent = '강화하기';
+            b.classList.remove('sao-acc-no-enhance-btn');
+          }
+        }
+      });
     }
   }
 
@@ -40087,6 +40316,8 @@ function ensureResponsivePcLandscapeUI() {
         height: 13px !important;
         line-height: 13px !important;
         font-size: 10px !important;
+        font-weight: 900 !important;
+        color: #f8fafc !important;
         text-align: center !important;
         z-index: 6 !important;
         text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96), 0 0 4px rgba(0, 0, 0, 0.85) !important;
@@ -45926,12 +46157,7 @@ function ensureResponsivePcLandscapeUI() {
       #modal-inventory [data-eqslot].sao-eq-has-qbar {
         position: relative !important;
         overflow: hidden !important;
-        padding-bottom: 6px !important;
-      }
-      #modal-inventory [data-eqslot].sao-eq-has-qbar > img.wep-icon-img,
-      #modal-inventory [data-eqslot].sao-eq-has-qbar > .rpg-icon,
-      #modal-inventory [data-eqslot].sao-eq-has-qbar > .rpg-slot-icon {
-        transform: translateY(-3px) !important;
+        padding: 0 !important;
       }
       .sao-tile-qbar {
         position: absolute !important;
@@ -46372,6 +46598,11 @@ function ensureResponsivePcLandscapeUI() {
         opacity: 1 !important;
         cursor: pointer !important;
         filter: none !important;
+        background: linear-gradient(135deg, #10b981, #059669) !important;
+        border: 1.5px solid #34d399 !important;
+        color: #ffffff !important;
+        font-weight: 900 !important;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.34) !important;
       }
 
       /* V21.179 Random Set Conversion (Keep Old vs Apply New) UI */
@@ -47005,6 +47236,20 @@ function ensureResponsivePcLandscapeUI() {
         background: rgba(185, 28, 28, 0.18);
       }
       .sao-tcp-pill.cp-low em { color: #fca5a5; }
+
+      /* V21.183 Lost Ark-Style Pure-Farm Accessory Styling */
+      .sao-acc-no-enhance-btn {
+        opacity: 0.55 !important;
+        cursor: not-allowed !important;
+        background: rgba(51, 65, 85, 0.85) !important;
+        border: 1px solid rgba(148, 163, 184, 0.45) !important;
+        color: #cbd5e1 !important;
+        box-shadow: none !important;
+      }
+      #modal-forge .sao-forge-acc-locked {
+        opacity: 0.48 !important;
+        filter: grayscale(0.55) !important;
+      }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
