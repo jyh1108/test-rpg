@@ -1,9 +1,9 @@
 {
-  "version": "2.1.187",
+  "version": "2.1.188",
   "releasedAt": "2026-12-10",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 PC 대장간 사이드바 레이아웃 수정 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 장비 능력치 한글화·던전 몬스터 공격력 조정 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "PC 대장간 왼쪽 5탭 사이드바 우측 삐져나옴·중앙 패널 겹침 버그 완전 수정"
+  "note": "장비 추가 능력치 영문 표기(focus·sharpness 등) 한글 수정 + 대장간 중앙 패널 1T·유물세트 동기화 + 1~10층 던전 몬스터·중간보스 공격력 약 40% 하향"
 }
