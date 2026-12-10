@@ -613,10 +613,302 @@ function uid(prefix = 'it') {
   return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
 }
 
+// ==============================================================================
+// V21.175 GEAR-FARMING 6 COMBAT STATS SYSTEM (NO MANUAL STAT ALLOCATION!)
+// Original Copyright-Safe Names + Precision Combat Scaling Formulas:
+//   1) 예리 (sharpness)  : +0.03578% Crit Rate / pt  (Crit Dmg 200% PvE, 150% PvP)
+//   2) 극의 (mastery)    : +0.055% Sword Skill Dmg / pt & +0.035% Slot-3 Ult Dmg / pt
+//   3) 파쇄 (breaker)    : +0.07155% Bonus Dmg to Staggered/Stunned/Parried Enemies / pt
+//   4) 질풍 (haste)      : +0.01717% Atk/Move Speed (cap +40%) & +0.02147% CDR (cap 50%) / pt
+//   5) 강인 (fortitude)  : +0.08% Defense & +0.03% Shield/Heal/Potion Efficiency / pt
+//   6) 집중 (focus)      : +0.05724% Stagger Dmg & +0.03% Stagger/Parry Stun Duration / pt
+// ==============================================================================
+const COMBAT_STAT_KEYS_V21175 = ['sharpness', 'mastery', 'breaker', 'haste', 'fortitude', 'focus'];
+const COMBAT_STAT_DEFS_V21175 = {
+  sharpness: { key: 'sharpness', name: '예리', icon: '🎯', color: '#fbbf24', shortDesc: '치명타 확률 증가' },
+  mastery:   { key: 'mastery',   name: '극의', icon: '🔥', color: '#f97316', shortDesc: '소드 스킬 · 3슬롯 궁극기 피해 증가' },
+  breaker:   { key: 'breaker',   name: '파쇄', icon: '💥', color: '#f43f5e', shortDesc: '무력화 · 경직 대상 추가 피해' },
+  haste:     { key: 'haste',     name: '질풍', icon: '💨', color: '#38bdf8', shortDesc: '공속 · 이속 · 스킬 쿨타임 감소' },
+  fortitude: { key: 'fortitude', name: '강인', icon: '🛡️', color: '#34d399', shortDesc: '방어력 · 보호막/회복 효율 증가' },
+  focus:     { key: 'focus',     name: '집중', icon: '⚡', color: '#c084fc', shortDesc: '무력화 피해 · 그로기/경직 시간 증가' }
+};
+const LEGACY_TO_COMBAT_STAT_MAP = {
+  dex: 'sharpness',
+  str: 'mastery',
+  wil: 'mastery',
+  agi: 'haste',
+  vit: 'fortitude',
+  res: 'focus'
+};
+const COMBAT_STAT_COEFF = {
+  SHARPNESS_CRIT:       0.0003578,
+  MASTERY_SKILL_DMG:    0.0005500,
+  MASTERY_ULT_DMG:      0.0003500,
+  BREAKER_INCAP_DMG:    0.0007155,
+  HASTE_SPEED:          0.0001717,
+  HASTE_CDR:            0.0002147,
+  FORTITUDE_DEF:        0.0008000,
+  FORTITUDE_HEAL_SH:    0.0003000,
+  FOCUS_STAGGER_DMG:    0.0005724,
+  FOCUS_CC_DUR:         0.0003000
+};
+const ITEM_COMBAT_STAT_VER = 21175;
+const DUAL_BLADES_REQ_HASTE = 350;
+
+function getCombatStatLabel(k) {
+  if (COMBAT_STAT_DEFS_V21175[k]) return COMBAT_STAT_DEFS_V21175[k].name;
+  const legacy = { str: '힘', vit: '활력', agi: '민첩', dex: '재주', res: '수완', wil: '극의' };
+  return legacy[k] || k;
+}
+
 function formatStatBadges(obj) {
   if (!obj) return '';
-  const labels = { str: '힘', vit: '활력', agi: '민첩', dex: '재주', res: '수완' };
-  return Object.entries(obj).filter(([, v]) => v > 0).map(([k, v]) => `${labels[k]}+${v}`).join(' · ');
+  return Object.entries(obj)
+    .filter(([, v]) => Number(v || 0) > 0)
+    .map(([k, v]) => `${getCombatStatLabel(k)} +${Math.round(Number(v))}`)
+    .join(' · ');
+}
+
+function hashSeedStrV21175(str) {
+  let h = 2166136261;
+  const s = String(str || 'item');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0);
+}
+
+// ==============================================================================
+// V21.176 EQUIPMENT QUALITY (0~100) + 6 LOST ARK-STYLE RELIC SETS (2/4/6-PC)
+// ==============================================================================
+const ITEM_QUALITY_SET_VER = 21176;
+const SET_GEAR_SLOTS_V21176 = new Set(['weapon', 'head', 'chest', 'legs', 'boots', 'cloak']);
+
+function getItemQualityVisual(rawQ) {
+  const q = Math.max(0, Math.min(100, Math.round(Number(rawQ ?? 50))));
+  if (q >= 100) return { q, label: '완벽', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.20)', tierCls: 'q-perfect' };
+  if (q >= 90)  return { q, label: '최상', color: '#c084fc', bg: 'rgba(192, 132, 252, 0.18)', tierCls: 'q-purple' };
+  if (q >= 70)  return { q, label: '상급', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.16)', tierCls: 'q-blue' };
+  if (q >= 30)  return { q, label: '보통', color: '#4ade80', bg: 'rgba(74, 222, 128, 0.14)', tierCls: 'q-green' };
+  if (q >= 10)  return { q, label: '하급', color: '#facc15', bg: 'rgba(250, 204, 21, 0.14)', tierCls: 'q-yellow' };
+  return { q, label: '불량', color: '#f87171', bg: 'rgba(248, 113, 113, 0.16)', tierCls: 'q-red' };
+}
+
+function rollItemQualityV21176(rarityId = 'common', seedUid = null) {
+  let rngState = seedUid ? hashSeedStrV21175(`q_${seedUid}`) : 0;
+  const nextRand = () => {
+    if (!seedUid) return Math.random();
+    rngState = (Math.imul(rngState, 1664525) + 1013904223) >>> 0;
+    return rngState / 4294967296;
+  };
+  // Weighted RPG quality roll: high rarities skew slightly better, 90~100 feels exciting!
+  const rarFloorBias = { shabby: 0, common: 6, rare: 12, epic: 18, legendary: 24, unique: 32 };
+  const bias = rarFloorBias[rarityId] || 6;
+  const r1 = nextRand();
+  const r2 = nextRand();
+  const bell = (r1 + r2) * 0.5; // 0..1 centered around 0.5
+  let q = Math.round(bias + bell * (100 - bias));
+  // Small exciting jackpot chance for 95~100
+  const jack = nextRand();
+  if (jack < 0.012) q = 100;
+  else if (jack < 0.065) q = Math.max(q, 90 + Math.floor(nextRand() * 10));
+  return Math.max(0, Math.min(100, q));
+}
+
+function getItemQualityEffectSummary(item) {
+  if (!item) return '';
+  const q = Math.max(0, Math.min(100, Math.round(Number(item.quality ?? 50))));
+  if (item.slot === 'weapon') {
+    return `추가 피해 +${(q * 0.20).toFixed(1)}%`;
+  }
+  if (item.slot === 'necklace' || item.slot === 'accessory' || item.slot === 'cloak') {
+    return `전투 특성 효율 ${Math.round((0.75 + 0.45 * (q / 100)) * 100)}%`;
+  }
+  return `체력 +${(q * 0.20).toFixed(1)}% · 방어력 +${(q * 0.12).toFixed(1)}%`;
+}
+
+// 6 Original Copyright-Safe Aincrad Relic Sets (Modeled on Lost Ark's 6 Archetypes!)
+const RELIC_SET_ORDER_V21176 = [
+  'relic_astral',
+  'relic_mirage',
+  'relic_reaper',
+  'relic_tempest',
+  'relic_sovereign',
+  'relic_aegis'
+];
+
+const RELIC_SET_DEFS_V21176 = {
+  relic_astral: {
+    id: 'relic_astral',
+    tier: 3,
+    icon: '🌌',
+    name: '성광의 검성',
+    displayName: '🌌 성광의 검성',
+    tag: '안정형 · 공속 & 추가피해 스택',
+    accent: { col: '#38bdf8', bg: 'rgba(56, 189, 248, 0.13)', bd: 'rgba(56, 189, 248, 0.48)' },
+    bonuses: [
+      { req: 2, addDmgPct: 0.10, desc: '추가 피해 +10%' },
+      { req: 4, astralStack4: true, desc: '적중 시 [성광] 중첩 (최대 10중첩 · 중첩당 추가피해 +1.8% · 공속 +1%)' },
+      { req: 6, astralRelease6: true, desc: '최대 중첩 시 [성광 해방]: 추가 피해 +12% · 받는 피해 -10%' }
+    ]
+  },
+  relic_mirage: {
+    id: 'relic_mirage',
+    tier: 3,
+    icon: '🌙',
+    name: '몽환의 환영',
+    displayName: '🌙 몽환의 환영',
+    tag: '치적형 · 고치명타 & 지속 딜',
+    accent: { col: '#c084fc', bg: 'rgba(192, 132, 252, 0.14)', bd: 'rgba(192, 132, 252, 0.48)' },
+    bonuses: [
+      { req: 2, critFlat: 0.12, desc: '치명타 확률 +12%' },
+      { req: 4, mirageBuff4: true, desc: '스킬 적중 시 8초간 [몽환]: 피해량 +14% · 치명타 확률 +8%' },
+      { req: 6, mirageBuff6: true, desc: '[몽환] 유지 중 추가 피해량 +14% · 치명타 확률 +8%' }
+    ]
+  },
+  relic_reaper: {
+    id: 'relic_reaper',
+    tier: 3,
+    icon: '🩸',
+    name: '암습의 사신',
+    displayName: '🩸 암습의 사신',
+    tag: '폭딜형 · 치명타 피해 극대화',
+    accent: { col: '#fb7185', bg: 'rgba(244, 63, 94, 0.14)', bd: 'rgba(244, 63, 94, 0.50)' },
+    bonuses: [
+      { req: 2, critDmgAdd: 0.35, desc: '치명타 피해 +35% (200% → 235%)' },
+      { req: 4, critFlat: 0.14, totalDmgPct: 0.08, desc: '치명타 확률 +14% · 모든 피해 +8%' },
+      { req: 6, critDmgAdd: 0.30, incapDmgAdd: 0.20, desc: '치명타 피해 +30% · 무력화/경직 대상 피해 +20%' }
+    ]
+  },
+  relic_tempest: {
+    id: 'relic_tempest',
+    tier: 3,
+    icon: '⚡',
+    name: '격노의 군주',
+    displayName: '⚡ 격노의 군주',
+    tag: '스킬형 · 소드 스킬 & 궁극기 극딜',
+    accent: { col: '#fb923c', bg: 'rgba(249, 115, 22, 0.14)', bd: 'rgba(249, 115, 22, 0.50)' },
+    bonuses: [
+      { req: 2, skillDmgPct: 0.16, desc: '소드 스킬 피해 +16%' },
+      { req: 4, cdrPct: 0.10, patkPct: 0.10, desc: '스킬 쿨타임 감소 +10% · 공격력 +10%' },
+      { req: 6, skillDmgPct: 0.18, ultDmgPct: 0.25, desc: '소드 스킬 피해 +18% · 3슬롯 궁극기 피해 +25%' }
+    ]
+  },
+  relic_sovereign: {
+    id: 'relic_sovereign',
+    tier: 3,
+    icon: '🌪️',
+    name: '질주의 패왕',
+    displayName: '🌪️ 질주의 패왕',
+    tag: '연사형 · 초고속 쿨감 & 공이속',
+    accent: { col: '#22d3ee', bg: 'rgba(34, 211, 238, 0.13)', bd: 'rgba(34, 211, 238, 0.48)' },
+    bonuses: [
+      { req: 2, cdrPct: 0.12, desc: '스킬 쿨타임 감소 +12%' },
+      { req: 4, aspdPct: 0.10, mspdPct: 0.10, totalDmgPct: 0.10, desc: '공·이속 +10% · 모든 피해 +10%' },
+      { req: 6, cdrPct: 0.10, skillDmgPct: 0.16, dodgeCdrPct: 0.20, desc: '스킬 쿨감 +10% · 소드 스킬 피해 +16% · 회피 쿨감 20%' }
+    ]
+  },
+  relic_aegis: {
+    id: 'relic_aegis',
+    tier: 3,
+    icon: '🛡️',
+    name: '수호의 서약',
+    displayName: '🛡️ 수호의 서약',
+    tag: '서포트·탱커형 · 생존 & 파티 시너지',
+    accent: { col: '#34d399', bg: 'rgba(52, 211, 153, 0.13)', bd: 'rgba(52, 211, 153, 0.48)' },
+    bonuses: [
+      { req: 2, hpPct: 0.18, defPct: 0.20, desc: '최대 체력 +18% · 방어력 +20%' },
+      { req: 4, aspdPct: 0.10, mspdPct: 0.10, partyAuraAtkPct: 0.10, desc: '공·이속 +10% · 전투 시 본인·동료 공격력 +10% 오라' },
+      { req: 6, healShieldPct: 0.25, dmgReducePct: 0.15, partyAuraDmgPct: 0.12, desc: '보호막·회복 효율 +25% · 받는 피해 -15% · 본인·동료 피해량 +12%' }
+    ]
+  }
+};
+
+function rollRelicSetIdV21176(slot, seedUid = null, weaponTypeId = null) {
+  if (!SET_GEAR_SLOTS_V21176.has(String(slot || ''))) return null;
+  if (seedUid) {
+    // Starter gear defaults to 성광의 검성 so new players get a clean matching set right away!
+    const h = hashSeedStrV21175(`set_${seedUid}`);
+    return RELIC_SET_ORDER_V21176[h % RELIC_SET_ORDER_V21176.length];
+  }
+  return RELIC_SET_ORDER_V21176[Math.floor(Math.random() * RELIC_SET_ORDER_V21176.length)];
+}
+
+function getRelicSetDefForItem(item) {
+  if (!item || !SET_GEAR_SLOTS_V21176.has(item.slot)) return null;
+  if (item.relicSetId && RELIC_SET_DEFS_V21176[item.relicSetId]) {
+    return RELIC_SET_DEFS_V21176[item.relicSetId];
+  }
+  return RELIC_SET_DEFS_V21176.relic_astral;
+}
+
+function rollCombatStatsForItemV21175(slot, itemLevel, rarityMult, seedUid = null, preferredLegacyKeys = null, qualityVal = null) {
+  const lv = Math.max(1, Number(itemLevel || 1));
+  const rm = Math.max(0.65, Number(rarityMult || 1.0));
+  const slotClean = String(slot || 'chest');
+  const isNecklace = slotClean === 'necklace';
+  const isRing = slotClean === 'accessory';
+  const isCloak = slotClean === 'cloak';
+
+  let basePerStat = 0;
+  let statCount = 1;
+  if (isNecklace) {
+    basePerStat = (58 + lv * 7.4) * rm;
+    statCount = 2;
+  } else if (isRing) {
+    basePerStat = (44 + lv * 5.6) * rm;
+    statCount = 1;
+  } else if (isCloak) {
+    basePerStat = (36 + lv * 4.6) * rm;
+    statCount = 1;
+  } else {
+    basePerStat = (14 + lv * 1.75) * rm;
+    statCount = 1;
+  }
+
+  let rngState = seedUid ? hashSeedStrV21175(seedUid) : 0;
+  const nextRand = () => {
+    if (!seedUid) return Math.random();
+    rngState = (Math.imul(rngState, 1664525) + 1013904223) >>> 0;
+    return rngState / 4294967296;
+  };
+
+  const weightedPool = [
+    'sharpness', 'sharpness', 'sharpness',
+    'mastery', 'mastery', 'mastery',
+    'haste', 'haste', 'haste',
+    'breaker', 'breaker',
+    'fortitude', 'fortitude',
+    'focus', 'focus'
+  ];
+
+  const picked = [];
+  if (Array.isArray(preferredLegacyKeys) && preferredLegacyKeys.length > 0) {
+    preferredLegacyKeys.forEach((lk) => {
+      const mapped = COMBAT_STAT_DEFS_V21175[lk] ? lk : LEGACY_TO_COMBAT_STAT_MAP[lk];
+      if (mapped && !picked.includes(mapped) && picked.length < statCount) {
+        picked.push(mapped);
+      }
+    });
+  }
+  let guard = 0;
+  while (picked.length < statCount && guard < 24) {
+    guard++;
+    const cand = weightedPool[Math.floor(nextRand() * weightedPool.length)];
+    if (!picked.includes(cand)) picked.push(cand);
+  }
+
+  const qNorm = qualityVal !== null && Number.isFinite(Number(qualityVal))
+    ? Math.max(0, Math.min(100, Number(qualityVal))) / 100
+    : null;
+
+  const out = {};
+  picked.forEach((k) => {
+    const qualMult = qNorm !== null ? (0.75 + 0.45 * qNorm) : (0.84 + nextRand() * 0.32);
+    out[k] = Math.max(8, Math.round(basePerStat * qualMult));
+  });
+  return out;
 }
 
 function rollRarityFromRates(rates) {
@@ -832,7 +1124,7 @@ function getSafeDungeonMobElement(floorNum, isMidBoss = false) {
 
 const ITEM_BALANCE_VER = 213;
 const ITEM_SUBSTAT_VER = 2156;
-const STAT_PTS_PER_LV = 2;
+const STAT_PTS_PER_LV = 0;
 const MP_SYSTEM_ENABLED = false;
 if (!MP_SYSTEM_ENABLED && typeof document !== 'undefined' && document.body) {
   document.body.classList.add('no-mp-mode');
@@ -991,7 +1283,8 @@ function useHpPercentPotionV21134(charObj, playerObj, itemId) {
   playerObj.dungeonPotionUsed = usedInDungeon + 1;
   const remUses = Math.max(0, MAX_DUNGEON_POTION_USES - playerObj.dungeonPotionUsed);
 
-  const targetHeal = spec.pct >= 1.0 ? maxHp : Math.max(1, Math.round(maxHp * spec.pct));
+  const fortHealMult = Number(getPlayerStats()?.healShieldMult || 1.0);
+  const targetHeal = spec.pct >= 1.0 ? maxHp : Math.max(1, Math.round(maxHp * spec.pct * fortHealMult));
   const prevHp = playerObj.hp;
   playerObj.hp = Math.min(maxHp, playerObj.hp + targetHeal);
   const actualHeal = Math.max(1, Math.round(playerObj.hp - prevHp));
@@ -1176,15 +1469,6 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
   const setId = (forcedSetId && TIER_SET_DEFS[forcedSetId]) ? forcedSetId : getTierSetIdForLevel(itemLevel);
   const setObj = TIER_SET_DEFS[setId] || GEAR_SETS[setId] || TIER_SET_DEFS.tier1_pioneer;
 
-  const stats = {};
-  const allStatKeys = ['str', 'vit', 'agi', 'dex', 'res'];
-  const pickStat = (preferredList) => {
-    if (preferredList && preferredList.length > 0 && Math.random() < 0.72) {
-      return preferredList[Math.floor(Math.random() * preferredList.length)];
-    }
-    return allStatKeys[Math.floor(Math.random() * allStatKeys.length)];
-  };
-
   if (slot === 'weapon') {
     let wepPool = getDroppableWeaponPool(save);
     if (typeof isDualBladesUnlocked === 'function' && !isDualBladesUnlocked(save)) {
@@ -1197,20 +1481,20 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     const patk = Math.round(wt.basePatk * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
     const matk = 0;
     const def = Math.round((wt.defBonus || 0) * lvScale * rarity.mult);
-
-    const numSubs = Math.max(1, rarity.subStats);
-    for (let i = 0; i < numSubs; i++) {
-      const k = pickStat(wt.mainStats);
-      stats[k] = (stats[k] || 0) + Math.max(1, Math.round((0.40 + itemLevel * 0.14) * rarity.mult));
-    }
+    const quality = isStarter ? 55 : rollItemQualityV21176(rarityId, null);
+    const relicSetId = isStarter ? 'relic_astral' : rollRelicSetIdV21176('weapon', null, wTypeId);
+    const stats = rollCombatStatsForItemV21175('weapon', itemLevel, rarity.mult, null, null, quality);
 
     const element = forcedElement || rollWeaponElement(wTypeId, floorNum, isStarter);
     const tierWeaponName = getWeaponTierName(wTypeId, itemLevel, isStarter);
     return {
       uid: uid('wp'), slot: 'weapon', weaponTypeId: wTypeId, element, rarityId, floor: floorNum, itemLevel, setId,
+      relicSetId, quality,
       isStarter: Boolean(isStarter),
       _balVer: ITEM_BALANCE_VER,
       _subStatVer: ITEM_SUBSTAT_VER,
+      _combatStatVer: ITEM_COMBAT_STAT_VER,
+      _qualSetVer: ITEM_QUALITY_SET_VER,
       iconTier: getWeaponIconTier({ slot: 'weapon', weaponTypeId: wTypeId, itemLevel, isStarter, tradeable: !isStarter }),
       name: tierWeaponName, patk, matk, hp: 0, def, stats, plus: 0, pity: 0,
       locked: false, tradeable: !isStarter
@@ -1219,18 +1503,20 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
     const base = SLOT_BASE_STATS[slot] || SLOT_BASE_STATS.chest;
     const hp = Math.round(base.hp * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
     const def = Math.round(base.def * lvScale * rarity.mult * (0.94 + Math.random() * 0.12));
-
-    const numSubs = Math.max(1, rarity.subStats);
-    for (let i = 0; i < numSubs; i++) {
-      const k = pickStat(setObj.statBias);
-      stats[k] = (stats[k] || 0) + Math.max(1, Math.round((0.35 + itemLevel * 0.12) * rarity.mult));
-    }
+    const quality = isStarter ? 55 : rollItemQualityV21176(rarityId, null);
+    const relicSetId = SET_GEAR_SLOTS_V21176.has(slot)
+      ? (isStarter ? 'relic_astral' : rollRelicSetIdV21176(slot, null, null))
+      : null;
+    const stats = rollCombatStatsForItemV21175(slot, itemLevel, rarity.mult, null, null, quality);
 
     return {
       uid: uid('gr'), slot, rarityId, floor: floorNum, itemLevel, setId,
+      relicSetId, quality,
       isStarter: Boolean(isStarter),
       _balVer: ITEM_BALANCE_VER,
       _subStatVer: ITEM_SUBSTAT_VER,
+      _combatStatVer: ITEM_COMBAT_STAT_VER,
+      _qualSetVer: ITEM_QUALITY_SET_VER,
       name: `${setObj.name} ${SLOT_ITEM_SUFFIX[slot] || '장비'}`, patk: 0, matk: 0, hp, def, stats, plus: 0, pity: 0,
       locked: false, tradeable: !isStarter
     };
@@ -1264,10 +1550,14 @@ function getEffectiveItemValues(item) {
     };
   }
   const enhanceMult = 1 + (item.plus || 0) * 0.09;
+  const qNorm = Math.max(0, Math.min(100, Number(item.quality ?? 50))) / 100;
+  const isArmorSlot = item.slot === 'head' || item.slot === 'chest' || item.slot === 'legs' || item.slot === 'boots';
+  const armorHpQMult = isArmorSlot ? (1 + qNorm * 0.20) : 1.0;
+  const armorDefQMult = isArmorSlot ? (1 + qNorm * 0.12) : 1.0;
   return {
     patk: 0, matk: 0,
-    hp: Math.round((item.hp || 0) * enhanceMult + (item.plus || 0) * 8),
-    def: Math.round((item.def || 0) * enhanceMult + (item.plus || 0) * 1),
+    hp: Math.round(((item.hp || 0) * enhanceMult + (item.plus || 0) * 8) * armorHpQMult),
+    def: Math.round(((item.def || 0) * enhanceMult + (item.plus || 0) * 1) * armorDefQMult),
     atkSpeed: 0, aspdBonusPct: 0, critPct: 0
   };
 }
@@ -1466,6 +1756,35 @@ function ensureItemLevel(it) {
     }
     it._subStatVer = ITEM_SUBSTAT_VER;
   }
+  if ((it._combatStatVer || 0) < ITEM_COMBAT_STAT_VER) {
+    const rarObj = RARITIES[it.rarityId] || RARITIES.common;
+    const oldKeys = it.stats && typeof it.stats === 'object'
+      ? Object.entries(it.stats).filter(([, v]) => Number(v || 0) > 0).map(([k]) => k)
+      : [];
+    it.stats = rollCombatStatsForItemV21175(
+      it.slot || 'chest',
+      it.itemLevel || 1,
+      rarObj?.mult || 1.0,
+      it.uid || `${it.name || 'it'}_${it.slot}_${it.itemLevel}`,
+      oldKeys
+    );
+    it._combatStatVer = ITEM_COMBAT_STAT_VER;
+  }
+  if ((it._qualSetVer || 0) < ITEM_QUALITY_SET_VER) {
+    const seedStr = it.uid || `${it.name || 'it'}_${it.slot}_${it.itemLevel}`;
+    if (typeof it.quality !== 'number' || !Number.isFinite(it.quality)) {
+      it.quality = it.isStarter ? 55 : rollItemQualityV21176(it.rarityId || 'common', seedStr);
+    }
+    if (SET_GEAR_SLOTS_V21176.has(it.slot)) {
+      if (!it.relicSetId || !RELIC_SET_DEFS_V21176[it.relicSetId]) {
+        // Default existing equipped gear to 성광의 검성 so returning players immediately have a clean set!
+        it.relicSetId = it.isStarter ? 'relic_astral' : rollRelicSetIdV21176(it.slot, seedStr, it.weaponTypeId);
+      }
+    } else {
+      it.relicSetId = null;
+    }
+    it._qualSetVer = ITEM_QUALITY_SET_VER;
+  }
 }
 
 function hydrateCharacter(c) {
@@ -1510,10 +1829,11 @@ function hydrateCharacter(c) {
   // V21.116: Enforce strict PURE INVESTED AGI >= 15 unlock AFTER ensureWeaponSystemSave (never auto-unlock on Lv.1 base stats!)
   if (!Array.isArray(c.unlockedHiddenWeapons)) c.unlockedHiddenWeapons = [];
   const _hydPureAgiPost = Math.max(0, Math.floor(Number(c.allocStats?.agi || 0)));
+  const _hydEqHaste = Object.values(c.equipped || {}).reduce((acc, it) => acc + Math.max(0, Number(it?.stats?.haste || 0)), 0);
   const _hydOwnsDual = c.equipped?.weapon?.weaponTypeId === 'dual_blades'
     || (Array.isArray(c.bag) && c.bag.some((it) => it?.weaponTypeId === 'dual_blades'))
     || (Array.isArray(c.storage) && c.storage.some((it) => it?.weaponTypeId === 'dual_blades'));
-  if (_hydPureAgiPost >= 15 || c.dualBladesPureAgiUnlocked === true || _hydOwnsDual) {
+  if (_hydPureAgiPost >= 15 || _hydEqHaste >= DUAL_BLADES_REQ_HASTE || c.dualBladesPureAgiUnlocked === true || _hydOwnsDual) {
     c.dualBladesPureAgiUnlocked = true;
     c.dualBladesUnlocked = true;
     if (!c.unlockedHiddenWeapons.includes('dual_blades')) c.unlockedHiddenWeapons.push('dual_blades');
@@ -1527,19 +1847,10 @@ function hydrateCharacter(c) {
   (c.storage || []).forEach(ensureItemLevel);
   enforceBagCapacityToStorage(c, { notify: false });
   (c.merchantDeals || []).forEach((d) => { if (d && d.item) ensureItemLevel(d.item); });
-  // v21.56: One-time stat point budget rebalance (3pt/lv -> 2pt/lv)
-  if (!c._statRebalV2156) {
-    const lvNow = Math.max(1, Number(c.level || 1));
-    const newBudget = lvNow * STAT_PTS_PER_LV;
-    const alloc = c.allocStats || {};
-    const curSpent = ['str', 'vit', 'agi', 'dex', 'res'].reduce((s, k) => s + Math.max(0, Number(alloc[k] || 0)), 0);
-    const curTotal = curSpent + Math.max(0, Number(c.statPoints || 0));
-    if (curTotal > newBudget) {
-      c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0 };
-      c.statPoints = newBudget;
-    }
-    c._statRebalV2156 = true;
-  }
+  // V21.175: Manual stat allocation removed — zero out statPoints & allocStats cleanly (gear-farming system!)
+  c.allocStats = { str: 0, vit: 0, agi: 0, dex: 0, res: 0 };
+  c.statPoints = 0;
+  c._statRebalV2156 = true;
   // v21.99: One-time SP budget rebalance for Way A (1 SP earned every 3 character levels: floor(level / 3))
   if (!c._spRebalV2199) {
     const lvNowSp = Math.max(1, Number(c.level || 1));
@@ -1689,20 +2000,63 @@ function getActiveSetSummary() {
   if (!save) return [];
   const counts = {};
   Object.values(save.equipped || {}).forEach((item) => {
-    if (!item) return;
-    const sid = getTierSetIdForLevel(item.itemLevel || 1);
-    if (TIER_SET_DEFS[sid]) {
-      counts[sid] = (counts[sid] || 0) + 1;
+    if (!item || !SET_GEAR_SLOTS_V21176.has(item.slot)) return;
+    const def = getRelicSetDefForItem(item);
+    if (def) {
+      counts[def.id] = (counts[def.id] || 0) + 1;
     }
   });
   return Object.entries(counts)
     .map(([setId, count]) => ({
       setId,
-      tier: TIER_SET_DEFS[setId].tier || 1,
-      set: TIER_SET_DEFS[setId],
+      tier: 3,
+      set: RELIC_SET_DEFS_V21176[setId],
       count
     }))
-    .sort((a, b) => (b.count >= 2 ? 1 : 0) - (a.count >= 2 ? 1 : 0) || (b.tier - a.tier) || (b.count - a.count));
+    .sort((a, b) => (b.count >= 2 ? 1 : 0) - (a.count >= 2 ? 1 : 0) || (b.count - a.count) || RELIC_SET_ORDER_V21176.indexOf(a.setId) - RELIC_SET_ORDER_V21176.indexOf(b.setId));
+}
+
+// V21.176 Dynamic Relic Set Combat Buff State helpers (성광 10스택/해방 · 몽환 8초)
+function ensurePlayerRelicBuffState() {
+  if (!state.player.relicBuffs) {
+    state.player.relicBuffs = {
+      astralStacks: 0,
+      astralTimer: 0,
+      mirageTimer: 0
+    };
+  }
+  return state.player.relicBuffs;
+}
+
+function resetPlayerRelicBuffs() {
+  state.player.relicBuffs = {
+    astralStacks: 0,
+    astralTimer: 0,
+    mirageTimer: 0
+  };
+}
+
+function triggerRelicSetOnHit(isSkillHit = false) {
+  if (!save || state.mode !== 'combat') return;
+  const rb = ensurePlayerRelicBuffState();
+  const sets = getActiveSetSummary();
+  const astralCnt = sets.find((s) => s.setId === 'relic_astral')?.count || 0;
+  const mirageCnt = sets.find((s) => s.setId === 'relic_mirage')?.count || 0;
+  if (astralCnt >= 4) {
+    const prev = rb.astralStacks || 0;
+    rb.astralStacks = Math.min(10, prev + 1);
+    rb.astralTimer = 12.0;
+    if (astralCnt >= 6 && prev < 10 && rb.astralStacks === 10) {
+      spawnFloatingText('🌌 성광 해방!', state.player.x, state.player.z, '#38bdf8');
+    }
+  }
+  if (isSkillHit && mirageCnt >= 4) {
+    const wasOff = (rb.mirageTimer || 0) <= 0;
+    rb.mirageTimer = 8.0;
+    if (wasOff) {
+      spawnFloatingText('🌙 몽환 발동!', state.player.x, state.player.z, '#c084fc');
+    }
+  }
 }
 
 function getPlayerStats() {
@@ -1711,51 +2065,120 @@ function getPlayerStats() {
   const wt = WEAPON_TYPES[eqWep?.weaponTypeId] || WEAPON_TYPES[job.starterWeapon];
   const rar = RARITIES[eqWep?.rarityId] || RARITIES.common;
   const buffBonus = getActiveBuffStatBonuses(state.player.activeBuffs);
+  const charLv = Math.max(1, Math.floor(Number(save.level || 1)));
 
+  const combatStats = {
+    sharpness: 0,
+    mastery: 0,
+    breaker: 0,
+    haste: 0,
+    fortitude: 0,
+    focus: 0
+  };
   const totalStats = {
-    str: (job.baseStats.str || 0) + (save.allocStats.str || 0) + buffBonus.str,
-    vit: (job.baseStats.vit || 0) + (save.allocStats.vit || 0) + buffBonus.vit,
-    agi: (job.baseStats.agi || 0) + (save.allocStats.agi || 0) + buffBonus.agi,
-    dex: (job.baseStats.dex || 0) + (save.allocStats.dex || 0) + buffBonus.dex,
-    res: (job.baseStats.res || 0) + (save.allocStats.res || 0) + buffBonus.res
+    str: 10 + (charLv - 1),
+    vit: 10 + (charLv - 1),
+    agi: 10,
+    dex: 10,
+    res: 10,
+    ...combatStats
   };
 
-  const addStatObj = (obj) => {
-    if (!obj) return;
-    Object.entries(obj).forEach(([k, v]) => { if (totalStats[k] !== undefined) totalStats[k] += v; });
+  let legacyBonusAtk = 0;
+  let legacyBonusHp = 0;
+  const addStatObj = (obj, legacyScaleMult = 1.0) => {
+    if (!obj || typeof obj !== 'object') return;
+    Object.entries(obj).forEach(([k, rawV]) => {
+      const v = Number(rawV || 0);
+      if (v <= 0) return;
+      if (combatStats[k] !== undefined) {
+        combatStats[k] += Math.round(v);
+      } else if (LEGACY_TO_COMBAT_STAT_MAP[k]) {
+        const mappedKey = LEGACY_TO_COMBAT_STAT_MAP[k];
+        combatStats[mappedKey] += Math.round(v * legacyScaleMult);
+        if (k === 'str') legacyBonusAtk += v * 1.4;
+        if (k === 'vit') legacyBonusHp += v * 4.5;
+      }
+    });
   };
 
-  let rawPatk = 16, rawMatk = 8, gearHp = 0, gearDef = 0;
+  addStatObj(buffBonus, 10.0);
+
+  let rawPatk = 18, rawMatk = 0, gearHp = 0, gearDef = 0;
 
   Object.values(save.equipped).forEach((item) => {
     if (!item) return;
     const eff = getEffectiveItemValues(item);
     if (item.slot === 'weapon') { rawPatk = eff.patk; rawMatk = eff.matk; gearDef += eff.def; }
     else { gearHp += eff.hp; gearDef += eff.def; }
-    addStatObj(item.stats);
+    addStatObj(item.stats, 1.0);
   });
 
   let setPatkPct = 0, setMatkPct = 0, setHpFlat = 0, setDefFlat = 0;
   let tierSetHpFlat = 0, tierSetDefFlat = 0;
   let setAspdPct = 0, setMspdPct = 0, setCdrPct = 0, setCritFlat = 0;
+  let setAddDmgPct = 0, setTotalDmgPct = 0, setCritDmgAdd = 0;
+  let setSkillDmgPct = 0, setUltDmgPct = 0, setIncapDmgAdd = 0;
+  let setHpPct = 0, setDefPct = 0, setHealShieldPct = 0, setDmgReducePct = 0;
+  let setDodgeCdrPct = 0, setPartyAuraAtkPct = 0, setPartyAuraDmgPct = 0;
 
-  // v21.81 Method B: All equipped tier sets (1/2/3단계) evaluate & stack independently at exact 1.0x displayed stats!
+  const rbLive = state?.player?.relicBuffs || { astralStacks: 0, astralTimer: 0, mirageTimer: 0 };
+  const inCombatLive = state?.mode === 'combat';
+  const astralStacksNow = (inCombatLive && (rbLive.astralTimer || 0) > 0) ? Math.min(10, Math.max(0, rbLive.astralStacks || 0)) : 0;
+  const mirageActiveNow = inCombatLive && (rbLive.mirageTimer || 0) > 0;
+
   const activeSets = getActiveSetSummary();
   activeSets.forEach(({ set, count }) => {
     (set?.bonuses || []).forEach((b) => {
       if (count >= b.req) {
-        addStatObj(b.stats);
-        setPatkPct += b.patkPct || 0; setMatkPct += b.matkPct || 0;
-        tierSetHpFlat += b.hpFlat || 0; tierSetDefFlat += b.defFlat || 0;
-        setAspdPct += b.aspdPct || 0; setMspdPct += b.mspdPct || 0;
-        setCdrPct += b.cdrPct || 0; setCritFlat += b.critFlat || 0;
+        if (b.patkPct) setPatkPct += b.patkPct;
+        if (b.hpFlat) tierSetHpFlat += b.hpFlat;
+        if (b.defFlat) tierSetDefFlat += b.defFlat;
+        if (b.hpPct) setHpPct += b.hpPct;
+        if (b.defPct) setDefPct += b.defPct;
+        if (b.aspdPct) setAspdPct += b.aspdPct;
+        if (b.mspdPct) setMspdPct += b.mspdPct;
+        if (b.cdrPct) setCdrPct += b.cdrPct;
+        if (b.critFlat) setCritFlat += b.critFlat;
+        if (b.addDmgPct) setAddDmgPct += b.addDmgPct;
+        if (b.totalDmgPct) setTotalDmgPct += b.totalDmgPct;
+        if (b.critDmgAdd) setCritDmgAdd += b.critDmgAdd;
+        if (b.skillDmgPct) setSkillDmgPct += b.skillDmgPct;
+        if (b.ultDmgPct) setUltDmgPct += b.ultDmgPct;
+        if (b.incapDmgAdd) setIncapDmgAdd += b.incapDmgAdd;
+        if (b.healShieldPct) setHealShieldPct += b.healShieldPct;
+        if (b.dmgReducePct) setDmgReducePct += b.dmgReducePct;
+        if (b.dodgeCdrPct) setDodgeCdrPct += b.dodgeCdrPct;
+        if (b.partyAuraAtkPct) {
+          setPartyAuraAtkPct += b.partyAuraAtkPct;
+          setPatkPct += b.partyAuraAtkPct;
+        }
+        if (b.partyAuraDmgPct) {
+          setPartyAuraDmgPct += b.partyAuraDmgPct;
+          setTotalDmgPct += b.partyAuraDmgPct;
+        }
+        if (b.astralStack4 && astralStacksNow > 0) {
+          setAddDmgPct += astralStacksNow * 0.018;
+          setAspdPct += astralStacksNow * 0.010;
+        }
+        if (b.astralRelease6 && astralStacksNow >= 10) {
+          setAddDmgPct += 0.12;
+          setDmgReducePct += 0.10;
+        }
+        if (b.mirageBuff4 && mirageActiveNow) {
+          setTotalDmgPct += 0.14;
+          setCritFlat += 0.08;
+        }
+        if (b.mirageBuff6 && mirageActiveNow) {
+          setTotalDmgPct += 0.14;
+          setCritFlat += 0.08;
+        }
       }
     });
   });
 
-  // Apply Equipped Pet Passive Bonuses
   const petB = getEquippedPetBonuses(save);
-  addStatObj(petB.stats);
+  addStatObj(petB.stats, 10.0);
   setPatkPct += petB.patkPct || 0;
   setMatkPct += petB.matkPct || 0;
   setHpFlat += petB.hpFlat || 0;
@@ -1765,41 +2188,82 @@ function getPlayerStats() {
   setCdrPct += petB.cdrPct || 0;
   setCritFlat += petB.critFlat || 0;
 
-  // Apply Guild Level Passive Bonuses
   const guildB = getGuildPassiveBonuses(save);
   setPatkPct += guildB.patkPct || 0;
   setMatkPct += guildB.matkPct || 0;
   setHpFlat += guildB.hpFlat || 0;
   setDefFlat += guildB.defFlat || 0;
 
-  // v21.95: Balanced 5-Stat System (STR = Flat ATK +1.6, VIT = HP +5 & DEF +0.5, AGI = MSPD + ASPD, DEX = CRIT + ASPD, RES = CDR)
-  // V21.158: Global -15% reduction to all attack power (applies across basic attacks, skills, HUD & companions)
-  const patk = Math.max(1, Math.round((rawPatk + totalStats.str * 1.6) * (1 + setPatkPct) * 0.85));
-  const matk = 0;
-  const maxHp = Math.round(230 + gearHp + totalStats.vit * 5.0 + tierSetHpFlat + setHpFlat * 0.50);
-  const maxMp = MP_SYSTEM_ENABLED
-    ? Math.round(100 + (save.level || 1) * 12 + totalStats.wil * 1 + totalStats.res * 1 + (petB.mpFlat || 0))
-    : 0;
-  const mpRegen = MP_SYSTEM_ENABLED
-    ? (5.5 + totalStats.res * 0.075 + totalStats.wil * 0.04)
-    : 0;
-  const def = Math.round(gearDef + totalStats.vit * 0.5 + tierSetDefFlat + setDefFlat * 0.50);
+  COMBAT_STAT_KEYS_V21175.forEach((ck) => { totalStats[ck] = combatStats[ck]; });
+  totalStats.dex = Math.round(combatStats.sharpness / 10);
+  totalStats.agi = Math.round(combatStats.haste / 10);
+  totalStats.res = Math.round(combatStats.focus / 10);
 
-  const moveSpeedPct = Math.min(0.45, totalStats.agi * 0.0025 + setMspdPct);
+  const lvBaseAtk = 14 + (charLv - 1) * 2.0;
+  const lvBaseHp = 260 + (charLv - 1) * 18;
+  const lvBaseDef = 6 + (charLv - 1) * 0.8;
+
+  const patk = Math.max(1, Math.round((rawPatk + lvBaseAtk + legacyBonusAtk) * (1 + setPatkPct) * 0.85));
+  const matk = 0;
+  const maxHp = Math.round((lvBaseHp + gearHp + legacyBonusHp + tierSetHpFlat + setHpFlat * 0.50) * (1 + setHpPct));
+  const maxMp = 0;
+  const mpRegen = 0;
+
+  // Weapon Quality (0~100) -> +0% ~ +20% Additional Damage (Lost Ark-style!)
+  const wepQualityNum = eqWep ? Math.max(0, Math.min(100, Math.round(Number(eqWep.quality ?? 50)))) : 0;
+  const weaponQualityDmgPct = wepQualityNum * 0.0020;
+  const addDmgPct = weaponQualityDmgPct + setAddDmgPct;
+  const globalDmgMult = (1 + addDmgPct) * (1 + setTotalDmgPct);
+
+  const critFromSharpness = combatStats.sharpness * COMBAT_STAT_COEFF.SHARPNESS_CRIT;
+  const wepEnhanceCrit = Math.max(0, Number(eqWep?.plus || 0)) * 0.008;
+  const crit = Math.min(1.0, (wt.critBonus || 0) + critFromSharpness + wepEnhanceCrit + setCritFlat);
+  const critDmgMult = Number((2.00 + setCritDmgAdd).toFixed(2));
+  const pvpCritDmgMult = Number((1.50 + setCritDmgAdd * 0.45).toFixed(2));
+
+  const skillDmgBonusPct = combatStats.mastery * COMBAT_STAT_COEFF.MASTERY_SKILL_DMG + setSkillDmgPct;
+  const ultSkillBonusPct = combatStats.mastery * COMBAT_STAT_COEFF.MASTERY_ULT_DMG + setUltDmgPct;
+  const skillDmgMult = 1 + skillDmgBonusPct;
+  const ultSkillBonusMult = 1 + ultSkillBonusPct;
+
+  const incapacitatedDmgBonus = combatStats.breaker * COMBAT_STAT_COEFF.BREAKER_INCAP_DMG + setIncapDmgAdd;
+
+  const hasteSpeedBonus = combatStats.haste * COMBAT_STAT_COEFF.HASTE_SPEED;
+  const hasteCdrBonus = combatStats.haste * COMBAT_STAT_COEFF.HASTE_CDR;
+  const moveSpeedPct = Math.min(0.40, hasteSpeedBonus + setMspdPct);
   const moveSpeed = 3.75 * (1 + moveSpeedPct);
-  const wepEnhanceAspd = Math.max(0, Number(eqWep?.plus || 0)) * 0.020;
-  const atkSpeedPct = Math.min(0.65, totalStats.agi * 0.0025 + totalStats.dex * 0.0018 + wepEnhanceAspd + setAspdPct);
+  const wepEnhanceAspd = Math.max(0, Number(eqWep?.plus || 0)) * 0.015;
+  const atkSpeedPct = Math.min(0.40, hasteSpeedBonus + wepEnhanceAspd + setAspdPct);
   const effectiveAtkCd = Math.max(0.34, wt.atkCd / (1 + atkSpeedPct));
-  const cdr = Math.min(0.42, totalStats.res * 0.0032 + setCdrPct);
-  const crit = Math.min(0.70, 0.06 + (wt.critBonus || 0) + totalStats.dex * 0.0022 + Math.max(0, Number(eqWep?.plus || 0)) * 0.010 + setCritFlat);
+  const cdr = Math.min(0.55, hasteCdrBonus + setCdrPct);
+
+  const defPctBonus = combatStats.fortitude * COMBAT_STAT_COEFF.FORTITUDE_DEF + setDefPct;
+  const healShieldBonusPct = combatStats.fortitude * COMBAT_STAT_COEFF.FORTITUDE_HEAL_SH + setHealShieldPct;
+  const healShieldMult = 1 + healShieldBonusPct;
+  const baseDef = lvBaseDef + gearDef + tierSetDefFlat + setDefFlat * 0.50;
+  const def = Math.round(baseDef * (1 + defPctBonus));
+  const dmgReducePct = Math.min(0.45, setDmgReducePct);
+
+  const staggerDmgBonusPct = combatStats.focus * COMBAT_STAT_COEFF.FOCUS_STAGGER_DMG;
+  const ccDurationBonusPct = combatStats.focus * COMBAT_STAT_COEFF.FOCUS_CC_DUR;
+  const staggerDmgMult = 1 + staggerDmgBonusPct;
+  const ccDurationMult = 1 + ccDurationBonusPct;
+
   const [sk1, sk2, sk3] = getEquippedWeaponSkills();
 
   const weaponElement = eqWep?.element || 'none';
   const petElement = petB.pet?.element || 'none';
   const { powers: elementPowers, resonanceElem } = calcPlayerElementPowers(eqWep, petB.pet, petB.dupLv);
   const result = {
-    job, totalStats, activeSets,
+    job, totalStats, combatStats, activeSets,
     patk, matk, maxHp, maxMp, mpRegen, def, crit,
+    critDmgMult, pvpCritDmgMult,
+    wepQualityNum, weaponQualityDmgPct, addDmgPct, setTotalDmgPct, globalDmgMult,
+    skillDmgBonusPct, ultSkillBonusPct, skillDmgMult, ultSkillBonusMult,
+    incapacitatedDmgBonus,
+    defPctBonus, healShieldBonusPct, healShieldMult, dmgReducePct,
+    dodgeCdrPct: setDodgeCdrPct, partyAuraAtkPct: setPartyAuraAtkPct, partyAuraDmgPct: setPartyAuraDmgPct,
+    staggerDmgBonusPct, ccDurationBonusPct, staggerDmgMult, ccDurationMult,
     moveSpeed, moveSpeedPct, atkSpeedPct, effectiveAtkCd, cdr,
     weaponElement, petElement, elementPowers, resonanceElem,
     wepType: wt, wepItem: eqWep, wepGlow: rar.glow, sk1, sk2, sk3
@@ -5326,9 +5790,9 @@ const SAO_TUTORIAL_QUEST_DEFS = [
     id: 'tut_invest_stat',
     flagKey: 'investedStat',
     icon: '📊',
-    title: '특성포인트 투자하기',
-    desc: '인벤토리 [특성] 탭에서 특성 포인트를 1 이상 투자하세요.',
-    goLabel: '특성 탭 ›',
+    title: '전투 특성 확인하기',
+    desc: '인벤토리 [현재 능력치 / 전투 특성] 화면에서 장비로 얻은 6대 전투 특성을 확인하세요.',
+    goLabel: '전투 특성 ›',
     rewards: { col: 300, stone: 3 },
     rewardLabels: ['🪙 300 Col', '💎 강화석 ×3'],
     onGo: () => {
@@ -5496,11 +5960,10 @@ function syncTutorialQuestProgress(charObj = save, { notify = false } = {}) {
     if (hasExtraSlot || changedAnySlot) markIfNew('equippedGear');
   }
 
-  // [2] 특성포인트 투자하기
+  // [2] 전투 특성 확인하기 (장신구 장착 또는 전투 특성 탭 열람 시 달성)
   if (!f.investedStat) {
-    const a = charObj.allocStats || {};
-    const spent = ['str', 'vit', 'agi', 'dex', 'res'].reduce((s, k) => s + Math.max(0, Number(a[k] || 0)), 0);
-    if (spent >= 1) markIfNew('investedStat');
+    const eqAcc = charObj.equipped || {};
+    if (eqAcc.necklace || eqAcc.accessory || eqAcc.cloak) markIfNew('investedStat');
   }
 
   // [3] 무기 바꾸기
@@ -11352,6 +11815,7 @@ function clearBossCutinState() {
 }
 
 function clearCombatEntities() {
+  if (typeof resetPlayerRelicBuffs === 'function') resetPlayerRelicBuffs();
   if (typeof cancelActiveSkillCharge === 'function') cancelActiveSkillCharge({ clearAnim: true });
   clearBossCutinState();
   state.allies.forEach((a) => scene.remove(a.mesh)); state.allies = [];
@@ -14186,14 +14650,16 @@ function isTargetInAimCone(tx, tz, aimX, aimZ, maxRange, minDot, targetRadius = 
 }
 
 function grantPartyHeal(ratio) {
-  const healAmt = Math.round(state.player.maxHp * ratio);
+  const fMult = Number(getPlayerStats()?.healShieldMult || 1.0);
+  const healAmt = Math.round(state.player.maxHp * ratio * fMult);
   state.player.hp = Math.min(state.player.maxHp, state.player.hp + healAmt);
   spawnFloatingText(`+${healAmt}`, state.player.x, state.player.z, '#4ade80');
-  state.allies.forEach((a) => { if (!a.downed) a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * ratio)); });
+  state.allies.forEach((a) => { if (!a.downed) a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * ratio * fMult)); });
 }
 
 function grantPartyShield(ratio, duration = 0) {
-  const shAmt = Math.round(state.player.maxHp * ratio);
+  const fMult = Number(getPlayerStats()?.healShieldMult || 1.0);
+  const shAmt = Math.round(state.player.maxHp * ratio * fMult);
   state.player.shield = Math.min(Math.round(state.player.maxHp * 0.65), Math.round((state.player.shield || 0) + shAmt));
   if (duration > 0) {
     state.player.shieldTimer = Math.max(state.player.shieldTimer || 0, duration);
@@ -14361,7 +14827,12 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
   if (!mob || mob.hp <= 0) return;
   let finalDmg = dmg;
   if (elemInfo && elemInfo.mult !== 1.0) finalDmg = Math.max(1, Math.round(finalDmg * elemInfo.mult));
-  if (mob.isMidBoss && mob.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
+  const isMobIncap = (mob.staggeredTimer || 0) > 0 || (mob.parryStunTimer || 0) > 0;
+  if (mob.isMidBoss && (mob.staggeredTimer || 0) > 0) finalDmg = Math.round(finalDmg * 1.30);
+  if (!fromRemote && isMobIncap) {
+    const brkBonus = Number(getPlayerStats()?.incapacitatedDmgBonus || 0);
+    if (brkBonus > 0) finalDmg = Math.round(finalDmg * (1 + brkBonus));
+  }
 
   if (mob.mesh?.userData?.animCtrl) mob.mesh.userData.animCtrl.triggerHit();
   combatVfx.spawnHitSparks({
@@ -14471,7 +14942,8 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
     const midMaxStagger = (380 + extraPeers * 110) * breakRes;
     mob.stagger = Math.min(100, mob.stagger + (staggerGain / midMaxStagger) * 100);
     if (mob.stagger >= 100) {
-      mob.stagger = 0; mob.staggeredTimer = 2.6;
+      const ccM = Number(getPlayerStats()?.ccDurationMult || 1.0);
+      mob.stagger = 0; mob.staggeredTimer = Number((2.6 * ccM).toFixed(2));
       mob.staggerBreakCount = (mob.staggerBreakCount || 0) + 1;
       showToast('💥 중간보스 무력화(STAGGER BREAK)!');
     }
@@ -14566,7 +15038,7 @@ function handleDungeonVictory() {
     ? `<div style="margin-top:8px;color:#fb7185;font-size:11.5px;font-weight:900">🔓 [${dg.floor}층 보스 레이드] 출격 개방!</div>`
     : '';
   const lvUpHtml = lvRes.gainedLevels > 0
-    ? `<div class="result-lvup-banner">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · ${lvRes.gainedSp > 0 ? `스킬 +${lvRes.gainedSp} SP` : `다음 SP: Lv.${Math.ceil((lvRes.endLv + 1) / 3) * 3}`})</div>`
+    ? `<div class="result-lvup-banner">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (기본 능력치 자동 성장 · ${lvRes.gainedSp > 0 ? `스킬 +${lvRes.gainedSp} SP` : `다음 SP: Lv.${Math.ceil((lvRes.endLv + 1) / 3) * 3}`})</div>`
     : '';
   const unlockHtml = newlyUnlocked.length > 0
     ? `<div style="margin-top:6px;color:#c084fc;font-size:11.5px;font-weight:900">⚡ 신규 스킬 해금: ${newlyUnlocked.map((sid) => SKILLS[sid].name).join(', ')}!</div>`
@@ -14625,7 +15097,7 @@ function performAttack(skillObj = null) {
   const range = (skillObj?.id === 'sonic_leap' || skillObj?.id === 'flashing_penetrator' || skillObj?.id === 'phantom_rush')
     ? 4.5
     : (skillObj?.id === 'luminous_sting' ? 4.85 : (skillObj?.id === 'star_splash' ? 4.65 : (skillObj?.id === 'nova_ascension' ? 4.45 : (skillObj?.id === 'quadruple_pain' ? 4.25 : (skillObj?.id === 'vorpal_strike' ? 3.95 : (skillObj?.id === 'sunlight_slant' ? 3.45 : (skillObj?.range || wt.range)))))));
-  const staggerGain = skillObj ? skillObj.stagger : 2.5;
+  const staggerGain = Math.max(1, Number(((skillObj ? skillObj.stagger : 2.5) * (stats.staggerDmgMult || 1.0)).toFixed(2)));
   const scale = skillObj ? skillObj.scale : wt.scale;
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
 
@@ -14659,6 +15131,11 @@ function performAttack(skillObj = null) {
   const isSk3 = Boolean(skillObj && stats.sk3 && skillObj.id === stats.sk3.id);
   const skSlotNum = isSk3 ? 3 : (isSk2 ? 2 : 1);
   const skActionKey = isSk3 ? 'skill3' : (isSk2 ? 'skill2' : 'skill1');
+  const globalDmgMult = Number(stats.globalDmgMult || 1.0);
+  const skillPowerMult = globalDmgMult * (skillObj ? ((stats.skillDmgMult || 1.0) * (isSk3 ? (stats.ultSkillBonusMult || 1.0) : 1.0)) : 1.0);
+  const pveCritMult = Number(stats.critDmgMult || 2.0);
+  const pvpCritMult = Number(stats.pvpCritDmgMult || 1.5);
+  triggerRelicSetOnHit(Boolean(skillObj));
   if (pCtrl) {
     pCtrl.setLocomotion('idle', 1.0);
     if (skillObj) pCtrl.triggerSkill(skSlotNum, skillObj.id);
@@ -14707,9 +15184,10 @@ function performAttack(skillObj = null) {
 
     const isCritHit = Math.random() < Math.min(0.96, stats.crit + critBonus);
     const effAtkStat = skillObj ? stats.patk : getEffectiveBasicAttackPatk(stats.patk);
-    const rawScaled = (effAtkStat * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
+    const duelIncapMult = (opp.parryStunTimer || 0) > 0 ? (1 + Number(stats.incapacitatedDmgBonus || 0) * 0.5) : 1.0;
+    const rawScaled = (effAtkStat * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio * skillPowerMult * duelIncapMult;
     const minHit = ratio >= 0.8 ? 18 : 4;
-    const pvpDmg = Math.max(minHit, Math.round(rawScaled * (isCritHit ? 1.20 : 1.0) * 0.56));
+    const pvpDmg = Math.max(minHit, Math.round(rawScaled * (isCritHit ? pvpCritMult : 1.0) * 0.56));
 
     if (state.duel.isAi) {
       if (opp.invulnTimer > 0) {
@@ -14805,8 +15283,8 @@ function performAttack(skillObj = null) {
   } = {}) => {
     if (state.mode !== 'combat' || state.player.downed) return;
     const isCritHit = Math.random() < Math.min(0.96, stats.crit + critBonus);
-    const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-    const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
+    const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio * skillPowerMult;
+    const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
     const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
     state.shakeTimer = Math.max(state.shakeTimer || 0, shake);
 
@@ -15048,8 +15526,8 @@ function performAttack(skillObj = null) {
     const applyHowlTauntAndPulse = () => {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
-      const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const shoutDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * skillPowerMult;
+      const shoutDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.20);
       spawnFloatingText('📣 하울! 어그로 집중', state.player.x, state.player.z, '#fb923c');
 
@@ -15168,8 +15646,8 @@ function performAttack(skillObj = null) {
     const dealSunlightSlantHit = () => {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
-      const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * skillPowerMult;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.22);
 
       if (state.combatType === 'dungeon') {
@@ -15260,8 +15738,8 @@ function performAttack(skillObj = null) {
       const sx = state.player.x;
       const sz = state.player.z;
       const isCritHit = Math.random() < stats.crit;
-      const rawHit = stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-      const blastDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * skillPowerMult;
+      const blastDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.22);
 
       // Radiant Sanctuary Dome + Expanding Golden/Cyan Knockback Shockwaves
@@ -15380,8 +15858,8 @@ function performAttack(skillObj = null) {
     const dealVerticalArcStrike = (ratio, shakeAmt) => {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
-      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio * skillPowerMult;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -15576,8 +16054,8 @@ function performAttack(skillObj = null) {
     const dealHorizontalSquareStrike = (ratio, shakeAmt) => {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
-      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio * skillPowerMult;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -15719,8 +16197,8 @@ function performAttack(skillObj = null) {
     const dealSharpNailStrike = (ratio, shakeAmt) => {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < stats.crit;
-      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio * skillPowerMult;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -15865,8 +16343,8 @@ function performAttack(skillObj = null) {
     const dealNovaStrike = (ratio, shakeAmt, isFinisher = false) => {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
-      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio * skillPowerMult;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -16047,8 +16525,8 @@ function performAttack(skillObj = null) {
     const dealQuadruplePainStrike = (ratio, shakeAmt, isFinisher = false) => {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.12) : stats.crit);
-      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio * skillPowerMult;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -16170,8 +16648,8 @@ function performAttack(skillObj = null) {
     const dealLuminousStingStrike = (ratio, shakeAmt, isFinisher = false) => {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
-      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio * skillPowerMult;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -16317,8 +16795,8 @@ function performAttack(skillObj = null) {
     const dealStarSplashStrike = (ratio, shakeAmt, isFinisher = false) => {
       if (state.mode !== 'combat' || state.player.downed) return;
       const isCritHit = Math.random() < (isFinisher ? Math.min(0.95, stats.crit + 0.15) : stats.crit);
-      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio;
-      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? 1.20 : 1.0)));
+      const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio * skillPowerMult;
+      const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
       const strikeStagger = Math.max(1, Math.round(staggerGain * ratio));
       state.shakeTimer = Math.max(state.shakeTimer || 0, shakeAmt);
 
@@ -17318,8 +17796,8 @@ function performAttack(skillObj = null) {
 
   const isCrit = Math.random() < stats.crit;
   const effAtkForBasic = skillObj ? stats.patk : getEffectiveBasicAttackPatk(stats.patk);
-  const rawScaled = effAtkForBasic * (scale.phys || 0) + stats.matk * (scale.mag || 0);
-  const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? 1.20 : 1.0)));
+  const rawScaled = (effAtkForBasic * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * skillPowerMult;
+  const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? pveCritMult : 1.0)));
 
   if (state.combatType === 'dungeon') {
     if (wt.isRanged) {
@@ -17933,6 +18411,12 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     return;
   }
 
+  // V21.175: 파쇄(Breaker) bonus damage against staggered or parry-stunned boss!
+  if (!fromRemote && ((state.boss.staggeredTimer || 0) > 0 || (state.boss.parryStunTimer || 0) > 0)) {
+    const brkBonusB = Number(getPlayerStats()?.incapacitatedDmgBonus || 0);
+    if (brkBonusB > 0) dmg = Math.max(1, Math.round(dmg * (1 + brkBonusB)));
+  }
+
   // V21.162: Floor 6+ Bosses always have 10% permanent Damage Reduction (* 0.90) from Phase 1!
   if (!fromRemote && Number(state.boss.data?.floor || 0) >= 6) {
     dmg = Math.max(1, Math.round(dmg * 0.90));
@@ -18012,7 +18496,8 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     const bossMaxStagger = (540 + extraPeers * 150) * bossBreakRes;
     state.boss.stagger = Math.min(100, state.boss.stagger + (staggerGain / bossMaxStagger) * 100);
     if (state.boss.stagger >= 100) {
-      state.boss.stagger = 0; state.boss.staggeredTimer = 3.0; state.boss.staggerBreakCount = (state.boss.staggerBreakCount || 0) + 1;
+      const bossCcM = Number(getPlayerStats()?.ccDurationMult || 1.0);
+      state.boss.stagger = 0; state.boss.staggeredTimer = Number((3.0 * bossCcM).toFixed(2)); state.boss.staggerBreakCount = (state.boss.staggerBreakCount || 0) + 1;
       state.boss.castingSpecial = false; state.boss.regenTimer = 0; state.boss.shield = 0; state.boss.maxShield = 0; state.boss.shieldTimer = 0; state.boss.healTimer = 0; state.boss.boneFrenzyTimer = 0; removeBossShieldDome(state.boss);
       setMechanicBanner('⚡ 무력화(BREAK) 성공! 3초간 피해량 130%!');
       showToast('💥 보스 무력화(STAGGER BREAK)!');
@@ -18238,7 +18723,8 @@ function applyParryStunToEnemy(attacker = null) {
   if (!targetEnemy) return;
   const isDuelParry = state.combatType === 'duel';
   // V21.146: In Duel, Perfect Parry immediately stops skill motion & impacts and stuns for 0.80s!
-  const stunDur = isDuelParry ? 0.80 : 0.50;
+  const pveCcMult = isDuelParry ? 1.0 : Number(getPlayerStats()?.ccDurationMult || 1.0);
+  const stunDur = isDuelParry ? 0.80 : Number((0.50 * pveCcMult).toFixed(2));
   targetEnemy.parryStunTimer = Math.max(targetEnemy.parryStunTimer || 0, stunDur);
   targetEnemy.chargeTimer = 0;
   targetEnemy.swingTimer = 0;
@@ -18319,7 +18805,7 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
     // Standard Guard Block: 75% damage reduction, metallic spark, no hit flinch!
     const statsG = getPlayerStats();
     const incG = calcIncomingElementMult(attackerElem, statsG.weaponElement, statsG.petElement);
-    let guardedDmg = Math.max(Math.round(rawDmg * 0.06), Math.round(((rawDmg * incG.mult) - statsG.def * 0.48) * 0.26));
+    let guardedDmg = Math.max(Math.round(rawDmg * 0.06), Math.round(((rawDmg * incG.mult) - statsG.def * 0.48) * 0.26 * (1 - Number(statsG.dmgReducePct || 0))));
     state.shakeTimer = 0.07;
     combatVfx.spawnHitSparks({ x: state.player.x, y: 1.08, z: state.player.z, color: 0x7dd3fc, count: 8 });
     if (state.player.shield > 0) {
@@ -18342,7 +18828,7 @@ function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {})
 
   const stats = getPlayerStats();
   const inc = calcIncomingElementMult(attackerElem, stats.weaponElement, stats.petElement);
-  let actual = Math.max(Math.max(10, Math.round(rawDmg * 0.18)), Math.round((rawDmg * inc.mult) - stats.def * 0.48));
+  let actual = Math.max(Math.max(10, Math.round(rawDmg * 0.18)), Math.round(((rawDmg * inc.mult) - stats.def * 0.48) * (1 - Number(stats.dmgReducePct || 0))));
   state.shakeTimer = 0.14;
   if (state.player.shield > 0) {
     const absorbed = Math.min(state.player.shield, actual);
@@ -18581,7 +19067,7 @@ function handleVictory() {
   persistSave();
 
   const lvUpHtml = lvRes.gainedLevels > 0
-    ? `<div class="result-lvup-banner">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (특성 +${lvRes.gainedPts}pt · ${lvRes.gainedSp > 0 ? `스킬 +${lvRes.gainedSp} SP` : `다음 SP: Lv.${Math.ceil((lvRes.endLv + 1) / 3) * 3}`})</div>`
+    ? `<div class="result-lvup-banner">🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv} (기본 능력치 자동 성장 · ${lvRes.gainedSp > 0 ? `스킬 +${lvRes.gainedSp} SP` : `다음 SP: Lv.${Math.ceil((lvRes.endLv + 1) / 3) * 3}`})</div>`
     : '';
   const unlockHtml = newlyUnlocked.length > 0
     ? `<div style="margin-top:6px;color:#c084fc;font-size:11.5px;font-weight:900">⚡ 신규 스킬 해금: ${newlyUnlocked.map((sid) => SKILLS[sid].name).join(', ')}!</div>`
@@ -22306,6 +22792,7 @@ window.addEventListener('keydown', (e) => {
       || document.getElementById('inv-salvage-confirm-overlay')
       || document.getElementById('sao-party-floor-alert')
       || document.getElementById('sao-forge-rates-overlay')
+      || document.getElementById('sao-set-convert-overlay')
       || document.getElementById('sao-floor-box-result');
     if (customPop) { e.preventDefault(); customPop.remove(); return; }
     const aiCm = document.getElementById('modal-ai-confirm');
@@ -23145,7 +23632,7 @@ function triggerDodge() {
     dirZ = mz / len;
     state.player.rotY = Math.atan2(dirX, dirZ);
   }
-  state.player.dodgeCd = Math.max(0.75, stats.wepType.dodgeCd * (1 - stats.cdr));
+  state.player.dodgeCd = Math.max(0.65, stats.wepType.dodgeCd * (1 - stats.cdr) * (1 - Number(stats.dodgeCdrPct || 0)));
   state.player.invulnTimer = 0.38;
   state.player.dashDuration = 0.24;
   state.player.dashTimer = 0.24;
@@ -24021,6 +24508,19 @@ function updateHud() {
   if (eqPet.pet) boosterPills.push(`<span class="buff-pill pet-pill">${eqPet.pet.icon} ${eqPet.pet.name}${eqPet.dupLv > 0 ? `+${eqPet.dupLv}` : ''}</span>`);
   if ((save.boosters?.expBattles || 0) > 0) boosterPills.push(`<span class="buff-pill booster">✨ EXP+30% (${save.boosters.expBattles}판)</span>`);
   if ((save.boosters?.luckBattles || 0) > 0) boosterPills.push(`<span class="buff-pill booster">🍀 행운x1.5 (${save.boosters.luckBattles}판)</span>`);
+  if (state.mode === 'combat') {
+    const rbHud = state.player.relicBuffs || {};
+    if ((rbHud.astralStacks || 0) > 0 && (rbHud.astralTimer || 0) > 0) {
+      const isMaxA = rbHud.astralStacks >= 10;
+      boosterPills.push(`<span class="buff-pill" style="border-color:#38bdf8;color:#7dd3fc">🌌 ${isMaxA ? '성광 해방' : `성광 x${rbHud.astralStacks}`} (${Math.ceil(rbHud.astralTimer)}s)</span>`);
+    }
+    if ((rbHud.mirageTimer || 0) > 0) {
+      boosterPills.push(`<span class="buff-pill" style="border-color:#c084fc;color:#e9d5ff">🌙 몽환 (${Math.ceil(rbHud.mirageTimer)}s)</span>`);
+    }
+    if ((stats.partyAuraAtkPct || 0) > 0 || (stats.partyAuraDmgPct || 0) > 0) {
+      boosterPills.push(`<span class="buff-pill" style="border-color:#34d399;color:#6ee7b7">🛡️ 수호 오라</span>`);
+    }
+  }
   const nextBuffsHtml =
     boosterPills.join('') +
     buffEntries
@@ -24374,6 +24874,93 @@ function updateCdOverlay(id, val) {
 }
 
 // --- Modal Navigation ---
+// ==============================================================================
+// V21.176 LOST ARK-STYLE FREE RELIC SET CONVERSION MODAL (1-PIECE OR ALL 6-PIECE!)
+// ==============================================================================
+function openRelicSetConvertModal({ targetItem = null } = {}) {
+  if (!save) return;
+  const existing = document.getElementById('sao-set-convert-overlay');
+  if (existing) existing.remove();
+
+  const isSingle = Boolean(targetItem && SET_GEAR_SLOTS_V21176.has(targetItem.slot));
+  const equippedSetItems = Object.values(save.equipped || {}).filter((it) => it && SET_GEAR_SLOTS_V21176.has(it.slot));
+  if (!isSingle && equippedSetItems.length === 0) {
+    showToast('⚠️ 변환할 장착 장비(무기·방어구 5부위)가 없습니다.');
+    return;
+  }
+
+  const curSingleSetId = isSingle ? (getRelicSetDefForItem(targetItem)?.id || 'relic_astral') : null;
+  const overlay = document.createElement('div');
+  overlay.id = 'sao-set-convert-overlay';
+  overlay.className = 'sao-setconv-overlay';
+
+  const cardsHtml = RELIC_SET_ORDER_V21176.map((sid) => {
+    const def = RELIC_SET_DEFS_V21176[sid];
+    const isCur = isSingle && curSingleSetId === sid;
+    const bonusLines = def.bonuses
+      .map((b) => `<div class="sao-sc-bline"><span>${b.req}세트</span><em>${b.desc}</em></div>`)
+      .join('');
+    return `
+      <button type="button" class="sao-sc-card${isCur ? ' current' : ''}" data-pick-set="${sid}" style="border-color:${def.accent.bd};background:${def.accent.bg}">
+        <div class="sao-sc-head">
+          <strong style="color:${def.accent.col}">${def.displayName}</strong>
+          <small>${isCur ? '✓ 현재 적용' : def.tag}</small>
+        </div>
+        <div class="sao-sc-bonuses">${bonusLines}</div>
+      </button>
+    `;
+  }).join('');
+
+  overlay.innerHTML = `
+    <div class="sao-sc-modal" role="dialog" aria-modal="true">
+      <div class="sao-sc-top">
+        <div>
+          <div class="sao-sc-tag">AINCRAD RELIC // SET CONVERSION</div>
+          <h3 class="sao-sc-title">${isSingle ? `🔄 [${escapeSocialHtml(targetItem.name)}] 세트 변환` : `🔄 장착 장비 전체 세트 변환 (${equippedSetItems.length}부위)`}</h3>
+        </div>
+        <button type="button" class="sao-sc-x" id="btn-sao-sc-close">✕</button>
+      </div>
+      <div class="sao-sc-sub">원하는 유물 세트를 선택하면 비용 없이 즉시 변환됩니다. (2·4·6세트 자유 조합 가능!)</div>
+      <div class="sao-sc-grid">${cardsHtml}</div>
+    </div>
+  `;
+
+  const close = () => overlay.remove();
+  overlay.addEventListener('click', (ev) => {
+    if (ev.target === overlay) close();
+  });
+  overlay.querySelector('#btn-sao-sc-close')?.addEventListener('click', close);
+
+  overlay.querySelectorAll('[data-pick-set]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextSetId = btn.dataset.pickSet;
+      const def = RELIC_SET_DEFS_V21176[nextSetId];
+      if (!def) return;
+      if (isSingle) {
+        targetItem.relicSetId = nextSetId;
+        showToast(`🔄 [${targetItem.name}] → ${def.displayName} 세트로 변환 완료!`);
+      } else {
+        equippedSetItems.forEach((it) => {
+          it.relicSetId = nextSetId;
+        });
+        showToast(`🔄 장착 장비 ${equippedSetItems.length}부위 전체 → ${def.displayName} 세트 변환 완료!`);
+      }
+      persistSave();
+      syncPlayerMaxHp();
+      updateHud();
+      close();
+      // Refresh inventory modal cleanly to reflect the new set immediately!
+      const invM = document.getElementById('modal-inventory');
+      if (invM && !invM.classList.contains('hidden')) {
+        openInventoryModal('bag');
+        requestAnimationFrame(refreshWeaponIcons);
+      }
+    });
+  });
+
+  document.body.appendChild(overlay);
+}
+
 function closeAllModals() {
   if (typeof saoPcKeybinds !== 'undefined' && saoPcKeybinds.isListening()) saoPcKeybinds.cancelListening();
   document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden'));
@@ -24854,7 +25441,7 @@ function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
           return `<button type="button" class="sao-sk3-eq-btn${isHere ? ' on' : ''}" data-eq-sid="${sid}" data-eq-slot="${sIdx}">${isHere ? `✓ 슬롯${sIdx + 1}` : `슬롯${sIdx + 1}`}</button>`;
         }).join('')
       : (isViewingLockedDual
-          ? `<span class="sao-sk3-lock-pill">🔒 순수 민첩(AGI) 15 달성 시 이도류 해금 (현재 ${pureAgiNow}/15)</span>`
+          ? `<span class="sao-sk3-lock-pill">🔒 장비 파밍으로 질풍 특성 ${DUAL_BLADES_REQ_HASTE} 달성 시 이도류 해금 (현재 ${pureAgiNow}/${DUAL_BLADES_REQ_HASTE})</span>`
           : `<span class="sao-sk3-lock-pill">🔒 Lv.${unl.reqLevel} 달성 시 자동 해금 (현재 Lv.${save.level || 1})</span>`);
 
     return `
@@ -25020,16 +25607,20 @@ function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
 // ==============================================================================
 // V21.99 DUAL BLADES PURE AGI 15 UNLOCK & SAO AWAKENING ALERT MODAL
 // ==============================================================================
-const DUAL_BLADES_REQ_PURE_AGI = 15;
+const DUAL_BLADES_REQ_PURE_AGI = DUAL_BLADES_REQ_HASTE;
 
 function getPureInvestedAgi(charObj = save) {
-  return Math.max(0, Math.floor(Number(charObj?.allocStats?.agi || 0)));
+  if (!charObj) return 0;
+  if (charObj === save && typeof getPlayerStats === 'function') {
+    try { return Math.max(0, Math.floor(Number(getPlayerStats()?.combatStats?.haste || 0))); } catch {}
+  }
+  return Object.values(charObj.equipped || {}).reduce((acc, it) => acc + Math.max(0, Number(it?.stats?.haste || 0)), 0);
 }
 
 function isDualBladesUnlocked(charObj = save) {
   if (!charObj) return false;
   if (charObj.dualBladesPureAgiUnlocked === true) return true;
-  return getPureInvestedAgi(charObj) >= DUAL_BLADES_REQ_PURE_AGI;
+  return getPureInvestedAgi(charObj) >= DUAL_BLADES_REQ_HASTE;
 }
 
 function closeDualBladesUnlockModal() {
@@ -25304,8 +25895,26 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_176Note = {
+    version: 'v2.1.176 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[장비 품질 시스템(0~100) & 품질 등급 바 추가] 모든 장비·장신구에 0~100 품질 수치와 6단계 색상 바(불량 빨강·하급 노랑·보통 초록·상급 파랑·최상 보라·완벽 100 황금)를 인벤토리 타일과 장비 상세창에 표시 — 무기 품질은 추가 피해(+0~20%), 방어구 품질은 체력(+0~20%)·방어력(+0~12%), 장신구 품질은 6대 전투 특성 효율(75~120%)에 직접 반영',
+      '[로스트아크 스타일 오리지널 6대 유물 세트(2·4·6세트) 전면 개편] 무기·방어구 5부위(총 6부위)에 성광의 검성(추가피해·공속 10스택/해방) · 몽환의 환영(치적·지속피해 8초) · 암습의 사신(치명타 피해 극대화) · 격노의 군주(소드스킬·궁극기 폭딜) · 질주의 패왕(초고속 쿨감·공이속) · 수호의 서약(생존·파티 오라) 6종 유물 세트를 적용 (2·4·6세트 자유 조합 및 전투 HUD 실시간 버프 표시 지원)',
+      '[무료 원터치 세트 변환(🔄) 기능 추가] 인벤토리 세트 보너스 창(장착 장비 일괄 변환)과 장비 상세창(부위별 변환)에서 원하는 유물 세트로 비용 없이 즉시 변환 가능'
+    ]
+  };
+  const v2_1_175Note = {
+    version: 'v2.1.175',
+    date: '2026-12-10',
+    items: [
+      '[수동 스탯 투자 폐지 · 장비 파밍 중심 6대 전투 특성 시스템 전면 개편] 레벨업 시 직접 스탯을 찍는 방식을 폐지(기본 공격력·체력·방어력 레벨 자동 성장)하고, 오리지널 6대 전투 특성(예리·극의·파쇄·질풍·강인·집중)을 장비와 장신구 파밍으로 세팅하는 시스템으로 개편',
+      '[정밀 6대 전투 특성 공식 적용] 예리(1당 치명타 확률 +0.0358%, 치명타 피해 200% · PvP 150%) · 극의(1당 소드 스킬 피해 +0.055%, 3슬롯 궁극기 추가 +0.035%) · 파쇄(1당 무력화/경직 대상 피해 +0.0716%) · 질풍(1당 공/이속 +0.0172%, 쿨감 +0.0215%) · 강인(1당 방어력 +0.08%, 보호막/포션/힐 효율 +0.03%) · 집중(1당 무력화 피해 +0.0572%, 경직/그로기 지속 +0.03%)',
+      '[장신구 핵심 파밍 & 기존 장비 자동 변환] 목걸이(전투 특성 2종 대량)·반지·망토(1종 대량)·무기/방어구(1종 보조)에 랜덤 품질(84~116%)이 부여되며, 기존 보유 장비도 새 6대 전투 특성으로 자동 마이그레이션 · 히든 무기 [이도류] 해금 조건을 [질풍 특성 350 달성]으로 전환 (기존 해금 유저 유지)'
+    ]
+  };
   const v2_1_174Note = {
-    version: 'v2.1.174 (현재 버전)',
+    version: 'v2.1.174',
     date: '2026-12-10',
     items: [
       '[가드 이펙트 전면 개편 — 전방 방벽 발사 제거 & 무기 자체 발광 가드 모션 적용] 가드 버튼을 누를 때 앞으로 튀어나가던 곡면 방벽 이펙트(spawnShieldBurst)를 제거하고, 가드 모션과 함께 장착 중인 무기(검방패는 방패 포함) 자체가 밝게 빛나도록 변경 (초반 0.3초 퍼펙트 패링 구간 밝은 황금·백광 → 유지 중 하늘빛 오라, 가드 해제 시 원본 색상 즉시 복원)'
@@ -27436,7 +28045,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28544,6 +29153,15 @@ function animate(now) {
   if (tickActiveBuffs(state.player.activeBuffs, dt)) {
     syncPlayerMaxHp();
   }
+  if (state.player.relicBuffs) {
+    if ((state.player.relicBuffs.astralTimer || 0) > 0) {
+      state.player.relicBuffs.astralTimer = Math.max(0, state.player.relicBuffs.astralTimer - dt);
+      if (state.player.relicBuffs.astralTimer <= 0) state.player.relicBuffs.astralStacks = 0;
+    }
+    if ((state.player.relicBuffs.mirageTimer || 0) > 0) {
+      state.player.relicBuffs.mirageTimer = Math.max(0, state.player.relicBuffs.mirageTimer - dt);
+    }
+  }
 
   if (state.mode === 'town') {
     const modalOpen = isAnyModalOpen();
@@ -29616,7 +30234,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.174';
+const SAO_CLIENT_VERSION = '2.1.176';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -32554,104 +33172,139 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
     // v21.56: Inventory Detail Popup (place Attack Speed & Crit INSIDE the inner stat box + remove "세트:" line) & sync 2pt/lv text!
     if (modalId === 'modal-inventory' && save) {
-      // 1) Sync hardcoded "특성 +3" -> "특성 +2" and "총 (lv*3)pt" -> "총 (lv*2)pt"
-      const curLvNum = Math.max(1, Number(save.level || 1));
+      // 1) V21.175: Clean Inventory Header EXP subtitle & Trait Tile (No Manual Stat Allocation!)
       const invTxtW = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let invTn;
       while ((invTn = invTxtW.nextNode())) {
         const v = invTn.nodeValue || '';
         if (!v) continue;
-        // v21.108: NEVER rewrite Set Bonus cards (.sao-allsets-shell) or Item Detail cards (.inv-detail-card)!
-        if (invTn.parentElement?.closest?.('.sao-allsets-shell, .sao-allsets-card, .inv-detail-card, .sao-inv-av-stage')) continue;
+        if (invTn.parentElement?.closest?.('.sao-allsets-shell, .sao-allsets-card, .inv-detail-card, .sao-inv-av-stage, #sao-combat-stats-pane')) continue;
         let nv = v;
-        if (nv.includes('특성 +3')) nv = nv.replace(/특성\s*\+3/g, `특성 +${STAT_PTS_PER_LV}`);
-        if (nv.includes('스킬 +1') && !nv.includes('3레벨당')) nv = nv.replace(/스킬\s*\+1/g, '3레벨당 스킬 +1');
-        if (/총\s*\d+pt/.test(nv)) nv = nv.replace(/총\s*\d+pt/g, `총 ${curLvNum * STAT_PTS_PER_LV}pt`);
-        // v21.95 + v21.108: Strict per-point decimal stat description simplifier (ONLY matches 0.xx% stat rows, NEVER integer set bonuses!)
-        if (/공격력\s*\+0\.\d+%/.test(nv)) nv = '공격력 증가';
-        else if (/^최대\s*HP\s*\+[12](?:\.\d+)?$/i.test(nv.trim())) nv = '최대 체력 · 방어력 증가';
-        else if (/이동속도\s*\+0\.\d+%.*공격속도/i.test(nv) || /^이동속도 · 공격속도 증가/.test(nv)) {
-          const pAgi = getPureInvestedAgi(save);
-          const dUnl = isDualBladesUnlocked(save);
-          nv = dUnl ? '이동속도 · 공격속도 증가 (✅ 이도류 해금)' : `이동속도 · 공격속도 증가 (민첩 투자 ${pAgi}/15 → 이도류)`;
+        if (/레벨업\s*시\s*특성\s*\+\d+/.test(nv)) {
+          nv = nv.replace(/레벨업\s*시\s*특성\s*\+\d+\s*·\s*/g, '장비 파밍 특성 · ');
         }
-        else if (/^공격속도\s*\+0\.\d+%$/i.test(nv.trim())) nv = '치명타 확률 · 공격속도 증가';
-        else if (/^스킬\s*쿨감\s*\+0\.\d+%$/i.test(nv.trim())) nv = '스킬 쿨타임 감소';
+        if (nv.includes('스킬 +1') && !nv.includes('3레벨당')) {
+          nv = nv.replace(/스킬\s*\+1/g, '3레벨당 스킬 +1');
+        }
+        if (/^\s*0\s*pt\s*$/i.test(nv) && invTn.parentElement?.closest?.('#inv-btn-trait, .inv-trait-btn, button')) {
+          nv = '6대 특성';
+        }
         if (nv !== v) invTn.nodeValue = nv;
       }
 
-      // [v21.91] Highlight Unspent Stat Points inside Inventory (Stats button, Remaining Points Banner & '+' buttons)
-      const remStatPts = Math.max(0, Math.floor(Number(save.statPoints || 0)));
-      const hasRemStatPts = remStatPts > 0;
-      root.querySelectorAll('button').forEach((b) => {
-        const bTxt = (b.textContent || '').trim();
-        if (/^(?:📊\s*)?(?:현재\s*)?능력치/.test(bTxt) && !b.closest('.inv-detail-card')) {
-          b.classList.toggle('sao-stat-btn-highlight', hasRemStatPts);
-          let tag = b.querySelector('.sao-stat-pt-pill');
-          if (hasRemStatPts) {
-            if (!tag) {
-              tag = document.createElement('span');
-              tag.className = 'sao-stat-pt-pill';
-              b.appendChild(tag);
-            }
-            const wantPill = `+${remStatPts}`;
-            if (tag.textContent !== wantPill) tag.textContent = wantPill;
-          } else if (tag) {
-            tag.remove();
-          }
-        }
-        if (bTxt === '+' && !b.disabled) {
-          const rowText = b.parentElement?.parentElement?.textContent || b.parentElement?.textContent || '';
-          if (/(?:STR|VIT|AGI|DEX|RES|힘|활력|민첩|재주|수완)/.test(rowText)) {
-            b.classList.toggle('sao-stat-plus-glow', hasRemStatPts);
-          }
-        }
+      root.querySelectorAll('.sao-stat-pt-pill, .sao-trait-star-badge').forEach((n) => n.remove());
+      root.querySelectorAll('.sao-stat-btn-highlight, .sao-trait-tile-has-pts').forEach((n) => {
+        n.classList.remove('sao-stat-btn-highlight', 'sao-trait-tile-has-pts');
       });
 
-      // V21.116: Single crisp gold star (★) on top-right corner of the '특성' tile when stat points can be invested!
-      root.querySelectorAll('button, div').forEach((el) => {
-        if (el.closest('.inv-detail-card, .sao-allsets-shell, .sao-rem-stat-box-glow')) return;
-        if (el.querySelector('button')) return;
-        const cleanT = (el.textContent || '').replace(/[★☆⭐]/g, '').replace(/\s+/g, ' ').trim();
-        if (!/^특성(?:\s*\d+\s*pt)?$/i.test(cleanT)) return;
-        const parentT = el.parentElement
-          ? (el.parentElement.textContent || '').replace(/[★☆⭐]/g, '').replace(/\s+/g, ' ').trim()
-          : '';
-        if (parentT && /^특성(?:\s*\d+\s*pt)?$/i.test(parentT)) return;
-        el.classList.toggle('sao-trait-tile-has-pts', hasRemStatPts);
-        let star = el.querySelector(':scope > .sao-trait-star-badge');
-        if (hasRemStatPts) {
-          if (!star) {
-            star = document.createElement('span');
-            star.className = 'sao-trait-star-badge';
-            star.setAttribute('aria-hidden', 'true');
-            star.textContent = '★';
-            el.appendChild(star);
-          }
-        } else if (star) {
-          star.remove();
+      const rightBody = root.querySelector('.inv-right-body');
+      const rightHdr = root.querySelector('.inv-right-header');
+      const rightTxt = rightBody ? (rightBody.textContent || '') : '';
+      const isLegacyStatsPanel = Boolean(
+        rightBody && (
+          rightBody.querySelector('#sao-combat-stats-pane') ||
+          rightTxt.includes('잔여 특성 포인트') ||
+          (rightTxt.includes('STR') && rightTxt.includes('VIT') && rightTxt.includes('AGI'))
+        )
+      );
+      if (isLegacyStatsPanel && rightBody) {
+        if (typeof markTutorialQuestFlag === 'function') {
+          markTutorialQuestFlag('investedStat', { notify: false });
         }
-      });
-      root.querySelectorAll('div').forEach((d) => {
-        if (d.children.length > 4) return;
-        const t = (d.textContent || '').trim();
-        if (t.startsWith('잔여 특성 포인트:') && t.length < 75) {
-          d.classList.toggle('sao-rem-stat-box-glow', hasRemStatPts);
-          let pill = d.querySelector('.sao-rem-stat-tag');
-          if (hasRemStatPts) {
-            if (!pill) {
-              pill = document.createElement('span');
-              pill.className = 'sao-rem-stat-tag';
-              pill.textContent = '✨ 투자 가능';
-              const resetBtn = d.querySelector('button');
-              if (resetBtn) d.insertBefore(pill, resetBtn);
-              else d.appendChild(pill);
+        if (rightHdr) {
+          const hdrTitle = rightHdr.querySelector('span, strong, h4, h3');
+          if (hdrTitle && !hdrTitle.closest('button') && hdrTitle.textContent !== '📊 전투 특성 & 능력치') {
+            hdrTitle.textContent = '📊 전투 특성 & 능력치';
+          }
+        }
+        const stNow = getPlayerStats();
+        const cs6 = stNow.combatStats || {};
+        const hasteNow = Math.round(cs6.haste || 0);
+        const dualDone = isDualBladesUnlocked(save);
+        const statSig = `${save.level}|${stNow.patk}|${stNow.maxHp}|${stNow.def}|${Math.round(stNow.crit * 1000)}|${Math.round((stNow.critDmgMult || 2) * 100)}|${Math.round((stNow.addDmgPct || 0) * 1000)}|${COMBAT_STAT_KEYS_V21175.map((k) => cs6[k] || 0).join(',')}|${dualDone ? 1 : 0}`;
+        let customPane = rightBody.querySelector('#sao-combat-stats-pane');
+        if (!customPane || customPane.dataset.sig !== statSig) {
+          const rowsSpec = [
+            {
+              key: 'sharpness',
+              val: cs6.sharpness || 0,
+              effects: [`치명타 확률 +${((cs6.sharpness || 0) * COMBAT_STAT_COEFF.SHARPNESS_CRIT * 100).toFixed(2)}%`]
+            },
+            {
+              key: 'mastery',
+              val: cs6.mastery || 0,
+              effects: [
+                `소드 스킬 피해 +${(stNow.skillDmgBonusPct * 100).toFixed(2)}%`,
+                `3슬롯 궁극기 추가 +${(stNow.ultSkillBonusPct * 100).toFixed(2)}%`
+              ]
+            },
+            {
+              key: 'breaker',
+              val: cs6.breaker || 0,
+              effects: [`무력화·경직 대상 피해 +${(stNow.incapacitatedDmgBonus * 100).toFixed(2)}%`]
+            },
+            {
+              key: 'haste',
+              val: cs6.haste || 0,
+              effects: [
+                `공·이속 +${((cs6.haste || 0) * COMBAT_STAT_COEFF.HASTE_SPEED * 100).toFixed(2)}%`,
+                `스킬 쿨감 +${((cs6.haste || 0) * COMBAT_STAT_COEFF.HASTE_CDR * 100).toFixed(2)}%`
+              ]
+            },
+            {
+              key: 'fortitude',
+              val: cs6.fortitude || 0,
+              effects: [
+                `방어력 +${(stNow.defPctBonus * 100).toFixed(2)}%`,
+                `보호막·회복 효율 +${(stNow.healShieldBonusPct * 100).toFixed(2)}%`
+              ]
+            },
+            {
+              key: 'focus',
+              val: cs6.focus || 0,
+              effects: [
+                `무력화 피해 +${(stNow.staggerDmgBonusPct * 100).toFixed(2)}%`,
+                `경직·그로기 시간 +${(stNow.ccDurationBonusPct * 100).toFixed(2)}%`
+              ]
             }
-          } else if (pill) {
-            pill.remove();
-          }
+          ];
+
+          const cardsHtml = rowsSpec.map((r) => {
+            const def6 = COMBAT_STAT_DEFS_V21175[r.key];
+            return `
+              <div class="sao-cs6-row" style="border-left-color:${def6.color}">
+                <div class="sao-cs6-head">
+                  <span class="sao-cs6-name" style="color:${def6.color}">${def6.icon} ${def6.name}</span>
+                  <strong class="sao-cs6-val">${Math.round(r.val).toLocaleString()}</strong>
+                </div>
+                <div class="sao-cs6-eff">${r.effects.join(' · ')}</div>
+              </div>
+            `;
+          }).join('');
+
+          const html = `
+            <div id="sao-combat-stats-pane" class="sao-cs6-pane" data-sig="${statSig}">
+              <div class="sao-cs6-summary-grid">
+                <div class="sao-cs6-kpi"><span>공격력</span><strong>${stNow.patk.toLocaleString()}</strong></div>
+                <div class="sao-cs6-kpi"><span>최대 체력</span><strong>${stNow.maxHp.toLocaleString()}</strong></div>
+                <div class="sao-cs6-kpi"><span>방어력</span><strong>${stNow.def.toLocaleString()}</strong></div>
+                <div class="sao-cs6-kpi"><span>치명타 확률</span><strong>${(stNow.crit * 100).toFixed(1)}%</strong></div>
+                <div class="sao-cs6-kpi"><span>치명타 피해</span><strong>${Math.round((stNow.critDmgMult || 2.0) * 100)}%</strong></div>
+                <div class="sao-cs6-kpi"><span>추가 피해</span><strong style="color:#fde047">+${((stNow.addDmgPct || 0) * 100).toFixed(1)}%</strong></div>
+                <div class="sao-cs6-kpi"><span>스킬 쿨감</span><strong>${(stNow.cdr * 100).toFixed(1)}%</strong></div>
+                <div class="sao-cs6-kpi"><span>공속 / 이속</span><strong>+${Math.round((stNow.atkSpeedPct || 0) * 100)}% / +${Math.round((stNow.moveSpeedPct || 0) * 100)}%</strong></div>
+              </div>
+              <div class="sao-cs6-section-title">⚔️ 6대 전투 특성 <em>(장비·장신구 파밍 전용 · 수동 분배 없음)</em></div>
+              <div class="sao-cs6-list">${cardsHtml}</div>
+              <div class="sao-cs6-tip-box">
+                <div>💡 <strong>목걸이(특성 2종) · 반지 · 망토</strong> 파밍으로 원하는 전투 특성을 집중 세팅하세요!</div>
+                <div class="sao-cs6-dual-note">${dualDone ? '✅ 히든 무기 [이도류] 해금 완료!' : `🔒 히든 무기 [이도류] 해금: 질풍 특성 ${hasteNow} / ${DUAL_BLADES_REQ_HASTE}`}</div>
+              </div>
+            </div>
+          `;
+          rightBody.innerHTML = html;
         }
-      });
+      }
 
       // 2) Clean Equipment Detail Card: show crisp 3-tier Set label + Attack Speed / Crit INSIDE the inner stat box!
       const detCard = root.querySelector('.inv-detail-card');
@@ -32677,18 +33330,60 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           });
         }
         const detItemForSet = findSelectedItemByTitle(detCard, null);
-        const detTierDef = detItemForSet ? TIER_SET_DEFS[getTierSetIdForLevel(detItemForSet.itemLevel || 1)] : null;
+        if (detItemForSet) ensureItemLevel(detItemForSet);
+        const detRelicDef = detItemForSet ? getRelicSetDefForItem(detItemForSet) : null;
+        const detIsSetSlot = Boolean(detItemForSet && SET_GEAR_SLOTS_V21176.has(detItemForSet.slot));
+
         detCard.querySelectorAll('div').forEach((d) => {
           if (d.querySelector('div')) return;
           if (/^세트\s*:/.test((d.textContent || '').trim())) {
-            if (detTierDef) {
-              const wantTxt = `세트: ${detTierDef.displayName}`;
+            if (detIsSetSlot && detRelicDef) {
+              const wantTxt = `유물 세트: ${detRelicDef.displayName}`;
               if ((d.textContent || '').trim() !== wantTxt) d.textContent = wantTxt;
-              d.style.color = detTierDef.tier === 3 ? '#fbbf24' : (detTierDef.tier === 2 ? '#c084fc' : '#38bdf8');
+              d.style.color = detRelicDef.accent.col;
+              d.style.fontWeight = '900';
+            } else if (detItemForSet && !detIsSetSlot) {
+              const wantAccTxt = '장신구 (전투 특성 핵심 파밍 · 세트 미적용)';
+              if ((d.textContent || '').trim() !== wantAccTxt) d.textContent = wantAccTxt;
+              d.style.color = '#7dd3fc';
               d.style.fontWeight = '800';
             }
           }
         });
+
+        // V21.176: Inject Equipment Quality Bar (0~100) + Free Set Conversion Button inside `.inv-detail-card`!
+        if (detItemForSet && !detCard.querySelector('.sao-det-qbox')) {
+          const detBody = detCard.querySelector('.inv-detail-body') || detCard.querySelector('div');
+          if (detBody) {
+            const qVis = getItemQualityVisual(detItemForSet.quality ?? 50);
+            const qEffText = getItemQualityEffectSummary(detItemForSet);
+            const qBox = document.createElement('div');
+            qBox.className = `sao-det-qbox ${qVis.tierCls}`;
+            qBox.innerHTML = `
+              <div class="sao-det-qtop">
+                <span class="sao-det-qtitle">품질 <strong style="color:${qVis.color}">${qVis.q}</strong> <em style="color:${qVis.color};background:${qVis.bg}">${qVis.label}</em></span>
+                <span class="sao-det-qeff">${qEffText}</span>
+              </div>
+              <div class="sao-det-qtrack"><div class="sao-det-qfill" style="width:${qVis.q}%;background:${qVis.color};box-shadow:0 0 8px ${qVis.color}"></div></div>
+            `;
+            detBody.insertBefore(qBox, detBody.firstChild);
+
+            if (detIsSetSlot && detRelicDef) {
+              const convRow = document.createElement('div');
+              convRow.className = 'sao-det-setconv-row';
+              convRow.innerHTML = `
+                <span style="color:${detRelicDef.accent.col};font-weight:900">${detRelicDef.displayName}</span>
+                <button type="button" class="sao-det-setconv-btn">🔄 세트 변환</button>
+              `;
+              convRow.querySelector('.sao-det-setconv-btn')?.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                openRelicSetConvertModal({ targetItem: detItemForSet });
+              });
+              detBody.appendChild(convRow);
+            }
+          }
+        }
         if (!detCard.querySelector('.sao-inv-wep-extra')) {
           const detItem = findSelectedItemByTitle(detCard, null);
           if (detItem && detItem.slot === 'weapon') {
@@ -32958,31 +33653,28 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             ? `◆ 세트 보너스 <small class="sao-allsets-stack-pill">중첩 ${activeCountSets}종</small>`
             : `◆ 세트 보너스`;
 
-          let totStat = 0, totPatk = 0, totHp = 0, totDef = 0, totAspd = 0, totCrit = 0, totCdr = 0;
+          let totAddDmg = 0, totDmg = 0, totCrit = 0, totCritDmg = 0, totSkillDmg = 0, totCdr = 0, totAspd = 0, totHpPct = 0, totDefPct = 0, totDr = 0;
           activeSetsList.forEach(({ set, count }) => {
             (set.bonuses || []).forEach((b) => {
               if (count >= b.req) {
-                if (b.stats?.str) totStat += b.stats.str;
-                totPatk += b.patkPct || 0;
-                totHp += b.hpFlat || 0;
-                totDef += b.defFlat || 0;
-                totAspd += b.aspdPct || 0;
+                totAddDmg += b.addDmgPct || 0;
+                totDmg += (b.totalDmgPct || 0) + (b.partyAuraDmgPct || 0);
                 totCrit += b.critFlat || 0;
+                totCritDmg += b.critDmgAdd || 0;
+                totSkillDmg += b.skillDmgPct || 0;
                 totCdr += b.cdrPct || 0;
+                totAspd += b.aspdPct || 0;
+                totHpPct += b.hpPct || 0;
+                totDefPct += b.defPct || 0;
+                totDr += b.dmgReducePct || 0;
               }
             });
           });
 
-          const tierAccent = {
-            1: { col: '#38bdf8', bg: 'rgba(56, 189, 248, 0.13)', bd: 'rgba(56, 189, 248, 0.42)' },
-            2: { col: '#c084fc', bg: 'rgba(192, 132, 252, 0.14)', bd: 'rgba(192, 132, 252, 0.45)' },
-            3: { col: '#fbbf24', bg: 'rgba(251, 191, 36, 0.14)', bd: 'rgba(251, 191, 36, 0.48)' }
-          };
-
           const listHtml = activeSetsList.length === 0
-            ? `<div class="sao-allsets-empty">장착 중인 세트 장비가 없습니다. (같은 단계 장비 2·4·6·8개 장착 시 발동)</div>`
-            : activeSetsList.map(({ setId, set, tier, count }) => {
-                const ac = tierAccent[tier] || tierAccent[1];
+            ? `<div class="sao-allsets-empty">장착 중인 유물 세트 장비가 없습니다. (무기·방어구 5부위 중 2·4·6세트 발동)</div>`
+            : activeSetsList.map(({ setId, set, count }) => {
+                const ac = set.accent || { col: '#38bdf8', bg: 'rgba(56, 189, 248, 0.13)', bd: 'rgba(56, 189, 248, 0.42)' };
                 const isOpen = _saoExpandedSetIds.has(setId);
                 const activeReqs = (set.bonuses || []).filter((b) => count >= b.req).map((b) => b.req);
                 const statusBadge = activeReqs.length > 0
@@ -33000,7 +33692,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
                 return `
                   <div class="sao-as-group${isOpen ? ' is-open' : ''}" data-set-id="${setId}" style="border-color:${ac.bd};background:${ac.bg};">
                     <button type="button" class="sao-as-ghead" data-set-toggle="${setId}">
-                      <span class="sao-as-gname" style="color:${ac.col};">◆ ${set.displayName} <strong>(${count}/8)</strong></span>
+                      <span class="sao-as-gname" style="color:${ac.col};">${set.displayName} <strong>(${count}/6)</strong></span>
                       <span class="sao-as-gright">${statusBadge}<span class="sao-as-chev">${isOpen ? '▼' : '▶'}</span></span>
                     </button>
                     <div class="sao-as-rows">${rowsHtml}</div>
@@ -33009,15 +33701,18 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               }).join('');
 
           const sumParts = [];
-          if (totStat > 0) sumParts.push(`올스탯 +${totStat}`);
-          if (totPatk > 0) sumParts.push(`공격력 +${Math.round(totPatk * 100)}%`);
-          if (totHp > 0) sumParts.push(`HP +${totHp}`);
-          if (totDef > 0) sumParts.push(`방어 +${totDef}`);
-          if (totAspd > 0) sumParts.push(`공속 +${Math.round(totAspd * 100)}%`);
-          if (totCrit > 0) sumParts.push(`치명타 +${Math.round(totCrit * 100)}%`);
+          if (totAddDmg > 0) sumParts.push(`추가피해 +${Math.round(totAddDmg * 100)}%`);
+          if (totDmg > 0) sumParts.push(`피해량 +${Math.round(totDmg * 100)}%`);
+          if (totCrit > 0) sumParts.push(`치적 +${Math.round(totCrit * 100)}%`);
+          if (totCritDmg > 0) sumParts.push(`치피 +${Math.round(totCritDmg * 100)}%`);
+          if (totSkillDmg > 0) sumParts.push(`스킬피해 +${Math.round(totSkillDmg * 100)}%`);
           if (totCdr > 0) sumParts.push(`쿨감 +${Math.round(totCdr * 100)}%`);
+          if (totAspd > 0) sumParts.push(`공속 +${Math.round(totAspd * 100)}%`);
+          if (totHpPct > 0) sumParts.push(`체력 +${Math.round(totHpPct * 100)}%`);
+          if (totDefPct > 0) sumParts.push(`방어 +${Math.round(totDefPct * 100)}%`);
+          if (totDr > 0) sumParts.push(`피해감소 ${Math.round(totDr * 100)}%`);
           const sumHtml = sumParts.length > 0
-            ? `<div class="sao-allsets-total"><strong>총 적용 합산</strong><span>${sumParts.join(' · ')}</span></div>`
+            ? `<div class="sao-allsets-total"><strong>기본 발동 합산</strong><span>${sumParts.join(' · ')}</span></div>`
             : '';
 
           if (!shell) {
@@ -33032,6 +33727,16 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
             const hdrBtns = document.createElement('span');
             hdrBtns.className = 'sao-allsets-hdr-btns';
+            const convertAllBtn = document.createElement('button');
+            convertAllBtn.type = 'button';
+            convertAllBtn.className = 'sao-allsets-convert-btn';
+            convertAllBtn.textContent = '🔄 세트 변환';
+            convertAllBtn.addEventListener('click', (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              openRelicSetConvertModal({ targetItem: null });
+            });
+            hdrBtns.appendChild(convertAllBtn);
             const toggleAllBtn = document.createElement('button');
             toggleAllBtn.type = 'button';
             toggleAllBtn.className = 'sao-allsets-toggle-all';
@@ -33600,7 +34305,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           });
           Array.from(tile.children || []).forEach((ch) => {
             if (ch === iconHolder || ch === lockBadgeEl || isLvOrTagBadge(ch)) return;
-            if (ch.classList.contains('sao-inv-lv-badge') || ch.classList.contains('sao-inv-plus-badge') || ch.classList.contains('sao-inv-lock-badge')) return;
+            if (ch.classList.contains('sao-inv-lv-badge') || ch.classList.contains('sao-inv-plus-badge') || ch.classList.contains('sao-inv-lock-badge') || ch.classList.contains('sao-tile-qbar') || ch.classList.contains('sao-tile-qnum')) return;
             if (isExplicitIconClass(ch)) ch.remove();
           });
 
@@ -33619,6 +34324,33 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               lb.textContent = '🔒';
               tile.appendChild(lb);
             }
+          }
+
+          // V21.176: Crisp Colored Quality Bar (0~100) along bottom edge of every equipment tile!
+          if (item && typeof item.quality === 'number') {
+            const qVisT = getItemQualityVisual(item.quality);
+            let qBar = tile.querySelector(':scope > .sao-tile-qbar');
+            if (!qBar) {
+              qBar = document.createElement('span');
+              qBar.className = 'sao-tile-qbar';
+              qBar.innerHTML = `<span class="sao-tile-qfill"></span>`;
+              tile.appendChild(qBar);
+            }
+            const qFill = qBar.querySelector('.sao-tile-qfill');
+            if (qFill) {
+              const wantW = `${Math.max(6, qVisT.q)}%`;
+              if (qFill.style.width !== wantW) qFill.style.width = wantW;
+              if (qFill.style.backgroundColor !== qVisT.color) qFill.style.backgroundColor = qVisT.color;
+            }
+            let qNum = tile.querySelector(':scope > .sao-tile-qnum');
+            if (!qNum) {
+              qNum = document.createElement('span');
+              qNum.className = 'sao-tile-qnum';
+              tile.appendChild(qNum);
+            }
+            const wantQStr = String(qVisT.q);
+            if (qNum.textContent !== wantQStr) qNum.textContent = wantQStr;
+            if (qNum.style.color !== qVisT.color) qNum.style.color = qVisT.color;
           }
         });
       };
@@ -43518,6 +44250,365 @@ function ensureResponsivePcLandscapeUI() {
         font-size: 11px;
         font-weight: 900;
         cursor: pointer;
+      }
+
+      /* =====================================================================
+         V21.175 GEAR-FARMING 6 COMBAT STATS DASHBOARD INSIDE #modal-inventory
+         ===================================================================== */
+      .sao-cs6-pane {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .sao-cs6-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 5px;
+      }
+      @media (max-width: 520px) {
+        .sao-cs6-summary-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .sao-cs6-kpi {
+        background: rgba(15, 23, 42, 0.88);
+        border: 1px solid rgba(124, 92, 191, 0.42);
+        border-radius: 8px;
+        padding: 6px 7px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+      }
+      .sao-cs6-kpi span {
+        font-size: 10px;
+        color: #94a3b8;
+        font-weight: 700;
+      }
+      .sao-cs6-kpi strong {
+        font-size: 12.5px;
+        color: #f8fafc;
+        font-weight: 900;
+      }
+      .sao-cs6-section-title {
+        font-size: 12px;
+        font-weight: 900;
+        color: #e2e8f0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: wrap;
+        padding: 2px 2px 0;
+      }
+      .sao-cs6-section-title em {
+        font-style: normal;
+        font-size: 10.5px;
+        font-weight: 700;
+        color: #7dd3fc;
+      }
+      .sao-cs6-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      @media (max-width: 520px) {
+        .sao-cs6-list {
+          grid-template-columns: 1fr;
+        }
+      }
+      .sao-cs6-row {
+        background: linear-gradient(155deg, rgba(22, 18, 42, 0.94), rgba(12, 15, 30, 0.96));
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        border-left-width: 3px;
+        border-radius: 9px;
+        padding: 7px 9px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .sao-cs6-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .sao-cs6-name {
+        font-size: 12.5px;
+        font-weight: 900;
+      }
+      .sao-cs6-val {
+        font-size: 13.5px;
+        font-weight: 900;
+        color: #ffffff;
+        font-variant-numeric: tabular-nums;
+      }
+      .sao-cs6-eff {
+        font-size: 10.5px;
+        color: #cbd5e1;
+        line-height: 1.38;
+      }
+      .sao-cs6-tip-box {
+        background: rgba(14, 165, 233, 0.11);
+        border: 1px solid rgba(56, 189, 248, 0.36);
+        border-radius: 9px;
+        padding: 7px 10px;
+        font-size: 11px;
+        line-height: 1.5;
+        color: #bae6fd;
+      }
+      .sao-cs6-dual-note {
+        margin-top: 3px;
+        font-weight: 900;
+        color: #fde047;
+      }
+
+      /* =====================================================================
+         V21.176 EQUIPMENT QUALITY BARS (TILES & DETAIL) + RELIC SET CONVERSION UI
+         ===================================================================== */
+      .sao-tile-qbar {
+        position: absolute !important;
+        left: 3px !important;
+        right: 3px !important;
+        bottom: 2px !important;
+        height: 3.5px !important;
+        border-radius: 999px !important;
+        background: rgba(2, 6, 23, 0.85) !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
+        z-index: 6 !important;
+      }
+      .sao-tile-qfill {
+        display: block !important;
+        height: 100% !important;
+        border-radius: 999px !important;
+      }
+      .sao-tile-qnum {
+        position: absolute !important;
+        left: 3px !important;
+        top: 2px !important;
+        padding: 0 3px !important;
+        border-radius: 4px !important;
+        background: rgba(2, 6, 23, 0.82) !important;
+        font-size: 9px !important;
+        font-weight: 900 !important;
+        line-height: 1.3 !important;
+        pointer-events: none !important;
+        z-index: 6 !important;
+        font-variant-numeric: tabular-nums !important;
+      }
+      .sao-det-qbox {
+        padding: 7px 9px;
+        margin-bottom: 8px;
+        border-radius: 8px;
+        background: rgba(15, 23, 42, 0.90);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+      }
+      .sao-det-qbox.q-perfect {
+        border-color: rgba(251, 191, 36, 0.72);
+        box-shadow: 0 0 12px rgba(251, 191, 36, 0.22);
+      }
+      .sao-det-qbox.q-purple {
+        border-color: rgba(192, 132, 252, 0.58);
+      }
+      .sao-det-qtop {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 5px;
+        font-size: 11.5px;
+      }
+      .sao-det-qtitle {
+        font-weight: 900;
+        color: #e2e8f0;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .sao-det-qtitle em {
+        font-style: normal;
+        font-size: 10px;
+        font-weight: 900;
+        padding: 1px 6px;
+        border-radius: 999px;
+      }
+      .sao-det-qeff {
+        font-size: 11px;
+        font-weight: 800;
+        color: #cbd5e1;
+      }
+      .sao-det-qtrack {
+        width: 100%;
+        height: 7px;
+        border-radius: 999px;
+        background: rgba(2, 6, 23, 0.92);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        overflow: hidden;
+      }
+      .sao-det-qfill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 0.2s ease;
+      }
+      .sao-det-setconv-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 8px;
+        padding-top: 7px;
+        border-top: 1px solid rgba(148, 163, 184, 0.18);
+        font-size: 12px;
+      }
+      .sao-det-setconv-btn,
+      .sao-allsets-convert-btn {
+        padding: 4px 9px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.30), rgba(99, 102, 241, 0.36));
+        border: 1px solid rgba(125, 211, 252, 0.65);
+        color: #e0f2fe;
+        font-size: 11px;
+        font-weight: 900;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .sao-setconv-overlay {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 15000 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 14px !important;
+        background: rgba(2, 6, 23, 0.82) !important;
+        backdrop-filter: blur(6px) !important;
+        -webkit-backdrop-filter: blur(6px) !important;
+        box-sizing: border-box !important;
+      }
+      .sao-sc-modal {
+        width: min(94vw, 560px);
+        max-height: 86dvh;
+        display: flex;
+        flex-direction: column;
+        padding: 16px;
+        border-radius: 16px;
+        background: linear-gradient(168deg, rgba(15, 23, 42, 0.98), rgba(8, 13, 28, 0.99));
+        border: 1.5px solid rgba(56, 189, 248, 0.65);
+        box-shadow: 0 22px 60px rgba(0, 0, 0, 0.80);
+        color: #f8fafc;
+        box-sizing: border-box;
+      }
+      .sao-sc-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 6px;
+      }
+      .sao-sc-tag {
+        font-size: 10px;
+        font-weight: 900;
+        letter-spacing: 0.12em;
+        color: #7dd3fc;
+      }
+      .sao-sc-title {
+        margin: 2px 0 0;
+        font-size: 16.5px;
+        font-weight: 900;
+        color: #ffffff;
+      }
+      .sao-sc-x {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        border: 1px solid rgba(248, 113, 113, 0.55);
+        background: rgba(153, 27, 27, 0.45);
+        color: #fecaca;
+        font-weight: 900;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .sao-sc-sub {
+        font-size: 11.5px;
+        color: #94a3b8;
+        margin-bottom: 10px;
+      }
+      .sao-sc-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+      @media (max-width: 540px) {
+        .sao-sc-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .sao-sc-card {
+        text-align: left;
+        padding: 10px 11px;
+        border-radius: 12px;
+        border: 1.5px solid rgba(148, 163, 184, 0.35);
+        color: #f8fafc;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        transition: transform 0.1s ease, filter 0.12s ease;
+      }
+      .sao-sc-card:hover {
+        filter: brightness(1.12);
+      }
+      .sao-sc-card:active {
+        transform: scale(0.98);
+      }
+      .sao-sc-card.current {
+        box-shadow: 0 0 0 2px #fde047;
+      }
+      .sao-sc-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .sao-sc-head strong {
+        font-size: 13.5px;
+        font-weight: 900;
+      }
+      .sao-sc-head small {
+        font-size: 10px;
+        font-weight: 800;
+        color: #cbd5e1;
+      }
+      .sao-sc-bonuses {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .sao-sc-bline {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        font-size: 10.5px;
+        line-height: 1.38;
+      }
+      .sao-sc-bline span {
+        flex-shrink: 0;
+        padding: 1px 5px;
+        border-radius: 5px;
+        background: rgba(15, 23, 42, 0.72);
+        color: #fde047;
+        font-weight: 900;
+        font-size: 9.5px;
+      }
+      .sao-sc-bline em {
+        font-style: normal;
+        color: #e2e8f0;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
