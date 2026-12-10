@@ -62,7 +62,7 @@ const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{1,6}$/;
 // V21.144 BETA TEST SEASON 1 CLEAN EPOCH:
 // Automatically isolates & resets all pre-beta characters, chat, rankings, guilds, friends, and nicknames!
 export const BETA_TEST_EPOCH = 'beta_s1_20261209';
-export const CLIENT_APP_VERSION = '2.1.171';
+export const CLIENT_APP_VERSION = '2.1.172';
 
 export function compareClientVersions(a, b) {
   const parse = (v) => String(v || '')
@@ -1165,7 +1165,7 @@ export async function listPartyRooms(maxCount = 30) {
       if (snap.exists()) {
         const all = snap.val() || {};
         Object.entries(all).forEach(([pid, data]) => {
-          if (String(pid).startsWith('__tgq_')) return;
+          if (String(pid).startsWith('__tgq_') || String(pid).startsWith('__rc_')) return;
           if (data && typeof data === 'object' && (!data.betaEpoch || isCurrentBetaDoc(data))) {
             list.push(normalizePartyRoomObj(pid, data));
           }
@@ -1218,6 +1218,11 @@ export async function createPartyRoom(partyId, partyData) {
       updatedAt: nowTs
     });
     await rtdbSet(rtdbRef(rtdb, `${base}/parties/${sanitizeRtdbKey(partyId)}`), cleanDoc);
+    try {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sao-party-created', { detail: { partyId, partyData } }));
+      }
+    } catch {}
     return true;
   }
   await setDoc(doc(db, 'parties', partyId), {
@@ -1226,6 +1231,11 @@ export async function createPartyRoom(partyId, partyData) {
     createdAt: partyData.createdAt || nowTs,
     updatedAt: nowTs
   });
+  try {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sao-party-created', { detail: { partyId, partyData } }));
+    }
+  } catch {}
   return true;
 }
 
@@ -1253,7 +1263,8 @@ export async function deletePartyRoom(partyId) {
     const cleanId = sanitizeRtdbKey(partyId);
     await Promise.allSettled([
       rtdbRemove(rtdbRef(rtdb, `${base}/parties/${cleanId}`)),
-      rtdbRemove(rtdbRef(rtdb, `${base}/parties/__tgq_${cleanId}`))
+      rtdbRemove(rtdbRef(rtdb, `${base}/parties/__tgq_${cleanId}`)),
+      rtdbRemove(rtdbRef(rtdb, `${base}/parties/__rc_${cleanId}`))
     ]);
     return true;
   }
@@ -1366,6 +1377,102 @@ export async function clearPartyTelegraphQueueRtdb(partyId) {
   } catch {
     return false;
   }
+}
+
+// === V21.172 REALTIME PARTY DUNGEON/BOSS ENTRY READY-CHECK (LOST ARK STYLE, 100% RTDB!) ===
+// Stored at `aincrad/{epoch}/parties/__rc_{partyId}` (reuses existing `parties` RTDB security rule!)
+export async function startPartyReadyCheckRtdb(partyId, checkPayload = {}) {
+  if (!isRtdbActive() || !partyId || !cloudState.uid) return false;
+  const base = getRtdbRootPrefix();
+  const cleanId = sanitizeRtdbKey(partyId);
+  const rcRef = rtdbRef(rtdb, `${base}/parties/__rc_${cleanId}`);
+  const cleanDoc = sanitizeValueForRtdb({
+    ...checkPayload,
+    partyId,
+    updatedAt: Date.now()
+  });
+  try {
+    await rtdbSet(rcRef, cleanDoc);
+    return true;
+  } catch (err) {
+    cloudState.rtdbError = String(err?.message || err || 'rtdb readycheck start error').slice(0, 120);
+    return false;
+  }
+}
+
+export async function respondPartyReadyCheckRtdb(partyId, charId, decision, extraPatch = {}) {
+  if (!isRtdbActive() || !partyId || !charId || !cloudState.uid) return false;
+  const base = getRtdbRootPrefix();
+  const cleanId = sanitizeRtdbKey(partyId);
+  const cleanCharId = sanitizeRtdbKey(charId);
+  const rcRef = rtdbRef(rtdb, `${base}/parties/__rc_${cleanId}`);
+  const patch = {
+    [`responses/${cleanCharId}`]: decision === 'accept' ? 'accept' : 'decline',
+    updatedAt: Date.now()
+  };
+  if (extraPatch && typeof extraPatch === 'object') {
+    Object.entries(extraPatch).forEach(([k, v]) => {
+      const sv = sanitizeValueForRtdb(v, 0);
+      if (sv !== undefined) patch[k] = sv;
+    });
+  }
+  try {
+    await rtdbUpdate(rcRef, patch);
+    return true;
+  } catch (err) {
+    cloudState.rtdbError = String(err?.message || err || 'rtdb readycheck respond error').slice(0, 120);
+    return false;
+  }
+}
+
+export async function updatePartyReadyCheckStatusRtdb(partyId, statusPatch = {}) {
+  if (!isRtdbActive() || !partyId || !cloudState.uid) return false;
+  const base = getRtdbRootPrefix();
+  const cleanId = sanitizeRtdbKey(partyId);
+  const rcRef = rtdbRef(rtdb, `${base}/parties/__rc_${cleanId}`);
+  const cleanPatch = sanitizeValueForRtdb({
+    ...statusPatch,
+    updatedAt: Date.now()
+  });
+  try {
+    await rtdbUpdate(rcRef, cleanPatch || { updatedAt: Date.now() });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function clearPartyReadyCheckRtdb(partyId) {
+  if (!isRtdbActive() || !partyId) return false;
+  const base = getRtdbRootPrefix();
+  const cleanId = sanitizeRtdbKey(partyId);
+  try {
+    await rtdbRemove(rtdbRef(rtdb, `${base}/parties/__rc_${cleanId}`));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function subscribePartyReadyCheckRtdb(partyId, onCheck) {
+  if (!isRtdbActive() || !partyId) return () => {};
+  const base = getRtdbRootPrefix();
+  const cleanId = sanitizeRtdbKey(partyId);
+  const rcRef = rtdbRef(rtdb, `${base}/parties/__rc_${cleanId}`);
+  return rtdbOnValue(
+    rcRef,
+    (snap) => {
+      if (!snap || !snap.exists()) {
+        if (typeof onCheck === 'function') onCheck(null);
+      } else {
+        const d = snap.val();
+        if (typeof onCheck === 'function') onCheck(d && typeof d === 'object' ? d : null);
+      }
+    },
+    (err) => {
+      cloudState.rtdbError = String(err?.message || err || 'rtdb readycheck sub error').slice(0, 120);
+    }
+  );
 }
 
 // === V21.170 REALTIME 1:1 PVP DUEL COMBAT CHANNEL (100% RTDB — ZERO FIRESTORE COMBAT WRITES!) ===

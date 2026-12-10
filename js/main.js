@@ -7835,6 +7835,531 @@ function handleRemoteBossTelegraph(tg, fromRtdbQueue = false) {
   });
 }
 
+// ==============================================================================
+// V21.172 IN-TOWN DEDICATED PARTY MANAGEMENT & DISBAND UI (`saoTownPartyHud`)
+// ==============================================================================
+const saoTownPartyHud = (() => {
+  let lastSig = '';
+
+  function ensureEl() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    let el = document.getElementById('sao-town-party-hud');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'sao-town-party-hud';
+      el.className = 'sao-town-party-hud hidden';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  async function executeLeaveOrDisband(isHost) {
+    if (!save) return;
+    const room = typeof getActiveOnlineParty === 'function' ? getActiveOnlineParty() : null;
+    const partyId = room?.id || save.partyId;
+    try {
+      if (typeof saoPartyReadyCheck !== 'undefined') saoPartyReadyCheck.stop(Boolean(isHost));
+      if (typeof saoRtdbPartyTg !== 'undefined') saoRtdbPartyTg.stop();
+      if (partyId) {
+        if (isHost) {
+          if (typeof _saoCloudModule?.deletePartyRoom === 'function') {
+            await _saoCloudModule.deletePartyRoom(partyId);
+          }
+        } else {
+          if (typeof _saoCloudModule?.updatePartyRoom === 'function' && typeof _saoCloudModule?.guildDeleteField === 'function') {
+            await _saoCloudModule.updatePartyRoom(partyId, { [`members.${save.id}`]: _saoCloudModule.guildDeleteField() });
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Party disband/leave error:', err);
+    }
+    try { detachOnlinePartyOnLogout(); } catch {}
+    save.partyId = null;
+    clearAllRemotePeers();
+    Object.keys(peerFloorProgressMap).forEach((k) => delete peerFloorProgressMap[k]);
+    persistSave();
+    updateHud();
+    closeAllModals();
+    lastSig = '';
+    refresh();
+    showToast(isHost ? '💥 파티를 해산했습니다.' : '🚪 파티에서 탈퇴했습니다.');
+  }
+
+  function openDisbandOrLeaveModal() {
+    if (!save) return;
+    const pr = getPartyRoleInfo(save);
+    if (!pr || !pr.inParty) return;
+    const isHost = Boolean(pr.isHost);
+    const room = pr.party || (typeof getActiveOnlineParty === 'function' ? getActiveOnlineParty() : null);
+    const memberCount = Object.keys(room?.members || {}).length || (pr.isMulti ? 2 : 1);
+    openSaoActionConfirmModal({
+      tag: isHost ? 'SYSTEM // PARTY DISBAND' : 'SYSTEM // PARTY LEAVE',
+      emblem: isHost ? '💥' : '🚪',
+      title: isHost ? '파티 해산' : '파티 탈퇴',
+      badgeText: `현재 파티원 ${memberCount}명`,
+      descHtml: isHost
+        ? `<strong>${escapeSocialHtml(room?.title || '현재 파티')}</strong>를 정말 해산할까요?`
+        : `<strong>${escapeSocialHtml(room?.title || '현재 파티')}</strong>에서 탈퇴할까요?`,
+      subText: isHost
+        ? '파티를 해산하면 모든 파티원과의 파티 연결이 즉시 종료됩니다.'
+        : '탈퇴 후에는 파티 모집 게시판에서 다시 참가할 수 있습니다.',
+      okText: isHost ? '💥 파티 해산하기' : '🚪 파티 탈퇴하기',
+      cancelText: '취소',
+      tone: isHost ? 'danger' : 'amber',
+      onConfirm: () => {
+        executeLeaveOrDisband(isHost);
+      }
+    });
+  }
+
+  function refresh() {
+    const el = ensureEl();
+    if (!el) return;
+    const inTown = state?.mode === 'town' && Boolean(save);
+    const pr = save && typeof getPartyRoleInfo === 'function' ? getPartyRoleInfo(save) : null;
+    const modalOpen = typeof isAnyModalOpen === 'function' ? isAnyModalOpen() : false;
+    const qdOpen = Boolean(document.getElementById('quick-drawer')?.classList.contains('open'));
+    const blockedMaint = typeof saoMaintenanceGate !== 'undefined' && saoMaintenanceGate.isBlockedForUser();
+
+    if (!inTown || !pr || !pr.inParty || modalOpen || qdOpen || blockedMaint) {
+      if (!el.classList.contains('hidden')) el.classList.add('hidden');
+      return;
+    }
+
+    const room = pr.party || (typeof getActiveOnlineParty === 'function' ? getActiveOnlineParty() : null);
+    const membersObj = room?.members && typeof room.members === 'object' ? room.members : {};
+    const members = Object.values(membersObj).filter(Boolean);
+    const mCount = Math.max(1, members.length);
+    const maxMem = Number(room?.maxMembers || 4);
+    const isHost = Boolean(pr.isHost);
+    const hasAdminPill = Boolean(document.getElementById('sao-admin-maint-pill'));
+    el.classList.toggle('below-admin-pill', hasAdminPill);
+    el.classList.remove('hidden');
+
+    const sig = `${room?.id || ''}|${mCount}/${maxMem}|${isHost ? 1 : 0}|${members.map((m) => m.name).join(',')}`;
+    if (sig === lastSig) return;
+    lastSig = sig;
+
+    const memberTags = members
+      .slice(0, 4)
+      .map((m) => {
+        const crown = room && m.charId === room.hostCharId ? '👑' : '👤';
+        return `<span class="sao-tph-mem">${crown}${escapeSocialHtml(m.name || '모험가')}</span>`;
+      })
+      .join('');
+
+    el.innerHTML = `
+      <div class="sao-tph-left">
+        <span class="sao-tph-badge">${isHost ? '👑 파티장' : '👥 파티원'} <strong>${mCount}/${maxMem}</strong></span>
+        <div class="sao-tph-mems">${memberTags}</div>
+      </div>
+      <div class="sao-tph-actions">
+        <button type="button" class="sao-tph-btn lobby" id="btn-sao-tph-lobby">📋 대기실</button>
+        <button type="button" class="sao-tph-btn ${isHost ? 'disband' : 'leave'}" id="btn-sao-tph-disband">${isHost ? '💥 파티 해산' : '🚪 탈퇴'}</button>
+      </div>
+    `;
+
+    el.querySelector('#btn-sao-tph-lobby')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openPartyBoardModal();
+      window.dispatchEvent(new Event('sao-partyboard-open'));
+    });
+    el.querySelector('#btn-sao-tph-disband')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openDisbandOrLeaveModal();
+    });
+  }
+
+  return {
+    refresh,
+    openDisbandOrLeaveModal,
+    executeLeaveOrDisband
+  };
+})();
+
+// ==============================================================================
+// V21.172 LOST ARK-STYLE REAL-TIME PARTY DUNGEON/BOSS ENTRY READY-CHECK
+// Replaces old "준비 완료" flow: Host selects Dungeon/Boss -> All members get
+// simultaneous Accept/Decline modal with live color-coded Adventurer Person Icons!
+// ==============================================================================
+const saoPartyReadyCheck = (() => {
+  const READY_CHECK_DURATION_MS = 20000;
+  let activePartyId = null;
+  let unsubFn = null;
+  let currentCheck = null;
+  let tickTimerId = null;
+  let launchedReqId = null;
+  let notifiedEndReqId = null;
+  let hideDelayTimerId = null;
+
+  const PERSON_SVG = `<svg viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true"><circle cx="14" cy="9.5" r="4.6" fill="currentColor"/><path d="M5.5 23.5C5.5 18.6 9.3 15.5 14 15.5C18.7 15.5 22.5 18.6 22.5 23.5" fill="currentColor"/></svg>`;
+
+  function ensureOverlayEl() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    let el = document.getElementById('sao-readycheck-overlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'sao-readycheck-overlay';
+      el.className = 'sao-rc-overlay hidden';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function clearTimers() {
+    if (tickTimerId) { clearInterval(tickTimerId); tickTimerId = null; }
+    if (hideDelayTimerId) { clearTimeout(hideDelayTimerId); hideDelayTimerId = null; }
+  }
+
+  function hideOverlay() {
+    clearTimers();
+    const el = document.getElementById('sao-readycheck-overlay');
+    if (el) el.classList.add('hidden');
+  }
+
+  function stop(clearRemote = false) {
+    const pid = activePartyId;
+    activePartyId = null;
+    currentCheck = null;
+    if (unsubFn) {
+      try { unsubFn(); } catch {}
+      unsubFn = null;
+    }
+    hideOverlay();
+    if (clearRemote && pid && typeof _saoCloudModule?.clearPartyReadyCheckRtdb === 'function') {
+      _saoCloudModule.clearPartyReadyCheckRtdb(pid).catch(() => {});
+    }
+  }
+
+  function getOrderedMembers(chk) {
+    const raw = chk?.members && typeof chk.members === 'object' ? Object.values(chk.members) : [];
+    return raw
+      .filter((m) => m && m.charId)
+      .sort((a, b) => Number(Boolean(b.isHost)) - Number(Boolean(a.isHost)) || String(a.charId).localeCompare(String(b.charId)));
+  }
+
+  function renderOverlay() {
+    const el = ensureOverlayEl();
+    if (!el) return;
+    const chk = currentCheck;
+    if (!chk || !save || state.mode !== 'town') {
+      el.classList.add('hidden');
+      return;
+    }
+
+    const now = Date.now();
+    const members = getOrderedMembers(chk);
+    const responses = chk.responses && typeof chk.responses === 'object' ? chk.responses : {};
+    const totalCount = Math.max(1, members.length);
+    const acceptedCount = members.filter((m) => responses[m.charId] === 'accept').length;
+    const declinedMember = members.find((m) => responses[m.charId] === 'decline') || null;
+    const myCharId = String(save.id || '');
+    const myResp = responses[myCharId] || null;
+    const isHostMe = chk.hostCharId === myCharId;
+
+    const expiresAt = Number(chk.expiresAt || (Number(chk.createdAt || now) + READY_CHECK_DURATION_MS));
+    const remMs = Math.max(0, expiresAt - now);
+    const remSec = Math.ceil(remMs / 1000);
+    const barPct = Math.max(0, Math.min(100, (remMs / READY_CHECK_DURATION_MS) * 100));
+
+    const isBoss = chk.contentType === 'boss';
+    const statusNow = String(chk.status || 'pending');
+    const isResolved = statusNow === 'declined' || statusNow === 'timeout' || statusNow === 'launched';
+
+    const slotsHtml = members.map((m) => {
+      const r = responses[m.charId] || 'pending';
+      const stCls = r === 'accept' ? 'accepted' : (r === 'decline' ? 'declined' : 'pending');
+      const badgeIcon = r === 'accept' ? '✓' : (r === 'decline' ? '✕' : '…');
+      const stLabel = r === 'accept' ? '참여' : (r === 'decline' ? '거절' : '대기 중');
+      const isMe = String(m.charId) === myCharId;
+      return `
+        <div class="sao-rc-slot ${stCls}${isMe ? ' is-me' : ''}">
+          <div class="sao-rc-avatar">
+            ${PERSON_SVG}
+            <span class="sao-rc-badge">${badgeIcon}</span>
+          </div>
+          <div class="sao-rc-name">${m.isHost ? '👑 ' : ''}${escapeSocialHtml(m.name || '모험가')}</div>
+          <div class="sao-rc-state">${stLabel}</div>
+        </div>
+      `;
+    }).join('');
+
+    let bannerHtml = '';
+    if (statusNow === 'launched' || acceptedCount >= totalCount) {
+      bannerHtml = `<div class="sao-rc-status ok">🎉 전원 참여 완료! 던전에 입장합니다...</div>`;
+    } else if (statusNow === 'declined' || declinedMember) {
+      const decName = chk.declinedByName || declinedMember?.name || '파티원';
+      bannerHtml = `<div class="sao-rc-status err">❌ ${escapeSocialHtml(decName)} 님이 입장을 거절했습니다.</div>`;
+    } else if (statusNow === 'timeout') {
+      bannerHtml = `<div class="sao-rc-status err">⏱️ 응답 시간이 초과되어 입장이 취소되었습니다.</div>`;
+    }
+
+    let actionsHtml = '';
+    if (!isResolved) {
+      if (!myResp) {
+        actionsHtml = `
+          <div class="sao-rc-actions">
+            <button type="button" class="sao-rc-btn accept" id="btn-sao-rc-accept">✓ 참여 (수락)</button>
+            <button type="button" class="sao-rc-btn decline" id="btn-sao-rc-decline">✕ 거절</button>
+          </div>
+        `;
+      } else if (myResp === 'accept') {
+        actionsHtml = `
+          <div class="sao-rc-wait-row">
+            <span class="sao-rc-wait-txt">✅ 참여 완료 · 다른 파티원의 수락을 기다리는 중 (${acceptedCount}/${totalCount})</span>
+            <button type="button" class="sao-rc-cancel-mini" id="btn-sao-rc-decline">${isHostMe ? '입장 취소' : '거절로 변경'}</button>
+          </div>
+        `;
+      }
+    }
+
+    el.classList.remove('hidden');
+    el.innerHTML = `
+      <div class="sao-rc-card ${isBoss ? 'is-boss' : ''}">
+        <div class="sao-rc-top">
+          <span class="sao-rc-tag">${isBoss ? 'BOSS RAID // READY CHECK' : 'DUNGEON // READY CHECK'}</span>
+          <span class="sao-rc-count">참여 <strong>${acceptedCount} / ${totalCount}</strong>명</span>
+        </div>
+        <h3 class="sao-rc-title">${isBoss ? '⚔️ ' : '🗺️ '}${escapeSocialHtml(chk.title || `${chk.floor || 1}층 던전`)}</h3>
+        <div class="sao-rc-sub">파티장 <strong>${escapeSocialHtml(chk.hostName || '파티장')}</strong> 님이 입장을 요청했습니다.</div>
+        <div class="sao-rc-slots">${slotsHtml}</div>
+        <div class="sao-rc-timer-wrap">
+          <div class="sao-rc-timer-bar"><div class="sao-rc-timer-fill" id="sao-rc-timer-fill" style="width:${barPct.toFixed(1)}%"></div></div>
+          <span class="sao-rc-timer-sec" id="sao-rc-timer-sec">${isResolved ? '완료' : `${remSec}초`}</span>
+        </div>
+        ${bannerHtml}
+        ${actionsHtml}
+      </div>
+    `;
+
+    el.querySelector('#btn-sao-rc-accept')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      respond('accept');
+    });
+    el.querySelector('#btn-sao-rc-decline')?.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      respond('decline');
+    });
+  }
+
+  function handleCheckUpdate(chk) {
+    if (!chk || !chk.reqId) {
+      currentCheck = null;
+      hideOverlay();
+      return;
+    }
+    const now = Date.now();
+    // Ignore old stale ready-checks (>45s old)
+    if (now - Number(chk.createdAt || 0) > 45000) {
+      currentCheck = null;
+      hideOverlay();
+      return;
+    }
+    if (state.mode !== 'town') {
+      currentCheck = null;
+      hideOverlay();
+      return;
+    }
+
+    currentCheck = chk;
+    const members = getOrderedMembers(chk);
+    const responses = chk.responses && typeof chk.responses === 'object' ? chk.responses : {};
+    const totalCount = Math.max(1, members.length);
+    const acceptedCount = members.filter((m) => responses[m.charId] === 'accept').length;
+    const declinedMember = members.find((m) => responses[m.charId] === 'decline') || null;
+    const isHostMe = Boolean(save && chk.hostCharId === save.id);
+
+    renderOverlay();
+
+    // 1) Check Decline or Timeout
+    if (chk.status === 'declined' || declinedMember || chk.status === 'timeout') {
+      if (notifiedEndReqId !== chk.reqId) {
+        notifiedEndReqId = chk.reqId;
+        if (chk.status === 'timeout') {
+          showToast('⏱️ 입장 수락 시간이 초과되어 취소되었습니다.');
+        } else {
+          const decName = chk.declinedByName || declinedMember?.name || '파티원';
+          showToast(`❌ ${decName} 님이 입장을 거절해 취소되었습니다.`);
+        }
+      }
+      if (tickTimerId) { clearInterval(tickTimerId); tickTimerId = null; }
+      if (!hideDelayTimerId) {
+        hideDelayTimerId = setTimeout(() => {
+          hideDelayTimerId = null;
+          if (isHostMe && activePartyId && typeof _saoCloudModule?.clearPartyReadyCheckRtdb === 'function') {
+            _saoCloudModule.clearPartyReadyCheckRtdb(activePartyId).catch(() => {});
+          }
+          currentCheck = null;
+          hideOverlay();
+        }, 1500);
+      }
+      return;
+    }
+
+    // 2) Check All Accepted -> Launch Party Combat!
+    if (acceptedCount >= totalCount && chk.status !== 'launched') {
+      if (tickTimerId) { clearInterval(tickTimerId); tickTimerId = null; }
+      if (isHostMe && launchedReqId !== chk.reqId) {
+        launchedReqId = chk.reqId;
+        if (activePartyId && typeof _saoCloudModule?.updatePartyReadyCheckStatusRtdb === 'function') {
+          _saoCloudModule.updatePartyReadyCheckStatusRtdb(activePartyId, { status: 'launched' }).catch(() => {});
+        }
+        setTimeout(() => {
+          const targetFloor = Number(chk.floor || 1);
+          const targetType = chk.contentType === 'boss' ? 'boss' : 'dungeon';
+          const targetDgId = chk.dungeonId || `${targetFloor}-1`;
+          if (activePartyId && typeof _saoCloudModule?.clearPartyReadyCheckRtdb === 'function') {
+            _saoCloudModule.clearPartyReadyCheckRtdb(activePartyId).catch(() => {});
+          }
+          hideOverlay();
+          launchPartyFromTowerGate({ floor: targetFloor, contentType: targetType, dungeonId: targetDgId });
+        }, 700);
+      }
+      return;
+    }
+
+    if (chk.status === 'launched') {
+      if (tickTimerId) { clearInterval(tickTimerId); tickTimerId = null; }
+      if (!hideDelayTimerId) {
+        hideDelayTimerId = setTimeout(() => {
+          hideDelayTimerId = null;
+          hideOverlay();
+        }, 2500);
+      }
+      return;
+    }
+
+    // 3) Live 20s countdown tick
+    if (!tickTimerId) {
+      tickTimerId = setInterval(() => {
+        if (!currentCheck || state.mode !== 'town') {
+          clearTimers();
+          return;
+        }
+        const nowTick = Date.now();
+        const expAt = Number(currentCheck.expiresAt || (Number(currentCheck.createdAt || nowTick) + READY_CHECK_DURATION_MS));
+        const rem = Math.max(0, expAt - nowTick);
+        const fillEl = document.getElementById('sao-rc-timer-fill');
+        const secEl = document.getElementById('sao-rc-timer-sec');
+        if (fillEl) fillEl.style.width = `${Math.max(0, Math.min(100, (rem / READY_CHECK_DURATION_MS) * 100)).toFixed(1)}%`;
+        if (secEl) secEl.textContent = `${Math.ceil(rem / 1000)}초`;
+        if (rem <= 0) {
+          clearTimers();
+          if (save && currentCheck.hostCharId === save.id && activePartyId && typeof _saoCloudModule?.updatePartyReadyCheckStatusRtdb === 'function') {
+            _saoCloudModule.updatePartyReadyCheckStatusRtdb(activePartyId, { status: 'timeout' }).catch(() => {});
+          }
+        }
+      }, 200);
+    }
+  }
+
+  async function respond(decision) {
+    if (!currentCheck || !activePartyId || !save) return;
+    const isDecline = decision !== 'accept';
+    const extra = isDecline ? { status: 'declined', declinedByName: save.name || '파티원' } : {};
+    if (typeof _saoCloudModule?.respondPartyReadyCheckRtdb === 'function') {
+      await _saoCloudModule.respondPartyReadyCheckRtdb(activePartyId, save.id, isDecline ? 'decline' : 'accept', extra);
+    }
+  }
+
+  async function startCheck({ floor = 1, contentType = 'dungeon', dungeonId = null, title = '' } = {}) {
+    if (!save) return false;
+    const pr = getPartyRoleInfo(save);
+    if (!pr || !pr.isHost || !pr.party) return false;
+    const room = pr.party;
+    const membersRaw = room.members && typeof room.members === 'object' ? Object.values(room.members) : [];
+    const memberList = membersRaw.filter((m) => m && m.charId);
+    if (memberList.length <= 1 || !_saoCloudModule?.isRtdbActive?.() || typeof _saoCloudModule?.startPartyReadyCheckRtdb !== 'function') {
+      launchPartyFromTowerGate({ floor, contentType, dungeonId: dungeonId || `${floor}-1` });
+      return true;
+    }
+
+    syncSubscription();
+    closeAllModals();
+
+    const membersMap = {};
+    memberList.forEach((m) => {
+      membersMap[m.charId] = {
+        charId: m.charId,
+        name: m.name || '모험가',
+        level: Number(m.level || 1),
+        weaponTypeId: m.weaponTypeId || 'sword_shield',
+        isHost: m.charId === room.hostCharId
+      };
+    });
+    if (!membersMap[save.id]) {
+      membersMap[save.id] = {
+        charId: save.id,
+        name: save.name || '파티장',
+        level: Number(save.level || 1),
+        weaponTypeId: save.equipped?.weapon?.weaponTypeId || 'sword_shield',
+        isHost: true
+      };
+    }
+
+    const nowTs = Date.now();
+    const flNum = Math.max(1, Number(floor) || 1);
+    const dgId = dungeonId || `${flNum}-1`;
+    const displayTitle = title || (contentType === 'boss'
+      ? `${flNum}층 보스 · ${(FLOORS.find((f) => f.floor === flNum)?.name) || '층 보스'}`
+      : `${dgId} 던전 · ${(DUNGEONS[dgId]?.name) || `${flNum}층 던전`}`);
+
+    const payload = {
+      reqId: `rc_${nowTs}_${Math.random().toString(36).slice(2, 6)}`,
+      partyId: room.id,
+      hostCharId: save.id,
+      hostName: save.name || '파티장',
+      floor: flNum,
+      contentType: contentType === 'boss' ? 'boss' : 'dungeon',
+      dungeonId: dgId,
+      title: displayTitle,
+      createdAt: nowTs,
+      expiresAt: nowTs + READY_CHECK_DURATION_MS,
+      status: 'pending',
+      declinedByName: '',
+      members: membersMap,
+      responses: {
+        [save.id]: 'accept'
+      }
+    };
+
+    const ok = await _saoCloudModule.startPartyReadyCheckRtdb(room.id, payload);
+    if (!ok) {
+      showToast('⚠️ 입장 수락 요청 전송에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+      return false;
+    }
+    return true;
+  }
+
+  function syncSubscription() {
+    const room = typeof getActiveOnlineParty === 'function' ? getActiveOnlineParty() : null;
+    const pid = room?.id || save?.partyId || null;
+    if (!pid || !_saoCloudModule?.isRtdbActive?.() || typeof _saoCloudModule?.subscribePartyReadyCheckRtdb !== 'function') {
+      stop(false);
+      return false;
+    }
+    if (activePartyId === pid && unsubFn) return true;
+    stop(false);
+    activePartyId = pid;
+    unsubFn = _saoCloudModule.subscribePartyReadyCheckRtdb(pid, (chk) => {
+      handleCheckUpdate(chk);
+    });
+    return true;
+  }
+
+  return {
+    startCheck,
+    syncSubscription,
+    stop,
+    hideOverlay
+  };
+})();
+
 initPartyBoardUI({
   getSave: () => save,
   getMode: () => state.mode,
@@ -7846,21 +8371,26 @@ initPartyBoardUI({
     const pr = getPartyRoleInfo(save);
     if (!pr.inParty) {
       saoRtdbPartyTg.stop();
+      saoPartyReadyCheck.stop(false);
       clearAllRemotePeers();
       Object.keys(peerFloorProgressMap).forEach((k) => delete peerFloorProgressMap[k]);
     } else {
       saoRtdbPartyTg.syncSubscription();
+      saoPartyReadyCheck.syncSubscription();
       broadcastMyFloorProgressToParty(true);
       if (pr.isHost && pr.isMulti) {
         try { broadcastOnlineAction('floor_prog_req', 1); } catch {}
       }
     }
+    if (typeof saoTownPartyHud !== 'undefined') saoTownPartyHud.refresh();
     if (!document.getElementById('modal-tower')?.classList.contains('hidden')) {
       renderTowerModal({ preserveScroll: true });
     }
   },
   onLaunchPartyCombat: (room) => {
     if (!room || !save) return;
+    if (typeof saoPartyReadyCheck !== 'undefined') saoPartyReadyCheck.hideOverlay();
+    if (typeof saoTownPartyHud !== 'undefined') saoTownPartyHud.refresh();
     const reqFl = Math.max(1, Number(room.floor) || 1);
     const prNow = getPartyRoleInfo(save);
     if (prNow?.isMemberOnly && reqFl >= 2) {
@@ -12601,7 +13131,12 @@ function startDungeonCombat(dungeonId, opts = {}) {
     }
     if (pr.isHost && pr.isMulti) {
       if (!checkPartyMembersFloorAccess(dg.floor).ok) return;
-      launchPartyFromTowerGate({ floor: dg.floor, contentType: 'dungeon', dungeonId: dg.id });
+      saoPartyReadyCheck.startCheck({
+        floor: dg.floor,
+        contentType: 'dungeon',
+        dungeonId: dg.id,
+        title: `${dg.id} 던전 · ${dg.name}`
+      });
       return;
     }
     if (!opts.aiDecided) {
@@ -12844,7 +13379,12 @@ function startFloorCombat(floorNum, opts = {}) {
     }
     if (pr.isHost && pr.isMulti) {
       if (!checkPartyMembersFloorAccess(floorNum).ok) return;
-      launchPartyFromTowerGate({ floor: floorNum, contentType: 'boss', dungeonId: floorData.dungeonId || `${floorNum}-1` });
+      saoPartyReadyCheck.startCheck({
+        floor: floorNum,
+        contentType: 'boss',
+        dungeonId: floorData.dungeonId || `${floorNum}-1`,
+        title: `${floorNum}층 보스 · ${floorData.name}`
+      });
       return;
     }
     if (!opts.aiDecided) {
@@ -24459,8 +24999,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_172Note = {
+    version: 'v2.1.172 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[PC 파티 모집 선택창 오류 · 해골(💀) 깜빡임 · 생성창 미닫힘 완전 수정] 커스텀 선택 버튼(.sao-select-trigger)과 전역 SVG 치환기 간 충돌로 발생하던 💀 깜빡임과 PC 층수/던전 표시 미갱신을 해결하고, 파티 생성 완료 시 생성창이 깔끔하게 닫히도록 수정',
+      '[마을 전용 파티 관리 & 해산 UI 추가] 파티 중 마을 상단에 실시간 인원·파티원 목록과 [📋 대기실] · [💥 파티 해산 / 🚪 탈퇴] 전용 버튼 및 SAO 확인창을 추가',
+      '[로스트아크식 실시간 던전·보스 입장 수락/거절 시스템 도입] 기존 준비완료 절차를 없애고 파티장이 던전/보스를 선택해 입장 요청 시 파티원 전원에게 20초 수락/거절 창을 동시 표시 — 실시간 모험가 사람 아이콘이 대기(회색)·참여(초록)·거절(빨강)으로 즉시 반영되며 전원 수락 시 동시 입장',
+      '[점검 모드 활성화] 수정 사항 점검을 위해 점검 모드를 다시 활성화 (관리자 접속 버튼 및 암호 인증 유지)'
+    ]
+  };
   const v2_1_171Note = {
-    version: 'v2.1.171 (현재 버전)',
+    version: 'v2.1.171',
     date: '2026-12-10',
     items: [
       '[파티 보스 패턴 누락(4개 중 3개만 표시) 완전 해결 — RTDB 무손실 패턴 큐 도입] 기존 단일 슬롯(telegraph) 덮어쓰기로 인해 연타·다중 장판 시 파티원에게 패턴이 누락되던 문제를 RTDB 전용 무손실 큐(rtdbPush + onChildAdded)로 교체해 모든 패턴이 100% 전달되도록 수정하고, 보스 3D 시전·휘두르기 모션 및 장판 지속시간 동기화 + 5/6/7/9/10층 투사체 난사 패턴 5종의 파티원 방송/투사체 동기화를 추가',
@@ -26565,7 +27115,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -28745,9 +29295,9 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.171';
-// V21.167+V21.171 Maintenance Default (controlled live via ./version.json `maintenance` flag!)
-const SAO_MAINTENANCE_DEFAULT_ON = false;
+const SAO_CLIENT_VERSION = '2.1.172';
+// V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
+const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
 
 const saoMaintenanceGate = (() => {
@@ -29824,6 +30374,7 @@ function syncTownChatMiniVisibility() {
   const exitOpen = Boolean(document.getElementById('modal-exit-confirm') && !document.getElementById('modal-exit-confirm').classList.contains('hidden'));
   const hideNow = !inTown || qdOpen || modalOpen || exitOpen;
   miniBox.classList.toggle('chat-suppressed', hideNow);
+  if (typeof saoTownPartyHud !== 'undefined') saoTownPartyHud.refresh();
 }
 
 function openTownChatModal() {
@@ -31258,7 +31809,7 @@ function upgradeSaoIconsInRoot(root) {
     if (!p) continue;
     const tag = p.tagName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'OPTION' || tag === 'INPUT' || tag === 'TEXTAREA') continue;
-    if (p.closest('.sao-ico, .sao-qd-svg, svg')) continue;
+    if (p.closest('.sao-ico, .sao-qd-svg, svg, .sao-select-trigger, .sao-select-label, #sao-select-overlay, .sao-select-opt, #sao-readycheck-overlay, #sao-town-party-hud')) continue;
     // Never touch elements that already render custom PNG/WebP icon images or weapon/skill/gear icon containers!
     if (p.querySelector?.('img, canvas')) continue;
     if (p.closest('.wsk-sk-ico, .wsk-wep-ico, .qslot-icon, .act-btn, .inv-slot-ico, .inv-eq-ico, .has-wep-img, .sao-clean-gear-tile, .sao-forge-hero-box, .fg-tile, .fg-tile-icon, .sao-inv-av-wepbadge, .sao-inv-av-stats, .sao-inv-av-cp, [data-uid]')) continue;
@@ -33188,17 +33739,29 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           return;
         }
       }
-      if (pBtn && !pBtn.disabled && /출격|던전\s*입장|보스\s*입장|전투\s*시작|입장하기/.test(pTxt) && !/게시판|탈퇴|해산|거절|추방|취소/.test(pTxt)) {
+      if (pBtn && (pBtn.id === 'pt-btn-launch' || (/출격|던전\s*입장|보스\s*입장|전투\s*시작|입장\s*요청|입장하기/.test(pTxt) && !/게시판|탈퇴|해산|거절|추방|취소/.test(pTxt)))) {
         const pr = getPartyRoleInfo(save);
-        if (pr && pr.isHost && pr.isMulti) {
+        if (pr && pr.isHost) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
           const mFl = pTxt.match(/(\d+)\s*층/) || pTxt.match(/(\d+)-1/);
           const targetFl = mFl ? Number(mFl[1]) : Number(pr.party?.floor || 1);
-          if (!checkPartyMembersFloorAccess(targetFl).ok) {
-            e.preventDefault();
-            e.stopPropagation();
-            e.stopImmediatePropagation();
-            return;
+          const targetType = pr.party?.contentType === 'boss' || /보스/.test(pTxt) ? 'boss' : 'dungeon';
+          const targetDgId = pr.party?.dungeonId || `${targetFl}-1`;
+          if (pr.isMulti) {
+            if (!checkPartyMembersFloorAccess(targetFl).ok) return;
+            saoPartyReadyCheck.startCheck({
+              floor: targetFl,
+              contentType: targetType,
+              dungeonId: targetDgId
+            });
+          } else {
+            closeAllModals();
+            if (targetType === 'boss') startFloorCombat(targetFl, { fromPartyLaunch: false });
+            else startDungeonCombat(targetDgId, { fromPartyLaunch: false });
           }
+          return;
         }
       }
     }
@@ -34579,11 +35142,29 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     }
   }
 
+  function syncPartySelectTriggerUi(sel) {
+    if (!sel) return;
+    const trig = sel._saoTriggerBtn
+      || (sel.nextElementSibling && sel.nextElementSibling.classList?.contains('sao-select-trigger') ? sel.nextElementSibling : null);
+    if (!trig) return;
+    const lbl = trig.querySelector('.sao-select-label');
+    const opt = sel.options?.[sel.selectedIndex] || sel.options?.[0];
+    const want = opt ? (opt.textContent || '').trim() : '선택';
+    if (lbl) {
+      // Remove any stray SVG icon node injected earlier so text stays clean & zero-flicker
+      if (lbl.children.length > 0 || lbl.textContent !== want) {
+        lbl.textContent = want;
+      }
+    }
+    trig.disabled = Boolean(sel.disabled);
+  }
+
   function upgradePartySelectElements(card) {
     if (!card) return;
     const selects = Array.from(card.querySelectorAll('select'));
     let floorSel = null;
     let contentSel = null;
+    let cpSel = null;
 
     selects.forEach((sel) => {
       const opts = Array.from(sel.options || []);
@@ -34601,9 +35182,11 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           sel.value = hasPrev ? prevVal : String(openFloors[0]?.floor || 1);
           sel.dataset.saoFlSig = sig;
         }
+        syncPartySelectTriggerUi(sel);
       }
       // B) Min CP Select ("제한 없음" + "전투력 500+") -> expand up to 150,000+!
       else if (/제한\s*없음/.test(optTexts) && /전투력\s*[\d,]+\+/.test(optTexts)) {
+        cpSel = sel;
         const sig = PARTY_MIN_CP_OPTIONS.map((o) => o.value).join(',');
         if (sel.dataset.saoCpSig !== sig) {
           const prevVal = String(sel.value || '0');
@@ -34612,58 +35195,83 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           sel.value = hasPrev ? prevVal : '0';
           sel.dataset.saoCpSig = sig;
         }
+        syncPartySelectTriggerUi(sel);
       }
       // C) Content Select ("1-1 던전" / "1층 보스")
       else if (/\d+-1\s*던전|\d+층\s*보스/.test(optTexts) || (sel.id || '').toLowerCase().includes('content') || (sel.id || '').toLowerCase().includes('type')) {
         contentSel = sel;
+      } else {
+        syncPartySelectTriggerUi(sel);
       }
     });
 
-    // Also update any custom picker button display text mirroring the <select> (STRICT diff guard prevents observer loops!)
     const syncContentOptionsForFloor = () => {
-      if (!floorSel) return;
-      const fl = Number(floorSel.value || 1) || 1;
-      if (contentSel) {
-        Array.from(contentSel.options || []).forEach((opt) => {
-          const ov = String(opt.value || '').toLowerCase();
-          const ot = opt.textContent || '';
-          let wantTxt = ot;
-          if (ov === 'boss' || ot.includes('보스')) {
-            wantTxt = `💀 ${fl}층 보스`;
-          } else if (ov === 'dungeon' || ot.includes('던전')) {
-            wantTxt = `🗺️ ${fl}-1 던전`;
-          }
-          if (wantTxt !== ot) opt.textContent = wantTxt;
-        });
+      if (floorSel) {
+        const fl = Number(floorSel.value || 1) || 1;
+        syncPartySelectTriggerUi(floorSel);
+        if (contentSel) {
+          Array.from(contentSel.options || []).forEach((opt) => {
+            const ov = String(opt.value || '').toLowerCase();
+            const ot = opt.textContent || '';
+            let wantTxt = ot;
+            if (ov === 'boss' || ot.includes('보스')) {
+              wantTxt = `💀 ${fl}층 보스`;
+            } else if (ov === 'dungeon' || ot.includes('던전')) {
+              wantTxt = `🗺️ ${fl}-1 던전`;
+            }
+            if (wantTxt !== ot) opt.textContent = wantTxt;
+          });
+          syncPartySelectTriggerUi(contentSel);
+        }
+        syncPartyFormTitleNoBoss(card, floorSel, contentSel);
+      } else if (contentSel) {
+        syncPartySelectTriggerUi(contentSel);
       }
-      syncPartyFormTitleNoBoss(card, floorSel, contentSel);
+      if (cpSel) syncPartySelectTriggerUi(cpSel);
     };
 
-    if (floorSel) {
-      syncContentOptionsForFloor();
-      if (floorSel.dataset.saoFlChangeBound !== '1') {
-        floorSel.dataset.saoFlChangeBound = '1';
-        floorSel.addEventListener('change', () => {
-          setTimeout(syncContentOptionsForFloor, 0);
-        });
-      }
-    }
-    if (contentSel && contentSel.dataset.saoCtChangeBound !== '1') {
-      contentSel.dataset.saoCtChangeBound = '1';
-      contentSel.addEventListener('change', () => {
-        setTimeout(() => syncPartyFormTitleNoBoss(card, floorSel, contentSel), 0);
-      });
-    }
+    syncContentOptionsForFloor();
+
+    const bindRefreshEvents = (sel, handler) => {
+      if (!sel || sel.dataset.saoV172Bound === '1') return;
+      sel.dataset.saoV172Bound = '1';
+      const run = () => {
+        handler();
+        requestAnimationFrame(handler);
+        setTimeout(handler, 35);
+      };
+      sel.addEventListener('change', run);
+      sel.addEventListener('input', run);
+    };
+
+    if (floorSel) bindRefreshEvents(floorSel, syncContentOptionsForFloor);
+    if (contentSel) bindRefreshEvents(contentSel, () => {
+      syncPartySelectTriggerUi(contentSel);
+      syncPartyFormTitleNoBoss(card, floorSel, contentSel);
+    });
+    if (cpSel) bindRefreshEvents(cpSel, () => syncPartySelectTriggerUi(cpSel));
 
     // Strip any boss/mob parentheticals from custom dropdown display triggers inside party creation
-    card.querySelectorAll('button, span, div').forEach((el) => {
-      if (el.children.length > 0) return;
+    card.querySelectorAll('.sao-select-label').forEach((el) => {
       const t = (el.textContent || '').trim();
       if (/^\d+층\s*·.*\([^)]+\)/.test(t)) {
         const cleaned = stripBossParenText(t);
         if (cleaned && cleaned !== t) el.textContent = cleaned;
       }
     });
+
+    // V21.172: Hide obsolete "준비 완료" button in Party Waiting Room (replaced by Lost Ark-style Real-Time Ready Check!)
+    const oldReadyBtn = card.querySelector('#pt-btn-ready');
+    if (oldReadyBtn) {
+      oldReadyBtn.style.display = 'none';
+      oldReadyBtn.classList.add('hidden');
+    }
+    const oldLaunchBtn = card.querySelector('#pt-btn-launch');
+    if (oldLaunchBtn && !oldLaunchBtn.dataset.saoV172Label) {
+      oldLaunchBtn.dataset.saoV172Label = '1';
+      oldLaunchBtn.disabled = false;
+      oldLaunchBtn.textContent = '⚔️ 던전 입장 요청';
+    }
   }
 
   function stabilizePartyBoardModalLayout(elRoot) {
@@ -34788,6 +35396,34 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   window.addEventListener('sao-partyboard-open', () => {
     requestAnimationFrame(() => stabilizePartyBoardModalLayout(null));
     setTimeout(() => stabilizePartyBoardModalLayout(null), 90);
+  });
+
+  // V21.172: Re-sync PC party select triggers immediately after any `#sao-select-overlay` option click!
+  document.addEventListener('click', (ev) => {
+    if (ev?.target?.closest?.('#sao-select-overlay .sao-select-opt')) {
+      const syncOpenPartyBoard = () => {
+        const ptModal = Array.from(document.querySelectorAll('.modal:not(.hidden)')).find((m) => isPartyBoardModalElement(m));
+        if (ptModal) stabilizePartyBoardModalLayout(ptModal);
+      };
+      setTimeout(syncOpenPartyBoard, 0);
+      requestAnimationFrame(syncOpenPartyBoard);
+      setTimeout(syncOpenPartyBoard, 50);
+    }
+  }, true);
+
+  // V21.172: Auto-close party creation modal cleanly when `createPartyRoom` succeeds (fixes stuck create form on PC!)
+  window.addEventListener('sao-party-created', () => {
+    setTimeout(() => {
+      const openPtModal = Array.from(document.querySelectorAll('.modal:not(.hidden)')).find((m) => isPartyBoardModalElement(m));
+      if (openPtModal) {
+        closeAllModals();
+      }
+      if (typeof saoTownPartyHud !== 'undefined') saoTownPartyHud.refresh();
+      if (typeof saoPartyReadyCheck !== 'undefined') saoPartyReadyCheck.syncSubscription();
+      if (typeof showToast === 'function') {
+        showToast('✅ 파티가 생성되었습니다! 상단 파티 창에서 관리·해산할 수 있습니다.');
+      }
+    }, 120);
   });
 
   // === v21.78 FORGE CUSTOM TABS: 1F~10F CRAFT + ENHANCE-STYLE 5-COL RARITY-BORDER DISMANTLE ===
@@ -42162,6 +42798,378 @@ function ensureResponsivePcLandscapeUI() {
         border: 1px solid rgba(248, 113, 113, 0.65);
         color: #fecaca;
         font-size: 10.5px;
+        font-weight: 900;
+        cursor: pointer;
+      }
+
+      /* =====================================================================
+         V21.172 IN-TOWN PARTY MANAGEMENT & DISBAND HUD + LOST ARK READY CHECK UI
+         ===================================================================== */
+      #sao-town-party-hud.sao-town-party-hud {
+        position: fixed !important;
+        top: max(10px, env(safe-area-inset-top)) !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        z-index: 46 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 10px !important;
+        max-width: min(94vw, 620px) !important;
+        padding: 7px 12px !important;
+        border-radius: 14px !important;
+        background: linear-gradient(155deg, rgba(10, 18, 36, 0.90), rgba(15, 23, 42, 0.86)) !important;
+        border: 1.5px solid rgba(56, 189, 248, 0.55) !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.50), 0 0 16px rgba(56, 189, 248, 0.16) !important;
+        backdrop-filter: blur(8px) !important;
+        -webkit-backdrop-filter: blur(8px) !important;
+        color: #f8fafc !important;
+        pointer-events: auto !important;
+        box-sizing: border-box !important;
+      }
+      #sao-town-party-hud.sao-town-party-hud.below-admin-pill {
+        top: calc(max(10px, env(safe-area-inset-top)) + 30px) !important;
+      }
+      #sao-town-party-hud.sao-town-party-hud.hidden {
+        display: none !important;
+      }
+      .sao-tph-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+      .sao-tph-badge {
+        font-size: 12px;
+        font-weight: 900;
+        color: #7dd3fc;
+        white-space: nowrap;
+      }
+      .sao-tph-badge strong {
+        color: #fde047;
+      }
+      .sao-tph-mems {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .sao-tph-mem {
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(30, 41, 59, 0.86);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        font-size: 11px;
+        font-weight: 800;
+        color: #e2e8f0;
+        white-space: nowrap;
+      }
+      .sao-tph-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .sao-tph-btn {
+        padding: 5px 10px;
+        border-radius: 9px;
+        font-size: 11.5px;
+        font-weight: 900;
+        cursor: pointer;
+        white-space: nowrap;
+        border: 1px solid transparent;
+        transition: filter 0.12s ease, transform 0.1s ease;
+      }
+      .sao-tph-btn:active {
+        transform: scale(0.96);
+      }
+      .sao-tph-btn.lobby {
+        background: rgba(14, 116, 144, 0.55);
+        border-color: rgba(125, 211, 252, 0.65);
+        color: #e0f2fe;
+      }
+      .sao-tph-btn.disband {
+        background: linear-gradient(135deg, rgba(185, 28, 28, 0.85), rgba(153, 27, 27, 0.90));
+        border-color: rgba(248, 113, 113, 0.78);
+        color: #fef2f2;
+      }
+      .sao-tph-btn.leave {
+        background: rgba(180, 83, 9, 0.75);
+        border-color: rgba(251, 191, 36, 0.72);
+        color: #fef3c7;
+      }
+      body.sao-vp-mobile-landscape #sao-town-party-hud.sao-town-party-hud {
+        padding: 4px 8px !important;
+        gap: 6px !important;
+      }
+      body.sao-vp-mobile-landscape #sao-town-party-hud .sao-tph-mems {
+        display: none !important;
+      }
+
+      /* Hide obsolete ready button inside partyboard */
+      #pt-btn-ready {
+        display: none !important;
+      }
+
+      /* LOST ARK-STYLE REAL-TIME RAID ENTRY ACCEPT / DECLINE MODAL */
+      #sao-readycheck-overlay.sao-rc-overlay {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 12000 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 16px !important;
+        background: rgba(2, 6, 23, 0.78) !important;
+        backdrop-filter: blur(7px) !important;
+        -webkit-backdrop-filter: blur(7px) !important;
+        box-sizing: border-box !important;
+      }
+      #sao-readycheck-overlay.sao-rc-overlay.hidden {
+        display: none !important;
+      }
+      .sao-rc-card {
+        width: min(94vw, 460px);
+        padding: 20px 20px 18px;
+        border-radius: 18px;
+        background: linear-gradient(168deg, rgba(15, 23, 42, 0.97), rgba(8, 13, 28, 0.98));
+        border: 1.5px solid rgba(56, 189, 248, 0.72);
+        box-shadow: 0 20px 55px rgba(0, 0, 0, 0.75), 0 0 28px rgba(56, 189, 248, 0.22);
+        color: #f8fafc;
+        text-align: center;
+        box-sizing: border-box;
+      }
+      .sao-rc-card.is-boss {
+        border-color: rgba(244, 63, 94, 0.78);
+        box-shadow: 0 20px 55px rgba(0, 0, 0, 0.78), 0 0 30px rgba(244, 63, 94, 0.25);
+      }
+      .sao-rc-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .sao-rc-tag {
+        font-size: 10.5px;
+        font-weight: 900;
+        letter-spacing: 0.12em;
+        color: #7dd3fc;
+      }
+      .sao-rc-card.is-boss .sao-rc-tag {
+        color: #fda4af;
+      }
+      .sao-rc-count {
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: rgba(30, 41, 59, 0.92);
+        border: 1px solid rgba(125, 211, 252, 0.45);
+        font-size: 12px;
+        font-weight: 800;
+        color: #cbd5e1;
+      }
+      .sao-rc-count strong {
+        color: #4ade80;
+        font-weight: 900;
+      }
+      .sao-rc-title {
+        margin: 0 0 5px;
+        font-size: 20px;
+        font-weight: 900;
+        color: #ffffff;
+        letter-spacing: -0.01em;
+      }
+      .sao-rc-sub {
+        font-size: 12.5px;
+        color: #cbd5e1;
+        margin-bottom: 16px;
+      }
+      .sao-rc-sub strong {
+        color: #fde047;
+      }
+      .sao-rc-slots {
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+      .sao-rc-slot {
+        width: 86px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+      }
+      .sao-rc-avatar {
+        position: relative;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(30, 41, 59, 0.92);
+        border: 2.5px solid #64748b;
+        color: #94a3b8;
+        transition: all 0.2s ease;
+      }
+      .sao-rc-slot.is-me .sao-rc-avatar {
+        box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.45);
+      }
+      .sao-rc-slot.accepted .sao-rc-avatar {
+        background: radial-gradient(circle, rgba(22, 163, 74, 0.34), rgba(15, 23, 42, 0.94));
+        border-color: #22c55e;
+        color: #4ade80;
+        box-shadow: 0 0 18px rgba(34, 197, 94, 0.55);
+      }
+      .sao-rc-slot.declined .sao-rc-avatar {
+        background: radial-gradient(circle, rgba(220, 38, 38, 0.36), rgba(15, 23, 42, 0.94));
+        border-color: #ef4444;
+        color: #f87171;
+        box-shadow: 0 0 18px rgba(239, 68, 68, 0.55);
+      }
+      .sao-rc-badge {
+        position: absolute;
+        right: -3px;
+        bottom: -3px;
+        width: 21px;
+        height: 21px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 900;
+        background: #334155;
+        border: 2px solid #0f172a;
+        color: #cbd5e1;
+      }
+      .sao-rc-slot.accepted .sao-rc-badge {
+        background: #22c55e;
+        color: #052e16;
+      }
+      .sao-rc-slot.declined .sao-rc-badge {
+        background: #ef4444;
+        color: #ffffff;
+      }
+      .sao-rc-name {
+        font-size: 12px;
+        font-weight: 800;
+        color: #f1f5f9;
+        max-width: 86px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sao-rc-state {
+        font-size: 11px;
+        font-weight: 900;
+        color: #94a3b8;
+      }
+      .sao-rc-slot.accepted .sao-rc-state {
+        color: #4ade80;
+      }
+      .sao-rc-slot.declined .sao-rc-state {
+        color: #f87171;
+      }
+      .sao-rc-timer-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .sao-rc-timer-bar {
+        flex: 1;
+        height: 8px;
+        border-radius: 999px;
+        background: rgba(30, 41, 59, 0.95);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        overflow: hidden;
+      }
+      .sao-rc-timer-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #0ea5e9, #38bdf8, #fde047);
+        transition: width 0.2s linear;
+      }
+      .sao-rc-timer-sec {
+        min-width: 34px;
+        font-size: 12.5px;
+        font-weight: 900;
+        color: #fde047;
+        font-variant-numeric: tabular-nums;
+      }
+      .sao-rc-status {
+        padding: 9px 12px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 900;
+        margin-bottom: 10px;
+      }
+      .sao-rc-status.ok {
+        background: rgba(22, 163, 74, 0.22);
+        border: 1px solid rgba(74, 222, 128, 0.65);
+        color: #86efac;
+      }
+      .sao-rc-status.err {
+        background: rgba(220, 38, 38, 0.22);
+        border: 1px solid rgba(248, 113, 113, 0.65);
+        color: #fecaca;
+      }
+      .sao-rc-actions {
+        display: grid;
+        grid-template-columns: 1.35fr 1fr;
+        gap: 10px;
+      }
+      .sao-rc-btn {
+        padding: 12px 14px;
+        border-radius: 12px;
+        font-size: 14.5px;
+        font-weight: 900;
+        cursor: pointer;
+        border: 1.5px solid transparent;
+        transition: transform 0.1s ease, filter 0.12s ease;
+      }
+      .sao-rc-btn:active {
+        transform: scale(0.97);
+      }
+      .sao-rc-btn.accept {
+        background: linear-gradient(135deg, #16a34a, #22c55e);
+        border-color: #86efac;
+        color: #052e16;
+        box-shadow: 0 6px 18px rgba(34, 197, 94, 0.38);
+      }
+      .sao-rc-btn.decline {
+        background: linear-gradient(135deg, rgba(185, 28, 28, 0.90), rgba(127, 29, 29, 0.94));
+        border-color: rgba(248, 113, 113, 0.78);
+        color: #fef2f2;
+      }
+      .sao-rc-wait-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px 12px;
+        border-radius: 10px;
+        background: rgba(22, 163, 74, 0.14);
+        border: 1px solid rgba(74, 222, 128, 0.42);
+      }
+      .sao-rc-wait-txt {
+        font-size: 12px;
+        font-weight: 800;
+        color: #86efac;
+        text-align: left;
+      }
+      .sao-rc-cancel-mini {
+        flex-shrink: 0;
+        padding: 4px 10px;
+        border-radius: 8px;
+        background: rgba(185, 28, 28, 0.72);
+        border: 1px solid rgba(248, 113, 113, 0.65);
+        color: #fecaca;
+        font-size: 11px;
         font-weight: 900;
         cursor: pointer;
       }
