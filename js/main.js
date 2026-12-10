@@ -728,6 +728,37 @@ function getItemQualityEffectSummary(item) {
   return `체력 +${(q * 0.20).toFixed(1)}% · 방어력 +${(q * 0.12).toFixed(1)}%`;
 }
 
+// V21.177: Equipment Comparison Score for Green Upgrade Arrow (▲) on Bag/Storage Tiles
+const ALL_EQUIP_SLOTS_V21177 = new Set(['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'necklace', 'accessory']);
+
+function calcGearCompareScoreV21177(item) {
+  if (!item || !ALL_EQUIP_SLOTS_V21177.has(item.slot)) return 0;
+  const eff = getEffectiveItemValues(item);
+  const q = Math.max(0, Math.min(100, Number(item.quality ?? 50)));
+  const statsObj = item.stats && typeof item.stats === 'object' ? item.stats : {};
+  const statSum = Object.values(statsObj).reduce((acc, v) => acc + Math.max(0, Number(v || 0)), 0);
+  if (item.slot === 'weapon') {
+    const qMult = 1 + (q / 100) * 0.20;
+    const critFactor = 1 + (Number(eff.critPct || 0) / 100) * 0.55;
+    return (eff.patk || 0) * qMult * critFactor + (eff.def || 0) * 0.6 + statSum * 0.65;
+  }
+  if (item.slot === 'necklace' || item.slot === 'accessory' || item.slot === 'cloak') {
+    return statSum * 2.2 + (eff.hp || 0) * 0.22 + (eff.def || 0) * 2.8;
+  }
+  // Head / Chest / Legs / Boots (eff.hp and eff.def already include quality scaling!)
+  return (eff.hp || 0) * 0.28 + (eff.def || 0) * 3.8 + statSum * 1.15;
+}
+
+function isBetterThanEquippedV21177(item, charObj = save) {
+  if (!item || !charObj || !ALL_EQUIP_SLOTS_V21177.has(item.slot)) return false;
+  const eq = charObj.equipped?.[item.slot] || null;
+  if (eq && eq.uid && item.uid && eq.uid === item.uid) return false;
+  const playerLv = Math.max(1, Math.floor(Number(charObj.level || 1)));
+  if (Number(item.itemLevel || 1) > playerLv) return false;
+  if (!eq) return true;
+  return calcGearCompareScoreV21177(item) > calcGearCompareScoreV21177(eq) * 1.005;
+}
+
 // 6 Original Copyright-Safe Aincrad Relic Sets (Modeled on Lost Ark's 6 Archetypes!)
 const RELIC_SET_ORDER_V21176 = [
   'relic_astral',
@@ -25895,8 +25926,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_177Note = {
+    version: 'v2.1.177 (현재 버전)',
+    date: '2026-12-10',
+    items: [
+      '[장비 타일 UI 정리 — 품질 숫자 제거 · Lv 칸 잘림 수정 · 착용 장비 품질 바 추가] 인벤토리 아이콘 좌상단 품질 숫자를 제거해 깔끔하게 정리하고(상세창에서는 품질 수치·게이지 모두 유지), Lv 표기를 품질 게이지 위로 올려 잘림 현상을 해결했으며, 착용 중인 장비 8부위 슬롯에도 동일한 품질 게이지 바를 표시',
+      '[더 좋은 장비 초록색 상승 화살표(▲) 표시 추가] 가방·창고에 보유 중인 장착 가능 장비가 현재 착용 중인 같은 부위 장비보다 종합 능력치가 높거나 빈 슬롯 장비일 때 아이콘 좌상단에 초록색 상승 화살표(▲)를 자동 표시'
+    ]
+  };
   const v2_1_176Note = {
-    version: 'v2.1.176 (현재 버전)',
+    version: 'v2.1.176',
     date: '2026-12-10',
     items: [
       '[장비 품질 시스템(0~100) & 품질 등급 바 추가] 모든 장비·장신구에 0~100 품질 수치와 6단계 색상 바(불량 빨강·하급 노랑·보통 초록·상급 파랑·최상 보라·완벽 100 황금)를 인벤토리 타일과 장비 상세창에 표시 — 무기 품질은 추가 피해(+0~20%), 방어구 품질은 체력(+0~20%)·방어력(+0~12%), 장신구 품질은 6대 전투 특성 효율(75~120%)에 직접 반영',
@@ -28045,7 +28084,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -30234,7 +30273,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.176';
+const SAO_CLIENT_VERSION = '2.1.177';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -34305,7 +34344,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           });
           Array.from(tile.children || []).forEach((ch) => {
             if (ch === iconHolder || ch === lockBadgeEl || isLvOrTagBadge(ch)) return;
-            if (ch.classList.contains('sao-inv-lv-badge') || ch.classList.contains('sao-inv-plus-badge') || ch.classList.contains('sao-inv-lock-badge') || ch.classList.contains('sao-tile-qbar') || ch.classList.contains('sao-tile-qnum')) return;
+            if (ch.classList.contains('sao-inv-lv-badge') || ch.classList.contains('sao-inv-plus-badge') || ch.classList.contains('sao-inv-lock-badge') || ch.classList.contains('sao-tile-qbar') || ch.classList.contains('sao-tile-up-arrow')) return;
             if (isExplicitIconClass(ch)) ch.remove();
           });
 
@@ -34326,8 +34365,13 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
             }
           }
 
-          // V21.176: Crisp Colored Quality Bar (0~100) along bottom edge of every equipment tile!
+          // V21.177: Remove numeric quality pill from tile (keep number in Detail Popup only!)
+          const oldQNum = tile.querySelector(':scope > .sao-tile-qnum');
+          if (oldQNum) oldQNum.remove();
+
+          // V21.177: Crisp Colored Quality Gauge Bar (0~100) cleanly tucked below Lv badge!
           if (item && typeof item.quality === 'number') {
+            tile.classList.add('sao-has-qbar');
             const qVisT = getItemQualityVisual(item.quality);
             let qBar = tile.querySelector(':scope > .sao-tile-qbar');
             if (!qBar) {
@@ -34342,15 +34386,69 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
               if (qFill.style.width !== wantW) qFill.style.width = wantW;
               if (qFill.style.backgroundColor !== qVisT.color) qFill.style.backgroundColor = qVisT.color;
             }
-            let qNum = tile.querySelector(':scope > .sao-tile-qnum');
-            if (!qNum) {
-              qNum = document.createElement('span');
-              qNum.className = 'sao-tile-qnum';
-              tile.appendChild(qNum);
+          }
+
+          // V21.177: Green Upward Arrow (▲) when Bag/Storage item is stronger than currently equipped gear!
+          const isEqSlotEl = Boolean(tile.hasAttribute?.('data-eqslot') || tile.closest?.('.sao-inv-left-col'));
+          const showUpArrow = Boolean(item && !isEqSlotEl && isBetterThanEquippedV21177(item, save));
+          let upEl = tile.querySelector(':scope > .sao-tile-up-arrow');
+          if (showUpArrow) {
+            if (!upEl) {
+              upEl = document.createElement('span');
+              upEl.className = 'sao-tile-up-arrow';
+              upEl.title = '현재 착용 장비보다 능력치가 높음';
+              upEl.setAttribute('aria-label', '업그레이드 가능');
+              upEl.innerHTML = `<svg viewBox="0 0 14 14" width="13" height="13" fill="none" aria-hidden="true"><path d="M7 1.5L12.2 7.2H8.8V12.5H5.2V7.2H1.8L7 1.5Z" fill="#4ade80" stroke="#052e16" stroke-width="1.35" stroke-linejoin="round"/></svg>`;
+              tile.appendChild(upEl);
             }
-            const wantQStr = String(qVisT.q);
-            if (qNum.textContent !== wantQStr) qNum.textContent = wantQStr;
-            if (qNum.style.color !== qVisT.color) qNum.style.color = qVisT.color;
+            upEl.classList.toggle('shifted', Boolean(isLockedItem));
+          } else if (upEl) {
+            upEl.remove();
+          }
+        });
+
+        // V21.177: Also render Quality Gauge Bars on ALL Equipped Gear Slots (`[data-eqslot]`) without clipping Lv.N!
+        root.querySelectorAll('[data-eqslot]').forEach((eqTile) => {
+          if (!eqTile || !eqTile.isConnected || eqTile.closest('.inv-detail-card')) return;
+          const slotKey = String(eqTile.getAttribute('data-eqslot') || '').trim();
+          if (!ALL_EQUIP_SLOTS_V21177.has(slotKey)) return;
+          const eqItem = save.equipped?.[slotKey] || null;
+
+          // Clean any old numeric pill
+          const oldEqQNum = eqTile.querySelector(':scope > .sao-tile-qnum');
+          if (oldEqQNum) oldEqQNum.remove();
+
+          if (!eqItem) {
+            eqTile.classList.remove('sao-eq-has-qbar', 'sao-has-qbar');
+            const oldBar = eqTile.querySelector(':scope > .sao-tile-qbar');
+            if (oldBar) oldBar.remove();
+            return;
+          }
+
+          ensureItemLevel(eqItem);
+          eqTile.classList.add('sao-eq-has-qbar', 'sao-has-qbar');
+
+          // Ensure Lv.N label inside equipped slot is lifted above the quality bar so it never clips!
+          Array.from(eqTile.children || []).forEach((ch) => {
+            const t = (ch.textContent || '').trim();
+            if (/^Lv\.?\s*\d+$/i.test(t)) {
+              ch.classList.add('sao-inv-lv-badge');
+            }
+          });
+
+          const qVisEq = getItemQualityVisual(eqItem.quality ?? 50);
+          let qBarEq = eqTile.querySelector(':scope > .sao-tile-qbar');
+          if (!qBarEq) {
+            qBarEq = document.createElement('span');
+            qBarEq.className = 'sao-tile-qbar';
+            qBarEq.innerHTML = `<span class="sao-tile-qfill"></span>`;
+            eqTile.appendChild(qBarEq);
+          }
+          const qFillEq = qBarEq.querySelector('.sao-tile-qfill');
+          if (qFillEq) {
+            const wantW = `${Math.max(6, qVisEq.q)}%`;
+            if (qFillEq.style.width !== wantW) qFillEq.style.width = wantW;
+            if (qFillEq.style.backgroundColor !== qVisEq.color) qFillEq.style.backgroundColor = qVisEq.color;
           }
         });
       };
@@ -38504,10 +38602,10 @@ function ensureResponsivePcLandscapeUI() {
       }
       #modal-inventory .sao-inv-center-ico {
         position: absolute !important;
-        top: 3px !important;
+        top: 2px !important;
         left: 4px !important;
         right: 4px !important;
-        bottom: 16px !important;
+        bottom: 20px !important;
         width: auto !important;
         height: auto !important;
         max-width: none !important;
@@ -38522,10 +38620,10 @@ function ensureResponsivePcLandscapeUI() {
         pointer-events: none !important;
       }
       #modal-inventory .sao-inv-left-col .sao-inv-center-ico {
-        top: 3px !important;
+        top: 2px !important;
         left: 4px !important;
         right: 4px !important;
-        bottom: 17px !important;
+        bottom: 20px !important;
       }
       .sao-inv-fixed-img {
         width: 100% !important;
@@ -38539,11 +38637,12 @@ function ensureResponsivePcLandscapeUI() {
       }
       #modal-inventory .sao-inv-lv-badge {
         position: absolute !important;
-        bottom: 1px !important;
+        bottom: 7px !important;
         left: 0 !important;
         right: 0 !important;
-        height: 14px !important;
-        line-height: 14px !important;
+        height: 13px !important;
+        line-height: 13px !important;
+        font-size: 10px !important;
         text-align: center !important;
         z-index: 6 !important;
         text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96), 0 0 4px rgba(0, 0, 0, 0.85) !important;
@@ -44368,36 +44467,53 @@ function ensureResponsivePcLandscapeUI() {
       /* =====================================================================
          V21.176 EQUIPMENT QUALITY BARS (TILES & DETAIL) + RELIC SET CONVERSION UI
          ===================================================================== */
+      #modal-inventory [data-eqslot].sao-eq-has-qbar {
+        position: relative !important;
+        overflow: hidden !important;
+        padding-bottom: 6px !important;
+      }
+      #modal-inventory [data-eqslot].sao-eq-has-qbar > img.wep-icon-img,
+      #modal-inventory [data-eqslot].sao-eq-has-qbar > .rpg-icon,
+      #modal-inventory [data-eqslot].sao-eq-has-qbar > .rpg-slot-icon {
+        transform: translateY(-3px) !important;
+      }
       .sao-tile-qbar {
         position: absolute !important;
-        left: 3px !important;
-        right: 3px !important;
+        left: 4px !important;
+        right: 4px !important;
         bottom: 2px !important;
         height: 3.5px !important;
         border-radius: 999px !important;
-        background: rgba(2, 6, 23, 0.85) !important;
+        background: rgba(2, 6, 23, 0.88) !important;
         overflow: hidden !important;
         pointer-events: none !important;
-        z-index: 6 !important;
+        z-index: 7 !important;
       }
       .sao-tile-qfill {
         display: block !important;
         height: 100% !important;
         border-radius: 999px !important;
       }
-      .sao-tile-qnum {
+      .sao-tile-up-arrow {
         position: absolute !important;
-        left: 3px !important;
         top: 2px !important;
-        padding: 0 3px !important;
-        border-radius: 4px !important;
-        background: rgba(2, 6, 23, 0.82) !important;
-        font-size: 9px !important;
-        font-weight: 900 !important;
-        line-height: 1.3 !important;
+        left: 3px !important;
+        width: 14px !important;
+        height: 14px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        z-index: 8 !important;
         pointer-events: none !important;
-        z-index: 6 !important;
-        font-variant-numeric: tabular-nums !important;
+        filter: drop-shadow(0 0 4px rgba(74, 222, 128, 0.85)) !important;
+        animation: saoUpArrowPulse 1.5s ease-in-out infinite !important;
+      }
+      .sao-tile-up-arrow.shifted {
+        left: 16px !important;
+      }
+      @keyframes saoUpArrowPulse {
+        0%, 100% { transform: translateY(0); opacity: 1; }
+        50% { transform: translateY(-1.5px); opacity: 0.85; }
       }
       .sao-det-qbox {
         padding: 7px 9px;
