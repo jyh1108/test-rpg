@@ -28577,7 +28577,7 @@ document.querySelectorAll('.sao-dock-btn').forEach((btn) => {
     const target = btn.dataset.modal;
     if (target === 'modal-inventory') { invAvatarState.lastLabel = ''; openInventoryModal('bag'); requestAnimationFrame(refreshWeaponIcons); return; }
     if (target === 'modal-skills') { openThreeSlotSkillsModal(); return; }
-    if (target === 'modal-forge') { window.dispatchEvent(new Event('sao-forge-reset-dismantle')); openForgeModal(null); requestAnimationFrame(refreshWeaponIcons); return; }
+    if (target === 'modal-forge') { window.dispatchEvent(new Event('sao-forge-reset-dismantle')); openForgeModal(null); return; }
     if (target === 'modal-quest') { openQuestModalWithTutorials(); return; }
     if (target === 'modal-tower') renderTowerModal();
     if (target === 'modal-patch') renderPatchModal();
@@ -29288,7 +29288,7 @@ function openTownMenuAction(actionId) {
   } else if (actionId === 'skills') {
     openThreeSlotSkillsModal();
   } else if (actionId === 'forge') {
-    window.dispatchEvent(new Event('sao-forge-reset-dismantle')); openForgeModal(null); requestAnimationFrame(refreshWeaponIcons);
+    window.dispatchEvent(new Event('sao-forge-reset-dismantle')); openForgeModal(null);
   } else if (actionId === 'shop') {
     safeOpenShopModal();
   } else if (actionId === 'guild') {
@@ -29491,8 +29491,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_197Note = {
+    version: 'v2.1.197 (현재 버전)',
+    date: '2026-12-11',
+    items: [
+      '[대장간 오픈 후 극심한 렉(프레임 드랍) 버그 완전 해결] 대장간 모달의 아이콘 보정 루프가 MutationObserver와 서로 DOM을 덮어쓰며 대장간을 닫은 뒤에도 매 프레임(60fps) 무한 실행되던 치명적 성능 버그를 제거하고, 닫힌 모달의 백그라운드 옵저버 연산을 전면 차단',
+      '[인벤토리 동일 이름 장비 클릭 시 상세 품질 불일치 수정] 같은 이름·티어 장비가 여러 개 있을 때(예: 개척자 투구 3개) 타일 클릭 UID와 능력치 지문을 우선 대조해 실제 클릭한 장비의 정확한 품질 게이지와 세트 정보가 표시되도록 수정',
+      '[모바일 대장간 5개 탭 한눈에 보기 개편] 모바일 화면에서 PC용 세로 사이드바가 잘못 적용되어 탭이 좌측에 잘려 보이던 문제를 수정하고, 모바일 세로 2단 5탭 그리드(상단 2·하단 3) / 모바일 가로 1줄 5탭으로 스크롤 없이 한눈에 보이게 재배치'
+    ]
+  };
   const v2_1_196Note = {
-    version: 'v2.1.196 (현재 버전)',
+    version: 'v2.1.196',
     date: '2026-12-11',
     items: [
       '[실제 칼날·스킬 접촉 타이밍 판정 동기화 — 버튼 누르자마자 즉발 피격 완전 제거] 모든 무기 기본 공격(단검/쌍검 0.11s · 한손검/검방 0.15s · 대검 0.22s+ · 마법사 0.17s)과 즉발 스킬 8종(아이언 가드 슬래시·크레센트 슬래시·패럴렐 스팅·페이드 엣지·트윈 팽·소닉 리프·리니어·플래싱 페네트레이터)을 실제 칼날이 적에게 닿는 프레임에 맞춰 참격·피격 판정·역경직·플래시가 터지도록 개선 (회피·가드로 선딜 캔슬 가능)',
@@ -31813,7 +31822,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -34120,7 +34129,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.196';
+const SAO_CLIENT_VERSION = '2.1.197';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -36809,7 +36818,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
     // === v21.54 FORGE ENHANCE IMAGE FIX + WEAPON ATTACK SPEED & CRIT ENHANCE DISPLAY ===
     const findSelectedItemByTitle = (container, isEquippedHint = null) => {
-      if (!save) return null;
+      if (!save || !container) return null;
       const eqList = Object.values(save.equipped || {}).filter(Boolean);
       const bagList = Array.isArray(save.bag) ? save.bag.filter(Boolean) : [];
       const stoList = Array.isArray(save.storage) ? save.storage.filter(Boolean) : [];
@@ -36817,14 +36826,6 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         ? [...eqList, ...bagList, ...stoList]
         : (isEquippedHint === false ? [...bagList, ...stoList, ...eqList] : [...eqList, ...bagList, ...stoList]);
 
-      // 1) Try direct active/selected uid in DOM first
-      const selEl = container.querySelector('.selected[data-uid], .active[data-uid], [data-forge-uid], [data-selected-uid]');
-      const domUid = selEl?.dataset?.uid || selEl?.dataset?.forgeUid || selEl?.dataset?.selectedUid;
-      if (domUid) {
-        const hit = allItems.find((x) => x.uid === domUid);
-        if (hit) return hit;
-      }
-      // 2) Match title text like "[희귀] +4 정예 쌍검" or "[전설] 미스릴 대검"
       const txtAll = container.textContent || '';
       const titleMatch = txtAll.match(/\[(?:초라한|일반|고급|희귀|영웅|전설|유일한)\]\s*(?:\+(\d+)\s*)?([^\n\r]+)/);
       const lvMatch = txtAll.match(/Lv\.?\s*(\d+)/i);
@@ -36832,16 +36833,68 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       const wantPlus = titleMatch && titleMatch[1] ? Number(titleMatch[1]) : 0;
       const wantLv = lvMatch ? Number(lvMatch[1]) : null;
       const wantFl = flMatch ? Number(flMatch[1]) : null;
+      const rawRest = titleMatch ? titleMatch[2].trim() : '';
+
+      const matchesTitleBasic = (it) => {
+        if (!it) return false;
+        if (!titleMatch) return true;
+        if (!it.name || !rawRest.startsWith(it.name)) return false;
+        if ((it.plus || 0) !== wantPlus) return false;
+        return true;
+      };
+
+      // 0) V21.197: Direct exact clicked Inventory UID first (prevents duplicate-named items from ever colliding!)
+      const isInvDetCard = Boolean(container.classList?.contains('inv-detail-card') || container.closest?.('.inv-detail-card'));
+      if (isInvDetCard && window._saoLastClickedInvUidV21197) {
+        const clickedItem = allItems.find((x) => String(x.uid) === String(window._saoLastClickedInvUidV21197));
+        if (clickedItem && matchesTitleBasic(clickedItem)) {
+          return clickedItem;
+        }
+      }
+
+      // 1) Try direct active/selected uid in DOM
+      const selEl = container.querySelector('.selected[data-uid], .active[data-uid], [data-forge-uid], [data-selected-uid], [data-uid]');
+      const domUid = container.dataset?.uid || selEl?.dataset?.uid || selEl?.dataset?.forgeUid || selEl?.dataset?.selectedUid;
+      if (domUid) {
+        const hit = allItems.find((x) => String(x.uid) === String(domUid));
+        if (hit && matchesTitleBasic(hit)) return hit;
+      }
+
+      // 2) Match title + floor/level, with V21.197 stat-value fingerprint tie-breaker when multiple identical-name items exist!
       if (titleMatch) {
-        const rawRest = titleMatch[2].trim();
-        const byExact = allItems.find((it) => {
+        const cands = allItems.filter((it) => {
           if (!it?.name || !rawRest.startsWith(it.name)) return false;
           if ((it.plus || 0) !== wantPlus) return false;
           if (wantLv !== null && (it.itemLevel || 1) !== wantLv) return false;
           if (wantLv === null && wantFl !== null && getItemFloorNumV21185(it) !== wantFl) return false;
           return true;
         });
-        if (byExact) return byExact;
+        if (cands.length === 1) return cands[0];
+        if (cands.length > 1) {
+          const hpM = txtAll.match(/최대\s*체력\s*:\s*\+?(\d+)/);
+          const defM = txtAll.match(/방어력\s*:\s*\+?(\d+)/);
+          const atkM = txtAll.match(/공격력\s*:\s*\+?(\d+)/);
+          const wantHp = hpM ? Number(hpM[1]) : null;
+          const wantDef = defM ? Number(defM[1]) : null;
+          const wantAtk = atkM ? Number(atkM[1]) : null;
+          let bestCand = cands[0];
+          let bestScore = -1;
+          cands.forEach((it) => {
+            let sc = 0;
+            try {
+              const eff = getEffectiveItemValues(it);
+              if (wantHp !== null && Math.round(eff.hp || 0) === wantHp) sc += 10;
+              if (wantDef !== null && Math.round(eff.def || 0) === wantDef) sc += 10;
+              if (wantAtk !== null && Math.round(eff.patk || 0) === wantAtk) sc += 10;
+              if (it.subStat?.key && it.subStat?.val) {
+                const subDef = COMBAT_STAT_DEFS_V21175?.[it.subStat.key];
+                if (subDef && txtAll.includes(`${subDef.name} +${Math.round(it.subStat.val)}`)) sc += 8;
+              }
+            } catch {}
+            if (sc > bestScore) { bestScore = sc; bestCand = it; }
+          });
+          return bestCand;
+        }
         const byName = allItems.find((it) => it?.name && rawRest.startsWith(it.name));
         if (byName) return byName;
       }
@@ -37105,13 +37158,23 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         });
       };
       cleanAllForgeGridTiles();
-      if (!root._wepIconRafPending) {
+      // V21.197: Guarded one-shot Forge icon sync — NEVER fights refreshWeaponIcons() or leaks into an infinite 60fps loop!
+      const nowForgeSyncTs = performance.now();
+      if (!root._wepIconRafPending && !root.classList.contains('hidden') && (nowForgeSyncTs - (root._forgeCleanLastTs || 0) >= 80)) {
         root._wepIconRafPending = true;
         requestAnimationFrame(() => {
           root._wepIconRafPending = false;
-          refreshWeaponIcons();
-          fixForgeHeroPedestal();
-          cleanAllForgeGridTiles();
+          if (!root.isConnected || root.classList.contains('hidden')) return;
+          root._forgeCleanLastTs = performance.now();
+          const prevGuard = _sanitizingPureBladeUi;
+          _sanitizingPureBladeUi = true;
+          try {
+            fixForgeHeroPedestal();
+            cleanAllForgeGridTiles();
+          } finally {
+            try { _pureBladeObserver.takeRecords(); } catch {}
+            _sanitizingPureBladeUi = prevGuard;
+          }
         });
       }
     }
@@ -37297,7 +37360,14 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           }
         });
 
-        // V21.176: Inject Equipment Quality Bar (0~100) + Free Set Conversion Button inside `.inv-detail-card`!
+        // V21.176 + V21.197: Always match exact clicked item UID and refresh Quality Bar + Set Conversion Row if UID changed!
+        if (detItemForSet) {
+          const wantDetUid = String(detItemForSet.uid || '');
+          if (detCard.dataset.saoDetUid !== wantDetUid) {
+            detCard.querySelectorAll('.sao-det-qbox, .sao-det-setconv-row').forEach((el) => el.remove());
+            detCard.dataset.saoDetUid = wantDetUid;
+          }
+        }
         if (detItemForSet && !detCard.querySelector('.sao-det-qbox')) {
           const detBody = detCard.querySelector('.inv-detail-body') || detCard.querySelector('div');
           if (detBody) {
@@ -37529,17 +37599,25 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
         };
 
         repairDetCardIconBox();
+        const runSafeDetIconFix = () => {
+          if (!detCard.isConnected || root.classList.contains('hidden')) return;
+          const prevG = _sanitizingPureBladeUi;
+          _sanitizingPureBladeUi = true;
+          try {
+            repairDetCardIconBox();
+          } finally {
+            try { _pureBladeObserver.takeRecords(); } catch {}
+            _sanitizingPureBladeUi = prevG;
+          }
+        };
         if (!detCard._detIconFixScheduled) {
           detCard._detIconFixScheduled = true;
           requestAnimationFrame(() => {
-            repairDetCardIconBox();
+            runSafeDetIconFix();
             setTimeout(() => {
-              repairDetCardIconBox();
-              setTimeout(() => {
-                repairDetCardIconBox();
-                detCard._detIconFixScheduled = false;
-              }, 140);
-            }, 60);
+              runSafeDetIconFix();
+              detCard._detIconFixScheduled = false;
+            }, 80);
           });
         }
       }
@@ -39041,9 +39119,38 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       return;
     }
 
-    // --- B) #modal-inventory Floor Gift Box Interceptor + Scroll Preservation ---
+    // --- B) #modal-inventory Floor Gift Box Interceptor + Exact Clicked Item UID Tracker + Scroll Preservation ---
     const invModal = target.closest('#modal-inventory');
     if (invModal && !invModal.classList.contains('hidden')) {
+      // V21.197: Capture EXACT item UID of any clicked bag/storage/equipped gear tile BEFORE inventory.js opens `.inv-detail-card`!
+      if (!target.closest('.inv-detail-card') && save) {
+        const eqSlotHit = target.closest('[data-eqslot]');
+        if (eqSlotHit) {
+          const sKey = String(eqSlotHit.getAttribute('data-eqslot') || '').trim();
+          const eqIt = save.equipped?.[sKey];
+          if (eqIt?.uid) window._saoLastClickedInvUidV21197 = String(eqIt.uid);
+        } else {
+          const allUidSet = new Set();
+          [...Object.values(save.equipped || {}), ...(save.bag || []), ...(save.storage || [])].forEach((it) => {
+            if (it?.uid) allUidSet.add(String(it.uid));
+          });
+          let curNode = target;
+          let foundUid = '';
+          while (curNode && curNode !== invModal && !foundUid) {
+            if (curNode.attributes) {
+              for (let ai = 0; ai < curNode.attributes.length; ai++) {
+                const a = curNode.attributes[ai];
+                if (a.name.startsWith('data-') && allUidSet.has(a.value)) {
+                  foundUid = a.value;
+                  break;
+                }
+              }
+            }
+            curNode = curNode.parentElement;
+          }
+          if (foundUid) window._saoLastClickedInvUidV21197 = foundUid;
+        }
+      }
       // Track if user clicked a floor gear gift box tile
       const consEl = target.closest('[data-cid], [data-cons-id], [data-item-id]');
       const candCid = consEl?.dataset?.cid || consEl?.dataset?.consId || consEl?.dataset?.itemId || '';
@@ -41944,16 +42051,14 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     if (!tabBar) return;
 
     tabBar.classList.add('sao-forge-5tabs');
-    // V21.185: Detect whether Forge tabBar is a PC vertical sidebar or mobile horizontal bar!
-    const hasGuideBoxInside = Array.from(tabBar.children || []).some((ch) => ch.tagName !== 'BUTTON' && /대장간\s*안내/.test(ch.textContent || ''));
-    let isVerticalSidebar = hasGuideBoxInside || document.body.classList.contains('sao-vp-wide') || document.body.classList.contains('sao-vp-pc');
-    if (!hasGuideBoxInside && tabBar.getBoundingClientRect) {
-      try {
-        const csTb = window.getComputedStyle(tabBar);
-        const rTb = tabBar.getBoundingClientRect();
-        if (csTb.flexDirection === 'column' || (rTb.height > 120 && rTb.width < 280)) isVerticalSidebar = true;
-        else if (rTb.width > 340 && rTb.height > 0 && rTb.height < 110) isVerticalSidebar = false;
-      } catch {}
+    // V21.197: Use vertical 1-column sidebar ONLY on Desktop PC (>=900px non-portrait, non-mobile-landscape)!
+    // Mobile portrait & mobile landscape ALWAYS use the full-width top 5-tab bar so all 5 tabs are visible at a glance!
+    const isVerticalSidebar = Boolean(
+      document.body.classList.contains('sao-vp-pc') ||
+      (window.innerWidth >= 900 && !document.body.classList.contains('sao-vp-portrait') && !document.body.classList.contains('sao-vp-mobile-landscape'))
+    );
+    if (tabBar.parentElement) {
+      tabBar.parentElement.classList.toggle('sao-forge-mobile-topstack', !isVerticalSidebar);
     }
     tabBar.classList.toggle('sao-forge-5tabs-col', isVerticalSidebar);
     tabBar.classList.toggle('sao-forge-5tabs-row', !isVerticalSidebar);
@@ -42043,7 +42148,6 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
           ev.stopPropagation();
           ev.stopImmediatePropagation();
           openForgeModal(null);
-          requestAnimationFrame(refreshWeaponIcons);
         }
       }, true);
     }
@@ -42819,6 +42923,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
     try {
       rootsSet.forEach((elRoot) => {
         if (!elRoot || !elRoot.isConnected) return;
+        if (elRoot.classList?.contains('modal') && elRoot.classList.contains('hidden')) return;
         try { sanitizePureBladeUiRoot(elRoot); } catch (err) { console.error('[SAO UI Sanitize]', err); }
         try { if (isGuildModalElement(elRoot)) stabilizeGuildModalLayout(elRoot); } catch (err) { console.error('[SAO Guild Size]', err); }
         try { if (isPartyBoardModalElement(elRoot)) stabilizePartyBoardModalLayout(elRoot); } catch (err) { console.error('[SAO PartyBoard Size]', err); }
@@ -42847,7 +42952,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       if (!el) continue;
       const modal = el.closest?.('.modal');
       if (modal) {
-        touched.add(modal);
+        if (!modal.classList.contains('hidden')) touched.add(modal);
       } else {
         const hudRoot = el.closest?.('#top-bar, .top-bar, #quest-hud-widget, #town-dock, #active-buffs-row');
         if (hudRoot) touched.add(hudRoot);
@@ -49930,19 +50035,66 @@ function ensureResponsivePcLandscapeUI() {
       /* =====================================================================
          V21.180 FORGE 5-TAB LAYOUT + QUALITY UPGRADE + GEAR TRANSFER UI
          ===================================================================== */
-      /* Mobile horizontal 5-tab bar */
-      #modal-forge .sao-forge-5tabs.sao-forge-5tabs-row {
+      /* V21.197: Mobile at-a-glance Full-Width 2-Row 5-Tab Grid (Portrait: 2+3 / Landscape: 1x5, ZERO scroll or cut-off!) */
+      #modal-forge .sao-forge-mobile-topstack {
         display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: wrap !important;
-        gap: 5px !important;
+        flex-direction: column !important;
+      }
+      #modal-forge .sao-forge-5tabs.sao-forge-5tabs-row {
+        display: grid !important;
+        grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        flex: 0 0 auto !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        padding: 6px 8px !important;
+        box-sizing: border-box !important;
+        border-right: none !important;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.22) !important;
       }
       #modal-forge .sao-forge-5tabs.sao-forge-5tabs-row > button {
-        flex: 1 1 calc(33.3% - 6px) !important;
-        min-width: 82px !important;
-        padding: 7px 5px !important;
-        font-size: 11.5px !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        min-height: 36px !important;
+        padding: 7px 4px !important;
+        font-size: 12px !important;
+        font-weight: 800 !important;
+        line-height: 1.15 !important;
         white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 3px !important;
+        box-sizing: border-box !important;
+        grid-column: span 2 !important;
+      }
+      #modal-forge .sao-forge-5tabs.sao-forge-5tabs-row > button:nth-of-type(1),
+      #modal-forge .sao-forge-5tabs.sao-forge-5tabs-row > button:nth-of-type(2) {
+        grid-column: span 3 !important;
+      }
+      body.sao-vp-mobile-landscape #modal-forge .sao-forge-5tabs.sao-forge-5tabs-row {
+        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+        padding: 4px 6px !important;
+        gap: 5px !important;
+      }
+      body.sao-vp-mobile-landscape #modal-forge .sao-forge-5tabs.sao-forge-5tabs-row > button,
+      body.sao-vp-mobile-landscape #modal-forge .sao-forge-5tabs.sao-forge-5tabs-row > button:nth-of-type(1),
+      body.sao-vp-mobile-landscape #modal-forge .sao-forge-5tabs.sao-forge-5tabs-row > button:nth-of-type(2) {
+        grid-column: span 1 !important;
+        min-height: 30px !important;
+        padding: 5px 3px !important;
+        font-size: 11px !important;
+      }
+      #modal-forge .sao-forge-5tabs.sao-forge-5tabs-row > :not(button) {
+        display: none !important;
       }
       /* PC / Wide vertical 1-column sidebar (strictly fits parent grid Column 1 — ZERO overflow into Column 2!) */
       #modal-forge .sao-forge-5tabs.sao-forge-5tabs-col {

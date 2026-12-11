@@ -1,9 +1,9 @@
 {
-  "version": "2.1.196",
+  "version": "2.1.197",
   "releasedAt": "2026-12-11",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 칼날 접촉 타이밍 동기화·로아식 타격감 보강 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 대장간 렉 수정·모바일 탭 개편·장비 품질 표시 버그 수정을 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "칼날·스킬 실제 접촉 프레임 피격 동기화 + 타격 사운드 전면 제거 + 모션/이동 역경직·쫄몹 밀림/리코일·보스 떨림 강화"
+  "note": "대장간 오픈 후 60fps 무한 옵저버 렉 완전 수정 + 모바일 대장간 2단 5탭 그리드 개편 + 인벤토리 동일 이름 장비 품질 불일치 수정"
 }
