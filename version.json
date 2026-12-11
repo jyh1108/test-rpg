@@ -1,9 +1,9 @@
 {
-  "version": "2.1.195",
+  "version": "2.1.196",
   "releasedAt": "2026-12-11",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 로스트아크식 타격감·타격음·역경직 업데이트를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 칼날 접촉 타이밍 동기화·로아식 타격감 보강 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "로아식 타격감 풀 패키지 (무기별 타격음·크리티컬음 + 로컬 역경직 + 2프레임 순백 플래시 & 미세 진동 + 방향성 카메라 킥 & FOV 줌 + 3D 히트 섬광 + 탄성 크리티컬 폰트 & 콤보 카운터)"
+  "note": "칼날·스킬 실제 접촉 프레임 피격 동기화 + 타격 사운드 전면 제거 + 모션/이동 역경직·쫄몹 밀림/리코일·보스 떨림 강화"
 }

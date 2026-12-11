@@ -6168,127 +6168,7 @@ const combatVfx = createCombatVfxManager(_combatVfxSceneProxy);
 //   [5] Pooled 3D Directional Hit Flash Cross & Critical Shock-Ring VFX
 //   [6] Elastic Critical Damage Numbers + Live Combo Hit Counter HUD
 // ==============================================================================
-const saoHitAudioV21195 = (() => {
-  let ctx = null;
-  let noiseBuf = null;
-  let lastPlayMs = 0;
-
-  const ensureCtx = () => {
-    if (!ctx && typeof window !== 'undefined') {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (Ctx) { try { ctx = new Ctx(); } catch {} }
-    }
-    if (ctx && ctx.state === 'suspended') {
-      try { ctx.resume().catch(() => {}); } catch {}
-    }
-    if (ctx && !noiseBuf) {
-      const len = Math.floor(ctx.sampleRate * 0.16);
-      noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const data = noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5);
-    }
-    return ctx;
-  };
-
-  if (typeof window !== 'undefined') {
-    const warm = () => { ensureCtx(); };
-    window.addEventListener('pointerdown', warm, { passive: true, once: true, capture: true });
-    window.addEventListener('touchstart', warm, { passive: true, once: true, capture: true });
-    window.addEventListener('keydown', warm, { passive: true, once: true, capture: true });
-  }
-
-  const playImpact = ({ weaponTypeId = 'one_hand_sword', isCrit = false, isSkill = false, isUlt = false, isMage = false, isBoss = false } = {}) => {
-    const baseSfx = typeof AincradBgmManager !== 'undefined' ? AincradBgmManager.getSfxGain() : 0.099;
-    if (baseSfx <= 0.0005) return;
-    const nowMs = performance.now();
-    if (nowMs - lastPlayMs < 38) return;
-    lastPlayMs = nowMs;
-
-    const c = ensureCtx();
-    if (!c || c.state !== 'running') return;
-    const t0 = c.currentTime;
-    const masterGain = c.createGain();
-    const vol = Math.min(0.82, baseSfx * (isUlt ? 1.48 : (isCrit ? 1.32 : (isSkill ? 1.18 : 0.96))));
-    masterGain.gain.setValueAtTime(vol, t0);
-    masterGain.connect(c.destination);
-
-    const isHeavy = weaponTypeId === 'greatsword';
-    const isFast = weaponTypeId === 'dagger' || weaponTypeId === 'rapier';
-    const isDual = weaponTypeId === 'dual_blades';
-    const pitchVar = 0.94 + Math.random() * 0.12;
-
-    // Layer 1: Sub-Bass Punch Thud (Lost Ark weight!)
-    const thudOsc = c.createOscillator();
-    const thudGain = c.createGain();
-    thudOsc.type = isHeavy || isUlt ? 'triangle' : 'sine';
-    const fStart = (isHeavy ? 112 : (isFast ? 168 : 138)) * pitchVar;
-    const fEnd = isHeavy || isUlt ? 34 : 46;
-    const thudDur = isHeavy || isUlt ? 0.135 : (isSkill ? 0.105 : 0.082);
-    thudOsc.frequency.setValueAtTime(fStart, t0);
-    thudOsc.frequency.exponentialRampToValueAtTime(fEnd, t0 + thudDur);
-    thudGain.gain.setValueAtTime(isHeavy || isCrit || isUlt ? 0.95 : 0.68, t0);
-    thudGain.gain.exponentialRampToValueAtTime(0.001, t0 + thudDur);
-    thudOsc.connect(thudGain);
-    thudGain.connect(masterGain);
-    thudOsc.start(t0);
-    thudOsc.stop(t0 + thudDur + 0.01);
-
-    // Layer 2: Filtered Noise Slash / Crunch Transient
-    if (noiseBuf) {
-      const nSrc = c.createBufferSource();
-      nSrc.buffer = noiseBuf;
-      const nFilt = c.createBiquadFilter();
-      nFilt.type = 'bandpass';
-      const nf0 = (isHeavy ? 720 : (isFast ? 3100 : (isDual ? 2350 : 1750))) * pitchVar;
-      const nf1 = isHeavy ? 190 : (isFast ? 1050 : 540);
-      nFilt.frequency.setValueAtTime(nf0, t0);
-      nFilt.frequency.exponentialRampToValueAtTime(nf1, t0 + 0.085);
-      nFilt.Q.value = isFast ? 1.8 : 1.1;
-      const nGain = c.createGain();
-      nGain.gain.setValueAtTime(isBoss ? 0.72 : 0.58, t0);
-      nGain.gain.exponentialRampToValueAtTime(0.001, t0 + (isHeavy ? 0.12 : 0.088));
-      nSrc.connect(nFilt);
-      nFilt.connect(nGain);
-      nGain.connect(masterGain);
-      nSrc.start(t0);
-      nSrc.stop(t0 + 0.14);
-    }
-
-    // Layer 3: Blade Bite / Metallic Edge (or Frost Crystal Chime for Mage!)
-    const biteOsc = c.createOscillator();
-    const biteGain = c.createGain();
-    biteOsc.type = isMage ? 'sine' : 'sawtooth';
-    const bf0 = (isMage ? 2350 : (isHeavy ? 420 : (isFast ? 1420 : 880))) * pitchVar;
-    const bf1 = isMage ? 3120 : bf0 * 0.45;
-    biteOsc.frequency.setValueAtTime(bf0, t0);
-    biteOsc.frequency.exponentialRampToValueAtTime(bf1, t0 + 0.065);
-    biteGain.gain.setValueAtTime(isMage ? 0.24 : 0.16, t0);
-    biteGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
-    biteOsc.connect(biteGain);
-    biteGain.connect(masterGain);
-    biteOsc.start(t0);
-    biteOsc.stop(t0 + 0.085);
-
-    // Layer 4: Critical Hit Harmonic Sparkle ("PING!" + heavier accent)
-    if (isCrit) {
-      [1480, 2220].forEach((freq, idx) => {
-        const cOsc = c.createOscillator();
-        const cGain = c.createGain();
-        cOsc.type = 'sine';
-        cOsc.frequency.setValueAtTime(freq * pitchVar, t0);
-        cOsc.frequency.exponentialRampToValueAtTime(freq * 1.06 * pitchVar, t0 + 0.13);
-        cGain.gain.setValueAtTime(idx === 0 ? 0.34 : 0.20, t0);
-        cGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.145);
-        cOsc.connect(cGain);
-        cGain.connect(masterGain);
-        cOsc.start(t0);
-        cOsc.stop(t0 + 0.155);
-      });
-    }
-  };
-
-  return { playImpact };
-})();
+// V21.196: Synthesized hit impact audio completely removed per user request (pure visual + kinesthetic Lost Ark hit-feel!)
 
 const saoImpactVfxV21195 = (() => {
   const POOL_SIZE = 10;
@@ -6464,6 +6344,11 @@ const saoHitFeelV21195 = {
       const jz = (entity._hitJitterDz || 0) * osc;
       entity.mesh.position.set(entity.x + jx, baseY, entity.z + jz);
     }
+    if ((entity._hitLeanTimer || 0) > 0) {
+      entity._hitLeanTimer = Math.max(0, entity._hitLeanTimer - dt);
+      const pL = entity._hitLeanTimer / Math.max(0.01, entity._hitLeanMax || 0.15);
+      entity.mesh.rotation.x = -0.24 * Math.sin(pL * Math.PI);
+    }
     return animScale;
   },
 
@@ -6484,45 +6369,54 @@ const saoHitFeelV21195 = {
     if (dist > 0.05) { dx /= dist; dz /= dist; }
     else { dx = Math.sin(state.player?.rotY || 0); dz = Math.cos(state.player?.rotY || 0); }
 
-    // 1) Weapon-Specific Impact Audio + Crit Bell!
-    saoHitAudioV21195.playImpact({ weaponTypeId: wepId, isCrit, isSkill, isUlt, isMage, isBoss });
-
-    // 2) Local Entity Hitstop (Attacker + Target only — crisp bite without global stutter!)
+    // 1) Lost Ark-Style Local Hitstop at Exact Blade Contact (freezes attacker + victim animation & movement for crisp weight!)
     const stopDur = isUlt
-      ? (isCrit ? 0.068 : 0.054)
+      ? (isCrit ? 0.082 : 0.066)
       : (isSkill
-          ? (isCrit ? 0.056 : 0.042)
-          : (isCrit ? 0.046 : (isHeavyWep ? 0.036 : 0.024)));
-    state.player._localHitstop = Math.max(state.player._localHitstop || 0, stopDur * 0.85);
+          ? (isCrit ? 0.066 : 0.050)
+          : (isCrit ? 0.056 : (isHeavyWep ? 0.048 : 0.034)));
+    state.player._localHitstop = Math.max(state.player._localHitstop || 0, stopDur * 0.90);
     target._localHitstop = Math.max(target._localHitstop || 0, stopDur);
 
-    // 3) 2-Frame Pure-White Flash + Directional Micro-Jitter!
-    this.triggerEntityWhiteFlash(target, isCrit || isUlt ? 0.058 : 0.044);
-    const jDur = isBoss ? (isCrit || isUlt ? 0.11 : 0.085) : 0.095;
+    // 2) 2-Frame Pure-White Impact Flash + Directional Recoil Lean + Micro-Jitter!
+    this.triggerEntityWhiteFlash(target, isCrit || isUlt ? 0.065 : 0.048);
+    const jDur = isBoss ? (isCrit || isUlt ? 0.13 : 0.095) : 0.12;
     target._hitJitterTimer = Math.max(target._hitJitterTimer || 0, jDur);
     target._hitJitterMax = jDur;
     target._hitJitterDx = dx;
     target._hitJitterDz = dz;
     target._hitJitterAmp = isBoss
-      ? (isCrit || isUlt ? 0.18 : (isSkill ? 0.14 : 0.095))
-      : (isCrit || isSkill ? 0.22 : 0.14);
+      ? (isCrit || isUlt ? 0.22 : (isSkill ? 0.16 : 0.11))
+      : (isCrit || isSkill ? 0.28 : 0.18);
+    // Normal mobs also lean backward cleanly & take a crisp Lost Ark hit-pushback along the strike vector!
+    if (!isBoss && !isMidBoss && typeof target.x === 'number' && typeof target.z === 'number') {
+      target._hitLeanTimer = Math.max(target._hitLeanTimer || 0, isCrit || isSkill ? 0.18 : 0.13);
+      target._hitLeanMax = isCrit || isSkill ? 0.18 : 0.13;
+      const pushD = isUlt ? 0.36 : (isSkill ? (isCrit ? 0.28 : 0.22) : (isCrit ? 0.20 : (isHeavyWep ? 0.18 : 0.10)));
+      target.x += dx * pushD;
+      target.z += dz * pushD;
+      clampArenaPos(target);
+    }
 
-    // 4) Directional Camera Punch + Elastic FOV Zoom Pulse!
-    const kickAmp = isUlt ? (isCrit ? 0.44 : 0.34) : (isSkill ? (isCrit ? 0.34 : 0.24) : (isCrit ? 0.26 : (isHeavyWep ? 0.18 : 0.11)));
-    this.camKickX = Math.max(-0.52, Math.min(0.52, this.camKickX + dx * kickAmp));
-    this.camKickZ = Math.max(-0.52, Math.min(0.52, this.camKickZ + dz * kickAmp));
-    if (isCrit || isSkill || isUlt) {
-      const fovKick = isUlt ? (isCrit ? -3.0 : -2.2) : (isSkill ? (isCrit ? -2.2 : -1.3) : -1.4);
-      this.fovOffset = Math.max(-3.6, Math.min(this.fovOffset, fovKick));
+    // 3) Directional Camera Punch + Elastic FOV Zoom Snap!
+    const kickAmp = isUlt ? (isCrit ? 0.48 : 0.36) : (isSkill ? (isCrit ? 0.36 : 0.26) : (isCrit ? 0.28 : (isHeavyWep ? 0.20 : 0.12)));
+    this.camKickX = Math.max(-0.56, Math.min(0.56, this.camKickX + dx * kickAmp));
+    this.camKickZ = Math.max(-0.56, Math.min(0.56, this.camKickZ + dz * kickAmp));
+    if (isCrit || isSkill || isUlt || isHeavyWep) {
+      const fovKick = isUlt ? (isCrit ? -3.4 : -2.4) : (isSkill ? (isCrit ? -2.4 : -1.5) : (isCrit ? -1.6 : -0.9));
+      this.fovOffset = Math.max(-3.8, Math.min(this.fovOffset, fovKick));
     }
     if (isCrit || isUlt || isHeavyWep) {
-      state.shakeTimer = Math.max(state.shakeTimer || 0, isUlt ? 0.18 : (isCrit ? 0.13 : 0.08));
+      state.shakeTimer = Math.max(state.shakeTimer || 0, isUlt ? 0.20 : (isCrit ? 0.14 : 0.08));
     }
 
-    // 5) Sharp 3D Hit Flash Cross + Crit Burst Ring!
+    // 4) Sharp Contact-Point 3D Hit Flash Cross + Crit Shock-Ring!
     const impactY = isBoss ? 1.55 : (isMidBoss ? 1.35 : 0.98);
+    const contactOff = isBoss ? 0.65 : (isMidBoss ? 0.40 : 0.22);
+    const cx = target.x - dx * contactOff;
+    const cz = target.z - dz * contactOff;
     const accentCol = isMage ? 0x38bdf8 : (isUlt ? 0xf97316 : (isSkill ? 0x7dd3fc : 0xfef08a));
-    saoImpactVfxV21195.spawn({ x: target.x, y: impactY, z: target.z, isCrit, isSkill: isSkill || isUlt, accentColor: accentCol });
+    saoImpactVfxV21195.spawn({ x: cx, y: impactY, z: cz, isCrit, isSkill: isSkill || isUlt, accentColor: accentCol });
 
     // 6) Live Combo Hit Counter HUD!
     this.comboCount = Math.min(999, (this.comboCount || 0) + 1);
@@ -18234,10 +18128,11 @@ function performAttack(skillObj = null) {
   const pvpCritMult = Number(stats.pvpCritDmgMult || 1.5);
   triggerRelicSetOnHit(Boolean(skillObj));
   saoHitFeelV21195.recordPlayerAttack(skillObj, isSk3, wt?.id || 'one_hand_sword', aimX, aimZ);
+  let basicAtkAnimInfo = null;
   if (pCtrl) {
     pCtrl.setLocomotion('idle', 1.0);
     if (skillObj) pCtrl.triggerSkill(skSlotNum, skillObj.id);
-    else pCtrl.triggerAttack(null, stats.effectiveAtkCd);
+    else basicAtkAnimInfo = pCtrl.triggerAttack(null, stats.effectiveAtkCd);
   }
   if (state.combatType === 'duel') {
     saoRtdbDuelSync.recordAction(skillObj ? skActionKey : 'attack', skillObj ? skillObj.id : (pCtrl ? pCtrl.comboIndex : 0));
@@ -18431,38 +18326,50 @@ function performAttack(skillObj = null) {
     state.player.shield = Math.max(state.player.shield || 0, shAmt);
     state.player.shieldTimer = Math.max(state.player.shieldTimer || 0, 3.5);
     spawnFloatingText(`🛡️ 철벽 보호막 +${shAmt}`, px0, pz0, '#7dd3fc');
-    combatVfx.spawnShieldBurst({ x: px0, z: pz0, rotY, color: 0x38bdf8, coreColor: 0xfef08a, radius: 1.95, travelDist: 2.1, duration: 0.36 });
-    combatVfx.spawnSlashArc({ x: px0 + aimX * 0.7, z: pz0 + aimZ * 0.7, rotY, color: 0x38bdf8, secondaryColor: 0xfbbf24, radius: 2.45, tilt: 0.12, duration: 0.36, doubleCross: false });
-    combatVfx.spawnSaoSwordTrail({
-      startX: px0 - rightX * 1.45 + aimX * 0.65, startZ: pz0 - rightZ * 1.45 + aimZ * 0.65,
-      endX: px0 + rightX * 1.45 + aimX * 1.85, endZ: pz0 + rightZ * 1.45 + aimZ * 1.85,
-      y: 1.05, glowColor: 0x38bdf8, width: 0.56, ringCount: 5, ringRadius: 0.85, duration: 0.38
+    state.pendingSkillEvents.push({
+      delay: 0.16,
+      fn: () => {
+        const sx = state.player.x, sz = state.player.z;
+        combatVfx.spawnShieldBurst({ x: sx, z: sz, rotY, color: 0x38bdf8, coreColor: 0xfef08a, radius: 1.95, travelDist: 2.1, duration: 0.36 });
+        combatVfx.spawnSlashArc({ x: sx + aimX * 0.7, z: sz + aimZ * 0.7, rotY, color: 0x38bdf8, secondaryColor: 0xfbbf24, radius: 2.45, tilt: 0.12, duration: 0.36, doubleCross: false });
+        combatVfx.spawnSaoSwordTrail({
+          startX: sx - rightX * 1.45 + aimX * 0.65, startZ: sz - rightZ * 1.45 + aimZ * 0.65,
+          endX: sx + rightX * 1.45 + aimX * 1.85, endZ: sz + rightZ * 1.45 + aimZ * 1.85,
+          y: 1.05, glowColor: 0x38bdf8, width: 0.56, ringCount: 5, ringRadius: 0.85, duration: 0.38
+        });
+        if (state.combatType === 'duel') {
+          applyDuelStrike({ ratio: 1.0, shake: 0.14, hitRange: 3.3, minDot: 0.05 });
+        } else {
+          dealSkillAreaStrike({ ratio: 1.0, shake: 0.14, hitRange: 3.3, minDot: 0.05 });
+        }
+      }
     });
-    if (state.combatType === 'duel') {
-      applyDuelStrike({ ratio: 1.0, shake: 0.14, hitRange: 3.3, minDot: 0.05 });
-    } else {
-      dealSkillAreaStrike({ ratio: 1.0, shake: 0.14, hitRange: 3.3, minDot: 0.05 });
-    }
     return;
   } else if (sid === 'crescent_slash') {
     // v21.96 One-Hand Sword Lv.3: Crescent Slash (Diagonal Rising Slash + Wide Forward Golden-Emerald Crescent Wave!)
-    combatVfx.spawnSlashArc({
-      x: px0 + aimX * 0.75, z: pz0 + aimZ * 0.75, rotY,
-      color: 0x14b8a6, secondaryColor: 0xfde047,
-      radius: 2.45, tilt: 0.42, duration: 0.32, doubleCross: false
-    });
-    combatVfx.spawnSaoSwordTrail({
-      startX: px0 - rightX * 1.15 + aimX * 0.5, startZ: pz0 - rightZ * 1.15 + aimZ * 0.5, startY: 0.55,
-      endX: px0 + rightX * 1.15 + aimX * 2.15, endZ: pz0 + rightZ * 1.15 + aimZ * 2.15, endY: 1.75,
-      glowColor: 0x14b8a6, coreColor: 0xffffff, width: 0.56, ringCount: 4, ringRadius: 0.75, duration: 0.32
-    });
-    if (state.combatType === 'duel') {
-      applyDuelStrike({ ratio: 0.45, shake: 0.11, hitRange: 3.4, minDot: 0.05 });
-    } else {
-      dealSkillAreaStrike({ ratio: 0.45, shake: 0.11, hitRange: 3.4, minDot: 0.05 });
-    }
     state.pendingSkillEvents.push({
-      delay: 0.18,
+      delay: 0.14,
+      fn: () => {
+        const sx = state.player.x, sz = state.player.z;
+        combatVfx.spawnSlashArc({
+          x: sx + aimX * 0.75, z: sz + aimZ * 0.75, rotY,
+          color: 0x14b8a6, secondaryColor: 0xfde047,
+          radius: 2.45, tilt: 0.42, duration: 0.32, doubleCross: false
+        });
+        combatVfx.spawnSaoSwordTrail({
+          startX: sx - rightX * 1.15 + aimX * 0.5, startZ: sz - rightZ * 1.15 + aimZ * 0.5, startY: 0.55,
+          endX: sx + rightX * 1.15 + aimX * 2.15, endZ: sz + rightZ * 1.15 + aimZ * 2.15, endY: 1.75,
+          glowColor: 0x14b8a6, coreColor: 0xffffff, width: 0.56, ringCount: 4, ringRadius: 0.75, duration: 0.32
+        });
+        if (state.combatType === 'duel') {
+          applyDuelStrike({ ratio: 0.45, shake: 0.11, hitRange: 3.4, minDot: 0.05 });
+        } else {
+          dealSkillAreaStrike({ ratio: 0.45, shake: 0.11, hitRange: 3.4, minDot: 0.05 });
+        }
+      }
+    });
+    state.pendingSkillEvents.push({
+      delay: 0.32,
       fn: () => {
         const sx = state.player.x, sz = state.player.z;
         const wx = sx + aimX * 2.35, wz = sz + aimZ * 2.35;
@@ -18504,8 +18411,8 @@ function performAttack(skillObj = null) {
         dealSkillAreaStrike({ ratio: hitRatio, shake: 0.10, hitRange: 4.4, minDot: 0.30, critBonus: 0.10 });
       }
     };
-    fireParallelHit(-1, 0xf472b6, 0.48);
-    state.pendingSkillEvents.push({ delay: 0.14, fn: () => fireParallelHit(1, 0xfde047, 0.56) });
+    state.pendingSkillEvents.push({ delay: 0.12, fn: () => fireParallelHit(-1, 0xf472b6, 0.48) });
+    state.pendingSkillEvents.push({ delay: 0.26, fn: () => fireParallelHit(1, 0xfde047, 0.56) });
     return;
   } else if (sid === 'fade_edge') {
     // v21.94 Dagger Lv.3: Fade Edge (0.35s evasion iframe + swift twin emerald-violet crescent slashes!)
@@ -18526,8 +18433,8 @@ function performAttack(skillObj = null) {
       }
     };
     combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x34d399, maxRadius: 1.6, duration: 0.24 });
-    fireFadeSlash(0);
-    state.pendingSkillEvents.push({ delay: 0.16, fn: () => fireFadeSlash(1) });
+    state.pendingSkillEvents.push({ delay: 0.11, fn: () => fireFadeSlash(0) });
+    state.pendingSkillEvents.push({ delay: 0.26, fn: () => fireFadeSlash(1) });
     return;
   } else if (sid === 'heavy_breaker') {
     // v21.94 Greatsword Lv.3: Heavy Breaker (Molten overhead slam + ground shockwave + high stagger!)
@@ -18575,8 +18482,8 @@ function performAttack(skillObj = null) {
         dealSkillAreaStrike({ ratio: step === 0 ? 0.48 : 0.58, shake: 0.13, hitRange: 3.55, minDot: 0.08, critBonus: 0.08 });
       }
     };
-    fireFang(0);
-    state.pendingSkillEvents.push({ delay: 0.14, fn: () => fireFang(1) });
+    state.pendingSkillEvents.push({ delay: 0.11, fn: () => fireFang(0) });
+    state.pendingSkillEvents.push({ delay: 0.25, fn: () => fireFang(1) });
     return;
   } else if (sid === 'shield_bash') {
     // 검방패 1번 [실드 배시 (Shield Bash)] v21.44:
@@ -19103,8 +19010,17 @@ function performAttack(skillObj = null) {
       endX: px0 + aimX * (lungeDist + 1.15) + rightX * 0.14, endZ: pz0 + aimZ * (lungeDist + 1.15) + rightZ * 0.14,
       y: 1.06, glowColor: 0x38bdf8, coreColor: 0xffffff, width: 0.62, ringCount: 7, ringRadius: 0.92, duration: 0.46
     });
-    combatVfx.spawnSlashArc({ x: px0 + aimX * (lungeDist * 0.72), z: pz0 + aimZ * (lungeDist * 0.72), rotY, color: 0x7dd3fc, radius: 2.35, tilt: 0.18, duration: 0.28 });
     combatVfx.spawnSkillWave({ x: px0, z: pz0, color: 0x38bdf8, maxRadius: 2.1, duration: 0.26 });
+    state.pendingSkillEvents.push({
+      delay: 0.16,
+      fn: () => {
+        const sx = state.player.x, sz = state.player.z;
+        combatVfx.spawnSlashArc({ x: sx + aimX * 0.85, z: sz + aimZ * 0.85, rotY, color: 0x7dd3fc, radius: 2.45, tilt: 0.18, duration: 0.28 });
+        if (state.combatType === 'duel') applyDuelStrike({ ratio: 1.0, shake: 0.14, hitRange: 3.8, minDot: 0.08 });
+        else dealSkillAreaStrike({ ratio: 1.0, shake: 0.14, hitRange: 3.9, minDot: 0.08 });
+      }
+    });
+    return;
   } else if (sid === 'horizontal_square') {
     // 한손검 3번 [호리존탈 스퀘어] v21.32:
     // 대형 4연격 전진 돌진·복귀 모션 + 거대 마름모(◇) 1획씩 순차 드로잉 -> 4타 직후 4방향 동시 폭발 & 길게 뻗는 # 잔상!
@@ -19580,12 +19496,20 @@ function performAttack(skillObj = null) {
     // 레이피어 1번: Blinding rose-pink razor thrust streak
     state.player.swingTimer = 0.42;
     state.player.skillLockTimer = 0.44;
-    combatVfx.spawnSaoSwordTrail({
-      startX: px0 + rightX * 0.18, startZ: pz0 + rightZ * 0.18,
-      endX: px0 + aimX * 4.0, endZ: pz0 + aimZ * 4.0,
-      y: 1.08, glowColor: 0xf472b6, coreColor: 0xffffff, width: 0.36, ringCount: 5, ringRadius: 0.62, duration: 0.36
+    state.pendingSkillEvents.push({
+      delay: 0.13,
+      fn: () => {
+        const sx = state.player.x, sz = state.player.z;
+        combatVfx.spawnSaoSwordTrail({
+          startX: sx + rightX * 0.18, startZ: sz + rightZ * 0.18,
+          endX: sx + aimX * 4.0, endZ: sz + aimZ * 4.0,
+          y: 1.08, glowColor: 0xf472b6, coreColor: 0xffffff, width: 0.36, ringCount: 5, ringRadius: 0.62, duration: 0.36
+        });
+        if (state.combatType === 'duel') applyDuelStrike({ ratio: 1.0, shake: 0.12, hitRange: 4.1, minDot: 0.20 });
+        else dealSkillAreaStrike({ ratio: 1.0, shake: 0.12, hitRange: 4.1, minDot: 0.20 });
+      }
     });
-    state.shakeTimer = 0.10;
+    return;
   } else if (sid === 'quadruple_pain') {
     // 레이피어 2번 [쿼드러플 페인 (Quadruple Pain)] v21.39:
     // 초고속 섬광 찌르기 모션(spear_thrust) 4회 연속 재생(0.12s × 4 = 0.48s)에 맞춰 4연속 광선 & 4연타 판정!
@@ -19699,12 +19623,20 @@ function performAttack(skillObj = null) {
     state.player.swingTimer = 0.48;
     state.player.skillLockTimer = 0.50;
     startSkillLunge(3.1, 0.18, 0.36);
-    combatVfx.spawnSaoSwordTrail({
-      startX: px0 - aimX * 0.5, startZ: pz0 - aimZ * 0.5,
-      endX: px0 + aimX * 4.8, endZ: pz0 + aimZ * 4.8,
-      y: 1.08, glowColor: 0xf472b6, coreColor: 0xffffff, width: 0.68, ringCount: 8, ringRadius: 1.08, duration: 0.48
+    state.pendingSkillEvents.push({
+      delay: 0.15,
+      fn: () => {
+        const sx = state.player.x, sz = state.player.z;
+        combatVfx.spawnSaoSwordTrail({
+          startX: sx - aimX * 1.4, startZ: sz - aimZ * 1.4,
+          endX: sx + aimX * 3.4, endZ: sz + aimZ * 3.4,
+          y: 1.08, glowColor: 0xf472b6, coreColor: 0xffffff, width: 0.68, ringCount: 8, ringRadius: 1.08, duration: 0.48
+        });
+        if (state.combatType === 'duel') applyDuelStrike({ ratio: 1.0, shake: 0.16, hitRange: 4.4, minDot: 0.18 });
+        else dealSkillAreaStrike({ ratio: 1.0, shake: 0.16, hitRange: 4.5, minDot: 0.18 });
+      }
     });
-    state.shakeTimer = 0.16;
+    return;
   } else if (sid === 'luminous_sting') {
     // 레이피어 4번 [루미너스 스팅 (Luminous Sting)] v21.41:
     // ① 0.00..0.34s: 살짝 뒤로 빠지며 기 모으기(응축 링 + 스파크) -> ② 0.36..1.26s: 0.10초 간격 초고속 10연격 순수 찌르기 난무!
@@ -20848,116 +20780,162 @@ function performAttack(skillObj = null) {
     startSkillLunge(2.5, 0.18, 0.38);
   }
 
-  if (state.combatType === 'duel') {
-    const minDotDuel = getMeleeAimMinDot(wt.id, Boolean(skillObj));
-    applyDuelStrike({ ratio: 1.0, shake: skillObj ? 0.12 : 0.06, hitRange: skillObj ? range : (range + 0.28), minDot: minDotDuel });
-    return;
-  }
+  // V21.196: True Lost Ark Blade-Contact Timing — damage & hit reactions fire ONLY when the sword physically crosses the target!
+  const animDurRef = Math.max(0.32, Number(basicAtkAnimInfo?.duration || stats.effectiveAtkCd || 0.62));
+  const isMageNow = normalizeHeroGenderV21193(save?.gender) === 'mage';
+  const contactRatio = isMageNow
+    ? 0.42
+    : (wt.id === 'greatsword' ? 0.46 : ((wt.id === 'dagger' || wt.id === 'dual_blades') ? 0.34 : (wt.id === 'rapier' ? 0.37 : 0.40)));
+  const minContact = isMageNow ? 0.16 : (wt.id === 'greatsword' ? 0.21 : ((wt.id === 'dagger' || wt.id === 'dual_blades') ? 0.11 : 0.14));
+  const maxContact = isMageNow ? 0.27 : (wt.id === 'greatsword' ? 0.36 : 0.24);
+  const contactDelay = wt.isRanged
+    ? 0.10
+    : (skillObj ? 0.15 : Math.max(minContact, Math.min(maxContact, Number((animDurRef * contactRatio).toFixed(3)))));
+  const comboStepIdx = Number(basicAtkAnimInfo?.variant ?? (pCtrl?.comboIndex || 0));
 
-  const isCrit = Math.random() < stats.crit;
-  const effAtkForBasic = skillObj ? stats.patk : getEffectiveBasicAttackPatk(stats.patk);
-  const rawScaled = (effAtkForBasic * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * skillPowerMult;
-  const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? pveCritMult : 1.0)));
+  const executeBladeContact = () => {
+    if (state.mode !== 'combat' || state.player.downed) return;
+    if ((state.player.dashTimer || 0) > 0 || (state.player.guardTimer || 0) > 0) return;
 
-  if (state.combatType === 'dungeon') {
+    const liveX = state.player.x;
+    const liveZ = state.player.z;
+    const liveRotY = state.player.rotY;
+    const liveAimX = Math.sin(liveRotY);
+    const liveAimZ = Math.cos(liveRotY);
+
+    // Crisp Blade Slash Arc VFX synchronized to exact sword contact frame!
+    if (!wt.isRanged && !skillObj) {
+      const slashCol = isMageNow ? 0x38bdf8 : (stats.wepGlow || 0x7dd3fc);
+      const slashRad = wt.id === 'greatsword' ? 2.55 : ((wt.id === 'dagger' || wt.id === 'dual_blades') ? 1.85 : 2.15);
+      const slashTilt = (comboStepIdx % 2 === 0 ? 1 : -1) * (wt.id === 'greatsword' ? 0.26 : 0.18);
+      combatVfx.spawnSlashArc({
+        x: liveX + liveAimX * 0.65,
+        z: liveZ + liveAimZ * 0.65,
+        rotY: liveRotY,
+        color: slashCol,
+        secondaryColor: 0xffffff,
+        radius: slashRad,
+        tilt: slashTilt,
+        duration: wt.id === 'greatsword' ? 0.26 : 0.20,
+        doubleCross: wt.id === 'dual_blades'
+      });
+    }
+
+    if (state.combatType === 'duel') {
+      const minDotDuel = getMeleeAimMinDot(wt.id, Boolean(skillObj));
+      applyDuelStrike({ ratio: 1.0, shake: skillObj ? 0.12 : 0.06, hitRange: skillObj ? range : (range + 0.28), minDot: minDotDuel });
+      return;
+    }
+
+    const isCrit = Math.random() < stats.crit;
+    const effAtkForBasic = skillObj ? stats.patk : getEffectiveBasicAttackPatk(stats.patk);
+    const rawScaled = (effAtkForBasic * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * skillPowerMult;
+    const dmg = Math.max(1, Math.round(rawScaled * (isCrit ? pveCritMult : 1.0)));
+
+    if (state.combatType === 'dungeon') {
+      if (wt.isRanged) {
+        const splashRadius = skillObj ? 2.4 : 0;
+        spawnDirectionalProjectile(
+          liveX + liveAimX * 0.42,
+          liveZ + liveAimZ * 0.42,
+          liveAimX,
+          liveAimZ,
+          range,
+          skillObj?.projColor || wt.projColor || 0x38bdf8,
+          0.90,
+          (hitMob) => {
+            if (!hitMob || hitMob.hp <= 0) return;
+            onBasicAttackMpGain();
+            const targets = splashRadius > 0
+              ? state.mobs.filter((m) => m.hp > 0 && Math.hypot(m.x - hitMob.x, m.z - hitMob.z) <= splashRadius)
+              : [hitMob];
+            if (!targets.includes(hitMob) && hitMob.hp > 0) targets.push(hitMob);
+            targets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers), false, { isBasicAttack: !skillObj }));
+            if (skillObj) state.shakeTimer = 0.12;
+          }
+        );
+        return;
+      }
+
+      const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
+      const effMeleeRange = skillObj ? range : (range + 0.42);
+      const hitTargets = state.mobs.filter((m) => {
+        if (!m || m.hp <= 0) return false;
+        const mobRadius = m.isMidBoss ? 0.85 : (skillObj ? 0.46 : 0.65);
+        return isTargetInAimCone(m.x, m.z, liveAimX, liveAimZ, effMeleeRange, minDot, mobRadius);
+      });
+
+      if (hitTargets.length > 0) {
+        onBasicAttackMpGain();
+        hitTargets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers), false, { isBasicAttack: !skillObj }));
+        if (skillObj) state.shakeTimer = 0.12;
+      }
+      return;
+    }
+
+    if (!state.boss) return;
+
+    const applyHitToBossEntity = (targetEntity, isTotem) => {
+      onBasicAttackMpGain();
+      if (!isTotem && targetEntity && targetEntity !== state.boss && state.mobs.includes(targetEntity)) {
+        damageMob(targetEntity, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, targetEntity.element || 'none', stats.elementPowers), false, { isBasicAttack: !skillObj });
+        if (skillObj) state.shakeTimer = 0.12;
+        return;
+      }
+      if (isTotem) {
+        const idx = state.totems.indexOf(targetEntity);
+        if (idx !== -1) {
+          damageTotemAtV21186(idx, dmg);
+        }
+      } else if (state.boss) {
+        const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
+        let finalDmg = Math.max(1, Math.round(dmg * elemInfo.mult));
+        if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
+        if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
+        applyBossDamage(finalDmg, isCrit, false, staggerGain, dmgType, elemInfo);
+        if (skillObj) state.shakeTimer = 0.14;
+        channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+      }
+    };
+
     if (wt.isRanged) {
-      const splashRadius = skillObj ? 2.4 : 0;
       spawnDirectionalProjectile(
-        state.player.x + aimX * 0.42,
-        state.player.z + aimZ * 0.42,
-        aimX,
-        aimZ,
+        liveX + liveAimX * 0.42,
+        liveZ + liveAimZ * 0.42,
+        liveAimX,
+        liveAimZ,
         range,
         skillObj?.projColor || wt.projColor || 0x38bdf8,
-        0.90,
-        (hitMob) => {
-          if (!hitMob || hitMob.hp <= 0) return;
-          onBasicAttackMpGain();
-          const targets = splashRadius > 0
-            ? state.mobs.filter((m) => m.hp > 0 && Math.hypot(m.x - hitMob.x, m.z - hitMob.z) <= splashRadius)
-            : [hitMob];
-          if (!targets.includes(hitMob) && hitMob.hp > 0) targets.push(hitMob);
-          targets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers), false, { isBasicAttack: !skillObj }));
-          if (skillObj) state.shakeTimer = 0.12;
-        }
+        0.95,
+        (hitTarget, isTotem) => applyHitToBossEntity(hitTarget, isTotem)
       );
       return;
     }
 
-    // Melee dungeon attack: generous frontal sweep for basic attacks (V21.119)
     const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
-    const effMeleeRange = skillObj ? range : (range + 0.38);
-    const hitTargets = state.mobs.filter((m) => {
-      if (!m || m.hp <= 0) return false;
-      const mobRadius = m.isMidBoss ? 0.82 : (skillObj ? 0.44 : 0.62);
-      return isTargetInAimCone(m.x, m.z, aimX, aimZ, effMeleeRange, minDot, mobRadius);
-    });
+    const effBossMeleeRange = skillObj ? range : (range + 0.42);
 
-    if (hitTargets.length > 0) {
-      onBasicAttackMpGain();
-      hitTargets.forEach((m) => damageMob(m, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers), false, { isBasicAttack: !skillObj }));
-      if (skillObj) state.shakeTimer = 0.12;
-    }
-    return;
-  }
-
-  // Floor Boss combat (manual directional aiming)
-  if (!state.boss) return;
-
-  const applyHitToBossEntity = (targetEntity, isTotem) => {
-    onBasicAttackMpGain();
-    if (!isTotem && targetEntity && targetEntity !== state.boss && state.mobs.includes(targetEntity)) {
-      damageMob(targetEntity, dmg, isCrit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, targetEntity.element || 'none', stats.elementPowers), false, { isBasicAttack: !skillObj });
-      if (skillObj) state.shakeTimer = 0.12;
-      return;
-    }
-    if (isTotem) {
-      const idx = state.totems.indexOf(targetEntity);
-      if (idx !== -1) {
-        damageTotemAtV21186(idx, dmg);
+    for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+      const t = state.totems[ti];
+      if (isTargetInAimCone(t.x, t.z, liveAimX, liveAimZ, effBossMeleeRange, minDot, 0.68)) {
+        applyHitToBossEntity(t, true);
       }
-    } else if (state.boss) {
-      const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
-      let finalDmg = Math.max(1, Math.round(dmg * elemInfo.mult));
-      if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
-      if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
-      applyBossDamage(finalDmg, isCrit, false, staggerGain, dmgType, elemInfo);
-      if (skillObj) state.shakeTimer = 0.14;
-      channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+    }
+    if (state.mobs.length > 0) {
+      state.mobs.filter((m) => m && m.hp > 0 && isTargetInAimCone(m.x, m.z, liveAimX, liveAimZ, effBossMeleeRange, minDot, m.isMidBoss ? 0.85 : 0.65)).forEach((m) => {
+        applyHitToBossEntity(m, false);
+      });
+    }
+    if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, liveAimX, liveAimZ, effBossMeleeRange, minDot, 1.25)) {
+      applyHitToBossEntity(state.boss, false);
     }
   };
 
-  if (wt.isRanged) {
-    spawnDirectionalProjectile(
-      state.player.x + aimX * 0.42,
-      state.player.z + aimZ * 0.42,
-      aimX,
-      aimZ,
-      range,
-      skillObj?.projColor || wt.projColor || 0x38bdf8,
-      0.95,
-      (hitTarget, isTotem) => applyHitToBossEntity(hitTarget, isTotem)
-    );
-    return;
-  }
-
-  const minDot = getMeleeAimMinDot(wt.id, Boolean(skillObj));
-  const effBossMeleeRange = skillObj ? range : (range + 0.38);
-
-  for (let ti = state.totems.length - 1; ti >= 0; ti--) {
-    const t = state.totems[ti];
-    if (isTargetInAimCone(t.x, t.z, aimX, aimZ, effBossMeleeRange, minDot, 0.66)) {
-      applyHitToBossEntity(t, true);
-    }
-  }
-  if (state.mobs.length > 0) {
-    state.mobs.filter((m) => m && m.hp > 0 && isTargetInAimCone(m.x, m.z, aimX, aimZ, effBossMeleeRange, minDot, m.isMidBoss ? 0.82 : 0.62)).forEach((m) => {
-      applyHitToBossEntity(m, false);
-    });
-  }
-  if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, effBossMeleeRange, minDot, 1.22)) {
-    applyHitToBossEntity(state.boss, false);
-  }
+  state.pendingSkillEvents.push({
+    delay: contactDelay,
+    isBasicAttack: !skillObj,
+    fn: executeBladeContact
+  });
 }
 
 // === v21.67 ALL-IN-ZONE PARRY CHECK (영역 안 전원 패링 시 패턴 차단!) ===
@@ -22391,6 +22369,11 @@ function updateMobs(dt) {
 
   state.mobs.forEach((m) => {
     const mCtrl = m.mesh?.userData?.animCtrl;
+    if ((m._localHitstop || 0) > 0) {
+      const hsSc = saoHitFeelV21195.stepEntityImpact(m, dt, getCombatGroundY(m.x, m.z));
+      if (mCtrl) mCtrl.update(dt * hsSc);
+      return;
+    }
     if ((m.forcedCounterTimer || 0) > 0) {
       m.forcedCounterTimer = Math.max(0, m.forcedCounterTimer - dt);
     }
@@ -26401,6 +26384,7 @@ function startGuardHold() {
     }
   }
   state.player.swingTimer = 0;
+  if (Array.isArray(state.pendingSkillEvents)) state.pendingSkillEvents = state.pendingSkillEvents.filter((ev) => !ev?.isBasicAttack);
   state.player.guardTimer = 2.0;
   state.player.guardElapsed = 0;
   state.player.parryWindowTimer = 0.30;
@@ -29507,8 +29491,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_196Note = {
+    version: 'v2.1.196 (현재 버전)',
+    date: '2026-12-11',
+    items: [
+      '[실제 칼날·스킬 접촉 타이밍 판정 동기화 — 버튼 누르자마자 즉발 피격 완전 제거] 모든 무기 기본 공격(단검/쌍검 0.11s · 한손검/검방 0.15s · 대검 0.22s+ · 마법사 0.17s)과 즉발 스킬 8종(아이언 가드 슬래시·크레센트 슬래시·패럴렐 스팅·페이드 엣지·트윈 팽·소닉 리프·리니어·플래싱 페네트레이터)을 실제 칼날이 적에게 닿는 프레임에 맞춰 참격·피격 판정·역경직·플래시가 터지도록 개선 (회피·가드로 선딜 캔슬 가능)',
+      '[로스트아크식 진성 타격감 보강 & 타격 사운드 전면 제거] 합성 타격 사운드를 모두 제거하고, 실제 접촉 순간 피격 대상 모션·이동 동시 역경직(34~82ms) · 쫄몹 밀림+상체 뒤로 젖힘 리코일 · 보스 방향성 강한 떨림 · 접촉점 십자 섬광을 강화'
+    ]
+  };
   const v2_1_195Note = {
-    version: 'v2.1.195 (현재 버전)',
+    version: 'v2.1.195',
     date: '2026-12-11',
     items: [
       '[로스트아크식 타격감 전면 업그레이드 — 무기별 타격음 · 역경직 · 순백 플래시 · 카메라 펀치 · 크리티컬 팝] 무기군별 Web Audio 적중 타격음(대검 묵직한 저음 · 단검/레이피어 날카로운 참격 · 마법사 빙결 파쇄음 · 치명타 전용 핑! 사운드)을 추가하고, 적중 순간 공격자·피격자만 24~68ms 로컬 역경직(히트스톱) + 2프레임 순백 플래시 + 보스/몹 방향성 미세 진동을 적용',
@@ -31821,7 +31813,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -34128,7 +34120,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.195';
+const SAO_CLIENT_VERSION = '2.1.196';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
