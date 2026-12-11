@@ -1,9 +1,9 @@
 {
-  "version": "2.1.194",
+  "version": "2.1.195",
   "releasedAt": "2026-12-11",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 마법사 캐릭터 풀컬러 텍스처·재질 적용 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 로스트아크식 타격감·타격음·역경직 업데이트를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "마법사 GLB 흰색 발광 오류 수정 + 빙결/스타라이트 풀컬러 텍스처(은백~하늘 옴브레 헤어 · 사파이어 눈 · 인디고 코르셋 · 눈꽃 스커트 · 설백 롱부츠) 적용"
+  "note": "로아식 타격감 풀 패키지 (무기별 타격음·크리티컬음 + 로컬 역경직 + 2프레임 순백 플래시 & 미세 진동 + 방향성 카메라 킥 & FOV 줌 + 3D 히트 섬광 + 탄성 크리티컬 폰트 & 콤보 카운터)"
 }

@@ -3605,8 +3605,12 @@ function applyTownCameraFov(isTown) {
     // Combat Top-Down (Dungeon / Boss / Duel): closer portrait-matched framing on Landscape & PC
     targetFov = vp.isPortrait ? 48 : (vp.isMobileLandscape ? 38 : 38);
   }
-  if (camera.fov !== targetFov) {
-    camera.fov = targetFov;
+  if (typeof saoHitFeelV21195 === 'object' && saoHitFeelV21195) {
+    saoHitFeelV21195.baseFov = targetFov;
+  }
+  const desiredFov = targetFov + (typeof saoHitFeelV21195 === 'object' ? (saoHitFeelV21195.fovOffset || 0) : 0);
+  if (Math.abs(camera.fov - desiredFov) > 0.01) {
+    camera.fov = desiredFov;
     camera.updateProjectionMatrix();
   }
 }
@@ -6154,6 +6158,413 @@ const _combatVfxSceneProxy = {
   }
 };
 const combatVfx = createCombatVfxManager(_combatVfxSceneProxy);
+
+// ==============================================================================
+// V21.195 LOST ARK-STYLE HIT-FEEL ENGINE
+//   [1] Weapon-Specific Web Audio Impact + Sub-Thump + Crit Bell + Mage Frost SFX
+//   [2] Local Entity Hitstop (Reverse-Stagger on attacker & target only — 60fps smooth!)
+//   [3] 2-Frame Pure-White Impact Flash + Directional Micro-Jitter (Mobs & Bosses)
+//   [4] Directional Camera Punch (Kick) + Elastic FOV Zoom Pulse
+//   [5] Pooled 3D Directional Hit Flash Cross & Critical Shock-Ring VFX
+//   [6] Elastic Critical Damage Numbers + Live Combo Hit Counter HUD
+// ==============================================================================
+const saoHitAudioV21195 = (() => {
+  let ctx = null;
+  let noiseBuf = null;
+  let lastPlayMs = 0;
+
+  const ensureCtx = () => {
+    if (!ctx && typeof window !== 'undefined') {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) { try { ctx = new Ctx(); } catch {} }
+    }
+    if (ctx && ctx.state === 'suspended') {
+      try { ctx.resume().catch(() => {}); } catch {}
+    }
+    if (ctx && !noiseBuf) {
+      const len = Math.floor(ctx.sampleRate * 0.16);
+      noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5);
+    }
+    return ctx;
+  };
+
+  if (typeof window !== 'undefined') {
+    const warm = () => { ensureCtx(); };
+    window.addEventListener('pointerdown', warm, { passive: true, once: true, capture: true });
+    window.addEventListener('touchstart', warm, { passive: true, once: true, capture: true });
+    window.addEventListener('keydown', warm, { passive: true, once: true, capture: true });
+  }
+
+  const playImpact = ({ weaponTypeId = 'one_hand_sword', isCrit = false, isSkill = false, isUlt = false, isMage = false, isBoss = false } = {}) => {
+    const baseSfx = typeof AincradBgmManager !== 'undefined' ? AincradBgmManager.getSfxGain() : 0.099;
+    if (baseSfx <= 0.0005) return;
+    const nowMs = performance.now();
+    if (nowMs - lastPlayMs < 38) return;
+    lastPlayMs = nowMs;
+
+    const c = ensureCtx();
+    if (!c || c.state !== 'running') return;
+    const t0 = c.currentTime;
+    const masterGain = c.createGain();
+    const vol = Math.min(0.82, baseSfx * (isUlt ? 1.48 : (isCrit ? 1.32 : (isSkill ? 1.18 : 0.96))));
+    masterGain.gain.setValueAtTime(vol, t0);
+    masterGain.connect(c.destination);
+
+    const isHeavy = weaponTypeId === 'greatsword';
+    const isFast = weaponTypeId === 'dagger' || weaponTypeId === 'rapier';
+    const isDual = weaponTypeId === 'dual_blades';
+    const pitchVar = 0.94 + Math.random() * 0.12;
+
+    // Layer 1: Sub-Bass Punch Thud (Lost Ark weight!)
+    const thudOsc = c.createOscillator();
+    const thudGain = c.createGain();
+    thudOsc.type = isHeavy || isUlt ? 'triangle' : 'sine';
+    const fStart = (isHeavy ? 112 : (isFast ? 168 : 138)) * pitchVar;
+    const fEnd = isHeavy || isUlt ? 34 : 46;
+    const thudDur = isHeavy || isUlt ? 0.135 : (isSkill ? 0.105 : 0.082);
+    thudOsc.frequency.setValueAtTime(fStart, t0);
+    thudOsc.frequency.exponentialRampToValueAtTime(fEnd, t0 + thudDur);
+    thudGain.gain.setValueAtTime(isHeavy || isCrit || isUlt ? 0.95 : 0.68, t0);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, t0 + thudDur);
+    thudOsc.connect(thudGain);
+    thudGain.connect(masterGain);
+    thudOsc.start(t0);
+    thudOsc.stop(t0 + thudDur + 0.01);
+
+    // Layer 2: Filtered Noise Slash / Crunch Transient
+    if (noiseBuf) {
+      const nSrc = c.createBufferSource();
+      nSrc.buffer = noiseBuf;
+      const nFilt = c.createBiquadFilter();
+      nFilt.type = 'bandpass';
+      const nf0 = (isHeavy ? 720 : (isFast ? 3100 : (isDual ? 2350 : 1750))) * pitchVar;
+      const nf1 = isHeavy ? 190 : (isFast ? 1050 : 540);
+      nFilt.frequency.setValueAtTime(nf0, t0);
+      nFilt.frequency.exponentialRampToValueAtTime(nf1, t0 + 0.085);
+      nFilt.Q.value = isFast ? 1.8 : 1.1;
+      const nGain = c.createGain();
+      nGain.gain.setValueAtTime(isBoss ? 0.72 : 0.58, t0);
+      nGain.gain.exponentialRampToValueAtTime(0.001, t0 + (isHeavy ? 0.12 : 0.088));
+      nSrc.connect(nFilt);
+      nFilt.connect(nGain);
+      nGain.connect(masterGain);
+      nSrc.start(t0);
+      nSrc.stop(t0 + 0.14);
+    }
+
+    // Layer 3: Blade Bite / Metallic Edge (or Frost Crystal Chime for Mage!)
+    const biteOsc = c.createOscillator();
+    const biteGain = c.createGain();
+    biteOsc.type = isMage ? 'sine' : 'sawtooth';
+    const bf0 = (isMage ? 2350 : (isHeavy ? 420 : (isFast ? 1420 : 880))) * pitchVar;
+    const bf1 = isMage ? 3120 : bf0 * 0.45;
+    biteOsc.frequency.setValueAtTime(bf0, t0);
+    biteOsc.frequency.exponentialRampToValueAtTime(bf1, t0 + 0.065);
+    biteGain.gain.setValueAtTime(isMage ? 0.24 : 0.16, t0);
+    biteGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
+    biteOsc.connect(biteGain);
+    biteGain.connect(masterGain);
+    biteOsc.start(t0);
+    biteOsc.stop(t0 + 0.085);
+
+    // Layer 4: Critical Hit Harmonic Sparkle ("PING!" + heavier accent)
+    if (isCrit) {
+      [1480, 2220].forEach((freq, idx) => {
+        const cOsc = c.createOscillator();
+        const cGain = c.createGain();
+        cOsc.type = 'sine';
+        cOsc.frequency.setValueAtTime(freq * pitchVar, t0);
+        cOsc.frequency.exponentialRampToValueAtTime(freq * 1.06 * pitchVar, t0 + 0.13);
+        cGain.gain.setValueAtTime(idx === 0 ? 0.34 : 0.20, t0);
+        cGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.145);
+        cOsc.connect(cGain);
+        cGain.connect(masterGain);
+        cOsc.start(t0);
+        cOsc.stop(t0 + 0.155);
+      });
+    }
+  };
+
+  return { playImpact };
+})();
+
+const saoImpactVfxV21195 = (() => {
+  const POOL_SIZE = 10;
+  const pool = [];
+  const bladeGeo = new THREE.PlaneGeometry(0.18, 1.55);
+  const ringGeo = new THREE.RingGeometry(0.42, 0.62, 24);
+
+  for (let i = 0; i < POOL_SIZE; i++) {
+    const grp = new THREE.Group();
+    grp.visible = false;
+    grp.renderOrder = 22;
+
+    const m1 = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    const m2 = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    const b1 = new THREE.Mesh(bladeGeo, m1);
+    const b2 = new THREE.Mesh(bladeGeo, m2);
+    b2.rotation.z = Math.PI * 0.5;
+    b1.frustumCulled = false;
+    b2.frustumCulled = false;
+
+    const rMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    const ring = new THREE.Mesh(ringGeo, rMat);
+    ring.frustumCulled = false;
+
+    grp.add(b1, b2, ring);
+    combatVfxRoot.add(grp);
+    pool.push({ active: false, grp, b1, b2, ring, m1, m2, rMat, timer: 0, maxDur: 0.16, baseScale: 1.0, showRing: false });
+  }
+  let cursor = 0;
+
+  const spawn = ({ x, y = 1.15, z, isCrit = false, isSkill = false, accentColor = 0xfde047 } = {}) => {
+    const slot = pool[cursor];
+    cursor = (cursor + 1) % POOL_SIZE;
+    slot.active = true;
+    slot.maxDur = isCrit ? 0.21 : (isSkill ? 0.17 : 0.13);
+    slot.timer = slot.maxDur;
+    slot.baseScale = isCrit ? 1.48 : (isSkill ? 1.22 : 0.92);
+    slot.showRing = Boolean(isCrit || isSkill);
+    slot.m2.color.setHex(isCrit ? 0xfbbf24 : accentColor);
+    slot.rMat.color.setHex(isCrit ? 0xfde047 : accentColor);
+    slot.ring.visible = slot.showRing;
+    slot.grp.visible = true;
+    slot.grp.position.set(x, y, z);
+    slot.b1.rotation.z = (Math.random() - 0.5) * 1.4;
+    slot.b2.rotation.z = slot.b1.rotation.z + Math.PI * 0.5;
+    slot.grp.scale.setScalar(slot.baseScale * 0.45);
+  };
+
+  const update = (dt) => {
+    for (let i = 0; i < POOL_SIZE; i++) {
+      const s = pool[i];
+      if (!s.active) continue;
+      s.timer -= dt;
+      if (s.timer <= 0) {
+        s.active = false;
+        s.grp.visible = false;
+        continue;
+      }
+      const p = 1 - s.timer / s.maxDur;
+      s.grp.lookAt(camera.position);
+      const pop = p < 0.25 ? (0.45 + (p / 0.25) * 0.85) : (1.30 - ((p - 0.25) / 0.75) * 0.35);
+      s.grp.scale.setScalar(s.baseScale * pop);
+      const fade = Math.max(0, 1 - p * p);
+      s.m1.opacity = fade;
+      s.m2.opacity = fade * 0.92;
+      if (s.showRing) {
+        const rSc = 0.55 + p * 1.65;
+        s.ring.scale.set(rSc, rSc, 1);
+        s.rMat.opacity = Math.max(0, (1 - p) * 0.85);
+      }
+    }
+  };
+
+  const clear = () => {
+    pool.forEach((s) => { s.active = false; s.grp.visible = false; });
+  };
+
+  return { spawn, update, clear };
+})();
+
+const saoHitFeelV21195 = {
+  baseFov: 48,
+  fovOffset: 0,
+  camKickX: 0,
+  camKickZ: 0,
+  comboCount: 0,
+  comboTimer: 0,
+  lastAttackMeta: { isSkill: false, isUlt: false, weaponTypeId: 'one_hand_sword', isMage: false, aimX: 0, aimZ: 1, ts: 0 },
+
+  recordPlayerAttack(skillObj, isUlt, weaponTypeId, aimX, aimZ) {
+    this.lastAttackMeta = {
+      isSkill: Boolean(skillObj),
+      isUlt: Boolean(isUlt),
+      weaponTypeId: weaponTypeId || 'one_hand_sword',
+      isMage: normalizeHeroGenderV21193(save?.gender) === 'mage',
+      aimX: Number(aimX || 0),
+      aimZ: Number(aimZ || 1),
+      ts: performance.now()
+    };
+  },
+
+  ensureComboHud() {
+    let el = document.getElementById('sao-hit-combo-hud');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'sao-hit-combo-hud';
+      el.className = 'sao-hit-combo-hud hidden';
+      el.innerHTML = `<span class="sao-hc-num" id="sao-hc-num">0</span><span class="sao-hc-lbl">HIT</span>`;
+      document.body.appendChild(el);
+    }
+    return el;
+  },
+
+  resetCombo() {
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.camKickX = 0;
+    this.camKickZ = 0;
+    this.fovOffset = 0;
+    document.getElementById('sao-hit-combo-hud')?.classList.add('hidden');
+  },
+
+  triggerEntityWhiteFlash(entity, dur = 0.052) {
+    if (!entity || !entity.mesh) return;
+    entity._whiteFlashTimer = Math.max(entity._whiteFlashTimer || 0, dur);
+    const mats = entity.mesh.userData?.clonedMats;
+    if (Array.isArray(mats)) {
+      for (let i = 0; i < mats.length; i++) {
+        const m = mats[i];
+        if (!m || !m.emissive) continue;
+        m.emissive.setHex(0xffffff);
+        m.emissiveIntensity = 1.45;
+      }
+    }
+  },
+
+  stepEntityImpact(entity, dt, baseY = 0) {
+    if (!entity || !entity.mesh) return 1.0;
+    let animScale = 1.0;
+    if ((entity._localHitstop || 0) > 0) {
+      entity._localHitstop = Math.max(0, entity._localHitstop - dt);
+      animScale = 0.06;
+    }
+    if ((entity._whiteFlashTimer || 0) > 0) {
+      entity._whiteFlashTimer = Math.max(0, entity._whiteFlashTimer - dt);
+      const mats = entity.mesh.userData?.clonedMats;
+      if (Array.isArray(mats)) {
+        if (entity._whiteFlashTimer > 0) {
+          for (let i = 0; i < mats.length; i++) {
+            if (mats[i]?.emissive) {
+              mats[i].emissive.setHex(0xffffff);
+              mats[i].emissiveIntensity = 1.38;
+            }
+          }
+        } else {
+          for (let i = 0; i < mats.length; i++) {
+            const m = mats[i];
+            if (!m || !m.emissive) continue;
+            const be = m.userData?._baseEmissive;
+            if (be) m.emissive.copy(be);
+            else m.emissive.setHex(0x000000);
+            m.emissiveIntensity = m.userData?._baseEmissiveInt ?? 0;
+          }
+        }
+      }
+    }
+    if ((entity._hitJitterTimer || 0) > 0) {
+      entity._hitJitterTimer = Math.max(0, entity._hitJitterTimer - dt);
+      const maxJ = Math.max(0.01, entity._hitJitterMax || 0.095);
+      const prog = entity._hitJitterTimer / maxJ;
+      const osc = Math.cos((1 - prog) * Math.PI * 4.5) * prog * (entity._hitJitterAmp || 0.14);
+      const jx = (entity._hitJitterDx || 0) * osc;
+      const jz = (entity._hitJitterDz || 0) * osc;
+      entity.mesh.position.set(entity.x + jx, baseY, entity.z + jz);
+    }
+    return animScale;
+  },
+
+  onPlayerHitConnected({ target, isCrit = false, isBoss = false, isMidBoss = false, opts = null } = {}) {
+    if (!target || state.mode !== 'combat') return;
+    const nowMs = performance.now();
+    const recentMeta = (nowMs - (this.lastAttackMeta.ts || 0) <= 1800) ? this.lastAttackMeta : null;
+    const isBasic = Boolean(opts && opts.isBasicAttack);
+    const isSkill = isBasic ? false : Boolean(recentMeta?.isSkill);
+    const isUlt = isBasic ? false : Boolean(recentMeta?.isUlt);
+    const wepId = recentMeta?.weaponTypeId || save?.equipped?.weapon?.weaponTypeId || 'one_hand_sword';
+    const isMage = normalizeHeroGenderV21193(save?.gender) === 'mage';
+    const isHeavyWep = wepId === 'greatsword';
+
+    let dx = (target.x || 0) - (state.player?.x || 0);
+    let dz = (target.z || 0) - (state.player?.z || 0);
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.05) { dx /= dist; dz /= dist; }
+    else { dx = Math.sin(state.player?.rotY || 0); dz = Math.cos(state.player?.rotY || 0); }
+
+    // 1) Weapon-Specific Impact Audio + Crit Bell!
+    saoHitAudioV21195.playImpact({ weaponTypeId: wepId, isCrit, isSkill, isUlt, isMage, isBoss });
+
+    // 2) Local Entity Hitstop (Attacker + Target only — crisp bite without global stutter!)
+    const stopDur = isUlt
+      ? (isCrit ? 0.068 : 0.054)
+      : (isSkill
+          ? (isCrit ? 0.056 : 0.042)
+          : (isCrit ? 0.046 : (isHeavyWep ? 0.036 : 0.024)));
+    state.player._localHitstop = Math.max(state.player._localHitstop || 0, stopDur * 0.85);
+    target._localHitstop = Math.max(target._localHitstop || 0, stopDur);
+
+    // 3) 2-Frame Pure-White Flash + Directional Micro-Jitter!
+    this.triggerEntityWhiteFlash(target, isCrit || isUlt ? 0.058 : 0.044);
+    const jDur = isBoss ? (isCrit || isUlt ? 0.11 : 0.085) : 0.095;
+    target._hitJitterTimer = Math.max(target._hitJitterTimer || 0, jDur);
+    target._hitJitterMax = jDur;
+    target._hitJitterDx = dx;
+    target._hitJitterDz = dz;
+    target._hitJitterAmp = isBoss
+      ? (isCrit || isUlt ? 0.18 : (isSkill ? 0.14 : 0.095))
+      : (isCrit || isSkill ? 0.22 : 0.14);
+
+    // 4) Directional Camera Punch + Elastic FOV Zoom Pulse!
+    const kickAmp = isUlt ? (isCrit ? 0.44 : 0.34) : (isSkill ? (isCrit ? 0.34 : 0.24) : (isCrit ? 0.26 : (isHeavyWep ? 0.18 : 0.11)));
+    this.camKickX = Math.max(-0.52, Math.min(0.52, this.camKickX + dx * kickAmp));
+    this.camKickZ = Math.max(-0.52, Math.min(0.52, this.camKickZ + dz * kickAmp));
+    if (isCrit || isSkill || isUlt) {
+      const fovKick = isUlt ? (isCrit ? -3.0 : -2.2) : (isSkill ? (isCrit ? -2.2 : -1.3) : -1.4);
+      this.fovOffset = Math.max(-3.6, Math.min(this.fovOffset, fovKick));
+    }
+    if (isCrit || isUlt || isHeavyWep) {
+      state.shakeTimer = Math.max(state.shakeTimer || 0, isUlt ? 0.18 : (isCrit ? 0.13 : 0.08));
+    }
+
+    // 5) Sharp 3D Hit Flash Cross + Crit Burst Ring!
+    const impactY = isBoss ? 1.55 : (isMidBoss ? 1.35 : 0.98);
+    const accentCol = isMage ? 0x38bdf8 : (isUlt ? 0xf97316 : (isSkill ? 0x7dd3fc : 0xfef08a));
+    saoImpactVfxV21195.spawn({ x: target.x, y: impactY, z: target.z, isCrit, isSkill: isSkill || isUlt, accentColor: accentCol });
+
+    // 6) Live Combo Hit Counter HUD!
+    this.comboCount = Math.min(999, (this.comboCount || 0) + 1);
+    this.comboTimer = 3.2;
+    if (this.comboCount >= 2) {
+      const hud = this.ensureComboHud();
+      const numEl = document.getElementById('sao-hc-num');
+      if (numEl) numEl.textContent = String(this.comboCount);
+      hud.classList.remove('hidden', 'tier-gold', 'tier-crimson', 'pop');
+      if (this.comboCount >= 25) hud.classList.add('tier-crimson');
+      else if (this.comboCount >= 10) hud.classList.add('tier-gold');
+      void hud.offsetWidth;
+      hud.classList.add('pop');
+    }
+  },
+
+  updateFrame(dt) {
+    saoImpactVfxV21195.update(dt);
+    const kickDecay = Math.exp(-20.0 * dt);
+    this.camKickX *= kickDecay;
+    this.camKickZ *= kickDecay;
+    if (Math.abs(this.camKickX) < 0.002) this.camKickX = 0;
+    if (Math.abs(this.camKickZ) < 0.002) this.camKickZ = 0;
+
+    if (Math.abs(this.fovOffset) > 0.015) {
+      this.fovOffset *= Math.exp(-13.0 * dt);
+      if (Math.abs(this.fovOffset) <= 0.015) this.fovOffset = 0;
+      const tgtFov = (this.baseFov || 48) + this.fovOffset;
+      if (Math.abs(camera.fov - tgtFov) > 0.01) {
+        camera.fov = tgtFov;
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0 || state.mode !== 'combat') {
+        this.resetCombo();
+      }
+    }
+  }
+};
 
 // Smart Hero Builder: Uses Kirito (male) / Yuuki (female) GLB for all weapon types
 function resolveActiveBladeWeaponId(rawId, seedName = '') {
@@ -14497,6 +14908,8 @@ function clearCombatEntities() {
   if (typeof earlyOpenFieldArena !== 'undefined') earlyOpenFieldArena.setVisible(false);
   if (typeof clearAllOpenFieldPeersV21189 === 'function') clearAllOpenFieldPeersV21189();
   if (typeof setOpenFieldHudVisibleV21189 === 'function') setOpenFieldHudVisibleV21189(false);
+  if (typeof saoImpactVfxV21195 !== 'undefined') saoImpactVfxV21195.clear();
+  if (typeof saoHitFeelV21195 !== 'undefined') saoHitFeelV21195.resetCombo();
   state.dungeonWave = 0;
   state.dungeonWaveDelay = 0;
   state.combatEngaged = true;
@@ -17519,7 +17932,15 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
       else if (elemInfo.relation === 'disadvantage') { prefix = '▼저항 '; color = '#94a3b8'; }
       else if (elemInfo.resonance) { prefix = '✨공명 ' + prefix; }
     }
-    spawnFloatingText(`${prefix}${finalDmg}${isCrit ? '!' : ''}`, mob.x + (Math.random() - 0.5) * 0.6, mob.z, color);
+    const _isMobSk = !(opts && opts.isBasicAttack) && Boolean(saoHitFeelV21195.lastAttackMeta?.isSkill);
+    const _isMobUlt = !(opts && opts.isBasicAttack) && Boolean(saoHitFeelV21195.lastAttackMeta?.isUlt);
+    spawnFloatingText(`${prefix}${finalDmg}${isCrit ? '!' : ''}`, mob.x + (Math.random() - 0.5) * 0.6, mob.z, color, {
+      isCrit,
+      isSkill: _isMobSk,
+      isUlt: _isMobUlt,
+      isWeak: elemInfo?.relation === 'advantage'
+    });
+    saoHitFeelV21195.onPlayerHitConnected({ target: mob, isCrit, isBoss: false, isMidBoss: Boolean(mob.isMidBoss), opts });
   }
 
   if (!fromRemote && isOnlineClient(save)) {
@@ -17812,6 +18233,7 @@ function performAttack(skillObj = null) {
   const pveCritMult = Number(stats.critDmgMult || 2.0);
   const pvpCritMult = Number(stats.pvpCritDmgMult || 1.5);
   triggerRelicSetOnHit(Boolean(skillObj));
+  saoHitFeelV21195.recordPlayerAttack(skillObj, isSk3, wt?.id || 'one_hand_sword', aimX, aimZ);
   if (pCtrl) {
     pCtrl.setLocomotion('idle', 1.0);
     if (skillObj) pCtrl.triggerSkill(skSlotNum, skillObj.id);
@@ -21102,7 +21524,15 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       else if (elemInfo.relation === 'disadvantage') { prefix = '▼저항 '; color = '#94a3b8'; }
       else if (elemInfo.resonance) { prefix = '✨공명 ' + prefix; }
     }
-    spawnFloatingText(`${prefix}${dmg}${isCrit ? '!' : ''}`, state.boss.x + (Math.random() - 0.5), state.boss.z, color);
+    const _bMeta = saoHitFeelV21195.lastAttackMeta;
+    const _bRecent = performance.now() - (_bMeta?.ts || 0) <= 1800;
+    spawnFloatingText(`${prefix}${dmg}${isCrit ? '!' : ''}`, state.boss.x + (Math.random() - 0.5), state.boss.z, color, {
+      isCrit,
+      isSkill: _bRecent && Boolean(_bMeta?.isSkill),
+      isUlt: _bRecent && Boolean(_bMeta?.isUlt),
+      isWeak: elemInfo?.relation === 'advantage'
+    });
+    saoHitFeelV21195.onPlayerHitConnected({ target: state.boss, isCrit, isBoss: true, isMidBoss: false });
 
     if (isOnlineClient(save)) {
       state.boss._lastLocalHitAt = Date.now();
@@ -22583,7 +23013,10 @@ function updateMobs(dt) {
       } else {
         mCtrl.setLocomotion(mobMoving && !attackingNow ? 'run' : 'idle', mobMoving ? 1.25 : 1.0);
       }
-      mCtrl.update(dt);
+      const _mAnimSc = saoHitFeelV21195.stepEntityImpact(m, dt, getCombatGroundY(m.x, m.z));
+      mCtrl.update(dt * _mAnimSc);
+    } else {
+      saoHitFeelV21195.stepEntityImpact(m, dt, getCombatGroundY(m.x, m.z));
     }
   });
 
@@ -25354,13 +25787,14 @@ function updateBoss(dt) {
       });
     }
   }
+  const _bAnimSc = saoHitFeelV21195.stepEntityImpact(b, dt, 0);
   if (bCtrl) {
     if (bossRushingNow) {
       bCtrl.setLocomotion('run', 2.35);
     } else {
       bCtrl.setLocomotion(bossMoving ? 'run' : 'idle', bossMoving ? 1.35 : 0.48);
     }
-    bCtrl.update(dt);
+    bCtrl.update(dt * _bAnimSc);
   }
   if (isOnlineHost(save)) {
     broadcastOnlineWorld(buildHostWorldSnapshot(), false);
@@ -27197,15 +27631,21 @@ function clampArenaPos(ent) {
 // --- HUD & Floating Text ---
 const _floatProjVec = new THREE.Vector3();
 let activeFloatTextCount = 0;
-function spawnFloatingText(text, wx, wz, color) {
-  if (activeFloatTextCount >= 14) return;
+function spawnFloatingText(text, wx, wz, color, opts = null) {
+  const isCritTxt = Boolean(opts && opts.isCrit);
+  const isUltTxt = Boolean(opts && opts.isUlt);
+  const isSkillTxt = Boolean(opts && opts.isSkill);
+  const maxFloats = isCritTxt ? 20 : 15;
+  if (activeFloatTextCount >= maxFloats) return;
   const layer = document.getElementById('floating-layer');
   if (!layer) return;
-  _floatProjVec.set(wx, getCombatGroundY(wx, wz) + 2.0, wz).project(camera);
+  _floatProjVec.set(wx, getCombatGroundY(wx, wz) + (isCritTxt ? 2.25 : 2.0), wz).project(camera);
   if (_floatProjVec.z < -1 || _floatProjVec.z > 1) return;
   activeFloatTextCount++;
   const el = document.createElement('div');
-  el.className = 'dmg-float';
+  el.className = 'dmg-float sao-df-pop'
+    + (isCritTxt ? ' is-crit' : '')
+    + (isUltTxt ? ' is-ult' : (isSkillTxt ? ' is-skill' : ''));
   el.textContent = text;
   el.style.left = `${((_floatProjVec.x * 0.5 + 0.5) * window.innerWidth) | 0}px`;
   el.style.top = `${((-_floatProjVec.y * 0.5 + 0.5) * window.innerHeight) | 0}px`;
@@ -27214,7 +27654,7 @@ function spawnFloatingText(text, wx, wz, color) {
   setTimeout(() => {
     el.remove();
     activeFloatTextCount = Math.max(0, activeFloatTextCount - 1);
-  }, 750);
+  }, isCritTxt ? 880 : 740);
 }
 
 let toastTimeout;
@@ -29067,8 +29507,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_195Note = {
+    version: 'v2.1.195 (현재 버전)',
+    date: '2026-12-11',
+    items: [
+      '[로스트아크식 타격감 전면 업그레이드 — 무기별 타격음 · 역경직 · 순백 플래시 · 카메라 펀치 · 크리티컬 팝] 무기군별 Web Audio 적중 타격음(대검 묵직한 저음 · 단검/레이피어 날카로운 참격 · 마법사 빙결 파쇄음 · 치명타 전용 핑! 사운드)을 추가하고, 적중 순간 공격자·피격자만 24~68ms 로컬 역경직(히트스톱) + 2프레임 순백 플래시 + 보스/몹 방향성 미세 진동을 적용',
+      '[방향성 카메라 펀치 · FOV 줌 펄스 · 3D 히트 섬광 · 탄성 대미지 & 콤보 카운터] 타격 방향으로 카메라가 툭 밀렸다 복귀하는 카메라 킥과 스킬/치명타 순간 FOV 줌 펄스, 적중 지점 3D 십자 섬광+크리티컬 충격 링, 탄성 크리티컬 대미지 폰트와 실시간 HIT 콤보 카운터를 추가'
+    ]
+  };
   const v2_1_194Note = {
-    version: 'v2.1.194 (현재 버전)',
+    version: 'v2.1.194',
     date: '2026-12-11',
     items: [
       '[빙결 마법사 3D 모델 하얗게 뜨던 버그 수정 & 프로스트·스타라이트 텍스처 채색 적용] 원본 GLB 재질에 걸려 있던 전체 흰색 발광(emissive=1)·금속성(metallic=1) 오류를 수정하고, 은백→빙결 하늘빛 투톤 웨이브 헤어 · 사파이어 크리스탈 눈동자 · 로열 사파이어/인디고 코르셋 · 눈꽃 자수 빙결 롱스커트 · 설백 롱부츠와 실버 필리그리 장식으로 풀 컬러 텍스처를 입혀 적용'
@@ -31373,7 +31821,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -32837,7 +33285,10 @@ function animate(now) {
         if (!isSwingingNow && len > 0.42 && !state.player.downed) pCtrl.setLocomotion('run', 0.98);
         else if (!isSwingingNow && len > 0.05 && !state.player.downed) pCtrl.setLocomotion('walk', 1.05);
         else pCtrl.setLocomotion('idle', 1.0);
-        pCtrl.update(dt);
+        const _pHitScale = ((state.player._localHitstop || 0) > 0)
+          ? ((state.player._localHitstop = Math.max(0, state.player._localHitstop - dt)), 0.08)
+          : 1.0;
+        pCtrl.update(dt * _pHitScale);
       } else {
         state.player.mesh.rotation.z = state.player.downed ? Math.PI / 2 : 0;
         if (state.player.swingTimer > 0) {
@@ -33035,6 +33486,7 @@ function animate(now) {
       ? (getOpenFieldGroundY(state.player.x, state.player.z) + 0.24)
       : 0;
     combatVfx.update(dt);
+    saoHitFeelV21195.updateFrame(dt);
 
     if (state.victoryPending) {
       state.victoryDelay -= dt;
@@ -33047,8 +33499,8 @@ function animate(now) {
       }
     }
 
-    let shakeX = 0, shakeZ = 0;
-    if (state.shakeTimer > 0) { state.shakeTimer -= dt; shakeX = (Math.random() - 0.5) * 0.45; shakeZ = (Math.random() - 0.5) * 0.45; }
+    let shakeX = saoHitFeelV21195.camKickX || 0, shakeZ = saoHitFeelV21195.camKickZ || 0;
+    if (state.shakeTimer > 0) { state.shakeTimer -= dt; shakeX += (Math.random() - 0.5) * 0.42; shakeZ += (Math.random() - 0.5) * 0.42; }
     const vpB = getViewportModeInfo();
     const cY = vpB.isPortrait ? 15.5 : (vpB.isMobileLandscape ? 11.2 : 11.6);
     const cZ = vpB.isPortrait ? 11.5 : (vpB.isMobileLandscape ? 8.6 : 9.0);
@@ -33676,7 +34128,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.194';
+const SAO_CLIENT_VERSION = '2.1.195';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -50377,6 +50829,124 @@ function ensureResponsivePcLandscapeUI() {
         background: rgba(14, 165, 233, 0.24) !important;
         border-color: rgba(56, 189, 248, 0.72) !important;
         color: #bae6fd !important;
+      }
+
+      /* =====================================================================
+         V21.195 LOST ARK-STYLE ELASTIC DAMAGE NUMBERS + LIVE COMBO COUNTER HUD
+         ===================================================================== */
+      @keyframes saoDmgPopNorm {
+        0%   { opacity: 0; transform: translate(-50%, 6px) scale(0.55); }
+        18%  { opacity: 1; transform: translate(-50%, -10px) scale(1.16); }
+        38%  { opacity: 1; transform: translate(-50%, -22px) scale(0.98); }
+        100% { opacity: 0; transform: translate(-50%, -56px) scale(0.92); }
+      }
+      @keyframes saoDmgPopCrit {
+        0%   { opacity: 0; transform: translate(-50%, 8px) scale(0.42); }
+        16%  { opacity: 1; transform: translate(-50%, -14px) scale(1.52); }
+        34%  { opacity: 1; transform: translate(-50%, -24px) scale(1.06); }
+        76%  { opacity: 1; transform: translate(-50%, -44px) scale(1.02); }
+        100% { opacity: 0; transform: translate(-50%, -68px) scale(0.90); }
+      }
+      .dmg-float.sao-df-pop {
+        animation: saoDmgPopNorm 0.74s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+        font-weight: 900 !important;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.96), 0 0 2px rgba(0, 0, 0, 0.96) !important;
+        will-change: transform, opacity;
+      }
+      .dmg-float.sao-df-pop.is-skill {
+        font-size: 16.5px !important;
+      }
+      .dmg-float.sao-df-pop.is-crit {
+        animation: saoDmgPopCrit 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+        font-size: 20.5px !important;
+        letter-spacing: -0.02em !important;
+        color: #fde047 !important;
+        text-shadow:
+          -1.5px -1.5px 0 #451a03,
+           1.5px -1.5px 0 #451a03,
+          -1.5px  1.5px 0 #451a03,
+           1.5px  1.5px 0 #451a03,
+           0 0 12px rgba(251, 146, 60, 0.92) !important;
+        z-index: 35 !important;
+      }
+      .dmg-float.sao-df-pop.is-crit.is-ult {
+        font-size: 23.5px !important;
+        color: #fff7ae !important;
+        text-shadow:
+          -2px -2px 0 #7c2d12,
+           2px -2px 0 #7c2d12,
+          -2px  2px 0 #7c2d12,
+           2px  2px 0 #7c2d12,
+           0 0 18px rgba(249, 115, 22, 0.98) !important;
+      }
+
+      /* Live Combo Hit Counter HUD */
+      @keyframes saoComboPop {
+        0%   { transform: scale(1.36) skewX(-8deg); }
+        100% { transform: scale(1.00) skewX(-8deg); }
+      }
+      .sao-hit-combo-hud {
+        position: fixed;
+        top: 298px;
+        left: max(12px, env(safe-area-inset-left));
+        z-index: 42;
+        display: flex;
+        align-items: baseline;
+        gap: 4px;
+        padding: 4px 10px 4px 12px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, rgba(15, 23, 42, 0.84), rgba(30, 41, 59, 0.68));
+        border-left: 3.5px solid #38bdf8;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+        pointer-events: none;
+        transform: skewX(-8deg);
+      }
+      .sao-hit-combo-hud.hidden { display: none !important; }
+      .sao-hit-combo-hud.pop {
+        animation: saoComboPop 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .sao-hit-combo-hud .sao-hc-num {
+        font-size: 24px;
+        font-weight: 900;
+        line-height: 1;
+        color: #7dd3fc;
+        text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+      }
+      .sao-hit-combo-hud .sao-hc-lbl {
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        color: #e2e8f0;
+      }
+      .sao-hit-combo-hud.tier-gold {
+        border-left-color: #fbbf24;
+      }
+      .sao-hit-combo-hud.tier-gold .sao-hc-num {
+        color: #fde047;
+        text-shadow: 0 0 10px rgba(251, 191, 36, 0.72), 0 2px 6px rgba(0, 0, 0, 0.95);
+      }
+      .sao-hit-combo-hud.tier-crimson {
+        border-left-color: #f43f5e;
+      }
+      .sao-hit-combo-hud.tier-crimson .sao-hc-num {
+        color: #fb7185;
+        text-shadow: 0 0 12px rgba(244, 63, 94, 0.80), 0 2px 6px rgba(0, 0, 0, 0.95);
+      }
+      body.sao-vp-mobile-landscape .sao-hit-combo-hud {
+        top: 176px !important;
+        left: max(10px, env(safe-area-inset-left)) !important;
+        padding: 3px 8px 3px 9px !important;
+      }
+      body.sao-vp-mobile-landscape .sao-hit-combo-hud .sao-hc-num {
+        font-size: 18px !important;
+      }
+      body.sao-vp-pc .sao-hit-combo-hud {
+        top: 290px;
+        left: 22px;
+        padding: 6px 14px;
+      }
+      body.sao-vp-pc .sao-hit-combo-hud .sao-hc-num {
+        font-size: 30px;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
