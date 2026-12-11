@@ -1,9 +1,9 @@
 {
-  "version": "2.1.193",
+  "version": "2.1.194",
   "releasedAt": "2026-12-11",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 오픈필드 스킬 이펙트 수정·신규 마법사 캐릭터 추가 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 마법사 캐릭터 풀컬러 텍스처·재질 적용 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "오픈필드 언덕 스킬 이펙트 높이 보정 + 캐릭터 생성 3슬롯(남/여/여·마법사) 및 glacia_ice_mage.glb 3D 모델·애니메이션 연동"
+  "note": "마법사 GLB 흰색 발광 오류 수정 + 빙결/스타라이트 풀컬러 텍스처(은백~하늘 옴브레 헤어 · 사파이어 눈 · 인디고 코르셋 · 눈꽃 스커트 · 설백 롱부츠) 적용"
 }
