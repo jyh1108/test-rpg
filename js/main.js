@@ -3187,7 +3187,89 @@ function saveCombatTpsPrefs() {
   } catch {}
 }
 
+// ==============================================================================
+// V21.198 LOST ARK-STYLE QUARTER-VIEW TEST MODE (45° Isometric · Tight Telephoto FOV)
+// ==============================================================================
+const QUARTER_VIEW_PREF_KEY_V21198 = 'aincrad_quarter_view_v21198';
+const saoQuarterViewV21198 = {
+  enabled: false,
+  yaw: Math.PI / 4,   // 45° classic Lost Ark isometric diagonal
+  pitch: 0.82,        // ~47° elevated tactical angle
+  zoom: 1.0,          // 0.76x ~ 1.28x (mouse wheel adjustable on PC)
+  snapNextFrame: false
+};
+try {
+  if (localStorage.getItem(QUARTER_VIEW_PREF_KEY_V21198) === '1') {
+    saoQuarterViewV21198.enabled = true;
+  }
+} catch {}
+
+function isQuarterViewActive() {
+  if (!saoQuarterViewV21198.enabled || !state) return false;
+  if (state.mode === 'town') return true;
+  if (state.mode === 'combat' && !state.spectateMode) return true;
+  return false;
+}
+
+function applyQuarterViewFogSyncV21198() {
+  if (!scene?.fog || !state) return;
+  if (state.mode === 'combat' && !(typeof isOpenFieldActive === 'function' && isOpenFieldActive())) {
+    scene.fog.density = saoQuarterViewV21198.enabled ? 0.011 : 0.022;
+  }
+}
+
+function toggleQuarterViewMode(forceVal = null) {
+  const nextVal = typeof forceVal === 'boolean' ? forceVal : !saoQuarterViewV21198.enabled;
+  saoQuarterViewV21198.enabled = nextVal;
+  saoQuarterViewV21198.snapNextFrame = true;
+  try { localStorage.setItem(QUARTER_VIEW_PREF_KEY_V21198, nextVal ? '1' : '0'); } catch {}
+  if (nextVal) {
+    if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
+    if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
+    townCam.dragging = false;
+    townCam.touchId = null;
+    combatTpsCam.touchId = null;
+  } else if (state?.mode === 'combat') {
+    resetCombatTpsCamera();
+  }
+  applyQuarterViewFogSyncV21198();
+  if (typeof applyTownCameraFov === 'function') applyTownCameraFov(state?.mode === 'town');
+  syncCombatTpsButtonUi();
+  if (typeof showToast === 'function') {
+    showToast(
+      nextVal
+        ? '📐 로아식 쿼터뷰 테스트 ON (45° 고정 시점 · 다시 누르면 3인칭 복귀)'
+        : '🎥 기존 3인칭 시점으로 복귀했습니다.'
+    );
+  }
+  return nextVal;
+}
+
+function applyQuarterViewCameraFrameV21198(dt, vpInfo, focusX, focusY, focusZ, shakeX = 0, shakeZ = 0) {
+  const baseDist = vpInfo.isPortrait ? 24.0 : (vpInfo.isMobileLandscape ? 20.5 : 21.5);
+  const dist = baseDist * Math.max(0.76, Math.min(1.28, saoQuarterViewV21198.zoom || 1.0));
+  const pitch = saoQuarterViewV21198.pitch;
+  const yaw = saoQuarterViewV21198.yaw;
+  const horiz = Math.cos(pitch) * dist;
+  const vert = Math.sin(pitch) * dist;
+
+  const gx = focusX + Math.sin(yaw) * horiz + shakeX * 0.36;
+  const gy = focusY + vert;
+  const gz = focusZ + Math.cos(yaw) * horiz + shakeZ * 0.36;
+  _camGoalVec.set(gx, gy, gz);
+
+  if (saoQuarterViewV21198.snapNextFrame) {
+    saoQuarterViewV21198.snapNextFrame = false;
+    camera.position.copy(_camGoalVec);
+  } else {
+    const alpha = Math.min(1, 1 - Math.exp(-10.5 * dt));
+    camera.position.lerp(_camGoalVec, alpha);
+  }
+  camera.lookAt(focusX, focusY + 0.85, focusZ);
+}
+
 function getCombatTpsMode() {
+  if (isQuarterViewActive()) return 'off';
   if (
     state?.mode === 'combat' &&
     !state?.spectateMode &&
@@ -3402,12 +3484,16 @@ function bindTpsMultiTouchBtn(el, onPress) {
 function syncCombatTpsButtonUi() {
   combatTpsCam.enabled = true;
   const lockOn = Boolean(combatTpsCam.lockOn);
+  const isTownNow = state?.mode === 'town';
+  const qvOn = Boolean(saoQuarterViewV21198.enabled);
   const showInCombat = Boolean(
     state?.mode === 'combat' &&
     !state?.spectateMode &&
     (state?.combatType === 'dungeon' || state?.combatType === 'boss' || state?.combatType === 'duel')
   );
-  const targets = showInCombat ? getCombatTpsLockableTargets() : [];
+  const showGroup = showInCombat || isTownNow;
+  const showLockBtns = showInCombat && !qvOn;
+  const targets = showLockBtns ? getCombatTpsLockableTargets() : [];
   const activeTgt = (lockOn && targets.length > 0) ? getCombatTpsLockTarget() : null;
   const activeIdx = activeTgt ? targets.findIndex((t) => t.id === activeTgt.id) : -1;
   const multiTargets = targets.length > 1;
@@ -3416,15 +3502,28 @@ function syncCombatTpsButtonUi() {
 
   const group = document.getElementById('sao-tps-test-group');
   if (group) {
-    group.classList.toggle('hidden', !showInCombat);
+    group.classList.toggle('hidden', !showGroup);
     group.classList.toggle('is-duel', state?.combatType === 'duel');
+    group.classList.toggle('is-town', isTownNow);
   }
   const legacyTpsBtn = document.getElementById('btn-test-tps-b');
   if (legacyTpsBtn) legacyTpsBtn.remove();
 
+  const btnQv = document.getElementById('btn-sao-quarter-view');
+  if (btnQv) {
+    btnQv.classList.toggle('hidden', !showGroup);
+    btnQv.classList.toggle('active', qvOn);
+    btnQv.title = qvOn ? '3인칭 시점으로 복귀 [C]' : '로아식 쿼터뷰 테스트 켜기 [C]';
+    const qvHtml = `<span class="sao-tps-btn-txt">${qvOn ? '📐 쿼터뷰 ON' : '📐 쿼터뷰'}</span><kbd class="sao-tps-kbd">C</kbd>`;
+    if (btnQv.dataset.htmlSig !== qvHtml) {
+      btnQv.dataset.htmlSig = qvHtml;
+      btnQv.innerHTML = qvHtml;
+    }
+  }
+
   const btnLock = document.getElementById('btn-test-tps-a');
   if (btnLock) {
-    btnLock.classList.remove('hidden');
+    btnLock.classList.toggle('hidden', !showLockBtns);
     btnLock.classList.toggle('active', lockOn);
     btnLock.title = `시점 고정 켜기 / 타겟 전환 [${lockKeyLbl}]`;
     let lockMainTxt = '🎯 시점 고정';
@@ -3447,7 +3546,7 @@ function syncCombatTpsButtonUi() {
   // V21.148: Show Unlock button + bound unlock key right NEXT to target lock whenever Lock-On is active!
   const btnUnlock = document.getElementById('btn-test-tps-unlock');
   if (btnUnlock) {
-    btnUnlock.classList.toggle('hidden', !lockOn);
+    btnUnlock.classList.toggle('hidden', !lockOn || !showLockBtns);
     btnUnlock.title = `타겟 고정 해제 [${unlockKeyLbl}] (자유 시야로 복귀)`;
     const unlockHtml = `<span class="sao-tps-btn-txt">✕ 해제</span><kbd class="sao-tps-kbd unlock">${unlockKeyLbl}</kbd>`;
     if (btnUnlock.dataset.htmlSig !== unlockHtml) {
@@ -3489,9 +3588,16 @@ function ensureCombatTpsTestButtonUi() {
     btnUnlock.title = '타겟 고정 해제 [X] (자유 시야로 복귀)';
     bindTpsMultiTouchBtn(btnUnlock, () => setCombatTpsLockOff());
 
-    // Place Lock button on the left and Unlock+Key pill right NEXT to it on the right!
+    const btnQv = document.createElement('button');
+    btnQv.id = 'btn-sao-quarter-view';
+    btnQv.type = 'button';
+    btnQv.className = 'sao-tps-test-btn mode-qv';
+    btnQv.title = '로아식 쿼터뷰 테스트 켜기 / 끄기 [C]';
+    bindTpsMultiTouchBtn(btnQv, () => toggleQuarterViewMode());
+
     group.appendChild(btnLock);
     group.appendChild(btnUnlock);
+    group.appendChild(btnQv);
     host.appendChild(group);
   }
   syncCombatTpsButtonUi();
@@ -3593,10 +3699,15 @@ function toggleCombatTpsLockOn(forceVal = null) {
 function applyTownCameraFov(isTown) {
   const vp = getViewportModeInfo();
   let targetFov = 48;
-  if (isTown) {
+  if (state?.mode === 'char_select' || state?.mode === 'char_create') {
+    targetFov = vp.isPortrait ? 48 : (vp.isMobileLandscape ? 42 : 40);
+  } else if (isQuarterViewActive()) {
+    // V21.198 Lost Ark-Style Quarter-View: crisp low-distortion telephoto FOV!
+    targetFov = vp.isPortrait ? 46 : (vp.isMobileLandscape ? 36 : 36);
+  } else if (isTown) {
     // V21.136: Match Portrait character scale in Landscape & PC (narrower vertical FOV so wide screens aren't overly zoomed out!)
     targetFov = vp.isPortrait ? 74 : (vp.isMobileLandscape ? 46 : 46);
-  } else if (state?.mode === 'char_select' || state?.mode === 'char_create') {
+  } else if (false) {
     targetFov = vp.isPortrait ? 48 : (vp.isMobileLandscape ? 42 : 40);
   } else if (isCombatTpsActive()) {
     // V21.136: Portrait-matched 3rd-Person framing on Landscape Mobile & PC (eliminates tiny-character / ultra-wide look!)
@@ -7918,7 +8029,7 @@ function setTownEnvironment(isTown) {
     } else {
       scene.background.setHex(0x090f1d);
       scene.fog.color.setHex(0x090f1d);
-      scene.fog.density = 0.022;
+      scene.fog.density = saoQuarterViewV21198.enabled ? 0.011 : 0.022;
       dirLight.color.setHex(0xffffff);
       dirLight.intensity = 1.3;
     }
@@ -15381,7 +15492,8 @@ function enterTown() {
   resetTownCamera();
   if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
   if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
-  syncCombatTpsButtonUi();
+  ensureCombatTpsTestButtonUi();
+  saoQuarterViewV21198.snapNextFrame = true;
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
   state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false; state.player.potionCd = 0; state.player.dungeonPotionUsed = 0;
@@ -18104,6 +18216,25 @@ function performAttack(skillObj = null) {
     }
   } else if (moveIn.len > 0.12) {
     state.player.rotY = Math.atan2(moveIn.mx / moveIn.len, moveIn.mz / moveIn.len);
+  } else if (isQuarterViewActive()) {
+    let bestE = null, bestD = 5.8;
+    if (state.combatType === 'duel' && state.duel?.opp && state.duel.opp.hp > 0) {
+      const d = Math.hypot(state.duel.opp.x - state.player.x, state.duel.opp.z - state.player.z);
+      if (d < bestD) { bestD = d; bestE = state.duel.opp; }
+    } else {
+      if (state.combatType === 'boss' && state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed)) {
+        const d = Math.hypot(state.boss.x - state.player.x, state.boss.z - state.player.z);
+        if (d < bestD + 1.5) { bestD = d; bestE = state.boss; }
+      }
+      (state.mobs || []).forEach((m) => {
+        if (!m || m.hp <= 0) return;
+        const d = Math.hypot(m.x - state.player.x, m.z - state.player.z);
+        if (d < bestD) { bestD = d; bestE = m; }
+      });
+    }
+    if (bestE && bestD > 0.12) {
+      state.player.rotY = Math.atan2(bestE.x - state.player.x, bestE.z - state.player.z);
+    }
   }
   if (state.player.mesh) {
     state.player.mesh.rotation.y = state.player.rotY;
@@ -26090,6 +26221,7 @@ window.addEventListener('keydown', (e) => {
       else if (e.code === 'KeyV') { e.preventDefault(); openTownMenuAction('shop'); }
       else if (e.code === 'KeyU') { e.preventDefault(); openTownMenuAction('arena'); }
       else if (e.code === 'KeyH') { e.preventDefault(); openTownMenuAction('friends'); }
+      else if (e.code === 'KeyC') { e.preventDefault(); toggleQuarterViewMode(); }
       else if (e.code === 'Enter') { e.preventDefault(); if (typeof openTownChatModal === 'function') openTownChatModal(); }
     }
   } else if (state.mode === 'combat') {
@@ -26103,6 +26235,7 @@ window.addEventListener('keydown', (e) => {
     if (saoPcKeybinds.matchesCode('potion', e.code)) { e.preventDefault(); triggerQuickSlot(0); }
     if (saoPcKeybinds.matchesCode('targetLock', e.code) && !e.repeat) { e.preventDefault(); handleCombatTpsLockBtnTap(); }
     if (saoPcKeybinds.matchesCode('targetUnlock', e.code) && !e.repeat) { e.preventDefault(); setCombatTpsLockOff(); }
+    if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); toggleQuarterViewMode(); }
   }
 });
 window.addEventListener('keyup', (e) => {
@@ -26159,7 +26292,7 @@ joyZone.addEventListener('touchcancel', endJoyTouch);
 joyZone.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); joy.active = true; handleJoyMove(e.clientX, e.clientY); });
 window.addEventListener('mousemove', (e) => {
   if (joy.active) handleJoyMove(e.clientX, e.clientY);
-  if (townCam.dragging && state.mode === 'town' && !isAnyModalOpen()) {
+  if (townCam.dragging && state.mode === 'town' && !isQuarterViewActive() && !isAnyModalOpen()) {
     const dx = e.clientX - townCam.lastX;
     const dy = e.clientY - townCam.lastY;
     townCam.lastX = e.clientX;
@@ -26244,7 +26377,13 @@ window.addEventListener('touchstart', () => {
 }, { passive: true, once: false });
 
 gameCanvas.addEventListener('wheel', (e) => {
-  if (state.mode !== 'town' || isAnyModalOpen()) return;
+  if (isAnyModalOpen()) return;
+  if (isQuarterViewActive()) {
+    e.preventDefault();
+    saoQuarterViewV21198.zoom = Math.max(0.76, Math.min(1.28, (saoQuarterViewV21198.zoom || 1.0) + e.deltaY * 0.0007));
+    return;
+  }
+  if (state.mode !== 'town') return;
   e.preventDefault();
   townCam.distance = Math.max(8.5, Math.min(28.0, townCam.distance + e.deltaY * 0.01));
 }, { passive: false });
@@ -26860,9 +26999,10 @@ function getCurrentMoveInputVec() {
   if (saoPcKeybinds.isActionHeld('moveLeft') || keys['ArrowLeft']) rawMx -= 1;
   if (saoPcKeybinds.isActionHeld('moveRight') || keys['ArrowRight']) rawMx += 1;
   const rawLen = Math.hypot(rawMx, rawMz);
-  if (isCombatTpsActive() && rawLen > 0.0001) {
-    const cosY = Math.cos(combatTpsCam.yaw);
-    const sinY = Math.sin(combatTpsCam.yaw);
+  if ((isCombatTpsActive() || isQuarterViewActive()) && rawLen > 0.0001) {
+    const useYaw = isQuarterViewActive() ? saoQuarterViewV21198.yaw : combatTpsCam.yaw;
+    const cosY = Math.cos(useYaw);
+    const sinY = Math.sin(useYaw);
     const wx = cosY * rawMx + sinY * rawMz;
     const wz = -sinY * rawMx + cosY * rawMz;
     return { mx: wx, mz: wz, len: Math.hypot(wx, wz), rawMx, rawMz, rawLen };
@@ -27420,6 +27560,25 @@ function startSkillChargeCast(slotIdx, skillObj) {
     }
   } else if (moveIn.len > 0.12) {
     state.player.rotY = Math.atan2(moveIn.mx / moveIn.len, moveIn.mz / moveIn.len);
+  } else if (isQuarterViewActive()) {
+    let bestE = null, bestD = 5.8;
+    if (state.combatType === 'duel' && state.duel?.opp && state.duel.opp.hp > 0) {
+      const d = Math.hypot(state.duel.opp.x - state.player.x, state.duel.opp.z - state.player.z);
+      if (d < bestD) { bestD = d; bestE = state.duel.opp; }
+    } else {
+      if (state.combatType === 'boss' && state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed)) {
+        const d = Math.hypot(state.boss.x - state.player.x, state.boss.z - state.player.z);
+        if (d < bestD + 1.5) { bestD = d; bestE = state.boss; }
+      }
+      (state.mobs || []).forEach((m) => {
+        if (!m || m.hp <= 0) return;
+        const d = Math.hypot(m.x - state.player.x, m.z - state.player.z);
+        if (d < bestD) { bestD = d; bestE = m; }
+      });
+    }
+    if (bestE && bestD > 0.12) {
+      state.player.rotY = Math.atan2(bestE.x - state.player.x, bestE.z - state.player.z);
+    }
   }
   if (state.player.mesh) {
     state.player.mesh.rotation.y = state.player.rotY;
@@ -29491,8 +29650,15 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_198Note = {
+    version: 'v2.1.198 (현재 버전)',
+    date: '2026-12-11',
+    items: [
+      '[로스트아크식 쿼터뷰 테스트 버튼 추가 (마을 · 초입던전 · 던전 · 보스전 · 결투장 전 구간 지원)] 화면 우측 상단의 [📐 쿼터뷰] 버튼(PC 단축키 [C])을 누르면 언제든 로스트아크 스타일의 45° 대각선 고정 쿼터뷰(망원 FOV 36~46° · 부드러운 추적 · 화면 기준 이동 · 제자리 공격 근접 자동 조준 · PC 마우스 휠 줌)와 기존 3인칭 시점을 즉시 전환해 테스트할 수 있습니다'
+    ]
+  };
   const v2_1_197Note = {
-    version: 'v2.1.197 (현재 버전)',
+    version: 'v2.1.197',
     date: '2026-12-11',
     items: [
       '[대장간 오픈 후 극심한 렉(프레임 드랍) 버그 완전 해결] 대장간 모달의 아이콘 보정 루프가 MutationObserver와 서로 DOM을 덮어쓰며 대장간을 닫은 뒤에도 매 프레임(60fps) 무한 실행되던 치명적 성능 버그를 제거하고, 닫힌 모달의 백그라운드 옵저버 연산을 전면 차단',
@@ -31822,7 +31988,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -33056,8 +33222,9 @@ function animate(now) {
     if (len > 0.05) {
       const ix = mx / Math.max(1, len);
       const iz = mz / Math.max(1, len);
-      const cosY = Math.cos(townCam.yaw);
-      const sinY = Math.sin(townCam.yaw);
+      const activeTownYaw = isQuarterViewActive() ? saoQuarterViewV21198.yaw : townCam.yaw;
+      const cosY = Math.cos(activeTownYaw);
+      const sinY = Math.sin(activeTownYaw);
       const wx = cosY * ix + sinY * iz;
       const wz = -sinY * ix + cosY * iz;
       tvx = wx * townSpeed;
@@ -33094,17 +33261,22 @@ function animate(now) {
     if (typeof saoTownBeginningsDecor !== 'undefined') saoTownBeginningsDecor.update(now * 0.001);
     if (typeof saoTownNpcScaler !== 'undefined') saoTownNpcScaler.checkMovingResidents();
 
-    const horizDist = Math.cos(townCam.pitch) * townCam.distance;
-    const camY = Math.max(2.3, 1.6 + Math.sin(townCam.pitch) * townCam.distance);
-    _camGoalVec.set(
-      state.player.x + Math.sin(townCam.yaw) * horizDist,
-      camY,
-      state.player.z + Math.cos(townCam.yaw) * horizDist
-    );
-    camera.position.lerp(_camGoalVec, 0.14);
-    const lookAheadX = state.player.x - Math.sin(townCam.yaw) * 2.2;
-    const lookAheadZ = state.player.z - Math.cos(townCam.yaw) * 2.2;
-    camera.lookAt(lookAheadX, 2.85, lookAheadZ);
+    if (isQuarterViewActive()) {
+      const vpTownQ = getViewportModeInfo();
+      applyQuarterViewCameraFrameV21198(dt, vpTownQ, state.player.x, 0.0, state.player.z, 0, 0);
+    } else {
+      const horizDist = Math.cos(townCam.pitch) * townCam.distance;
+      const camY = Math.max(2.3, 1.6 + Math.sin(townCam.pitch) * townCam.distance);
+      _camGoalVec.set(
+        state.player.x + Math.sin(townCam.yaw) * horizDist,
+        camY,
+        state.player.z + Math.cos(townCam.yaw) * horizDist
+      );
+      camera.position.lerp(_camGoalVec, 0.14);
+      const lookAheadX = state.player.x - Math.sin(townCam.yaw) * 2.2;
+      const lookAheadZ = state.player.z - Math.cos(townCam.yaw) * 2.2;
+      camera.lookAt(lookAheadX, 2.85, lookAheadZ);
+    }
     camera.updateMatrixWorld();
     updateTownProximityAndLabels(modalOpen);
     updateRemotePeersFrame(dt);
@@ -33149,9 +33321,10 @@ function animate(now) {
     const rawLen = Math.hypot(rawMx, rawMz);
     let mx = rawMx;
     let mz = rawMz;
-    if (isCombatTpsActive() && rawLen > 0.0001) {
-      const cosY = Math.cos(combatTpsCam.yaw);
-      const sinY = Math.sin(combatTpsCam.yaw);
+    if ((isCombatTpsActive() || isQuarterViewActive()) && rawLen > 0.0001) {
+      const useYaw = isQuarterViewActive() ? saoQuarterViewV21198.yaw : combatTpsCam.yaw;
+      const cosY = Math.cos(useYaw);
+      const sinY = Math.sin(useYaw);
       mx = cosY * rawMx + sinY * rawMz;
       mz = -sinY * rawMx + cosY * rawMz;
     }
@@ -33658,6 +33831,17 @@ function animate(now) {
       if (typeof saoTpsOcclusionGuard !== 'undefined') {
         saoTpsOcclusionGuard.applySightlineCheck(pxNow, pzNow, lookX, lookZ, finalCamX, camY, finalCamZ);
       }
+    } else if (isQuarterViewActive()) {
+      if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
+      if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
+      let qFx = state.player.x;
+      let qFz = state.player.z;
+      if (state.combatType === 'duel' && state.duel?.opp) {
+        qFx = state.player.x * 0.74 + state.duel.opp.x * 0.26;
+        qFz = state.player.z * 0.74 + state.duel.opp.z * 0.26;
+      }
+      const qGroundY = getCombatGroundY(qFx, qFz);
+      applyQuarterViewCameraFrameV21198(dt, vpB, qFx, qGroundY, qFz, shakeX, shakeZ);
     } else if (state.combatType === 'duel' && state.duel?.opp) {
       if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
       if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
@@ -34129,7 +34313,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.197';
+const SAO_CLIENT_VERSION = '2.1.198';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -47588,9 +47772,30 @@ function ensureResponsivePcLandscapeUI() {
       #sao-tps-test-group.sao-tps-test-group.is-duel {
         top: 146px !important;
       }
-      #sao-tps-test-group.hidden,
-      #combat-controls.town-move-only #sao-tps-test-group {
+      #sao-tps-test-group.hidden {
         display: none !important;
+      }
+      #combat-controls.town-move-only #sao-tps-test-group {
+        display: flex !important;
+        top: 66px !important;
+        right: max(10px, env(safe-area-inset-right)) !important;
+      }
+      body.sao-vp-wide #combat-controls.town-move-only #sao-tps-test-group {
+        top: 52px !important;
+      }
+      body.sao-vp-pc #combat-controls.town-move-only #sao-tps-test-group {
+        top: 76px !important;
+        right: 24px !important;
+      }
+      #sao-tps-test-group .sao-tps-test-btn.mode-qv {
+        border-color: rgba(56, 189, 248, 0.62) !important;
+        color: #bae6fd !important;
+      }
+      #sao-tps-test-group .sao-tps-test-btn.mode-qv.active {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.48), rgba(79, 70, 229, 0.56)) !important;
+        border-color: rgba(125, 211, 252, 0.96) !important;
+        color: #f0f9ff !important;
+        box-shadow: 0 0 16px rgba(56, 189, 248, 0.62), 0 4px 12px rgba(0, 0, 0, 0.45) !important;
       }
       body.sao-vp-wide #sao-tps-test-group.sao-tps-test-group,
       body.sao-vp-wide #sao-tps-test-group.sao-tps-test-group.is-duel {
