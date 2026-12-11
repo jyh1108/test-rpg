@@ -1,9 +1,9 @@
 {
-  "version": "2.1.192",
+  "version": "2.1.193",
   "releasedAt": "2026-12-11",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 초입던전 9구역 확장·드랍률·네임드 리젠 개편 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 오픈필드 스킬 이펙트 수정·신규 마법사 캐릭터 추가 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "초입던전 대형 확장(지역당 3군데씩 총 9구역 · 쫄몹 54마리 + 네임드 3종) + 쫄몹 드랍률 3.2% 하향 + 네임드 리젠 65~90초 연장"
+  "note": "오픈필드 언덕 스킬 이펙트 높이 보정 + 캐릭터 생성 3슬롯(남/여/여·마법사) 및 glacia_ice_mage.glb 3D 모델·애니메이션 연동"
 }

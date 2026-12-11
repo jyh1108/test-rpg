@@ -62,7 +62,7 @@ const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{1,6}$/;
 // V21.144 BETA TEST SEASON 1 CLEAN EPOCH:
 // Automatically isolates & resets all pre-beta characters, chat, rankings, guilds, friends, and nicknames!
 export const BETA_TEST_EPOCH = 'beta_s1_20261209';
-export const CLIENT_APP_VERSION = '2.1.192';
+export const CLIENT_APP_VERSION = '2.1.193';
 
 export function compareClientVersions(a, b) {
   const parse = (v) => String(v || '')
@@ -1684,7 +1684,7 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
     payload.normalizedName = normalizeNickname(profile.name);
     payload.level = Number(profile.level || 1);
     payload.weaponTypeId = profile.weaponTypeId || 'sword_shield';
-    if (profile.gender) payload.gender = profile.gender === 'female' ? 'female' : 'male';
+    if (profile.gender) payload.gender = profile.gender === 'mage' ? 'mage' : (profile.gender === 'female' ? 'female' : 'male');
     if (profile.weaponTier !== undefined) payload.weaponTier = Math.max(1, Math.min(3, Math.round(Number(profile.weaponTier) || 1)));
     payload.unlockedFloor = Number(profile.unlockedFloor || 1);
     if (profile.clearedBossFloor !== undefined) {

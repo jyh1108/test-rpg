@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   JOB_CLASSES,
   STAT_POINTS_PER_LEVEL,
@@ -1980,7 +1982,7 @@ function createCharacterData(name, jobId = 'adventurer', gender = 'male') {
   return {
     id: uid('char'),
     name: name.trim() || `모험가${Math.floor(10 + Math.random() * 89)}`,
-    gender: gender === 'female' ? 'female' : 'male',
+    gender: normalizeHeroGenderV21193(gender),
     jobId: 'adventurer', level: 1, exp: 0, unlockedFloor: 1,
     unlockedHiddenWeapons: [],
     dualBladesUnlocked: false,
@@ -5455,7 +5457,7 @@ function syncOpenFieldPeersFromPresenceV21189() {
     const uid = String(p.uid);
     activeUids.add(uid);
     const wepId = resolveActiveBladeWeaponId(p.weaponTypeId, p.name);
-    const gender = p.gender === 'female' ? 'female' : 'male';
+    const gender = normalizeHeroGenderV21193(p.gender);
     const wepTier = Math.max(1, Math.min(3, Math.round(Number(p.weaponTier || getWeaponModelTier(p.level || 1)))));
     const px = typeof p.x === 'number' && Number.isFinite(p.x) ? p.x : 0;
     const pz = typeof p.z === 'number' && Number.isFinite(p.z) ? p.z : 0;
@@ -6140,7 +6142,18 @@ const saoTpsLockReticle = (() => {
     }
   };
 })();
-const combatVfx = createCombatVfxManager(scene);
+// V21.193: Hill-Aware Combat VFX Root so all skill slashes, waves, trails & sparks render crisply ABOVE Open Field hills!
+const combatVfxRoot = new THREE.Group();
+combatVfxRoot.name = '__combatVfxRoot';
+scene.add(combatVfxRoot);
+const _combatVfxSceneProxy = {
+  add: (...objs) => combatVfxRoot.add(...objs),
+  remove: (...objs) => {
+    combatVfxRoot.remove(...objs);
+    scene.remove(...objs);
+  }
+};
+const combatVfx = createCombatVfxManager(_combatVfxSceneProxy);
 
 // Smart Hero Builder: Uses Kirito (male) / Yuuki (female) GLB for all weapon types
 function resolveActiveBladeWeaponId(rawId, seedName = '') {
@@ -6455,12 +6468,379 @@ function attachHeroWeaponGlowGuard(hero) {
   return hero;
 }
 
+// ==============================================================================
+// V21.193 GLACIA ICE MAGE 3D HERO LOADER & ANIMATOR (`./assets/models/glacia_ice_mage.glb`)
+// ==============================================================================
+function normalizeHeroGenderV21193(g) {
+  if (g === 'mage') return 'mage';
+  return g === 'female' ? 'female' : 'male';
+}
+
+const GLACIA_MAGE_GLB_URL_V21193 = './assets/models/glacia_ice_mage.glb';
+const _glaciaMageLoaderV21193 = new GLTFLoader();
+let _glaciaMageAssetV21193 = null;
+let _glaciaMageLoadPromiseV21193 = null;
+let _glaciaBlobTexV21193 = null;
+
+function _getGlaciaBlobMatV21193() {
+  if (!_glaciaBlobTexV21193) {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 4, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(2, 6, 23, 0.54)');
+    grad.addColorStop(0.55, 'rgba(2, 6, 23, 0.25)');
+    grad.addColorStop(1, 'rgba(2, 6, 23, 0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    _glaciaBlobTexV21193 = new THREE.CanvasTexture(c);
+  }
+  return new THREE.MeshBasicMaterial({ map: _glaciaBlobTexV21193, transparent: true, depthWrite: false });
+}
+
+function loadGlaciaMageGlbV21193() {
+  if (_glaciaMageAssetV21193) return Promise.resolve(_glaciaMageAssetV21193);
+  if (_glaciaMageLoadPromiseV21193) return _glaciaMageLoadPromiseV21193;
+  _glaciaMageLoadPromiseV21193 = new Promise((resolve) => {
+    _glaciaMageLoaderV21193.load(
+      GLACIA_MAGE_GLB_URL_V21193,
+      (gltf) => {
+        _glaciaMageAssetV21193 = {
+          scene: gltf.scene,
+          animations: gltf.animations || []
+        };
+        try {
+          if (state.mode === 'char_select' || state.mode === 'char_create') {
+            if (state.previewMesh?.userData?.previewGender === 'mage') {
+              setPreviewMesh(
+                state.previewMesh.userData.previewWep || 'sword_shield',
+                state.previewMesh.userData.previewGlow || 0x38bdf8,
+                'mage',
+                state.previewMesh.userData.previewTier || 1
+              );
+            }
+          } else if (save && normalizeHeroGenderV21193(save.gender) === 'mage') {
+            rebuildPlayerMesh();
+            if (typeof invAvatarState === 'object' && invAvatarState) invAvatarState.key = '';
+          }
+        } catch {}
+        resolve(_glaciaMageAssetV21193);
+      },
+      undefined,
+      (err) => {
+        console.warn('[GLB] Failed to load glacia_ice_mage.glb:', err);
+        _glaciaMageLoadPromiseV21193 = null;
+        resolve(null);
+      }
+    );
+  });
+  return _glaciaMageLoadPromiseV21193;
+}
+
+function createGlaciaMageModelV21193(opts = {}) {
+  if (!isGlbEnabled()) return null;
+  if (!_glaciaMageAssetV21193) {
+    loadGlaciaMageGlbV21193();
+    return null;
+  }
+  const {
+    scale = 1.18,
+    isAlly = false,
+    glowColor = 0x38bdf8,
+    ringColor = null
+  } = opts;
+
+  const asset = _glaciaMageAssetV21193;
+  const wrapper = new THREE.Group();
+  const cloned = SkeletonUtils.clone(asset.scene);
+  cloned.scale.setScalar(scale);
+
+  const uniqueMats = [];
+  const matMap = new Map();
+  const bones = {};
+  const sharedSkeletons = [];
+
+  cloned.traverse((obj) => {
+    if (obj.isSkinnedMesh && obj.skeleton && obj.skeleton.bones?.length > 0) {
+      const sk = obj.skeleton;
+      const match = sharedSkeletons.find(
+        (existing) =>
+          existing.bones.length === sk.bones.length &&
+          existing.bones[0] === sk.bones[0] &&
+          existing.bones[sk.bones.length - 1] === sk.bones[sk.bones.length - 1]
+      );
+      if (match) obj.skeleton = match;
+      else sharedSkeletons.push(sk);
+    }
+    if (obj.isBone || obj.name) {
+      if (['DEF-spine', 'DEF-spine.003', 'DEF-spine.006', 'DEF-hand.R', 'DEF-hand.L', 'DEF-wep_hand.r', 'DEF-wep_hand.l'].includes(obj.name)) {
+        bones[obj.name] = obj;
+      }
+    }
+    if (obj.isMesh) {
+      obj.castShadow = Boolean(perfConfig?.shadows);
+      obj.receiveShadow = false;
+      obj.frustumCulled = false;
+      const origMat = obj.material;
+      if (origMat && !Array.isArray(origMat)) {
+        let instMat = matMap.get(origMat);
+        if (!instMat) {
+          instMat = origMat.clone();
+          instMat.roughness = Math.max(0.55, Math.min(0.88, instMat.roughness ?? 0.72));
+          instMat.metalness = Math.min(0.15, instMat.metalness ?? 0.04);
+          if (!instMat.emissive) instMat.emissive = new THREE.Color(0x000000);
+          instMat.userData._baseEmissive = instMat.emissive.clone();
+          instMat.userData._baseEmissiveInt = instMat.emissiveIntensity ?? 0;
+          matMap.set(origMat, instMat);
+          uniqueMats.push(instMat);
+        }
+        obj.material = instMat;
+      }
+    }
+  });
+  wrapper.add(cloned);
+
+  const blobShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.35), _getGlaciaBlobMatV21193());
+  blobShadow.name = '__blobShadow';
+  blobShadow.rotation.x = -Math.PI / 2;
+  blobShadow.position.y = 0.03;
+  blobShadow.visible = !perfConfig?.shadows;
+  wrapper.add(blobShadow);
+
+  if (isAlly || ringColor) {
+    const rCol = ringColor || glowColor || 0x38bdf8;
+    const allyRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.70, 24),
+      new THREE.MeshBasicMaterial({ color: rCol, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+    );
+    allyRing.rotation.x = -Math.PI / 2;
+    allyRing.position.y = 0.04;
+    wrapper.add(allyRing);
+  }
+
+  const clipsByKey = {};
+  const durations = {};
+  asset.animations.forEach((clip) => {
+    const k = String(clip.name || '').toLowerCase();
+    clipsByKey[k] = clip;
+    durations[k] = clip.duration || 1.0;
+  });
+
+  const mixer = new THREE.AnimationMixer(cloned);
+  const actionCache = {};
+  const getAct = (k) => {
+    if (!k || !clipsByKey[k]) return null;
+    if (!actionCache[k]) actionCache[k] = mixer.clipAction(clipsByKey[k]);
+    return actionCache[k];
+  };
+
+  let activeLoco = null;
+  let activeOneShot = null;
+  let desiredMode = 'idle';
+  let desiredSpd = 1.0;
+  let wasDowned = false;
+  let wasFlashing = false;
+
+  const pickLocoKey = (mode) => {
+    const inCombat = state?.mode === 'combat';
+    if (mode === 'run') return inCombat ? (clipsByKey.combat_run_01 ? 'combat_run_01' : 'run') : (clipsByKey.run ? 'run' : 'combat_run_01');
+    if (mode === 'walk') return clipsByKey.run ? 'run' : 'combat_run_01';
+    if (mode === 'dizzy') return clipsByKey.thinking_01 ? 'thinking_01' : 'idle';
+    return inCombat ? (clipsByKey.combat_idle_01 ? 'combat_idle_01' : 'idle') : (clipsByKey.idle ? 'idle' : 'combat_idle_01');
+  };
+
+  const playLoco = (mode, speedScale = 1.0) => {
+    desiredMode = mode;
+    desiredSpd = speedScale;
+    if (activeOneShot) return;
+    const k = pickLocoKey(mode);
+    const target = getAct(k) || getAct(Object.keys(clipsByKey)[0]);
+    if (!target) return;
+    target.setLoop(THREE.LoopRepeat, Infinity);
+    target.timeScale = mode === 'walk' ? speedScale * 0.68 : speedScale * 0.96;
+    if (activeLoco === target && target.isRunning()) return;
+    if (activeLoco && activeLoco !== target) {
+      target.reset().setEffectiveWeight(1).play();
+      activeLoco.crossFadeTo(target, 0.14, false);
+    } else {
+      target.reset().setEffectiveWeight(1).play();
+    }
+    activeLoco = target;
+  };
+
+  const playOneShot = (keys, targetDur = 0.55, clamp = false) => {
+    const pickedKey = keys.find((k) => clipsByKey[k]) || Object.keys(clipsByKey)[0];
+    const nextAct = getAct(pickedKey);
+    if (!nextAct) return targetDur;
+    const clipDur = durations[pickedKey] || 1.0;
+    const speed = clamp ? 1.15 : Math.max(0.75, Math.min(2.6, clipDur / Math.max(0.28, targetDur)));
+    if (activeOneShot && activeOneShot !== nextAct) activeOneShot.fadeOut(0.06);
+    if (activeLoco) {
+      if (clamp) activeLoco.stop();
+      else activeLoco.fadeOut(0.08);
+      activeLoco = null;
+    }
+    nextAct.stopFading();
+    nextAct.enabled = true;
+    nextAct.reset();
+    nextAct.setLoop(THREE.LoopOnce, 1);
+    nextAct.clampWhenFinished = clamp;
+    nextAct.timeScale = speed;
+    nextAct.setEffectiveWeight(1).fadeIn(0.06).play();
+    activeOneShot = nextAct;
+    return clipDur / speed;
+  };
+
+  playLoco('idle', 1.0);
+  const attackPool = ['combat_attack_01', 'combat_attack_02', 'combat_attack_03', 'combat_attack_04'];
+
+  const ctrl = {
+    key: 'glacia_mage',
+    mixer,
+    bones,
+    cloned,
+    actionType: null,
+    actionTimer: 0,
+    actionDuration: 0.45,
+    comboIndex: 0,
+    hitFlash: 0,
+    hitFlinch: 0,
+    staggered: false,
+    downed: false,
+    dead: false,
+
+    setLocomotion(mode, speedScale = 1.0) {
+      if (this.dead || this.downed) return;
+      playLoco(mode, speedScale);
+    },
+
+    triggerAttack(comboStep = null, targetAtkCd = 0.72) {
+      if (this.dead || this.downed) return null;
+      if (typeof comboStep === 'number') this.comboIndex = ((comboStep % attackPool.length) + attackPool.length) % attackPool.length;
+      else this.comboIndex = (this.comboIndex + 1) % attackPool.length;
+      const desiredDur = Math.max(0.42, Math.min(1.15, (targetAtkCd || 0.72) * 0.92));
+      const dur = playOneShot([attackPool[this.comboIndex], 'combat_attack_01'], desiredDur, false);
+      this.actionType = 'attack';
+      this.actionDuration = Math.min(desiredDur + 0.14, dur);
+      this.actionTimer = this.actionDuration;
+      return { variant: this.comboIndex, duration: this.actionDuration };
+    },
+
+    triggerSkill(slot = 1) {
+      if (this.dead || this.downed) return;
+      const list = slot >= 2
+        ? ['combat_spin_up_01', 'combat_attack_04', 'combat_attack_03']
+        : ['combat_attack_03', 'combat_attack_04', 'combat_spin_up_01'];
+      const dur = playOneShot(list, slot >= 2 ? 0.72 : 0.60, false);
+      this.actionType = slot === 2 ? 'skill2' : 'skill1';
+      this.actionDuration = Math.min(0.88, dur);
+      this.actionTimer = this.actionDuration;
+    },
+
+    triggerDodge(dashVisualDur = 0.34) {
+      if (this.dead || this.downed) return;
+      const dur = playOneShot(['combat_floating_move_01', 'combat_run_01'], dashVisualDur, false);
+      this.actionType = 'dodge';
+      this.actionDuration = Math.min(0.42, dur);
+      this.actionTimer = this.actionDuration;
+    },
+
+    triggerWindup(duration = 0.85) {
+      this.actionType = 'windup';
+      this.actionDuration = duration;
+      this.actionTimer = duration;
+    },
+
+    triggerHit() {
+      if (this.dead) return;
+      this.hitFlash = 0.18;
+    },
+
+    triggerDeath() {
+      this.dead = true;
+      this.actionType = 'death';
+      playOneShot(['combat_defeat_01', 'combat_deafeat_01_loop'], 0.85, true);
+    },
+
+    update(dt) {
+      if (this.downed && !wasDowned && !this.dead) {
+        wasDowned = true;
+        playOneShot(['combat_defeat_01', 'combat_deafeat_01_loop'], 0.85, true);
+      } else if (!this.downed && wasDowned && !this.dead) {
+        wasDowned = false;
+        if (activeOneShot) { activeOneShot.stop(); activeOneShot = null; }
+        activeLoco = null;
+        playLoco('idle', 1.0);
+      }
+
+      mixer.update(dt);
+
+      if (this.hitFlash > 0) {
+        wasFlashing = true;
+        this.hitFlash = Math.max(0, this.hitFlash - dt);
+        const f = this.hitFlash / 0.18;
+        for (let i = 0; i < uniqueMats.length; i++) {
+          uniqueMats[i].emissive.setRGB(0.85 * f, 0.18 * f, 0.12 * f);
+          uniqueMats[i].emissiveIntensity = 0.25 + f * 0.85;
+        }
+      } else if (wasFlashing) {
+        wasFlashing = false;
+        for (let i = 0; i < uniqueMats.length; i++) {
+          const be = uniqueMats[i].userData?._baseEmissive;
+          if (be) uniqueMats[i].emissive.copy(be);
+          else uniqueMats[i].emissive.setHex(0x000000);
+          uniqueMats[i].emissiveIntensity = uniqueMats[i].userData?._baseEmissiveInt ?? 0;
+        }
+      }
+
+      if (this.dead || this.downed) return;
+      if (this.staggered && !activeOneShot) {
+        playLoco('dizzy', 1.0);
+        return;
+      }
+      if (this.actionTimer > 0) {
+        this.actionTimer = Math.max(0, this.actionTimer - dt);
+        if (this.actionTimer <= 0) {
+          this.actionType = null;
+          if (activeOneShot) {
+            activeOneShot.fadeOut(0.10);
+            activeOneShot = null;
+          }
+          playLoco(desiredMode, desiredSpd);
+        }
+      }
+    }
+  };
+
+  wrapper.userData = {
+    isGlb: true,
+    glbKey: 'glacia_mage',
+    animCtrl: ctrl,
+    clonedMats: uniqueMats,
+    weaponPivot: { rotation: { x: 0, y: 0, z: 0 } }
+  };
+  return wrapper;
+}
+
+// Kick off background preload of Glacia Ice Mage GLB immediately!
+loadGlaciaMageGlbV21193();
+
 function buildHeroMesh(weaponTypeId, glowColor = 0x38bdf8, isAlly = false, gender = 'male', ringColor = null, weaponTier = 1) {
   weaponTypeId = resolveActiveBladeWeaponId(weaponTypeId);
   const cleanTier = Math.max(1, Math.min(3, Math.round(Number(weaponTier) || 1)));
   const charBoost = typeof CHARACTER_SIZE_BOOST === 'number' ? CHARACTER_SIZE_BOOST : 1.16;
+  const normG = normalizeHeroGenderV21193(gender);
   if (isGlbEnabled()) {
-    const isFemale = gender === 'female';
+    if (normG === 'mage') {
+      const mageHero = createGlaciaMageModelV21193({
+        scale: Number((1.04 * charBoost).toFixed(3)),
+        isAlly,
+        glowColor,
+        ringColor
+      });
+      if (mageHero) return mageHero;
+    }
+    const isFemale = normG === 'female' || normG === 'mage';
     const heroKey = isFemale ? 'yuuki' : 'kirito';
     const hero = createAnimatedGlbModel(heroKey, {
       scale: Number(((isFemale ? 0.90 : 0.92) * charBoost).toFixed(3)),
@@ -6553,7 +6933,7 @@ function ensureInvAvatarMesh() {
   const shGlbKey = wTypeId === 'sword_shield' ? getShieldGlbKey(wepTier) : null;
   const shGlbReady = shGlbKey && isGlbReady(shGlbKey) ? 1 : 0;
   const glow = stats.wepGlow || 0x38bdf8;
-  const gender = save.gender === 'female' ? 'female' : 'male';
+  const gender = normalizeHeroGenderV21193(save.gender);
   const glbFlag = isGlbEnabled() ? 1 : 0;
   const nextKey = `${gender}|${wTypeId}|t${wepTier}|w${wepGlbReady}|s${shGlbReady}|${glow}|${glbFlag}`;
 
@@ -8805,7 +9185,7 @@ function syncTownCrowdPeersFromPresence() {
     activeUids.add(uid);
     const pStatus = getPartyStatusForPlayer(p.charId, uid, p.name);
     const wepId = resolveActiveBladeWeaponId(p.weaponTypeId, p.name);
-    const gender = p.gender === 'female' ? 'female' : 'male';
+    const gender = normalizeHeroGenderV21193(p.gender);
     const wepTier = Math.max(1, Math.min(3, Math.round(Number(p.weaponTier || getWeaponModelTier(p.level || 1)))));
     const hasPose = typeof p.x === 'number' && Number.isFinite(p.x) && typeof p.z === 'number' && Number.isFinite(p.z);
     const fbPos = hasPose ? { x: p.x, z: p.z } : getFallbackTownSpawnForUid(uid);
@@ -11069,7 +11449,7 @@ initDuelUI({
 
 // === CHARACTER SELECT & CREATION ===
 function setPreviewMesh(weaponTypeId, glowColor = 0x38bdf8, gender = 'male', weaponTier = 1) {
-  const cleanGender = gender === 'female' ? 'female' : 'male';
+  const cleanGender = normalizeHeroGenderV21193(gender);
   const cleanTier = Math.max(1, Math.min(3, Math.round(Number(weaponTier) || 1)));
   if (state.previewMesh) scene.remove(state.previewMesh);
   if (state.player.mesh) { scene.remove(state.player.mesh); state.player.mesh = null; }
@@ -11532,7 +11912,7 @@ function showCharSelectView() {
           <div class="char-slot-info">
             <h4>
               <span>${wt.icon} ${c.name}</span>
-              <span class="gender-badge ${c.gender === 'female' ? 'female' : 'male'}">${c.gender === 'female' ? '♀ 여' : '♂ 남'}</span>
+              <span class="gender-badge ${normalizeHeroGenderV21193(c.gender)}">${normalizeHeroGenderV21193(c.gender) === 'mage' ? '❄️ 여 · 마법사' : (normalizeHeroGenderV21193(c.gender) === 'female' ? '♀ 여' : '♂ 남')}</span>
               <span class="class-badge">Lv.${c.level || 1} ${wt.shortName}</span>
             </h4>
             <p>${c.lastCp ? `⚔️ 전투력 ${c.lastCp.toLocaleString()} | ` : ''}최고 도달: ${c.unlockedFloor}F | 무기: ${wt.shortName || wt.name}</p>
@@ -11723,30 +12103,36 @@ function showCharCreateView() {
 }
 
 function renderCreateClassUI() {
-  const selGender = state.createGender === 'female' ? 'female' : 'male';
+  const selGender = normalizeHeroGenderV21193(state.createGender);
   const grid = document.getElementById('create-class-grid');
   if (grid) {
     grid.style.display = 'grid';
-    grid.className = 'gender-select-grid';
+    grid.className = 'gender-select-grid sao-gender-3grid';
     grid.innerHTML = `
       <button type="button" class="gender-card male ${selGender === 'male' ? 'selected' : ''}" data-gender="male">
         <span class="gender-ico">♂</span>
-        <div class="gender-txt"><strong>남자</strong></div>
+        <div class="gender-txt"><strong>남</strong></div>
       </button>
       <button type="button" class="gender-card female ${selGender === 'female' ? 'selected' : ''}" data-gender="female">
         <span class="gender-ico">♀</span>
-        <div class="gender-txt"><strong>여자</strong></div>
+        <div class="gender-txt"><strong>여</strong></div>
+      </button>
+      <button type="button" class="gender-card mage ${selGender === 'mage' ? 'selected' : ''}" data-gender="mage">
+        <span class="gender-ico">❄️</span>
+        <div class="gender-txt"><strong>여</strong><small class="sao-mage-sub">마법사</small></div>
       </button>`;
     grid.querySelectorAll('.gender-card').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const nextG = btn.dataset.gender === 'female' ? 'female' : 'male';
+        const nextG = normalizeHeroGenderV21193(btn.dataset.gender);
         if (state.createGender === nextG) return;
         state.createGender = nextG;
+        if (nextG === 'mage') loadGlaciaMageGlbV21193();
         renderCreateClassUI();
       });
     });
   }
-  setPreviewMesh('sword_shield', selGender === 'female' ? 0xc084fc : 0x38bdf8, selGender);
+  const previewGlow = selGender === 'mage' ? 0x38bdf8 : (selGender === 'female' ? 0xc084fc : 0x38bdf8);
+  setPreviewMesh('sword_shield', previewGlow, selGender);
 }
 
 // Korean IME-safe nickname sanitizer (max 6 chars, Korean/English/digits only — no special chars or spaces!)
@@ -11892,7 +12278,7 @@ channel.onmessage = (ev) => {
   if (!save || !msg || msg.room !== state.roomCode || msg.sender === save.name) return;
   if (msg.type === 'state' && !isOnlineMultiParty(save) && state.combatType !== 'duel') {
     let peer = state.remotePeers[msg.sender];
-    const bcGender = msg.gender === 'female' ? 'female' : 'male';
+    const bcGender = normalizeHeroGenderV21193(msg.gender);
     if (!peer) {
       const mesh = buildHeroMesh(msg.weaponTypeId || 'sword_shield', 0x38bdf8, true, bcGender);
       scene.add(mesh);
@@ -15070,7 +15456,7 @@ function startDuelCombat(cfg) {
     const stdBlades = ['sword_shield', 'one_hand_sword', 'rapier', 'dagger', 'greatsword'];
     oppWepId = stdBlades[Math.floor(Math.random() * stdBlades.length)];
   }
-  const oppGender = oppInfo.gender === 'female' ? 'female' : 'male';
+  const oppGender = normalizeHeroGenderV21193(oppInfo.gender);
   const oppTier = getWeaponModelTier(isAiMatch ? (save?.equipped?.weapon || myLvNow) : (oppInfo.level || myLvNow));
   const oppMesh = buildHeroMesh(oppWepId, 0x38bdf8, true, oppGender, 0xf43f5e, oppTier);
   oppMesh.position.set(oppStartX, 0, 0);
@@ -16731,7 +17117,7 @@ function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration,
   // Match boss forward (sin(angle), 0, cos(angle)):
   if (type === 'cone') group.rotation.z = angle - Math.PI / 2;
   else if (type === 'line') group.rotation.z = angle + Math.PI;
-  group.position.set(x, 0.055, z);
+  group.position.set(x, getCombatGroundY(x, z) + (isOpenFieldActive() ? 0.16 : 0.055), z);
   scene.add(group);
 
   state.telegraphs.push({
@@ -28673,8 +29059,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_193Note = {
+    version: 'v2.1.193 (현재 버전)',
+    date: '2026-12-11',
+    items: [
+      '[초입던전 오픈필드 스킬 이펙트 미표시 버그 완전 수정] 언덕 지형(높이 1.5~4m) 아래에 스킬 참격·검기 궤적·파동·스파크·장판이 묻히던 문제를 해결해, 오픈필드 어느 언덕 위에서도 모든 스킬 이펙트가 선명하게 표시되도록 개선',
+      '[캐릭터 생성 신규 [마법사] 3D 모델 추가 (남 · 여 · 여)] 캐릭터 생성 화면을 3슬롯(남 / 여 / 여·마법사)으로 확장하고 신규 빙결 마법사 3D 모델(glacia_ice_mage.glb)과 전용 대기·이동·4연타 공격·스킬·회피·전투불능 애니메이션을 캐릭터 생성·선택·마을·오픈필드·멀티플레이·인벤토리 프리뷰 전체에 완벽 연동'
+    ]
+  };
   const v2_1_192Note = {
-    version: 'v2.1.192 (현재 버전)',
+    version: 'v2.1.192',
     date: '2026-12-11',
     items: [
       '[초입던전 대형 확장 — 지역당 사냥 스팟 3군데씩 총 9구역 · 쫄몹 54마리 배치] 오픈필드 규모를 지름 184m(208×208m 숲 지형)로 확장해 1F 돼지 3군데(18마리+네임드) · 2F 고블린 3군데(18마리+네임드) · 3F 마그마 3군데(18마리+네임드)로 분산 배치하고, 52m 밖 원거리 몹 자동 슬립(LOD)으로 모바일 프레임 최적화까지 적용',
@@ -30964,7 +31358,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -31455,7 +31849,8 @@ function renderPartyModal() {
   const peers = Object.values(state.remotePeers);
 
   if (tab === 'profile') {
-    const genderLabel = save.gender === 'female' ? '♀ 여성' : '♂ 남성';
+    const _normProfG = normalizeHeroGenderV21193(save.gender);
+    const genderLabel = _normProfG === 'mage' ? '❄️ 여성 (마법사)' : (_normProfG === 'female' ? '♀ 여성' : '♂ 남성');
     const guildText = save.guildName ? `🏰 ${save.guildName} (Lv.${save.guildLevel || 1})` : '미가입';
     const partyText = pr.inParty
       ? `${pr.isHost ? '👑 파티장' : '👥 파티원'} · ${pr.party.title} (${pr.memberCount}/${pr.maxMembers}명)`
@@ -31474,7 +31869,7 @@ function renderPartyModal() {
           <div class="sao-profile-name-row">
             <strong>${save.name}</strong>
             <span class="sao-lv-pill">Lv.${save.level || 1}</span>
-            <span class="sao-gender-pill ${save.gender === 'female' ? 'female' : 'male'}">${genderLabel}</span>
+            <span class="sao-gender-pill ${_normProfG}">${genderLabel}</span>
           </div>
           <div class="sao-profile-sub">${wt.name} · ${eqWep ? eqWep.name : '기본 무기'}${eqWep?.plus ? ` +${eqWep.plus}` : ''}</div>
           <div class="sao-cp-bar">
@@ -32621,6 +33016,9 @@ function animate(now) {
         }
       }
     }
+    combatVfxRoot.position.y = isOpenFieldActive()
+      ? (getOpenFieldGroundY(state.player.x, state.player.z) + 0.24)
+      : 0;
     combatVfx.update(dt);
 
     if (state.victoryPending) {
@@ -33263,7 +33661,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.192';
+const SAO_CLIENT_VERSION = '2.1.193';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -34139,7 +34537,7 @@ function getMySocialProfile(locationOverride = null) {
     charId: save.id || null,
     name: save.name || '모험가',
     level: save.level || 1,
-    gender: save.gender === 'female' ? 'female' : 'male',
+    gender: normalizeHeroGenderV21193(save.gender),
     weaponTypeId: save.equipped?.weapon?.weaponTypeId || 'sword_shield',
     weaponTier: getWeaponModelTier(save.equipped?.weapon || save.level || 1),
     unlockedFloor: save.unlockedFloor || 1,
@@ -49932,6 +50330,38 @@ function ensureResponsivePcLandscapeUI() {
         white-space: nowrap;
         pointer-events: none;
         z-index: 25;
+      }
+
+      /* V21.193 3-Slot Character Creation (남 / 여 / 여·마법사) */
+      .gender-select-grid.sao-gender-3grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      .gender-select-grid.sao-gender-3grid .gender-card {
+        padding: 10px 6px !important;
+        min-height: 54px !important;
+      }
+      .gender-card.mage {
+        border-color: rgba(56, 189, 248, 0.45) !important;
+      }
+      .gender-card.mage.selected {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.34), rgba(99, 102, 241, 0.34)) !important;
+        border-color: #38bdf8 !important;
+        box-shadow: 0 0 14px rgba(56, 189, 248, 0.42) !important;
+      }
+      .gender-card .sao-mage-sub {
+        display: block;
+        font-size: 9.5px;
+        font-weight: 800;
+        color: #7dd3fc;
+        margin-top: 1px;
+        line-height: 1;
+      }
+      .gender-badge.mage,
+      .sao-gender-pill.mage {
+        background: rgba(14, 165, 233, 0.24) !important;
+        border-color: rgba(56, 189, 248, 0.72) !important;
+        color: #bae6fd !important;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
