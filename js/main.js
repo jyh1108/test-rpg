@@ -411,14 +411,20 @@ function getThreeSlotLoadoutIds(charObj, wTypeId) {
   if (!charObj.weaponSkillLoadout || typeof charObj.weaponSkillLoadout !== 'object') {
     charObj.weaponSkillLoadout = {};
   }
+  if (!charObj.weaponSkillLoadoutV3 || typeof charObj.weaponSkillLoadoutV3 !== 'object') {
+    charObj.weaponSkillLoadoutV3 = {};
+  }
   const unlockedIds = roadmap.filter((sid) => SKILLS[sid] && checkSkillUnlockV2194(SKILLS[sid], charObj).unlocked);
   if (charObj.skillLevels && charObj.skillLevels.rage_spike && !charObj.skillLevels.crescent_slash) {
     charObj.skillLevels.crescent_slash = charObj.skillLevels.rage_spike;
     delete charObj.skillLevels.rage_spike;
   }
-  const existing = Array.isArray(charObj.weaponSkillLoadout[wTypeId])
-    ? charObj.weaponSkillLoadout[wTypeId].map((x) => (x === 'rage_spike' ? 'crescent_slash' : x))
-    : [];
+  // V21.200: Prefer immune 3-slot backup (`weaponSkillLoadoutV3`) if legacy 2-slot `ensureWeaponSystemSave` overwrote `weaponSkillLoadout`!
+  const v3Arr = Array.isArray(charObj.weaponSkillLoadoutV3[wTypeId]) ? charObj.weaponSkillLoadoutV3[wTypeId] : null;
+  const rawArr = (v3Arr && v3Arr.length === 3)
+    ? v3Arr
+    : (Array.isArray(charObj.weaponSkillLoadout[wTypeId]) ? charObj.weaponSkillLoadout[wTypeId] : []);
+  const existing = rawArr.map((x) => (x === 'rage_spike' ? 'crescent_slash' : x));
 
   // Normalize to 3 slots (preserving user choices while auto-upgrading old 2-slot saves!)
   const slots = [null, null, null];
@@ -436,7 +442,7 @@ function getThreeSlotLoadoutIds(charObj, wTypeId) {
     slots[0] = pick;
     used.add(pick);
   }
-  // Auto-fill Slot 2 & Slot 3 on first migration to 3-slot (when existing array length < 3)
+  // Auto-fill Slot 2 & Slot 3 ONLY on initial migration from 2-slot saves (existing.length < 3)
   if (existing.length < 3) {
     for (let i = 1; i < 3; i++) {
       if (!slots[i]) {
@@ -449,23 +455,27 @@ function getThreeSlotLoadoutIds(charObj, wTypeId) {
     }
   }
   charObj.weaponSkillLoadout[wTypeId] = slots;
+  charObj.weaponSkillLoadoutV3[wTypeId] = [...slots];
   return slots;
 }
 
 function setThreeSlotLoadoutSkill(charObj, wTypeId, slotIdx, skillId) {
   if (!charObj || slotIdx < 0 || slotIdx > 2) return false;
+  if (!charObj.weaponSkillLoadoutV3 || typeof charObj.weaponSkillLoadoutV3 !== 'object') {
+    charObj.weaponSkillLoadoutV3 = {};
+  }
   const slots = getThreeSlotLoadoutIds(charObj, wTypeId);
   if (!skillId) {
     if (slotIdx === 0) return false; // Keep slot 1 always occupied
     slots[slotIdx] = null;
     charObj.weaponSkillLoadout[wTypeId] = slots;
+    charObj.weaponSkillLoadoutV3[wTypeId] = [...slots];
     return true;
   }
   const sk = SKILLS[skillId];
   if (!sk || !checkSkillUnlockV2194(sk, charObj).unlocked) return false;
   const prevIdx = slots.indexOf(skillId);
   if (prevIdx !== -1 && prevIdx !== slotIdx) {
-    // Swap smoothly so user never loses a skill
     const tmp = slots[slotIdx];
     slots[slotIdx] = skillId;
     slots[prevIdx] = tmp || null;
@@ -473,7 +483,31 @@ function setThreeSlotLoadoutSkill(charObj, wTypeId, slotIdx, skillId) {
     slots[slotIdx] = skillId;
   }
   charObj.weaponSkillLoadout[wTypeId] = slots;
+  charObj.weaponSkillLoadoutV3[wTypeId] = [...slots];
   return true;
+}
+
+// V21.200: Safe wrapper around legacy 2-slot `ensureWeaponSystemSave` so 3-slot `weaponSkillLoadout` is NEVER wiped back to default 1,2,3!
+function safeEnsureWeaponSystemSaveV21200(charObj) {
+  if (!charObj) return;
+  const savedV3 = {};
+  if (charObj.weaponSkillLoadoutV3 && typeof charObj.weaponSkillLoadoutV3 === 'object') {
+    Object.entries(charObj.weaponSkillLoadoutV3).forEach(([wid, arr]) => {
+      if (Array.isArray(arr) && arr.length === 3) savedV3[wid] = [...arr];
+    });
+  }
+  if (charObj.weaponSkillLoadout && typeof charObj.weaponSkillLoadout === 'object') {
+    Object.entries(charObj.weaponSkillLoadout).forEach(([wid, arr]) => {
+      if (!savedV3[wid] && Array.isArray(arr) && arr.length === 3) savedV3[wid] = [...arr];
+    });
+  }
+  ensureWeaponSystemSave(charObj);
+  if (!charObj.weaponSkillLoadout || typeof charObj.weaponSkillLoadout !== 'object') charObj.weaponSkillLoadout = {};
+  if (!charObj.weaponSkillLoadoutV3 || typeof charObj.weaponSkillLoadoutV3 !== 'object') charObj.weaponSkillLoadoutV3 = {};
+  Object.entries(savedV3).forEach(([wid, arr]) => {
+    charObj.weaponSkillLoadout[wid] = [...arr];
+    charObj.weaponSkillLoadoutV3[wid] = [...arr];
+  });
 }
 import { createHeroMesh, createMobMesh, createBossMesh, createTotemMesh } from './models.js';
 import {
@@ -2220,7 +2254,7 @@ function hydrateCharacter(c) {
   try { ensurePresetsSave(c); } catch (e) { console.error(e); }
   try { ensureGuildSave(c); } catch (e) { console.error(e); }
   try { ensurePartySave(c); } catch (e) { console.error(e); }
-  try { ensureWeaponSystemSave(c); } catch (e) { console.error(e); }
+  try { safeEnsureWeaponSystemSaveV21200(c); } catch (e) { console.error(e); }
   // V21.116: Enforce strict PURE INVESTED AGI >= 15 unlock AFTER ensureWeaponSystemSave (never auto-unlock on Lv.1 base stats!)
   if (!Array.isArray(c.unlockedHiddenWeapons)) c.unlockedHiddenWeapons = [];
   const _hydPureAgiPost = Math.max(0, Math.floor(Number(c.allocStats?.agi || 0)));
@@ -2376,6 +2410,8 @@ function grantExp(amount) {
       }
     }
     save.weaponSkillLoadout[curWep] = slots;
+    if (!save.weaponSkillLoadoutV3 || typeof save.weaponSkillLoadoutV3 !== 'object') save.weaponSkillLoadoutV3 = {};
+    save.weaponSkillLoadoutV3[curWep] = [...slots];
   }
   return {
     startLv, endLv: save.level, gainedLevels,
@@ -3152,6 +3188,7 @@ const combatTpsCam = {
   enabled: true, // V21.145: Always 3rd-Person in Dungeon, Boss & Duel!
   lockOn: true,  // V21.148: Default Target Lock-On ENABLED from the start!
   defaultLockOn: true,
+  ofLockStandby: false,
   yaw: 0,
   yawVel: 0,
   curDist: 11.2,
@@ -3198,11 +3235,9 @@ const saoQuarterViewV21198 = {
   zoom: 1.0,          // 0.76x ~ 1.28x (mouse wheel adjustable on PC)
   snapNextFrame: false
 };
-try {
-  if (localStorage.getItem(QUARTER_VIEW_PREF_KEY_V21198) === '1') {
-    saoQuarterViewV21198.enabled = true;
-  }
-} catch {}
+// V21.200: Quarter-View test button & mode disabled cleanly per user request!
+saoQuarterViewV21198.enabled = false;
+try { localStorage.removeItem(QUARTER_VIEW_PREF_KEY_V21198); } catch {}
 
 function isQuarterViewActive() {
   if (!saoQuarterViewV21198.enabled || !state) return false;
@@ -3359,21 +3394,29 @@ function getCombatTpsLockableTargets() {
     const camFwdZ = -Math.cos(camYaw);
     const pFwdX = Math.sin(state.player.rotY || 0);
     const pFwdZ = Math.cos(state.player.rotY || 0);
-    const FRONT_MAX_DIST = 12.0;
-    const CLOSE_ANY_DIST = 4.5;
+    // V21.200: Tighter Open Field lock-on acquisition (8.8m front / 3.6m melee), with 11.5m keep-buffer for currently locked target!
+    const FRONT_MAX_DIST = 8.8;
+    const CLOSE_ANY_DIST = 3.6;
+    const KEEP_LOCK_DIST = 11.5;
 
     const aliveMobs = Array.isArray(state.mobs) ? state.mobs.filter((m) => m && m.hp > 0) : [];
     const nearby = [];
     aliveMobs.forEach((m, idx) => {
+      const tid = `mob_${m.id ?? idx}`;
+      const isCurLocked = Boolean(combatTpsCam.lockOn && combatTpsCam.lockedTargetId === tid);
       const dx = m.x - px;
       const dz = m.z - pz;
       const d = Math.hypot(dx, dz);
+      if (isCurLocked && d <= KEEP_LOCK_DIST) {
+        nearby.push({ m, idx, d });
+        return;
+      }
       if (d > FRONT_MAX_DIST) return;
       const invD = d > 0.001 ? (1 / d) : 0;
       const nx = dx * invD, nz = dz * invD;
       const dotCam = nx * camFwdX + nz * camFwdZ;
       const dotPlr = nx * pFwdX + nz * pFwdZ;
-      const isInFront = dotCam >= 0.25 || dotPlr >= 0.30;
+      const isInFront = dotCam >= 0.28 || dotPlr >= 0.32;
       if (d <= CLOSE_ANY_DIST || isInFront) {
         nearby.push({ m, idx, d });
       }
@@ -3415,6 +3458,7 @@ function getCombatTpsLockTarget() {
     combatTpsCam.lockedTargetId = null;
     if (typeof isOpenFieldActive === 'function' && isOpenFieldActive() && combatTpsCam.lockOn) {
       combatTpsCam.lockOn = false;
+      combatTpsCam.ofLockStandby = true;
     }
     return null;
   }
@@ -3444,8 +3488,13 @@ function resetCombatTpsCamera(opts = {}) {
   }
   combatTpsCam.lockedTargetId = null;
   combatTpsCam.lastUiSig = '';
-  combatTpsCam.curDist = vpR.isPortrait ? 11.6 : (vpR.isMobileLandscape ? 8.4 : 8.6);
-  combatTpsCam.curPitch = vpR.isPortrait ? 0.42 : 0.36;
+  const _isBossInitCam = state?.combatType === 'boss';
+  combatTpsCam.curDist = _isBossInitCam
+    ? (vpR.isPortrait ? 13.4 : (vpR.isMobileLandscape ? 10.2 : 10.6))
+    : (vpR.isPortrait ? 11.6 : (vpR.isMobileLandscape ? 8.4 : 8.6));
+  combatTpsCam.curPitch = _isBossInitCam
+    ? (vpR.isPortrait ? 0.45 : 0.40)
+    : (vpR.isPortrait ? 0.42 : 0.36);
   if (getCombatTpsMode() === 'lockon') {
     const tgt = getCombatTpsLockTarget();
     if (tgt && Math.hypot(state.player.x - tgt.x, state.player.z - tgt.z) > 0.2) {
@@ -3484,15 +3533,13 @@ function bindTpsMultiTouchBtn(el, onPress) {
 function syncCombatTpsButtonUi() {
   combatTpsCam.enabled = true;
   const lockOn = Boolean(combatTpsCam.lockOn);
-  const isTownNow = state?.mode === 'town';
-  const qvOn = Boolean(saoQuarterViewV21198.enabled);
   const showInCombat = Boolean(
     state?.mode === 'combat' &&
     !state?.spectateMode &&
     (state?.combatType === 'dungeon' || state?.combatType === 'boss' || state?.combatType === 'duel')
   );
-  const showGroup = showInCombat || isTownNow;
-  const showLockBtns = showInCombat && !qvOn;
+  const showDungeonInvBtn = Boolean(showInCombat && state?.combatType === 'dungeon');
+  const showLockBtns = showInCombat;
   const targets = showLockBtns ? getCombatTpsLockableTargets() : [];
   const activeTgt = (lockOn && targets.length > 0) ? getCombatTpsLockTarget() : null;
   const activeIdx = activeTgt ? targets.findIndex((t) => t.id === activeTgt.id) : -1;
@@ -3502,22 +3549,22 @@ function syncCombatTpsButtonUi() {
 
   const group = document.getElementById('sao-tps-test-group');
   if (group) {
-    group.classList.toggle('hidden', !showGroup);
+    group.classList.toggle('hidden', !showInCombat);
     group.classList.toggle('is-duel', state?.combatType === 'duel');
-    group.classList.toggle('is-town', isTownNow);
+    group.classList.remove('is-town');
   }
   const legacyTpsBtn = document.getElementById('btn-test-tps-b');
   if (legacyTpsBtn) legacyTpsBtn.remove();
+  const legacyQvBtn = document.getElementById('btn-sao-quarter-view');
+  if (legacyQvBtn) legacyQvBtn.remove();
 
-  const btnQv = document.getElementById('btn-sao-quarter-view');
-  if (btnQv) {
-    btnQv.classList.toggle('hidden', !showGroup);
-    btnQv.classList.toggle('active', qvOn);
-    btnQv.title = qvOn ? '3인칭 시점으로 복귀 [C]' : '로아식 쿼터뷰 테스트 켜기 [C]';
-    const qvHtml = `<span class="sao-tps-btn-txt">${qvOn ? '📐 쿼터뷰 ON' : '📐 쿼터뷰'}</span><kbd class="sao-tps-kbd">C</kbd>`;
-    if (btnQv.dataset.htmlSig !== qvHtml) {
-      btnQv.dataset.htmlSig = qvHtml;
-      btnQv.innerHTML = qvHtml;
+  const btnInvCombat = document.getElementById('btn-sao-combat-inv');
+  if (btnInvCombat) {
+    btnInvCombat.classList.toggle('hidden', !showDungeonInvBtn);
+    const invHtml = `<span class="sao-tps-btn-txt">🎒 가방</span><kbd class="sao-tps-kbd">I</kbd>`;
+    if (btnInvCombat.dataset.htmlSig !== invHtml) {
+      btnInvCombat.dataset.htmlSig = invHtml;
+      btnInvCombat.innerHTML = invHtml;
     }
   }
 
@@ -3565,6 +3612,22 @@ function syncCombatTpsButtonUi() {
   }
 }
 
+function openDungeonInventoryV21200() {
+  if (!save || state?.mode !== 'combat' || state?.combatType !== 'dungeon' || state?.spectateMode) return;
+  if (typeof isBossCutinBlocking === 'function' && isBossCutinBlocking()) return;
+  const invModal = document.getElementById('modal-inventory');
+  if (invModal && !invModal.classList.contains('hidden')) {
+    closeAllModals();
+    return;
+  }
+  if (typeof resetMovementInput === 'function') resetMovementInput();
+  if (typeof invAvatarState === 'object' && invAvatarState) invAvatarState.lastLabel = '';
+  openInventoryModal('bag');
+  requestAnimationFrame(() => {
+    if (typeof refreshWeaponIcons === 'function') refreshWeaponIcons();
+  });
+}
+
 function ensureCombatTpsTestButtonUi() {
   let group = document.getElementById('sao-tps-test-group');
   if (!group) {
@@ -3588,23 +3651,36 @@ function ensureCombatTpsTestButtonUi() {
     btnUnlock.title = '타겟 고정 해제 [X] (자유 시야로 복귀)';
     bindTpsMultiTouchBtn(btnUnlock, () => setCombatTpsLockOff());
 
-    const btnQv = document.createElement('button');
-    btnQv.id = 'btn-sao-quarter-view';
-    btnQv.type = 'button';
-    btnQv.className = 'sao-tps-test-btn mode-qv';
-    btnQv.title = '로아식 쿼터뷰 테스트 켜기 / 끄기 [C]';
-    bindTpsMultiTouchBtn(btnQv, () => toggleQuarterViewMode());
+    const btnInvCombat = document.createElement('button');
+    btnInvCombat.id = 'btn-sao-combat-inv';
+    btnInvCombat.type = 'button';
+    btnInvCombat.className = 'sao-tps-test-btn mode-inv hidden';
+    btnInvCombat.title = '인벤토리 열기 [I] (던전 · 오픈필드 전용)';
+    bindTpsMultiTouchBtn(btnInvCombat, () => openDungeonInventoryV21200());
 
     group.appendChild(btnLock);
     group.appendChild(btnUnlock);
-    group.appendChild(btnQv);
+    group.appendChild(btnInvCombat);
     host.appendChild(group);
   }
   syncCombatTpsButtonUi();
   return group;
 }
 
+function tryOpenFieldAutoReacquireLockV21200() {
+  if (typeof isOpenFieldActive !== 'function' || !isOpenFieldActive()) return null;
+  if (combatTpsCam.lockOn || !combatTpsCam.ofLockStandby) return null;
+  const targets = getCombatTpsLockableTargets();
+  if (targets.length === 0) return null;
+  combatTpsCam.lockOn = true;
+  combatTpsCam.lockedTargetId = targets[0].id;
+  combatTpsCam.manualOverrideTimer = 0;
+  syncCombatTpsButtonUi();
+  return targets[0];
+}
+
 function setCombatTpsLockOff() {
+  combatTpsCam.ofLockStandby = false;
   if (!combatTpsCam.lockOn) return;
   combatTpsCam.lockOn = false;
   combatTpsCam.lockedTargetId = null;
@@ -3622,6 +3698,7 @@ function handleCombatTpsLockBtnTap() {
   if (!combatTpsCam.lockOn) {
     combatTpsCam.enabled = true;
     combatTpsCam.lockOn = true;
+    combatTpsCam.ofLockStandby = true;
     combatTpsCam.lockedTargetId = null;
     combatTpsCam.manualOverrideTimer = 0;
     const picked = getCombatTpsLockTarget();
@@ -6025,8 +6102,9 @@ async function startOpenFieldV21189(fieldId = 'field_1t_early', opts = {}) {
   const floor1Data = FLOORS[0];
   // V21.190: Call setupCommonCombatHud FIRST so setTownEnvironment(false) NEVER overwrites our bright forest sky, fog, or arenaGroup!
   setupCommonCombatHud(stats, floor1Data, getEffectiveMobPortraitKey(1, false));
-  // Open Field defaults to crisp Free-Follow camera (never auto-locks onto distant mobs on entry!)
+  // Open Field starts in Free-Follow until you engage a mob within 8.8m (auto-reacquires seamlessly if defaultLockOn is ON!)
   combatTpsCam.lockOn = false;
+  combatTpsCam.ofLockStandby = Boolean(combatTpsCam.defaultLockOn);
   combatTpsCam.lockedTargetId = null;
   combatTpsCam.yaw = Math.PI;
   combatTpsCam.manualOverrideTimer = 0;
@@ -8159,11 +8237,19 @@ initInventoryUI({
   closeAllModals,
   formatStatBadges,
   openForgeForItem: (itemUid) => {
+    if (state?.mode === 'combat') {
+      showToast('🏘️ 대장간 강화는 거점 마을에서 이용할 수 있습니다.');
+      return;
+    }
     closeAllModals();
     window.dispatchEvent(new Event('sao-forge-reset-dismantle'));
     openForgeModal(itemUid);
   },
   openShopForPets: () => {
+    if (state?.mode === 'combat') {
+      showToast('🏘️ 상점은 거점 마을에서 이용할 수 있습니다.');
+      return;
+    }
     closeAllModals();
     safeOpenShopModal('pets');
   }
@@ -12679,7 +12765,7 @@ function loginCharacter(charObj) {
   ensureGuildSave(save);
   ensurePartySave(save);
   ensureDuelSave(save);
-  ensureWeaponSystemSave(save);
+  safeEnsureWeaponSystemSaveV21200(save);
   syncDailyShop(save, generateLootItem, true);
   account.lastCharId = charObj.id;
   state.selectedCharId = charObj.id;
@@ -12730,6 +12816,9 @@ function rebuildPlayerMesh() {
   state.player.mesh = buildHeroMesh(stats.wepType.id, stats.wepGlow, false, save.gender || 'male', null, wepTier);
   state.player.mesh.position.set(state.player.x, getCombatGroundY(state.player.x, state.player.z), state.player.z);
   scene.add(state.player.mesh);
+  if (state.mode === 'combat' && typeof syncCombatActionButtonIcons === 'function') {
+    syncCombatActionButtonIcons(stats);
+  }
 }
 
 function syncPlayerMaxHp() {
@@ -18205,6 +18294,7 @@ function performAttack(skillObj = null) {
   const dmgType = skillObj ? skillObj.dmgType : wt.dmgType;
 
   // Manual directional aim: orient to joystick/WASD if held, otherwise keep exact facing direction, then plant feet & swing in place
+  tryOpenFieldAutoReacquireLockV21200();
   const moveIn = getCurrentMoveInputVec();
   const tpsAtkMode = getCombatTpsMode();
   if (state.player._keepAimFromChargeV21199) {
@@ -26224,7 +26314,6 @@ window.addEventListener('keydown', (e) => {
       else if (e.code === 'KeyV') { e.preventDefault(); openTownMenuAction('shop'); }
       else if (e.code === 'KeyU') { e.preventDefault(); openTownMenuAction('arena'); }
       else if (e.code === 'KeyH') { e.preventDefault(); openTownMenuAction('friends'); }
-      else if (e.code === 'KeyC') { e.preventDefault(); toggleQuarterViewMode(); }
       else if (e.code === 'Enter') { e.preventDefault(); if (typeof openTownChatModal === 'function') openTownChatModal(); }
     }
   } else if (state.mode === 'combat') {
@@ -26238,7 +26327,7 @@ window.addEventListener('keydown', (e) => {
     if (saoPcKeybinds.matchesCode('potion', e.code)) { e.preventDefault(); triggerQuickSlot(0); }
     if (saoPcKeybinds.matchesCode('targetLock', e.code) && !e.repeat) { e.preventDefault(); handleCombatTpsLockBtnTap(); }
     if (saoPcKeybinds.matchesCode('targetUnlock', e.code) && !e.repeat) { e.preventDefault(); setCombatTpsLockOff(); }
-    if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); toggleQuarterViewMode(); }
+    if (e.code === 'KeyI' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && state.combatType === 'dungeon') { e.preventDefault(); openDungeonInventoryV21200(); }
   }
 });
 window.addEventListener('keyup', (e) => {
@@ -27568,6 +27657,7 @@ function startSkillChargeCast(slotIdx, skillObj) {
   cancelPlayerGuard(0.4);
   state.player.swingTimer = 0;
 
+  tryOpenFieldAutoReacquireLockV21200();
   const moveIn = getCurrentMoveInputVec();
   const tpsChMode = getCombatTpsMode();
   if (tpsChMode === 'lockon') {
@@ -28773,7 +28863,7 @@ function safeOpenShopModal(tab) {
   try {
     if (save) {
       ensureShopSave(save);
-      ensureWeaponSystemSave(save);
+      safeEnsureWeaponSystemSaveV21200(save);
       ensureExtendedMaterials(save);
     }
     const wantTab = tab === 'pets' ? 'pets' : (tab || 'consumables');
@@ -29330,6 +29420,7 @@ function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
       const sIdx = Number(btn.dataset.unequipSlot);
       if (setThreeSlotLoadoutSkill(save, activeWepId, sIdx, null)) {
         persistSave();
+        scheduleCloudAccountSave(account, 800);
         updateHud();
         renderThreeSlotSkillsModal({ preserveScroll: true });
       }
@@ -29342,6 +29433,7 @@ function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
       const sIdx = Number(btn.dataset.eqSlot);
       if (setThreeSlotLoadoutSkill(save, activeWepId, sIdx, sid)) {
         persistSave();
+        scheduleCloudAccountSave(account, 800);
         updateHud();
         showToast(`⚡ [${SKILLS[sid]?.name || sid}] → 슬롯 ${sIdx + 1} 장착 완료!`);
         renderThreeSlotSkillsModal({ preserveScroll: true });
@@ -29705,8 +29797,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_200Note = {
+    version: 'v2.1.200 (현재 버전)',
+    date: '2026-12-11',
+    items: [
+      '[재접속 시 스킬 슬롯 기본 1·2·3 초기화 버그 완전 해결] 구형 2슬롯 검사 함수(ensureWeaponSystemSave)가 재접속·로그인·상점 오픈 시 3슬롯 스킬 배치를 초기화하던 원인을 차단하고, 전용 3슬롯 보존 백업(weaponSkillLoadoutV3) + 즉시 클라우드 동기화(0.8초)를 적용해 설정한 스킬 배치가 영구 유지되도록 수정',
+      '[던전 · 오픈필드 내 인벤토리 열기 지원] 던전 및 초입던전 전투 화면 우측 상단에 [🎒 가방] 버튼(PC 단축키 [I])을 추가해 사냥 중에도 드랍 장비를 즉시 확인·장착할 수 있으며, 무기 교체 시 3D 모델과 스킬 아이콘이 실시간 갱신되도록 구현',
+      '[쿼터뷰 버튼 제거 & 보스전 전용 3인칭 시점 소폭 원거리 확장] 테스트용 쿼터뷰 버튼과 모드를 정리하고, 보스전에서만 기존 3인칭 카메라 거리를 살짝(+1.8~2.0m) 멀리 배치해 보스 전조 장판과 패턴 시야를 쾌적하게 개선',
+      '[오픈필드 타겟 고정 거리 축소(12m → 8.8m) & 전투 시 자동 재고정] 사냥 중 몹을 모두 잡으면 자유 시점으로 부드럽게 풀리고, 이동 중에는 엉뚱한 몹에 끌리지 않다가 다음 사냥터에서 공격·스킬을 시작할 때 전방 8.8m(초근접 3.6m) 내 몬스터를 자동으로 다시 잡아주도록 개선 (수동 [✕ 해제] 시 완전 자유 시점 유지)'
+    ]
+  };
   const v2_1_199Note = {
-    version: 'v2.1.199 (현재 버전)',
+    version: 'v2.1.199',
     date: '2026-12-11',
     items: [
       '[전투 중 설정 메뉴 [🏰 마을로 복귀] 버튼 미작동 버그 수정] 설정 창 내 전투 중 빠른 메뉴의 [마을로 복귀] 버튼이 존재하지 않는 요소를 호출하던 버그를 수정해 던전·보스전·오픈필드·결투장 어디서나 즉시 확인창을 거쳐 안전하게 거점 마을로 복귀할 수 있도록 수정',
@@ -32051,7 +32153,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -33833,15 +33935,20 @@ function animate(now) {
         }
       }
 
-      // V21.136 Portrait-Matched Scale on Landscape Mobile & PC (closer dist + balanced FOV -> bold character & boss framing!)
-      const baseDist = vpB.isPortrait ? 11.6 : (vpB.isMobileLandscape ? 8.4 : 8.6);
+      // V21.200: Slightly wider 3rd-person camera distance in Boss Raids ONLY (+1.8~2.0m for clearer telegraph & pattern reads!)
+      const isBossCamNow = state.combatType === 'boss';
+      const baseDist = isBossCamNow
+        ? (vpB.isPortrait ? 13.4 : (vpB.isMobileLandscape ? 10.2 : 10.6))
+        : (vpB.isPortrait ? 11.6 : (vpB.isMobileLandscape ? 8.4 : 8.6));
       const minComfortDist = baseDist * 0.80;
-      const basePitch = vpB.isPortrait ? 0.42 : 0.36;
+      const basePitch = isBossCamNow
+        ? (vpB.isPortrait ? 0.45 : 0.40)
+        : (vpB.isPortrait ? 0.42 : 0.36);
       const baseHoriz = Math.cos(basePitch) * baseDist;
       const camDirX = Math.sin(combatTpsCam.yaw);
       const camDirZ = Math.cos(combatTpsCam.yaw);
 
-      const safeCamRadius = isOpenFieldActive() ? 96.0 : 21.5;
+      const safeCamRadius = isOpenFieldActive() ? 96.0 : (isBossCamNow ? 23.2 : 21.5);
       const pxNow = state.player.x;
       const pzNow = state.player.z;
       const bDot = pxNow * camDirX + pzNow * camDirZ;
@@ -34385,7 +34492,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.199';
+const SAO_CLIENT_VERSION = '2.1.200';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -47844,30 +47951,17 @@ function ensureResponsivePcLandscapeUI() {
       #sao-tps-test-group.sao-tps-test-group.is-duel {
         top: 146px !important;
       }
-      #sao-tps-test-group.hidden {
+      #sao-tps-test-group.hidden,
+      #combat-controls.town-move-only #sao-tps-test-group {
         display: none !important;
       }
-      #combat-controls.town-move-only #sao-tps-test-group {
-        display: flex !important;
-        top: 66px !important;
-        right: max(10px, env(safe-area-inset-right)) !important;
+      #sao-tps-test-group .sao-tps-test-btn.mode-inv {
+        background: linear-gradient(135deg, rgba(30, 41, 59, 0.90), rgba(15, 23, 42, 0.92)) !important;
+        border-color: rgba(96, 165, 250, 0.72) !important;
+        color: #e0f2fe !important;
       }
-      body.sao-vp-wide #combat-controls.town-move-only #sao-tps-test-group {
-        top: 52px !important;
-      }
-      body.sao-vp-pc #combat-controls.town-move-only #sao-tps-test-group {
-        top: 76px !important;
-        right: 24px !important;
-      }
-      #sao-tps-test-group .sao-tps-test-btn.mode-qv {
-        border-color: rgba(56, 189, 248, 0.62) !important;
-        color: #bae6fd !important;
-      }
-      #sao-tps-test-group .sao-tps-test-btn.mode-qv.active {
-        background: linear-gradient(135deg, rgba(14, 165, 233, 0.48), rgba(79, 70, 229, 0.56)) !important;
-        border-color: rgba(125, 211, 252, 0.96) !important;
-        color: #f0f9ff !important;
-        box-shadow: 0 0 16px rgba(56, 189, 248, 0.62), 0 4px 12px rgba(0, 0, 0, 0.45) !important;
+      #sao-tps-test-group .sao-tps-test-btn.mode-inv:active {
+        transform: scale(0.96) !important;
       }
       body.sao-vp-wide #sao-tps-test-group.sao-tps-test-group,
       body.sao-vp-wide #sao-tps-test-group.sao-tps-test-group.is-duel {
