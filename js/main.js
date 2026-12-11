@@ -3262,7 +3262,53 @@ function getCombatTpsLockableTargets() {
     return list;
   }
 
-  // Dungeon: Mid-bosses first, then regular mobs in stable spawn order
+  // V21.190 Open Field: ONLY include mobs within 12m in front of player/camera (or 4.5m immediate melee proximity)!
+  if (typeof isOpenFieldActive === 'function' && isOpenFieldActive()) {
+    const px = state.player.x || 0;
+    const pz = state.player.z || 0;
+    // Never lock onto distant mobs while inside the Central Safe Sanctuary!
+    if (Math.hypot(px, pz) <= OPEN_FIELD_SAFE_RADIUS_V21189) {
+      return [];
+    }
+    const camYaw = typeof combatTpsCam?.yaw === 'number' ? combatTpsCam.yaw : ((state.player.rotY || 0) + Math.PI);
+    const camFwdX = -Math.sin(camYaw);
+    const camFwdZ = -Math.cos(camYaw);
+    const pFwdX = Math.sin(state.player.rotY || 0);
+    const pFwdZ = Math.cos(state.player.rotY || 0);
+    const FRONT_MAX_DIST = 12.0;
+    const CLOSE_ANY_DIST = 4.5;
+
+    const aliveMobs = Array.isArray(state.mobs) ? state.mobs.filter((m) => m && m.hp > 0) : [];
+    const nearby = [];
+    aliveMobs.forEach((m, idx) => {
+      const dx = m.x - px;
+      const dz = m.z - pz;
+      const d = Math.hypot(dx, dz);
+      if (d > FRONT_MAX_DIST) return;
+      const invD = d > 0.001 ? (1 / d) : 0;
+      const nx = dx * invD, nz = dz * invD;
+      const dotCam = nx * camFwdX + nz * camFwdZ;
+      const dotPlr = nx * pFwdX + nz * pFwdZ;
+      const isInFront = dotCam >= 0.25 || dotPlr >= 0.30;
+      if (d <= CLOSE_ANY_DIST || isInFront) {
+        nearby.push({ m, idx, d });
+      }
+    });
+    nearby.sort((a, b) => a.d - b.d);
+    nearby.forEach(({ m, idx }) => {
+      list.push({
+        id: `mob_${m.id ?? idx}`,
+        x: m.x,
+        z: m.z,
+        label: m.isMidBoss ? '네임드' : String(m.name || '몬스터').replace(/\s+/g, '').slice(0, 5),
+        kind: m.isMidBoss ? 'midboss' : 'mob',
+        radius: m.isMidBoss ? 1.05 : 0.72
+      });
+    });
+    return list;
+  }
+
+  // Standard Dungeon: Mid-bosses first, then regular mobs in stable spawn order
   const aliveMobs = Array.isArray(state.mobs) ? state.mobs.filter((m) => m && m.hp > 0) : [];
   const midBosses = aliveMobs.filter((m) => m.isMidBoss);
   const normals = aliveMobs.filter((m) => !m.isMidBoss);
@@ -3283,6 +3329,9 @@ function getCombatTpsLockTarget() {
   const targets = getCombatTpsLockableTargets();
   if (targets.length === 0) {
     combatTpsCam.lockedTargetId = null;
+    if (typeof isOpenFieldActive === 'function' && isOpenFieldActive() && combatTpsCam.lockOn) {
+      combatTpsCam.lockOn = false;
+    }
     return null;
   }
   if (combatTpsCam.lockedTargetId) {
@@ -5765,17 +5814,25 @@ async function startOpenFieldV21189(fieldId = 'field_1t_early', opts = {}) {
   state.player.dungeonPotionUsed = 0;
   rebuildPlayerMesh();
 
+  const floor1Data = FLOORS[0];
+  // V21.190: Call setupCommonCombatHud FIRST so setTownEnvironment(false) NEVER overwrites our bright forest sky, fog, or arenaGroup!
+  setupCommonCombatHud(stats, floor1Data, getEffectiveMobPortraitKey(1, false));
+  // Open Field defaults to crisp Free-Follow camera (never auto-locks onto distant mobs on entry!)
+  combatTpsCam.lockOn = false;
+  combatTpsCam.lockedTargetId = null;
+  combatTpsCam.yaw = Math.PI;
+  combatTpsCam.manualOverrideTimer = 0;
+  syncCombatTpsButtonUi();
+
   setCombatArenaVisual(0, false, null);
   arenaGroup.visible = false;
   earlyOpenFieldArena.setVisible(true);
-  scene.background.setHex(0x7cc4f5);
-  scene.fog.color.setHex(0xbbe1f8);
-  scene.fog.density = 0.0042;
-  dirLight.color.setHex(0xfff5dc);
-  dirLight.intensity = 1.62;
-
-  const floor1Data = FLOORS[0];
-  setupCommonCombatHud(stats, floor1Data, getEffectiveMobPortraitKey(1, false));
+  // Bright sunlit daytime forest sky & soft sky-blue horizon fog (zero dark/black upper sky!)
+  scene.background.setHex(0x8bd3ff);
+  scene.fog.color.setHex(0xcdebfb);
+  scene.fog.density = 0.0020;
+  dirLight.color.setHex(0xfff6e0);
+  dirLight.intensity = 1.72;
   document.getElementById('hud-floor-tag').textContent = `FIELD // ${fDef.shortName}`;
 
   (fDef.zones || []).forEach((zone) => {
@@ -5973,7 +6030,7 @@ const saoTpsLockReticle = (() => {
         return;
       }
       grp.visible = true;
-      grp.position.set(target.x, 0.08, target.z);
+      grp.position.set(target.x, getCombatGroundY(target.x, target.z) + 0.09, target.z);
       const baseR = Math.max(0.70, Number(target.radius || 0.85));
       const pulse = 1.0 + Math.sin(nowSec * 6.0) * 0.07;
       grp.scale.set(baseR * pulse, 1, baseR * pulse);
@@ -7022,7 +7079,8 @@ function setTownEnvironment(isTown) {
   floor10Arena.setVisible(false);
   duelArena.setVisible(false);
   combatVfx.setBrightArenaMode(false);
-  arenaGroup.visible = !isTown;
+  const _keepOpenField = !isTown && typeof isOpenFieldActive === 'function' && isOpenFieldActive();
+  arenaGroup.visible = !isTown && !_keepOpenField;
   const uiLayer = document.getElementById('ui-layer');
   const combatCtrl = document.getElementById('combat-controls');
   const qDrawer = document.getElementById('quick-drawer');
@@ -7059,11 +7117,19 @@ function setTownEnvironment(isTown) {
     if (townChatMiniOn) townChatMiniOn.classList.remove('hidden');
     if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
   } else {
-    scene.background.setHex(0x090f1d);
-    scene.fog.color.setHex(0x090f1d);
-    scene.fog.density = 0.022;
-    dirLight.color.setHex(0xffffff);
-    dirLight.intensity = 1.3;
+    if (_keepOpenField) {
+      scene.background.setHex(0x8bd3ff);
+      scene.fog.color.setHex(0xcdebfb);
+      scene.fog.density = 0.0020;
+      dirLight.color.setHex(0xfff6e0);
+      dirLight.intensity = 1.72;
+    } else {
+      scene.background.setHex(0x090f1d);
+      scene.fog.color.setHex(0x090f1d);
+      scene.fog.density = 0.022;
+      dirLight.color.setHex(0xffffff);
+      dirLight.intensity = 1.3;
+    }
     townCam.dragging = false;
     townCam.touchId = null;
     activeTownStation = null;
@@ -28501,8 +28567,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_190Note = {
+    version: 'v2.1.190 (현재 버전)',
+    date: '2026-12-11',
+    items: [
+      '[초입던전 오픈필드 하늘·안개 밝기 복구 & 바닥 격자 제거] 입장 시 밤 하늘(0x090f1d)과 검은 안개, 구형 바닥 격자가 덮어씌워지던 초기화 순서 버그를 수정해 밝고 화창한 낮 숲 하늘과 부드러운 원경 시야를 복구',
+      '[오픈필드 시점 개선 & 전방 12m 이내 타겟 전환 제한] 입장 시 자유 추격 시점으로 시작하도록 변경하고, 타겟 고정·전환이 안전 광장에서는 발동하지 않으며 전방 12m(초근접 4.5m) 내 몬스터만 잡도록 제한 · 락온 시 시선이 플레이어에서 과도하게 이탈해 캐릭터가 화면 밖으로 사라지던 현상과 언덕 카메라 클리핑을 해결',
+      '[미니맵 ↔ 타겟전환 UI 겹침 해결] 오픈필드 미니맵을 좌측 상단으로 이동하고 실시간 드랍 피드를 우측 타겟전환 버튼 아래로 분리해 모바일·PC 모든 해상도에서 겹침 없이 깔끔하게 배치'
+    ]
+  };
   const v2_1_189Note = {
-    version: 'v2.1.189 (현재 버전)',
+    version: 'v2.1.189',
     date: '2026-12-11',
     items: [
       '[아인크라드 타워 2탭 분리 — 🗺️ 필드던전 / 💀 보스] 던전 선택 창을 [필드던전]과 [보스] 2개 탭으로 분리 — 필드던전에는 1T 초입던전(테스트 오픈) · 중반던전(준비중) · 심층던전(준비중)을 배치하고, 보스 탭에는 각 층별 보스만 깔끔하게 노출',
@@ -30766,7 +30841,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -32558,22 +32633,36 @@ function animate(now) {
       const effDist = combatTpsCam.curDist;
       const effPitch = combatTpsCam.curPitch;
       const horizDist = Math.cos(effPitch) * effDist;
+      const isOfCam = typeof isOpenFieldActive === 'function' && isOpenFieldActive();
       const pGroundCamY = getCombatGroundY(pxNow, pzNow);
-      const camY = pGroundCamY + 1.60 + Math.sin(effPitch) * effDist;
-      const tpsLookAhead = vpB.isPortrait ? 3.8 : (vpB.isMobileLandscape ? 3.0 : 3.1);
-      const tpsLookY = pGroundCamY + (vpB.isPortrait ? 1.45 : (vpB.isMobileLandscape ? 1.55 : 1.55));
-
       const tpsShakeX = shakeX * 0.10;
       const tpsShakeZ = shakeZ * 0.10;
       const finalCamX = pxNow + camDirX * horizDist + tpsShakeX;
       const finalCamZ = pzNow + camDirZ * horizDist + tpsShakeZ;
+      // V21.190: Ensure camera never clips into a hill behind the player!
+      const camGroundY = isOfCam ? getOpenFieldGroundY(finalCamX, finalCamZ) : 0;
+      const camY = Math.max(pGroundCamY + 1.65 + Math.sin(effPitch) * effDist, camGroundY + 2.4);
+      const tpsLookAhead = isOfCam
+        ? (vpB.isPortrait ? 2.4 : 2.3)
+        : (vpB.isPortrait ? 3.8 : (vpB.isMobileLandscape ? 3.0 : 3.1));
+      let tpsLookY = pGroundCamY + (vpB.isPortrait ? 1.35 : 1.45);
       camera.position.set(finalCamX, camY, finalCamZ);
 
       let lookX = pxNow - camDirX * tpsLookAhead;
       let lookZ = pzNow - camDirZ * tpsLookAhead;
       if (camMode === 'lockon' && lockTarget) {
-        lookX = lookX * 0.58 + lockTarget.x * 0.42;
-        lookZ = lookZ * 0.58 + lockTarget.z * 0.42;
+        const ldx = lockTarget.x - pxNow;
+        const ldz = lockTarget.z - pzNow;
+        const lDist = Math.hypot(ldx, ldz);
+        // Clamp lock-on focus pull (max 2.8m in Open Field / 4.2m in Arena) so player NEVER goes off-screen!
+        const maxPull = isOfCam ? 2.8 : 4.2;
+        const pullRatio = lDist > 0.01 ? Math.min(0.42, maxPull / lDist) : 0;
+        lookX = pxNow + ldx * pullRatio;
+        lookZ = pzNow + ldz * pullRatio;
+        if (isOfCam) {
+          const tgtY = getOpenFieldGroundY(lockTarget.x, lockTarget.z);
+          tpsLookY = (pGroundCamY * 0.70 + tgtY * 0.30) + 1.35;
+        }
       }
       camera.lookAt(lookX, tpsLookY, lookZ);
 
@@ -33051,7 +33140,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.189';
+const SAO_CLIENT_VERSION = '2.1.190';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -49542,24 +49631,25 @@ function ensureResponsivePcLandscapeUI() {
         font-weight: 900 !important;
       }
 
-      /* Live Open Field Minimap Radar */
+      /* Live Open Field Minimap Radar — TOP-LEFT (zero overlap with TOP-RIGHT Target Lock-On Pill!) */
       .sao-of-minimap {
         position: fixed;
-        top: 86px;
-        right: 12px;
+        top: 132px;
+        left: max(10px, env(safe-area-inset-left));
+        right: auto;
         z-index: 44;
-        width: 136px;
-        padding: 6px;
+        width: 108px;
+        padding: 5px;
         border-radius: 13px;
-        background: rgba(10, 18, 28, 0.86);
-        border: 1.5px solid rgba(74, 222, 128, 0.55);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+        background: rgba(10, 18, 28, 0.84);
+        border: 1.5px solid rgba(74, 222, 128, 0.58);
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
         backdrop-filter: blur(6px);
         pointer-events: none;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 4px;
+        gap: 3px;
       }
       .sao-of-minimap.hidden { display: none !important; }
       .sao-of-mm-head {
@@ -49567,7 +49657,7 @@ function ensureResponsivePcLandscapeUI() {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-size: 10px;
+        font-size: 9.5px;
         font-weight: 900;
         color: #e2e8f0;
       }
@@ -49576,11 +49666,11 @@ function ensureResponsivePcLandscapeUI() {
       }
       #sao-of-mm-canvas {
         display: block;
-        width: 124px;
-        height: 124px;
+        width: 96px;
+        height: 96px;
       }
       .sao-of-mm-foot {
-        font-size: 10px;
+        font-size: 9.5px;
         font-weight: 900;
         color: #4ade80;
         text-align: center;
@@ -49589,30 +49679,41 @@ function ensureResponsivePcLandscapeUI() {
         text-overflow: ellipsis;
         max-width: 100%;
       }
-      @media (max-width: 600px) {
-        .sao-of-minimap {
-          top: 118px;
-          right: 8px;
-          width: 106px;
-          padding: 4px;
-        }
-        #sao-of-mm-canvas {
-          width: 96px;
-          height: 96px;
-        }
+      body.sao-vp-pc .sao-of-minimap,
+      body.sao-vp-wide .sao-of-minimap {
+        top: 94px;
+        left: 20px;
+        width: 138px;
+        padding: 6px;
+        gap: 4px;
+      }
+      body.sao-vp-pc #sao-of-mm-canvas,
+      body.sao-vp-wide #sao-of-mm-canvas {
+        width: 124px;
+        height: 124px;
+      }
+      body.sao-vp-pc .sao-of-mm-head,
+      body.sao-vp-pc .sao-of-mm-foot {
+        font-size: 10.5px;
       }
 
-      /* Real-Time Open Field Loot Feed */
+      /* Real-Time Open Field Loot Feed — cleanly tucked below Target Lock-On Pill on right! */
       .sao-of-lootfeed {
         position: fixed;
-        top: 256px;
-        right: 12px;
+        top: 172px;
+        right: max(10px, env(safe-area-inset-right));
         z-index: 43;
         display: flex;
         flex-direction: column;
-        gap: 6px;
-        width: 224px;
+        gap: 5px;
+        width: 196px;
         pointer-events: none;
+      }
+      body.sao-vp-pc .sao-of-lootfeed,
+      body.sao-vp-wide .sao-of-lootfeed {
+        top: 122px;
+        right: 20px;
+        width: 232px;
       }
       .sao-of-lootfeed.hidden { display: none !important; }
       .sao-of-lf-card {
