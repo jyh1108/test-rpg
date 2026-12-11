@@ -62,7 +62,7 @@ const NICKNAME_REGEX = /^[가-힣a-zA-Z0-9]{1,6}$/;
 // V21.144 BETA TEST SEASON 1 CLEAN EPOCH:
 // Automatically isolates & resets all pre-beta characters, chat, rankings, guilds, friends, and nicknames!
 export const BETA_TEST_EPOCH = 'beta_s1_20261209';
-export const CLIENT_APP_VERSION = '2.1.188';
+export const CLIENT_APP_VERSION = '2.1.189';
 
 export function compareClientVersions(a, b) {
   const parse = (v) => String(v || '')
@@ -109,6 +109,7 @@ const cloudState = {
   lastPresenceServerAt: 0,
   lastPresenceWriteAt: 0,
   inTownLocked: false,
+  openFieldIdLocked: '',
   pendingAccountSave: null,
   lastLeaderboardSig: '',
   lastLeaderboardWriteAt: 0,
@@ -1696,10 +1697,14 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
   }
   if (!isOnline) {
     payload.inTown = false;
-  } else if (profile && typeof profile.inTown === 'boolean') {
-    payload.inTown = profile.inTown;
-  } else if (profile && profile.location) {
-    payload.inTown = String(profile.location) === '마을';
+    payload.fieldId = '';
+  } else {
+    if (profile && typeof profile.inTown === 'boolean') {
+      payload.inTown = profile.inTown;
+    } else if (profile && profile.location) {
+      payload.inTown = String(profile.location) === '마을';
+    }
+    payload.fieldId = (profile && typeof profile.fieldId === 'string') ? profile.fieldId : '';
   }
   const hasPose = Boolean(
     profile && typeof profile.x === 'number' && Number.isFinite(profile.x) &&
@@ -1720,6 +1725,7 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
     payload.poseAt = nowTs;
   }
   cloudState.inTownLocked = Boolean(payload.inTown);
+  cloudState.openFieldIdLocked = String(payload.fieldId || '');
 
   // V21.169: Prefer RTDB for zero-Firestore-cost presence + automatic server onDisconnect!
   if (isRtdbActive()) {
@@ -1740,16 +1746,17 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
       delete rtdbPayload.vz;
       delete rtdbPayload.poseAt;
       await rtdbUpdate(presRef, rtdbPayload);
-      if (isOnline && payload.inTown && hasPose) {
+      if (isOnline && (payload.inTown || payload.fieldId) && hasPose) {
         await rtdbSet(poseRef, {
           x: payload.x,
           z: payload.z,
           r: typeof payload.rotY === 'number' ? payload.rotY : Math.PI,
           vx: typeof payload.vx === 'number' ? payload.vx : 0,
           vz: typeof payload.vz === 'number' ? payload.vz : 0,
+          f: payload.fieldId || '',
           t: nowTs
         });
-      } else if (!isOnline || !payload.inTown) {
+      } else if (!isOnline || (!payload.inTown && !payload.fieldId)) {
         await rtdbRemove(poseRef).catch(() => {});
       }
       cloudState.lastPresenceWriteAt = Date.now();
@@ -1778,7 +1785,8 @@ export async function updateMyPresence(profile = {}, isOnline = true) {
 // V21.169: Ultra-lean Town pose writer (60-byte RTDB pose node when active -> 0 Firestore ops!)
 export async function updateMyTownPoseFast(pose = {}) {
   const uid = cloudState.uid;
-  if (!uid || !cloudState.inTownLocked) return false;
+  const activeFieldId = typeof pose.fieldId === 'string' ? pose.fieldId : (cloudState.openFieldIdLocked || '');
+  if (!uid || (!cloudState.inTownLocked && !activeFieldId)) return false;
   const x = Number(pose.x);
   const z = Number(pose.z);
   if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
@@ -1794,6 +1802,7 @@ export async function updateMyTownPoseFast(pose = {}) {
         r: Number.isFinite(Number(pose.rotY)) ? Number(Number(pose.rotY).toFixed(3)) : Math.PI,
         vx: Number.isFinite(Number(pose.vx)) ? Number(Number(pose.vx).toFixed(2)) : 0,
         vz: Number.isFinite(Number(pose.vz)) ? Number(Number(pose.vz).toFixed(2)) : 0,
+        f: activeFieldId || '',
         t: nowTs
       });
       cloudState.lastPresenceWriteAt = nowTs;
@@ -1833,6 +1842,7 @@ export async function updateMyTownPoseFast(pose = {}) {
 export async function markMyPresenceOffline() {
   if (!cloudState.uid) return false;
   cloudState.inTownLocked = false;
+  cloudState.openFieldIdLocked = '';
   _lastRtdbOnlineProfile = null;
   const uid = cloudState.uid;
   const nowTs = Date.now();
@@ -1907,7 +1917,8 @@ export function subscribePresenceList(onList, onError, maxCount = 30) {
         _fromRtdb: true,
         lastSeenAt: Number(data.lastSeenAt || 0)
       };
-      if (pose && typeof pose.x === 'number' && typeof pose.z === 'number' && merged.online !== false && merged.inTown !== false) {
+      if (pose && typeof pose.x === 'number' && typeof pose.z === 'number' && merged.online !== false && (merged.inTown !== false || Boolean(merged.fieldId))) {
+        if (typeof pose.f === 'string' && pose.f) merged.poseFieldId = pose.f;
         merged.x = pose.x;
         merged.z = pose.z;
         if (typeof pose.r === 'number') merged.rotY = pose.r;

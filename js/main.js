@@ -4746,6 +4746,1057 @@ const floor9Arena = _createTrackedFloorArena(9, createFloor9Arena);
 const floor10Arena = _createTrackedFloorArena(10, createFloor10Arena);
 
 // ==============================================================================
+// V21.189 OPEN FIELD DUNGEON ENGINE — 1T 초입던전 (1~3F 통합 3D 숲 오픈필드 · 10인 채널)
+// ==============================================================================
+const OPEN_FIELD_RADIUS_V21189 = 61.5;
+const OPEN_FIELD_SAFE_RADIUS_V21189 = 10.5;
+const OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189 = 10;
+
+const OPEN_FIELD_DEFS_V21189 = [
+  {
+    id: 'field_1t_early',
+    tier: 1,
+    name: '1T 초입던전 · 에메랄드 숲',
+    shortName: '초입던전',
+    badge: '🌱 초입 (1~3F)',
+    color: '#4ade80',
+    comingSoon: false,
+    minUnlockedFloor: 1,
+    maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
+    recCpRange: '600 ~ 2,010',
+    desc: '푸른 언덕과 숲속 3개 사냥 구역(1F·2F·3F)이 하나로 이어진 오픈필드! 원하는 구역으로 이동해 골라 사냥하고, 구역 네임드를 처치해 각 층 보스를 해금하세요.',
+    dropSummary: '초라한~희귀 장비 · 1~3F 전용 재료 · 강화석/콜 · 네임드 처치 시 보스 해금',
+    zones: [
+      {
+        id: 'z1_boar',
+        floor: 1,
+        dungeonId: '1-1',
+        name: '1구역 · 에메랄드 초원',
+        shortLabel: '1F 초원',
+        color: '#4ade80',
+        cx: -26,
+        cz: 22,
+        radius: 17.5,
+        recCp: 600,
+        mobCount: 5,
+        mobName: '성난 들멧돼지',
+        namedName: '폭주한 거대 멧돼지',
+        mobRespawnSec: 8.0,
+        namedRespawnSec: 18.0
+      },
+      {
+        id: 'z2_goblin',
+        floor: 2,
+        dungeonId: '2-1',
+        name: '2구역 · 붉은 숲길',
+        shortLabel: '2F 숲길',
+        color: '#fb923c',
+        cx: 32,
+        cz: 10,
+        radius: 18.0,
+        recCp: 1280,
+        mobCount: 5,
+        mobName: '쌍검 고블린 약탈자',
+        namedName: '고블린 정찰대장',
+        mobRespawnSec: 8.5,
+        namedRespawnSec: 18.0
+      },
+      {
+        id: 'z3_magma',
+        floor: 3,
+        dungeonId: '3-1',
+        name: '3구역 · 화산숲 고지대',
+        shortLabel: '3F 고지대',
+        color: '#f43f5e',
+        cx: -4,
+        cz: -34,
+        radius: 18.5,
+        recCp: 2010,
+        mobCount: 5,
+        mobName: '마그마 고블린',
+        namedName: '마그마 고블린 대장',
+        mobRespawnSec: 9.0,
+        namedRespawnSec: 20.0
+      }
+    ]
+  },
+  {
+    id: 'field_1t_mid',
+    tier: 1,
+    name: '1T 중반던전 · 고대 숲과 균열',
+    shortName: '중반던전',
+    badge: '⚔️ 중반 (4~7F)',
+    color: '#38bdf8',
+    comingSoon: true,
+    minUnlockedFloor: 4,
+    maxPlayers: 10,
+    recCpRange: '3,690 ~ 9,610',
+    desc: '오크 진영(4F) · 폐허 구울 지대(5F) · 고대 나무 숲(6F) · 용암 균열(7F) 통합 오픈필드',
+    dropSummary: '희귀~전설 · 전 부위(망토·반지·목걸이) · 세트 코어 · 2단계 재료'
+  },
+  {
+    id: 'field_1t_deep',
+    tier: 1,
+    name: '1T 심층던전 · 심연의 성채',
+    shortName: '심층던전',
+    badge: '🔥 심층 (8~10F)',
+    color: '#fbbf24',
+    comingSoon: true,
+    minUnlockedFloor: 8,
+    maxPlayers: 10,
+    recCpRange: '11,330 ~ 20,350',
+    desc: '늪이끼 지대(8F) · 유령 해안(9F) · 고대 납골당(10F) 통합 오픈필드',
+    dropSummary: '영웅~유일 · 최고 품질 확률 · 세트 코어 고확률 · 3단계 재료'
+  }
+];
+
+function isOpenFieldActive() {
+  return Boolean(state && state.mode === 'combat' && state.openField && state.openField.active);
+}
+
+function _ofSmoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(0.0001, edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function getOpenFieldGroundY(x, z) {
+  const r = Math.hypot(x, z);
+  const plazaMask = _ofSmoothstep(9.8, 16.5, r);
+  if (plazaMask <= 0.0001) return 0;
+
+  const wave = 0.52 * Math.sin(x * 0.082) * Math.cos(z * 0.082) + 0.34 * Math.sin((x + z) * 0.052);
+  const d1sq = (x + 26) * (x + 26) + (z - 22) * (z - 22);
+  const d2sq = (x - 32) * (x - 32) + (z - 10) * (z - 10);
+  const d3sq = (x + 4) * (x + 4) + (z + 34) * (z + 34);
+  const h1 = 1.65 * Math.exp(-d1sq / 340);
+  const h2 = 2.25 * Math.exp(-d2sq / 380);
+  const h3 = 3.05 * Math.exp(-d3sq / 420);
+  const rim = _ofSmoothstep(56.0, 68.0, r) * 3.8;
+  return Math.max(0, (wave + 0.35 + h1 + h2 + h3 + rim) * plazaMask);
+}
+
+function getCombatGroundY(x, z) {
+  return isOpenFieldActive() ? getOpenFieldGroundY(x, z) : 0;
+}
+
+function createEarlyOpenFieldArena(parentScene) {
+  const root = new THREE.Group();
+  root.visible = false;
+
+  let seed = 21189;
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  const distPointToSeg = (px, pz, ax, az, bx, bz) => {
+    const abx = bx - ax, abz = bz - az;
+    const lenSq = abx * abx + abz * abz || 1;
+    const t = Math.max(0, Math.min(1, ((px - ax) * abx + (pz - az) * abz) / lenSq));
+    return Math.hypot(px - (ax + abx * t), pz - (az + abz * t));
+  };
+
+  const tGeo = new THREE.PlaneGeometry(140, 140, 74, 74);
+  tGeo.rotateX(-Math.PI / 2);
+  const posAttr = tGeo.attributes.position;
+  const colors = new Float32Array(posAttr.count * 3);
+  const cGrass = new THREE.Color(0x3f8c45);
+  const cHill = new THREE.Color(0x52a64c);
+  const cAutumn = new THREE.Color(0x8c6d32);
+  const cVolc = new THREE.Color(0x4a3b36);
+  const cDirt = new THREE.Color(0xa68963);
+  const cPlaza = new THREE.Color(0x8899a6);
+  const tmpC = new THREE.Color();
+
+  for (let i = 0; i < posAttr.count; i++) {
+    const vx = posAttr.getX(i);
+    const vz = posAttr.getZ(i);
+    const vy = getOpenFieldGroundY(vx, vz);
+    posAttr.setY(i, vy);
+
+    const r = Math.hypot(vx, vz);
+    const dZ2 = Math.hypot(vx - 32, vz - 10);
+    const dZ3 = Math.hypot(vx + 4, vz + 34);
+    const p1 = distPointToSeg(vx, vz, 0, 0, -24, 20);
+    const p2 = distPointToSeg(vx, vz, 0, 0, 29, 9);
+    const p3 = distPointToSeg(vx, vz, 0, 0, -4, -31);
+    const roadDist = Math.min(p1, p2, p3);
+
+    tmpC.copy(cGrass).lerp(cHill, Math.min(1, vy / 3.2));
+    if (dZ2 < 24) tmpC.lerp(cAutumn, (1 - dZ2 / 24) * 0.62);
+    if (dZ3 < 25) tmpC.lerp(cVolc, (1 - dZ3 / 25) * 0.78);
+    if (roadDist < 3.6 && r > 8.5) {
+      tmpC.lerp(cDirt, (1 - roadDist / 3.6) * 0.72);
+    }
+    if (r < 11.2) {
+      tmpC.lerp(cPlaza, _ofSmoothstep(11.2, 8.8, r) * 0.65);
+    }
+    const nShade = 0.94 + ((Math.sin(vx * 0.45) * Math.cos(vz * 0.45)) * 0.06);
+    colors[i * 3] = tmpC.r * nShade;
+    colors[i * 3 + 1] = tmpC.g * nShade;
+    colors[i * 3 + 2] = tmpC.b * nShade;
+  }
+  tGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  tGeo.computeVertexNormals();
+
+  const terrainMesh = new THREE.Mesh(
+    tGeo,
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02 })
+  );
+  terrainMesh.receiveShadow = true;
+  root.add(terrainMesh);
+
+  const plazaDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(9.6, 10.2, 0.14, 36),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85, metalness: 0.08 })
+  );
+  plazaDisc.position.set(0, 0.02, 0);
+  root.add(plazaDisc);
+
+  const safeRingMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.58, side: THREE.DoubleSide });
+  const safeRing = new THREE.Mesh(new THREE.RingGeometry(9.65, 10.35, 40), safeRingMat);
+  safeRing.rotation.x = -Math.PI / 2;
+  safeRing.position.y = 0.11;
+  root.add(safeRing);
+
+  const sanctCore = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.85, 0),
+    new THREE.MeshStandardMaterial({ color: 0x6ee7b7, emissive: 0x10b981, emissiveIntensity: 0.85, roughness: 0.25 })
+  );
+  sanctCore.position.set(0, 2.35, 0);
+  root.add(sanctCore);
+
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82 });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const lx = Math.cos(a) * 8.6;
+    const lz = Math.sin(a) * 8.6;
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 2.5, 8), postMat);
+    pillar.position.set(lx, 1.25, lz);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), lampMat);
+    orb.position.set(lx, 2.65, lz);
+    root.add(pillar, orb);
+  }
+
+  const zoneSpecs = OPEN_FIELD_DEFS_V21189[0].zones;
+  const zoneBeacons = [];
+  zoneSpecs.forEach((z) => {
+    const zy = getOpenFieldGroundY(z.cx, z.cz);
+    const colHex = new THREE.Color(z.color);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(z.radius - 0.35, z.radius, 40),
+      new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(z.cx, zy + 0.14, z.cz);
+    root.add(ring);
+
+    const crystal = new THREE.Mesh(
+      new THREE.ConeGeometry(0.52, 1.65, 6),
+      new THREE.MeshStandardMaterial({ color: colHex, emissive: colHex, emissiveIntensity: 0.72, roughness: 0.3 })
+    );
+    crystal.position.set(z.cx, zy + 2.4, z.cz);
+    root.add(crystal);
+    zoneBeacons.push({ mesh: crystal, baseY: zy + 2.4 });
+  });
+
+  const treePositions = [];
+  const isBlockedForTree = (tx, tz) => {
+    const r = Math.hypot(tx, tz);
+    if (r < 12.8 || r > 66.0) return true;
+    if (distPointToSeg(tx, tz, 0, 0, -24, 20) < 4.5) return true;
+    if (distPointToSeg(tx, tz, 0, 0, 29, 9) < 4.5) return true;
+    if (distPointToSeg(tx, tz, 0, 0, -4, -31) < 4.5) return true;
+    for (let zi = 0; zi < zoneSpecs.length; zi++) {
+      if (Math.hypot(tx - zoneSpecs[zi].cx, tz - zoneSpecs[zi].cz) < 11.5) return true;
+    }
+    return false;
+  };
+
+  for (let i = 0; i < 92; i++) {
+    const a = (i / 92) * Math.PI * 2 + (rand() - 0.5) * 0.05;
+    const rad = 60.5 + rand() * 5.2;
+    treePositions.push({
+      x: Math.cos(a) * rad,
+      z: Math.sin(a) * rad,
+      s: 1.05 + rand() * 0.65,
+      isAutumn: Math.hypot(Math.cos(a) * rad - 32, Math.sin(a) * rad - 10) < 36,
+      isVolc: Math.hypot(Math.cos(a) * rad + 4, Math.sin(a) * rad + 34) < 34
+    });
+  }
+  let guardT = 0;
+  while (treePositions.length < 185 && guardT < 1400) {
+    guardT++;
+    const tx = (rand() - 0.5) * 116;
+    const tz = (rand() - 0.5) * 116;
+    if (isBlockedForTree(tx, tz)) continue;
+    if (treePositions.some((tp) => Math.hypot(tp.x - tx, tp.z - tz) < 4.4)) continue;
+    treePositions.push({
+      x: tx,
+      z: tz,
+      s: 0.82 + rand() * 0.55,
+      isAutumn: Math.hypot(tx - 32, tz - 10) < 26,
+      isVolc: Math.hypot(tx + 4, tz + 34) < 26
+    });
+  }
+
+  const dummy = new THREE.Object3D();
+  const tCount = treePositions.length;
+  const trunkInst = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.24, 0.38, 2.8, 7),
+    new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.92 }),
+    tCount
+  );
+  const foliageLoInst = new THREE.InstancedMesh(
+    new THREE.ConeGeometry(1.95, 3.8, 7),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }),
+    tCount
+  );
+  const foliageHiInst = new THREE.InstancedMesh(
+    new THREE.ConeGeometry(1.38, 3.1, 7),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 }),
+    tCount
+  );
+  const fColGreen = new THREE.Color(0x2d7a3e);
+  const fColBright = new THREE.Color(0x3fa34d);
+  const fColAutumn = new THREE.Color(0xd97706);
+  const fColChar = new THREE.Color(0x52525b);
+
+  treePositions.forEach((tp, idx) => {
+    const ty = getOpenFieldGroundY(tp.x, tp.z);
+    const sc = tp.s;
+    dummy.position.set(tp.x, ty + 1.3 * sc, tp.z);
+    dummy.scale.set(sc, sc, sc);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.updateMatrix();
+    trunkInst.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(tp.x, ty + 3.45 * sc, tp.z);
+    dummy.updateMatrix();
+    foliageLoInst.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(tp.x, ty + 5.15 * sc, tp.z);
+    dummy.updateMatrix();
+    foliageHiInst.setMatrixAt(idx, dummy.matrix);
+
+    const pickCol = tp.isVolc ? fColChar : (tp.isAutumn ? fColAutumn : (idx % 2 === 0 ? fColGreen : fColBright));
+    foliageLoInst.setColorAt(idx, pickCol);
+    foliageHiInst.setColorAt(idx, pickCol.clone().multiplyScalar(1.12));
+  });
+  trunkInst.instanceMatrix.needsUpdate = true;
+  foliageLoInst.instanceMatrix.needsUpdate = true;
+  foliageHiInst.instanceMatrix.needsUpdate = true;
+  if (foliageLoInst.instanceColor) foliageLoInst.instanceColor.needsUpdate = true;
+  if (foliageHiInst.instanceColor) foliageHiInst.instanceColor.needsUpdate = true;
+  root.add(trunkInst, foliageLoInst, foliageHiInst);
+
+  const rockCount = 65;
+  const rockInst = new THREE.InstancedMesh(
+    new THREE.DodecahedronGeometry(0.95, 0),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.90 }),
+    rockCount
+  );
+  const rColMoss = new THREE.Color(0x64748b);
+  const rColBasalt = new THREE.Color(0x3f3f46);
+  const rColEmber = new THREE.Color(0xb45309);
+  for (let i = 0; i < rockCount; i++) {
+    let rx = 0, rz = 0;
+    for (let tr = 0; tr < 20; tr++) {
+      const a = rand() * Math.PI * 2;
+      const rad = 14 + rand() * 48;
+      rx = Math.cos(a) * rad;
+      rz = Math.sin(a) * rad;
+      if (distPointToSeg(rx, rz, 0, 0, -24, 20) > 4.2 && distPointToSeg(rx, rz, 0, 0, 29, 9) > 4.2 && distPointToSeg(rx, rz, 0, 0, -4, -31) > 4.2) break;
+    }
+    const ry = getOpenFieldGroundY(rx, rz);
+    const sx = 0.7 + rand() * 1.4;
+    const sy = 0.5 + rand() * 0.9;
+    const sz = 0.7 + rand() * 1.4;
+    dummy.position.set(rx, ry + sy * 0.35, rz);
+    dummy.rotation.set(rand() * 2, rand() * 3, rand() * 2);
+    dummy.scale.set(sx, sy, sz);
+    dummy.updateMatrix();
+    rockInst.setMatrixAt(i, dummy.matrix);
+    const nearVolc = Math.hypot(rx + 4, rz + 34) < 24;
+    rockInst.setColorAt(i, nearVolc ? (i % 3 === 0 ? rColEmber : rColBasalt) : rColMoss);
+  }
+  rockInst.instanceMatrix.needsUpdate = true;
+  if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
+  root.add(rockInst);
+
+  parentScene.add(root);
+
+  return {
+    root,
+    setVisible(vis) {
+      root.visible = Boolean(vis);
+    },
+    update(tSec) {
+      if (!root.visible) return;
+      sanctCore.rotation.y = tSec * 1.1;
+      sanctCore.position.y = 2.35 + Math.sin(tSec * 2.2) * 0.16;
+      safeRingMat.opacity = 0.44 + Math.sin(tSec * 2.6) * 0.14;
+      zoneBeacons.forEach((zb, idx) => {
+        zb.mesh.rotation.y = tSec * 1.3 + idx;
+        zb.mesh.position.y = zb.baseY + Math.sin(tSec * 2.0 + idx * 1.4) * 0.18;
+      });
+    }
+  };
+}
+
+const earlyOpenFieldArena = createEarlyOpenFieldArena(scene);
+
+// ==============================================================================
+// V21.189 OPEN FIELD UI: REAL-TIME DROP FEED + LIVE MINIMAP RADAR + 10P PEER SYNC
+// ==============================================================================
+function ensureOpenFieldHudWidgetsV21189() {
+  if (!document.getElementById('sao-of-minimap')) {
+    const mm = document.createElement('div');
+    mm.id = 'sao-of-minimap';
+    mm.className = 'sao-of-minimap hidden';
+    mm.innerHTML = `
+      <div class="sao-of-mm-head">
+        <span id="sao-of-mm-title">🌱 초입던전</span>
+        <span id="sao-of-mm-cnt">1/10명</span>
+      </div>
+      <canvas id="sao-of-mm-canvas" width="124" height="124"></canvas>
+      <div class="sao-of-mm-foot" id="sao-of-mm-zone">🏕️ 중앙 광장 (안전)</div>
+    `;
+    document.body.appendChild(mm);
+  }
+  if (!document.getElementById('sao-of-lootfeed')) {
+    const lf = document.createElement('div');
+    lf.id = 'sao-of-lootfeed';
+    lf.className = 'sao-of-lootfeed hidden';
+    document.body.appendChild(lf);
+  }
+}
+
+function setOpenFieldHudVisibleV21189(visible) {
+  ensureOpenFieldHudWidgetsV21189();
+  document.getElementById('sao-of-minimap')?.classList.toggle('hidden', !visible);
+  const lf = document.getElementById('sao-of-lootfeed');
+  if (lf) {
+    lf.classList.toggle('hidden', !visible);
+    if (!visible) lf.innerHTML = '';
+  }
+}
+
+function pushOpenFieldLootFeedV21189({ item = null, title = '', sub = '', borderColor = '#38bdf8' } = {}) {
+  ensureOpenFieldHudWidgetsV21189();
+  const lf = document.getElementById('sao-of-lootfeed');
+  if (!lf || lf.classList.contains('hidden')) return;
+  const row = document.createElement('div');
+  row.className = 'sao-of-lf-card';
+  if (item) {
+    ensureItemLevel(item);
+    const rar = RARITIES[item.rarityId] || RARITIES.common;
+    const rVis = getRarityVisualStyle(item.rarityId);
+    const qVis = getItemQualityVisual(item.quality ?? 50);
+    const tf = getTierFloorLabelV21185(item);
+    const imgPath = getItemIconPath(item);
+    row.style.borderColor = rVis.border;
+    row.innerHTML = `
+      <div class="sao-of-lf-ico" style="border-color:${rVis.border}">
+        ${imgPath ? `<img src="${imgPath}" alt="" />` : '<span>⚔️</span>'}
+        <span class="sao-tile-qbar"><span class="sao-tile-qfill" style="width:${Math.max(6, qVis.q)}%;background:${qVis.color}"></span></span>
+      </div>
+      <div class="sao-of-lf-meta">
+        <strong style="color:${rVis.text}">[${rar.name}] ${escapeSocialHtml(item.name)}</strong>
+        <small>${tf} · <em style="color:${qVis.color}">품질 ${qVis.q} (${qVis.label})</em></small>
+      </div>
+    `;
+  } else {
+    row.style.borderColor = borderColor;
+    row.innerHTML = `
+      <div class="sao-of-lf-meta">
+        <strong style="color:#fde047">${escapeSocialHtml(title)}</strong>
+        ${sub ? `<small>${escapeSocialHtml(sub)}</small>` : ''}
+      </div>
+    `;
+  }
+  lf.prepend(row);
+  while (lf.children.length > 4) lf.lastElementChild?.remove();
+  setTimeout(() => {
+    row.classList.add('fade-out');
+    setTimeout(() => row.remove(), 350);
+  }, 3800);
+}
+
+function getOpenFieldOnlineCountV21189(fieldId = 'field_1t_early') {
+  const nowMs = Date.now();
+  const myUid = typeof getCloudStatus === 'function' ? getCloudStatus().uid : null;
+  const presList = Object.values(socialState?.presenceMap || {});
+  let others = 0;
+  presList.forEach((p) => {
+    if (!p || !p.uid) return;
+    if (myUid && p.uid === myUid) return;
+    if (!isPresenceOnline(p, nowMs)) return;
+    if (String(p.fieldId || '') === String(fieldId)) others++;
+  });
+  const selfIn = isOpenFieldActive() && state.openField?.id === fieldId ? 1 : 0;
+  return Math.min(OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189, selfIn + others);
+}
+
+function getCurrentOpenFieldZoneV21189(px, pz) {
+  if (!isOpenFieldActive() || !state.openField?.def) return null;
+  if (Math.hypot(px, pz) <= OPEN_FIELD_SAFE_RADIUS_V21189 + 1.2) {
+    return { id: 'safe', floor: 0, name: '🏕️ 초입 안전 광장 (HP 자동회복)', shortLabel: '안전 광장', color: '#34d399', isSafe: true };
+  }
+  const zones = state.openField.def.zones || [];
+  let best = null, bestDist = Infinity;
+  zones.forEach((z) => {
+    const d = Math.hypot(px - z.cx, pz - z.cz);
+    if (d <= z.radius + 5.0 && d < bestDist) {
+      bestDist = d;
+      best = z;
+    }
+  });
+  return best || { id: 'trail', floor: 1, name: '🌲 초입 숲길 (탐험 구역)', shortLabel: '숲길', color: '#86efac', isSafe: false };
+}
+
+function spawnOpenFieldMobUnitV21189(zone, isNamed = false, slotIdx = 0) {
+  if (!zone) return null;
+  const dg = DUNGEONS[zone.dungeonId] || { floor: zone.floor, mobHp: 110, mobAtk: 38, midBossHp: 330, midBossAtk: 60, mobExp: 18, mobCol: 26 };
+  const ang = isNamed ? 0 : ((slotIdx / Math.max(1, zone.mobCount || 5)) * Math.PI * 2 + (Math.random() - 0.5) * 0.45);
+  const rad = isNamed ? 0 : (6.0 + Math.random() * 6.5);
+  const pt = {
+    x: zone.cx + (isNamed ? (Math.random() - 0.5) * 2.5 : Math.cos(ang) * rad),
+    z: zone.cz + (isNamed ? (Math.random() - 0.5) * 2.5 : Math.sin(ang) * rad)
+  };
+  clampArenaPos(pt);
+  const mesh = buildMobMesh(zone.floor, isNamed);
+  const gy = getOpenFieldGroundY(pt.x, pt.z);
+  mesh.position.set(pt.x, gy, pt.z);
+  scene.add(mesh);
+
+  const hpVal = Math.max(40, Math.round(isNamed ? (dg.midBossHp || 400) : (dg.mobHp || 120)));
+  const atkVal = Math.max(15, Math.round(isNamed ? (dg.midBossAtk || 70) : (dg.mobAtk || 40)));
+  const mobObj = {
+    id: `of_${zone.id}_${isNamed ? 'named' : 'm' + slotIdx}_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+    name: isNamed ? zone.namedName : zone.mobName,
+    isMidBoss: Boolean(isNamed),
+    isOpenFieldMob: true,
+    zoneId: zone.id,
+    zoneFloor: zone.floor,
+    zoneDungeonId: zone.dungeonId,
+    slotIdx,
+    homeX: pt.x,
+    homeZ: pt.z,
+    aggroActive: false,
+    returningHome: false,
+    wanderTimer: 1.5 + Math.random() * 3.0,
+    element: getSafeDungeonMobElement(zone.floor, isNamed),
+    x: pt.x,
+    z: pt.z,
+    rotY: Math.random() * Math.PI * 2,
+    hp: hpVal,
+    maxHp: hpVal,
+    atk: atkVal,
+    speed: isNamed ? 3.25 : (3.40 + Math.random() * 0.35),
+    range: isNamed ? 2.85 : 2.15,
+    atkTimer: 0.7 + Math.random() * 0.6,
+    stagger: 0,
+    staggeredTimer: 0,
+    pendingHits: [],
+    lungeTimer: 0,
+    mesh
+  };
+  state.mobs.push(mobObj);
+  return mobObj;
+}
+
+function clearAllOpenFieldPeersV21189() {
+  if (!state.openFieldPeers) { state.openFieldPeers = {}; return; }
+  Object.keys(state.openFieldPeers).forEach((uid) => {
+    const p = state.openFieldPeers[uid];
+    if (p?.mesh) scene.remove(p.mesh);
+    if (p?.labelEl) p.labelEl.remove();
+    delete state.openFieldPeers[uid];
+  });
+}
+
+function syncOpenFieldPeersFromPresenceV21189() {
+  if (!isOpenFieldActive() || !save) {
+    clearAllOpenFieldPeersV21189();
+    return;
+  }
+  const fieldId = state.openField.id;
+  const nowMs = Date.now();
+  const myUid = typeof getCloudStatus === 'function' ? getCloudStatus().uid : null;
+  const myCharId = save?.id ? String(save.id) : '';
+  const presList = Object.values(socialState?.presenceMap || {});
+
+  const eligible = presList.filter((p) => {
+    if (!p || !p.uid) return false;
+    if (myUid && p.uid === myUid) return false;
+    if (myCharId && p.charId && String(p.charId) === myCharId) return false;
+    if (!isPresenceOnline(p, nowMs)) return false;
+    return String(p.fieldId || '') === String(fieldId);
+  }).slice(0, OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189 - 1);
+
+  const activeUids = new Set();
+  eligible.forEach((p) => {
+    const uid = String(p.uid);
+    activeUids.add(uid);
+    const wepId = resolveActiveBladeWeaponId(p.weaponTypeId, p.name);
+    const gender = p.gender === 'female' ? 'female' : 'male';
+    const wepTier = Math.max(1, Math.min(3, Math.round(Number(p.weaponTier || getWeaponModelTier(p.level || 1)))));
+    const px = typeof p.x === 'number' && Number.isFinite(p.x) ? p.x : 0;
+    const pz = typeof p.z === 'number' && Number.isFinite(p.z) ? p.z : 0;
+    const rotY = typeof p.rotY === 'number' && Number.isFinite(p.rotY) ? p.rotY : Math.PI;
+
+    let peer = state.openFieldPeers[uid];
+    if (!peer || !peer.mesh || peer.weaponTypeId !== wepId || peer.gender !== gender) {
+      if (peer?.mesh) scene.remove(peer.mesh);
+      if (peer?.labelEl) peer.labelEl.remove();
+      const mesh = buildHeroMesh(wepId, 0x38bdf8, true, gender, 0x38bdf8, wepTier);
+      mesh.position.set(px, getOpenFieldGroundY(px, pz), pz);
+      mesh.rotation.y = rotY;
+      scene.add(mesh);
+      const layer = document.getElementById('floating-layer');
+      let labelEl = null;
+      if (layer) {
+        labelEl = document.createElement('div');
+        labelEl.className = 'sao-of-peer-tag';
+        labelEl.textContent = String(p.name || '모험가');
+        labelEl.style.display = 'none';
+        layer.appendChild(labelEl);
+      }
+      peer = { uid, name: String(p.name || '모험가'), weaponTypeId: wepId, gender, x: px, z: pz, tx: px, tz: pz, rotY, tRotY: rotY, mesh, labelEl };
+      state.openFieldPeers[uid] = peer;
+    } else {
+      peer.tx = px;
+      peer.tz = pz;
+      peer.tRotY = rotY;
+    }
+  });
+
+  Object.keys(state.openFieldPeers).forEach((uid) => {
+    if (!activeUids.has(uid)) {
+      const p = state.openFieldPeers[uid];
+      if (p?.mesh) scene.remove(p.mesh);
+      if (p?.labelEl) p.labelEl.remove();
+      delete state.openFieldPeers[uid];
+    }
+  });
+}
+
+let _ofLastPeerSyncMs = 0;
+let _ofLastPoseSentMs = 0;
+let _ofLastMinimapMs = 0;
+
+function drawOpenFieldMinimapV21189() {
+  if (!isOpenFieldActive()) return;
+  const cv = document.getElementById('sao-of-mm-canvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  if (!ctx) return;
+  const W = cv.width, H = cv.height;
+  const cx = W * 0.5, cy = H * 0.5;
+  const mapR = OPEN_FIELD_RADIUS_V21189 + 3.5;
+  const toMap = (wx, wz) => [cx + (wx / mapR) * (cx - 6), cy + (wz / mapR) * (cy - 6)];
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, cx - 3, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(12, 26, 22, 0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.clip();
+
+  const zones = state.openField.def?.zones || [];
+  ctx.strokeStyle = 'rgba(180, 152, 112, 0.40)';
+  ctx.lineWidth = 3;
+  zones.forEach((z) => {
+    const [zx, zz] = toMap(z.cx, z.cz);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(zx, zz);
+    ctx.stroke();
+  });
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, (OPEN_FIELD_SAFE_RADIUS_V21189 / mapR) * (cx - 6), 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(52, 211, 153, 0.24)';
+  ctx.fill();
+  ctx.strokeStyle = '#34d399';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  zones.forEach((z) => {
+    const [zx, zz] = toMap(z.cx, z.cz);
+    const zr = (z.radius / mapR) * (cx - 6);
+    ctx.beginPath();
+    ctx.arc(zx, zz, zr, 0, Math.PI * 2);
+    ctx.fillStyle = `${z.color}24`;
+    ctx.fill();
+    ctx.strokeStyle = `${z.color}aa`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = z.color;
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${z.floor}F`, zx, zz + 3);
+  });
+
+  state.mobs.forEach((m) => {
+    if (!m || m.hp <= 0) return;
+    const [mx, mz] = toMap(m.x, m.z);
+    ctx.beginPath();
+    ctx.arc(mx, mz, m.isMidBoss ? 3.2 : 1.7, 0, Math.PI * 2);
+    ctx.fillStyle = m.isMidBoss ? '#facc15' : '#fb7185';
+    ctx.fill();
+  });
+
+  Object.values(state.openFieldPeers || {}).forEach((p) => {
+    if (!p) return;
+    const [px, pz] = toMap(p.x, p.z);
+    ctx.beginPath();
+    ctx.arc(px, pz, 2.7, 0, Math.PI * 2);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fill();
+  });
+
+  const [myX, myZ] = toMap(state.player.x, state.player.z);
+  const dirX = Math.sin(state.player.rotY || 0);
+  const dirZ = Math.cos(state.player.rotY || 0);
+  ctx.beginPath();
+  ctx.moveTo(myX + dirX * 5.2, myZ + dirZ * 5.2);
+  ctx.lineTo(myX - dirZ * 3.0, myZ + dirX * 3.0);
+  ctx.lineTo(myX + dirZ * 3.0, myZ - dirX * 3.0);
+  ctx.closePath();
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.restore();
+
+  const cntEl = document.getElementById('sao-of-mm-cnt');
+  if (cntEl) cntEl.textContent = `${getOpenFieldOnlineCountV21189(state.openField.id)}/${OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189}명`;
+  const zNow = getCurrentOpenFieldZoneV21189(state.player.x, state.player.z);
+  const zEl = document.getElementById('sao-of-mm-zone');
+  if (zEl && zNow) {
+    zEl.textContent = zNow.isSafe ? '🏕️ 중앙 광장 (안전)' : `${zNow.shortLabel} · 적정 ${zNow.recCp ? zNow.recCp.toLocaleString() : '-'}`;
+    zEl.style.color = zNow.color || '#cbd5e1';
+  }
+}
+
+function updateOpenFieldFrameV21189(dt, cvx = 0, cvz = 0) {
+  if (!isOpenFieldActive()) return;
+  const of = state.openField;
+  const nowMs = Date.now();
+
+  const inSanctuary = Math.hypot(state.player.x, state.player.z) <= OPEN_FIELD_SAFE_RADIUS_V21189;
+  if (inSanctuary && !state.player.downed && state.player.hp < state.player.maxHp) {
+    of.healAccum = (of.healAccum || 0) + dt;
+    if (of.healAccum >= 1.0) {
+      of.healAccum -= 1.0;
+      const heal = Math.max(15, Math.round(state.player.maxHp * 0.08));
+      state.player.hp = Math.min(state.player.maxHp, state.player.hp + heal);
+      spawnFloatingText(`💚 성소 회복 +${heal}`, state.player.x, state.player.z, '#4ade80');
+    }
+  } else {
+    of.healAccum = 0;
+  }
+
+  const curZ = getCurrentOpenFieldZoneV21189(state.player.x, state.player.z);
+  if (curZ && curZ.id !== of.activeZoneId) {
+    of.activeZoneId = curZ.id;
+    if (curZ.floor >= 1) state.currentFloor = curZ.floor;
+    if (!curZ.isSafe && curZ.floor >= 1) {
+      showToast(`🗺️ [${curZ.name}] 진입 (적정 전투력 ${curZ.recCp.toLocaleString()})`);
+    }
+  }
+
+  for (let ri = of.respawnQueue.length - 1; ri >= 0; ri--) {
+    const rq = of.respawnQueue[ri];
+    rq.timer -= dt;
+    if (rq.timer <= 0) {
+      of.respawnQueue.splice(ri, 1);
+      const zObj = (of.def?.zones || []).find((z) => z.id === rq.zoneId);
+      if (zObj) {
+        const mNew = spawnOpenFieldMobUnitV21189(zObj, rq.isNamed, rq.slotIdx);
+        if (mNew && rq.isNamed) {
+          combatVfx.spawnSkillWave({ x: mNew.x, z: mNew.z, color: 0xfde047, maxRadius: 4.5, duration: 0.45 });
+        }
+      }
+    }
+  }
+
+  if (nowMs - _ofLastPeerSyncMs >= 850) {
+    _ofLastPeerSyncMs = nowMs;
+    syncOpenFieldPeersFromPresenceV21189();
+  }
+  const w = window.innerWidth, h = window.innerHeight;
+  const modalOpen = isAnyModalOpen();
+  Object.values(state.openFieldPeers || {}).forEach((peer) => {
+    if (!peer || !peer.mesh) return;
+    const alpha = Math.min(1, 1 - Math.exp(-9.0 * dt));
+    const prevX = peer.x, prevZ = peer.z;
+    peer.x += (peer.tx - peer.x) * alpha;
+    peer.z += (peer.tz - peer.z) * alpha;
+    peer.rotY = lerpAngle(peer.rotY || 0, peer.tRotY || 0, alpha);
+    const py = getOpenFieldGroundY(peer.x, peer.z);
+    peer.mesh.position.set(peer.x, py, peer.z);
+    peer.mesh.rotation.y = peer.rotY;
+    const pSpd = Math.hypot(peer.x - prevX, peer.z - prevZ) / Math.max(0.001, dt);
+    const pCtrl = peer.mesh.userData?.animCtrl;
+    if (pCtrl) {
+      pCtrl.setLocomotion(pSpd > 2.2 ? 'run' : (pSpd > 0.25 ? 'walk' : 'idle'), 1.0);
+      pCtrl.update(dt);
+    }
+    if (peer.labelEl) {
+      const distMe = Math.hypot(peer.x - state.player.x, peer.z - state.player.z);
+      if (modalOpen || distMe > 42) {
+        peer.labelEl.style.display = 'none';
+      } else {
+        _mobProjVec.set(peer.x, py + 2.25, peer.z).project(camera);
+        if (_mobProjVec.z > -1 && _mobProjVec.z < 1) {
+          peer.labelEl.style.display = 'block';
+          peer.labelEl.style.transform = `translate3d(${((_mobProjVec.x * 0.5 + 0.5) * w) | 0}px, ${((-_mobProjVec.y * 0.5 + 0.5) * h) | 0}px, 0) translate(-50%, -100%)`;
+        } else {
+          peer.labelEl.style.display = 'none';
+        }
+      }
+    }
+  });
+
+  const movingNow = Math.hypot(cvx, cvz) > 0.15;
+  const poseInterval = movingNow ? 145 : 4000;
+  if (nowMs - _ofLastPoseSentMs >= poseInterval && _saoCloudModule?.updateMyTownPoseFast) {
+    _ofLastPoseSentMs = nowMs;
+    _saoCloudModule.updateMyTownPoseFast({
+      x: state.player.x,
+      z: state.player.z,
+      rotY: state.player.rotY,
+      vx: movingNow ? cvx : 0,
+      vz: movingNow ? cvz : 0,
+      fieldId: of.id
+    }).catch(() => {});
+  }
+
+  if (nowMs - _ofLastMinimapMs >= 120) {
+    _ofLastMinimapMs = nowMs;
+    drawOpenFieldMinimapV21189();
+  }
+}
+
+function handleOpenFieldMobKilledV21189(mob) {
+  if (!isOpenFieldActive() || !mob || !save) return;
+  const of = state.openField;
+  const fl = Math.max(1, Math.min(10, Number(mob.zoneFloor || 1)));
+  const dgRef = DUNGEONS[mob.zoneDungeonId] || DUNGEONS[`${fl}-1`] || { floor: fl, mobExp: 20, mobCol: 26 };
+  const zInfo = getFarmingZoneInfoV21178(fl);
+
+  save.mobKills = (save.mobKills || 0) + 1;
+  recordGuildActivity(save, 'mob', 1);
+
+  const luckMult = (save.boosters?.luckBattles || 0) > 0 ? 1.5 : 1.0;
+  const expBoost = (save.boosters?.expBattles || 0) > 0 ? 1.3 : 1.0;
+  const expGain = Math.max(5, Math.round((dgRef.mobExp || 20) * (mob.isMidBoss ? 4.0 : 1.15) * expBoost));
+  const colGain = Math.max(8, Math.round((dgRef.mobCol || 24) * (mob.isMidBoss ? 3.5 : 1.1) * zInfo.rewardMult));
+  save.col = (save.col || 0) + colGain;
+  if (mob.isMidBoss) {
+    const stoneGain = Math.max(1, Math.round(zInfo.rewardMult));
+    save.stone = (save.stone || 0) + stoneGain;
+    spawnFloatingText(`+${colGain} Col · +${stoneGain}석`, mob.x, mob.z, '#fde047');
+  } else {
+    spawnFloatingText(`+${expGain} EXP · +${colGain} Col`, mob.x, mob.z, '#7dd3fc');
+  }
+
+  const lvRes = grantExp(expGain);
+  if (lvRes.gainedLevels > 0) {
+    pushOpenFieldLootFeedV21189({
+      title: `🎉 LEVEL UP! Lv.${lvRes.startLv} → Lv.${lvRes.endLv}`,
+      sub: lvRes.gainedSp > 0 ? `스킬 포인트 +${lvRes.gainedSp} SP 획득!` : '기본 능력치 자동 성장!',
+      borderColor: '#fde047'
+    });
+    showToast(`🎉 LEVEL UP! Lv.${lvRes.endLv}!`);
+  }
+
+  let gotImportantDrop = lvRes.gainedLevels > 0;
+
+  if (mob.isMidBoss) {
+    if (!Array.isArray(save.clearedDungeons)) save.clearedDungeons = [];
+    const dgKey = mob.zoneDungeonId || `${fl}-1`;
+    if (!save.clearedDungeons.includes(dgKey)) {
+      save.clearedDungeons.push(dgKey);
+      gotImportantDrop = true;
+      pushOpenFieldLootFeedV21189({
+        title: `🔓 [${fl}층 보스 레이드] 해금!`,
+        sub: `${mob.name} 최초 토벌 완료`,
+        borderColor: '#fb7185'
+      });
+      showToast(`🔓 [${fl}층 보스 레이드]가 해금되었습니다! 타워 [💀 보스] 탭에서 도전하세요!`);
+    }
+
+    if (Math.random() < Math.min(0.95, MIDBOSS_DROP_CHANCE * luckMult)) {
+      const d1 = generateLootItem({ floorNum: fl, jobId: save.jobId, sourceKind: 'midboss' });
+      addGearToBagOrStorage(save, d1);
+      gotImportantDrop = true;
+      pushOpenFieldLootFeedV21189({ item: d1 });
+    }
+    const mDrop = rollSafeMaterialDrop(fl, 'midboss');
+    if (mDrop) {
+      addMaterial(save, mDrop.matId, mDrop.qty);
+      const md = CRAFT_MATERIALS[mDrop.matId];
+      if (md) {
+        pushOpenFieldLootFeedV21189({ title: `${md.icon} ${md.name} x${mDrop.qty}`, sub: `${fl}F 전용 재료 획득`, borderColor: '#f59e0b' });
+      }
+    }
+    const cDrops = (rollSafeConsumableDrop(fl, 'midboss') || []).filter((c) => c?.itemId && !isRemovedConsumableId(c.itemId) && !isGiftBoxConsumableId(c.itemId));
+    cDrops.forEach((c) => addConsumable(save, c.itemId, c.qty));
+  } else {
+    if (Math.random() < Math.min(0.55, Math.max(0.11, MOB_DROP_CHANCE * 1.35) * luckMult)) {
+      const drop = generateLootItem({ floorNum: fl, jobId: save.jobId, sourceKind: 'mob' });
+      addGearToBagOrStorage(save, drop);
+      gotImportantDrop = true;
+      pushOpenFieldLootFeedV21189({ item: drop });
+    }
+    if (Math.random() < 0.14) {
+      save.stone = (save.stone || 0) + 1;
+      spawnFloatingText('💎 강화석 +1', mob.x, mob.z, '#38bdf8');
+    }
+    const cDropRaw = rollSafeConsumableDrop(fl, 'mob');
+    if (cDropRaw && cDropRaw.itemId && !isRemovedConsumableId(cDropRaw.itemId) && !isGiftBoxConsumableId(cDropRaw.itemId)) {
+      addConsumable(save, cDropRaw.itemId, cDropRaw.qty);
+    }
+  }
+
+  const zoneObj = (of.def?.zones || []).find((z) => z.id === mob.zoneId);
+  if (zoneObj) {
+    of.respawnQueue.push({
+      zoneId: zoneObj.id,
+      isNamed: Boolean(mob.isMidBoss),
+      slotIdx: Number(mob.slotIdx || 0),
+      timer: mob.isMidBoss ? (zoneObj.namedRespawnSec || 18.0) : (zoneObj.mobRespawnSec || 8.0)
+    });
+  }
+
+  const nowTs = Date.now();
+  if (gotImportantDrop || nowTs - (of.lastSaveAt || 0) >= 6000) {
+    of.lastSaveAt = nowTs;
+    persistSave();
+  }
+  updateHud();
+}
+
+async function startOpenFieldV21189(fieldId = 'field_1t_early', opts = {}) {
+  const fDef = OPEN_FIELD_DEFS_V21189.find((f) => f.id === fieldId);
+  if (!fDef) return;
+  if (fDef.comingSoon) {
+    showToast(`🚧 [${fDef.shortName}]은 현재 준비중입니다!`);
+    return;
+  }
+  if (!opts._refreshGatePassed) {
+    if (!guardCombatEntryNeedsRefresh(() => startOpenFieldV21189(fieldId, { ...opts, _refreshGatePassed: true }), fDef.shortName)) {
+      return;
+    }
+  }
+
+  if (!opts.assetsReady && isGlbEnabled()) {
+    const needKeys = ['kirito', 'yuuki', 'warrior_sword_shield', 'pig_base', 'goblin_dual', 'magma_goblin'].filter((k) => !isGlbReady(k));
+    if (needKeys.length > 0) {
+      showSaoLoadingScreen(`${fDef.shortName} // LOADING`, '숲 오픈필드 3D 몬스터 불러오는 중...', 18);
+      try {
+        await ensureGlbKeysLoaded(needKeys, {
+          timeoutMs: 6500,
+          onProgress: (d) => updateSaoLoadingScreen(20 + Math.round((d / needKeys.length) * 75), '숲 오픈필드 에셋 준비 중...')
+        });
+      } catch {}
+      hideSaoLoadingScreen();
+    }
+  }
+
+  closeAllModals();
+  clearCombatEntities();
+
+  state.mode = 'combat';
+  state.combatType = 'dungeon';
+  state.currentFloor = 1;
+  state.currentDungeon = {
+    id: fDef.id,
+    floor: 1,
+    name: fDef.name,
+    waves: [1],
+    mobExp: 20,
+    mobCol: 26,
+    clearExp: 0,
+    clearCol: 0,
+    clearStone: 0
+  };
+  state.openField = {
+    active: true,
+    id: fDef.id,
+    def: fDef,
+    respawnQueue: [],
+    activeZoneId: 'safe',
+    healAccum: 0,
+    lastSaveAt: Date.now()
+  };
+  state.dungeonWave = 1;
+  state.dungeonWaveDelay = 0;
+  state.combatEngaged = true;
+  state.enemyWakeTimer = 0;
+
+  const stats = getPlayerStats();
+  state.player.x = (Math.random() - 0.5) * 4.0;
+  state.player.z = 4.5 + (Math.random() - 0.5) * 2.5;
+  state.player.rotY = Math.PI;
+  state.player.hp = stats.maxHp;
+  state.player.maxHp = stats.maxHp;
+  state.player.mp = stats.maxMp;
+  state.player.maxMp = stats.maxMp;
+  state.player.shield = 0;
+  state.player.shieldTimer = 0;
+  state.player.downed = false;
+  state.player.dodgeCd = 0;
+  state.player.guardCd = 0;
+  state.player.guardTimer = 0;
+  state.player.guardElapsed = 0;
+  state.player.parryWindowTimer = 0;
+  state.player.sk1Cd = 0;
+  state.player.sk2Cd = 0;
+  state.player.sk3Cd = 0;
+  state.player.potionCd = 0;
+  state.player.dungeonPotionUsed = 0;
+  rebuildPlayerMesh();
+
+  setCombatArenaVisual(0, false, null);
+  arenaGroup.visible = false;
+  earlyOpenFieldArena.setVisible(true);
+  scene.background.setHex(0x7cc4f5);
+  scene.fog.color.setHex(0xbbe1f8);
+  scene.fog.density = 0.0042;
+  dirLight.color.setHex(0xfff5dc);
+  dirLight.intensity = 1.62;
+
+  const floor1Data = FLOORS[0];
+  setupCommonCombatHud(stats, floor1Data, getEffectiveMobPortraitKey(1, false));
+  document.getElementById('hud-floor-tag').textContent = `FIELD // ${fDef.shortName}`;
+
+  (fDef.zones || []).forEach((zone) => {
+    for (let si = 0; si < (zone.mobCount || 5); si++) {
+      spawnOpenFieldMobUnitV21189(zone, false, si);
+    }
+    spawnOpenFieldMobUnitV21189(zone, true, 0);
+  });
+
+  setOpenFieldHudVisibleV21189(true);
+  if (typeof pushMySocialPresence === 'function') {
+    pushMySocialPresence(fDef.shortName);
+  }
+  syncOpenFieldPeersFromPresenceV21189();
+  drawOpenFieldMinimapV21189();
+  showToast(`🌲 [${fDef.name}] 입장! 1F 초원 · 2F 숲길 · 3F 고지대 중 원하는 사냥터를 골라 사냥하세요!`);
+  updateHud();
+}
+
+
+// ==============================================================================
 // V21.130 NON-DESTRUCTIVE TPS WALL/PROP OCCLUSION GUARD
 // Preserves 100% of floor backgrounds — temporarily hides ONLY props blocking the sightline!
 // ==============================================================================
@@ -4821,6 +5872,7 @@ const saoTpsOcclusionGuard = (() => {
   };
 
   const applySightlineCheck = (px, pz, lookX, lookZ, camX, camY, camZ) => {
+    if (typeof isOpenFieldActive === 'function' && isOpenFieldActive()) { restoreAll(); return; }
     ensureCache();
     nextHidden.clear();
     if (occluderMeshes.length === 0) {
@@ -5573,6 +6625,7 @@ function buildBossMesh(floorNum) {
 }
 
 function setDuelArenaVisual() {
+  if (typeof earlyOpenFieldArena !== 'undefined') earlyOpenFieldArena.setVisible(false);
   floor1Arena.setVisible(false);
   floor2Arena.setVisible(false);
   floor3Arena.setVisible(false);
@@ -5596,6 +6649,7 @@ function setDuelArenaVisual() {
 }
 
 function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
+  if (typeof earlyOpenFieldArena !== 'undefined') earlyOpenFieldArena.setVisible(false);
   duelArena.setVisible(false);
   combatVfx.setBrightArenaMode(false);
   const useFloor1Field = floorNum === 1;
@@ -6059,7 +7113,10 @@ const state = {
   mobs: [],
   pendingSkillEvents: [],
   patchTab: 'notes',
+  towerTab: 'field',
   saoMenuTab: 'profile',
+  openField: null,
+  openFieldPeers: {},
   pendingAiEntry: null,
   roomCode: Math.random().toString(36).substring(2, 6).toUpperCase(),
   player: {
@@ -7256,7 +8313,16 @@ function updateMobHpBarsFrame() {
       continue;
     }
 
-    const headY = m.isMidBoss ? 2.55 : 1.85;
+    if (isOpenFieldActive() && Math.hypot(m.x - state.player.x, m.z - state.player.z) > 34) {
+      if (m.hpVisible) {
+        el.style.display = 'none';
+        if (m.saoSideEl) m.saoSideEl.style.display = 'none';
+        m.hpVisible = false;
+      }
+      continue;
+    }
+    const mGroundY = getCombatGroundY(m.x, m.z);
+    const headY = mGroundY + (m.isMidBoss ? 2.55 : 1.85);
     _mobProjVec.set(m.x, headY, m.z).project(camera);
     if (_mobProjVec.z > -1 && _mobProjVec.z < 1) {
       const sx = ((_mobProjVec.x * 0.5 + 0.5) * w) | 0;
@@ -7269,7 +8335,7 @@ function updateMobHpBarsFrame() {
       el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
 
       if (m.isMidBoss && m.saoSideEl && m.saoWidgets) {
-        _bossSideProjVec.set(m.x, 2.65, m.z).project(camera);
+        _bossSideProjVec.set(m.x, mGroundY + 2.65, m.z).project(camera);
         const sideXRaw = ((_bossSideProjVec.x * 0.5 + 0.5) * w) | 0;
         const sideY = ((-_bossSideProjVec.y * 0.5 + 0.5) * h) | 0;
         const isPcMidBar = document.body.classList.contains('sao-vp-pc');
@@ -7547,7 +8613,7 @@ function syncTownCrowdPeersFromPresence() {
     if (myUid && p.uid === myUid) return false;
     if (myCharId && p.charId && String(p.charId) === myCharId) return false;
     if (!isPresenceOnline(p, nowMs)) return false;
-    const inTownNow = p.inTown === true || (p.inTown !== false && String(p.location || '') === '마을');
+    const inTownNow = !p.fieldId && (p.inTown === true || (p.inTown !== false && String(p.location || '') === '마을'));
     if (!inTownNow) return false;
     if (isPlayerRenderedInRemotePeers(p)) return false;
     return true;
@@ -10681,7 +11747,7 @@ function rebuildPlayerMesh() {
   const stats = getPlayerStats();
   const wepTier = getWeaponModelTier(save.equipped?.weapon);
   state.player.mesh = buildHeroMesh(stats.wepType.id, stats.wepGlow, false, save.gender || 'male', null, wepTier);
-  state.player.mesh.position.set(state.player.x, 0, state.player.z);
+  state.player.mesh.position.set(state.player.x, getCombatGroundY(state.player.x, state.player.z), state.player.z);
   scene.add(state.player.mesh);
 }
 
@@ -12862,6 +13928,10 @@ function clearCombatEntities() {
   const qsBarEl = document.getElementById('quickslot-bar');
   if (qsBarEl) qsBarEl.classList.remove('duel-locked');
   state.currentDungeon = null;
+  state.openField = null;
+  if (typeof earlyOpenFieldArena !== 'undefined') earlyOpenFieldArena.setVisible(false);
+  if (typeof clearAllOpenFieldPeersV21189 === 'function') clearAllOpenFieldPeersV21189();
+  if (typeof setOpenFieldHudVisibleV21189 === 'function') setOpenFieldHudVisibleV21189(false);
   state.dungeonWave = 0;
   state.dungeonWaveDelay = 0;
   state.combatEngaged = true;
@@ -15924,6 +16994,7 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
   }
 
   mob.hp = Math.max(0, mob.hp - finalDmg);
+  if (mob.isOpenFieldMob && mob.hp > 0) { mob.aggroActive = true; mob.returningHome = false; }
 
   // V21.118: Normal Mobs (!isMidBoss) flinch on character basic attacks; after 4 basic hits they super-armor into a Forced Counter-Attack!
   if (mob.hp > 0 && !mob.isMidBoss && opts && opts.isBasicAttack) {
@@ -15993,6 +17064,11 @@ function damageMob(mob, dmg, isCrit = false, staggerGain = 0, dmgType = 'phys', 
 
     if (mob.isBossSummon || state.combatType !== 'dungeon') {
       showToast(`💥 소환된 [${mob.name}] 격파!`);
+      return;
+    }
+
+    if (isOpenFieldActive()) {
+      handleOpenFieldMobKilledV21189(mob);
       return;
     }
 
@@ -20039,6 +21115,43 @@ function onPlayerDowned(customToast = null) {
     return;
   }
 
+  if (isOpenFieldActive()) {
+    showToast('💀 쓰러졌습니다! 중앙 광장에서 바로 부활하거나 마을로 귀환할 수 있습니다.');
+    setTimeout(() => {
+      if (isOpenFieldActive() && state.player.downed) {
+        openSaoActionConfirmModal({
+          tag: 'OPEN FIELD // REVIVE',
+          emblem: '🏕️',
+          title: '전투 불능 — 중앙 광장 부활',
+          badgeText: state.openField?.def?.shortName || '오픈필드',
+          descHtml: '<strong>초입 안전 광장</strong>에서 체력 100%로 즉시 부활할까요? (획득한 아이템·경험치는 모두 유지됩니다)',
+          subText: '취소를 누르면 거점 마을로 귀환합니다.',
+          okText: '🏕️ 중앙 광장에서 부활',
+          cancelText: '🏰 마을로 복귀',
+          tone: 'emerald',
+          onConfirm: () => {
+            if (!isOpenFieldActive()) return;
+            state.player.downed = false;
+            state.player.hp = state.player.maxHp;
+            state.player.shield = 0;
+            state.player.x = 0;
+            state.player.z = 3.5;
+            state.player.rotY = Math.PI;
+            state.player.invulnTimer = 2.5;
+            state.mobs.forEach((m) => { if (m?.isOpenFieldMob) { m.aggroActive = false; m.returningHome = true; } });
+            spawnFloatingText('✨ 중앙 광장 부활!', 0, 3.5, '#4ade80');
+            showToast('🏕️ 중앙 안전 광장에서 체력 100%로 부활했습니다!');
+            updateHud();
+          },
+          onCancel: () => {
+            enterTown();
+          }
+        });
+      }
+    }, 650);
+    return;
+  }
+
   // Solo or AI Companion Party: end battle immediately when player dies
   showToast(customToast || '💀 전투 불능! 쓰러졌습니다...');
   setTimeout(() => {
@@ -20322,13 +21435,13 @@ function updateMobs(dt) {
       m.z += (m.kbVz || 0) * easeSpd * dt;
       clampArenaPos(m);
       const kbY = Math.sin(kbP * Math.PI) * (m.kbArcY || 0.95);
-      if (m.mesh) m.mesh.position.set(m.x, kbY, m.z);
+      if (m.mesh) m.mesh.position.set(m.x, getCombatGroundY(m.x, m.z) + kbY, m.z);
       if (mCtrl) {
         mCtrl.setLocomotion('idle', 0.6);
         mCtrl.update(dt);
       }
       if (m.kbTimer <= 0 && m.mesh) {
-        m.mesh.position.y = 0;
+        m.mesh.position.y = getCombatGroundY(m.x, m.z);
         combatVfx.spawnHitSparks({ x: m.x, y: 0.25, z: m.z, color: 0xbae6fd, count: 4 });
       }
       return;
@@ -20359,11 +21472,11 @@ function updateMobs(dt) {
       if (m.mesh) {
         const hpRatio = m.basicHitStunTimer / Math.max(0.01, MOB_BASIC_HITSTUN_DUR);
         const jitter = Math.sin(performance.now() * 0.085) * 0.045 * hpRatio;
-        m.mesh.position.set(m.x + jitter, 0, m.z);
+        m.mesh.position.set(m.x + jitter, getCombatGroundY(m.x, m.z), m.z);
         m.mesh.rotation.x = -0.16 * hpRatio;
         m.mesh.rotation.z = Math.sin(performance.now() * 0.07) * 0.11 * hpRatio;
         if (m.basicHitStunTimer <= 0) {
-          m.mesh.position.set(m.x, 0, m.z);
+          m.mesh.position.set(m.x, getCombatGroundY(m.x, m.z), m.z);
           m.mesh.rotation.x = 0;
           m.mesh.rotation.z = 0;
         }
@@ -20376,6 +21489,51 @@ function updateMobs(dt) {
     } else if (m.mesh && mCtrl) {
       m.mesh.rotation.x = 0;
       m.mesh.rotation.z = 0;
+    }
+
+    // V21.189 Open Field Zone Aggro / Leash / Distance Sleep
+    if (m.isOpenFieldMob && isOpenFieldActive()) {
+      const distPlayer = Math.hypot(state.player.x - m.x, state.player.z - m.z);
+      const distHome = Math.hypot(m.x - (m.homeX || 0), m.z - (m.homeZ || 0));
+      const playerInSafe = Math.hypot(state.player.x, state.player.z) <= OPEN_FIELD_SAFE_RADIUS_V21189;
+
+      if (distPlayer > 48 && !m.aggroActive && distHome < 2.5) {
+        if (mCtrl) { mCtrl.setLocomotion('idle', 0.6); mCtrl.update(dt); }
+        return;
+      }
+
+      if (m.aggroActive && (distHome > 23.0 || distPlayer > 25.0 || playerInSafe || state.player.downed)) {
+        m.aggroActive = false;
+        m.returningHome = true;
+        m.isChasing = false;
+        m.pendingHits.length = 0;
+        m.chargeTimer = 0;
+        m.hp = Math.min(m.maxHp, m.hp + Math.round(m.maxHp * 0.25));
+      } else if (!m.aggroActive && !playerInSafe && !state.player.downed && distPlayer <= (m.isMidBoss ? 12.5 : 11.2)) {
+        m.aggroActive = true;
+        m.returningHome = false;
+      }
+
+      if (!m.aggroActive) {
+        if (distHome > 1.2) {
+          const hx = (m.homeX || 0) - m.x;
+          const hz = (m.homeZ || 0) - m.z;
+          const hd = Math.hypot(hx, hz) || 1;
+          const stepH = Math.min(m.speed * 0.85 * dt, hd);
+          m.x += (hx / hd) * stepH;
+          m.z += (hz / hd) * stepH;
+          m.rotY = lerpAngle(m.rotY || 0, Math.atan2(hx, hz), Math.min(1, dt * 8));
+          m.mesh.position.set(m.x, getOpenFieldGroundY(m.x, m.z), m.z);
+          m.mesh.rotation.y = m.rotY;
+          if (m.hp < m.maxHp) m.hp = Math.min(m.maxHp, Math.round(m.hp + m.maxHp * 0.15 * dt));
+          if (mCtrl) { mCtrl.setLocomotion('walk', 1.0); mCtrl.update(dt); }
+        } else {
+          m.returningHome = false;
+          m.mesh.position.set(m.x, getOpenFieldGroundY(m.x, m.z), m.z);
+          if (mCtrl) { mCtrl.setLocomotion('idle', 0.9); mCtrl.update(dt); }
+        }
+        return;
+      }
     }
 
     m.aggroTimer = Math.max(0, (m.aggroTimer || 0) - dt);
@@ -20502,7 +21660,7 @@ function updateMobs(dt) {
       });
       clampArenaPos(m);
     }
-    m.mesh.position.set(m.x, 0, m.z);
+    m.mesh.position.set(m.x, getCombatGroundY(m.x, m.z), m.z);
     m.mesh.rotation.y = m.rotY;
 
     for (let hi = m.pendingHits.length - 1; hi >= 0; hi--) {
@@ -23760,7 +24918,7 @@ function updateAllies(dt) {
         }
         a.mesh.rotation.y = Math.atan2(dx, dz);
       }
-      a.mesh.position.set(a.x, 0, a.z);
+      a.mesh.position.set(a.x, getCombatGroundY(a.x, a.z), a.z);
       if (aCtrl) {
         aCtrl.setLocomotion(aMoving ? 'run' : 'idle', aMoving ? 0.94 : 1.0);
         aCtrl.update(dt);
@@ -23855,7 +25013,7 @@ function updateAllies(dt) {
       }
       a.mesh.rotation.y = Math.atan2(dx, dz);
     }
-    a.mesh.position.set(a.x, 0, a.z);
+    a.mesh.position.set(a.x, getCombatGroundY(a.x, a.z), a.z);
     if (aCtrl) {
       aCtrl.setLocomotion(aMoving ? 'run' : 'idle', aMoving ? 0.94 : 1.0);
       aCtrl.update(dt);
@@ -25465,8 +26623,9 @@ document.querySelectorAll('.ping-btn').forEach((btn) => {
 });
 
 function clampArenaPos(ent) {
+  const maxR = isOpenFieldActive() ? OPEN_FIELD_RADIUS_V21189 : 16.2;
   const r = Math.hypot(ent.x, ent.z);
-  if (r > 16.2) { ent.x = (ent.x / r) * 16.2; ent.z = (ent.z / r) * 16.2; }
+  if (r > maxR) { ent.x = (ent.x / r) * maxR; ent.z = (ent.z / r) * maxR; }
 }
 
 // --- HUD & Floating Text ---
@@ -25476,7 +26635,7 @@ function spawnFloatingText(text, wx, wz, color) {
   if (activeFloatTextCount >= 14) return;
   const layer = document.getElementById('floating-layer');
   if (!layer) return;
-  _floatProjVec.set(wx, 2.0, wz).project(camera);
+  _floatProjVec.set(wx, getCombatGroundY(wx, wz) + 2.0, wz).project(camera);
   if (_floatProjVec.z < -1 || _floatProjVec.z > 1) return;
   activeFloatTextCount++;
   const el = document.createElement('div');
@@ -25749,7 +26908,56 @@ function updateHud() {
   const bossBarsBadge = document.getElementById('boss-hp-bars-badge');
   const bossPipsEl = document.getElementById('boss-sao-pips');
 
-  if (state.mode === 'combat' && state.combatType === 'dungeon' && state.currentDungeon) {
+  if (state.mode === 'combat' && isOpenFieldActive()) {
+    const zNow = getCurrentOpenFieldZoneV21189(state.player.x, state.player.z);
+    const nearbyNamed = state.mobs.find((m) => m && m.isMidBoss && m.hp > 0 && (m.aggroActive || Math.hypot(m.x - state.player.x, m.z - state.player.z) <= 15.0));
+    if (bossUnderEl) bossUnderEl.style.width = '0%';
+    if (bossBarsBadge) bossBarsBadge.classList.add('hidden');
+    if (bossPipsEl) bossPipsEl.classList.add('hidden');
+    const bossIconEl = document.getElementById('boss-hud-icon');
+    const flForIco = Math.max(1, Number(nearbyNamed?.zoneFloor || zNow?.floor || 1));
+    const flObjIco = FLOORS.find((f) => f.floor === flForIco) || FLOORS[0];
+    if (nearbyNamed) {
+      if (bossHudEl) { bossHudEl.classList.remove('dungeon-wave-mode', 'has-wave-portrait'); }
+      setPortraitImg(bossIconEl, getEffectiveMobPortraitKey(flForIco, true), flObjIco.portrait);
+      const pct = Math.max(0, (nearbyNamed.hp / Math.max(1, nearbyNamed.maxHp)) * 100);
+      document.getElementById('boss-hud-floor').textContent = `${flForIco}F 네임드`;
+      document.getElementById('boss-hud-name').textContent = nearbyNamed.name;
+      if (bossFillEl) {
+        bossFillEl.style.background = 'linear-gradient(90deg, #a21caf, #ec4899 55%, #fde047)';
+        bossFillEl.style.width = `${pct}%`;
+      }
+      const hpTxtMid = document.getElementById('boss-hp-text');
+      if (hpTxtMid) { hpTxtMid.textContent = ''; hpTxtMid.classList.add('hidden'); }
+      document.getElementById('boss-stagger-fill').style.width = `${nearbyNamed.stagger || 0}%`;
+      document.getElementById('boss-stagger-text').textContent = `STAGGER ${Math.round(nearbyNamed.stagger || 0)}%`;
+    } else {
+      const hasMob3d = setPortraitImg(bossIconEl, getEffectiveMobPortraitKey(flForIco, false), flObjIco.portrait);
+      if (bossHudEl) {
+        bossHudEl.classList.add('dungeon-wave-mode');
+        bossHudEl.classList.toggle('has-wave-portrait', hasMob3d);
+      }
+      const onlineCnt = getOpenFieldOnlineCountV21189(state.openField.id);
+      const aliveInZone = zNow && !zNow.isSafe && zNow.floor >= 1
+        ? state.mobs.filter((m) => m && m.hp > 0 && m.zoneId === zNow.id).length
+        : state.mobs.length;
+      document.getElementById('boss-hud-floor').textContent = zNow?.isSafe ? '안전 광장' : `${flForIco}F 구역`;
+      document.getElementById('boss-hud-name').textContent = zNow ? zNow.name : '🌱 초입던전';
+      if (bossFillEl) {
+        bossFillEl.style.background = zNow?.isSafe
+          ? 'linear-gradient(90deg, #059669, #34d399)'
+          : 'linear-gradient(90deg, #0284c7, #38bdf8)';
+        bossFillEl.style.width = '100%';
+      }
+      const hpTxtWave = document.getElementById('boss-hp-text');
+      if (hpTxtWave) {
+        hpTxtWave.textContent = zNow?.isSafe ? `채널 ${onlineCnt}/10명` : `구역 몹 ${aliveInZone}마리`;
+        hpTxtWave.classList.remove('hidden');
+      }
+      document.getElementById('boss-stagger-fill').style.width = `${Math.round((onlineCnt / OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189) * 100)}%`;
+      document.getElementById('boss-stagger-text').textContent = `오픈필드 접속 ${onlineCnt}/${OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189}명`;
+    }
+  } else if (state.mode === 'combat' && state.combatType === 'dungeon' && state.currentDungeon) {
     const dg = state.currentDungeon;
     const midBoss = state.mobs.find((m) => m.isMidBoss);
     if (bossUnderEl) bossUnderEl.style.width = '0%';
@@ -27293,8 +28501,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_189Note = {
+    version: 'v2.1.189 (현재 버전)',
+    date: '2026-12-11',
+    items: [
+      '[아인크라드 타워 2탭 분리 — 🗺️ 필드던전 / 💀 보스] 던전 선택 창을 [필드던전]과 [보스] 2개 탭으로 분리 — 필드던전에는 1T 초입던전(테스트 오픈) · 중반던전(준비중) · 심층던전(준비중)을 배치하고, 보스 탭에는 각 층별 보스만 깔끔하게 노출',
+      '[🌱 1T 초입던전 3D 숲 오픈필드(최대 10인) 시범 오픈] 반경 64m(지름 128m) 규모의 언덕·숲길·중앙 안전 광장(HP 자동회복)이 어우러진 1층 숲 오픈필드를 신설하고, 1구역(1F 에메랄드 초원 · 들멧돼지) · 2구역(2F 붉은 숲길 · 쌍검 고블린) · 3구역(3F 화산숲 고지대 · 마그마 고블린)을 자유롭게 이동하며 골라 사냥 가능',
+      '[오픈필드 실시간 멀티플레이 · 자동 리젠 · 네임드 보스 해금 · 미니맵 & 실시간 드랍 피드] 구역 몹(8~9초)·네임드(18~20초) 자동 리젠, 네임드 최초 처치 시 해당 층 보스 해금, 최대 10인 실시간 위치 동기화, 우측 미니맵 레이더 및 품질 게이지 바 포함 실시간 드랍 피드와 중앙 광장 즉시 부활 기능 추가'
+    ]
+  };
   const v2_1_188Note = {
-    version: 'v2.1.188 (현재 버전)',
+    version: 'v2.1.188',
     date: '2026-12-10',
     items: [
       '[장비 추가 능력치 영문 표기(focus·sharpness 등) 한글 완전 수정] 공유 STAT_DEFS 및 대장간·인벤토리 UI에 6대 전투 특성 한글명(예리·극의·파쇄·질풍·강인·집중)을 등록·치환하고, 대장간 강화 패널의 잔여 Lv 표기와 세트 효과도 1T·NF 및 실제 유물 세트명으로 깔끔하게 동기화',
@@ -29549,7 +30766,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -29672,22 +30889,113 @@ function renderTowerModal(opts = {}) {
 
   // v21.55: Bottom-Up Aincrad Climb Order (Floor 1 at very bottom -> scroll UP to higher floors!)
   // & Secret Redaction for all floors above save.unlockedFloor so monster/boss info stays hidden until unlocked!
+  // V21.189: 2-Tab Navigation inside #modal-tower -> [🗺️ 필드던전] | [💀 보스]
+  const towerTabMode = state.towerTab === 'boss' ? 'boss' : 'field';
+  let towerTabsEl = document.getElementById('sao-tower-mode-tabs');
+  if (!towerTabsEl && list && list.parentElement) {
+    towerTabsEl = document.createElement('div');
+    towerTabsEl.id = 'sao-tower-mode-tabs';
+    towerTabsEl.className = 'sao-tower-2tabs';
+    list.parentElement.insertBefore(towerTabsEl, list);
+  }
+  if (towerTabsEl) {
+    towerTabsEl.innerHTML = `
+      <button type="button" class="sao-t2-btn${towerTabMode === 'field' ? ' active' : ''}" data-tw-tab="field">🗺️ 필드던전</button>
+      <button type="button" class="sao-t2-btn${towerTabMode === 'boss' ? ' active' : ''}" data-tw-tab="boss">💀 보스</button>
+    `;
+    towerTabsEl.querySelectorAll('[data-tw-tab]').forEach((tb) => {
+      tb.addEventListener('click', () => {
+        state.towerTab = tb.dataset.twTab === 'boss' ? 'boss' : 'field';
+        renderTowerModal({ preserveScroll: false });
+      });
+    });
+  }
+
   const mysteryPortraitSvg = `<div class="floor-secret-portrait" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M16 21V16C16 11.6 19.6 8 24 8C28.4 8 32 11.6 32 16V21" stroke="#64748b" stroke-width="3" stroke-linecap="round"/><rect x="11" y="20" width="26" height="20" rx="5" fill="rgba(15,23,42,0.92)" stroke="#475569" stroke-width="2"/><text x="24" y="34.5" text-anchor="middle" fill="#94a3b8" font-size="14" font-weight="900">?</text></svg></div>`;
 
+  if (towerTabMode === 'field') {
+    const myCpNow = Math.max(0, Math.round(Number(getPlayerStats()?.combatPower || save?.lastCp || 0)));
+    list.innerHTML = OPEN_FIELD_DEFS_V21189.map((fd) => {
+      if (fd.comingSoon) {
+        return `
+          <div class="floor-item-v6 sao-of-card coming-soon">
+            <div class="floor-v6-top" style="align-items:center">
+              ${mysteryPortraitSvg}
+              <div class="floor-meta">
+                <h4 style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <span>${fd.name}</span>
+                  <span class="sao-zone-pill" style="color:${fd.color};border-color:${fd.color}66">${fd.badge}</span>
+                  <span class="sao-of-soon-pill">🚧 준비중</span>
+                </h4>
+                <p>${fd.desc}<br/><span style="color:#94a3b8;font-size:10.5px">${fd.dropSummary}</span></p>
+              </div>
+            </div>
+            <div class="floor-v6-actions">
+              <button type="button" class="floor-stage-btn dungeon secret-locked" disabled style="grid-column:1/-1">
+                <span>🚧 ${fd.shortName} 준비중</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+      const onlineCnt = getOpenFieldOnlineCountV21189(fd.id);
+      const zonesChipsHtml = (fd.zones || []).map((z) => {
+        const namedCleared = clearedDg.includes(z.dungeonId);
+        const cpOk = myCpNow >= z.recCp * 0.90;
+        return `
+          <div class="sao-of-zchip" style="border-color:${z.color}66">
+            <strong style="color:${z.color}">${z.shortLabel}</strong>
+            <span>${z.mobName} · ${z.namedName}</span>
+            <small>적정 <b style="color:${cpOk ? '#4ade80' : '#fca5a5'}">${z.recCp.toLocaleString()}</b> · ${namedCleared ? '✔ 보스 해금됨' : '🔒 네임드 처치 시 보스 해금'}</small>
+          </div>
+        `;
+      }).join('');
+      return `
+        <div class="floor-item-v6 floor-current-frontier sao-of-card active-field">
+          <div class="floor-v6-top">
+            <div class="sao-of-emblem">🌲</div>
+            <div class="floor-meta">
+              <h4 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+                <span>${fd.name}</span>
+                <span class="sao-zone-pill" style="color:${fd.color};border-color:${fd.color}66">${fd.badge}</span>
+                <span class="sao-of-live-pill">👥 ${onlineCnt}/${fd.maxPlayers}명</span>
+              </h4>
+              <div class="sao-tower-cp-row">
+                <span class="sao-tcp-pill cp-ok">🗺️ 적정 전투력 <strong>${fd.recCpRange}</strong></span>
+                <span class="sao-tcp-pill cp-easy">🌲 오픈필드 3구역 · 자유 사냥</span>
+              </div>
+              <p>${fd.desc}<br/><span style="color:#94a3b8;font-size:10.5px">${fd.dropSummary}</span></p>
+            </div>
+          </div>
+          <div class="sao-of-zgrid">${zonesChipsHtml}</div>
+          <div class="floor-v6-actions">
+            <button type="button" class="floor-stage-btn dungeon sao-of-enter-btn" data-open-field="${fd.id}" style="grid-column:1/-1">
+              <span>🌲 ${fd.shortName} 입장하기 (최대 ${fd.maxPlayers}인)</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    list.querySelectorAll('button[data-open-field]').forEach((btn) => {
+      btn.addEventListener('click', () => startOpenFieldV21189(btn.dataset.openField));
+    });
+    return;
+  }
+
+  // === BOSS TAB: Shows ONLY Floor Bosses (1F ~ 10F) ===
   const ascendingFloors = [...FLOORS].reverse();
   list.innerHTML = ascendingFloors.map((f, idx) => {
     const floorReached = !f.lockedFuture && f.floor <= maxUnlockedFloor;
     const isFrontier = !f.lockedFuture && f.floor === maxUnlockedFloor;
     const dgId = f.dungeonId;
-    const dgObj = dgId ? DUNGEONS[dgId] : null;
     const dgCleared = dgId ? clearedDg.includes(dgId) : false;
-    const bossOpen = floorReached && dgCleared;
+    const bossOpen = floorReached && (f.floor >= 4 ? true : dgCleared);
     const fMat = CRAFT_MATERIALS[`mat_f${f.floor}`];
     const climbConnector = idx < ascendingFloors.length - 1
       ? `<div class="floor-climb-connector" aria-hidden="true"><span>▲</span></div>`
       : '';
 
-    // Future unopened floors -> Clean "미개봉 (추후 개봉예정)" card
     if (f.lockedFuture) {
       return `
         <div class="floor-item-v6 floor-secret-locked floor-future-locked">
@@ -29700,79 +31008,62 @@ function renderTowerModal(opts = {}) {
         </div>${climbConnector}`;
     }
 
-    // Locked floors above current unlockedFloor -> Secret Redacted Card (zero monster/boss spoilers!)
     if (!floorReached) {
       return `
         <div class="floor-item-v6 floor-secret-locked" data-tower-floor="${f.floor}">
           <div class="floor-v6-top">
             ${mysteryPortraitSvg}
             <div class="floor-meta">
-              <h4><span>🔒 ${f.floor}층 · ??? (비밀 구역)</span></h4>
-              <p>보스: ??? · 출현 몬스터 비공개 (${f.floor - 1}층 보스 처치 시 해금)</p>
+              <h4><span>🔒 ${f.floor}층 보스 · ??? (비밀 구역)</span></h4>
+              <p>보스: ??? (${f.floor - 1}층 보스 처치 시 해금)</p>
             </div>
           </div>
           <div class="floor-v6-actions">
-            <button class="floor-stage-btn dungeon secret-locked" disabled>
-              <span>🔒 ${dgId} 던전</span>
-            </button>
-            <button class="floor-stage-btn boss secret-locked" disabled>
+            <button class="floor-stage-btn boss secret-locked" disabled style="grid-column:1/-1">
               <span>🔒 ${f.floor}층 보스</span>
             </button>
           </div>
         </div>${climbConnector}`;
     }
 
-    const canEnterDg = floorReached && !memberLocked;
     const canEnterBoss = bossOpen && !memberLocked;
-
     const bossPKey = getEffectiveBossPortraitKey(f.floor);
     const bossHas3d = hasAny3dPortraitSpec(bossPKey);
     const bossSrc = bossHas3d ? resolveAnyPortraitSrc(bossPKey, f.portrait) : f.portrait;
     const frontierBadge = isFrontier ? `<span class="floor-frontier-pill">현재 공략층</span>` : '';
+    const myCpNow = Math.max(0, Math.round(Number(getPlayerStats()?.combatPower || save?.lastCp || 0)));
+    const balRow = (typeof window !== 'undefined' && window._SAO_FLOOR_BALANCE_V21181?.[f.floor]) || null;
+    const recBoss = Number(f.recBossCp || balRow?.recBossCp || 900);
+    const bsRatio = myCpNow / Math.max(1, recBoss);
+    const cpCls = (r) => (r >= 1.12 ? 'cp-easy' : (r >= 0.90 ? 'cp-ok' : (r >= 0.72 ? 'cp-hard' : 'cp-low')));
+    const cpLbl = (r) => (r >= 1.12 ? '여유' : (r >= 0.90 ? '적정' : (r >= 0.72 ? '도전' : '부족')));
+    const lockHint = !bossOpen ? ` (초입던전 ${f.floor}구역 네임드 처치 시 해금)` : '';
 
     return `
       <div class="floor-item-v6${isFrontier ? ' floor-current-frontier' : ''}" data-tower-floor="${f.floor}" ${memberLocked ? 'style="opacity:0.82"' : ''}>
         <div class="floor-v6-top">
           <img class="floor-boss-portrait${bossHas3d ? ' is-3d' : ''}" ${bossHas3d ? `data-portrait-key="${bossPKey}"` : ''} src="${bossSrc}" alt="${f.name}" />
           <div class="floor-meta">
-            ${(() => {
-              const myCpNow = Math.max(0, Math.round(Number(getPlayerStats()?.combatPower || save?.lastCp || 0)));
-              const balRow = (typeof window !== 'undefined' && window._SAO_FLOOR_BALANCE_V21181?.[f.floor]) || null;
-              const recDg = Number(f.recDgCp || dgObj?.recCp || balRow?.recDgCp || 600);
-              const recBoss = Number(f.recBossCp || balRow?.recBossCp || 900);
-              const dgRatio = myCpNow / Math.max(1, recDg);
-              const bsRatio = myCpNow / Math.max(1, recBoss);
-              const cpCls = (r) => (r >= 1.12 ? 'cp-easy' : (r >= 0.90 ? 'cp-ok' : (r >= 0.72 ? 'cp-hard' : 'cp-low')));
-              const cpLbl = (r) => (r >= 1.12 ? '여유' : (r >= 0.90 ? '적정' : (r >= 0.72 ? '도전' : '부족')));
-              return `
-                <h4 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
-                  <span>${f.floor}층 · ${f.theme}</span>
-                  <span class="sao-zone-pill" style="color:${getFarmingZoneInfoV21178(f.floor).color};border-color:${getFarmingZoneInfoV21178(f.floor).color}66">${getFarmingZoneInfoV21178(f.floor).badge}</span>
-                  ${frontierBadge}
-                </h4>
-                <div class="sao-tower-cp-row">
-                  <span class="sao-tcp-pill ${cpCls(dgRatio)}">🗺️ 던전 적정 <strong>${recDg.toLocaleString()}</strong> <em>(${cpLbl(dgRatio)})</em></span>
-                  <span class="sao-tcp-pill ${cpCls(bsRatio)}">💀 보스 적정 <strong>${recBoss.toLocaleString()}</strong> <em>(${cpLbl(bsRatio)})</em></span>
-                </div>
-                <p>보스: ${f.name} · ${fMat ? `${fMat.icon}${fMat.shortName}` : '재료'}<br/><span style="color:#94a3b8;font-size:10.5px">${getFarmingZoneInfoV21178(f.floor).summaryTag}</span></p>
-              `;
-            })()}
+            <h4 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+              <span>${f.floor}층 보스 · ${f.name}</span>
+              <span class="sao-zone-pill" style="color:${getFarmingZoneInfoV21178(f.floor).color};border-color:${getFarmingZoneInfoV21178(f.floor).color}66">${getFarmingZoneInfoV21178(f.floor).badge}</span>
+              ${frontierBadge}
+            </h4>
+            <div class="sao-tower-cp-row">
+              <span class="sao-tcp-pill ${cpCls(bsRatio)}">💀 보스 적정 <strong>${recBoss.toLocaleString()}</strong> <em>(${cpLbl(bsRatio)})</em></span>
+              <span class="sao-tcp-pill">${fMat ? `${fMat.icon} ${fMat.shortName}` : '전용 재료'}</span>
+            </div>
+            <p>${f.theme}${lockHint}<br/><span style="color:#94a3b8;font-size:10.5px">${getFarmingZoneInfoV21178(f.floor).summaryTag}</span></p>
           </div>
         </div>
         <div class="floor-v6-actions">
-          <button class="floor-stage-btn dungeon ${dgCleared ? 'cleared' : ''}" data-dungeon="${dgId}" ${canEnterDg ? '' : 'disabled'}>
-            <span>${memberLocked ? '🔒 ' : (dgCleared ? '✔ ' : '🗺️ ')}${dgId} 던전</span>
-          </button>
-          <button class="floor-stage-btn boss" data-floor="${f.floor}" ${canEnterBoss ? '' : 'disabled'}>
-            <span>${!canEnterBoss ? '🔒 ' : '💀 '}${f.floor}층 보스${canEnterBoss && !clearedBossGifts.includes(f.floor) ? ' 🎁' : ''}</span>
+          <button class="floor-stage-btn boss" data-floor="${f.floor}" ${canEnterBoss ? '' : 'disabled'} style="grid-column:1/-1">
+            <span>${!canEnterBoss ? `🔒 ${f.floor}층 보스${!bossOpen ? ' (초입던전 네임드 필요)' : ''}` : `💀 ${f.floor}층 보스 도전${!clearedBossGifts.includes(f.floor) ? ' 🎁' : ''}`}</span>
           </button>
         </div>
       </div>${climbConnector}`;
   }).join('');
 
-  list.querySelectorAll('button[data-dungeon]').forEach((btn) => {
-    btn.addEventListener('click', () => startDungeonCombat(btn.dataset.dungeon));
-  });
   list.querySelectorAll('button[data-floor]').forEach((btn) => {
     btn.addEventListener('click', () => startFloorCombat(Number(btn.dataset.floor)));
   });
@@ -30928,7 +32219,7 @@ function animate(now) {
     const isSwingingNow = state.player.swingTimer > 0 || (state.player.guardTimer || 0) > 0 || (state.player.rootTimer || 0) > 0 || isPlayerStunnedNow;
     if (state.player.mesh) {
       const pCtrl = state.player.mesh.userData?.animCtrl;
-      state.player.mesh.position.set(state.player.x, 0, state.player.z);
+      state.player.mesh.position.set(state.player.x, getCombatGroundY(state.player.x, state.player.z), state.player.z);
       state.player.mesh.rotation.y = state.player.rotY;
       if (pCtrl) {
         state.player.mesh.rotation.z = (isPlayerStunnedNow && !state.player.downed) ? Math.sin(now * 0.045) * 0.09 : 0;
@@ -30957,7 +32248,7 @@ function animate(now) {
         p.x += p.dx * step;
         p.z += p.dz * step;
         p.traveled += step;
-        p.mesh.position.set(p.x, p.shape === 'arrow' ? 1.28 : (1.25 + Math.sin(p.traveled * 1.8) * 0.08), p.z);
+        p.mesh.position.set(p.x, getCombatGroundY(p.x, p.z) + (p.shape === 'arrow' ? 1.28 : (1.25 + Math.sin(p.traveled * 1.8) * 0.08)), p.z);
         if (p.shape === 'boulder' || p.shape === 'thorn_seed' || p.shape === 'bone_shard') { p.mesh.rotation.y += dt * 9.0; p.mesh.rotation.x += dt * 6.0; }
         else if (p.shape !== 'arrow') p.mesh.rotation.y += dt * 5.0;
 
@@ -30978,7 +32269,7 @@ function animate(now) {
             }
           }
         }
-        const outOfBounds = p.traveled >= p.maxDist || Math.hypot(p.x, p.z) > 17.6;
+        const outOfBounds = p.traveled >= p.maxDist || Math.hypot(p.x, p.z) > (isOpenFieldActive() ? 66.0 : 17.6);
         if (consumed || outOfBounds) {
           scene.remove(p.mesh);
           if (p.mat) p.mat.dispose();
@@ -30990,7 +32281,7 @@ function animate(now) {
         p.x += p.dx * step;
         p.z += p.dz * step;
         p.traveled += step;
-        p.mesh.position.set(p.x, 1.1, p.z);
+        p.mesh.position.set(p.x, getCombatGroundY(p.x, p.z) + 1.1, p.z);
 
         let hitTarget = null;
         let hitIsTotem = false;
@@ -31028,7 +32319,7 @@ function animate(now) {
           }
         }
 
-        const outOfBounds = p.traveled >= p.maxDist || Math.hypot(p.x, p.z) > 17.2;
+        const outOfBounds = p.traveled >= p.maxDist || Math.hypot(p.x, p.z) > (isOpenFieldActive() ? 66.0 : 17.2);
         if (hitTarget || outOfBounds) {
           scene.remove(p.mesh);
           if (p.mat) p.mat.dispose();
@@ -31109,6 +32400,8 @@ function animate(now) {
     floor8Arena.update(now * 0.001);
     floor9Arena.update(now * 0.001);
     floor10Arena.update(now * 0.001);
+    earlyOpenFieldArena.update(now * 0.001);
+    if (isOpenFieldActive()) updateOpenFieldFrameV21189(dt, cvx, cvz);
     duelArena.update(now * 0.001);
     if (Array.isArray(state.pendingSkillEvents) && state.pendingSkillEvents.length > 0) {
       for (let ei = state.pendingSkillEvents.length - 1; ei >= 0; ei--) {
@@ -31239,7 +32532,7 @@ function animate(now) {
       const camDirX = Math.sin(combatTpsCam.yaw);
       const camDirZ = Math.cos(combatTpsCam.yaw);
 
-      const safeCamRadius = 21.5;
+      const safeCamRadius = isOpenFieldActive() ? 65.5 : 21.5;
       const pxNow = state.player.x;
       const pzNow = state.player.z;
       const bDot = pxNow * camDirX + pzNow * camDirZ;
@@ -31265,9 +32558,10 @@ function animate(now) {
       const effDist = combatTpsCam.curDist;
       const effPitch = combatTpsCam.curPitch;
       const horizDist = Math.cos(effPitch) * effDist;
-      const camY = 1.60 + Math.sin(effPitch) * effDist;
+      const pGroundCamY = getCombatGroundY(pxNow, pzNow);
+      const camY = pGroundCamY + 1.60 + Math.sin(effPitch) * effDist;
       const tpsLookAhead = vpB.isPortrait ? 3.8 : (vpB.isMobileLandscape ? 3.0 : 3.1);
-      const tpsLookY = vpB.isPortrait ? 1.45 : (vpB.isMobileLandscape ? 1.55 : 1.55);
+      const tpsLookY = pGroundCamY + (vpB.isPortrait ? 1.45 : (vpB.isMobileLandscape ? 1.55 : 1.55));
 
       const tpsShakeX = shakeX * 0.10;
       const tpsShakeZ = shakeZ * 0.10;
@@ -31297,9 +32591,10 @@ function animate(now) {
     } else {
       if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
       if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
-      _camGoalVec.set(state.player.x + shakeX, cY, state.player.z + cZ + shakeZ);
+      const topGroundY = getCombatGroundY(state.player.x, state.player.z);
+      _camGoalVec.set(state.player.x + shakeX, topGroundY + cY, state.player.z + cZ + shakeZ);
       camera.position.lerp(_camGoalVec, 0.12);
-      camera.lookAt(state.player.x, 0.65, state.player.z - (vpB.isPortrait ? 1.5 : 1.15));
+      camera.lookAt(state.player.x, topGroundY + 0.65, state.player.z - (vpB.isPortrait ? 1.5 : 1.15));
     }
 
     syncAccum += dt;
@@ -31756,7 +33051,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.188';
+const SAO_CLIENT_VERSION = '2.1.189';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -32615,14 +33910,19 @@ function getMySocialProfile(locationOverride = null) {
   if (!save) return null;
   let cp = save.lastCp || 0;
   try { cp = getPlayerStats().combatPower || cp; } catch {}
+  const inFieldNow = isOpenFieldActive();
+  const activeFieldId = inFieldNow ? String(state.openField?.id || '') : '';
   const loc = locationOverride || (
     state.mode === 'town'
       ? '마을'
-      : (state.mode === 'combat'
-          ? (state.combatType === 'duel' ? '결투장' : `${state.currentFloor || 1}F 전투`)
-          : '로비')
+      : (inFieldNow
+          ? (state.openField?.def?.shortName || '초입던전')
+          : (state.mode === 'combat'
+              ? (state.combatType === 'duel' ? '결투장' : `${state.currentFloor || 1}F 전투`)
+              : '로비'))
   );
   const inTownNow = loc === '마을' && state.mode === 'town';
+  const sendPoseNow = inTownNow || inFieldNow;
   return {
     charId: save.id || null,
     name: save.name || '모험가',
@@ -32635,7 +33935,8 @@ function getMySocialProfile(locationOverride = null) {
     cp,
     location: loc,
     inTown: inTownNow,
-    ...(inTownNow ? { x: state.player.x || 0, z: state.player.z || 0, rotY: state.player.rotY || Math.PI } : {})
+    fieldId: activeFieldId,
+    ...(sendPoseNow ? { x: state.player.x || 0, z: state.player.z || 0, rotY: state.player.rotY || Math.PI } : {})
   };
 }
 
@@ -33463,6 +34764,8 @@ function startSocialSystems(opts = {}) {
       // Immediately feed latest poses into Town Crowd smooth interpolation buffer!
       if (state.mode === 'town' && typeof syncTownCrowdPeersFromPresence === 'function') {
         syncTownCrowdPeersFromPresence();
+      } else if (isOpenFieldActive() && typeof syncOpenFieldPeersFromPresenceV21189 === 'function') {
+        syncOpenFieldPeersFromPresenceV21189();
       }
       const nowUi = Date.now();
       const cntNow = Array.isArray(list) ? list.length : 0;
@@ -48139,6 +49442,250 @@ function ensureResponsivePcLandscapeUI() {
       #modal-inventory .sao-inv-lv-badge {
         font-size: 9.2px !important;
         letter-spacing: -0.02em !important;
+      }
+
+      /* =====================================================================
+         V21.189 TOWER 2-TABS (필드던전 / 보스) + OPEN FIELD MINIMAP & LOOT FEED
+         ===================================================================== */
+      .sao-tower-2tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+        margin: 0 0 10px;
+      }
+      .sao-t2-btn {
+        padding: 10px 12px;
+        border-radius: 11px;
+        border: 1.5px solid rgba(148, 163, 184, 0.30);
+        background: rgba(15, 23, 42, 0.88);
+        color: #94a3b8;
+        font-size: 13.5px;
+        font-weight: 900;
+        cursor: pointer;
+        transition: all 0.16s ease;
+      }
+      .sao-t2-btn.active {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(14, 165, 233, 0.32));
+        border-color: #34d399;
+        color: #ffffff;
+        box-shadow: 0 0 14px rgba(52, 211, 153, 0.28);
+      }
+      .sao-of-emblem {
+        width: 56px;
+        height: 56px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(6, 78, 59, 0.85));
+        border: 1.5px solid rgba(74, 222, 128, 0.72);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        flex-shrink: 0;
+      }
+      .sao-of-live-pill {
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: rgba(14, 165, 233, 0.22);
+        border: 1px solid rgba(56, 189, 248, 0.65);
+        color: #7dd3fc;
+        font-size: 10px;
+        font-weight: 900;
+      }
+      .sao-of-soon-pill {
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: rgba(245, 158, 11, 0.20);
+        border: 1px solid rgba(251, 191, 36, 0.58);
+        color: #fde047;
+        font-size: 10px;
+        font-weight: 900;
+      }
+      .sao-of-card.coming-soon {
+        opacity: 0.76;
+      }
+      .sao-of-zgrid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        margin: 8px 0;
+      }
+      @media (max-width: 520px) {
+        .sao-of-zgrid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .sao-of-zchip {
+        padding: 6px 8px;
+        border-radius: 9px;
+        background: rgba(15, 23, 42, 0.84);
+        border: 1px solid rgba(148, 163, 184, 0.32);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .sao-of-zchip strong {
+        font-size: 11px;
+        font-weight: 900;
+      }
+      .sao-of-zchip span {
+        font-size: 10px;
+        color: #e2e8f0;
+      }
+      .sao-of-zchip small {
+        font-size: 9.5px;
+        color: #94a3b8;
+      }
+      .sao-of-enter-btn {
+        background: linear-gradient(135deg, #059669, #10b981) !important;
+        border-color: #6ee7b7 !important;
+        color: #ffffff !important;
+        font-weight: 900 !important;
+      }
+
+      /* Live Open Field Minimap Radar */
+      .sao-of-minimap {
+        position: fixed;
+        top: 86px;
+        right: 12px;
+        z-index: 44;
+        width: 136px;
+        padding: 6px;
+        border-radius: 13px;
+        background: rgba(10, 18, 28, 0.86);
+        border: 1.5px solid rgba(74, 222, 128, 0.55);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+        backdrop-filter: blur(6px);
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+      }
+      .sao-of-minimap.hidden { display: none !important; }
+      .sao-of-mm-head {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10px;
+        font-weight: 900;
+        color: #e2e8f0;
+      }
+      #sao-of-mm-cnt {
+        color: #7dd3fc;
+      }
+      #sao-of-mm-canvas {
+        display: block;
+        width: 124px;
+        height: 124px;
+      }
+      .sao-of-mm-foot {
+        font-size: 10px;
+        font-weight: 900;
+        color: #4ade80;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+      }
+      @media (max-width: 600px) {
+        .sao-of-minimap {
+          top: 118px;
+          right: 8px;
+          width: 106px;
+          padding: 4px;
+        }
+        #sao-of-mm-canvas {
+          width: 96px;
+          height: 96px;
+        }
+      }
+
+      /* Real-Time Open Field Loot Feed */
+      .sao-of-lootfeed {
+        position: fixed;
+        top: 256px;
+        right: 12px;
+        z-index: 43;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        width: 224px;
+        pointer-events: none;
+      }
+      .sao-of-lootfeed.hidden { display: none !important; }
+      .sao-of-lf-card {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 8px;
+        border-radius: 10px;
+        background: rgba(11, 17, 32, 0.90);
+        border: 1.5px solid #38bdf8;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        transition: opacity 0.32s ease, transform 0.32s ease;
+      }
+      .sao-of-lf-card.fade-out {
+        opacity: 0;
+        transform: translateX(18px);
+      }
+      .sao-of-lf-ico {
+        position: relative;
+        width: 34px;
+        height: 34px;
+        border-radius: 7px;
+        border: 1.5px solid #94a3b8;
+        background: rgba(15, 23, 42, 0.9);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        overflow: hidden;
+        padding-bottom: 4px;
+        box-sizing: border-box;
+      }
+      .sao-of-lf-ico img {
+        width: 26px;
+        height: 26px;
+        object-fit: contain;
+      }
+      .sao-of-lf-meta {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .sao-of-lf-meta strong {
+        font-size: 11px;
+        font-weight: 900;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .sao-of-lf-meta small {
+        font-size: 9.5px;
+        color: #cbd5e1;
+      }
+      .sao-of-lf-meta em {
+        font-style: normal;
+        font-weight: 900;
+      }
+      .sao-of-peer-tag {
+        position: fixed;
+        top: 0;
+        left: 0;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.82);
+        border: 1px solid rgba(56, 189, 248, 0.65);
+        color: #e0f2fe;
+        font-size: 10.5px;
+        font-weight: 900;
+        white-space: nowrap;
+        pointer-events: none;
+        z-index: 25;
       }
     `;
     (document.head || document.documentElement).appendChild(st);
