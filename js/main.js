@@ -4797,7 +4797,7 @@ const floor10Arena = _createTrackedFloorArena(10, createFloor10Arena);
 // ==============================================================================
 // V21.189 OPEN FIELD DUNGEON ENGINE — 1T 초입던전 (1~3F 통합 3D 숲 오픈필드 · 10인 채널)
 // ==============================================================================
-const OPEN_FIELD_RADIUS_V21189 = 61.5;
+const OPEN_FIELD_RADIUS_V21189 = 92.0;
 const OPEN_FIELD_SAFE_RADIUS_V21189 = 10.5;
 const OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189 = 10;
 
@@ -4813,59 +4813,74 @@ const OPEN_FIELD_DEFS_V21189 = [
     minUnlockedFloor: 1,
     maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
     recCpRange: '600 ~ 2,010',
-    desc: '푸른 언덕과 숲속 3개 사냥 구역(1F·2F·3F)이 하나로 이어진 오픈필드! 원하는 구역으로 이동해 골라 사냥하고, 구역 네임드를 처치해 각 층 보스를 해금하세요.',
-    dropSummary: '초라한~희귀 장비 · 1~3F 전용 재료 · 강화석/콜 · 네임드 처치 시 보스 해금',
+    desc: '3개 지역(1F 돼지 · 2F 고블린 · 3F 마그마)마다 3군데씩 총 9개 사냥 스팟(54마리+네임드 3종)이 펼쳐진 대형 숲 오픈필드! 원하는 자리에서 자유롭게 파밍하세요.',
+    dropSummary: '초라한~희귀 장비 (무한 파밍 드랍률) · 1~3F 전용 재료 · 네임드(65~90초 리젠) 처치 시 보스 해금',
     zones: [
       {
         id: 'z1_boar',
         floor: 1,
         dungeonId: '1-1',
-        name: '1구역 · 에메랄드 초원',
-        shortLabel: '1F 초원',
+        name: '1지역 · 에메랄드 초원 (돼지 3구역)',
+        shortLabel: '1F 돼지구역',
         color: '#4ade80',
-        cx: -26,
-        cz: 22,
-        radius: 17.5,
+        cx: -40,
+        cz: 28,
+        radius: 36.0,
         recCp: 600,
-        mobCount: 5,
+        mobCount: 6,
         mobName: '성난 들멧돼지',
         namedName: '폭주한 거대 멧돼지',
-        mobRespawnSec: 8.0,
-        namedRespawnSec: 18.0
+        mobRespawnSec: 6.5,
+        namedRespawnSec: 65.0,
+        camps: [
+          { id: 'c1_a', label: '1F 초원 앞마당', cx: -26, cz: 22, radius: 14.0, mobCount: 6, hasNamed: false },
+          { id: 'c1_b', label: '1F 서쪽 언덕',   cx: -54, cz: 14, radius: 14.5, mobCount: 6, hasNamed: false },
+          { id: 'c1_c', label: '1F 남쪽 숲터',   cx: -40, cz: 48, radius: 15.5, mobCount: 6, hasNamed: true  }
+        ]
       },
       {
         id: 'z2_goblin',
         floor: 2,
         dungeonId: '2-1',
-        name: '2구역 · 붉은 숲길',
-        shortLabel: '2F 숲길',
+        name: '2지역 · 붉은 숲길 (고블린 3구역)',
+        shortLabel: '2F 숲길구역',
         color: '#fb923c',
-        cx: 32,
-        cz: 10,
-        radius: 18.0,
+        cx: 47,
+        cz: 12,
+        radius: 37.0,
         recCp: 1280,
-        mobCount: 5,
+        mobCount: 6,
         mobName: '쌍검 고블린 약탈자',
         namedName: '고블린 정찰대장',
-        mobRespawnSec: 8.5,
-        namedRespawnSec: 18.0
+        mobRespawnSec: 7.0,
+        namedRespawnSec: 75.0,
+        camps: [
+          { id: 'c2_a', label: '2F 단풍길 초입', cx: 32, cz: 10, radius: 14.0, mobCount: 6, hasNamed: false },
+          { id: 'c2_b', label: '2F 동쪽 바위길', cx: 58, cz: -8, radius: 14.5, mobCount: 6, hasNamed: false },
+          { id: 'c2_c', label: '2F 동남 약탈지', cx: 52, cz: 34, radius: 15.5, mobCount: 6, hasNamed: true  }
+        ]
       },
       {
         id: 'z3_magma',
         floor: 3,
         dungeonId: '3-1',
-        name: '3구역 · 화산숲 고지대',
+        name: '3지역 · 화산숲 고지대 (마그마 3구역)',
         shortLabel: '3F 고지대',
         color: '#f43f5e',
-        cx: -4,
-        cz: -34,
-        radius: 18.5,
+        cx: -5,
+        cz: -47,
+        radius: 38.0,
         recCp: 2010,
-        mobCount: 5,
+        mobCount: 6,
         mobName: '마그마 고블린',
         namedName: '마그마 고블린 대장',
-        mobRespawnSec: 9.0,
-        namedRespawnSec: 20.0
+        mobRespawnSec: 7.5,
+        namedRespawnSec: 90.0,
+        camps: [
+          { id: 'c3_a', label: '3F 화산 들머리', cx: -4,  cz: -34, radius: 14.5, mobCount: 6, hasNamed: false },
+          { id: 'c3_b', label: '3F 북서 재언덕', cx: -36, cz: -52, radius: 14.5, mobCount: 6, hasNamed: false },
+          { id: 'c3_c', label: '3F 북동 분화구', cx: 26,  cz: -56, radius: 15.5, mobCount: 6, hasNamed: true  }
+        ]
       }
     ]
   },
@@ -4913,15 +4928,16 @@ function getOpenFieldGroundY(x, z) {
   const plazaMask = _ofSmoothstep(9.8, 16.5, r);
   if (plazaMask <= 0.0001) return 0;
 
-  const wave = 0.52 * Math.sin(x * 0.082) * Math.cos(z * 0.082) + 0.34 * Math.sin((x + z) * 0.052);
-  const d1sq = (x + 26) * (x + 26) + (z - 22) * (z - 22);
-  const d2sq = (x - 32) * (x - 32) + (z - 10) * (z - 10);
-  const d3sq = (x + 4) * (x + 4) + (z + 34) * (z + 34);
-  const h1 = 1.65 * Math.exp(-d1sq / 340);
-  const h2 = 2.25 * Math.exp(-d2sq / 380);
-  const h3 = 3.05 * Math.exp(-d3sq / 420);
-  const rim = _ofSmoothstep(56.0, 68.0, r) * 3.8;
-  return Math.max(0, (wave + 0.35 + h1 + h2 + h3 + rim) * plazaMask);
+  const wave = 0.50 * Math.sin(x * 0.068) * Math.cos(z * 0.068) + 0.32 * Math.sin((x + z) * 0.044);
+  // Broad gentle hills under each of the 3 Grand Regions (with higher peaks toward outer Named camps!)
+  const h1 = 1.45 * Math.exp(-((x + 36) * (x + 36) + (z - 28) * (z - 28)) / 920)
+    + 1.15 * Math.exp(-((x + 40) * (x + 40) + (z - 48) * (z - 48)) / 420);
+  const h2 = 1.85 * Math.exp(-((x - 45) * (x - 45) + (z - 12) * (z - 12)) / 960)
+    + 1.25 * Math.exp(-((x - 52) * (x - 52) + (z - 34) * (z - 34)) / 440);
+  const h3 = 2.45 * Math.exp(-((x + 5) * (x + 5) + (z + 46) * (z + 46)) / 1080)
+    + 1.45 * Math.exp(-((x - 26) * (x - 26) + (z + 56) * (z + 56)) / 480);
+  const rim = _ofSmoothstep(84.0, 99.0, r) * 4.6;
+  return Math.max(0, (wave + 0.32 + h1 + h2 + h3 + rim) * plazaMask);
 }
 
 function getCombatGroundY(x, z) {
@@ -4945,7 +4961,25 @@ function createEarlyOpenFieldArena(parentScene) {
     return Math.hypot(px - (ax + abx * t), pz - (az + abz * t));
   };
 
-  const tGeo = new THREE.PlaneGeometry(140, 140, 74, 74);
+  const zoneSpecs = OPEN_FIELD_DEFS_V21189[0].zones;
+  const allCamps = [];
+  const roadSegs = [];
+  zoneSpecs.forEach((z) => {
+    const camps = Array.isArray(z.camps) && z.camps.length > 0
+      ? z.camps
+      : [{ id: z.id, label: z.shortLabel, cx: z.cx, cz: z.cz, radius: z.radius, mobCount: z.mobCount, hasNamed: true }];
+    camps.forEach((c, ci) => {
+      allCamps.push({ ...c, color: z.color, floor: z.floor, zoneId: z.id });
+      if (ci === 0) {
+        roadSegs.push([0, 0, c.cx, c.cz]);
+      } else {
+        roadSegs.push([camps[0].cx, camps[0].cz, c.cx, c.cz]);
+      }
+    });
+  });
+
+  // 1) Hilly 208x208m Forest Terrain with organic vertex-color biome blending & branching dirt roads to all 9 camps!
+  const tGeo = new THREE.PlaneGeometry(208, 208, 96, 96);
   tGeo.rotateX(-Math.PI / 2);
   const posAttr = tGeo.attributes.position;
   const colors = new Float32Array(posAttr.count * 3);
@@ -4964,23 +4998,25 @@ function createEarlyOpenFieldArena(parentScene) {
     posAttr.setY(i, vy);
 
     const r = Math.hypot(vx, vz);
-    const dZ2 = Math.hypot(vx - 32, vz - 10);
-    const dZ3 = Math.hypot(vx + 4, vz + 34);
-    const p1 = distPointToSeg(vx, vz, 0, 0, -24, 20);
-    const p2 = distPointToSeg(vx, vz, 0, 0, 29, 9);
-    const p3 = distPointToSeg(vx, vz, 0, 0, -4, -31);
-    const roadDist = Math.min(p1, p2, p3);
+    const dZ2 = Math.hypot(vx - 47, vz - 12);
+    const dZ3 = Math.hypot(vx + 5, vz + 47);
+    let roadDist = 999;
+    for (let ri = 0; ri < roadSegs.length; ri++) {
+      const s = roadSegs[ri];
+      const d = distPointToSeg(vx, vz, s[0], s[1], s[2], s[3]);
+      if (d < roadDist) roadDist = d;
+    }
 
-    tmpC.copy(cGrass).lerp(cHill, Math.min(1, vy / 3.2));
-    if (dZ2 < 24) tmpC.lerp(cAutumn, (1 - dZ2 / 24) * 0.62);
-    if (dZ3 < 25) tmpC.lerp(cVolc, (1 - dZ3 / 25) * 0.78);
+    tmpC.copy(cGrass).lerp(cHill, Math.min(1, vy / 3.8));
+    if (dZ2 < 42) tmpC.lerp(cAutumn, (1 - dZ2 / 42) * 0.62);
+    if (dZ3 < 44) tmpC.lerp(cVolc, (1 - dZ3 / 44) * 0.78);
     if (roadDist < 3.6 && r > 8.5) {
-      tmpC.lerp(cDirt, (1 - roadDist / 3.6) * 0.72);
+      tmpC.lerp(cDirt, (1 - roadDist / 3.6) * 0.70);
     }
     if (r < 11.2) {
       tmpC.lerp(cPlaza, _ofSmoothstep(11.2, 8.8, r) * 0.65);
     }
-    const nShade = 0.94 + ((Math.sin(vx * 0.45) * Math.cos(vz * 0.45)) * 0.06);
+    const nShade = 0.94 + ((Math.sin(vx * 0.38) * Math.cos(vz * 0.38)) * 0.06);
     colors[i * 3] = tmpC.r * nShade;
     colors[i * 3 + 1] = tmpC.g * nShade;
     colors[i * 3 + 2] = tmpC.b * nShade;
@@ -4995,6 +5031,7 @@ function createEarlyOpenFieldArena(parentScene) {
   terrainMesh.receiveShadow = true;
   root.add(terrainMesh);
 
+  // 2) Central Safe Sanctuary Stone Plaza & Glowing Emerald Healing Ring
   const plazaDisc = new THREE.Mesh(
     new THREE.CylinderGeometry(9.6, 10.2, 0.14, 36),
     new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85, metalness: 0.08 })
@@ -5028,65 +5065,66 @@ function createEarlyOpenFieldArena(parentScene) {
     root.add(pillar, orb);
   }
 
-  const zoneSpecs = OPEN_FIELD_DEFS_V21189[0].zones;
+  // 3) 9 Hunting Camp Rings & Named-Camp Landmark Beacons!
   const zoneBeacons = [];
-  zoneSpecs.forEach((z) => {
-    const zy = getOpenFieldGroundY(z.cx, z.cz);
-    const colHex = new THREE.Color(z.color);
+  allCamps.forEach((c) => {
+    const cy = getOpenFieldGroundY(c.cx, c.cz);
+    const colHex = new THREE.Color(c.color);
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(z.radius - 0.35, z.radius, 40),
-      new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.RingGeometry(c.radius - 0.30, c.radius, 36),
+      new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: c.hasNamed ? 0.30 : 0.18, side: THREE.DoubleSide, depthWrite: false })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(z.cx, zy + 0.14, z.cz);
+    ring.position.set(c.cx, cy + 0.14, c.cz);
     root.add(ring);
 
-    const crystal = new THREE.Mesh(
-      new THREE.ConeGeometry(0.52, 1.65, 6),
-      new THREE.MeshStandardMaterial({ color: colHex, emissive: colHex, emissiveIntensity: 0.72, roughness: 0.3 })
-    );
-    crystal.position.set(z.cx, zy + 2.4, z.cz);
-    root.add(crystal);
-    zoneBeacons.push({ mesh: crystal, baseY: zy + 2.4 });
+    if (c.hasNamed) {
+      const crystal = new THREE.Mesh(
+        new THREE.ConeGeometry(0.58, 1.85, 6),
+        new THREE.MeshStandardMaterial({ color: colHex, emissive: colHex, emissiveIntensity: 0.78, roughness: 0.3 })
+      );
+      crystal.position.set(c.cx, cy + 2.6, c.cz);
+      root.add(crystal);
+      zoneBeacons.push({ mesh: crystal, baseY: cy + 2.6 });
+    }
   });
 
+  // 4) Instanced Lush Forest Trees (310 trees across 208m map — only 3 draw calls!)
   const treePositions = [];
   const isBlockedForTree = (tx, tz) => {
     const r = Math.hypot(tx, tz);
-    if (r < 12.8 || r > 66.0) return true;
-    if (distPointToSeg(tx, tz, 0, 0, -24, 20) < 4.5) return true;
-    if (distPointToSeg(tx, tz, 0, 0, 29, 9) < 4.5) return true;
-    if (distPointToSeg(tx, tz, 0, 0, -4, -31) < 4.5) return true;
-    for (let zi = 0; zi < zoneSpecs.length; zi++) {
-      if (Math.hypot(tx - zoneSpecs[zi].cx, tz - zoneSpecs[zi].cz) < 11.5) return true;
+    if (r < 12.8 || r > 97.5) return true;
+    for (let ri = 0; ri < roadSegs.length; ri++) {
+      const s = roadSegs[ri];
+      if (distPointToSeg(tx, tz, s[0], s[1], s[2], s[3]) < 4.4) return true;
+    }
+    for (let ci = 0; ci < allCamps.length; ci++) {
+      if (Math.hypot(tx - allCamps[ci].cx, tz - allCamps[ci].cz) < (allCamps[ci].radius - 2.2)) return true;
     }
     return false;
   };
 
-  for (let i = 0; i < 92; i++) {
-    const a = (i / 92) * Math.PI * 2 + (rand() - 0.5) * 0.05;
-    const rad = 60.5 + rand() * 5.2;
+  for (let i = 0; i < 130; i++) {
+    const a = (i / 130) * Math.PI * 2 + (rand() - 0.5) * 0.04;
+    const rad = 90.5 + rand() * 6.5;
+    const px = Math.cos(a) * rad, pz = Math.sin(a) * rad;
     treePositions.push({
-      x: Math.cos(a) * rad,
-      z: Math.sin(a) * rad,
-      s: 1.05 + rand() * 0.65,
-      isAutumn: Math.hypot(Math.cos(a) * rad - 32, Math.sin(a) * rad - 10) < 36,
-      isVolc: Math.hypot(Math.cos(a) * rad + 4, Math.sin(a) * rad + 34) < 34
+      x: px, z: pz, s: 1.15 + rand() * 0.75,
+      isAutumn: Math.hypot(px - 47, pz - 12) < 56,
+      isVolc: Math.hypot(px + 5, pz + 47) < 56
     });
   }
   let guardT = 0;
-  while (treePositions.length < 185 && guardT < 1400) {
+  while (treePositions.length < 310 && guardT < 2600) {
     guardT++;
-    const tx = (rand() - 0.5) * 116;
-    const tz = (rand() - 0.5) * 116;
+    const tx = (rand() - 0.5) * 176;
+    const tz = (rand() - 0.5) * 176;
     if (isBlockedForTree(tx, tz)) continue;
-    if (treePositions.some((tp) => Math.hypot(tp.x - tx, tp.z - tz) < 4.4)) continue;
+    if (treePositions.some((tp) => Math.hypot(tp.x - tx, tp.z - tz) < 4.6)) continue;
     treePositions.push({
-      x: tx,
-      z: tz,
-      s: 0.82 + rand() * 0.55,
-      isAutumn: Math.hypot(tx - 32, tz - 10) < 26,
-      isVolc: Math.hypot(tx + 4, tz + 34) < 26
+      x: tx, z: tz, s: 0.85 + rand() * 0.60,
+      isAutumn: Math.hypot(tx - 47, tz - 12) < 42,
+      isVolc: Math.hypot(tx + 5, tz + 47) < 44
     });
   }
 
@@ -5140,7 +5178,8 @@ function createEarlyOpenFieldArena(parentScene) {
   if (foliageHiInst.instanceColor) foliageHiInst.instanceColor.needsUpdate = true;
   root.add(trunkInst, foliageLoInst, foliageHiInst);
 
-  const rockCount = 65;
+  // 5) Instanced Boulders (100 rocks -> 1 draw call!)
+  const rockCount = 100;
   const rockInst = new THREE.InstancedMesh(
     new THREE.DodecahedronGeometry(0.95, 0),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.90 }),
@@ -5151,23 +5190,28 @@ function createEarlyOpenFieldArena(parentScene) {
   const rColEmber = new THREE.Color(0xb45309);
   for (let i = 0; i < rockCount; i++) {
     let rx = 0, rz = 0;
-    for (let tr = 0; tr < 20; tr++) {
+    for (let tr = 0; tr < 24; tr++) {
       const a = rand() * Math.PI * 2;
-      const rad = 14 + rand() * 48;
+      const rad = 14 + rand() * 76;
       rx = Math.cos(a) * rad;
       rz = Math.sin(a) * rad;
-      if (distPointToSeg(rx, rz, 0, 0, -24, 20) > 4.2 && distPointToSeg(rx, rz, 0, 0, 29, 9) > 4.2 && distPointToSeg(rx, rz, 0, 0, -4, -31) > 4.2) break;
+      let ok = true;
+      for (let ri = 0; ri < roadSegs.length; ri++) {
+        const s = roadSegs[ri];
+        if (distPointToSeg(rx, rz, s[0], s[1], s[2], s[3]) < 4.2) { ok = false; break; }
+      }
+      if (ok) break;
     }
     const ry = getOpenFieldGroundY(rx, rz);
-    const sx = 0.7 + rand() * 1.4;
-    const sy = 0.5 + rand() * 0.9;
-    const sz = 0.7 + rand() * 1.4;
+    const sx = 0.75 + rand() * 1.45;
+    const sy = 0.55 + rand() * 0.95;
+    const sz = 0.75 + rand() * 1.45;
     dummy.position.set(rx, ry + sy * 0.35, rz);
     dummy.rotation.set(rand() * 2, rand() * 3, rand() * 2);
     dummy.scale.set(sx, sy, sz);
     dummy.updateMatrix();
     rockInst.setMatrixAt(i, dummy.matrix);
-    const nearVolc = Math.hypot(rx + 4, rz + 34) < 24;
+    const nearVolc = Math.hypot(rx + 5, rz + 47) < 42;
     rockInst.setColorAt(i, nearVolc ? (i % 3 === 0 ? rColEmber : rColBasalt) : rColMoss);
   }
   rockInst.instanceMatrix.needsUpdate = true;
@@ -5296,23 +5340,42 @@ function getCurrentOpenFieldZoneV21189(px, pz) {
   const zones = state.openField.def.zones || [];
   let best = null, bestDist = Infinity;
   zones.forEach((z) => {
-    const d = Math.hypot(px - z.cx, pz - z.cz);
-    if (d <= z.radius + 5.0 && d < bestDist) {
-      bestDist = d;
-      best = z;
+    const camps = Array.isArray(z.camps) && z.camps.length > 0 ? z.camps : null;
+    if (camps) {
+      camps.forEach((c) => {
+        const d = Math.hypot(px - c.cx, pz - c.cz);
+        if (d <= c.radius + 5.5 && d < bestDist) {
+          bestDist = d;
+          best = {
+            ...z,
+            id: z.id,
+            campId: c.id,
+            name: `${c.label}${c.hasNamed ? ' ★네임드' : ''}`,
+            shortLabel: c.label
+          };
+        }
+      });
+    } else {
+      const d = Math.hypot(px - z.cx, pz - z.cz);
+      if (d <= z.radius + 5.0 && d < bestDist) {
+        bestDist = d;
+        best = z;
+      }
     }
   });
   return best || { id: 'trail', floor: 1, name: '🌲 초입 숲길 (탐험 구역)', shortLabel: '숲길', color: '#86efac', isSafe: false };
 }
 
-function spawnOpenFieldMobUnitV21189(zone, isNamed = false, slotIdx = 0) {
+function spawnOpenFieldMobUnitV21189(zone, isNamed = false, slotIdx = 0, camp = null) {
   if (!zone) return null;
+  const targetCamp = camp || { id: zone.id, cx: zone.cx, cz: zone.cz, radius: zone.radius || 14.5, mobCount: zone.mobCount || 6 };
   const dg = DUNGEONS[zone.dungeonId] || { floor: zone.floor, mobHp: 110, mobAtk: 38, midBossHp: 330, midBossAtk: 60, mobExp: 18, mobCol: 26 };
-  const ang = isNamed ? 0 : ((slotIdx / Math.max(1, zone.mobCount || 5)) * Math.PI * 2 + (Math.random() - 0.5) * 0.45);
-  const rad = isNamed ? 0 : (6.0 + Math.random() * 6.5);
+  const cCnt = Math.max(1, targetCamp.mobCount || zone.mobCount || 6);
+  const ang = isNamed ? 0 : ((slotIdx / cCnt) * Math.PI * 2 + (Math.random() - 0.5) * 0.42);
+  const rad = isNamed ? 0 : (4.8 + Math.random() * Math.max(4.0, (targetCamp.radius || 14) - 6.8));
   const pt = {
-    x: zone.cx + (isNamed ? (Math.random() - 0.5) * 2.5 : Math.cos(ang) * rad),
-    z: zone.cz + (isNamed ? (Math.random() - 0.5) * 2.5 : Math.sin(ang) * rad)
+    x: targetCamp.cx + (isNamed ? (Math.random() - 0.5) * 2.2 : Math.cos(ang) * rad),
+    z: targetCamp.cz + (isNamed ? (Math.random() - 0.5) * 2.2 : Math.sin(ang) * rad)
   };
   clampArenaPos(pt);
   const mesh = buildMobMesh(zone.floor, isNamed);
@@ -5320,14 +5383,16 @@ function spawnOpenFieldMobUnitV21189(zone, isNamed = false, slotIdx = 0) {
   mesh.position.set(pt.x, gy, pt.z);
   scene.add(mesh);
 
-  const hpVal = Math.max(40, Math.round(isNamed ? (dg.midBossHp || 400) : (dg.mobHp || 120)));
+  // V21.191: Open Field Zone Named (Mid-Boss) HP x3.5 for engaging field boss combat!
+  const hpVal = Math.max(40, Math.round(isNamed ? ((dg.midBossHp || 400) * 3.5) : (dg.mobHp || 120)));
   const atkVal = Math.max(15, Math.round(isNamed ? (dg.midBossAtk || 70) : (dg.mobAtk || 40)));
   const mobObj = {
-    id: `of_${zone.id}_${isNamed ? 'named' : 'm' + slotIdx}_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+    id: `of_${targetCamp.id}_${isNamed ? 'named' : 'm' + slotIdx}_${Date.now()}_${Math.floor(Math.random() * 999)}`,
     name: isNamed ? zone.namedName : zone.mobName,
     isMidBoss: Boolean(isNamed),
     isOpenFieldMob: true,
     zoneId: zone.id,
+    campId: targetCamp.id,
     zoneFloor: zone.floor,
     zoneDungeonId: zone.dungeonId,
     slotIdx,
@@ -5459,14 +5524,22 @@ function drawOpenFieldMinimapV21189() {
   ctx.clip();
 
   const zones = state.openField.def?.zones || [];
-  ctx.strokeStyle = 'rgba(180, 152, 112, 0.40)';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(180, 152, 112, 0.42)';
+  ctx.lineWidth = 2.2;
   zones.forEach((z) => {
-    const [zx, zz] = toMap(z.cx, z.cz);
+    const camps = Array.isArray(z.camps) && z.camps.length > 0 ? z.camps : [{ cx: z.cx, cz: z.cz, radius: z.radius, hasNamed: true }];
+    const [c0x, c0z] = toMap(camps[0].cx, camps[0].cz);
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    ctx.lineTo(zx, zz);
+    ctx.lineTo(c0x, c0z);
     ctx.stroke();
+    for (let ci = 1; ci < camps.length; ci++) {
+      const [ckx, ckz] = toMap(camps[ci].cx, camps[ci].cz);
+      ctx.beginPath();
+      ctx.moveTo(c0x, c0z);
+      ctx.lineTo(ckx, ckz);
+      ctx.stroke();
+    }
   });
 
   ctx.beginPath();
@@ -5478,19 +5551,23 @@ function drawOpenFieldMinimapV21189() {
   ctx.stroke();
 
   zones.forEach((z) => {
-    const [zx, zz] = toMap(z.cx, z.cz);
-    const zr = (z.radius / mapR) * (cx - 6);
-    ctx.beginPath();
-    ctx.arc(zx, zz, zr, 0, Math.PI * 2);
-    ctx.fillStyle = `${z.color}24`;
-    ctx.fill();
-    ctx.strokeStyle = `${z.color}aa`;
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    const camps = Array.isArray(z.camps) && z.camps.length > 0 ? z.camps : [{ cx: z.cx, cz: z.cz, radius: z.radius, hasNamed: true }];
+    camps.forEach((c) => {
+      const [zx, zz] = toMap(c.cx, c.cz);
+      const zr = Math.max(5.5, (c.radius / mapR) * (cx - 6));
+      ctx.beginPath();
+      ctx.arc(zx, zz, zr, 0, Math.PI * 2);
+      ctx.fillStyle = `${z.color}${c.hasNamed ? '30' : '1f'}`;
+      ctx.fill();
+      ctx.strokeStyle = `${z.color}${c.hasNamed ? 'dd' : '88'}`;
+      ctx.lineWidth = c.hasNamed ? 1.2 : 0.9;
+      ctx.stroke();
+    });
+    const [lx, lz] = toMap(z.cx, z.cz);
     ctx.fillStyle = z.color;
     ctx.font = 'bold 9px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`${z.floor}F`, zx, zz + 3);
+    ctx.fillText(`${z.floor}F`, lx, lz + 3);
   });
 
   state.mobs.forEach((m) => {
@@ -5567,9 +5644,11 @@ function updateOpenFieldFrameV21189(dt, cvx = 0, cvz = 0) {
       of.respawnQueue.splice(ri, 1);
       const zObj = (of.def?.zones || []).find((z) => z.id === rq.zoneId);
       if (zObj) {
-        const mNew = spawnOpenFieldMobUnitV21189(zObj, rq.isNamed, rq.slotIdx);
+        const campObj = (zObj.camps || []).find((c) => c.id === rq.campId) || null;
+        const mNew = spawnOpenFieldMobUnitV21189(zObj, rq.isNamed, rq.slotIdx, campObj);
         if (mNew && rq.isNamed) {
           combatVfx.spawnSkillWave({ x: mNew.x, z: mNew.z, color: 0xfde047, maxRadius: 4.5, duration: 0.45 });
+          showToast(`⚠️ [${zObj.shortLabel} · ${mNew.name}]이(가) 다시 출현했습니다!`);
         }
       }
     }
@@ -5688,6 +5767,12 @@ function handleOpenFieldMobKilledV21189(mob) {
       gotImportantDrop = true;
       pushOpenFieldLootFeedV21189({ item: d1 });
     }
+    if (zInfo.midbossCoreChance > 0 && Math.random() < Math.min(0.85, zInfo.midbossCoreChance * luckMult)) {
+      save.relicCores = Math.max(0, Math.floor(Number(save.relicCores || 0))) + 1;
+      gotImportantDrop = true;
+      spawnFloatingText('🔮 세트 코어 +1!', mob.x, mob.z, '#e879f9');
+      pushOpenFieldLootFeedV21189({ title: '🔮 [세트 코어] x1 획득!', sub: `${mob.name} 희귀 드랍`, borderColor: '#c084fc' });
+    }
     const mDrop = rollSafeMaterialDrop(fl, 'midboss');
     if (mDrop) {
       addMaterial(save, mDrop.matId, mDrop.qty);
@@ -5699,13 +5784,14 @@ function handleOpenFieldMobKilledV21189(mob) {
     const cDrops = (rollSafeConsumableDrop(fl, 'midboss') || []).filter((c) => c?.itemId && !isRemovedConsumableId(c.itemId) && !isGiftBoxConsumableId(c.itemId));
     cDrops.forEach((c) => addConsumable(save, c.itemId, c.qty));
   } else {
-    if (Math.random() < Math.min(0.55, Math.max(0.11, MOB_DROP_CHANCE * 1.35) * luckMult)) {
+    // V21.192: Infinite Open Field balanced normal mob drop rate (3.2% base, 4.8% with Luck Booster; stone 6.5%)!
+    if (Math.random() < Math.min(0.18, 0.032 * luckMult)) {
       const drop = generateLootItem({ floorNum: fl, jobId: save.jobId, sourceKind: 'mob' });
       addGearToBagOrStorage(save, drop);
       gotImportantDrop = true;
       pushOpenFieldLootFeedV21189({ item: drop });
     }
-    if (Math.random() < 0.14) {
+    if (Math.random() < 0.065) {
       save.stone = (save.stone || 0) + 1;
       spawnFloatingText('💎 강화석 +1', mob.x, mob.z, '#38bdf8');
     }
@@ -5717,12 +5803,17 @@ function handleOpenFieldMobKilledV21189(mob) {
 
   const zoneObj = (of.def?.zones || []).find((z) => z.id === mob.zoneId);
   if (zoneObj) {
+    const respSec = mob.isMidBoss ? (zoneObj.namedRespawnSec || 65.0) : (zoneObj.mobRespawnSec || 7.0);
     of.respawnQueue.push({
       zoneId: zoneObj.id,
+      campId: mob.campId || zoneObj.id,
       isNamed: Boolean(mob.isMidBoss),
       slotIdx: Number(mob.slotIdx || 0),
-      timer: mob.isMidBoss ? (zoneObj.namedRespawnSec || 18.0) : (zoneObj.mobRespawnSec || 8.0)
+      timer: respSec
     });
+    if (mob.isMidBoss) {
+      showToast(`⏳ [${mob.name}] 처치! 다음 출현까지 약 ${Math.round(respSec)}초 남았습니다.`);
+    }
   }
 
   const nowTs = Date.now();
@@ -5836,10 +5927,18 @@ async function startOpenFieldV21189(fieldId = 'field_1t_early', opts = {}) {
   document.getElementById('hud-floor-tag').textContent = `FIELD // ${fDef.shortName}`;
 
   (fDef.zones || []).forEach((zone) => {
-    for (let si = 0; si < (zone.mobCount || 5); si++) {
-      spawnOpenFieldMobUnitV21189(zone, false, si);
-    }
-    spawnOpenFieldMobUnitV21189(zone, true, 0);
+    const camps = Array.isArray(zone.camps) && zone.camps.length > 0
+      ? zone.camps
+      : [{ id: zone.id, cx: zone.cx, cz: zone.cz, radius: zone.radius, mobCount: zone.mobCount || 6, hasNamed: true }];
+    camps.forEach((camp) => {
+      const mCnt = camp.mobCount || zone.mobCount || 6;
+      for (let si = 0; si < mCnt; si++) {
+        spawnOpenFieldMobUnitV21189(zone, false, si, camp);
+      }
+      if (camp.hasNamed) {
+        spawnOpenFieldMobUnitV21189(zone, true, 0, camp);
+      }
+    });
   });
 
   setOpenFieldHudVisibleV21189(true);
@@ -8379,13 +8478,19 @@ function updateMobHpBarsFrame() {
       continue;
     }
 
-    if (isOpenFieldActive() && Math.hypot(m.x - state.player.x, m.z - state.player.z) > 34) {
-      if (m.hpVisible) {
-        el.style.display = 'none';
-        if (m.saoSideEl) m.saoSideEl.style.display = 'none';
-        m.hpVisible = false;
+    if (isOpenFieldActive()) {
+      const distMob = Math.hypot(m.x - state.player.x, m.z - state.player.z);
+      const inSafeNow = Math.hypot(state.player.x, state.player.z) <= OPEN_FIELD_SAFE_RADIUS_V21189;
+      const engagedNow = Boolean(m.aggroActive) || (m.hp < m.maxHp);
+      const maxShowDist = m.isMidBoss ? 15.0 : 12.0;
+      if ((inSafeNow && !engagedNow) || (!engagedNow && distMob > maxShowDist) || distMob > 26.0) {
+        if (m.hpVisible) {
+          el.style.display = 'none';
+          if (m.saoSideEl) m.saoSideEl.style.display = 'none';
+          m.hpVisible = false;
+        }
+        continue;
       }
-      continue;
     }
     const mGroundY = getCombatGroundY(m.x, m.z);
     const headY = mGroundY + (m.isMidBoss ? 2.55 : 1.85);
@@ -21563,10 +21668,11 @@ function updateMobs(dt) {
       const distHome = Math.hypot(m.x - (m.homeX || 0), m.z - (m.homeZ || 0));
       const playerInSafe = Math.hypot(state.player.x, state.player.z) <= OPEN_FIELD_SAFE_RADIUS_V21189;
 
-      if (distPlayer > 48 && !m.aggroActive && distHome < 2.5) {
-        if (mCtrl) { mCtrl.setLocomotion('idle', 0.6); mCtrl.update(dt); }
+      if (distPlayer > 52 && !m.aggroActive && distHome < 2.5) {
+        if (m.mesh && m.mesh.visible) m.mesh.visible = false;
         return;
       }
+      if (m.mesh && !m.mesh.visible) m.mesh.visible = true;
 
       if (m.aggroActive && (distHome > 23.0 || distPlayer > 25.0 || playerInSafe || state.player.downed)) {
         m.aggroActive = false;
@@ -27005,7 +27111,7 @@ function updateHud() {
       }
       const onlineCnt = getOpenFieldOnlineCountV21189(state.openField.id);
       const aliveInZone = zNow && !zNow.isSafe && zNow.floor >= 1
-        ? state.mobs.filter((m) => m && m.hp > 0 && m.zoneId === zNow.id).length
+        ? state.mobs.filter((m) => m && m.hp > 0 && (zNow.campId ? m.campId === zNow.campId : m.zoneId === zNow.id)).length
         : state.mobs.length;
       document.getElementById('boss-hud-floor').textContent = zNow?.isSafe ? '안전 광장' : `${flForIco}F 구역`;
       document.getElementById('boss-hud-name').textContent = zNow ? zNow.name : '🌱 초입던전';
@@ -28567,8 +28673,25 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_192Note = {
+    version: 'v2.1.192 (현재 버전)',
+    date: '2026-12-11',
+    items: [
+      '[초입던전 대형 확장 — 지역당 사냥 스팟 3군데씩 총 9구역 · 쫄몹 54마리 배치] 오픈필드 규모를 지름 184m(208×208m 숲 지형)로 확장해 1F 돼지 3군데(18마리+네임드) · 2F 고블린 3군데(18마리+네임드) · 3F 마그마 3군데(18마리+네임드)로 분산 배치하고, 52m 밖 원거리 몹 자동 슬립(LOD)으로 모바일 프레임 최적화까지 적용',
+      '[무한 사냥 기준 쫄몹 드랍률 하향 & 네임드 리젠 쿨타임 연장] 오픈필드 쫄몹 장비 드랍률을 11% → 3.2%(행운 4.8%) · 강화석 14% → 6.5%로 현실화하고, 구역 네임드(중간보스) 리젠 쿨타임을 1F 65초 · 2F 75초 · 3F 90초로 늘려 네임드 토벌 가치를 강화 (재출현 시 필드 알림 표시)'
+    ]
+  };
+  const v2_1_191Note = {
+    version: 'v2.1.191',
+    date: '2026-12-11',
+    items: [
+      '[모바일 가로모드 미니맵 ↔ 조이스틱 겹침 수정] 가로모드 전용 컴팩트 미니맵(90px · top 48px)을 분리 적용해 좌측 상단 체력바와 좌측 하단 조이스틱 사이에 겹침 없이 깔끔하게 배치',
+      '[오픈필드 원거리 네임드/몬스터 체력바 숨김] 중앙 안전 광장이나 먼 거리에서는 체력바·이름표가 보이지 않고, 전방 근접(일반 몹 12m · 네임드 15m) 또는 전투 돌입 시에만 표시되도록 개선',
+      '[오픈필드 구역 네임드(중간보스) 체력 3.5배 상향] 초입던전 구역 네임드가 너무 빠르게 처치되지 않도록 체력을 3.5배 상향(1F 1,155 / 2F 3,220 / 3F 6,965)해 필드 중간보스다운 전투 손맛을 강화'
+    ]
+  };
   const v2_1_190Note = {
-    version: 'v2.1.190 (현재 버전)',
+    version: 'v2.1.190',
     date: '2026-12-11',
     items: [
       '[초입던전 오픈필드 하늘·안개 밝기 복구 & 바닥 격자 제거] 입장 시 밤 하늘(0x090f1d)과 검은 안개, 구형 바닥 격자가 덮어씌워지던 초기화 순서 버그를 수정해 밝고 화창한 낮 숲 하늘과 부드러운 원경 시야를 복구',
@@ -30841,7 +30964,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -31019,8 +31142,8 @@ function renderTowerModal(opts = {}) {
         const cpOk = myCpNow >= z.recCp * 0.90;
         return `
           <div class="sao-of-zchip" style="border-color:${z.color}66">
-            <strong style="color:${z.color}">${z.shortLabel}</strong>
-            <span>${z.mobName} · ${z.namedName}</span>
+            <strong style="color:${z.color}">${z.shortLabel} (${(z.camps?.length || 1)}곳 · ${(z.camps || []).reduce((s, c) => s + (c.mobCount || 6), 0) || z.mobCount}마리)</strong>
+            <span>${z.mobName} · ★${z.namedName}</span>
             <small>적정 <b style="color:${cpOk ? '#4ade80' : '#fca5a5'}">${z.recCp.toLocaleString()}</b> · ${namedCleared ? '✔ 보스 해금됨' : '🔒 네임드 처치 시 보스 해금'}</small>
           </div>
         `;
@@ -32344,7 +32467,7 @@ function animate(now) {
             }
           }
         }
-        const outOfBounds = p.traveled >= p.maxDist || Math.hypot(p.x, p.z) > (isOpenFieldActive() ? 66.0 : 17.6);
+        const outOfBounds = p.traveled >= p.maxDist || Math.hypot(p.x, p.z) > (isOpenFieldActive() ? 98.0 : 17.6);
         if (consumed || outOfBounds) {
           scene.remove(p.mesh);
           if (p.mat) p.mat.dispose();
@@ -32394,7 +32517,7 @@ function animate(now) {
           }
         }
 
-        const outOfBounds = p.traveled >= p.maxDist || Math.hypot(p.x, p.z) > (isOpenFieldActive() ? 66.0 : 17.2);
+        const outOfBounds = p.traveled >= p.maxDist || Math.hypot(p.x, p.z) > (isOpenFieldActive() ? 98.0 : 17.2);
         if (hitTarget || outOfBounds) {
           scene.remove(p.mesh);
           if (p.mat) p.mat.dispose();
@@ -32607,7 +32730,7 @@ function animate(now) {
       const camDirX = Math.sin(combatTpsCam.yaw);
       const camDirZ = Math.cos(combatTpsCam.yaw);
 
-      const safeCamRadius = isOpenFieldActive() ? 65.5 : 21.5;
+      const safeCamRadius = isOpenFieldActive() ? 96.0 : 21.5;
       const pxNow = state.player.x;
       const pzNow = state.player.z;
       const bDot = pxNow * camDirX + pzNow * camDirZ;
@@ -33140,7 +33263,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.190';
+const SAO_CLIENT_VERSION = '2.1.192';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -49679,16 +49802,34 @@ function ensureResponsivePcLandscapeUI() {
         text-overflow: ellipsis;
         max-width: 100%;
       }
-      body.sao-vp-pc .sao-of-minimap,
-      body.sao-vp-wide .sao-of-minimap {
+      /* Mobile Landscape: compact minimap tucked cleanly between top-left HP bar & bottom-left joystick (ZERO overlap!) */
+      body.sao-vp-mobile-landscape .sao-of-minimap {
+        top: 48px !important;
+        left: max(10px, env(safe-area-inset-left)) !important;
+        right: auto !important;
+        width: 90px !important;
+        padding: 3px 4px !important;
+        gap: 2px !important;
+        border-radius: 10px !important;
+      }
+      body.sao-vp-mobile-landscape #sao-of-mm-canvas {
+        width: 78px !important;
+        height: 78px !important;
+      }
+      body.sao-vp-mobile-landscape .sao-of-mm-head,
+      body.sao-vp-mobile-landscape .sao-of-mm-foot {
+        font-size: 8.5px !important;
+        line-height: 1.1 !important;
+      }
+      /* PC Desktop: spacious top-left minimap */
+      body.sao-vp-pc .sao-of-minimap {
         top: 94px;
         left: 20px;
         width: 138px;
         padding: 6px;
         gap: 4px;
       }
-      body.sao-vp-pc #sao-of-mm-canvas,
-      body.sao-vp-wide #sao-of-mm-canvas {
+      body.sao-vp-pc #sao-of-mm-canvas {
         width: 124px;
         height: 124px;
       }
@@ -49709,8 +49850,12 @@ function ensureResponsivePcLandscapeUI() {
         width: 196px;
         pointer-events: none;
       }
-      body.sao-vp-pc .sao-of-lootfeed,
-      body.sao-vp-wide .sao-of-lootfeed {
+      body.sao-vp-mobile-landscape .sao-of-lootfeed {
+        top: 86px !important;
+        right: max(10px, env(safe-area-inset-right)) !important;
+        width: 172px !important;
+      }
+      body.sao-vp-pc .sao-of-lootfeed {
         top: 122px;
         right: 20px;
         width: 232px;
