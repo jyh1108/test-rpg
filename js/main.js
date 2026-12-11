@@ -18207,7 +18207,9 @@ function performAttack(skillObj = null) {
   // Manual directional aim: orient to joystick/WASD if held, otherwise keep exact facing direction, then plant feet & swing in place
   const moveIn = getCurrentMoveInputVec();
   const tpsAtkMode = getCombatTpsMode();
-  if (tpsAtkMode === 'lockon') {
+  if (state.player._keepAimFromChargeV21199) {
+    // Keep exact locked direction established when the skill was cast (prevents mid-charge WASD twisting!)
+  } else if (tpsAtkMode === 'lockon') {
     const lk = getCombatTpsLockTarget();
     if (lk && Math.hypot(lk.x - state.player.x, lk.z - state.player.z) > 0.15) {
       state.player.rotY = Math.atan2(lk.x - state.player.x, lk.z - state.player.z);
@@ -18391,6 +18393,7 @@ function performAttack(skillObj = null) {
     state.player.dashDirX = aimX;
     state.player.dashDirZ = aimZ;
     state.player.dashSparkDone = false;
+    state.player.isSkillLunge = true;
     state.player.invulnTimer = invuln;
   };
 
@@ -26502,7 +26505,8 @@ function startGuardHold() {
   if (isBossCutinBlocking()) return;
   if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
-  if ((state.player.skillLockTimer || 0) > 0 || state.player.skillCharge) return;
+  const _hasSkillEvBlk = Array.isArray(state.pendingSkillEvents) && state.pendingSkillEvents.some((ev) => ev && !ev.isBasicAttack && ev.owner !== 'duel_opp' && ev.owner !== 'remote_peer');
+  if ((state.player.skillLockTimer || 0) > 0 || state.player.skillCharge || _hasSkillEvBlk) return;
   if ((state.player.guardCd || 0) > 0) return;
   if ((state.player.guardTimer || 0) > 0) {
     guardHoldActive = true;
@@ -26984,7 +26988,8 @@ window.addEventListener('orientationchange', () => {
 function triggerAttack() {
   if (isBossCutinBlocking()) return;
   if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
-  if ((state.player.skillLockTimer || 0) > 0 || state.player.skillCharge) return;
+  const _hasSkillEvBlk = Array.isArray(state.pendingSkillEvents) && state.pendingSkillEvents.some((ev) => ev && !ev.isBasicAttack && ev.owner !== 'duel_opp' && ev.owner !== 'remote_peer');
+  if ((state.player.skillLockTimer || 0) > 0 || state.player.skillCharge || _hasSkillEvBlk) return;
   if ((state.player.guardTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   if (state.player.atkCd > 0) return;
@@ -27012,7 +27017,9 @@ function getCurrentMoveInputVec() {
 
 function triggerDodge() {
   if (isBossCutinBlocking()) return;
-  if (state.mode !== 'combat' || state.player.dodgeCd > 0 || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
+  // V21.199: Allow Dodge Roll to cancel ANY active skill (including skill lunges!), blocking only double-rolling during an active dodge!
+  const isAlreadyRolling = state.player.dashTimer > 0 && !state.player.isSkillLunge;
+  if (state.mode !== 'combat' || state.player.dodgeCd > 0 || state.player.downed || isAlreadyRolling || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
   const stats = getPlayerStats();
   const { mx, mz, len } = getCurrentMoveInputVec();
@@ -27031,6 +27038,7 @@ function triggerDodge() {
   state.player.dashDirX = dirX;
   state.player.dashDirZ = dirZ;
   state.player.dashSparkDone = false;
+  state.player.isSkillLunge = false;
   if ((state.player.rootTimer || 0) > 0 || (state.player.mudSlowTimer || 0) > 0) {
     const wasRoot = (state.player.rootTimer || 0) > 0;
     clearPlayerRootSnare();
@@ -27038,12 +27046,22 @@ function triggerDodge() {
     spawnFloatingText(wasRoot ? '💨 속박 탈출!' : '💨 둔화 탈출!', state.player.x, state.player.z, wasRoot ? '#86efac' : '#e7e5e4');
   }
   state.player.faceLockTimer = 0;
+  state.player._localHitstop = 0;
   if (typeof cancelActiveSkillCharge === 'function') cancelActiveSkillCharge({ clearAnim: true });
   cancelPlayerGuard(0.6);
   state.player.swingTimer = 0;
   state.player.skillLockTimer = 0;
-  state.pendingSkillEvents = [];
-  if (state.player.mesh?.userData?.animCtrl) state.player.mesh.userData.animCtrl.triggerDodge(0.32);
+  if (Array.isArray(state.pendingSkillEvents)) {
+    state.pendingSkillEvents = state.pendingSkillEvents.filter((ev) => ev && (ev.owner === 'duel_opp' || ev.owner === 'remote_peer'));
+  }
+  const dCtrl = state.player.mesh?.userData?.animCtrl;
+  if (dCtrl) {
+    if (typeof dCtrl.cancelSkillCharge === 'function') dCtrl.cancelSkillCharge();
+    if (typeof dCtrl.forceResetWeaponGlow === 'function') dCtrl.forceResetWeaponGlow();
+    if ('actionType' in dCtrl) dCtrl.actionType = null;
+    if ('actionTimer' in dCtrl) dCtrl.actionTimer = 0;
+    dCtrl.triggerDodge(0.32);
+  }
   combatVfx.spawnSkillWave({ x: state.player.x, z: state.player.z, color: 0x34d399, maxRadius: 1.1, duration: 0.22 });
   if (state.combatType === 'duel') {
     saoRtdbDuelSync.recordAction('dodge', 0);
@@ -27531,7 +27549,8 @@ function startSkillChargeCast(slotIdx, skillObj) {
   if (!skillObj || !save) return;
   if (isBossCutinBlocking()) return;
   if (state.mode !== 'combat' || state.player.downed || state.player.dashTimer > 0 || (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) return;
-  if ((state.player.skillLockTimer || 0) > 0 || state.player.skillCharge) return;
+  const _hasSkillEvBlk = Array.isArray(state.pendingSkillEvents) && state.pendingSkillEvents.some((ev) => ev && !ev.isBasicAttack && ev.owner !== 'duel_opp' && ev.owner !== 'remote_peer');
+  if ((state.player.skillLockTimer || 0) > 0 || state.player.skillCharge || _hasSkillEvBlk) return;
   if (state.combatType === 'duel' && state.duel?.phase !== 'fight') return;
 
   const cdKey = slotIdx === 3 ? 'sk3Cd' : (slotIdx === 2 ? 'sk2Cd' : 'sk1Cd');
@@ -27642,7 +27661,9 @@ function startSkillChargeCast(slotIdx, skillObj) {
 
     const minCd = slotIdx === 1 ? 3.5 : 4.0;
     state.player[cdKey] = Math.max(minCd, castSkill.cd * (1 - sNow.cdr));
+    state.player._keepAimFromChargeV21199 = true;
     performAttack(castSkill);
+    state.player._keepAimFromChargeV21199 = false;
   });
 
   chargeRec.cancelAudio = handle.cancel;
@@ -29501,11 +29522,17 @@ function runWithBypassedNativeConfirm(fn) {
   }
 }
 
-function closeSaoActionConfirmModal() {
+let _saoActionConfirmCancelFn = null;
+function closeSaoActionConfirmModal(runCancelCb = false) {
+  const cancelCb = runCancelCb ? _saoActionConfirmCancelFn : null;
   _saoActionConfirmPendingFn = null;
+  _saoActionConfirmCancelFn = null;
   const modal = document.getElementById('modal-sao-confirm');
   if (modal) modal.classList.add('hidden');
   if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
+  if (typeof cancelCb === 'function') {
+    try { cancelCb(); } catch (err) { console.error('[SAO Confirm Cancel]', err); }
+  }
 }
 
 function openSaoActionConfirmModal({
@@ -29518,7 +29545,8 @@ function openSaoActionConfirmModal({
   okText = '확인',
   cancelText = '취소',
   tone = 'cyan',
-  onConfirm = null
+  onConfirm = null,
+  onCancel = null
 } = {}) {
   const modal = document.getElementById('modal-sao-confirm');
   if (!modal) {
@@ -29568,6 +29596,7 @@ function openSaoActionConfirmModal({
   }
 
   _saoActionConfirmPendingFn = typeof onConfirm === 'function' ? onConfirm : null;
+  _saoActionConfirmCancelFn = typeof onCancel === 'function' ? onCancel : null;
   if (state.mode === 'combat' && typeof resetMovementInput === 'function') {
     resetMovementInput();
   }
@@ -29578,9 +29607,9 @@ function openSaoActionConfirmModal({
 (function bindSaoActionConfirmModal() {
   const modal = document.getElementById('modal-sao-confirm');
   if (!modal) return;
-  document.getElementById('btn-sao-ac-cancel')?.addEventListener('click', closeSaoActionConfirmModal);
+  document.getElementById('btn-sao-ac-cancel')?.addEventListener('click', () => closeSaoActionConfirmModal(true));
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) closeSaoActionConfirmModal();
+    if (e.target === modal) closeSaoActionConfirmModal(true);
   });
   let busy = false;
   document.getElementById('btn-sao-ac-ok')?.addEventListener('click', async () => {
@@ -29597,39 +29626,65 @@ function openSaoActionConfirmModal({
   });
 })();
 
-document.getElementById('btn-open-menu').addEventListener('click', () => {
+function requestCombatReturnToTownV21199() {
+  if (state.mode !== 'combat') {
+    enterTown();
+    return;
+  }
+  if (state.combatType === 'duel' && state.duel && !state.duel.settled) {
+    const isAiDuelNow = Boolean(state.duel.isAi);
+    openSaoActionConfirmModal({
+      tag: 'SYSTEM // DUEL FORFEIT',
+      emblem: '🏳️',
+      title: '결투 기권 및 귀환',
+      descHtml: '진행 중인 결투를 기권하고 거점 마을로 돌아갈까요?',
+      subText: isAiDuelNow ? 'AI 결투는 내기가 차감되지 않습니다.' : '기권 시 걸어둔 내기(Col)를 잃게 됩니다.',
+      okText: '🏳️ 결투 기권',
+      tone: 'danger',
+      onConfirm: () => {
+        if (!state.duel?.isAi) leaveOnlineDuelRoom(true);
+        finishDuelMatch('lose', '🏳️ 결투를 기권하여 패배했습니다.');
+      }
+    });
+    return;
+  }
+  if (typeof isOpenFieldActive === 'function' && isOpenFieldActive()) {
+    const ofName = state.openField?.def?.shortName || '오픈필드';
+    openSaoActionConfirmModal({
+      tag: 'SYSTEM // TOWN RETURN',
+      emblem: '🏰',
+      title: '거점 마을로 복귀',
+      badgeText: `${ofName} 사냥 중`,
+      descHtml: `<strong>${ofName}</strong> 사냥을 마치고 <strong>거점 마을</strong>로 복귀할까요?`,
+      subText: '지금까지 획득한 장비·재료·경험치·재화는 모두 안전하게 저장됩니다.',
+      okText: '🏰 마을로 복귀',
+      tone: 'cyan',
+      onConfirm: () => {
+        if (typeof persistSave === 'function') persistSave();
+        enterTown();
+      }
+    });
+    return;
+  }
+  const locTag = state.combatType === 'boss'
+    ? `${state.currentFloor || 1}층 보스전 진행 중`
+    : `${state.currentFloor || 1}층 던전 전투 중`;
+  openSaoActionConfirmModal({
+    tag: 'SYSTEM // TOWN RETURN',
+    emblem: '🏰',
+    title: '거점 마을로 복귀',
+    badgeText: locTag,
+    descHtml: '전투를 중단하고 <strong>거점 마을</strong>로 귀환할까요?',
+    subText: '전투 도중 귀환하면 현재 스테이지 클리어 보상은 획득할 수 없습니다.',
+    okText: '🏰 마을로 복귀',
+    tone: 'cyan',
+    onConfirm: () => enterTown()
+  });
+}
+
+document.getElementById('btn-open-menu')?.addEventListener('click', () => {
   if (state.mode === 'combat') {
-    if (state.combatType === 'duel' && state.duel && !state.duel.settled) {
-      const isAiDuelNow = Boolean(state.duel.isAi);
-      openSaoActionConfirmModal({
-        tag: 'SYSTEM // DUEL FORFEIT',
-        emblem: '🏳️',
-        title: '결투 기권 및 귀환',
-        descHtml: '진행 중인 결투를 기권하고 거점 마을로 돌아갈까요?',
-        subText: isAiDuelNow ? 'AI 결투는 내기가 차감되지 않습니다.' : '기권 시 걸어둔 내기(Col)를 잃게 됩니다.',
-        okText: '🏳️ 결투 기권',
-        tone: 'danger',
-        onConfirm: () => {
-          if (!state.duel?.isAi) leaveOnlineDuelRoom(true);
-          finishDuelMatch('lose', '🏳️ 결투를 기권하여 패배했습니다.');
-        }
-      });
-    } else {
-      const locTag = state.combatType === 'boss'
-        ? `${state.currentFloor || 1}층 보스전 진행 중`
-        : `${state.currentFloor || 1}층 던전 전투 중`;
-      openSaoActionConfirmModal({
-        tag: 'SYSTEM // TOWN RETURN',
-        emblem: '🏰',
-        title: '거점 마을로 복귀',
-        badgeText: locTag,
-        descHtml: '전투를 중단하고 <strong>거점 마을</strong>로 귀환할까요?',
-        subText: '전투 도중 귀환하면 현재 스테이지 클리어 보상은 획득할 수 없습니다.',
-        okText: '🏰 마을로 복귀',
-        tone: 'cyan',
-        onConfirm: () => enterTown()
-      });
-    }
+    requestCombatReturnToTownV21199();
   } else {
     renderPartyModal(); document.getElementById('modal-party').classList.remove('hidden');
     if (typeof syncTownChatMiniVisibility === 'function') syncTownChatMiniVisibility();
@@ -29650,8 +29705,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_199Note = {
+    version: 'v2.1.199 (현재 버전)',
+    date: '2026-12-11',
+    items: [
+      '[전투 중 설정 메뉴 [🏰 마을로 복귀] 버튼 미작동 버그 수정] 설정 창 내 전투 중 빠른 메뉴의 [마을로 복귀] 버튼이 존재하지 않는 요소를 호출하던 버그를 수정해 던전·보스전·오픈필드·결투장 어디서나 즉시 확인창을 거쳐 안전하게 거점 마을로 복귀할 수 있도록 수정',
+      '[긴 스킬 시전 중 이동·방향 꺾임 완전 차단 & 회피(구르기) 캔슬 지원] 다단 히트 역경직으로 인해 스킬 3D 모션이 끝나기 전에 이동 잠금이 풀리며 방향이 꺾이던 버그를 해결해 스킬 시전·차지·연타 모션이 완전히 끝날 때까지 이동 및 방향 전환을 확실히 고정하고, 언제든 회피(구르기 / Shift) 입력으로 즉시 스킬을 끊고 회피할 수 있도록 개선'
+    ]
+  };
   const v2_1_198Note = {
-    version: 'v2.1.198 (현재 버전)',
+    version: 'v2.1.198',
     date: '2026-12-11',
     items: [
       '[로스트아크식 쿼터뷰 테스트 버튼 추가 (마을 · 초입던전 · 던전 · 보스전 · 결투장 전 구간 지원)] 화면 우측 상단의 [📐 쿼터뷰] 버튼(PC 단축키 [C])을 누르면 언제든 로스트아크 스타일의 45° 대각선 고정 쿼터뷰(망원 FOV 36~46° · 부드러운 추적 · 화면 기준 이동 · 제자리 공격 근접 자동 조준 · PC 마우스 휠 줌)와 기존 3인칭 시점을 즉시 전환해 테스트할 수 있습니다'
@@ -31988,7 +32051,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -32786,7 +32849,7 @@ function renderPartyModal() {
 
     document.getElementById('btn-sao-combat-return-town')?.addEventListener('click', () => {
       closeAllModals();
-      document.getElementById('btn-party')?.click();
+      requestCombatReturnToTownV21199();
     });
 
     const refreshKeybindRowBtns = () => {
@@ -33291,8 +33354,13 @@ function animate(now) {
       state.player.mp = Math.min(state.player.maxMp, state.player.mp + stats.mpRegen * dt);
     }
 
-    if (state.player.faceLockTimer > 0) state.player.faceLockTimer = Math.max(0, state.player.faceLockTimer - dt);
-    if ((state.player.skillLockTimer || 0) > 0) state.player.skillLockTimer = Math.max(0, state.player.skillLockTimer - dt);
+    // V21.199: Compute local hitstop scale ONCE per frame so skill timers, queued hits & 3D skill animations NEVER drift out of sync!
+    const _playerCombatDtScale = ((state.player._localHitstop || 0) > 0)
+      ? ((state.player._localHitstop = Math.max(0, state.player._localHitstop - dt)), 0.08)
+      : 1.0;
+    const _playerActDt = dt * _playerCombatDtScale;
+    if (state.player.faceLockTimer > 0) state.player.faceLockTimer = Math.max(0, state.player.faceLockTimer - _playerActDt);
+    if ((state.player.skillLockTimer || 0) > 0) state.player.skillLockTimer = Math.max(0, state.player.skillLockTimer - _playerActDt);
 
     if ((state.bossCutinTimer || 0) > 0) {
       state.bossCutinTimer = Math.max(0, state.bossCutinTimer - dt);
@@ -33331,6 +33399,20 @@ function animate(now) {
 
     const tpsModeNow = getCombatTpsMode();
     const len = Math.hypot(mx, mz);
+    const _pCtrlCheck = state.player.mesh?.userData?.animCtrl;
+    const _hasActiveSkillEvents = Array.isArray(state.pendingSkillEvents) && state.pendingSkillEvents.some(
+      (ev) => ev && !ev.isBasicAttack && ev.owner !== 'duel_opp' && ev.owner !== 'remote_peer'
+    );
+    const _isAnimPlayingSkill = Boolean(
+      _pCtrlCheck &&
+      (_pCtrlCheck.actionType === 'skill1' || _pCtrlCheck.actionType === 'skill2' || _pCtrlCheck.actionType === 'skill3') &&
+      (_pCtrlCheck.actionTimer || 0) > 0.02
+    );
+    const isSkillCastingLocked = Boolean(
+      (state.player.skillLockTimer || 0) > 0 ||
+      _hasActiveSkillEvents ||
+      _isAnimPlayingSkill
+    );
     let cvx = 0, cvz = 0;
     if (state.player.dashTimer > 0 && !state.player.downed) {
       engageCombatOnPlayerAction();
@@ -33346,6 +33428,7 @@ function animate(now) {
       clampArenaPos(state.player);
       state.player.rotY = Math.atan2(state.player.dashDirX, state.player.dashDirZ);
       state.player.dashTimer = Math.max(0, state.player.dashTimer - dt);
+      if (state.player.dashTimer <= 0) state.player.isSkillLunge = false;
       if (!state.player.dashSparkDone && progress >= 0.4) {
         state.player.dashSparkDone = true;
         combatVfx.spawnHitSparks({ x: state.player.x, y: 0.45, z: state.player.z, color: 0x34d399, count: 5 });
@@ -33354,18 +33437,9 @@ function animate(now) {
       if ((state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) {
         cancelActiveSkillCharge({ clearAnim: true });
       } else {
+        // V21.199: Keep feet & aim firmly planted during skill charge (only Dodge Roll cancels!)
         cvx = 0;
         cvz = 0;
-        if (tpsModeNow === 'lockon') {
-          const lkCh = getCombatTpsLockTarget();
-          if (lkCh && Math.hypot(lkCh.x - state.player.x, lkCh.z - state.player.z) > 0.15) {
-            state.player.rotY = Math.atan2(lkCh.x - state.player.x, lkCh.z - state.player.z);
-          } else if (len > 0.12) {
-            state.player.rotY = Math.atan2(mx / len, mz / len);
-          }
-        } else if (len > 0.12) {
-          state.player.rotY = Math.atan2(mx / len, mz / len);
-        }
         state.player.skillCharge.sparkAccum = (state.player.skillCharge.sparkAccum || 0) + dt;
         if (state.player.skillCharge.sparkAccum >= 0.18) {
           state.player.skillCharge.sparkAccum = 0;
@@ -33374,7 +33448,8 @@ function animate(now) {
           combatVfx.spawnHitSparks({ x: sx, y: 1.15, z: sz, color: state.player.skillCharge.color || 0x38bdf8, count: 5 });
         }
       }
-    } else if (state.player.swingTimer > 0 && !state.player.downed) {
+    } else if ((state.player.swingTimer > 0 || isSkillCastingLocked) && !state.player.downed) {
+      // V21.199: Hard lock movement & rotation for the ENTIRE duration of any skill (only Dodge Roll cancels!)
       cvx = 0;
       cvz = 0;
     } else if (((state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0) && !state.player.downed) {
@@ -33446,7 +33521,7 @@ function animate(now) {
       playerRootVfxMesh.visible = false;
     }
     const isPlayerStunnedNow = (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0;
-    const isSwingingNow = state.player.swingTimer > 0 || (state.player.guardTimer || 0) > 0 || (state.player.rootTimer || 0) > 0 || isPlayerStunnedNow;
+    const isSwingingNow = state.player.swingTimer > 0 || isSkillCastingLocked || Boolean(state.player.skillCharge) || (state.player.guardTimer || 0) > 0 || (state.player.rootTimer || 0) > 0 || isPlayerStunnedNow;
     if (state.player.mesh) {
       const pCtrl = state.player.mesh.userData?.animCtrl;
       state.player.mesh.position.set(state.player.x, getCombatGroundY(state.player.x, state.player.z), state.player.z);
@@ -33455,14 +33530,11 @@ function animate(now) {
         state.player.mesh.rotation.z = (isPlayerStunnedNow && !state.player.downed) ? Math.sin(now * 0.045) * 0.09 : 0;
         pCtrl.staggered = Boolean(isPlayerStunnedNow && !state.player.downed);
         pCtrl.downed = Boolean(state.player.downed);
-        if (state.player.swingTimer > 0) state.player.swingTimer = Math.max(0, state.player.swingTimer - dt);
+        if (state.player.swingTimer > 0) state.player.swingTimer = Math.max(0, state.player.swingTimer - _playerActDt);
         if (!isSwingingNow && len > 0.42 && !state.player.downed) pCtrl.setLocomotion('run', 0.98);
         else if (!isSwingingNow && len > 0.05 && !state.player.downed) pCtrl.setLocomotion('walk', 1.05);
         else pCtrl.setLocomotion('idle', 1.0);
-        const _pHitScale = ((state.player._localHitstop || 0) > 0)
-          ? ((state.player._localHitstop = Math.max(0, state.player._localHitstop - dt)), 0.08)
-          : 1.0;
-        pCtrl.update(dt * _pHitScale);
+        pCtrl.update(_playerActDt);
       } else {
         state.player.mesh.rotation.z = state.player.downed ? Math.PI / 2 : 0;
         if (state.player.swingTimer > 0) {
@@ -33649,7 +33721,7 @@ function animate(now) {
           state.pendingSkillEvents.splice(ei, 1);
           continue;
         }
-        ev.delay -= dt;
+        ev.delay -= isRemoteEv ? dt : _playerActDt;
         if (ev.delay <= 0) {
           state.pendingSkillEvents.splice(ei, 1);
           try { if (ev.fn) ev.fn(); } catch (err) { console.error('[Skill Event Error]', err); }
@@ -34313,7 +34385,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.198';
+const SAO_CLIENT_VERSION = '2.1.199';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
