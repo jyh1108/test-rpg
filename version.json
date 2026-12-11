@@ -1,9 +1,9 @@
 {
-  "version": "2.1.189",
+  "version": "2.1.190",
   "releasedAt": "2026-12-11",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 초입던전 3D 숲 오픈필드 시범 업데이트를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 초입던전 시점·밝기·미니맵·타겟전환 개선 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "타워 2탭 분리(필드던전/보스) + 1T 초입던전 3D 숲 오픈필드(1~3F 3구역 · 언덕 지형 · 10인 멀티 · 미니맵 · 실시간 드랍 피드)"
+  "note": "오픈필드 밝은 낮 하늘·안개 복구 + 시점/락온 클램프 + 전방 12m 타겟전환 제한 + 미니맵 좌상단 분리"
 }
