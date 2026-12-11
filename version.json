@@ -1,9 +1,9 @@
 {
-  "version": "2.1.188",
-  "releasedAt": "2026-12-10",
+  "version": "2.1.189",
+  "releasedAt": "2026-12-11",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 장비 능력치 한글화·던전 몬스터 공격력 조정 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 초입던전 3D 숲 오픈필드 시범 업데이트를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "장비 추가 능력치 영문 표기(focus·sharpness 등) 한글 수정 + 대장간 중앙 패널 1T·유물세트 동기화 + 1~10층 던전 몬스터·중간보스 공격력 약 40% 하향"
+  "note": "타워 2탭 분리(필드던전/보스) + 1T 초입던전 3D 숲 오픈필드(1~3F 3구역 · 언덕 지형 · 10인 멀티 · 미니맵 · 실시간 드랍 피드)"
 }
