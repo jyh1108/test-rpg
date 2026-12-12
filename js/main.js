@@ -217,8 +217,8 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   //   - Zero procedural geometric fallback monsters: floors without GLBs are hard-locked!
   //   - All stats & rewards rescaled strictly by NEW floor number!
   // ============================================================================
-  const OLD_TO_NEW_FLOOR_V21201 = { 1: 1, 2: 2, 3: 6, 4: 9, 5: 14, 6: 18, 7: 26, 8: 17, 9: 15, 10: 30 };
-  const NEW_TO_OLD_FLOOR_V21201 = { 1: 1, 2: 2, 6: 3, 9: 4, 14: 5, 18: 6, 26: 7, 17: 8, 15: 9, 30: 10 };
+  const OLD_TO_NEW_FLOOR_V21201 = { 1: 1, 2: 3, 3: 6, 4: 9, 5: 14, 6: 18, 7: 26, 8: 17, 9: 15, 10: 30 };
+  const NEW_TO_OLD_FLOOR_V21201 = { 1: 1, 2: 2, 3: 2, 6: 3, 9: 4, 14: 5, 18: 6, 26: 7, 17: 8, 15: 9, 30: 10 };
 
   const FLOOR_REWARD_TABLE_V21201 = {
     1:  { mobExp: 16,  mobCol: 24,  clearExp: 48,   clearCol: 140,  clearStone: 2, bossExp: 115,  bossCol: 260,  bossStone: 3  },
@@ -270,8 +270,8 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   const AINCRAD_FLOOR_CATALOG_V21201 = [
     // === 1~10F (Tier 1) ===
     { floor: 1,  legacyFloor: 1,  hasGlb: true,  name: '숲의 폭군 자이언트 보어',   theme: '에메랄드 숲 · 멧돼지 서식지',   dgName: '에메랄드 들멧돼지 숲',    mobName: '성난 들멧돼지',       midBossName: '폭주한 거대 멧돼지',      icon: '🐗' },
-    { floor: 2,  legacyFloor: 2,  hasGlb: true,  name: '그림자 고블린 암살자',      theme: '붉은 숲길 · 고블린 야영지',     dgName: '고블린 약탈단 숲길',      mobName: '쌍검 고블린 약탈자',  midBossName: '고블린 정찰대장',         icon: '🗡️' },
-    { floor: 3,  legacyFloor: 0,  hasGlb: false, name: '은빛 송곳니 늑대 우두머리', theme: '안개 소나무 숲 · 늑대 무리',    dgName: '안개 늑대 협곡',          mobName: '회색 숲 늑대',        midBossName: '무리의 알파 늑대',        icon: '🐺' },
+    { floor: 2,  legacyFloor: 11, hasGlb: true,  name: '은빛 송곳니 웨어울프 군주', theme: '안개 소나무 숲 · 늑대·웨어울프', dgName: '안개 늑대 숲길',          mobName: '회색 숲 늑대',        midBossName: '무리의 알파 늑대',        icon: '🐺' },
+    { floor: 3,  legacyFloor: 2,  hasGlb: true,  name: '그림자 고블린 암살자',      theme: '붉은 숲길 · 고블린 야영지',     dgName: '고블린 약탈단 숲길',      mobName: '쌍검 고블린 약탈자',  midBossName: '고블린 정찰대장',         icon: '🗡️' },
     { floor: 4,  legacyFloor: 0,  hasGlb: false, name: '붉은 갈기 야생 들개 대장',  theme: '황혼 구릉지 · 여우·들개 굴',    dgName: '황혼 여우·들개 구릉',     mobName: '사나운 들개·여우',    midBossName: '송곳니 들개 대장',        icon: '🦊' },
     { floor: 5,  legacyFloor: 0,  hasGlb: false, name: '포자 왕관 킹 슬라임',       theme: '습지 포자림 · 슬라임·버섯 군락', dgName: '포자 버섯 습지',          mobName: '독포자 슬라임·버섯',  midBossName: '거대 왕포자 버섯',        icon: '🍄' },
     { floor: 6,  legacyFloor: 3,  hasGlb: true,  name: '고블린 대마법사',           theme: '화산 룬 폐허 · 마그마 고블린',  dgName: '화산 마그마 단층',        mobName: '마그마 고블린',       midBossName: '마그마 고블린 대장',      icon: '🔮' },
@@ -438,7 +438,7 @@ function isFloorPlayableV21201(floorNum) {
 function getPlayableFloorsV21201() {
   return (typeof window !== 'undefined' && Array.isArray(window._SAO_PLAYABLE_FLOORS_V21201))
     ? window._SAO_PLAYABLE_FLOORS_V21201
-    : [1, 2, 6, 9];
+    : [1, 2, 3, 6, 9];
 }
 
 function getNextPlayableFloorV21201(floorNum) {
@@ -1542,8 +1542,8 @@ if (CRAFT_MATERIALS && typeof CRAFT_MATERIALS === 'object') {
   const f5Base = CRAFT_MATERIALS.mat_f5 || {};
   const floorMatSpecsV21201 = {
     1:  { name: '폭군 보어의 상아',         shortName: '보어 상아',    icon: '🐗', rarityId: 'rare',      desc: '1층 성난 들멧돼지와 자이언트 보어에게서 얻는 날카로운 야수의 상아' },
-    2:  { name: '암살자의 그림자 독침',     shortName: '그림자 독침',  icon: '🗡️', rarityId: 'rare',      desc: '2층 고블린 약탈단과 그림자 고블린 암살자의 독이 서린 단검 파편' },
-    3:  { name: '안개 늑대의 송곳니',       shortName: '늑대 송곳니',  icon: '🐺', rarityId: 'rare',      desc: '3층 안개 숲 늑대 무리에게서 얻는 예리한 늑대 송곳니 (리소스 준비중)' },
+    2:  { name: '웨어울프의 은빛 송곳니',   shortName: '은빛 송곳니',  icon: '🐺', rarityId: 'rare',      desc: '2층 회색 숲 늑대와 은빛 송곳니 웨어울프 군주에게서 얻는 예리한 은빛 송곳니' },
+    3:  { name: '암살자의 그림자 독침',     shortName: '그림자 독침',  icon: '🗡️', rarityId: 'rare',      desc: '3층 고블린 약탈단과 그림자 고블린 암살자의 독이 서린 단검 파편' },
     4:  { name: '황혼 들개의 야성 발톱',    shortName: '들개 발톱',    icon: '🦊', rarityId: 'epic',      desc: '4층 여우·들개 구릉에서 얻는 야수의 발톱 (리소스 준비중)' },
     5:  { name: '포자 슬라임의 점액 핵',    shortName: '포자 핵',      icon: '🍄', rarityId: 'epic',      desc: '5층 슬라임·버섯 습지에서 얻는 농축 포자 핵 (리소스 준비중)' },
     6:  { name: '마그마 비전 보주',         shortName: '비전 보주',    icon: '🔮', rarityId: 'legendary', desc: '6층 마그마 고블린과 고블린 대마법사의 지팡이에서 추출한 용암 마력 보주' },
@@ -1610,6 +1610,11 @@ function rollSafeConsumableDrop(floorNum, source = 'mob') {
 }
 function getSafeFloorBossElement(floorNum) {
   const arch = getFloorArchetypeV21201(floorNum);
+  if (arch === 11) {
+    if (ELEMENTS?.dark) return 'dark';
+    if (ELEMENTS?.ice) return 'ice';
+    return 'none';
+  }
   if (arch === 6) {
     if (ELEMENTS?.wind) return 'wind';
     if (ELEMENTS?.earth) return 'earth';
@@ -1640,6 +1645,11 @@ function getSafeFloorBossElement(floorNum) {
 }
 function getSafeDungeonMobElement(floorNum, isMidBoss = false) {
   const arch = getFloorArchetypeV21201(floorNum);
+  if (arch === 11) {
+    if (ELEMENTS?.dark) return 'dark';
+    if (ELEMENTS?.wind) return 'wind';
+    return 'none';
+  }
   if (arch === 6) {
     if (ELEMENTS?.wind) return 'wind';
     if (ELEMENTS?.earth) return 'earth';
@@ -2557,6 +2567,21 @@ function hydrateCharacter(c) {
     (c.storage || []).forEach(migrateGearItemFloor);
 
     c._floorReorgV21201 = true;
+  }
+
+  // V21.202: Floor 2 Wolf/Werewolf + Floor 3 Goblin promotion smooth compatibility
+  if (!c._wolfF2MigV21202) {
+    if (Array.isArray(c.clearedFloors) && c.clearedFloors.includes(2) && !c.clearedFloors.includes(3)) {
+      if ((c.unlockedFloor || 1) >= 6) {
+        c.clearedFloors.push(3);
+        c.clearedFloors.sort((a, b) => a - b);
+      }
+    }
+    if ((c.unlockedFloor || 1) === 6 && (!Array.isArray(c.clearedFloors) || !c.clearedFloors.includes(3))) {
+      // Keep 6F unlocked if they already reached it!
+      c.unlockedFloor = Math.max(6, Number(c.unlockedFloor || 1));
+    }
+    c._wolfF2MigV21202 = true;
   }
 }
 
@@ -5263,20 +5288,20 @@ const OPEN_FIELD_DEFS_V21189 = [
     tier: 1,
     name: '1T 초입던전 · 에메랄드 숲',
     shortName: '초입던전',
-    badge: '🌱 초입·전초 (1F·2F·6F)',
+    badge: '🌱 초입 (1~3F)',
     color: '#4ade80',
     comingSoon: false,
     minUnlockedFloor: 1,
     maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
-    recCpRange: '600 ~ 7,950',
-    desc: '3개 지역(1F 멧돼지 · 2F 고블린 · 6F 마그마 고블린)마다 3군데씩 총 9개 사냥 스팟(54마리+네임드 3종)이 펼쳐진 대형 숲 오픈필드! (3~5F 신규 몬스터는 리소스 추가 후 순차 개방)',
-    dropSummary: '1F·2F·6F 구간 장비 & 전용 재료 · 네임드(65~90초 리젠) 처치 시 해당 층 보스 해금',
+    recCpRange: '600 ~ 2,010',
+    desc: '3개 지역(1F 멧돼지 · 2F 회색 숲 늑대 · 3F 쌍검 고블린)마다 3군데씩 총 9개 사냥 스팟(54마리+네임드 3종)이 펼쳐진 대형 숲 오픈필드! 원하는 자리에서 자유롭게 파밍하세요.',
+    dropSummary: '1~3F 초입 장비 & 전용 재료(상아·은빛 송곳니·독침) · 네임드(65~90초 리젠) 처치 시 해당 층 보스 해금',
     zones: [
       {
         id: 'z1_boar',
         floor: 1,
         dungeonId: '1-1',
-        name: '1지역 · 에메랄드 초원 (돼지 3구역)',
+        name: '1지역 · 에메랄드 초원 (1F 돼지 3구역)',
         shortLabel: '1F 돼지구역',
         color: '#4ade80',
         cx: -40,
@@ -5295,47 +5320,47 @@ const OPEN_FIELD_DEFS_V21189 = [
         ]
       },
       {
-        id: 'z2_goblin',
+        id: 'z2_wolf',
         floor: 2,
         dungeonId: '2-1',
-        name: '2지역 · 붉은 숲길 (고블린 3구역)',
-        shortLabel: '2F 숲길구역',
-        color: '#fb923c',
+        name: '2지역 · 안개 소나무 숲 (2F 늑대 3구역)',
+        shortLabel: '2F 늑대구역',
+        color: '#60a5fa',
         cx: 47,
         cz: 12,
         radius: 37.0,
         recCp: 1280,
         mobCount: 6,
-        mobName: '쌍검 고블린 약탈자',
-        namedName: '고블린 정찰대장',
+        mobName: '회색 숲 늑대',
+        namedName: '무리의 알파 늑대',
         mobRespawnSec: 7.0,
         namedRespawnSec: 75.0,
         camps: [
-          { id: 'c2_a', label: '2F 단풍길 초입', cx: 32, cz: 10, radius: 14.0, mobCount: 6, hasNamed: false },
-          { id: 'c2_b', label: '2F 동쪽 바위길', cx: 58, cz: -8, radius: 14.5, mobCount: 6, hasNamed: false },
-          { id: 'c2_c', label: '2F 동남 약탈지', cx: 52, cz: 34, radius: 15.5, mobCount: 6, hasNamed: true  }
+          { id: 'c2_a', label: '2F 안개 숲 입구', cx: 32, cz: 10, radius: 14.0, mobCount: 6, hasNamed: false },
+          { id: 'c2_b', label: '2F 동쪽 늑대길', cx: 58, cz: -8, radius: 14.5, mobCount: 6, hasNamed: false },
+          { id: 'c2_c', label: '2F 알파 늑대굴', cx: 52, cz: 34, radius: 15.5, mobCount: 6, hasNamed: true  }
         ]
       },
       {
-        id: 'z3_magma',
-        floor: 6,
-        dungeonId: '6-1',
-        name: '3지역 · 화산숲 고지대 (6F 마그마 3구역)',
-        shortLabel: '6F 마그마',
-        color: '#f43f5e',
+        id: 'z3_goblin',
+        floor: 3,
+        dungeonId: '3-1',
+        name: '3지역 · 붉은 숲길 고지대 (3F 고블린 3구역)',
+        shortLabel: '3F 고블린',
+        color: '#fb923c',
         cx: -5,
         cz: -47,
         radius: 38.0,
-        recCp: 7950,
+        recCp: 2010,
         mobCount: 6,
-        mobName: '마그마 고블린',
-        namedName: '마그마 고블린 대장',
+        mobName: '쌍검 고블린 약탈자',
+        namedName: '고블린 정찰대장',
         mobRespawnSec: 7.5,
         namedRespawnSec: 90.0,
         camps: [
-          { id: 'c3_a', label: '6F 화산 들머리', cx: -4,  cz: -34, radius: 14.5, mobCount: 6, hasNamed: false },
-          { id: 'c3_b', label: '6F 북서 재언덕', cx: -36, cz: -52, radius: 14.5, mobCount: 6, hasNamed: false },
-          { id: 'c3_c', label: '6F 북동 분화구', cx: 26,  cz: -56, radius: 15.5, mobCount: 6, hasNamed: true  }
+          { id: 'c3_a', label: '3F 고블린 초소', cx: -4,  cz: -34, radius: 14.5, mobCount: 6, hasNamed: false },
+          { id: 'c3_b', label: '3F 북서 약탈지', cx: -36, cz: -52, radius: 14.5, mobCount: 6, hasNamed: false },
+          { id: 'c3_c', label: '3F 북동 본진',   cx: 26,  cz: -56, radius: 15.5, mobCount: 6, hasNamed: true  }
         ]
       }
     ]
@@ -6294,14 +6319,20 @@ async function startOpenFieldV21189(fieldId = 'field_1t_early', opts = {}) {
   }
 
   if (!opts.assetsReady && isGlbEnabled()) {
-    const needKeys = ['kirito', 'yuuki', 'warrior_sword_shield', 'pig_base', 'goblin_dual', 'magma_goblin'].filter((k) => !isGlbReady(k));
-    if (needKeys.length > 0) {
-      showSaoLoadingScreen(`${fDef.shortName} // LOADING`, '숲 오픈필드 3D 몬스터 불러오는 중...', 18);
+    const needKeys = ['kirito', 'yuuki', 'warrior_sword_shield', 'pig_base', 'goblin_dual'].filter((k) => !isGlbReady(k));
+    const needWolf = !isWolfPackGlbReadyV21202('wolf_mob');
+    if (needKeys.length > 0 || needWolf) {
+      showSaoLoadingScreen(`${fDef.shortName} // LOADING`, '숲 오픈필드 3D 몬스터(늑대·고블린·멧돼지) 불러오는 중...', 18);
       try {
-        await ensureGlbKeysLoaded(needKeys, {
-          timeoutMs: 6500,
-          onProgress: (d) => updateSaoLoadingScreen(20 + Math.round((d / needKeys.length) * 75), '숲 오픈필드 에셋 준비 중...')
-        });
+        await Promise.all([
+          needKeys.length > 0
+            ? ensureGlbKeysLoaded(needKeys, {
+                timeoutMs: 6500,
+                onProgress: (d) => updateSaoLoadingScreen(20 + Math.round((d / Math.max(1, needKeys.length)) * 70), '숲 오픈필드 에셋 준비 중...')
+              })
+            : Promise.resolve(true),
+          needWolf ? loadWolfPackGlbV21202('wolf_mob') : Promise.resolve(true)
+        ]);
       } catch {}
       hideSaoLoadingScreen();
     }
@@ -6452,7 +6483,8 @@ const saoTpsOcclusionGuard = (() => {
     const fl = ct === 'duel' ? 'duel' : Number(state?.currentFloor || 1);
     cachedFloor = fl;
     cachedCombatType = ct;
-    const arenaKey = fl === 'duel' ? 'duel' : (getFloorArchetypeV21201(fl) || fl);
+    const _occArch = fl === 'duel' ? 'duel' : (getFloorArchetypeV21201(fl) || fl);
+    const arenaKey = _occArch === 11 ? 2 : _occArch;
     const roots = _floorArenaRootsMap[arenaKey];
     if (!Array.isArray(roots) || roots.length === 0) return;
 
@@ -7786,6 +7818,354 @@ function renderInvAvatarPreview(dt) {
   renderer.shadowMap.enabled = prevShadow;
 }
 
+// ==============================================================================
+// V21.202 FLOOR 2 WOLF MOB & WEREWOLF BOSS 3D GLB LOADER & ANIMATOR
+//   - `./assets/models/wolf_mob.glb?v=21202` (5 embedded procedural PBR textures + UVs!)
+//   - `./assets/models/werewolf_boss.glb?v=21202` (Fur + Normal + Amber Eyes PBR!)
+// ==============================================================================
+const WOLF_PACK_GLB_URLS_V21202 = {
+  wolf_mob: './assets/models/wolf_mob.glb?v=21202',
+  werewolf_boss: './assets/models/werewolf_boss.glb?v=21202'
+};
+const _wolfPackLoaderV21202 = new GLTFLoader();
+const _wolfPackAssetsV21202 = { wolf_mob: null, werewolf_boss: null };
+const _wolfPackPromisesV21202 = { wolf_mob: null, werewolf_boss: null };
+
+function isWolfPackGlbReadyV21202(key) {
+  return Boolean(_wolfPackAssetsV21202[key]);
+}
+
+function loadWolfPackGlbV21202(key) {
+  const url = WOLF_PACK_GLB_URLS_V21202[key];
+  if (!url) return Promise.resolve(null);
+  if (_wolfPackAssetsV21202[key]) return Promise.resolve(_wolfPackAssetsV21202[key]);
+  if (_wolfPackPromisesV21202[key]) return _wolfPackPromisesV21202[key];
+  _wolfPackPromisesV21202[key] = new Promise((resolve) => {
+    _wolfPackLoaderV21202.load(
+      url,
+      (gltf) => {
+        _wolfPackAssetsV21202[key] = {
+          scene: gltf.scene,
+          animations: gltf.animations || []
+        };
+        try {
+          if (typeof refreshCustom3dPortraitElements === 'function') {
+            refreshCustom3dPortraitElements();
+          }
+        } catch {}
+        resolve(_wolfPackAssetsV21202[key]);
+      },
+      undefined,
+      (err) => {
+        console.warn(`[GLB V21.202] Failed to load ${key}:`, err);
+        _wolfPackPromisesV21202[key] = null;
+        resolve(null);
+      }
+    );
+  });
+  return _wolfPackPromisesV21202[key];
+}
+
+// Kick off eager background preload for 2F Wolf & Werewolf GLBs!
+try {
+  loadWolfPackGlbV21202('wolf_mob');
+  loadWolfPackGlbV21202('werewolf_boss');
+} catch {}
+
+function createWolfPackGlbModelV21202(key, opts = {}) {
+  if (!isGlbEnabled()) return null;
+  const asset = _wolfPackAssetsV21202[key];
+  if (!asset) {
+    loadWolfPackGlbV21202(key);
+    return null;
+  }
+  const isBoss = Boolean(opts.isBoss || key === 'werewolf_boss');
+  const isMidBoss = Boolean(opts.isMidBoss);
+  const scale = typeof opts.scale === 'number'
+    ? opts.scale
+    : (isBoss ? 1.62 : (isMidBoss ? 0.62 : 0.42));
+
+  const wrapper = new THREE.Group();
+  const cloned = SkeletonUtils.clone(asset.scene);
+  cloned.scale.setScalar(scale);
+
+  const uniqueMats = [];
+  const matMap = new Map();
+  const sharedSkeletons = [];
+
+  cloned.traverse((obj) => {
+    if (obj.isSkinnedMesh && obj.skeleton && obj.skeleton.bones?.length > 0) {
+      const sk = obj.skeleton;
+      const match = sharedSkeletons.find(
+        (ex) => ex.bones.length === sk.bones.length && ex.bones[0] === sk.bones[0] && ex.bones[sk.bones.length - 1] === sk.bones[sk.bones.length - 1]
+      );
+      if (match) obj.skeleton = match;
+      else sharedSkeletons.push(sk);
+    }
+    if (obj.isMesh) {
+      obj.userData._canCastShadow = true;
+      obj.castShadow = Boolean(perfConfig?.shadows);
+      obj.receiveShadow = false;
+      obj.frustumCulled = false;
+      const origMat = obj.material;
+      if (origMat && !Array.isArray(origMat)) {
+        let instMat = matMap.get(origMat);
+        if (!instMat) {
+          instMat = origMat.clone();
+          const mNameL = String(instMat.name || '').toLowerCase();
+          if (key === 'werewolf_boss') {
+            if (mNameL.includes('fur')) {
+              instMat.roughness = 0.78;
+              instMat.metalness = 0.04;
+              if (instMat.color) instMat.color.setHex(0xffffff);
+            } else if (mNameL.includes('eye')) {
+              instMat.roughness = 0.08;
+              if (instMat.emissive) instMat.emissive.setRGB(0.45, 0.20, 0.03);
+              instMat.emissiveIntensity = 1.4;
+            }
+          } else if (key === 'wolf_mob') {
+            if (mNameL.includes('eye')) {
+              instMat.roughness = 0.12;
+              if (instMat.emissive) instMat.emissive.setRGB(0.42, 0.20, 0.02);
+              instMat.emissiveIntensity = 1.35;
+            } else if (mNameL.includes('main')) {
+              instMat.metalness = 0.0;
+              instMat.roughness = 0.85;
+              if (isMidBoss && instMat.color) {
+                // Alpha Dire Wolf: slightly darker silver-slate coat with golden rim presence
+                instMat.color.setHex(mNameL.includes('light') ? 0xf5e8d0 : 0xc7d2fe);
+              }
+            }
+          }
+          instMat.userData._origEmissiveHex = instMat.emissive ? instMat.emissive.getHex() : 0x000000;
+          instMat.userData._origEmissiveInt = typeof instMat.emissiveIntensity === 'number' ? instMat.emissiveIntensity : 1.0;
+          matMap.set(origMat, instMat);
+          uniqueMats.push(instMat);
+        }
+        obj.material = instMat;
+      }
+    }
+  });
+  wrapper.add(cloned);
+
+  // Ground contact shadow + Mid-Boss golden aura ring
+  const blobRad = isBoss ? 1.55 : (isMidBoss ? 1.15 : 0.78);
+  const blobShadow = new THREE.Mesh(new THREE.CircleGeometry(blobRad, 18), _getGlaciaBlobMatV21193());
+  blobShadow.rotation.x = -Math.PI / 2;
+  blobShadow.position.y = 0.025;
+  wrapper.add(blobShadow);
+
+  if (isMidBoss) {
+    const ringGeo = new THREE.RingGeometry(0.95, 1.15, 24);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false });
+    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.position.y = 0.035;
+    wrapper.add(ringMesh);
+  }
+
+  // Bind AnimationMixer & clip lookup table (prefer clean clip names over AnimalArmature| duplicates)
+  const mixer = new THREE.AnimationMixer(cloned);
+  const clipsByKey = {};
+  const durations = {};
+  (asset.animations || []).forEach((cl) => {
+    const rawName = String(cl.name || '');
+    const cleanName = rawName.includes('|') ? rawName.split('|').pop() : rawName;
+    const low = cleanName.toLowerCase();
+    if (!clipsByKey[low] || !rawName.includes('|')) {
+      clipsByKey[low] = cl;
+      durations[low] = Math.max(0.2, cl.duration || 0.9);
+    }
+  });
+
+  const actionCache = {};
+  const getAct = (k) => {
+    const lk = String(k || '').toLowerCase();
+    if (!clipsByKey[lk]) return null;
+    if (!actionCache[lk]) actionCache[lk] = mixer.clipAction(clipsByKey[lk]);
+    return actionCache[lk];
+  };
+
+  let activeLoco = null;
+  let activeOneShot = null;
+  let desiredMode = 'idle';
+  let desiredSpd = 1.0;
+  let wasFlashing = false;
+
+  const pickLocoKey = (mode) => {
+    if (key === 'werewolf_boss') {
+      if (mode === 'run') return clipsByKey.run ? 'run' : (clipsByKey.walk ? 'walk' : 'idle');
+      if (mode === 'walk') return clipsByKey.walk ? 'walk' : (clipsByKey.run ? 'run' : 'idle');
+      return 'idle';
+    }
+    // wolf_mob
+    if (mode === 'run') return clipsByKey.gallop ? 'gallop' : (clipsByKey.walk ? 'walk' : 'idle');
+    if (mode === 'walk') return clipsByKey.walk ? 'walk' : (clipsByKey.gallop ? 'gallop' : 'idle');
+    return clipsByKey.idle ? 'idle' : (clipsByKey.idle_2 ? 'idle_2' : Object.keys(clipsByKey)[0]);
+  };
+
+  const playLoco = (mode, speedScale = 1.0) => {
+    desiredMode = mode;
+    desiredSpd = speedScale;
+    if (activeOneShot) return;
+    const lk = pickLocoKey(mode);
+    const target = getAct(lk) || getAct(Object.keys(clipsByKey)[0]);
+    if (!target) return;
+    target.setLoop(THREE.LoopRepeat, Infinity);
+    target.timeScale = mode === 'run' ? speedScale * 1.08 : speedScale * 0.92;
+    if (activeLoco === target && target.isRunning()) return;
+    if (activeLoco && activeLoco !== target) {
+      target.reset().setEffectiveWeight(1).play();
+      activeLoco.crossFadeTo(target, 0.14, false);
+    } else {
+      target.reset().setEffectiveWeight(1).play();
+    }
+    activeLoco = target;
+  };
+
+  const playOneShot = (candidates, targetDur = 0.65, clamp = false) => {
+    const picked = candidates.find((c) => clipsByKey[c]) || Object.keys(clipsByKey)[0];
+    const nextAct = getAct(picked);
+    if (!nextAct) return targetDur;
+    const clipDur = durations[picked] || 0.9;
+    const speed = clamp ? 1.15 : Math.max(0.65, Math.min(2.4, clipDur / Math.max(0.28, targetDur)));
+    if (activeOneShot && activeOneShot !== nextAct) activeOneShot.fadeOut(0.06);
+    if (activeLoco) {
+      if (clamp) activeLoco.stop();
+      else activeLoco.fadeOut(0.08);
+      activeLoco = null;
+    }
+    nextAct.stopFading();
+    nextAct.enabled = true;
+    nextAct.reset();
+    nextAct.setLoop(THREE.LoopOnce, 1);
+    nextAct.clampWhenFinished = clamp;
+    nextAct.timeScale = speed;
+    nextAct.setEffectiveWeight(1).fadeIn(0.06).play();
+    activeOneShot = nextAct;
+    return clipDur / speed;
+  };
+
+  playLoco('idle', 1.0);
+
+  const ctrl = {
+    key,
+    mixer,
+    cloned,
+    actionType: null,
+    actionTimer: 0,
+    actionDuration: 0.55,
+    hitFlash: 0,
+    hitFlinch: 0,
+    staggered: false,
+    dead: false,
+
+    setLocomotion(mode, speedScale = 1.0) {
+      if (this.dead) return;
+      playLoco(mode, speedScale);
+    },
+
+    triggerAttack(variant = 0, targetDur = 0.62) {
+      if (this.dead) return null;
+      const list = key === 'werewolf_boss'
+        ? (variant === 3 ? ['roar', 'attack'] : ['attack', 'roar'])
+        : ['attack', 'gallop_jump'];
+      const dur = playOneShot(list, Math.max(0.40, targetDur || 0.62), false);
+      this.actionType = 'attack';
+      this.actionDuration = dur;
+      this.actionTimer = dur;
+      return { variant, duration: dur };
+    },
+
+    triggerWindup(dur = 0.85) {
+      if (this.dead) return;
+      const list = key === 'werewolf_boss'
+        ? ['roar', 'attack']
+        : ['attack', 'idle_2_headlow'];
+      const played = playOneShot(list, Math.max(0.45, dur || 0.85), false);
+      this.actionType = 'windup';
+      this.actionDuration = Math.min(dur || 0.85, played);
+      this.actionTimer = this.actionDuration;
+    },
+
+    triggerRoar(dur = 1.15) {
+      if (this.dead) return;
+      const list = key === 'werewolf_boss' ? ['roar', 'attack'] : ['idle_2', 'attack'];
+      const played = playOneShot(list, Math.max(0.65, dur || 1.15), false);
+      this.actionType = 'roar';
+      this.actionDuration = played;
+      this.actionTimer = played;
+    },
+
+    triggerHit() {
+      if (this.dead) return;
+      this.hitFlash = 0.14;
+      this.hitFlinch = 0.12;
+      if (!activeOneShot && key === 'wolf_mob') {
+        const reactKey = Math.random() < 0.5 ? 'idle_hitreact_left' : 'idle_hitreact_right';
+        if (clipsByKey[reactKey]) {
+          const d = playOneShot([reactKey], 0.34, false);
+          this.actionType = 'hit';
+          this.actionTimer = d;
+        }
+      }
+    },
+
+    triggerDeath() {
+      if (this.dead) return;
+      this.dead = true;
+      const list = key === 'werewolf_boss' ? ['die', 'death'] : ['death', 'die'];
+      playOneShot(list, 1.1, true);
+    },
+
+    update(dt = 0.016, opts2 = {}) {
+      const safeDt = Math.min(0.06, Math.max(0.001, dt || 0.016));
+      if (opts2 && typeof opts2.moving === 'boolean' && !this.dead && !activeOneShot) {
+        playLoco(opts2.moving ? (opts2.running ? 'run' : 'walk') : 'idle', opts2.speedScale || 1.0);
+      }
+      if (this.actionTimer > 0) {
+        this.actionTimer = Math.max(0, this.actionTimer - safeDt);
+        if (this.actionTimer <= 0 && activeOneShot && !this.dead) {
+          activeOneShot.fadeOut(0.10);
+          activeOneShot = null;
+          this.actionType = null;
+          playLoco(desiredMode, desiredSpd);
+        }
+      }
+      if (this.hitFlash > 0) {
+        this.hitFlash = Math.max(0, this.hitFlash - safeDt);
+        if (!wasFlashing) {
+          wasFlashing = true;
+          uniqueMats.forEach((m) => {
+            if (m.emissive) m.emissive.setHex(0x661a1a);
+            m.emissiveIntensity = 0.65;
+          });
+        }
+      } else if (wasFlashing) {
+        wasFlashing = false;
+        uniqueMats.forEach((m) => {
+          if (m.emissive) m.emissive.setHex(m.userData._origEmissiveHex || 0x000000);
+          m.emissiveIntensity = m.userData._origEmissiveInt ?? 1.0;
+        });
+      }
+      if (this.hitFlinch > 0) {
+        this.hitFlinch = Math.max(0, this.hitFlinch - safeDt);
+        cloned.position.z = -Math.sin((this.hitFlinch / 0.12) * Math.PI) * (isBoss ? 0.16 : 0.10);
+      } else if (cloned.position.z !== 0) {
+        cloned.position.z = 0;
+      }
+      mixer.update(safeDt);
+    }
+  };
+
+  wrapper.userData = {
+    glbKey: key,
+    animCtrl: ctrl,
+    isWolfPackGlb: true
+  };
+  return wrapper;
+}
+
 // Smart Mob Builder (V21.201 Archetype-Routed · Strictly GLB-Only, ZERO procedural shape monsters!)
 function buildMobMesh(floorNum, isMidBoss = false, mobKind = null) {
   const arch = getFloorArchetypeV21201(floorNum);
@@ -7822,6 +8202,9 @@ function buildMobMesh(floorNum, isMidBoss = false, mobKind = null) {
     if (glb) return glb;
   } else if (arch === 10) {
     const glb = createAnimatedGlbModel('skeleton_warrior', { scale: isMidBoss ? 1.32 : 1.02, isMidBoss });
+    if (glb) return glb;
+  } else if (arch === 11) {
+    const glb = createWolfPackGlbModelV21202('wolf_mob', { scale: isMidBoss ? 0.62 : 0.42, isMidBoss });
     if (glb) return glb;
   }
   console.warn(`[SAO Floor Reorg] Blocked geometric mob fallback on floor ${floorNum} (arch=${arch})`);
@@ -7861,6 +8244,9 @@ function buildBossMesh(floorNum) {
   } else if (arch === 10) {
     const glb = createAnimatedGlbModel('skeleton_king_boss', { scale: 1.94, isBoss: true });
     if (glb) return glb;
+  } else if (arch === 11) {
+    const glb = createWolfPackGlbModelV21202('werewolf_boss', { scale: 1.62, isBoss: true });
+    if (glb) return glb;
   }
   console.warn(`[SAO Floor Reorg] Blocked geometric boss fallback on floor ${floorNum} (arch=${arch})`);
   return new THREE.Group();
@@ -7896,7 +8282,7 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
   combatVfx.setBrightArenaMode(false);
   const arenaArch = floorNum > 0 ? getFloorArchetypeV21201(floorNum) : 0;
   const useFloor1Field = arenaArch === 1;
-  const useFloor2Field = arenaArch === 2;
+  const useFloor2Field = arenaArch === 2 || arenaArch === 11;
   const useFloor3Field = arenaArch === 3;
   const useFloor4Field = arenaArch === 4;
   const useFloor5Field = arenaArch === 5;
@@ -7925,7 +8311,14 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
     dirLight.color.setHex(isBoss ? 0xffe4c4 : 0xfff5dc);
     dirLight.intensity = 1.55;
   } else if (useFloor2Field) {
-    if (isBoss) {
+    if (arenaArch === 11) {
+      // Floor 2 (Wolf & Werewolf): Silver Moonlit Mist Pine Forest (crisp visibility for dark fur & amber eyes!)
+      scene.background.setHex(isBoss ? 0x1b2840 : 0x2c425e);
+      scene.fog.color.setHex(isBoss ? 0x263856 : 0x3b5678);
+      scene.fog.density = isBoss ? 0.0096 : 0.0084;
+      dirLight.color.setHex(isBoss ? 0xdbeafe : 0xeef6ff);
+      dirLight.intensity = isBoss ? 1.68 : 1.62;
+    } else if (isBoss) {
       scene.background.setHex(0x3a1418);
       scene.fog.color.setHex(0x4c1b1d);
       scene.fog.density = 0.0115;
@@ -9529,7 +9922,7 @@ function updateBossWorldHud(bossObj, w, h, modalOpen) {
   }
 
   const gKey = bossObj.mesh?.userData?.glbKey;
-  const hudY = gKey === 'boss_tree_golem' ? 4.90 : (gKey === 'skeleton_king_boss' ? 4.80 : (gKey === 'flower_tree_golem_boss' ? 4.68 : (gKey === 'undead_pirate_boss' ? 4.68 : (gKey === 'bone_golem_boss' ? 4.35 : (gKey === 'ashen_troll' ? 4.10 : (gKey === 'forest_pig' ? 4.20 : (gKey === 'goblin_assassin' ? 3.30 : 3.75)))))));
+  const hudY = gKey === 'werewolf_boss' ? 4.05 : (gKey === 'boss_tree_golem' ? 4.90 : (gKey === 'skeleton_king_boss' ? 4.80 : (gKey === 'flower_tree_golem_boss' ? 4.68 : (gKey === 'undead_pirate_boss' ? 4.68 : (gKey === 'bone_golem_boss' ? 4.35 : (gKey === 'ashen_troll' ? 4.10 : (gKey === 'forest_pig' ? 4.20 : (gKey === 'goblin_assassin' ? 3.30 : 3.75))))))));
   _mobProjVec.set(bossObj.x, hudY, bossObj.z).project(camera);
   _bossSideProjVec.set(bossObj.x, hudY + 0.10, bossObj.z).project(camera);
 
@@ -10717,6 +11110,9 @@ function applyClientWorldSnapshot(ws) {
       if (_rbArch === 1) {
         setMechanicBanner('🐗 [광폭 2페이즈] 자이언트 보어가 광폭 돌진 박치기를 개방합니다!');
         showToast('🐗 보스 2페이즈! 광폭 돌진 박치기 개방!');
+      } else if (_rbArch === 11) {
+        setMechanicBanner('🐺 [2페이즈 광폭] 은빛 송곳니 웨어울프 군주가 블러드문 포효를 내지르며 속도와 연속 돌진이 강화됩니다!');
+        showToast('🐺 웨어울프 2페이즈 각성! 블러드문 광폭화!');
       } else if (_rbArch === 2) {
         setMechanicBanner('🗡️ [2페이즈 각성] 고블린 암살자가 은신 기습을 개방하고 공격 속도가 빨라집니다!');
         showToast('🗡️ 보스 2페이즈! 은신 기습 개방 & 공속 증가!');
@@ -12566,7 +12962,7 @@ const AincradBgmManager = (() => {
       const fl = Math.max(1, Number(floorNum || 1));
       const arch = getFloorArchetypeV21201(fl) || fl;
       if (arch === 1) return 'boss_f1';
-      if (arch === 2) return 'boss_f2';
+      if (arch === 2 || arch === 11) return 'boss_f2';
       if (arch === 10) return 'boss_f10';
       if (arch % 2 === 1) return 'boss_odd';
       return ((arch / 2) % 2 === 0) ? 'boss_other1' : 'boss_other2';
@@ -15528,6 +15924,9 @@ function spawnAiSquad(stats) {
 // === v21.58 FLOOR 3 3D PORTRAIT BAKER (magma_goblin & goblin_mage) ===
 const custom3dPortraitCache = {};
 const CUSTOM_3D_PORTRAIT_SPECS = {
+  floor2_wolf_boss: { glbKey: 'werewolf_boss', bgHex: 0x151e34, rimCol: 0x93c5fd, camY: 1.84, camZ: 1.48, lookY: 1.72, rotY: 0.28, scale: 1.0 },
+  floor2_wolf_mob: { glbKey: 'wolf_mob', bgHex: 0x16242b, rimCol: 0x6ee7b7, camY: 1.05, camZ: 1.85, lookY: 0.88, rotY: 0.48, scale: 0.46 },
+  floor2_wolf_midboss: { glbKey: 'wolf_mob', bgHex: 0x261a2e, rimCol: 0xfbbf24, camY: 1.12, camZ: 1.92, lookY: 0.94, rotY: -0.45, scale: 0.50, isMidBoss: true },
   floor3_boss: { glbKey: 'goblin_mage', bgHex: 0x1a0e33, rimCol: 0xc084fc, camY: 1.32, camZ: 1.65, lookY: 1.12, rotY: 0.24 },
   floor3_mob: { glbKey: 'magma_goblin', bgHex: 0x2b1008, rimCol: 0xf97316, camY: 1.16, camZ: 1.55, lookY: 0.96, rotY: 0.28 },
   floor3_midboss: { glbKey: 'magma_goblin', bgHex: 0x381208, rimCol: 0xfbbf24, camY: 1.16, camZ: 1.48, lookY: 0.98, rotY: -0.25, isMidBoss: true },
@@ -15558,7 +15957,9 @@ function bakeCustom3dPortrait(pKey) {
   const spec = CUSTOM_3D_PORTRAIT_SPECS[pKey];
   if (!spec || !renderer) return null;
   if (custom3dPortraitCache[pKey]) return custom3dPortraitCache[pKey];
-  const model = createAnimatedGlbModel(spec.glbKey, { scale: 1.0, isMidBoss: Boolean(spec.isMidBoss) });
+  const model = (spec.glbKey === 'wolf_mob' || spec.glbKey === 'werewolf_boss')
+    ? createWolfPackGlbModelV21202(spec.glbKey, { scale: spec.scale || 1.0, isMidBoss: Boolean(spec.isMidBoss), isBoss: spec.glbKey === 'werewolf_boss' })
+    : createAnimatedGlbModel(spec.glbKey, { scale: 1.0, isMidBoss: Boolean(spec.isMidBoss) });
   if (!model) return null;
   try {
     const pScene = new THREE.Scene();
@@ -15614,6 +16015,7 @@ function bakeCustom3dPortrait(pKey) {
 
 function getEffectiveBossPortraitKey(floorNum) {
   const arch = getFloorArchetypeV21201(floorNum);
+  if (arch === 11) return 'floor2_wolf_boss';
   if (arch === 3) return 'floor3_boss';
   if (arch === 4) return 'floor4_boss';
   if (arch === 5) return 'floor5_boss';
@@ -15627,6 +16029,7 @@ function getEffectiveBossPortraitKey(floorNum) {
 
 function getEffectiveMobPortraitKey(floorNum, isMidBoss) {
   const arch = getFloorArchetypeV21201(floorNum);
+  if (arch === 11) return isMidBoss ? 'floor2_wolf_midboss' : 'floor2_wolf_mob';
   if (arch === 3) return isMidBoss ? 'floor3_midboss' : 'floor3_mob';
   if (arch === 4) return isMidBoss ? 'floor4_midboss' : 'floor4_mob';
   if (arch === 5) return isMidBoss ? 'floor5_midboss' : 'floor5_mob';
@@ -22153,6 +22556,44 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       state.shakeTimer = 0.35;
       setMechanicBanner('🐗 [광폭 2페이즈] 자이언트 보어가 광폭 돌진 박치기를 개방합니다!');
       showToast('🐗 보스 체력 50% 이하! 광폭 돌진 박치기 개방!');
+    } else if (_bArchDmg === 11) {
+      state.boss.phase2 = true;
+      state.boss.forceNextWolfCharge = true;
+      state.boss.actionTimer = Math.min(state.boss.actionTimer || 1.1, 0.85);
+      state.shakeTimer = 0.36;
+      if (state.boss.mesh?.userData?.animCtrl?.triggerRoar) state.boss.mesh.userData.animCtrl.triggerRoar(1.1);
+      combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0x93c5fd, maxRadius: 4.8, duration: 0.45 });
+      setMechanicBanner('🐺 [2페이즈 광폭] 은빛 송곳니 웨어울프 군주가 블러드문 포효로 늑대 무리를 소집하고 광폭화합니다!');
+      showToast('🐺 HP 50% 이하! 웨어울프 블러드문 광폭화 & 늑대 무리 소집!');
+      // Summon 2 grey forest wolves to flank the raid (only once per fight!)
+      if (!state.boss.summonedWolfPack) {
+        state.boss.summonedWolfPack = true;
+        const _wFl = state.boss.data?.floor || 2;
+        const _dgW = DUNGEONS[`${_wFl}-1`] || { mobHp: 320, mobAtk: 85 };
+        for (let wi = 0; wi < 2; wi++) {
+          const ang = (wi === 0 ? -0.9 : 0.9) + (state.boss.rotY || 0);
+          const wx = state.boss.x + Math.sin(ang) * 3.8;
+          const wz = state.boss.z + Math.cos(ang) * 3.8;
+          const wMesh = buildMobMesh(_wFl, false);
+          wMesh.position.set(wx, 0, wz);
+          scene.add(wMesh);
+          const wHp = scaleEnemyHpForParty(Math.round((_dgW.mobHp || 320) * 0.95));
+          state.mobs.push({
+            id: `werewolf_pack_${wi}_${Date.now()}`,
+            name: '회색 숲 늑대',
+            isMidBoss: false,
+            mobKind: 'wolf_mob',
+            element: getSafeDungeonMobElement(_wFl, false),
+            x: wx, z: wz, rotY: state.boss.rotY || 0,
+            hp: wHp, maxHp: wHp,
+            atk: Math.round((_dgW.mobAtk || 85) * 0.85),
+            atkTimer: 0.8 + wi * 0.4,
+            swingTimer: 0,
+            mesh: wMesh
+          });
+          combatVfx.spawnSkillWave({ x: wx, z: wz, color: 0x60a5fa, maxRadius: 2.0, duration: 0.30 });
+        }
+      }
     } else if (_bArchDmg === 2) {
       state.boss.phase2 = true;
       state.boss.forceNextStealth = true;
@@ -23700,6 +24141,7 @@ function updateBoss(dt) {
   }
 
   const _bArch = getFloorArchetypeV21201(b.data?.floor);
+  const isFloor2Werewolf = _bArch === 11;
   const isFloor2Assassin = _bArch === 2;
   const isFloor3Mage = _bArch === 3;
   const isFloor4Orc = _bArch === 4;
@@ -25839,7 +26281,7 @@ function updateBoss(dt) {
     b.lockedAimAng = null;
     b.rotY = lerpAngle(b.rotY || 0, Math.atan2(dx, dz), Math.min(1, dt * 10));
     b.mesh.rotation.y = b.rotY;
-    const stopDist = isFloor2Assassin ? 2.95 : (isFloor3Mage ? 5.2 : (isFloor4Orc ? 3.55 : (isFloor5Troll ? 3.95 : (isFloor6Colossus ? 4.35 : (isFloor7BoneColossus ? 4.15 : (isFloor8FlowerGolem ? 4.25 : (isFloor9PirateCaptain ? 4.15 : (isFloor10SkeletonKing ? 4.25 : 3.2))))))));
+    const stopDist = isFloor2Werewolf ? 3.10 : (isFloor2Assassin ? 2.95 : (isFloor3Mage ? 5.2 : (isFloor4Orc ? 3.55 : (isFloor5Troll ? 3.95 : (isFloor6Colossus ? 4.35 : (isFloor7BoneColossus ? 4.15 : (isFloor8FlowerGolem ? 4.25 : (isFloor9PirateCaptain ? 4.15 : (isFloor10SkeletonKing ? 4.25 : 3.2)))))))));
     const stopGoal = stopDist - 0.15;
     const resumeDist = stopDist + 1.05;
 
@@ -25850,7 +26292,7 @@ function updateBoss(dt) {
     }
 
     if (b.isChasing && dist > stopGoal) {
-      const spd = isFloor2Assassin ? (b.phase2 ? 4.4 : 3.5) : (isFloor3Mage ? (b.phase2 ? 3.55 : 2.95) : (b.phase2 ? 3.5 : 2.6));
+      const spd = isFloor2Werewolf ? (b.phase2 ? 4.55 : 3.55) : (isFloor2Assassin ? (b.phase2 ? 4.4 : 3.5) : (isFloor3Mage ? (b.phase2 ? 3.55 : 2.95) : (b.phase2 ? 3.5 : 2.6)));
       const step = Math.min(spd * dt, dist - stopGoal);
       b.x += (dx / dist) * step;
       b.z += (dz / dist) * step;
@@ -25871,7 +26313,9 @@ function updateBoss(dt) {
   if (b.actionTimer <= 0 && !bossAttackingNow) {
     const mech = b.data.mechanicType;
     const isFloor1Boar = _bArch === 1;
-    const basePatternInterval = isFloor2Assassin
+    const basePatternInterval = isFloor2Werewolf
+      ? (b.phase2 ? 2.15 : 2.80)
+      : isFloor2Assassin
       ? (b.phase2 ? 2.15 : 2.85)
       : isFloor3Mage
         ? (b.phase2 ? 1.50 : 1.92)
@@ -26110,6 +26554,114 @@ function updateBoss(dt) {
         } else {
           triggerGoblinMageMove(Math.random() < 0.74 ? 'basic_orb' : 'basic_staff');
         }
+      }
+    } else if (isFloor2Werewolf) {
+      // === FLOOR 2 BOSS: SILVERFANG WEREWOLF LORD (Lunge Rush, Moonlit Howl Shockwave, Feral Claw Slash) ===
+      const rollW = Math.random();
+      if (b.forceNextWolfCharge || (dist > 4.8 && rollW < 0.56) || (b.phase2 && rollW < 0.36)) {
+        // Skill 1: Feral Lunge Rush (Line Telegraph -> High-Speed Dash Charge!)
+        b.forceNextWolfCharge = false;
+        const chargeAng = Math.atan2(dx, dz);
+        const chargeLen = b.phase2 ? 11.0 : 9.8;
+        const chargeWidth = 3.0;
+        const windupSec = b.phase2 ? 0.78 : 0.92;
+        b.rotY = chargeAng;
+        b.mesh.rotation.y = b.rotY;
+        b.swingTimer = windupSec + 1.05;
+        if (bCtrl) bCtrl.triggerWindup(windupSec);
+        setMechanicBanner('🐺 야수의 돌진! 웨어울프 군주의 직선 도약 경로를 벗어나세요!');
+        if (isOnlineHost(save)) {
+          saoRtdbPartyTg.broadcast({
+            type: 'line', x: b.x, z: b.z, radius: chargeLen, width: chargeWidth, angle: chargeAng,
+            duration: windupSec, color: 0x60a5fa, dmgMult: 1.32,
+            banner: '🐺 야수의 돌진! 웨어울프의 직선 경로를 회피하세요!'
+          });
+        }
+        createTelegraph({
+          type: 'line', x: b.x, z: b.z, radius: chargeLen, width: chargeWidth, angle: chargeAng,
+          duration: windupSec, color: 0x60a5fa,
+          onResolve: () => {
+            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) {
+              setMechanicBanner('');
+              return;
+            }
+            const cb = state.boss;
+            cb.rotY = chargeAng;
+            cb.mesh.rotation.y = chargeAng;
+            cb.chargeDirX = Math.sin(chargeAng);
+            cb.chargeDirZ = Math.cos(chargeAng);
+            cb.chargeType = 'werewolf_lunge';
+            cb.chargeSpeed = cb.phase2 ? 16.0 : 14.4;
+            cb.chargeHitR = 2.4;
+            cb.chargeDmgMult = 1.32;
+            cb.chargeTimer = 0.66;
+            cb.chargeHitPlayer = false;
+            cb.chargeHitAllies = new Set();
+            if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(1, 0.66);
+            combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x93c5fd, maxRadius: 2.8, duration: 0.28 });
+          }
+        });
+      } else if (rollW < 0.68) {
+        // Skill 2: Silver Moon Howl Shockwave (Roar animation + Unblockable Circle AoE)
+        const howlRad = b.phase2 ? 5.1 : 4.5;
+        const howlDur = b.phase2 ? 1.05 : 1.22;
+        b.swingTimer = howlDur + 0.45;
+        if (bCtrl?.triggerRoar) bCtrl.triggerRoar(howlDur);
+        else if (bCtrl) bCtrl.triggerWindup(howlDur);
+        setMechanicBanner('🌕 은빛 포효! 웨어울프 주변 원형 충격파 밖으로 회피하세요!');
+        if (isOnlineHost(save)) {
+          saoRtdbPartyTg.broadcast({ type: 'circle', x: b.x, z: b.z, radius: howlRad, duration: howlDur, color: 0xef4444, dmgMult: 1.22 });
+        }
+        createTelegraph({
+          type: 'circle', x: b.x, z: b.z, radius: howlRad, duration: howlDur, color: 0xef4444,
+          onResolve: () => {
+            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+            state.shakeTimer = 0.28;
+            combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0x93c5fd, maxRadius: howlRad, duration: 0.38 });
+            if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= howlRad) {
+              damagePlayer(Math.round(b.data.atk * 1.22), b.element || 'dark', b, { unblockable: true });
+            }
+            state.allies.forEach((a) => {
+              if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= howlRad) {
+                damageAiAlly(a, Math.round(b.data.atk * 0.85), 12);
+              }
+            });
+          }
+        });
+      } else {
+        // Skill 3: Feral Claw Slash (Fast Parryable Front Cone!)
+        const slashAng = Math.atan2(dx, dz);
+        const slashR = 4.6;
+        const slashHalf = 0.78;
+        const slashDur = b.phase2 ? 0.66 : 0.78;
+        b.lockedAimAng = slashAng;
+        b.rotY = slashAng;
+        b.mesh.rotation.y = slashAng;
+        b.swingTimer = slashDur + 0.38;
+        if (bCtrl) bCtrl.triggerAttack(0, slashDur + 0.2);
+        if (isOnlineHost(save)) {
+          saoRtdbPartyTg.broadcast({ type: 'cone', x: b.x, z: b.z, radius: slashR, angle: slashAng, halfAngle: slashHalf, duration: slashDur, color: 0x818cf8, dmgMult: 1.05 });
+        }
+        createTelegraph({
+          type: 'cone', x: b.x, z: b.z, radius: slashR, angle: slashAng, halfAngle: slashHalf, duration: slashDur, color: 0x818cf8,
+          onResolve: () => {
+            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+            combatVfx.spawnSkillWave({ x: b.x + Math.sin(slashAng) * 1.6, z: b.z + Math.cos(slashAng) * 1.6, color: 0xc4b5fd, maxRadius: 2.6, duration: 0.24 });
+            const pd = Math.hypot(state.player.x - b.x, state.player.z - b.z);
+            const pa = Math.abs(angleDiff(Math.atan2(state.player.x - b.x, state.player.z - b.z), slashAng));
+            if (pd <= slashR && pa <= slashHalf) {
+              damagePlayer(Math.round(b.data.atk * 1.05), b.element || 'dark', b, { unblockable: false });
+            }
+            state.allies.forEach((a) => {
+              if (a.downed) return;
+              const ad = Math.hypot(a.x - b.x, a.z - b.z);
+              const aa = Math.abs(angleDiff(Math.atan2(a.x - b.x, a.z - b.z), slashAng));
+              if (ad <= slashR && aa <= slashHalf) {
+                damageAiAlly(a, Math.round(b.data.atk * 0.72), 10);
+              }
+            });
+          }
+        });
       }
     } else if (isFloor2Assassin) {
       // === FLOOR 2 BOSS: GOBLIN ASSASSIN (Skills 1, 2 + Phase 2 Skill 3 Stealth Ambush) ===
@@ -30082,8 +30634,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_202Note = {
+    version: 'v2.1.202 (현재 버전)',
+    date: '2026-12-12',
+    items: [
+      '[2층 신규 3D 몬스터(늑대) & 보스(웨어울프) 적용 + PBR 텍스처 신규 제작 내장] 2층에 신규 3D 몬스터 [회색 숲 늑대 / 무리의 알파 늑대](wolf_mob.glb)와 2층 보스 [은빛 송곳니 웨어울프 군주](werewolf_boss.glb)를 적용했습니다. 텍스처와 UV가 없던 늑대 GLB에는 심리스 UV(TEXCOORD_0)와 자체 제작한 5종 PBR 텍스처(다크·라이트 털 알베도, 털 노멀맵, 발광 호박색 눈, 가죽 코)를 직접 내장했습니다',
+      '[2층 웨어울프 전용 보스 패턴 & 달빛 안개 숲 연출 + 3D 초상화 자동 베이킹] 웨어울프의 원본 모션(Idle·Walk·Run·Attack·Roar·Die)을 연동해 야수의 도약 돌진, 은빛 포효 원형 충격파, 패링 가능 광폭 발톱 연격, 2페이즈 블러드문 포효 & 늑대 2마리 소집 패턴을 구현하고, 전용 3D 초상화·달빛 숲 조명·전용 재료(웨어울프의 은빛 송곳니)를 연결했습니다',
+      '[기존 고블린 3층 승격 보존 & 초입던전(1~3F) 완전 개방] 기존 2층 쌍검 고블린·그림자 고블린 암살자는 삭제 없이 3층으로 승격 배치해 1F(멧돼지) → 2F(늑대/웨어울프) → 3F(고블린) → 6F(마그마 고블린/대마법사) → 9F(오크 군주) 진행이 이어지며, 초입던전 오픈필드 3구역이 1F 돼지 · 2F 늑대 · 3F 고블린으로 완벽 연동됩니다'
+    ]
+  };
   const v2_1_201Note = {
-    version: 'v2.1.201 (현재 버전)',
+    version: 'v2.1.201',
     date: '2026-12-12',
     items: [
       '[아인크라드 1~10층 재배치 & 11~30층 확장 구조 적용] 아래층은 동물·소형 몬스터, 위층일수록 거신·골렘급으로 강해지도록 1~30층 전체 구조를 재설계했습니다. 기존 보스 모델과 패턴은 삭제 없이 새 층 번호로 이동(1F 멧돼지·2F 고블린 유지 / 6F 고블린 대마법사[구 3F] / 9F 오크 군주[구 4F] / 14F 잿빛 트롤[구 5F] / 15F 유령 선장[구 9F] / 17F 꽃 나무골렘[구 8F] / 18F 고대 뿌리 거신[구 6F] / 26F 백골 심연 거신[구 7F] / 30F 스켈레톤 군주[구 10F])했으며, 6층·9층 보스 HP·공격력·보상은 새 층 번호 기준으로 재스케일링했습니다',
@@ -32447,7 +33008,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -34810,7 +35371,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.201';
+const SAO_CLIENT_VERSION = '2.1.202';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -43971,8 +44532,11 @@ function hasMissingCombatAssets(floorNum) {
   const needGlbs = isGlbEnabled()
     ? ['kirito', 'yuuki', 'warrior_sword_shield', ...flKeys].filter((k) => !isGlbReady(k))
     : [];
+  const needWolfPack = isGlbEnabled() && _archK === 11
+    ? ['wolf_mob', 'werewolf_boss'].filter((k) => !isWolfPackGlbReadyV21202(k))
+    : [];
   const needImgs = collectActiveCombatIconUrls().filter((u) => !_saoLoadedImgUrls.has(u) && !_saoFailedImgUrls.has(u));
-  return needGlbs.length > 0 || needImgs.length > 0;
+  return needGlbs.length > 0 || needWolfPack.length > 0 || needImgs.length > 0;
 }
 
 async function ensureFloorCombatAssetsReady(floorNum, labelText = '전투 구역') {
@@ -43981,8 +44545,11 @@ async function ensureFloorCombatAssetsReady(floorNum, labelText = '전투 구역
   const needGlbs = isGlbEnabled()
     ? ['kirito', 'yuuki', 'warrior_sword_shield', ...flKeys].filter((k) => !isGlbReady(k))
     : [];
+  const needWolfPack = isGlbEnabled() && _archK === 11
+    ? ['wolf_mob', 'werewolf_boss'].filter((k) => !isWolfPackGlbReadyV21202(k))
+    : [];
   const needImgs = collectActiveCombatIconUrls().filter((u) => !_saoLoadedImgUrls.has(u) && !_saoFailedImgUrls.has(u));
-  const totalTasks = needGlbs.length + needImgs.length;
+  const totalTasks = needGlbs.length + needWolfPack.length + needImgs.length;
   if (totalTasks === 0) return;
 
   let doneTasks = 0;
@@ -43993,15 +44560,18 @@ async function ensureFloorCombatAssetsReady(floorNum, labelText = '전투 구역
 
   showSaoLoadingScreen(`${labelText} // LOADING`, `${labelText} 3D 모델·아이콘 불러오는 중...`, 12);
 
-  const glbP = needGlbs.length > 0
-    ? ensureGlbKeysLoaded(needGlbs, {
-        timeoutMs: 6000,
-        onProgress: (d) => {
-          doneTasks = Math.min(totalTasks, d + needImgs.filter((u) => _saoLoadedImgUrls.has(u)).length);
-          tickProgress(`${labelText} 3D 몬스터·보스 불러오는 중...`);
-        }
-      })
-    : Promise.resolve(true);
+  const glbP = Promise.all([
+    needGlbs.length > 0
+      ? ensureGlbKeysLoaded(needGlbs, {
+          timeoutMs: 6000,
+          onProgress: (d) => {
+            doneTasks = Math.min(totalTasks, d + needImgs.filter((u) => _saoLoadedImgUrls.has(u)).length);
+            tickProgress(`${labelText} 3D 몬스터·보스 불러오는 중...`);
+          }
+        })
+      : Promise.resolve(true),
+    ...needWolfPack.map((wk) => loadWolfPackGlbV21202(wk).then(() => { doneTasks++; tickProgress(`${labelText} 늑대·웨어울프 3D 모델 불러오는 중...`); }))
+  ]);
 
   const imgP = Promise.all(
     needImgs.map((u) =>
