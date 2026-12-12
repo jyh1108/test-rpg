@@ -7825,7 +7825,7 @@ function renderInvAvatarPreview(dt) {
 // ==============================================================================
 const WOLF_PACK_GLB_URLS_V21202 = {
   wolf_mob: './assets/models/wolf_mob.glb?v=21202',
-  werewolf_boss: './assets/models/werewolf_boss.glb?v=21202'
+  werewolf_boss: './assets/models/werewolf_boss.glb?v=21203'
 };
 const _wolfPackLoaderV21202 = new GLTFLoader();
 const _wolfPackAssetsV21202 = { wolf_mob: null, werewolf_boss: null };
@@ -8067,20 +8067,39 @@ function createWolfPackGlbModelV21202(key, opts = {}) {
 
     triggerAttack(variant = 0, targetDur = 0.62) {
       if (this.dead) return null;
-      const list = key === 'werewolf_boss'
-        ? (variant === 3 ? ['roar', 'attack'] : ['attack', 'roar'])
-        : ['attack', 'gallop_jump'];
-      const dur = playOneShot(list, Math.max(0.40, targetDur || 0.62), false);
+      let list;
+      if (key === 'werewolf_boss') {
+        if (variant === 1 || variant === 'claw_left') list = ['clawleft', 'attack'];
+        else if (variant === 2 || variant === 'cross_rend') list = ['crossrend', 'clawleft', 'attack'];
+        else if (variant === 3 || variant === 'roar') list = ['roar', 'attack'];
+        else if (variant === 4 || variant === 'leap_pounce') list = ['leappounce', 'crossrend', 'attack'];
+        else if (variant === 5 || variant === 'spin_rend') list = ['spinrend', 'crossrend', 'attack'];
+        else if (variant === 6 || variant === 'lunge_bite') list = ['lungebite', 'attack'];
+        else list = ['attack', 'clawleft'];
+      } else {
+        list = variant === 1 ? ['gallop_jump', 'attack'] : ['attack', 'gallop_jump'];
+      }
+      const dur = playOneShot(list, Math.max(0.38, targetDur || 0.62), false);
       this.actionType = 'attack';
       this.actionDuration = dur;
       this.actionTimer = dur;
       return { variant, duration: dur };
     },
 
+    triggerSpecial(clipName, targetDur = 0.90) {
+      if (this.dead) return 0.6;
+      const lk = String(clipName || '').toLowerCase();
+      const dur = playOneShot([lk, 'attack'], Math.max(0.38, targetDur || 0.90), false);
+      this.actionType = 'attack';
+      this.actionDuration = dur;
+      this.actionTimer = dur;
+      return dur;
+    },
+
     triggerWindup(dur = 0.85) {
       if (this.dead) return;
       const list = key === 'werewolf_boss'
-        ? ['roar', 'attack']
+        ? ['roar', 'crossrend', 'attack']
         : ['attack', 'idle_2_headlow'];
       const played = playOneShot(list, Math.max(0.45, dur || 0.85), false);
       this.actionType = 'windup';
@@ -20407,8 +20426,8 @@ function performAttack(skillObj = null) {
           endX: sx + aimX * 4.0, endZ: sz + aimZ * 4.0,
           y: 1.08, glowColor: 0xf472b6, coreColor: 0xffffff, width: 0.36, ringCount: 5, ringRadius: 0.62, duration: 0.36
         });
-        if (state.combatType === 'duel') applyDuelStrike({ ratio: 1.0, shake: 0.12, hitRange: 4.1, minDot: 0.20 });
-        else dealSkillAreaStrike({ ratio: 1.0, shake: 0.12, hitRange: 4.1, minDot: 0.20 });
+        if (state.combatType === 'duel') applyDuelStrike({ ratio: 1.0, shake: 0.12, hitRange: 4.4, minDot: 0.06 });
+        else dealSkillAreaStrike({ ratio: 1.0, shake: 0.12, hitRange: 4.4, minDot: 0.06 });
       }
     });
     return;
@@ -20417,7 +20436,7 @@ function performAttack(skillObj = null) {
     // 초고속 섬광 찌르기 모션(spear_thrust) 4회 연속 재생(0.12s × 4 = 0.48s)에 맞춰 4연속 광선 & 4연타 판정!
     state.player.swingTimer = 0.48;
     state.player.skillLockTimer = 0.50;
-    const minDotQp = 0.38;
+    const minDotQp = 0.15;
     const hitRangeQp = Math.max(range, 4.25);
 
     const dealQuadruplePainStrike = (ratio, shakeAmt, isFinisher = false) => {
@@ -20521,21 +20540,79 @@ function performAttack(skillObj = null) {
     });
     return;
   } else if (sid === 'flashing_penetrator') {
-    // 레이피어 3번: High-speed sonic comet dash thrust + 8 sonic boom rings!
+    // 레이피어 3번 [플래싱 페네트레이터] V21.203:
+    //   Fixes post-lunge overshoot miss! Evaluates TRUE full-path pierce corridor from cast start (px0, pz0)
+    //   across the entire dash + thrust line (-0.65m .. +6.40m, half-width 1.55m + target radius),
+    //   1:1 matched to the visual pink comet beam!
     state.player.swingTimer = 0.48;
     state.player.skillLockTimer = 0.50;
+    const fpOriginX = px0;
+    const fpOriginZ = pz0;
+    const fpAimX = aimX;
+    const fpAimZ = aimZ;
     startSkillLunge(3.1, 0.18, 0.36);
+
+    const isOnPierceCorridor = (tx, tz, extraRad = 0.55) => {
+      const rx = tx - fpOriginX;
+      const rz = tz - fpOriginZ;
+      const along = rx * fpAimX + rz * fpAimZ;
+      const perp = Math.abs(rx * fpAimZ - rz * fpAimX);
+      const minAlong = -0.65 - extraRad * 0.45;
+      const maxAlong = 6.40 + extraRad;
+      const maxPerp = 1.55 + extraRad;
+      return along >= minAlong && along <= maxAlong && perp <= maxPerp;
+    };
+
     state.pendingSkillEvents.push({
-      delay: 0.15,
+      delay: 0.09,
       fn: () => {
-        const sx = state.player.x, sz = state.player.z;
+        if (state.mode !== 'combat' || state.player.downed) return;
         combatVfx.spawnSaoSwordTrail({
-          startX: sx - aimX * 1.4, startZ: sz - aimZ * 1.4,
-          endX: sx + aimX * 3.4, endZ: sz + aimZ * 3.4,
-          y: 1.08, glowColor: 0xf472b6, coreColor: 0xffffff, width: 0.68, ringCount: 8, ringRadius: 1.08, duration: 0.48
+          startX: fpOriginX - fpAimX * 0.45, startZ: fpOriginZ - fpAimZ * 0.45,
+          endX: fpOriginX + fpAimX * 6.20, endZ: fpOriginZ + fpAimZ * 6.20,
+          y: 1.08, glowColor: 0xf472b6, coreColor: 0xffffff, width: 0.72, ringCount: 8, ringRadius: 1.12, duration: 0.48
         });
-        if (state.combatType === 'duel') applyDuelStrike({ ratio: 1.0, shake: 0.16, hitRange: 4.4, minDot: 0.18 });
-        else dealSkillAreaStrike({ ratio: 1.0, shake: 0.16, hitRange: 4.5, minDot: 0.18 });
+
+        const isCritHit = Math.random() < Math.min(0.96, stats.crit + 0.08);
+        const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * 1.0 * skillPowerMult;
+        const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
+        const strikeStagger = Math.max(1, Math.round(staggerGain));
+        state.shakeTimer = Math.max(state.shakeTimer || 0, 0.18);
+
+        if (state.combatType === 'duel') {
+          const opp = state.duel?.opp;
+          if (opp && opp.hp > 0 && isOnPierceCorridor(opp.x, opp.z, 0.85)) {
+            applyDuelStrike({ ratio: 1.0, shake: 0.16, centerX: opp.x, centerZ: opp.z, circleRadius: 2.5, critBonus: 0.08 });
+          }
+        } else if (state.combatType === 'dungeon') {
+          const hitMobs = state.mobs.filter((m) => m && m.hp > 0 && isOnPierceCorridor(m.x, m.z, m.isMidBoss ? 0.95 : 0.68));
+          hitMobs.forEach((m) => {
+            combatVfx.spawnHitSparks({ x: m.x, y: 1.05, z: m.z, color: 0xf9a8d4, count: 10 });
+            damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers));
+          });
+        } else if (state.combatType === 'boss' && state.boss) {
+          for (let ti = state.totems.length - 1; ti >= 0; ti--) {
+            const t = state.totems[ti];
+            if (isOnPierceCorridor(t.x, t.z, 0.75)) {
+              damageTotemAtV21186(ti, strikeDmg);
+            }
+          }
+          if (state.mobs.length > 0) {
+            state.mobs.filter((m) => m && m.hp > 0 && isOnPierceCorridor(m.x, m.z, m.isMidBoss ? 0.95 : 0.68)).forEach((m) => {
+              combatVfx.spawnHitSparks({ x: m.x, y: 1.05, z: m.z, color: 0xf9a8d4, count: 10 });
+              damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers));
+            });
+          }
+          if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isOnPierceCorridor(state.boss.x, state.boss.z, 1.48)) {
+            combatVfx.spawnHitSparks({ x: state.boss.x, y: 1.25, z: state.boss.z, color: 0xf9a8d4, count: 14 });
+            const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
+            let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
+            if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery)) finalDmg = Math.round(finalDmg * 0.25);
+            if (state.boss.staggeredTimer > 0) finalDmg = Math.round(finalDmg * 1.30);
+            applyBossDamage(finalDmg, isCritHit, false, strikeStagger, dmgType, elemInfo);
+            channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
+          }
+        }
       }
     });
     return;
@@ -22164,6 +22241,49 @@ function triggerFloor5SummonRoar(isCaptain = false) {
   });
 }
 
+function spawnFloor2WerewolfPack(count = 2) {
+  if (!state.boss || state.combatType !== 'boss') return;
+  const _wFl = state.boss?.data?.floor || 2;
+  const _dgW = DUNGEONS[`${_wFl}-1`] || { mobHp: 460, mobAtk: 95 };
+  const b = state.boss;
+  const baseAng = Math.atan2(state.player.x - b.x, state.player.z - b.z);
+  for (let wi = 0; wi < count; wi++) {
+    const offAng = count === 1 ? 0.5 : (wi === 0 ? -1.05 : 1.05);
+    const spawnAng = baseAng + offAng;
+    const pt = {
+      x: b.x + Math.sin(spawnAng) * 3.9,
+      z: b.z + Math.cos(spawnAng) * 3.9
+    };
+    clampArenaPos(pt);
+    const wMesh = buildMobMesh(_wFl, false, 'wolf_mob');
+    wMesh.position.set(pt.x, 0, pt.z);
+    scene.add(wMesh);
+    const wHp = Math.round(scaleEnemyHpForParty(_dgW.mobHp || 460) * 0.80);
+    const wAtk = Math.round((_dgW.mobAtk || 95) * 0.85);
+    state.mobs.push({
+      id: `werewolf_pack_${wi}_${Date.now()}`,
+      name: '회색 숲 늑대',
+      isMidBoss: false,
+      isBossSummon: true,
+      mobKind: 'wolf_mob',
+      element: getSafeDungeonMobElement(_wFl, false),
+      x: pt.x, z: pt.z, rotY: baseAng,
+      hp: wHp, maxHp: wHp,
+      atk: wAtk,
+      speed: 4.65,
+      range: 2.35,
+      atkTimer: 0.70 + wi * 0.35,
+      swingTimer: 0,
+      stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
+      isChasing: true,
+      mesh: wMesh
+    });
+    combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0x60a5fa, maxRadius: 2.4, duration: 0.38 });
+    combatVfx.spawnHitSparks({ x: pt.x, y: 0.9, z: pt.z, color: 0x93c5fd, count: 12 });
+  }
+  if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+}
+
 function spawnFloor5BossGhoul(isCaptain = false) {
   if (!state.boss || state.combatType !== 'boss') return;
   const _bFl5 = state.boss?.data?.floor || 14;
@@ -22558,41 +22678,17 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       showToast('🐗 보스 체력 50% 이하! 광폭 돌진 박치기 개방!');
     } else if (_bArchDmg === 11) {
       state.boss.phase2 = true;
-      state.boss.forceNextWolfCharge = true;
-      state.boss.actionTimer = Math.min(state.boss.actionTimer || 1.1, 0.85);
-      state.shakeTimer = 0.36;
-      if (state.boss.mesh?.userData?.animCtrl?.triggerRoar) state.boss.mesh.userData.animCtrl.triggerRoar(1.1);
-      combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0x93c5fd, maxRadius: 4.8, duration: 0.45 });
+      state.boss.forceNextWolfPounce = true;
+      state.boss.actionTimer = Math.min(state.boss.actionTimer || 1.2, 0.95);
+      state.shakeTimer = 0.38;
+      if (state.boss.mesh?.userData?.animCtrl?.triggerRoar) state.boss.mesh.userData.animCtrl.triggerRoar(1.15);
+      combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0x93c5fd, maxRadius: 5.2, duration: 0.46 });
+      combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0xef4444, maxRadius: 3.8, duration: 0.36 });
       setMechanicBanner('🐺 [2페이즈 광폭] 은빛 송곳니 웨어울프 군주가 블러드문 포효로 늑대 무리를 소집하고 광폭화합니다!');
       showToast('🐺 HP 50% 이하! 웨어울프 블러드문 광폭화 & 늑대 무리 소집!');
-      // Summon 2 grey forest wolves to flank the raid (only once per fight!)
       if (!state.boss.summonedWolfPack) {
         state.boss.summonedWolfPack = true;
-        const _wFl = state.boss.data?.floor || 2;
-        const _dgW = DUNGEONS[`${_wFl}-1`] || { mobHp: 320, mobAtk: 85 };
-        for (let wi = 0; wi < 2; wi++) {
-          const ang = (wi === 0 ? -0.9 : 0.9) + (state.boss.rotY || 0);
-          const wx = state.boss.x + Math.sin(ang) * 3.8;
-          const wz = state.boss.z + Math.cos(ang) * 3.8;
-          const wMesh = buildMobMesh(_wFl, false);
-          wMesh.position.set(wx, 0, wz);
-          scene.add(wMesh);
-          const wHp = scaleEnemyHpForParty(Math.round((_dgW.mobHp || 320) * 0.95));
-          state.mobs.push({
-            id: `werewolf_pack_${wi}_${Date.now()}`,
-            name: '회색 숲 늑대',
-            isMidBoss: false,
-            mobKind: 'wolf_mob',
-            element: getSafeDungeonMobElement(_wFl, false),
-            x: wx, z: wz, rotY: state.boss.rotY || 0,
-            hp: wHp, maxHp: wHp,
-            atk: Math.round((_dgW.mobAtk || 85) * 0.85),
-            atkTimer: 0.8 + wi * 0.4,
-            swingTimer: 0,
-            mesh: wMesh
-          });
-          combatVfx.spawnSkillWave({ x: wx, z: wz, color: 0x60a5fa, maxRadius: 2.0, duration: 0.30 });
-        }
+        spawnFloor2WerewolfPack(2);
       }
     } else if (_bArchDmg === 2) {
       state.boss.phase2 = true;
@@ -23479,6 +23575,7 @@ function updateMobs(dt) {
 
     if (!Array.isArray(m.pendingHits)) m.pendingHits = [];
     const isPigMob = mCtrl?.key === 'pig_base';
+    const isWolfMob = m.mobKind === 'wolf_mob' || mCtrl?.key === 'wolf_mob';
     const isOrcArcher = m.mobKind === 'orc_archer' || mCtrl?.key === 'orc_archer';
     const isGhoulMob = m.mobKind === 'ghoul' || mCtrl?.key === 'ghoul';
     const isTreeGolemMob = m.mobKind === 'tree_golem' || mCtrl?.key === 'tree_golem';
@@ -23495,7 +23592,7 @@ function updateMobs(dt) {
     let pigRushingNow = false;
 
     // v21.63: Floor 5 Ghoul agile pounce-leap lunge physics
-    if (isGhoulMob && (m.chargeTimer || 0) > 0) {
+    if ((isGhoulMob || isWolfMob) && (m.chargeTimer || 0) > 0) {
       m.chargeTimer = Math.max(0, m.chargeTimer - dt);
       const elapsed = (m.chargeDuration || 0.58) - m.chargeTimer;
       if (elapsed >= 0.14 && elapsed <= 0.46) {
@@ -23548,7 +23645,7 @@ function updateMobs(dt) {
       // Smooth turn toward target + deadband hysteresis to eliminate 0.1mm micro-shuffling!
       m.rotY = lerpAngle(m.rotY || 0, Math.atan2(dx, dz), Math.min(1, dt * 12));
       m.mesh.rotation.y = m.rotY;
-      const desiredStop = isPigMob ? (m.isMidBoss ? 3.15 : 2.7) : m.range;
+      const desiredStop = isPigMob ? (m.isMidBoss ? 3.15 : 2.7) : (m.range || 2.35);
       const stopGoal = Math.max(1.25, desiredStop - 0.14);
       const resumeChaseDist = desiredStop + 0.85;
 
@@ -23561,7 +23658,8 @@ function updateMobs(dt) {
       }
 
       if (m.isChasing && dist > stopGoal) {
-        const moveSpd = isPigMob ? m.speed * 0.88 : m.speed;
+        const baseMSpd = m.speed || 4.2;
+        const moveSpd = isPigMob ? baseMSpd * 0.88 : baseMSpd;
         const step = Math.min(moveSpd * dt, dist - stopGoal);
         m.x += (dx / dist) * step;
         m.z += (dz / dist) * step;
@@ -23716,7 +23814,7 @@ function updateMobs(dt) {
 
     m.atkTimer -= dt;
     const isMidSwing = m.swingTimer > 0 || (m.chargeTimer || 0) > 0 || m.pendingHits.length > 0 || (mCtrl && mCtrl.actionType === 'attack' && mCtrl.actionTimer > 0);
-    const triggerDist = isPigMob ? (m.isMidBoss ? 5.2 : 4.5) : (isGhoulMob ? (m.isMidBoss ? 5.4 : 4.6) : (m.range + 0.95));
+    const triggerDist = isPigMob ? (m.isMidBoss ? 5.2 : 4.5) : ((isGhoulMob || isWolfMob) ? (m.isMidBoss ? 5.2 : 4.4) : ((m.range || 2.35) + 0.95));
     const doForcedCounter = Boolean(m.forceCounterPending) && dist <= triggerDist + 1.65;
     if (doForcedCounter || (m.atkTimer <= 0 && !isMidSwing && dist <= triggerDist)) {
       if (doForcedCounter) {
@@ -23746,6 +23844,32 @@ function updateMobs(dt) {
         m.chargeHitAllies = new Set();
         m.atkSeq = (m.atkSeq || 0) + 1;
         m.atkVar = 0;
+      } else if (isWolfMob) {
+        const doWolfPounce = dist > 2.75 || ((m.pounceCount || 0) % 2 === 1);
+        m.pounceCount = (m.pounceCount || 0) + 1;
+        if (doWolfPounce) {
+          m.atkTimer = m.isMidBoss ? 1.85 : (2.05 + Math.random() * 0.45);
+          const atkInfo = mCtrl ? mCtrl.triggerAttack(1, 0.56) : null;
+          const cDur = atkInfo?.duration || 0.56;
+          m.swingTimer = cDur;
+          m.chargeDuration = cDur;
+          m.chargeTimer = cDur;
+          const nDist = Math.max(0.001, dist);
+          m.chargeDirX = dx / nDist;
+          m.chargeDirZ = dz / nDist;
+          m.chargeHitPlayer = false;
+          m.chargeHitAllies = new Set();
+          m.atkSeq = (m.atkSeq || 0) + 1;
+          m.atkVar = 1;
+        } else {
+          m.atkTimer = m.isMidBoss ? 1.35 : (1.28 + Math.random() * 0.35);
+          const atkInfo = mCtrl ? mCtrl.triggerAttack(0, 0.48) : null;
+          m.swingTimer = atkInfo ? Math.max(0.42, atkInfo.duration) : 0.48;
+          m.atkSeq = (m.atkSeq || 0) + 1;
+          m.atkVar = 0;
+          const hitR = m.isMidBoss ? 3.25 : 2.55;
+          m.pendingHits.push({ delay: 0.22, mult: 1.0, radius: hitR });
+        }
       } else if (isGhoulMob) {
         const doPounce = dist > 2.85 || ((m.pounceCount || 0) % 2 === 1);
         m.pounceCount = (m.pounceCount || 0) + 1;
@@ -24002,6 +24126,7 @@ function updateBoss(dt) {
   if ((b.parryStunTimer || 0) > 0) {
     b.parryStunTimer = Math.max(0, b.parryStunTimer - dt);
     b.chargeTimer = 0;
+    if (b.leapArc) { b.leapArc = null; if (b.mesh) b.mesh.position.y = 0; }
     if (Array.isArray(b.pendingStabs)) b.pendingStabs.length = 0;
     if (bCtrl) {
       bCtrl.setLocomotion('idle', 0.3);
@@ -24035,6 +24160,7 @@ function updateBoss(dt) {
   if (b.staggeredTimer > 0) {
     if (Array.isArray(state.f10ClockBlades) && state.f10ClockBlades.length > 0) shatterFloor10ClockBlades(true);
     b.chargeTimer = 0;
+    if (b.leapArc) { b.leapArc = null; if (b.mesh) b.mesh.position.y = 0; }
     b.stealthLeapTimer = 0;
     b.stealthTimer = 0;
     b.isStealthed = false;
@@ -26237,7 +26363,27 @@ function updateBoss(dt) {
   const dx = target.ref.x - b.x, dz = target.ref.z - b.z, dist = Math.hypot(dx, dz);
   let bossRushingNow = false;
 
-  // Dash / Rush-Charge physics (shared by Floor 1 Boar Headbutt & Floor 2 Goblin Assassin Stab Dash!)
+  // V21.203: Parabolic Aerial Leap-Pounce physics (2F Silverfang Werewolf Lord Bloodmoon Pounce!)
+  if (b.leapArc && b.leapArc.timer > 0) {
+    bossRushingNow = true;
+    const lp = b.leapArc;
+    lp.timer = Math.max(0, lp.timer - dt);
+    const p = 1.0 - (lp.timer / Math.max(0.01, lp.dur));
+    b.x = lp.startX + (lp.endX - lp.startX) * p;
+    b.z = lp.startZ + (lp.endZ - lp.startZ) * p;
+    clampArenaPos(b);
+    const arcY = Math.sin(p * Math.PI) * (lp.arcH || 3.4);
+    b.mesh.position.set(b.x, arcY, b.z);
+    b.mesh.rotation.y = b.rotY;
+    if (lp.timer <= 0) {
+      b.mesh.position.set(b.x, 0, b.z);
+      const onLand = lp.onLand;
+      b.leapArc = null;
+      if (typeof onLand === 'function') onLand();
+    }
+  }
+
+  // Dash / Rush-Charge physics (shared by Floor 1 Boar, Floor 2 Werewolf Lunge Bite, & Floor 3 Goblin Assassin!)
   if ((b.chargeTimer || 0) > 0) {
     b.chargeTimer = Math.max(0, b.chargeTimer - dt);
     bossRushingNow = true;
@@ -26267,7 +26413,11 @@ function updateBoss(dt) {
       }
     });
     if (b.chargeTimer <= 0) {
-      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: isAssassinThrust ? 0xd946ef : 0xef4444, maxRadius: isAssassinThrust ? 2.2 : 3.0, duration: 0.24 });
+      const isWwLunge = b.chargeType === 'werewolf_lunge';
+      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: isWwLunge ? 0x93c5fd : (isAssassinThrust ? 0xd946ef : 0xef4444), maxRadius: isWwLunge ? 3.2 : (isAssassinThrust ? 2.2 : 3.0), duration: 0.28 });
+      if (isWwLunge && b.phase2 && !b.chargeHitPlayer && !state.player.downed && Math.hypot(state.player.x - b.x, state.player.z - b.z) <= 3.1) {
+        damagePlayer(Math.round(b.data.atk * 0.90), b.element || 'dark', b, { unblockable: false });
+      }
       setMechanicBanner('');
     }
   }
@@ -26556,25 +26706,210 @@ function updateBoss(dt) {
         }
       }
     } else if (isFloor2Werewolf) {
-      // === FLOOR 2 BOSS: SILVERFANG WEREWOLF LORD (Lunge Rush, Moonlit Howl Shockwave, Feral Claw Slash) ===
-      const rollW = Math.random();
-      if (b.forceNextWolfCharge || (dist > 4.8 && rollW < 0.56) || (b.phase2 && rollW < 0.36)) {
-        // Skill 1: Feral Lunge Rush (Line Telegraph -> High-Speed Dash Charge!)
-        b.forceNextWolfCharge = false;
+      // === V21.203 FLOOR 2 BOSS: SILVERFANG WEREWOLF LORD — 5 DISTINCT WEREWOLF SKILLS & 6 SKELETAL MOTIONS! ===
+      const poolW = dist > 5.0
+        ? ['leap_pounce', 'lunge_bite', 'leap_pounce', 'claw_combo']
+        : ['claw_combo', 'spin_rend', 'leap_pounce', 'lunge_bite', 'moon_howl'];
+      const filteredW = poolW.filter((sk) => sk !== b.wLastSkill);
+      let pickedW;
+      if (b.forceNextWolfPounce) {
+        b.forceNextWolfPounce = false;
+        pickedW = 'leap_pounce';
+      } else {
+        pickedW = (filteredW.length > 0 ? filteredW : poolW)[Math.floor(Math.random() * (filteredW.length > 0 ? filteredW.length : poolW.length))];
+      }
+      b.wLastSkill = pickedW;
+
+      if (pickedW === 'leap_pounce') {
+        // Skill 1: 블러드문 도약 덮치기 (Parabolic Aerial Leap + Ground Slam!)
+        const landPt = { x: target.ref.x, z: target.ref.z };
+        clampArenaPos(landPt);
+        const jumpAng = Math.atan2(landPt.x - b.x, landPt.z - b.z);
+        const slamR = b.phase2 ? 4.4 : 3.9;
+        const prepDur = b.phase2 ? 0.50 : 0.62;
+        const flightDur = 0.56;
+        const totalDur = prepDur + flightDur;
+        b.rotY = jumpAng;
+        b.mesh.rotation.y = jumpAng;
+        b.lockedAimAng = jumpAng;
+        b.swingTimer = totalDur + 0.48;
+        if (bCtrl) bCtrl.triggerAttack(4, totalDur + 0.22); // LeapPounce!
+        setMechanicBanner('🌕 블러드문 도약 덮치기! 웨어울프의 착지 지점에서 벗어나세요!');
+        if (isOnlineHost(save)) {
+          saoRtdbPartyTg.broadcast({
+            type: 'circle', x: landPt.x, z: landPt.z, radius: slamR,
+            duration: totalDur, color: 0xef4444, dmgMult: 1.38, unblockable: true,
+            banner: '🌕 블러드문 도약 덮치기! 착지 범위를 회피하세요!'
+          });
+        }
+        createTelegraph({
+          type: 'circle', x: landPt.x, z: landPt.z, radius: slamR,
+          duration: totalDur, color: 0xef4444,
+          onResolve: () => {
+            setMechanicBanner('');
+            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+            state.boss.x = landPt.x;
+            state.boss.z = landPt.z;
+            clampArenaPos(state.boss);
+            state.boss.mesh.position.set(state.boss.x, 0, state.boss.z);
+            state.boss.leapArc = null;
+            state.shakeTimer = 0.34;
+            combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0xef4444, maxRadius: slamR, duration: 0.42 });
+            combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0x93c5fd, maxRadius: slamR * 0.72, duration: 0.30 });
+            combatVfx.spawnHitSparks({ x: state.boss.x, y: 0.6, z: state.boss.z, color: 0xfca5a5, count: 18 });
+            if (!state.player.downed && Math.hypot(state.player.x - state.boss.x, state.player.z - state.boss.z) <= slamR) {
+              damagePlayer(Math.round(b.data.atk * 1.38), b.element || 'dark', b, { unblockable: true });
+            }
+            state.allies.forEach((a) => {
+              if (!a.downed && Math.hypot(a.x - state.boss.x, a.z - state.boss.z) <= slamR) {
+                damageAiAlly(a, Math.round(b.data.atk * 0.92), 14);
+              }
+            });
+          }
+        });
+        setTimeout(() => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
+          combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: 0x60a5fa, maxRadius: 2.2, duration: 0.25 });
+          state.boss.leapArc = {
+            startX: state.boss.x,
+            startZ: state.boss.z,
+            endX: landPt.x,
+            endZ: landPt.z,
+            dur: flightDur,
+            timer: flightDur,
+            arcH: 3.6
+          };
+        }, Math.round(prepDur * 1000));
+      } else if (pickedW === 'claw_combo') {
+        // Skill 2: 야수의 연쇄 교차 할퀴기 (2-Hit Combo: Right Claw `Attack` -> Left/X-Cross `ClawLeft`/`CrossRend`!)
+        const ang1 = Math.atan2(dx, dz);
+        const slashR = 4.7;
+        const slashHalf = 0.82;
+        const dur1 = b.phase2 ? 0.60 : 0.72;
+        const dur2 = b.phase2 ? 0.64 : 0.76;
+        b.lockedAimAng = ang1;
+        b.rotY = ang1;
+        b.mesh.rotation.y = ang1;
+        b.swingTimer = dur1 + dur2 + 0.45;
+        if (bCtrl) bCtrl.triggerAttack(0, dur1 + 0.16);
+        if (isOnlineHost(save)) {
+          saoRtdbPartyTg.broadcast({ type: 'cone', x: b.x, z: b.z, radius: slashR, angle: ang1, halfAngle: slashHalf, duration: dur1, color: 0x818cf8, dmgMult: 0.92 });
+        }
+        createTelegraph({
+          type: 'cone', x: b.x, z: b.z, radius: slashR, angle: ang1, halfAngle: slashHalf, duration: dur1, color: 0x818cf8,
+          onResolve: () => {
+            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+            const cb = state.boss;
+            const fx1 = Math.sin(ang1), fz1 = Math.cos(ang1);
+            combatVfx.spawnSaoSwordTrail({
+              startX: cb.x + fx1 * 1.2 - fz1 * 1.7, startZ: cb.z + fz1 * 1.2 + fx1 * 1.7, startY: 1.55,
+              endX: cb.x + fx1 * 2.4 + fz1 * 1.7, endZ: cb.z + fz1 * 2.4 - fx1 * 1.7, endY: 0.85,
+              glowColor: 0x93c5fd, coreColor: 0xffffff, width: 0.45, ringCount: 2, ringRadius: 0.55, duration: 0.30
+            });
+            const pd = Math.hypot(state.player.x - cb.x, state.player.z - cb.z);
+            const pa = Math.abs(angleDiff(Math.atan2(state.player.x - cb.x, state.player.z - cb.z), ang1));
+            if (!state.player.downed && pd <= slashR && pa <= slashHalf) {
+              damagePlayer(Math.round(cb.data.atk * 0.92), cb.element || 'dark', cb, { unblockable: false });
+            }
+            state.allies.forEach((a) => {
+              if (a.downed) return;
+              const ad = Math.hypot(a.x - cb.x, a.z - cb.z);
+              const aa = Math.abs(angleDiff(Math.atan2(a.x - cb.x, a.z - cb.z), ang1));
+              if (ad <= slashR && aa <= slashHalf) damageAiAlly(a, Math.round(cb.data.atk * 0.65), 8);
+            });
+
+            const ang2 = Math.atan2(state.player.x - cb.x, state.player.z - cb.z);
+            const useCross = cb.phase2 || Math.random() < 0.55;
+            const hit2Half = useCross ? 0.94 : 0.84;
+            const hit2R = useCross ? 5.1 : 4.8;
+            cb.lockedAimAng = ang2;
+            cb.rotY = ang2;
+            cb.mesh.rotation.y = ang2;
+            if (cb.mesh?.userData?.animCtrl) {
+              cb.mesh.userData.animCtrl.triggerAttack(useCross ? 2 : 1, dur2 + 0.18);
+            }
+            if (isOnlineHost(save)) {
+              saoRtdbPartyTg.broadcast({ type: 'cone', x: cb.x, z: cb.z, radius: hit2R, angle: ang2, halfAngle: hit2Half, duration: dur2, color: useCross ? 0xf43f5e : 0x818cf8, dmgMult: useCross ? 1.24 : 1.04 });
+            }
+            createTelegraph({
+              type: 'cone', x: cb.x, z: cb.z, radius: hit2R, angle: ang2, halfAngle: hit2Half, duration: dur2, color: useCross ? 0xf43f5e : 0x818cf8,
+              onResolve: () => {
+                if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+                const cb2 = state.boss;
+                const fx2 = Math.sin(ang2), fz2 = Math.cos(ang2);
+                combatVfx.spawnSaoSwordTrail({
+                  startX: cb2.x + fx2 * 1.1 + fz2 * 1.8, startZ: cb2.z + fz2 * 1.1 - fx2 * 1.8, startY: 1.55,
+                  endX: cb2.x + fx2 * 2.7 - fz2 * 1.8, endZ: cb2.z + fz2 * 2.7 + fx2 * 1.8, endY: 0.78,
+                  glowColor: useCross ? 0xf43f5e : 0xc084fc, coreColor: 0xffffff, width: 0.52, ringCount: 3, ringRadius: 0.65, duration: 0.34
+                });
+                if (useCross) {
+                  combatVfx.spawnSaoSwordTrail({
+                    startX: cb2.x + fx2 * 1.1 - fz2 * 1.8, startZ: cb2.z + fz2 * 1.1 + fx2 * 1.8, startY: 1.55,
+                    endX: cb2.x + fx2 * 2.7 + fz2 * 1.8, endZ: cb2.z + fz2 * 2.7 - fx2 * 1.8, endY: 0.78,
+                    glowColor: 0xf43f5e, coreColor: 0xffffff, width: 0.52, ringCount: 3, ringRadius: 0.65, duration: 0.34
+                  });
+                  state.shakeTimer = 0.24;
+                }
+                const pd2 = Math.hypot(state.player.x - cb2.x, state.player.z - cb2.z);
+                const pa2 = Math.abs(angleDiff(Math.atan2(state.player.x - cb2.x, state.player.z - cb2.z), ang2));
+                if (!state.player.downed && pd2 <= hit2R && pa2 <= hit2Half) {
+                  damagePlayer(Math.round(cb2.data.atk * (useCross ? 1.24 : 1.04)), cb2.element || 'dark', cb2, { unblockable: useCross });
+                }
+                state.allies.forEach((a) => {
+                  if (a.downed) return;
+                  const ad2 = Math.hypot(a.x - cb2.x, a.z - cb2.z);
+                  const aa2 = Math.abs(angleDiff(Math.atan2(a.x - cb2.x, a.z - cb2.z), ang2));
+                  if (ad2 <= hit2R && aa2 <= hit2Half) damageAiAlly(a, Math.round(cb2.data.atk * 0.78), 10);
+                });
+              }
+            });
+          }
+        });
+      } else if (pickedW === 'spin_rend') {
+        // Skill 3: 광란의 360° 회오리 발톱 (`SpinRend` full 360-degree whirlwind slash!)
+        const spinR = b.phase2 ? 4.8 : 4.3;
+        const spinDur = b.phase2 ? 0.88 : 1.02;
+        b.swingTimer = spinDur + 0.42;
+        if (bCtrl) bCtrl.triggerAttack(5, spinDur + 0.25);
+        setMechanicBanner('🌀 광란의 회오리 발톱! 웨어울프 주변 360° 회전 베기를 피하세요!');
+        if (isOnlineHost(save)) {
+          saoRtdbPartyTg.broadcast({ type: 'circle', x: b.x, z: b.z, radius: spinR, duration: spinDur, color: 0xf43f5e, dmgMult: 1.20 });
+        }
+        createTelegraph({
+          type: 'circle', x: b.x, z: b.z, radius: spinR, duration: spinDur, color: 0xf43f5e,
+          onResolve: () => {
+            setMechanicBanner('');
+            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+            state.shakeTimer = 0.26;
+            combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf43f5e, maxRadius: spinR, duration: 0.36 });
+            combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0x93c5fd, maxRadius: spinR * 0.75, duration: 0.28 });
+            combatVfx.spawnHitSparks({ x: b.x, y: 1.25, z: b.z, color: 0xfda4af, count: 16 });
+            if (!state.player.downed && Math.hypot(state.player.x - b.x, state.player.z - b.z) <= spinR) {
+              damagePlayer(Math.round(b.data.atk * 1.20), b.element || 'dark', b, { unblockable: false });
+            }
+            state.allies.forEach((a) => {
+              if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= spinR) {
+                damageAiAlly(a, Math.round(b.data.atk * 0.84), 10);
+              }
+            });
+          }
+        });
+      } else if (pickedW === 'lunge_bite') {
+        // Skill 4: 포식자의 저자세 돌진 물기 (`LungeBite` + high-speed straight dash!)
         const chargeAng = Math.atan2(dx, dz);
-        const chargeLen = b.phase2 ? 11.0 : 9.8;
+        const chargeLen = b.phase2 ? 11.2 : 9.8;
         const chargeWidth = 3.0;
-        const windupSec = b.phase2 ? 0.78 : 0.92;
+        const windupSec = b.phase2 ? 0.76 : 0.90;
         b.rotY = chargeAng;
         b.mesh.rotation.y = b.rotY;
         b.swingTimer = windupSec + 1.05;
-        if (bCtrl) bCtrl.triggerWindup(windupSec);
-        setMechanicBanner('🐺 야수의 돌진! 웨어울프 군주의 직선 도약 경로를 벗어나세요!');
+        if (bCtrl) bCtrl.triggerAttack(6, windupSec + 0.65);
+        setMechanicBanner('🐺 포식자의 돌진 물기! 웨어울프의 직선 돌진 경로를 벗어나세요!');
         if (isOnlineHost(save)) {
           saoRtdbPartyTg.broadcast({
             type: 'line', x: b.x, z: b.z, radius: chargeLen, width: chargeWidth, angle: chargeAng,
             duration: windupSec, color: 0x60a5fa, dmgMult: 1.32,
-            banner: '🐺 야수의 돌진! 웨어울프의 직선 경로를 회피하세요!'
+            banner: '🐺 포식자의 돌진 물기! 직선 경로를 회피하세요!'
           });
         }
         createTelegraph({
@@ -26591,73 +26926,41 @@ function updateBoss(dt) {
             cb.chargeDirX = Math.sin(chargeAng);
             cb.chargeDirZ = Math.cos(chargeAng);
             cb.chargeType = 'werewolf_lunge';
-            cb.chargeSpeed = cb.phase2 ? 16.0 : 14.4;
-            cb.chargeHitR = 2.4;
+            cb.chargeSpeed = cb.phase2 ? 16.2 : 14.5;
+            cb.chargeHitR = 2.45;
             cb.chargeDmgMult = 1.32;
             cb.chargeTimer = 0.66;
             cb.chargeHitPlayer = false;
             cb.chargeHitAllies = new Set();
-            if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(1, 0.66);
+            if (cb.mesh?.userData?.animCtrl) cb.mesh.userData.animCtrl.triggerAttack(6, 0.70);
             combatVfx.spawnSkillWave({ x: cb.x, z: cb.z, color: 0x93c5fd, maxRadius: 2.8, duration: 0.28 });
           }
         });
-      } else if (rollW < 0.68) {
-        // Skill 2: Silver Moon Howl Shockwave (Roar animation + Unblockable Circle AoE)
-        const howlRad = b.phase2 ? 5.1 : 4.5;
-        const howlDur = b.phase2 ? 1.05 : 1.22;
+      } else {
+        // Skill 5: 은빛 포효 (`Roar` + Silver Moon Shockwave AoE!)
+        const howlRad = b.phase2 ? 5.2 : 4.6;
+        const howlDur = b.phase2 ? 1.02 : 1.18;
         b.swingTimer = howlDur + 0.45;
-        if (bCtrl?.triggerRoar) bCtrl.triggerRoar(howlDur);
+        if (bCtrl?.triggerRoar) bCtrl.triggerRoar(howlDur + 0.25);
         else if (bCtrl) bCtrl.triggerWindup(howlDur);
         setMechanicBanner('🌕 은빛 포효! 웨어울프 주변 원형 충격파 밖으로 회피하세요!');
         if (isOnlineHost(save)) {
-          saoRtdbPartyTg.broadcast({ type: 'circle', x: b.x, z: b.z, radius: howlRad, duration: howlDur, color: 0xef4444, dmgMult: 1.22 });
+          saoRtdbPartyTg.broadcast({ type: 'circle', x: b.x, z: b.z, radius: howlRad, duration: howlDur, color: 0xef4444, dmgMult: 1.24 });
         }
         createTelegraph({
           type: 'circle', x: b.x, z: b.z, radius: howlRad, duration: howlDur, color: 0xef4444,
           onResolve: () => {
+            setMechanicBanner('');
             if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
-            state.shakeTimer = 0.28;
-            combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0x93c5fd, maxRadius: howlRad, duration: 0.38 });
-            if (Math.hypot(state.player.x - b.x, state.player.z - b.z) <= howlRad) {
-              damagePlayer(Math.round(b.data.atk * 1.22), b.element || 'dark', b, { unblockable: true });
+            state.shakeTimer = 0.30;
+            combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0x93c5fd, maxRadius: howlRad, duration: 0.40 });
+            combatVfx.spawnHitSparks({ x: b.x, y: 1.4, z: b.z, color: 0xbfdbfe, count: 16 });
+            if (!state.player.downed && Math.hypot(state.player.x - b.x, state.player.z - b.z) <= howlRad) {
+              damagePlayer(Math.round(b.data.atk * 1.24), b.element || 'dark', b, { unblockable: true });
             }
             state.allies.forEach((a) => {
               if (!a.downed && Math.hypot(a.x - b.x, a.z - b.z) <= howlRad) {
-                damageAiAlly(a, Math.round(b.data.atk * 0.85), 12);
-              }
-            });
-          }
-        });
-      } else {
-        // Skill 3: Feral Claw Slash (Fast Parryable Front Cone!)
-        const slashAng = Math.atan2(dx, dz);
-        const slashR = 4.6;
-        const slashHalf = 0.78;
-        const slashDur = b.phase2 ? 0.66 : 0.78;
-        b.lockedAimAng = slashAng;
-        b.rotY = slashAng;
-        b.mesh.rotation.y = slashAng;
-        b.swingTimer = slashDur + 0.38;
-        if (bCtrl) bCtrl.triggerAttack(0, slashDur + 0.2);
-        if (isOnlineHost(save)) {
-          saoRtdbPartyTg.broadcast({ type: 'cone', x: b.x, z: b.z, radius: slashR, angle: slashAng, halfAngle: slashHalf, duration: slashDur, color: 0x818cf8, dmgMult: 1.05 });
-        }
-        createTelegraph({
-          type: 'cone', x: b.x, z: b.z, radius: slashR, angle: slashAng, halfAngle: slashHalf, duration: slashDur, color: 0x818cf8,
-          onResolve: () => {
-            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
-            combatVfx.spawnSkillWave({ x: b.x + Math.sin(slashAng) * 1.6, z: b.z + Math.cos(slashAng) * 1.6, color: 0xc4b5fd, maxRadius: 2.6, duration: 0.24 });
-            const pd = Math.hypot(state.player.x - b.x, state.player.z - b.z);
-            const pa = Math.abs(angleDiff(Math.atan2(state.player.x - b.x, state.player.z - b.z), slashAng));
-            if (pd <= slashR && pa <= slashHalf) {
-              damagePlayer(Math.round(b.data.atk * 1.05), b.element || 'dark', b, { unblockable: false });
-            }
-            state.allies.forEach((a) => {
-              if (a.downed) return;
-              const ad = Math.hypot(a.x - b.x, a.z - b.z);
-              const aa = Math.abs(angleDiff(Math.atan2(a.x - b.x, a.z - b.z), slashAng));
-              if (ad <= slashR && aa <= slashHalf) {
-                damageAiAlly(a, Math.round(b.data.atk * 0.72), 10);
+                damageAiAlly(a, Math.round(b.data.atk * 0.86), 12);
               }
             });
           }
@@ -30634,8 +30937,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_203Note = {
+    version: 'v2.1.203 (현재 버전)',
+    date: '2026-12-12',
+    items: [
+      '[2층 웨어울프 보스 신규 골격 모션 5종 GLB 추가 & 야수 스킬 5종 개편] 기존 단일 공격 모션만 있던 웨어울프 모델(werewolf_boss.glb)에 49본 리그 기반 신규 모션 5종(ClawLeft 왼발톱 횡베기 · CrossRend 양팔 X자 찢기 · LeapPounce 도약 덮치기 · SpinRend 360° 회오리 발톱 · LungeBite 저자세 돌진 물기)을 직접 내장했습니다. 실제 공중 포물선 도약 덮치기, 2연타 교차 발톱 콤보, 360° 회오리 베기, 포식자 돌진 물기, 은빛 포효가 중복 없이 번갈아 전개됩니다',
+      '[2층 보스 소환 늑대 멈춤 버그 수정 & 늑대 무리 사냥 AI 적용] 웨어울프 2페이즈 소환 늑대에 누락됐던 이동 속도·사거리·소환 플래그(isBossSummon)·멀티 스냅샷 동기화를 보완하고, 늑대 전용 고속 추격 & 도약 물기(gallop_jump) AI를 적용해 소환 즉시 플레이어와 파티를 맹렬히 추격·공격합니다',
+      '[레이피어 플래싱 페네트레이터 관통 돌진 판정 전면 수정] 돌진으로 적을 지나친 뒤 앞쪽 콘만 검사해 등 뒤 적이 빗나가던 버그를 해결했습니다. 이제 시전 시작점에서 돌진 끝·검끝까지 전방 6.4m 관통 직선 캡슐(폭 반경 1.55m + 적 반경) 궤적에 닿는 모든 적을 시각 빔과 1:1 일치시켜 정확하게 적중시킵니다 (리니어·쿼드러플 페인 근접 각도 여유도 함께 개선)'
+    ]
+  };
   const v2_1_202Note = {
-    version: 'v2.1.202 (현재 버전)',
+    version: 'v2.1.202',
     date: '2026-12-12',
     items: [
       '[2층 신규 3D 몬스터(늑대) & 보스(웨어울프) 적용 + PBR 텍스처 신규 제작 내장] 2층에 신규 3D 몬스터 [회색 숲 늑대 / 무리의 알파 늑대](wolf_mob.glb)와 2층 보스 [은빛 송곳니 웨어울프 군주](werewolf_boss.glb)를 적용했습니다. 텍스처와 UV가 없던 늑대 GLB에는 심리스 UV(TEXCOORD_0)와 자체 제작한 5종 PBR 텍스처(다크·라이트 털 알베도, 털 노멀맵, 발광 호박색 눈, 가죽 코)를 직접 내장했습니다',
@@ -33008,7 +33320,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -35371,7 +35683,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.202';
+const SAO_CLIENT_VERSION = '2.1.203';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';

@@ -1,9 +1,9 @@
 {
-  "version": "2.1.202",
+  "version": "2.1.203",
   "releasedAt": "2026-12-12",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 2층 신규 3D 늑대·웨어울프 보스(PBR 텍스처 내장) 및 3층 고블린 승격 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 2층 웨어울프 보스 신규 모션 5종·소환 늑대 AI 수정·레이피어 플래싱 페네트레이터 판정 개선 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "2층 신규 3D 몬스터(회색 숲 늑대 wolf_mob.glb · 자체 제작 5종 PBR 털/노멀/발광눈/가죽코 텍스처 및 심리스 UV 내장) & 2층 보스(은빛 송곳니 웨어울프 군주 werewolf_boss.glb · 전용 도약 돌진/은빛 포효/발톱 연격/2페이즈 늑대 소집 패턴 · 달빛 숲 연출 · 3D 초상화 자동 베이킹) 적용 + 기존 고블린(쌍검 고블린/고블린 암살자) 3층 승격 보존 + 초입던전(1F 돼지·2F 늑대·3F 고블린) 연동"
+  "note": "2층 웨어울프 보스 신규 골격 모션 5종(ClawLeft·CrossRend·LeapPounce·SpinRend·LungeBite) GLB 직접 내장 및 5종 야수 스킬(공중 포물선 도약 덮치기·2연타 교차 발톱·360도 회오리 발톱·저자세 돌진 물기·은빛 포효) 개편 + 소환 늑대 멈춤 버그 수정 및 고속 추격·도약 물기 AI 추가 + 레이피어 플래싱 페네트레이터 관통 돌진 직선 궤적 캡슐 판정(-0.65m~+6.4m) 전면 수정"
 }
