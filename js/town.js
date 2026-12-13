@@ -1,11 +1,12 @@
 // ==============================================================================
-// AINCRAD RAID — TOWN PLAZA v4 (`js/town.js`) — V21.205 Human-Scale Fit (0.45x)
-//   - Uniformly scales the entire 9-GLB plaza assembly by `PLAZA_SCALE = 0.45`
-//     so every building, shop counter (~1.30m), crates (~0.85m), fountain (~5.6m),
-//     portals, and bulletin board match character scale (~1.85m) with ZERO gaps,
-//     ZERO floating, and exact relative placement preserved from GEMINI_SPEC.md!
-//   - All colliders (24-angle inner wall, fountain circle, 6 building OBBs),
-//     camera wall/backing clamp, spawn, stations, and NPCs scaled in lockstep.
+// AINCRAD RAID — TOWN PLAZA v4 (`js/town.js`) — V21.206
+//   - Uniform 0.45x human-scale plaza assembly (exact GEMINI_SPEC.md layout)
+//   - Automatically strips the 4 overlapping orange-cone fountain pillars baked
+//     inside `town-ground.glb` (strictly inside central-fountain's solid rim)
+//   - ZERO geometric stick-figure NPCs: all 5 Town NPCs use real animated 3D AI
+//     character GLB models (warrior_sword_shield / glacia_mage / kirito / yuuki)
+//   - Blacksmith NPC stands INSIDE the Forge right behind the anvil (-10.14, 0.13, 4.37)
+//   - Skill Master repositioned to Fountain East (4.85, 0, -1.48) — clean label separation
 // ==============================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -13,11 +14,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const TOWN_GLB_BASE_URL = './assets/models/town/';
 const TOWN_GLB_CACHE_VER = '21204';
 
-// Uniform human-scale multiplier applied to ALL 9 plaza GLBs & colliders together
-// (Shop counter: 2.90m -> 1.30m chest/waist height; Guild/Shop/Forge: ~8.0~8.7m tall; Plaza: ~35x41m)
 const PLAZA_SCALE = 0.45;
 
-// Original GEMINI_SPEC.md transforms (uniformly multiplied by PLAZA_SCALE at mount time)
 const TOWN_PLAZA_MODELS = [
   {
     key: 'town-ground',
@@ -112,7 +110,6 @@ const TOWN_PLAZA_MODELS = [
   }
 ];
 
-// Measured exact inner wall radii of town-ground.glb scaled by PLAZA_SCALE
 const WALL_CENTER_X = 0.0 * PLAZA_SCALE;
 const WALL_CENTER_Z = -3.3 * PLAZA_SCALE;
 const INNER_WALL_RADII_15DEG = [
@@ -132,14 +129,12 @@ function getInnerWallRadiusAt(dx, dz) {
   return INNER_WALL_RADII_15DEG[i0] * (1 - t) + INNER_WALL_RADII_15DEG[i1] * t;
 }
 
-// Central Fountain circular collider (scaled by PLAZA_SCALE)
 const FOUNTAIN_COLLIDER = {
   x: 0.07 * PLAZA_SCALE,
   z: -3.30 * PLAZA_SCALE,
   r: 8.05 * PLAZA_SCALE
 };
 
-// Footprint OBB colliders for all 6 structures/portals/board (scaled by PLAZA_SCALE)
 const BUILDING_OBBS = [
   { key: 'dungeon-portal',    cx:   0.0, cz: -40.0, rotDeg:    0, hw:  8.6, hd: 5.1 },
   { key: 'arena-portal',      cx:   0.0, cz:  30.5, rotDeg:  180, hw:  8.1, hd: 2.4 },
@@ -160,7 +155,7 @@ const BUILDING_OBBS = [
   };
 });
 
-// Interactive Town Stations positioned cleanly in front of each scaled entrance
+// Interactive Town Stations (cleanly separated labels & entrance prompts)
 const TOWN_STATIONS = [
   {
     id: 'tower',
@@ -199,9 +194,9 @@ const TOWN_STATIONS = [
     x: -5.65,
     z: -5.15,
     radius: 2.55,
-    labelX: -6.25,
+    labelX: -6.35,
     labelY: 2.75,
-    labelZ: -5.65,
+    labelZ: -5.75,
     ringColor: 0xa855f7
   },
   {
@@ -213,9 +208,9 @@ const TOWN_STATIONS = [
     x: 5.85,
     z: -5.30,
     radius: 2.55,
-    labelX: 6.45,
+    labelX: 6.75,
     labelY: 2.75,
-    labelZ: -5.85,
+    labelZ: -6.10,
     ringColor: 0xfbbf24
   },
   {
@@ -226,10 +221,10 @@ const TOWN_STATIONS = [
     theme: 'forge',
     x: -5.95,
     z: 3.25,
-    radius: 2.55,
-    labelX: -6.65,
+    radius: 2.75,
+    labelX: -8.65,
     labelY: 2.75,
-    labelZ: 3.35,
+    labelZ: 4.10,
     ringColor: 0xf97316
   },
   {
@@ -266,100 +261,155 @@ const TOWN_STATIONS = [
     actionText: '소드 스킬 · 마스터리',
     icon: '⚡',
     theme: 'skills',
-    x: -4.95,
-    z: -0.35,
-    radius: 2.15,
-    labelX: -4.95,
-    labelY: 2.6,
-    labelZ: -0.35,
+    x: 4.85,
+    z: -1.48,
+    radius: 2.25,
+    labelX: 4.85,
+    labelY: 2.65,
+    labelZ: -1.48,
     ringColor: 0x38bdf8
   }
 ];
 
-// Clean stylized NPC figures stationed at building entrances & fountain perimeter
+// 5 Purposeful Town NPCs powered 100% by the user's real 3D AI character GLB models!
+// Blacksmith stands INSIDE the Forge on the workshop floor right behind the anvil!
 const TOWN_NPC_SPECS = [
-  { name: 'npc_guild_master',  x: -6.25, z: -5.65, rotY:  0.84, bodyCol: 0x5b21b6, trimCol: 0xfde047, hairCol: 0xe2e8f0 },
-  { name: 'npc_shopkeeper',    x:  6.45, z: -5.85, rotY: -0.84, bodyCol: 0x0f766e, trimCol: 0xfbbf24, hairCol: 0x92400e },
-  { name: 'npc_blacksmith',    x: -6.65, z:  3.35, rotY:  1.74, bodyCol: 0x9a3412, trimCol: 0x94a3b8, hairCol: 0xf472b6 },
-  { name: 'npc_receptionist',  x:  8.15, z:  4.45, rotY: -2.01, bodyCol: 0x1d4ed8, trimCol: 0xf8fafc, hairCol: 0xf59e0b },
-  { name: 'npc_skill_master',  x: -4.95, z: -0.35, rotY:  1.45, bodyCol: 0x1e293b, trimCol: 0x38bdf8, hairCol: 0x334155 },
-  { name: 'npc_townsman_e',    x:  4.65, z: -1.48, rotY: -1.65, bodyCol: 0x3f6212, trimCol: 0xfef3c7, hairCol: 0x78350f },
-  { name: 'npc_townsman_se',   x:  3.15, z:  2.75, rotY: -2.20, bodyCol: 0x9f1239, trimCol: 0xfde68a, hairCol: 0x1f2937 }
+  {
+    id: 'npc_blacksmith',
+    role: 'forge',
+    modelType: 'warrior_sword_shield',
+    fallbackType: 'kirito',
+    weaponTypeId: 'greatsword',
+    weaponTier: 2,
+    glowColor: 0xf97316,
+    x: -10.14,
+    y: 0.13,
+    z: 4.37,
+    rotY: 1.745, // +100 deg: facing straight out over the anvil toward the player!
+    lookDist: 7.5
+  },
+  {
+    id: 'npc_shopkeeper',
+    role: 'shop',
+    modelType: 'glacia_mage',
+    fallbackType: 'yuuki',
+    weaponTypeId: 'rapier',
+    weaponTier: 2,
+    glowColor: 0xfbbf24,
+    x: 6.75,
+    y: 0.04,
+    z: -6.10,
+    rotY: -0.84,
+    lookDist: 5.5
+  },
+  {
+    id: 'npc_guild_master',
+    role: 'guild',
+    modelType: 'kirito',
+    fallbackType: 'warrior_sword_shield',
+    weaponTypeId: 'greatsword',
+    weaponTier: 3,
+    glowColor: 0xa855f7,
+    x: -6.35,
+    y: 0.0,
+    z: -5.75,
+    rotY: 0.84,
+    lookDist: 5.5
+  },
+  {
+    id: 'npc_receptionist',
+    role: 'board',
+    modelType: 'yuuki',
+    fallbackType: 'glacia_mage',
+    weaponTypeId: 'rapier',
+    weaponTier: 2,
+    glowColor: 0x34d399,
+    x: 8.15,
+    y: 0.0,
+    z: 4.45,
+    rotY: -2.01,
+    lookDist: 5.5
+  },
+  {
+    id: 'npc_skill_master',
+    role: 'skills',
+    modelType: 'kirito',
+    fallbackType: 'yuuki',
+    weaponTypeId: 'dual_blade',
+    weaponTier: 2,
+    glowColor: 0x38bdf8,
+    x: 4.85,
+    y: 0.0,
+    z: -1.48,
+    rotY: -1.65,
+    lookDist: 5.5
+  }
 ];
-
-function createStylizedTownNpc(spec) {
-  const g = new THREE.Group();
-  g.name = spec.name;
-  g.userData = { _saoTownNpcScaled: true, baseRotY: spec.rotY, phase: Math.random() * Math.PI * 2 };
-
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf7d3b5, roughness: 0.72, metalness: 0 });
-  const bodyMat = new THREE.MeshStandardMaterial({ color: spec.bodyCol, roughness: 0.68, metalness: 0 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: spec.trimCol, roughness: 0.45, metalness: 0.15 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: spec.hairCol, roughness: 0.78, metalness: 0 });
-  const bootMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.84, metalness: 0 });
-
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.52, 16),
-    new THREE.MeshBasicMaterial({ color: 0x090f1d, transparent: true, opacity: 0.36, depthWrite: false })
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.022;
-  shadow.name = '__blobShadow';
-  g.add(shadow);
-
-  const legGeo = new THREE.CylinderGeometry(0.105, 0.095, 0.72, 8);
-  const legL = new THREE.Mesh(legGeo, bootMat); legL.position.set(-0.13, 0.36, 0);
-  const legR = new THREE.Mesh(legGeo, bootMat); legR.position.set( 0.13, 0.36, 0);
-  g.add(legL, legR);
-
-  const upper = new THREE.Group();
-  upper.position.y = 0.72;
-  g.add(upper);
-  g.userData.upper = upper;
-
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.27, 0.64, 10), bodyMat);
-  torso.position.y = 0.32;
-  upper.add(torso);
-
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.09, 10), trimMat);
-  belt.position.y = 0.12;
-  upper.add(belt);
-
-  const cloak = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.33, 0.48, 10, 1, true, Math.PI * 0.65, Math.PI * 0.7), trimMat);
-  cloak.material = trimMat.clone();
-  cloak.material.side = THREE.DoubleSide;
-  cloak.position.set(0, 0.33, -0.05);
-  upper.add(cloak);
-
-  const armGeo = new THREE.CylinderGeometry(0.075, 0.068, 0.54, 8);
-  const armL = new THREE.Mesh(armGeo, bodyMat); armL.position.set(-0.30, 0.31, 0); armL.rotation.z = 0.16;
-  const armR = new THREE.Mesh(armGeo, bodyMat); armR.position.set( 0.30, 0.31, 0); armR.rotation.z = -0.16;
-  upper.add(armL, armR);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), skinMat);
-  head.position.y = 0.84;
-  upper.add(head);
-
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.235, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
-  hair.position.set(0, 0.87, -0.02);
-  upper.add(hair);
-
-  g.traverse((ch) => {
-    if (ch.isMesh && ch.name !== '__blobShadow') {
-      ch.userData._canCastShadow = true;
-    }
-  });
-
-  g.position.set(spec.x, 0, spec.z);
-  g.rotation.y = spec.rotY;
-  return g;
-}
 
 const _cachedTownGlbScenes = new Map();
 let _townPreloadPromise = null;
 let _townLoadedCount = 0;
 let _townLoadFinished = false;
 const _townProgressListeners = new Set();
+
+// Cleanly strips the 4 overlapping orange-cone turrets baked inside `town-ground.glb`
+// right under `central-fountain.glb` (all 1,884 triangles lie strictly inside R < 3.42m,
+// completely covered by central-fountain's solid stone rim at R = 3.60m -> ZERO ground holes!)
+function stripOverlappingGroundFountainPillars(groundRoot) {
+  if (!groundRoot || groundRoot.userData?._fountainOverlapCleaned) return;
+  groundRoot.updateMatrixWorld(true);
+  const fx = FOUNTAIN_COLLIDER.x;
+  const fz = FOUNTAIN_COLLIDER.z;
+  const maxCleanR = 9.6 * PLAZA_SCALE; // 4.32m at 0.45x
+  const minRaisedY = 0.26 * PLAZA_SCALE; // 0.117m at 0.45x
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const vC = new THREE.Vector3();
+
+  groundRoot.traverse((ch) => {
+    if (!ch || !ch.isMesh || !ch.geometry) return;
+    const geo = ch.geometry;
+    const posAttr = geo.attributes?.position;
+    const idxAttr = geo.index;
+    if (!posAttr || !idxAttr) return;
+
+    const matW = ch.matrixWorld;
+    const oldArr = idxAttr.array;
+    const kept = [];
+    let removedTris = 0;
+
+    for (let i = 0; i < oldArr.length; i += 3) {
+      const ia = oldArr[i];
+      const ib = oldArr[i + 1];
+      const ic = oldArr[i + 2];
+      vA.fromBufferAttribute(posAttr, ia).applyMatrix4(matW);
+      vB.fromBufferAttribute(posAttr, ib).applyMatrix4(matW);
+      vC.fromBufferAttribute(posAttr, ic).applyMatrix4(matW);
+
+      const maxY = Math.max(vA.y, vB.y, vC.y);
+      if (maxY > minRaisedY) {
+        const minR = Math.min(
+          Math.hypot(vA.x - fx, vA.z - fz),
+          Math.hypot(vB.x - fx, vB.z - fz),
+          Math.hypot(vC.x - fx, vC.z - fz)
+        );
+        if (minR < maxCleanR) {
+          removedTris++;
+          continue;
+        }
+      }
+      kept.push(ia, ib, ic);
+    }
+
+    if (removedTris > 0) {
+      const TypedArr = oldArr instanceof Uint32Array ? Uint32Array : Uint16Array;
+      geo.setIndex(new THREE.BufferAttribute(new TypedArr(kept), 1));
+      geo.index.needsUpdate = true;
+    }
+  });
+  groundRoot.userData = groundRoot.userData || {};
+  groundRoot.userData._fountainOverlapCleaned = true;
+}
 
 function applySpecMaterialRules(rootObj, spec, maxAniso = 8) {
   const targetAniso = Math.min(8, Math.max(1, Number(maxAniso || 8)));
@@ -400,7 +450,9 @@ function applySpecMaterialRules(rootObj, spec, maxAniso = 8) {
   });
 }
 
-export function createTownWorld(scene, renderer = null) {
+export function createTownWorld(scene, renderer = null, opts = {}) {
+  const createNpcModelFn = typeof opts?.createNpcModel === 'function' ? opts.createNpcModel : null;
+
   const root = new THREE.Group();
   root.name = 'aincradTownPlazaV4';
   root.visible = false;
@@ -427,20 +479,63 @@ export function createTownWorld(scene, renderer = null) {
   placeholderFloor.receiveShadow = true;
   root.add(placeholderFloor);
 
-  // Warm ambient town point lights scaled to plaza proportions
   const townLightsGroup = new THREE.Group();
   const l1 = new THREE.PointLight(0xffdfa8, 1.30, 20, 1.5); l1.position.set(0.07 * PLAZA_SCALE, 4.2, -3.30 * PLAZA_SCALE);
   const l2 = new THREE.PointLight(0x7dd3fc, 1.35, 16, 1.6); l2.position.set(0, 3.6, -34.5 * PLAZA_SCALE);
   const l3 = new THREE.PointLight(0xfda4af, 1.25, 14, 1.6); l3.position.set(0, 3.4, 26.0 * PLAZA_SCALE);
-  const l4 = new THREE.PointLight(0xfdba74, 1.20, 14, 1.6); l4.position.set(-15.5 * PLAZA_SCALE, 3.2, 7.5 * PLAZA_SCALE);
+  const l4 = new THREE.PointLight(0xfdba74, 1.45, 14, 1.6); l4.position.set(-9.6, 2.8, 4.1); // warm forge interior glow!
   townLightsGroup.add(l1, l2, l3, l4);
   root.add(townLightsGroup);
 
-  const npcs = TOWN_NPC_SPECS.map((sp) => {
-    const npc = createStylizedTownNpc(sp);
-    npcsGroup.add(npc);
-    return npc;
+  // Create AI-model NPC anchors (ZERO primitive geometric stick figures!)
+  const npcSlots = TOWN_NPC_SPECS.map((spec) => {
+    const anchor = new THREE.Group();
+    anchor.name = spec.id;
+    anchor.position.set(spec.x, spec.y || 0, spec.z);
+    anchor.rotation.y = spec.rotY || 0;
+    anchor.userData = { _saoTownNpcScaled: true, baseRotY: spec.rotY || 0 };
+    npcsGroup.add(anchor);
+    return {
+      spec,
+      anchor,
+      mesh: null,
+      mountedModelType: null
+    };
   });
+
+  function refreshNpcModels() {
+    if (!createNpcModelFn) return false;
+    let allPrimaryMounted = true;
+    for (let i = 0; i < npcSlots.length; i++) {
+      const slot = npcSlots[i];
+      if (slot.mountedModelType === slot.spec.modelType && slot.mesh) continue;
+
+      const built = createNpcModelFn(slot.spec, slot.mountedModelType);
+      if (built && built.mesh) {
+        if (slot.mesh) {
+          slot.anchor.remove(slot.mesh);
+        }
+        built.mesh.position.set(0, 0, 0);
+        built.mesh.rotation.set(0, 0, 0);
+        built.mesh.userData = built.mesh.userData || {};
+        built.mesh.userData._saoTownNpcScaled = true;
+        slot.anchor.add(built.mesh);
+        slot.mesh = built.mesh;
+        slot.mountedModelType = built.modelType || slot.spec.modelType;
+        const ctrl = slot.mesh.userData?.animCtrl;
+        if (ctrl && typeof ctrl.setLocomotion === 'function') {
+          ctrl.setLocomotion('idle', 0.92);
+        }
+      }
+      if (slot.mountedModelType !== slot.spec.modelType) {
+        allPrimaryMounted = false;
+      }
+    }
+    return allPrimaryMounted;
+  }
+
+  let _allNpcsMounted = refreshNpcModels();
+  let _npcRetryAccum = 0;
 
   const stationRings = [];
   TOWN_STATIONS.forEach((st) => {
@@ -480,6 +575,7 @@ export function createTownWorld(scene, renderer = null) {
     modelsGroup.add(inst);
 
     if (spec.key === 'town-ground') {
+      stripOverlappingGroundFountainPillars(inst);
       placeholderFloor.visible = false;
     }
   };
@@ -560,7 +656,6 @@ export function createTownWorld(scene, renderer = null) {
     let z = Number(pos.z || 0);
 
     for (let iter = 0; iter < 2; iter++) {
-      // 1) Central Fountain circle exclusion
       const fx = x - FOUNTAIN_COLLIDER.x;
       const fz = z - FOUNTAIN_COLLIDER.z;
       const fd = Math.hypot(fx, fz);
@@ -575,7 +670,6 @@ export function createTownWorld(scene, renderer = null) {
         }
       }
 
-      // 2) 6 Structure OBBs (buildings, portals, quest/party board)
       for (let i = 0; i < BUILDING_OBBS.length; i++) {
         const b = BUILDING_OBBS[i];
         const dx = x - b.cx;
@@ -599,7 +693,6 @@ export function createTownWorld(scene, renderer = null) {
         }
       }
 
-      // 3) Outer Plaza Stone Wall (24-angle curve + scaled AABB guard)
       const wx = x - WALL_CENTER_X;
       const wz = z - WALL_CENTER_Z;
       const wr = Math.hypot(wx, wz);
@@ -617,7 +710,6 @@ export function createTownWorld(scene, renderer = null) {
     return pos;
   }
 
-  // Clamp camera inside scaled outer walls (~4m tall) & in front of south arena-portal-backing!
   function clampTownCameraPosition(camVec, focusX = 0, focusZ = 0) {
     if (!camVec) return camVec;
     camVec.y = Math.max(1.95, Math.min(8.8, camVec.y));
@@ -649,7 +741,6 @@ export function createTownWorld(scene, renderer = null) {
     camVec.x = Math.max(-33.5 * PLAZA_SCALE, Math.min(33.5 * PLAZA_SCALE, camVec.x));
     camVec.z = Math.max(-36.0 * PLAZA_SCALE, Math.min(33.5 * PLAZA_SCALE, camVec.z));
 
-    // Keep camera cleanly in front of south arena-portal-backing (z = 30.5 * 0.45 = 13.725m)
     const backingLimitZ = 12.15;
     if (Math.abs(camVec.x) < 4.1 && camVec.z > backingLimitZ && focusZ < backingLimitZ + 0.4) {
       const denom = Math.max(0.001, camVec.z - focusZ);
@@ -677,6 +768,9 @@ export function createTownWorld(scene, renderer = null) {
 
   function setVisible(vis) {
     root.visible = Boolean(vis);
+    if (vis && !_allNpcsMounted) {
+      _allNpcsMounted = refreshNpcModels();
+    }
   }
 
   function setDetailMode(high) {
@@ -685,6 +779,16 @@ export function createTownWorld(scene, renderer = null) {
 
   function update(dt, nowSec, player) {
     if (!root.visible) return;
+    const safeDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
+
+    // Lazy mount/upgrade AI GLB NPCs as soon as GLB assets finish streaming in
+    if (!_allNpcsMounted) {
+      _npcRetryAccum += safeDt;
+      if (_npcRetryAccum >= 0.35) {
+        _npcRetryAccum = 0;
+        _allNpcsMounted = refreshNpcModels();
+      }
+    }
 
     for (let i = 0; i < stationRings.length; i++) {
       const sr = stationRings[i];
@@ -696,21 +800,24 @@ export function createTownWorld(scene, renderer = null) {
       sr.mesh.scale.setScalar(sc);
     }
 
-    for (let i = 0; i < npcs.length; i++) {
-      const npc = npcs[i];
-      const ph = npc.userData.phase || 0;
-      if (npc.userData.upper) {
-        npc.userData.upper.position.y = 0.72 + Math.sin(nowSec * 2.2 + ph) * 0.024;
+    // Animate 3D GLB AI NPCs (idle breathing clip + natural gaze toward nearby player)
+    for (let i = 0; i < npcSlots.length; i++) {
+      const slot = npcSlots[i];
+      if (!slot.mesh) continue;
+      const ctrl = slot.mesh.userData?.animCtrl;
+      if (ctrl && typeof ctrl.update === 'function') {
+        ctrl.update(safeDt);
       }
       if (player) {
-        const dx = (player.x || 0) - npc.position.x;
-        const dz = (player.z || 0) - npc.position.z;
+        const dx = (player.x || 0) - slot.anchor.position.x;
+        const dz = (player.z || 0) - slot.anchor.position.z;
         const d = Math.hypot(dx, dz);
-        const wantYaw = d < 4.8 ? Math.atan2(dx, dz) : npc.userData.baseRotY;
-        let diff = wantYaw - npc.rotation.y;
+        const lookDist = slot.spec.lookDist || 5.5;
+        const wantYaw = d < lookDist ? Math.atan2(dx, dz) : (slot.spec.rotY || 0);
+        let diff = wantYaw - slot.anchor.rotation.y;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        npc.rotation.y += diff * Math.min(1, (dt || 0.016) * 5.0);
+        slot.anchor.rotation.y += diff * Math.min(1, safeDt * 4.8);
       }
     }
   }
@@ -720,9 +827,9 @@ export function createTownWorld(scene, renderer = null) {
     plazaScale: PLAZA_SCALE,
     root,
     stations: TOWN_STATIONS,
-    // Spawn on South main plaza facing North (-Z) toward Fountain & Dungeon Portal with clean camera clearance!
     spawnPoint: { x: 0.0, y: 0.0, z: 5.5, rotY: Math.PI },
     preload,
+    refreshNpcModels: () => { _allNpcsMounted = refreshNpcModels(); return _allNpcsMounted; },
     isReady: () => _townLoadFinished,
     getLoadProgress: () => ({ loaded: _townLoadedCount, total: TOWN_PLAZA_MODELS.length, ready: _townLoadFinished }),
     setVisible,
