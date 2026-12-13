@@ -4093,8 +4093,8 @@ function applyTownCameraFov(isTown) {
 function resetTownCamera() {
   const vp = getViewportModeInfo();
   townCam.yaw = 0;
-  townCam.pitch = vp.isPortrait ? 0.20 : 0.23;
-  townCam.distance = vp.isPortrait ? 15.2 : (vp.isMobileLandscape ? 10.2 : 10.6);
+  townCam.pitch = vp.isPortrait ? 0.22 : 0.24;
+  townCam.distance = vp.isPortrait ? 11.4 : (vp.isMobileLandscape ? 9.6 : 10.2);
 }
 
 const arenaGroup = new THREE.Group();
@@ -4112,7 +4112,9 @@ gridHelper.position.y = 0.02;
 arenaGroup.add(gridHelper);
 
 const _beforeTownChildren = new Set(scene.children);
-const townWorld = createTownWorld(scene);
+const townWorld = createTownWorld(scene, renderer);
+// V21.204: Non-blocking async preload of Town Plaza v4 GLBs (never blocks login/char-select!)
+setTimeout(() => { try { if (typeof townWorld.preload === 'function') townWorld.preload(); } catch {} }, 450);
 const _townRootObjs = scene.children.filter((c) => !_beforeTownChildren.has(c));
 // v21.74.1: Pure invisible Z-fighting stabilization on original fountain floor rings (zero added props)
 (() => {
@@ -4365,6 +4367,9 @@ const saoTownBeginningsDecor = (() => {
   const root = new THREE.Group();
   root.name = 'saoTownBeginningsDecor';
   root.visible = false;
+  if (townWorld && townWorld.isPlazaV4) {
+    return { setVisible() {}, update() {}, root };
+  }
   scene.add(root);
 
   const animatedFlags = [];
@@ -10263,8 +10268,8 @@ function getFallbackTownSpawnForUid(uid) {
     h = Math.imul(h, 16777619) >>> 0;
   }
   const ang = ((h % 3600) / 3600) * Math.PI * 2;
-  const rad = 6.2 + ((h >>> 12) % 30) * 0.10;
-  const pos = { x: Math.sin(ang) * rad, z: Math.cos(ang) * rad };
+  const rad = 10.6 + ((h >>> 12) % 30) * 0.18;
+  const pos = { x: Math.sin(ang) * rad, z: -3.3 + Math.cos(ang) * rad };
   if (typeof townWorld !== 'undefined' && typeof townWorld.clampTownPosition === 'function') {
     townWorld.clampTownPosition(pos);
   }
@@ -16265,8 +16270,23 @@ function enterTown() {
   clearCombatEntities();
   resetMovementInput();
   const stats = getPlayerStats();
-  state.player.x = 0; state.player.z = 8.6; state.player.rotY = Math.PI;
+  const sp = townWorld?.spawnPoint || { x: 0, z: 19.2, rotY: Math.PI };
+  state.player.x = sp.x; state.player.z = sp.z; state.player.rotY = sp.rotY;
+  if (typeof townWorld?.clampTownPosition === 'function') {
+    townWorld.clampTownPosition(state.player);
+  }
   resetTownCamera();
+  if (typeof townWorld?.isReady === 'function' && !townWorld.isReady() && typeof townWorld.preload === 'function') {
+    const progNow = townWorld.getLoadProgress ? townWorld.getLoadProgress() : { loaded: 0, total: 9 };
+    const initPct = 8 + Math.round((progNow.loaded / Math.max(1, progNow.total)) * 88);
+    showSaoLoadingScreen('TOWN PLAZA // LOADING', `아인크라드 마을 광장 불러오는 중 (${progNow.loaded}/${progNow.total})...`, initPct);
+    townWorld.preload((done, total, msg) => {
+      const pct = 8 + Math.round((done / Math.max(1, total)) * 90);
+      updateSaoLoadingScreen(pct, msg || `마을 광장 불러오는 중 (${done}/${total})...`);
+    }).finally(() => {
+      hideSaoLoadingScreen();
+    });
+  }
   if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
   if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
   ensureCombatTpsTestButtonUi();
@@ -27528,7 +27548,7 @@ window.addEventListener('mousemove', (e) => {
     townCam.lastX = e.clientX;
     townCam.lastY = e.clientY;
     townCam.yaw -= dx * 0.0065;
-    townCam.pitch = Math.max(0.05, Math.min(0.86, townCam.pitch + dy * 0.005));
+    townCam.pitch = Math.max(0.14, Math.min(0.72, townCam.pitch + dy * 0.005));
   }
 });
 window.addEventListener('mouseup', () => {
@@ -27615,7 +27635,7 @@ gameCanvas.addEventListener('wheel', (e) => {
   }
   if (state.mode !== 'town') return;
   e.preventDefault();
-  townCam.distance = Math.max(8.5, Math.min(28.0, townCam.distance + e.deltaY * 0.01));
+  townCam.distance = Math.max(7.2, Math.min(18.0, townCam.distance + e.deltaY * 0.01));
 }, { passive: false });
 
 gameCanvas.addEventListener('touchstart', (e) => {
@@ -27671,7 +27691,7 @@ gameCanvas.addEventListener('touchmove', (e) => {
       freeTouches[0].clientY - freeTouches[1].clientY
     );
     if (townCam.pinchDist > 0) {
-      townCam.distance = Math.max(8.5, Math.min(28.0, townCam.distance - (d - townCam.pinchDist) * 0.035));
+      townCam.distance = Math.max(7.2, Math.min(18.0, townCam.distance - (d - townCam.pinchDist) * 0.035));
     }
     townCam.pinchDist = d;
     return;
@@ -27685,7 +27705,7 @@ gameCanvas.addEventListener('touchmove', (e) => {
       townCam.lastX = t.clientX;
       townCam.lastY = t.clientY;
       townCam.yaw -= dx * 0.0072;
-      townCam.pitch = Math.max(0.05, Math.min(0.86, townCam.pitch + dy * 0.0052));
+      townCam.pitch = Math.max(0.14, Math.min(0.72, townCam.pitch + dy * 0.0052));
     }
   }
 }, { passive: false });
@@ -30937,8 +30957,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_204Note = {
+    version: 'v2.1.204 (현재 버전)',
+    date: '2026-12-14',
+    items: [
+      '[아인크라드 마을 광장 v4 전면 교체 (개별 GLB 9종 조립)] 기존 마을 비주얼과 구형 배경 장식을 제거하고 9종의 전용 3D GLB 모델(광장 지형·성벽, 중앙 분수, 북쪽 던전 포탈, 남쪽 결투장 포탈 & 가림판, 길드 하우스, 만물 상점, 대장간, 퀘스트·파티 게시판)로 마을 광장을 전면 교체했습니다',
+      '[상호작용 · NPC · 충돌 · 카메라 · 스폰 완벽 연동] 남쪽 광장 (0, 0, 19.2)에서 중앙 분수와 북쪽 던전 포탈을 바라보며 스폰되며, 던전 포탈(계단 앞)·결투장 포탈(아치 앞)·길드/상점/대장간 입구·퀘스트/파티 게시판·스킬 교관 NPC가 기존 UI와 그대로 연결됩니다. 외벽 곡면·중앙 분수·건물 6종 충돌과 광장 내부 카메라 제한을 적용해 벽 밖이나 섬 아랫면이 보이지 않습니다',
+      '[비동기 프리로드 · 진행 표시 · 영구 캐시 & 렌더러 품질 보정] 로그인과 캐릭터 선택을 막지 않고 9종 광장 모델을 비동기 프리로드하며, 마을 진입 시 로딩 진행률을 표시하고 1회 로드 후 영구 캐시합니다. 텍스처 이방성 필터링(anisotropy 8)·스무스 노멀·normalScale 0.7·metalness 0·결투장 가림판 양면 버텍스 컬러를 적용했습니다'
+    ]
+  };
   const v2_1_203Note = {
-    version: 'v2.1.203 (현재 버전)',
+    version: 'v2.1.203',
     date: '2026-12-12',
     items: [
       '[2층 웨어울프 보스 신규 골격 모션 5종 GLB 추가 & 야수 스킬 5종 개편] 기존 단일 공격 모션만 있던 웨어울프 모델(werewolf_boss.glb)에 49본 리그 기반 신규 모션 5종(ClawLeft 왼발톱 횡베기 · CrossRend 양팔 X자 찢기 · LeapPounce 도약 덮치기 · SpinRend 360° 회오리 발톱 · LungeBite 저자세 돌진 물기)을 직접 내장했습니다. 실제 공중 포물선 도약 덮치기, 2연타 교차 발톱 콤보, 360° 회오리 베기, 포식자 돌진 물기, 은빛 포효가 중복 없이 번갈아 전개됩니다',
@@ -33320,7 +33349,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -34620,18 +34649,30 @@ function animate(now) {
     if (isQuarterViewActive()) {
       const vpTownQ = getViewportModeInfo();
       applyQuarterViewCameraFrameV21198(dt, vpTownQ, state.player.x, 0.0, state.player.z, 0, 0);
+      if (typeof townWorld.clampTownCameraPosition === 'function') {
+        townWorld.clampTownCameraPosition(camera.position, state.player.x, state.player.z);
+        camera.lookAt(state.player.x, 0.95, state.player.z);
+      }
     } else {
-      const horizDist = Math.cos(townCam.pitch) * townCam.distance;
-      const camY = Math.max(2.3, 1.6 + Math.sin(townCam.pitch) * townCam.distance);
+      const clampedPitch = Math.max(0.14, Math.min(0.72, townCam.pitch));
+      const clampedDist = Math.max(7.2, Math.min(18.0, townCam.distance));
+      const horizDist = Math.cos(clampedPitch) * clampedDist;
+      const camY = Math.max(2.2, 1.6 + Math.sin(clampedPitch) * clampedDist);
       _camGoalVec.set(
         state.player.x + Math.sin(townCam.yaw) * horizDist,
         camY,
         state.player.z + Math.cos(townCam.yaw) * horizDist
       );
-      camera.position.lerp(_camGoalVec, 0.14);
-      const lookAheadX = state.player.x - Math.sin(townCam.yaw) * 2.2;
-      const lookAheadZ = state.player.z - Math.cos(townCam.yaw) * 2.2;
-      camera.lookAt(lookAheadX, 2.85, lookAheadZ);
+      if (typeof townWorld.clampTownCameraPosition === 'function') {
+        townWorld.clampTownCameraPosition(_camGoalVec, state.player.x, state.player.z);
+      }
+      camera.position.lerp(_camGoalVec, 0.16);
+      if (typeof townWorld.clampTownCameraPosition === 'function') {
+        townWorld.clampTownCameraPosition(camera.position, state.player.x, state.player.z);
+      }
+      const lookAheadX = state.player.x - Math.sin(townCam.yaw) * 2.4;
+      const lookAheadZ = state.player.z - Math.cos(townCam.yaw) * 2.4;
+      camera.lookAt(lookAheadX, 2.65, lookAheadZ);
     }
     camera.updateMatrixWorld();
     updateTownProximityAndLabels(modalOpen);
@@ -35257,8 +35298,8 @@ let _lastResizeWasPortrait = null;
 function handleViewportResize() {
   const vpNow = syncViewportLayoutMode();
   if (_lastResizeWasPortrait !== null && _lastResizeWasPortrait !== vpNow.isPortrait) {
-    townCam.pitch = vpNow.isPortrait ? 0.20 : 0.23;
-    townCam.distance = vpNow.isPortrait ? 15.2 : (vpNow.isMobileLandscape ? 10.2 : 10.6);
+    townCam.pitch = vpNow.isPortrait ? 0.22 : 0.24;
+    townCam.distance = vpNow.isPortrait ? 11.4 : (vpNow.isMobileLandscape ? 9.6 : 10.2);
   }
   _lastResizeWasPortrait = vpNow.isPortrait;
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
@@ -35683,7 +35724,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.203';
+const SAO_CLIENT_VERSION = '2.1.204';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
