@@ -510,7 +510,13 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
       const slot = npcSlots[i];
       if (slot.mountedModelType === slot.spec.modelType && slot.mesh) continue;
 
-      const built = createNpcModelFn(slot.spec, slot.mountedModelType);
+      let built = null;
+      try {
+        built = createNpcModelFn(slot.spec, slot.mountedModelType);
+      } catch (npcErr) {
+        console.warn('[TownPlazaV4] NPC model build deferred:', npcErr);
+        built = null;
+      }
       if (built && built.mesh) {
         if (slot.mesh) {
           slot.anchor.remove(slot.mesh);
@@ -534,7 +540,9 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
     return allPrimaryMounted;
   }
 
-  let _allNpcsMounted = refreshNpcModels();
+  // V21.209: Defer initial NPC mount out of synchronous module-eval constructor (prevents TDZ crash!)
+  let _allNpcsMounted = false;
+  setTimeout(() => { try { _allNpcsMounted = refreshNpcModels(); } catch {} }, 120);
   let _npcRetryAccum = 0;
 
   const stationRings = [];
@@ -613,26 +621,40 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
         }
         const url = `${TOWN_GLB_BASE_URL}${spec.file}?v=${TOWN_GLB_CACHE_VER}`;
         return new Promise((resolve) => {
-          loader.load(
-            url,
-            (gltf) => {
-              const obj = gltf.scene || gltf.scenes?.[0];
-              if (obj) {
-                _cachedTownGlbScenes.set(spec.key, obj);
-                mountCachedModel(spec);
+          let settled = false;
+          const finish = (ok, statusTxt) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timerId);
+            _townLoadedCount = Math.min(TOWN_PLAZA_MODELS.length, _townLoadedCount + 1);
+            notifyProgress(`${spec.label} ${statusTxt} (${_townLoadedCount}/${TOWN_PLAZA_MODELS.length})`);
+            resolve(ok);
+          };
+          const timerId = setTimeout(() => {
+            console.warn(`[TownPlazaV4] Timeout loading ${url} — skipping`);
+            finish(false, '시간 초과 건너뜀');
+          }, 8000);
+          try {
+            loader.load(
+              url,
+              (gltf) => {
+                const obj = gltf?.scene || gltf?.scenes?.[0];
+                if (obj) {
+                  _cachedTownGlbScenes.set(spec.key, obj);
+                  try { mountCachedModel(spec); } catch {}
+                }
+                finish(true, '로딩 완료');
+              },
+              undefined,
+              (err) => {
+                console.warn(`[TownPlazaV4] Failed to load ${url}:`, err);
+                finish(false, '건너뜀');
               }
-              _townLoadedCount = Math.min(TOWN_PLAZA_MODELS.length, _townLoadedCount + 1);
-              notifyProgress(`${spec.label} 로딩 완료 (${_townLoadedCount}/${TOWN_PLAZA_MODELS.length})`);
-              resolve(true);
-            },
-            undefined,
-            (err) => {
-              console.warn(`[TownPlazaV4] Failed to load ${url}:`, err);
-              _townLoadedCount = Math.min(TOWN_PLAZA_MODELS.length, _townLoadedCount + 1);
-              notifyProgress(`${spec.label} 건너뜀 (${_townLoadedCount}/${TOWN_PLAZA_MODELS.length})`);
-              resolve(false);
-            }
-          );
+            );
+          } catch (loadErr) {
+            console.warn(`[TownPlazaV4] Exception loading ${url}:`, loadErr);
+            finish(false, '건너뜀');
+          }
         });
       });
 

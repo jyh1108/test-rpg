@@ -1,90 +1,111 @@
 // ==============================================================================
-// AINCRAD RAID — BATCH A MONSTERS & BOSSES (4F · 5F · 7F · 8F · 10F) + CREDITS
-// File: `js/batchAModels.js` (v21.207)
-//   - Loads all 17 new GLB models from `./assets/models/` with permanent cache
-//   - Enforces every material rule (vertexColors=true, slime transparency & blush hide,
-//     bat 180deg Y flip & hover, knight plate metalness clamp, emissive accents)
-//   - Procedural animations for models without attack/hit/death clips
-//   - Persistent ground DoT hazard pools (5F spore, 7F miasma, 10F crimson aura)
-//   - Themed instanced arena prop overlays for 4F, 5F, 7F, 8F, 10F
-//   - Extensible Credits modal (`GAME_MODEL_CREDITS`) for all CC BY 4.0 assets
+// AINCRAD RAID — BATCH A (4·5·7·8·10F) + BATCH B (11·12·13·16F) MODELS & CREDITS
+// File: `js/batchAModels.js` (v21.208)
+//   - Loads all 17 Batch A + 17 Batch B GLBs from `./assets/models/` with cache
+//   - Centralized Name Flags & Tunable Scales (`BATCH_B_TUNING_V21208`) for polcho
+//   - Enforces all material/vertexColors/metalness/emissive/static-motion rules
+//   - Persistent ground DoT + Slow hazard pools (5F/7F/10F/11F/12F)
+//   - Themed instanced arena props for 5F, 7F, 8F, 10F, 11F, 12F, 13F, 16F
+//     (16F includes instanced `amethyst_geode_prop.glb` + Boss cover pillars!)
+//   - Extensible Cumulative Credits modal (`GAME_MODEL_CREDITS`) — 30 entries
 // ==============================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
+// === POLCHO NAME & VARIANT FLAGS (Edit in 1 place to rename/switch!) ===
 export const FLOOR5_BOSS_NAME_V21207 = '이끼 포자 늪지 군주';
-export const FLOOR8_USE_KRAKEN_ALT_V21207 = false; // Set true if polcho switches 8F boss to kraken_boss_alt.glb
+export const FLOOR8_USE_KRAKEN_ALT_V21207 = false;
+
+// 12F Boss Name & Variant ('glacia' | 'ice_golem' | 'ice_dragon')
+// NOTE(polcho): '글라시아' vs 플레이어 마법사 '글레이시아' 혼동 시 아래 1줄만 수정하세요.
+export const FLOOR12_BOSS_VARIANT_V21208 = 'glacia';
+export const FLOOR12_BOSS_NAME_V21208 = FLOOR12_BOSS_VARIANT_V21208 === 'ice_dragon'
+  ? '만년빙의 서리룡'
+  : (FLOOR12_BOSS_VARIANT_V21208 === 'ice_golem' ? '빙하의 거대 아이스 골렘' : '빙결의 대정령 글라시아');
+
+// 13F Scorpion Mob Variant (false = static high-quality scorpion_mob.glb, true = scorpion_mob_animated_alt.glb)
+export const FLOOR13_USE_ANIM_SCORPION_ALT_V21208 = false;
+
+// 16F Normal Mob Name
+// TODO(polcho): crystal_golem_mob.glb는 날개 달린 가고일 실루엣 — '수정 가고일' 또는 '날개 수정 골렘' 개명 시 이 1줄만 수정하세요.
+export const FLOOR16_MOB_NAME_V21208 = '수정 골렘';
+
+// Centralized Tunable Scales & Pattern Constants for Batch B (11F · 12F · 13F · 16F)
+export const BATCH_B_TUNING_V21208 = {
+  // 11F Scales (README midpoints)
+  f11MobScale: 1.15,
+  f11MidScale: 1.38,
+  f11BossScale: 1.72,
+  f11SummonCount: 3,
+  f11SummonCap: 5,
+  // 12F Scales
+  f12MobScale: 1.08,
+  f12MidScale: 1.02,
+  f12BossGlaciaScale: 1.75,
+  f12BossGolemScale: 1.65,
+  f12BossDragonScale: 0.62,
+  f12SummonCount: 2,
+  f12SummonCap: 4,
+  // 13F Scales
+  f13ScorpionScale: 0.62,
+  f13ScorpionAnimAltScale: 10.0,
+  f13MummyScale: 0.90,
+  f13MidScale: 11.5,
+  f13BossScale: 1.45,
+  f13SummonCount: 3,
+  f13SummonCap: 5,
+  // 16F Scales
+  f16MobScale: 0.78,
+  f16MidScale: 1.45,
+  f16BossScale: 1.85,
+  f16GeodePropScale: 11.0,
+  f16BarrierCap: 3,
+  f16BarrierHits: 6
+};
+
+// Fixed 16F Boss Arena Cover Pillar positions (aligned 1:1 with visual giant amethyst cover pillars!)
+export const FLOOR16_COVER_PILLARS_V21208 = [
+  { x: -7.2, z: -4.2, r: 2.0 },
+  { x:  7.2, z: -4.2, r: 2.0 },
+  { x:  0.0, z:  7.6, r: 2.0 }
+];
 
 // ==============================================================================
-// 1. EXTENSIBLE CREDITS LIST (CC BY 4.0 REQUIRED + RECOMMENDED ATTRIBUTIONS)
-//    Add one entry per new CC BY model as future floors are added!
+// 1. EXTENSIBLE CUMULATIVE CREDITS LIST (CC BY 4.0 + RECOMMENDED ATTRIBUTIONS)
+//    Exact wording from GEMINI_SPEC.md — add 1 line per future CC BY asset!
 // ==============================================================================
 export const GAME_MODEL_CREDITS = [
-  {
-    category: '2F 보스 · 웨어울프',
-    text: '"Werewolf" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile'
-  },
-  {
-    category: '4F 몬스터 · 붉은 여우',
-    text: '"Red Fox" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile'
-  },
-  {
-    category: '4F 보스 · 아홉 꼬리 구미호, 홍련',
-    text: '"Kitsune" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile'
-  },
-  {
-    category: '5F 몬스터 · 독포자 슬라임',
-    text: '"Jelly Slime" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0'
-  },
-  {
-    category: '5F 몬스터 · 포자 버섯',
-    text: '"Mushroom Critter" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0'
-  },
-  {
-    category: '5F 보스 · 이끼 포자 늪지 군주',
-    text: '"Bog Monster" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile'
-  },
-  {
-    category: '7F 몬스터 · 독거미',
-    text: '"Wolf Spider" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile'
-  },
-  {
-    category: '7F 중간보스 · 거대 맹독 거미',
-    text: '"Huntsman Spider" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile'
-  },
-  {
-    category: '7F 보스 · 암흑 거미 여왕 아라크네',
-    text: '"Tarantula" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured and simplified for mobile'
-  },
-  {
-    category: '8F 몬스터 · 갑각 게',
-    text: '"Crab" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0'
-  },
-  {
-    category: '8F 몬스터 · 어인 전사',
-    text: '"Deep Lurker" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile'
-  },
-  {
-    category: '8F 대안 보스 · 크라켄',
-    text: '"Kraken" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile'
-  },
-  {
-    category: '10F 몬스터 · 강철 근위 병사',
-    text: '"Plate Armour Knight" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, plume recoloured and simplified for mobile'
-  },
-  {
-    category: '10F 중간보스 · 성채 선봉 기사',
-    text: '"Great Helm Knight" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile'
-  },
-  {
-    category: '10F 보스 · 심홍의 관문 수호 기사',
-    text: '"Black Knight" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured crimson and simplified for mobile'
-  },
-  {
-    category: '플레이어 캐릭터 · 글라시아(마법사)',
-    text: 'Mage character model by Dawn to Dusk Games (itch.io), textures recolored.'
-  }
+  { category: '2F 보스 · 웨어울프', text: '"Werewolf" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '4F 몬스터 · 붉은 여우', text: '"Red Fox" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '4F 보스 · 아홉 꼬리 구미호, 홍련', text: '"Kitsune" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '5F 몬스터 · 독포자 슬라임', text: '"Jelly Slime" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '5F 몬스터 · 포자 버섯', text: '"Mushroom Critter" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '5F 보스 · 이끼 포자 늪지 군주', text: '"Bog Monster" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '7F 몬스터 · 독거미', text: '"Wolf Spider" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '7F 중간보스 · 거대 맹독 거미', text: '"Huntsman Spider" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '7F 보스 · 암흑 거미 여왕 아라크네', text: '"Tarantula" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured and simplified for mobile' },
+  { category: '8F 몬스터 · 갑각 게', text: '"Crab" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '8F 몬스터 · 어인 전사', text: '"Deep Lurker" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '8F 대안 보스 · 크라켄', text: '"Kraken" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '10F 몬스터 · 강철 근위 병사', text: '"Plate Armour Knight" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured and simplified for mobile' },
+  { category: '10F 중간보스 · 성채 선봉 기사', text: '"Great Helm Knight" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured and simplified for mobile' },
+  { category: '10F 보스 · 심홍의 관문 수호 기사', text: '"Black Knight" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured and simplified for mobile' },
+  { category: '11F 몬스터 · 설원 늑대', text: '"Arctic Wolf" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '11F 중간보스 · 서리 송곳니 우두머리', text: '"Black Wolf" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured (frost slate-blue coat) and simplified for mobile' },
+  { category: '11F 보스 · 백설의 서리 늑대 군주', text: '"Hellhound" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured (white frost coat, ice-crystal horns/cracks) and simplified for mobile' },
+  { category: '12F 몬스터 · 얼음 정령', text: '"Fire Imp" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to ice, simplified for mobile' },
+  { category: '12F 중간보스 · 상급 빙결 정령', text: '"Hooded Spectre" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to ice, simplified for mobile' },
+  { category: '12F 보스 · 빙결의 대정령 글라시아', text: '"Lava Brute" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to ice, simplified for mobile' },
+  { category: '12F 대안 보스 · 아이스 골렘', text: '"Stone Golem" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to ice, simplified for mobile' },
+  { category: '12F 대안 보스 · 아이스 드래곤', text: '"Ice Dragon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '13F 중간보스 · 저주받은 전갈 수호자', text: '"Emperor Scorpion" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured' },
+  { category: '13F 대안 몬스터 · 사막 전갈', text: '"Desert Scorpion" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0' },
+  { category: '16F 몬스터 · 수정 골렘(가고일)', text: '"Gargoyle" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured amethyst and simplified for mobile' },
+  { category: '16F 중간보스 · 거대 자수정 골렘', text: '"Lava Brute" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured amethyst and simplified for mobile' },
+  { category: '16F 보스 · 수정 핵 크리스탈 골렘', text: '"Stone Golem" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured amethyst and simplified for mobile' },
+  { category: '16F 소품 · 자수정 지오드', text: '"Amethyst Geode" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '플레이어 캐릭터 · 글레이시아(마법사)', text: 'Mage character model by Dawn to Dusk Games (itch.io), textures recolored.' }
 ];
 
 export function openGameCreditsModal() {
@@ -228,33 +249,54 @@ export function openGameCreditsModal() {
 }
 
 // ==============================================================================
-// 2. BATCH A GLB REGISTRY (17 NEW MODELS IN `./assets/models/`)
+// 2. COMBINED GLB REGISTRY (17 BATCH A + 17 BATCH B = 34 MODELS)
 // ==============================================================================
-const VER_TAG = '21207';
+const VER_A = '21207';
+const VER_B = '21208';
+const TB = BATCH_B_TUNING_V21208;
 
 export const BATCH_A_GLB_SPECS = {
-  // 4F: Fox & Gumiho
-  fox_mob:           { url: `./assets/models/fox_mob.glb?v=${VER_TAG}`,           scale: 1.70, vc: true,  blobR: 0.72, mode: 'fox' },
-  gumiho_boss:       { url: `./assets/models/gumiho_boss.glb?v=${VER_TAG}`,       scale: 2.05, vc: true,  blobR: 1.55, mode: 'gumiho' },
-  // 5F: Swamp Slime, Mushroom, Bog Boss
-  slime_mob:         { url: `./assets/models/slime_mob.glb?v=${VER_TAG}`,         scale: 2.45, vc: false, blobR: 0.65, mode: 'slime' },
-  mushroom_mob:      { url: `./assets/models/mushroom_mob.glb?v=${VER_TAG}`,      scale: 2.20, vc: false, blobR: 0.65, mode: 'mushroom' },
-  bog_boss:          { url: `./assets/models/bog_boss.glb?v=${VER_TAG}`,          scale: 1.55, vc: true,  blobR: 1.75, mode: 'bog_boss' },
-  // 7F: Bat, Spiders, Arachne
-  bat_mob:           { url: `./assets/models/bat_mob.glb?v=${VER_TAG}`,           scale: 0.105, vc: true, blobR: 0.58, mode: 'bat', rotYOff: Math.PI, hoverY: 1.45 },
-  spider_mob:        { url: `./assets/models/spider_mob.glb?v=${VER_TAG}`,        scale: 26.5, vc: true,  blobR: 0.72, mode: 'spider' },
-  spider_midboss:    { url: `./assets/models/spider_midboss.glb?v=${VER_TAG}`,    scale: 20.0, vc: true,  blobR: 1.35, mode: 'spider' },
-  arachne_boss:      { url: `./assets/models/arachne_boss.glb?v=${VER_TAG}`,      scale: 18.5, vc: true,  blobR: 1.85, mode: 'arachne' },
-  // 8F: Crab, Fishman, Reef Crab Midboss, Crab King Boss (+ Kraken alt)
-  crab_mob:          { url: `./assets/models/crab_mob.glb?v=${VER_TAG}`,          scale: 2.90, vc: false, blobR: 0.85, mode: 'crab' },
-  fishman_mob:       { url: `./assets/models/fishman_mob.glb?v=${VER_TAG}`,       scale: 0.85, vc: true,  blobR: 0.82, mode: 'fishman' },
-  reef_crab_midboss: { url: `./assets/models/reef_crab_midboss.glb?v=${VER_TAG}`, scale: 1.75, vc: false, blobR: 1.65, mode: 'static_crab' },
-  crab_king_boss:    { url: `./assets/models/crab_king_boss.glb?v=${VER_TAG}`,    scale: 2.85, vc: false, blobR: 2.45, mode: 'static_crab' },
-  kraken_boss_alt:   { url: `./assets/models/kraken_boss_alt.glb?v=${VER_TAG}`,   scale: 0.62, vc: true,  blobR: 2.60, mode: 'kraken' },
-  // 10F: Gate Knights
-  knight_mob:        { url: `./assets/models/knight_mob.glb?v=${VER_TAG}`,        scale: 1.02, vc: false, blobR: 0.78, mode: 'knight' },
-  knight_mid:        { url: `./assets/models/knight_mid.glb?v=${VER_TAG}`,        scale: 1.22, vc: false, blobR: 1.05, mode: 'knight' },
-  knight_boss:       { url: `./assets/models/knight_boss.glb?v=${VER_TAG}`,       scale: 1.52, vc: false, blobR: 1.48, mode: 'knight' }
+  // === BATCH A (4F · 5F · 7F · 8F · 10F) ===
+  fox_mob:           { url: `./assets/models/fox_mob.glb?v=${VER_A}`,           scale: 1.70, vc: true,  blobR: 0.72, mode: 'fox' },
+  gumiho_boss:       { url: `./assets/models/gumiho_boss.glb?v=${VER_A}`,       scale: 2.05, vc: true,  blobR: 1.55, mode: 'gumiho' },
+  slime_mob:         { url: `./assets/models/slime_mob.glb?v=${VER_A}`,         scale: 2.45, vc: false, blobR: 0.65, mode: 'slime' },
+  mushroom_mob:      { url: `./assets/models/mushroom_mob.glb?v=${VER_A}`,      scale: 2.20, vc: false, blobR: 0.65, mode: 'mushroom' },
+  bog_boss:          { url: `./assets/models/bog_boss.glb?v=${VER_A}`,          scale: 1.55, vc: true,  blobR: 1.75, mode: 'bog_boss' },
+  bat_mob:           { url: `./assets/models/bat_mob.glb?v=${VER_A}`,           scale: 0.105, vc: true, blobR: 0.58, mode: 'bat', rotYOff: Math.PI, hoverY: 1.45 },
+  spider_mob:        { url: `./assets/models/spider_mob.glb?v=${VER_A}`,        scale: 26.5, vc: true,  blobR: 0.72, mode: 'spider' },
+  spider_midboss:    { url: `./assets/models/spider_midboss.glb?v=${VER_A}`,    scale: 20.0, vc: true,  blobR: 1.35, mode: 'spider' },
+  arachne_boss:      { url: `./assets/models/arachne_boss.glb?v=${VER_A}`,      scale: 18.5, vc: true,  blobR: 1.85, mode: 'arachne' },
+  crab_mob:          { url: `./assets/models/crab_mob.glb?v=${VER_A}`,          scale: 2.90, vc: false, blobR: 0.85, mode: 'crab' },
+  fishman_mob:       { url: `./assets/models/fishman_mob.glb?v=${VER_A}`,       scale: 0.85, vc: true,  blobR: 0.82, mode: 'fishman' },
+  reef_crab_midboss: { url: `./assets/models/reef_crab_midboss.glb?v=${VER_A}`, scale: 1.75, vc: false, blobR: 1.65, mode: 'static_crab' },
+  crab_king_boss:    { url: `./assets/models/crab_king_boss.glb?v=${VER_A}`,    scale: 2.85, vc: false, blobR: 2.45, mode: 'static_crab' },
+  kraken_boss_alt:   { url: `./assets/models/kraken_boss_alt.glb?v=${VER_A}`,   scale: 0.62, vc: true,  blobR: 2.60, mode: 'kraken' },
+  knight_mob:        { url: `./assets/models/knight_mob.glb?v=${VER_A}`,        scale: 1.02, vc: false, blobR: 0.78, mode: 'knight' },
+  knight_mid:        { url: `./assets/models/knight_mid.glb?v=${VER_A}`,        scale: 1.22, vc: false, blobR: 1.05, mode: 'knight' },
+  knight_boss:       { url: `./assets/models/knight_boss.glb?v=${VER_A}`,       scale: 1.52, vc: false, blobR: 1.48, mode: 'knight' },
+
+  // === BATCH B (11F · 12F · 13F · 16F) ===
+  // 11F Snow Canyon Wolves
+  wolf_mob_snow:             { url: `./assets/models/wolf_mob_snow.glb?v=${VER_B}`,             scale: TB.f11MobScale,  vc: true,  blobR: 0.85, mode: 'frost_wolf' },
+  wolf_mid_frostfang:        { url: `./assets/models/wolf_mid_frostfang.glb?v=${VER_B}`,        scale: TB.f11MidScale,  vc: true,  blobR: 1.15, mode: 'frost_wolf' },
+  wolf_boss_frostlord:       { url: `./assets/models/wolf_boss_frostlord.glb?v=${VER_B}`,       scale: TB.f11BossScale, vc: true,  blobR: 1.95, mode: 'frost_wolf' },
+  // 12F Glacier Crystal Cavern
+  ice_spirit_mob:            { url: `./assets/models/ice_spirit_mob.glb?v=${VER_B}`,            scale: TB.f12MobScale,        vc: false, blobR: 0.72, mode: 'ice_spirit', hoverY: 0.28 },
+  frost_spirit_mid:          { url: `./assets/models/frost_spirit_mid.glb?v=${VER_B}`,          scale: TB.f12MidScale,        vc: false, blobR: 1.05, mode: 'ice_spirit', hoverY: 0.16 },
+  glacia_boss:               { url: `./assets/models/glacia_boss.glb?v=${VER_B}`,               scale: TB.f12BossGlaciaScale, vc: true,  blobR: 1.95, mode: 'ice_boss' },
+  ice_golem_boss_alt:        { url: `./assets/models/ice_golem_boss_alt.glb?v=${VER_B}`,        scale: TB.f12BossGolemScale,  vc: true,  blobR: 2.05, mode: 'ice_boss' },
+  ice_dragon_boss_alt:       { url: `./assets/models/ice_dragon_boss_alt.glb?v=${VER_B}`,       scale: TB.f12BossDragonScale, vc: true,  blobR: 2.55, mode: 'ice_dragon' },
+  // 13F Sandstorm Ruins
+  scorpion_mob:              { url: `./assets/models/scorpion_mob.glb?v=${VER_B}`,              scale: TB.f13ScorpionScale,        vc: false, blobR: 0.90, mode: 'desert_scorpion' },
+  scorpion_mob_animated_alt: { url: `./assets/models/scorpion_mob_animated_alt.glb?v=${VER_B}`, scale: TB.f13ScorpionAnimAltScale, vc: true,  blobR: 0.78, mode: 'emp_scorpion' },
+  mummy_mob:                 { url: `./assets/models/mummy_mob.glb?v=${VER_B}`,                 scale: TB.f13MummyScale,           vc: false, blobR: 0.78, mode: 'mummy' },
+  scorpion_midboss:          { url: `./assets/models/scorpion_midboss.glb?v=${VER_B}`,          scale: TB.f13MidScale,             vc: true,  blobR: 1.48, mode: 'emp_scorpion' },
+  pharaoh_boss:              { url: `./assets/models/pharaoh_boss.glb?v=${VER_B}`,              scale: TB.f13BossScale,            vc: false, blobR: 1.55, mode: 'pharaoh', hoverY: 0.42 },
+  // 16F Amethyst Vein
+  crystal_golem_mob:         { url: `./assets/models/crystal_golem_mob.glb?v=${VER_B}`,         scale: TB.f16MobScale,  vc: true,  blobR: 0.92, mode: 'amethyst_golem' },
+  crystal_golem_mid:         { url: `./assets/models/crystal_golem_mid.glb?v=${VER_B}`,         scale: TB.f16MidScale,  vc: true,  blobR: 1.42, mode: 'amethyst_golem' },
+  crystal_golem_boss:        { url: `./assets/models/crystal_golem_boss.glb?v=${VER_B}`,        scale: TB.f16BossScale, vc: true,  blobR: 2.15, mode: 'amethyst_boss' },
+  amethyst_geode_prop:       { url: `./assets/models/amethyst_geode_prop.glb?v=${VER_B}`,       scale: TB.f16GeodePropScale, vc: false, blobR: 0.90, mode: 'geode_prop' }
 };
 
 export const ARCH_REQUIRED_BATCH_A_KEYS = {
@@ -264,7 +306,23 @@ export const ARCH_REQUIRED_BATCH_A_KEYS = {
   15: FLOOR8_USE_KRAKEN_ALT_V21207
     ? ['crab_mob', 'fishman_mob', 'reef_crab_midboss', 'kraken_boss_alt']
     : ['crab_mob', 'fishman_mob', 'reef_crab_midboss', 'crab_king_boss'],
-  16: ['knight_mob', 'knight_mid', 'knight_boss']
+  16: ['knight_mob', 'knight_mid', 'knight_boss'],
+  // Batch B
+  17: ['wolf_mob_snow', 'wolf_mid_frostfang', 'wolf_boss_frostlord'],
+  18: [
+    'ice_spirit_mob',
+    'frost_spirit_mid',
+    FLOOR12_BOSS_VARIANT_V21208 === 'ice_dragon'
+      ? 'ice_dragon_boss_alt'
+      : (FLOOR12_BOSS_VARIANT_V21208 === 'ice_golem' ? 'ice_golem_boss_alt' : 'glacia_boss')
+  ],
+  19: [
+    FLOOR13_USE_ANIM_SCORPION_ALT_V21208 ? 'scorpion_mob_animated_alt' : 'scorpion_mob',
+    'mummy_mob',
+    'scorpion_midboss',
+    'pharaoh_boss'
+  ],
+  20: ['crystal_golem_mob', 'crystal_golem_mid', 'crystal_golem_boss', 'amethyst_geode_prop']
 };
 
 const _loader = new GLTFLoader();
@@ -301,32 +359,60 @@ export function isBatchAGlbReady(key) {
   return Boolean(_assets[key]);
 }
 
-export function loadBatchAGlb(key) {
+const _failedBatchKeys = new Set();
+
+export function loadBatchAGlb(key, timeoutMs = 7000) {
   const spec = BATCH_A_GLB_SPECS[key];
   if (!spec) return Promise.resolve(null);
   if (_assets[key]) return Promise.resolve(_assets[key]);
   if (_promises[key]) return _promises[key];
 
   _promises[key] = new Promise((resolve) => {
-    _loader.load(
-      spec.url,
-      (gltf) => {
-        _assets[key] = {
-          scene: gltf.scene || gltf.scenes?.[0],
-          animations: gltf.animations || []
-        };
-        if (_onAnyLoadedCb) {
-          try { _onAnyLoadedCb(key); } catch {}
-        }
-        resolve(_assets[key]);
-      },
-      undefined,
-      (err) => {
-        console.warn(`[BatchA GLB] Failed to load ${key} (${spec.url}):`, err);
+    let settled = false;
+    const done = (val, failed = false) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(tid);
+      if (failed) {
+        _failedBatchKeys.add(key);
         _promises[key] = null;
-        resolve(null);
       }
-    );
+      resolve(val);
+    };
+    const tid = setTimeout(() => {
+      console.warn(`[BatchAB GLB] Timeout loading ${key} (${spec.url}) — skipping`);
+      done(null, true);
+    }, Math.max(2500, Number(timeoutMs) || 7000));
+
+    try {
+      _loader.load(
+        spec.url,
+        (gltf) => {
+          const sc = gltf?.scene || gltf?.scenes?.[0];
+          if (sc) {
+            _assets[key] = {
+              scene: sc,
+              animations: gltf.animations || []
+            };
+            _failedBatchKeys.delete(key);
+            if (_onAnyLoadedCb) {
+              try { _onAnyLoadedCb(key); } catch {}
+            }
+            done(_assets[key], false);
+          } else {
+            done(null, true);
+          }
+        },
+        undefined,
+        (err) => {
+          console.warn(`[BatchAB GLB] Failed to load ${key} (${spec.url}):`, err);
+          done(null, true);
+        }
+      );
+    } catch (ex) {
+      console.warn(`[BatchAB GLB] Exception loading ${key}:`, ex);
+      done(null, true);
+    }
   });
   return _promises[key];
 }
@@ -348,11 +434,11 @@ export function ensureBatchAArchKeysLoaded(arch, onEachDone = null) {
 
 export function getMissingBatchAKeysForArch(arch) {
   const keys = ARCH_REQUIRED_BATCH_A_KEYS[arch] || [];
-  return keys.filter((k) => !isBatchAGlbReady(k));
+  return keys.filter((k) => !isBatchAGlbReady(k) && !_failedBatchKeys.has(k));
 }
 
 // ==============================================================================
-// 3. INSTANTIATE ANIMATED/PROCEDURAL BATCH-A MODEL WITH SPEC MATERIAL FIXES
+// 3. INSTANTIATE ANIMATED/PROCEDURAL BATCH A & B MODEL WITH SPEC MATERIAL FIXES
 // ==============================================================================
 export function createBatchAGlbModel(key, opts = {}) {
   const spec = BATCH_A_GLB_SPECS[key];
@@ -380,12 +466,17 @@ export function createBatchAGlbModel(key, opts = {}) {
   }
   cloned.scale.setScalar(scale);
   if (spec.rotYOff) cloned.rotation.y = spec.rotYOff;
+  if (spec.mode === 'geode_prop') {
+    // Spec: amethyst_geode_prop origin is center (bottom y=-0.053) -> raise by 0.053*scale
+    cloned.position.y = 0.053 * scale;
+  }
   pivot.add(cloned);
 
   const uniqueMats = [];
   const matMap = new Map();
   const sharedSkeletons = [];
   const knightBones = {};
+  const coreMats = [];
 
   cloned.traverse((obj) => {
     if (obj.isSkinnedMesh && obj.skeleton && obj.skeleton.bones?.length > 0) {
@@ -420,13 +511,13 @@ export function createBatchAGlbModel(key, opts = {}) {
           const mName = String(instMat.name || '');
           const mLow = mName.toLowerCase();
 
-          // 1) Mandatory vertexColors=true for COLOR_0 models (Fox, Gumiho, Bog Boss, Spiders, Arachne, Fishman, Kraken, Bat)
+          // Mandatory vertexColors=true for COLOR_0 models
           if (spec.vc && hasColorAttr) {
             instMat.vertexColors = true;
             if (instMat.color) instMat.color.setHex(0xffffff);
           }
 
-          // 2) Per-model material specs
+          // Batch A material tuning
           if (spec.mode === 'slime') {
             if (mLow.includes('blush')) {
               instMat.visible = false;
@@ -481,11 +572,9 @@ export function createBatchAGlbModel(key, opts = {}) {
               instMat.emissiveIntensity = 1.6;
             }
           } else if (spec.mode === 'static_crab') {
-            // Mint CC0 crabs omit metallicFactor (defaults to 1.0 in glTF!) -> lower metalness so diffuse texture shines!
             instMat.metalness = 0.08;
             instMat.roughness = Math.max(0.55, instMat.roughness || 0.62);
           } else if (spec.mode === 'knight') {
-            // Knights have metallicFactor 0.65~1.0 on Plate/Gilt/Mail -> clamp to 0.55 so armor never renders black without envMap!
             if (mLow.includes('slit')) {
               if (key === 'knight_boss') {
                 if (instMat.color) instMat.color.setHex(0xff1e38);
@@ -497,13 +586,62 @@ export function createBatchAGlbModel(key, opts = {}) {
               instMat.roughness = Math.max(0.32, instMat.roughness || 0.35);
             }
           } else if (spec.mode === 'gumiho' || spec.mode === 'fox') {
-            if (mLow.includes('fur')) {
-              instMat.roughness = 0.80;
-              instMat.metalness = 0.02;
-            }
+            if (mLow.includes('fur')) { instMat.roughness = 0.80; instMat.metalness = 0.02; }
             if (mLow.includes('eye')) {
               if (instMat.emissive) instMat.emissive.setHex(spec.mode === 'gumiho' ? 0xf97316 : 0xd97706);
               instMat.emissiveIntensity = spec.mode === 'gumiho' ? 1.3 : 0.8;
+            }
+          }
+          // === Batch B material tuning ===
+          else if (spec.mode === 'frost_wolf') {
+            if (mLow.includes('fur')) {
+              instMat.roughness = 0.80;
+              instMat.metalness = 0.02;
+              if (key === 'wolf_boss_frostlord') instMat.emissiveIntensity = 0.55;
+            } else if (mLow.includes('horn') || mLow.includes('eye')) {
+              instMat.emissiveIntensity = Math.min(1.25, instMat.emissiveIntensity || 1.0);
+            }
+          } else if (spec.mode === 'ice_spirit') {
+            // Boost subtle cyan rim/emissive readability in dark 12F cave
+            if (mLow.includes('cloth') || mLow.includes('wing') || mLow.includes('skin') || mLow.includes('imp')) {
+              if (instMat.emissive && instMat.emissive.getHex() === 0x000000) {
+                instMat.emissive.setHex(0x0b3a53);
+                instMat.emissiveIntensity = 0.42;
+              }
+            }
+          } else if (spec.mode === 'ice_boss' || spec.mode === 'ice_dragon') {
+            if (mLow.includes('glow') || mLow.includes('lava_skin') || mLow.includes('crystal')) {
+              instMat.emissiveIntensity = Math.max(1.15, instMat.emissiveIntensity || 1.15);
+            } else if (instMat.emissive && instMat.emissive.getHex() === 0x000000) {
+              instMat.emissive.setHex(0x08283d);
+              instMat.emissiveIntensity = 0.30;
+            }
+          } else if (spec.mode === 'desert_scorpion' || spec.mode === 'mummy' || spec.mode === 'pharaoh') {
+            // Mint CC0 static models omit metallicFactor (defaults to 1.0!) -> drop to 0.08 so textures are crisp & bright!
+            instMat.metalness = 0.08;
+            instMat.roughness = Math.max(0.58, instMat.roughness || 0.65);
+          } else if (spec.mode === 'emp_scorpion') {
+            if (mLow.includes('eye')) {
+              if (instMat.emissive) instMat.emissive.setHex(0xe879f9);
+              instMat.emissiveIntensity = 1.6;
+            }
+          } else if (spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss') {
+            if (mLow.includes('amethyst_core') || mLow.includes('amethyst_crystal')) {
+              coreMats.push(instMat);
+              instMat.emissiveIntensity = Math.min(1.35, Math.max(0.90, instMat.emissiveIntensity || 1.0));
+            } else if (mLow.includes('vein') || mLow.includes('glow')) {
+              instMat.emissiveIntensity = Math.min(0.85, instMat.emissiveIntensity || 0.80);
+            } else if (mLow.includes('eye')) {
+              if (instMat.emissive) instMat.emissive.setHex(0xe879f9);
+              instMat.emissiveIntensity = 1.65;
+            } else if (instMat.emissive && instMat.emissive.getHex() === 0x000000) {
+              instMat.emissive.setHex(0x1f0d36);
+              instMat.emissiveIntensity = 0.28;
+            }
+          } else if (spec.mode === 'geode_prop') {
+            if (mLow.includes('amethyst')) {
+              if (instMat.emissive) instMat.emissive.setHex(0x6b21a8);
+              instMat.emissiveIntensity = 0.55;
             }
           }
 
@@ -525,6 +663,24 @@ export function createBatchAGlbModel(key, opts = {}) {
   blobShadow.name = '__blobShadow';
   wrapper.add(blobShadow);
 
+  // 13F Pharaoh Boss floating sand-vortex ring & glowing turquoise/gold eyes!
+  let pharaohRing = null;
+  if (spec.mode === 'pharaoh') {
+    pharaohRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.95, 1.85, 28),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+    );
+    pharaohRing.rotation.x = -Math.PI / 2;
+    pharaohRing.position.y = 0.05;
+    wrapper.add(pharaohRing);
+
+    const eyeGeo = new THREE.SphereGeometry(0.045, 8, 6);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x38f9d7 });
+    const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.08 * scale, 1.56 * scale, 0.14 * scale);
+    const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set( 0.08 * scale, 1.56 * scale, 0.14 * scale);
+    pivot.add(eyeL, eyeR);
+  }
+
   if (isMidBoss && !isBoss) {
     const rIn = Math.max(0.95, spec.blobR * 0.95);
     const ring = new THREE.Mesh(
@@ -545,8 +701,7 @@ export function createBatchAGlbModel(key, opts = {}) {
     const raw = String(cl.name || '');
     const clean = raw.includes('|') ? raw.split('|').pop() : raw;
     const low = clean.toLowerCase();
-    // Never register 'sit' for combat locomotion!
-    if (low === 'sit') return;
+    if (low === 'sit') return; // Never use Sit in combat!
     if (!clipsByKey[low] || !raw.includes('|')) {
       clipsByKey[low] = cl;
       durations[low] = Math.max(0.22, cl.duration || 0.8);
@@ -569,31 +724,32 @@ export function createBatchAGlbModel(key, opts = {}) {
   let wasFlashing = false;
   let procTime = Math.random() * 10.0;
 
-  // Procedural state for static/partial-clip models
+  // Procedural states
   let procAttackType = null;
   let procAttackElapsed = 0;
   let procAttackDur = 0.55;
   let deathProgress = 0;
   let shellGuardActive = false;
+  let coreOverloadActive = false;
+  // 13F Desert Scorpion sand-ambush emerge animation!
+  let emergeTimer = spec.mode === 'desert_scorpion' ? 0.65 : 0.0;
 
   const pickLocoKey = (mode) => {
-    if (spec.mode === 'bat') {
-      if (mode === 'run' || mode === 'walk') return clipsByKey.bat_flying ? 'bat_flying' : 'bat_idle';
-      return clipsByKey.bat_flying ? 'bat_flying' : 'bat_idle';
-    }
-    if (spec.mode === 'fox' || spec.mode === 'gumiho') {
+    if (spec.mode === 'bat') return clipsByKey.bat_flying ? 'bat_flying' : 'bat_idle';
+    if (spec.mode === 'fox' || spec.mode === 'gumiho' || spec.mode === 'frost_wolf') {
       if (mode === 'run') return clipsByKey.run ? 'run' : (clipsByKey.trot ? 'trot' : 'walk');
       if (mode === 'walk') return clipsByKey.trot ? 'trot' : (clipsByKey.walk ? 'walk' : 'idle');
       return 'idle';
     }
-    if (spec.mode === 'spider' || spec.mode === 'arachne' || spec.mode === 'crab') {
-      if (mode === 'run' || mode === 'walk') return clipsByKey.walk ? 'walk' : 'idle';
+    if (spec.mode === 'ice_dragon') {
+      if (mode === 'run') return clipsByKey.fly ? 'fly' : (clipsByKey.walk ? 'walk' : 'idle');
+      if (mode === 'walk') return clipsByKey.walk ? 'walk' : 'idle';
       return 'idle';
     }
-    if (spec.mode === 'kraken') {
-      if (mode === 'run' || mode === 'walk') return clipsByKey.writhe ? 'writhe' : 'idle';
-      return 'idle';
+    if (spec.mode === 'spider' || spec.mode === 'arachne' || spec.mode === 'crab' || spec.mode === 'emp_scorpion') {
+      return (mode === 'run' || mode === 'walk') && clipsByKey.walk ? 'walk' : 'idle';
     }
+    if (spec.mode === 'kraken') return (mode === 'run' || mode === 'walk') && clipsByKey.writhe ? 'writhe' : 'idle';
     if (mode === 'run') return clipsByKey.run ? 'run' : (clipsByKey.walk ? 'walk' : 'idle');
     if (mode === 'walk') return clipsByKey.walk ? 'walk' : (clipsByKey.run ? 'run' : 'idle');
     return clipsByKey.idle ? 'idle' : Object.keys(clipsByKey)[0];
@@ -649,9 +805,7 @@ export function createBatchAGlbModel(key, opts = {}) {
     return clipDur / speed;
   };
 
-  if (spec.hoverY) {
-    pivot.position.y = spec.hoverY;
-  }
+  if (spec.hoverY) pivot.position.y = spec.hoverY;
   playLoco('idle', 1.0);
 
   const ctrl = {
@@ -681,6 +835,16 @@ export function createBatchAGlbModel(key, opts = {}) {
       });
     },
 
+    setCoreOverload(flag) {
+      coreOverloadActive = Boolean(flag);
+      if (!coreOverloadActive) {
+        coreMats.forEach((m) => {
+          if (m.emissive) m.emissive.setHex(m.userData._origEmissiveHex || 0x000000);
+          m.emissiveIntensity = m.userData._origEmissiveInt ?? 1.0;
+        });
+      }
+    },
+
     setLocomotion(mode, speedScale = 1.0) {
       if (this.dead) return;
       playLoco(mode, speedScale);
@@ -691,52 +855,48 @@ export function createBatchAGlbModel(key, opts = {}) {
       const durReq = Math.max(0.38, targetDur || 0.62);
       let dur = durReq;
 
-      if (spec.mode === 'fox' || spec.mode === 'gumiho') {
+      if (spec.mode === 'fox' || spec.mode === 'gumiho' || spec.mode === 'frost_wolf') {
         dur = playOneShot(['bark'], durReq, false);
         procAttackType = (spec.mode === 'gumiho' && variant === 1) ? 'tail_spin' : 'bark_lunge';
-        procAttackElapsed = 0;
-        procAttackDur = Math.max(durReq, dur);
+        procAttackElapsed = 0; procAttackDur = Math.max(durReq, dur);
       } else if (spec.mode === 'slime') {
-        procAttackType = 'slime_lunge';
-        procAttackElapsed = 0;
-        procAttackDur = durReq;
+        procAttackType = 'slime_lunge'; procAttackElapsed = 0; procAttackDur = durReq;
       } else if (spec.mode === 'mushroom') {
-        procAttackType = 'headbutt';
-        procAttackElapsed = 0;
-        procAttackDur = durReq;
-      } else if (spec.mode === 'bog_boss' || spec.mode === 'fishman') {
+        procAttackType = 'headbutt'; procAttackElapsed = 0; procAttackDur = durReq;
+      } else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss') {
         dur = playOneShot(variant === 3 ? ['roar', 'attack'] : ['attack', 'roar'], durReq, false);
+      } else if (spec.mode === 'ice_dragon') {
+        dur = playOneShot(variant === 3 ? ['roar', 'attack'] : ['attack', 'roar'], durReq, false);
+      } else if (spec.mode === 'ice_spirit') {
+        playOneShot(['run', 'walk'], durReq, false);
+        procAttackType = 'spirit_cast'; procAttackElapsed = 0; procAttackDur = durReq;
       } else if (spec.mode === 'bat') {
         dur = playOneShot(['bat_attack', 'bat_flying'], durReq, false);
-        procAttackType = 'bat_swoop';
-        procAttackElapsed = 0;
-        procAttackDur = Math.max(0.50, durReq);
+        procAttackType = 'bat_swoop'; procAttackElapsed = 0; procAttackDur = Math.max(0.50, durReq);
       } else if (spec.mode === 'spider') {
         playOneShot(['walk'], durReq, false);
-        procAttackType = 'spider_lunge';
-        procAttackElapsed = 0;
-        procAttackDur = durReq;
+        procAttackType = 'spider_lunge'; procAttackElapsed = 0; procAttackDur = durReq;
       } else if (spec.mode === 'arachne') {
         dur = playOneShot(variant === 1 ? ['threat'] : ['threat', 'walk'], durReq, false);
-        procAttackType = 'spider_lunge';
-        procAttackElapsed = 0;
-        procAttackDur = Math.max(durReq, 0.55);
+        procAttackType = 'spider_lunge'; procAttackElapsed = 0; procAttackDur = Math.max(durReq, 0.55);
       } else if (spec.mode === 'crab') {
         dur = playOneShot(['snap', 'walk'], durReq, false);
-        procAttackType = 'crab_snap';
-        procAttackElapsed = 0;
-        procAttackDur = Math.max(durReq, 0.55);
-      } else if (spec.mode === 'static_crab') {
+        procAttackType = 'crab_snap'; procAttackElapsed = 0; procAttackDur = Math.max(durReq, 0.55);
+      } else if (spec.mode === 'static_crab' || spec.mode === 'desert_scorpion') {
         procAttackType = variant === 1 ? 'crab_sweep_l' : (variant === 2 ? 'crab_sweep_r' : 'crab_slam');
-        procAttackElapsed = 0;
-        procAttackDur = durReq;
+        procAttackElapsed = 0; procAttackDur = durReq;
+      } else if (spec.mode === 'emp_scorpion') {
+        dur = playOneShot(['strike', 'walk'], durReq, false);
+      } else if (spec.mode === 'mummy') {
+        procAttackType = 'mummy_lunge'; procAttackElapsed = 0; procAttackDur = durReq;
+      } else if (spec.mode === 'pharaoh') {
+        procAttackType = 'pharaoh_cast'; procAttackElapsed = 0; procAttackDur = durReq;
       } else if (spec.mode === 'kraken') {
         dur = playOneShot(variant === 2 ? ['rise', 'attack'] : ['attack', 'writhe'], durReq, false);
       } else if (spec.mode === 'knight') {
         playOneShot(['run', 'walk'], durReq, false);
         procAttackType = variant === 1 ? 'knight_slash_l' : (variant === 2 ? 'knight_thrust' : 'knight_slash_r');
-        procAttackElapsed = 0;
-        procAttackDur = durReq;
+        procAttackElapsed = 0; procAttackDur = durReq;
       }
 
       this.actionType = 'attack';
@@ -748,21 +908,14 @@ export function createBatchAGlbModel(key, opts = {}) {
     triggerWindup(dur = 0.85) {
       if (this.dead) return;
       const d = Math.max(0.45, dur || 0.85);
-      if (spec.mode === 'arachne') {
-        playOneShot(['threat'], d, false);
-      } else if (spec.mode === 'fox' || spec.mode === 'gumiho') {
-        playOneShot(['bark'], d, false);
-      } else if (spec.mode === 'bog_boss' || spec.mode === 'fishman') {
-        playOneShot(['roar', 'attack'], d, false);
-      } else if (spec.mode === 'kraken') {
-        playOneShot(['rise', 'writhe'], d, false);
-      } else if (spec.mode === 'crab') {
-        playOneShot(['snap'], d, false);
-      } else {
-        procAttackType = 'windup_coil';
-        procAttackElapsed = 0;
-        procAttackDur = d;
-      }
+      if (spec.mode === 'arachne') playOneShot(['threat'], d, false);
+      else if (spec.mode === 'fox' || spec.mode === 'gumiho' || spec.mode === 'frost_wolf') playOneShot(['bark'], d, false);
+      else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'ice_dragon' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss') playOneShot(['roar', 'attack'], d, false);
+      else if (spec.mode === 'emp_scorpion') playOneShot(['strike'], d, false);
+      else if (spec.mode === 'kraken') playOneShot(['rise', 'writhe'], d, false);
+      else if (spec.mode === 'crab') playOneShot(['snap'], d, false);
+      else if (spec.mode === 'pharaoh') { procAttackType = 'pharaoh_cast'; procAttackElapsed = 0; procAttackDur = d; }
+      else { procAttackType = 'windup_coil'; procAttackElapsed = 0; procAttackDur = d; }
       this.actionType = 'windup';
       this.actionDuration = d;
       this.actionTimer = d;
@@ -771,19 +924,12 @@ export function createBatchAGlbModel(key, opts = {}) {
     triggerRoar(dur = 1.15) {
       if (this.dead) return;
       const d = Math.max(0.65, dur || 1.15);
-      if (spec.mode === 'fox' || spec.mode === 'gumiho') {
-        playOneShot(['bark'], d, false);
-      } else if (spec.mode === 'arachne') {
-        playOneShot(['threat'], d, false);
-      } else if (spec.mode === 'bog_boss' || spec.mode === 'fishman') {
-        playOneShot(['roar', 'attack'], d, false);
-      } else if (spec.mode === 'kraken') {
-        playOneShot(['rise'], d, false);
-      } else {
-        procAttackType = 'windup_coil';
-        procAttackElapsed = 0;
-        procAttackDur = d;
-      }
+      if (spec.mode === 'fox' || spec.mode === 'gumiho' || spec.mode === 'frost_wolf') playOneShot(['bark'], d, false);
+      else if (spec.mode === 'arachne') playOneShot(['threat'], d, false);
+      else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'ice_dragon' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss') playOneShot(['roar', 'attack'], d, false);
+      else if (spec.mode === 'kraken') playOneShot(['rise'], d, false);
+      else if (spec.mode === 'pharaoh') { procAttackType = 'pharaoh_cast'; procAttackElapsed = 0; procAttackDur = d; }
+      else { procAttackType = 'windup_coil'; procAttackElapsed = 0; procAttackDur = d; }
       this.actionType = 'roar';
       this.actionDuration = d;
       this.actionTimer = d;
@@ -811,16 +957,12 @@ export function createBatchAGlbModel(key, opts = {}) {
       if (this.actionTimer > 0) {
         this.actionTimer = Math.max(0, this.actionTimer - safeDt);
         if (this.actionTimer <= 0 && !this.dead) {
-          if (activeOneShot) {
-            activeOneShot.fadeOut(0.10);
-            activeOneShot = null;
-          }
+          if (activeOneShot) { activeOneShot.fadeOut(0.10); activeOneShot = null; }
           this.actionType = null;
           playLoco(desiredMode, desiredSpd);
         }
       }
 
-      // Hit flash
       if (this.hitFlash > 0) {
         this.hitFlash = Math.max(0, this.hitFlash - safeDt);
         if (!wasFlashing) {
@@ -834,29 +976,44 @@ export function createBatchAGlbModel(key, opts = {}) {
         wasFlashing = false;
         uniqueMats.forEach((m) => {
           if (!m.emissive) return;
-          if (shellGuardActive) {
-            m.emissive.setHex(0x0ea5e9);
-            m.emissiveIntensity = 0.55;
-          } else {
-            m.emissive.setHex(m.userData._origEmissiveHex || 0x000000);
-            m.emissiveIntensity = m.userData._origEmissiveInt ?? 1.0;
-          }
+          if (shellGuardActive) { m.emissive.setHex(0x0ea5e9); m.emissiveIntensity = 0.55; }
+          else { m.emissive.setHex(m.userData._origEmissiveHex || 0x000000); m.emissiveIntensity = m.userData._origEmissiveInt ?? 1.0; }
         });
       }
 
-      // Reset procedural pivot transforms before applying frame offsets
+      // 16F Boss Core Overload pulsing magenta-white glow!
+      if (coreOverloadActive && coreMats.length > 0 && !this.dead) {
+        const pulse = 1.6 + Math.sin(procTime * 14.0) * 0.9;
+        coreMats.forEach((m) => {
+          if (m.emissive) m.emissive.setHex(0xf0abfc);
+          m.emissiveIntensity = pulse;
+        });
+      }
+
       let px = 0, py = spec.hoverY || 0, pz = 0;
       let rx = 0, ry = 0, rz = 0;
       let sx = 1, sy = 1, sz = 1;
 
+      if (pharaohRing) {
+        pharaohRing.rotation.z = procTime * 1.8;
+        pharaohRing.material.opacity = this.dead ? 0 : (0.34 + Math.sin(procTime * 3.5) * 0.14);
+      }
+
       if (this.dead) {
         deathProgress = Math.min(1, deathProgress + safeDt * 1.45);
         const e = deathProgress * deathProgress;
-        if (spec.mode === 'slime') {
-          sy = Math.max(0.08, 1 - e * 0.92);
-          sx = 1 + e * 0.65;
-          sz = 1 + e * 0.65;
-        } else if (spec.mode === 'spider' || spec.mode === 'arachne' || spec.mode === 'crab' || spec.mode === 'static_crab') {
+        if (spec.mode === 'slime' || spec.mode === 'mummy' || spec.mode === 'pharaoh' || spec.mode === 'desert_scorpion') {
+          // Melt / Collapse into sand!
+          sy = Math.max(0.06, 1 - e * 0.94);
+          sx = 1 + e * 0.45;
+          sz = 1 + e * 0.45;
+          py = (spec.hoverY || 0) * (1 - e);
+        } else if (spec.mode === 'ice_spirit') {
+          const s = Math.max(0.05, 1 - e);
+          sx = s; sy = s; sz = s;
+          ry = e * Math.PI * 2;
+          py = (spec.hoverY || 0) * (1 - e);
+        } else if (spec.mode === 'spider' || spec.mode === 'arachne' || spec.mode === 'crab' || spec.mode === 'static_crab' || spec.mode === 'emp_scorpion') {
           rz = e * Math.PI;
           py = e * 0.35;
           sy = Math.max(0.45, 1 - e * 0.50);
@@ -867,73 +1024,73 @@ export function createBatchAGlbModel(key, opts = {}) {
       } else {
         const isMoving = desiredMode === 'walk' || desiredMode === 'run';
 
-        // Locomotion procedural motion for static & partial-clip models
+        // 13F Desert Scorpion sand-ambush emerge!
+        if (emergeTimer > 0) {
+          emergeTimer = Math.max(0, emergeTimer - safeDt);
+          const ep = emergeTimer / 0.65;
+          py -= ep * 1.35;
+          rx -= ep * 0.45;
+        }
+
         if (spec.mode === 'slime') {
           if (isMoving) {
             const hop = Math.abs(Math.sin(procTime * 6.8));
-            py += hop * 0.42;
-            sy = 0.78 + hop * 0.44;
-            const xz = 1.0 / Math.sqrt(sy);
-            sx = xz; sz = xz;
+            py += hop * 0.42; sy = 0.78 + hop * 0.44;
+            const xz = 1.0 / Math.sqrt(sy); sx = xz; sz = xz;
           } else {
             const w = Math.sin(procTime * 3.2) * 0.08;
             sy = 1 + w; sx = 1 - w * 0.5; sz = 1 - w * 0.5;
           }
         } else if (spec.mode === 'mushroom') {
-          if (isMoving) {
-            rz = Math.sin(procTime * 9.5) * 0.16;
-            py += Math.abs(Math.sin(procTime * 9.5)) * 0.14;
-          } else {
-            sy = 1 + Math.sin(procTime * 2.8) * 0.04;
-          }
+          if (isMoving) { rz = Math.sin(procTime * 9.5) * 0.16; py += Math.abs(Math.sin(procTime * 9.5)) * 0.14; }
+          else { sy = 1 + Math.sin(procTime * 2.8) * 0.04; }
         } else if (spec.mode === 'bat') {
           py = (spec.hoverY || 1.45) + Math.sin(procTime * 4.4) * 0.18;
-        } else if (spec.mode === 'crab') {
-          // Crab Walk is sideways scuttle -> smoothly angle body sideways during movement
-          ry = isMoving && !activeOneShot ? (Math.PI * 0.48) : 0;
-        } else if (spec.mode === 'static_crab') {
-          if (shellGuardActive) {
-            sy = 0.80; sx = 1.08; sz = 1.08;
-          } else if (isMoving) {
-            rz = Math.sin(procTime * 7.5) * 0.09;
-            py += Math.abs(Math.sin(procTime * 7.5)) * 0.11;
+        } else if (spec.mode === 'ice_spirit') {
+          py = (spec.hoverY || 0.25) + Math.sin(procTime * 3.2) * 0.14;
+          if (isMoving) rx += 0.18;
+        } else if (spec.mode === 'pharaoh') {
+          py = (spec.hoverY || 0.42) + Math.sin(procTime * 2.4) * 0.18;
+          rz = Math.sin(procTime * 1.6) * 0.05;
+        } else if (spec.mode === 'mummy') {
+          if (isMoving) {
+            rz = Math.sin(procTime * 5.8) * 0.13;
+            rx = 0.08 + Math.sin(procTime * 11.6) * 0.05;
+            py += Math.abs(Math.sin(procTime * 5.8)) * 0.09;
           } else {
-            sy = 1 + Math.sin(procTime * 2.4) * 0.03;
+            rz = Math.sin(procTime * 2.0) * 0.04;
           }
+        } else if (spec.mode === 'crab') {
+          ry = isMoving && !activeOneShot ? (Math.PI * 0.48) : 0;
+        } else if (spec.mode === 'static_crab' || spec.mode === 'desert_scorpion') {
+          if (shellGuardActive) { sy = 0.80; sx = 1.08; sz = 1.08; }
+          else if (isMoving) { rz = Math.sin(procTime * 7.5) * 0.09; py += Math.abs(Math.sin(procTime * 7.5)) * 0.11; }
+          else { sy = 1 + Math.sin(procTime * 2.4) * 0.03; }
         }
 
-        // Procedural attack overlays
         if (procAttackType) {
           procAttackElapsed += safeDt;
           const p = Math.min(1, procAttackElapsed / Math.max(0.01, procAttackDur));
           if (procAttackType === 'tail_spin') {
-            ry += p * Math.PI * 4.0; // Double high-speed 360° fiery tail whirlwind!
-            py += Math.sin(p * Math.PI) * 0.25;
+            ry += p * Math.PI * 4.0; py += Math.sin(p * Math.PI) * 0.25;
           } else if (procAttackType === 'bark_lunge' || procAttackType === 'spider_lunge') {
             const lunge = Math.sin(p * Math.PI);
             pz += lunge * (isBoss ? 0.85 : 0.55);
             rx += p < 0.35 ? -lunge * 0.26 : lunge * 0.18;
           } else if (procAttackType === 'slime_lunge') {
             const s = Math.sin(p * Math.PI);
-            pz += s * 0.72;
-            py += s * 0.45;
-            sz = 1 + s * 0.35;
-            sy = 1 - s * 0.18;
+            pz += s * 0.72; py += s * 0.45; sz = 1 + s * 0.35; sy = 1 - s * 0.18;
           } else if (procAttackType === 'headbutt') {
-            if (p < 0.35) {
-              rx -= (p / 0.35) * 0.35;
-              pz -= (p / 0.35) * 0.20;
-            } else {
-              const q = (p - 0.35) / 0.65;
-              const hit = Math.sin(q * Math.PI);
-              rx += hit * 0.62;
-              pz += hit * 0.65;
-            }
+            if (p < 0.35) { rx -= (p / 0.35) * 0.35; pz -= (p / 0.35) * 0.20; }
+            else { const hit = Math.sin(((p - 0.35) / 0.65) * Math.PI); rx += hit * 0.62; pz += hit * 0.65; }
           } else if (procAttackType === 'bat_swoop') {
-            const dip = Math.sin(p * Math.PI);
-            py -= dip * 0.92;
-            pz += dip * 0.65;
-            rx += dip * 0.35;
+            const dip = Math.sin(p * Math.PI); py -= dip * 0.92; pz += dip * 0.65; rx += dip * 0.35;
+          } else if (procAttackType === 'spirit_cast') {
+            const sw = Math.sin(p * Math.PI); py += sw * 0.32; pz += sw * 0.45; rx += sw * 0.25;
+          } else if (procAttackType === 'mummy_lunge') {
+            const sw = Math.sin(p * Math.PI); pz += sw * 0.62; rx += sw * 0.42;
+          } else if (procAttackType === 'pharaoh_cast') {
+            const sw = Math.sin(p * Math.PI); py += sw * 0.85; ry += p * Math.PI * 2.0;
           } else if (procAttackType === 'crab_slam') {
             const hop = Math.sin(p * Math.PI);
             py += hop * (isBoss ? 0.95 : 0.65);
@@ -942,31 +1099,19 @@ export function createBatchAGlbModel(key, opts = {}) {
           } else if (procAttackType === 'crab_sweep_l' || procAttackType === 'crab_sweep_r') {
             const dir = procAttackType === 'crab_sweep_l' ? 1 : -1;
             const sw = Math.sin(p * Math.PI);
-            ry += dir * sw * 0.95;
-            pz += sw * 0.42;
+            ry += dir * sw * 0.95; pz += sw * 0.42;
           } else if (procAttackType === 'knight_slash_r' || procAttackType === 'knight_slash_l') {
             const dir = procAttackType === 'knight_slash_r' ? -1 : 1;
             const sw = Math.sin(p * Math.PI);
-            ry += dir * ((p - 0.45) * 1.45) * sw;
-            pz += sw * 0.65;
-            rx += sw * 0.20;
+            ry += dir * ((p - 0.45) * 1.45) * sw; pz += sw * 0.65; rx += sw * 0.20;
           } else if (procAttackType === 'knight_thrust') {
-            const sw = Math.sin(p * Math.PI);
-            pz += sw * 0.95;
-            rx += sw * 0.24;
+            const sw = Math.sin(p * Math.PI); pz += sw * 0.95; rx += sw * 0.24;
           } else if (procAttackType === 'windup_coil') {
-            const c = Math.sin(p * Math.PI);
-            sy *= (1 - c * 0.14);
-            sx *= (1 + c * 0.10);
-            sz *= (1 + c * 0.10);
+            const c = Math.sin(p * Math.PI); sy *= (1 - c * 0.14); sx *= (1 + c * 0.10); sz *= (1 + c * 0.10);
           }
-
-          if (p >= 1) {
-            procAttackType = null;
-          }
+          if (p >= 1) procAttackType = null;
         }
 
-        // Hit recoil flinch
         if (this.hitFlinch > 0) {
           this.hitFlinch = Math.max(0, this.hitFlinch - safeDt);
           pz -= Math.sin((this.hitFlinch / 0.12) * Math.PI) * (isBoss ? 0.18 : 0.11);
@@ -979,7 +1124,6 @@ export function createBatchAGlbModel(key, opts = {}) {
 
       if (mixer) mixer.update(safeDt);
 
-      // Extra upper-body slash twist for 10F Knights (since GLB only has Idle/Walk/Run)
       if (spec.mode === 'knight' && procAttackType && !this.dead) {
         const p = Math.min(1, procAttackElapsed / Math.max(0.01, procAttackDur));
         const sw = Math.sin(p * Math.PI);
@@ -999,32 +1143,28 @@ export function createBatchAGlbModel(key, opts = {}) {
 }
 
 // ==============================================================================
-// 4. PERSISTENT GROUND HAZARD ZONES (5F POISON POOL / 7F MIASMA / 10F FLAME)
+// 4. PERSISTENT GROUND HAZARD ZONES (5F POISON / 7F MIASMA / 10F FLAME / 11F ICE SLOW)
 // ==============================================================================
 export function createBatchAHazardManager(scene) {
   const zones = [];
 
-  function spawnZone({ x, z, radius = 3.2, duration = 5.0, tickInterval = 0.65, tickDmg = 40, color = 0x84cc16, coreColor = 0x4ade80, element = 'poison', label = '독 장판' }) {
+  function spawnZone({
+    x, z, radius = 3.2, duration = 5.0, tickInterval = 0.65, tickDmg = 40,
+    color = 0x84cc16, coreColor = 0x4ade80, element = 'poison', label = '독 장판',
+    slowDur = 0, slowLabel = '❄️ 빙결 둔화!'
+  }) {
     const grp = new THREE.Group();
     grp.position.set(x, 0.05, z);
 
     const discMat = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.34,
-      side: THREE.DoubleSide,
-      depthWrite: false
+      color, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false
     });
     const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 32), discMat);
     disc.rotation.x = -Math.PI / 2;
     grp.add(disc);
 
     const ringMat = new THREE.MeshBasicMaterial({
-      color: coreColor,
-      transparent: true,
-      opacity: 0.72,
-      side: THREE.DoubleSide,
-      depthWrite: false
+      color: coreColor, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false
     });
     const ring = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.1, radius - 0.22), radius, 32), ringMat);
     ring.rotation.x = -Math.PI / 2;
@@ -1035,17 +1175,14 @@ export function createBatchAHazardManager(scene) {
     zones.push({
       grp, disc, ring, discMat, ringMat,
       x, z, radius,
-      timer: duration,
-      maxDur: duration,
-      tickInterval,
-      tickAccum: 0.25,
-      tickDmg,
-      element,
-      label
+      timer: duration, maxDur: duration,
+      tickInterval, tickAccum: 0.22,
+      tickDmg, element, label,
+      slowDur, slowLabel
     });
   }
 
-  function update(dt, player, allies, onDamagePlayer, onDamageAlly) {
+  function update(dt, player, allies, onDamagePlayer, onDamageAlly, onSlowPlayer = null) {
     for (let i = zones.length - 1; i >= 0; i--) {
       const zn = zones[i];
       zn.timer -= dt;
@@ -1067,9 +1204,10 @@ export function createBatchAHazardManager(scene) {
       if (zn.tickAccum <= 0) {
         zn.tickAccum = zn.tickInterval;
         if (player && !player.downed && Math.hypot(player.x - zn.x, player.z - zn.z) <= zn.radius) {
-          if (typeof onDamagePlayer === 'function') onDamagePlayer(zn.tickDmg, zn.element, zn.label);
+          if (zn.tickDmg > 0 && typeof onDamagePlayer === 'function') onDamagePlayer(zn.tickDmg, zn.element, zn.label);
+          if (zn.slowDur > 0 && typeof onSlowPlayer === 'function') onSlowPlayer(zn.slowDur, zn.slowLabel);
         }
-        if (Array.isArray(allies)) {
+        if (zn.tickDmg > 0 && Array.isArray(allies)) {
           allies.forEach((a) => {
             if (!a.downed && Math.hypot(a.x - zn.x, a.z - zn.z) <= zn.radius) {
               if (typeof onDamageAlly === 'function') onDamageAlly(a, Math.round(zn.tickDmg * 0.65));
@@ -1095,149 +1233,263 @@ export function createBatchAHazardManager(scene) {
 }
 
 // ==============================================================================
-// 5. THEMED ARENA PROP OVERLAYS FOR 5F(SWAMP) · 7F(CAVE) · 8F(COAST) · 10F(CASTLE)
+// 5. THEMED ARENA PROP OVERLAYS FOR 5F · 7F · 8F · 10F · 11F · 12F · 13F · 16F
+//    (16F dynamically instances `amethyst_geode_prop.glb` + 3 Boss cover pillars!)
 // ==============================================================================
 export function createBatchAArenaProps(scene) {
   const groups = {};
   const dummy = new THREE.Object3D();
 
-  // 5F Swamp Mushrooms (instanced caps + stems around perimeter r = 14.5..19.5)
+  // 5F Swamp Mushrooms (arch 13)
   {
-    const g5 = new THREE.Group();
-    g5.visible = false;
+    const g5 = new THREE.Group(); g5.visible = false;
     const count = 24;
-    const stemInst = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.18, 0.28, 1.3, 7),
-      new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.9 }),
-      count
-    );
-    const capInst = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(0.95, 0.65, 9),
-      new THREE.MeshStandardMaterial({ color: 0x7e22ce, emissive: 0x3b0764, emissiveIntensity: 0.45, roughness: 0.72 }),
-      count
-    );
+    const stemInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1.3, 7), new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.9 }), count);
+    const capInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.95, 0.65, 9), new THREE.MeshStandardMaterial({ color: 0x7e22ce, emissive: 0x3b0764, emissiveIntensity: 0.45, roughness: 0.72 }), count);
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + (i % 3) * 0.08;
-      const r = 14.8 + (i % 4) * 1.3;
-      const sc = 0.85 + (i % 5) * 0.28;
-      dummy.position.set(Math.cos(a) * r, 0.65 * sc, Math.sin(a) * r);
-      dummy.scale.set(sc, sc, sc);
-      dummy.rotation.set(0, a, 0);
-      dummy.updateMatrix();
+      const r = 14.8 + (i % 4) * 1.3; const sc = 0.85 + (i % 5) * 0.28;
+      dummy.position.set(Math.cos(a) * r, 0.65 * sc, Math.sin(a) * r); dummy.scale.set(sc, sc, sc); dummy.rotation.set(0, a, 0); dummy.updateMatrix();
       stemInst.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = 1.45 * sc;
-      dummy.updateMatrix();
-      capInst.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = 1.45 * sc; dummy.updateMatrix(); capInst.setMatrixAt(i, dummy.matrix);
     }
-    stemInst.instanceMatrix.needsUpdate = true;
-    capInst.instanceMatrix.needsUpdate = true;
-    g5.add(stemInst, capInst);
-    scene.add(g5);
-    groups[13] = g5;
+    stemInst.instanceMatrix.needsUpdate = true; capInst.instanceMatrix.needsUpdate = true;
+    g5.add(stemInst, capInst); scene.add(g5); groups[13] = g5;
   }
 
-  // 7F Limestone Cavern Stalactites & Stalagmites
+  // 7F Limestone Cavern Stalactites (arch 14)
   {
-    const g7 = new THREE.Group();
-    g7.visible = false;
+    const g7 = new THREE.Group(); g7.visible = false;
     const count = 28;
-    const rockInst = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(0.85, 4.4, 6),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.92, metalness: 0.05 }),
-      count
-    );
+    const rockInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.85, 4.4, 6), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.92, metalness: 0.05 }), count);
     for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2;
-      const r = 15.2 + (i % 3) * 1.4;
-      const sc = 0.8 + (i % 4) * 0.35;
-      dummy.position.set(Math.cos(a) * r, 2.0 * sc, Math.sin(a) * r);
-      dummy.scale.set(sc, sc, sc);
-      dummy.rotation.set((i % 2 === 0 ? 0.08 : -0.06), a, 0);
-      dummy.updateMatrix();
+      const a = (i / count) * Math.PI * 2; const r = 15.2 + (i % 3) * 1.4; const sc = 0.8 + (i % 4) * 0.35;
+      dummy.position.set(Math.cos(a) * r, 2.0 * sc, Math.sin(a) * r); dummy.scale.set(sc, sc, sc); dummy.rotation.set((i % 2 === 0 ? 0.08 : -0.06), a, 0); dummy.updateMatrix();
       rockInst.setMatrixAt(i, dummy.matrix);
     }
-    rockInst.instanceMatrix.needsUpdate = true;
-    g7.add(rockInst);
-    scene.add(g7);
-    groups[14] = g7;
+    rockInst.instanceMatrix.needsUpdate = true; g7.add(rockInst); scene.add(g7); groups[14] = g7;
   }
 
-  // 8F Coral Lagoon: Shallow Translucent Turquoise Water Ring + Coral/Reef Rocks
+  // 8F Coral Lagoon (arch 15)
   {
-    const g8 = new THREE.Group();
-    g8.visible = false;
-    const waterMesh = new THREE.Mesh(
-      new THREE.RingGeometry(11.5, 24.5, 40),
-      new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0e7490, emissiveIntensity: 0.25, transparent: true, opacity: 0.42, roughness: 0.25, depthWrite: false })
-    );
-    waterMesh.rotation.x = -Math.PI / 2;
-    waterMesh.position.y = 0.04;
-    g8.add(waterMesh);
-
+    const g8 = new THREE.Group(); g8.visible = false;
+    const waterMesh = new THREE.Mesh(new THREE.RingGeometry(11.5, 24.5, 40), new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0e7490, emissiveIntensity: 0.25, transparent: true, opacity: 0.42, roughness: 0.25, depthWrite: false }));
+    waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.y = 0.04; g8.add(waterMesh);
     const count = 20;
-    const coralInst = new THREE.InstancedMesh(
-      new THREE.DodecahedronGeometry(0.95, 0),
-      new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.78 }),
-      count
-    );
+    const coralInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.95, 0), new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.78 }), count);
     for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + 0.15;
-      const r = 14.8 + (i % 3) * 1.6;
-      const sc = 0.75 + (i % 4) * 0.32;
-      dummy.position.set(Math.cos(a) * r, 0.55 * sc, Math.sin(a) * r);
-      dummy.scale.set(sc, sc * 1.25, sc);
-      dummy.rotation.set(i, a, i * 0.5);
-      dummy.updateMatrix();
+      const a = (i / count) * Math.PI * 2 + 0.15; const r = 14.8 + (i % 3) * 1.6; const sc = 0.75 + (i % 4) * 0.32;
+      dummy.position.set(Math.cos(a) * r, 0.55 * sc, Math.sin(a) * r); dummy.scale.set(sc, sc * 1.25, sc); dummy.rotation.set(i, a, i * 0.5); dummy.updateMatrix();
       coralInst.setMatrixAt(i, dummy.matrix);
     }
-    coralInst.instanceMatrix.needsUpdate = true;
-    g8.add(coralInst);
-    scene.add(g8);
-    groups[15] = g8;
+    coralInst.instanceMatrix.needsUpdate = true; g8.add(coralInst); scene.add(g8); groups[15] = g8;
   }
 
-  // 10F Gate Fortress: Stone Pillars & Crimson Banners
+  // 10F Crimson Gate Fortress (arch 16)
   {
-    const g10 = new THREE.Group();
-    g10.visible = false;
+    const g10 = new THREE.Group(); g10.visible = false;
     const count = 12;
-    const pillarInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1.5, 7.6, 1.5),
-      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, metalness: 0.12 }),
-      count
+    const pillarInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 7.6, 1.5), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, metalness: 0.12 }), count);
+    const bannerInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15, 3.6), new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0x450a0a, emissiveIntensity: 0.35, side: THREE.DoubleSide, roughness: 0.7 }), count);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2; const r = 16.0;
+      const px = Math.cos(a) * r, pz = Math.sin(a) * r;
+      dummy.position.set(px, 3.8, pz); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, -a, 0); dummy.updateMatrix(); pillarInst.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(Math.cos(a) * (r - 0.82), 4.2, Math.sin(a) * (r - 0.82)); dummy.rotation.set(0, Math.atan2(-px, -pz), 0); dummy.updateMatrix(); bannerInst.setMatrixAt(i, dummy.matrix);
+    }
+    pillarInst.instanceMatrix.needsUpdate = true; bannerInst.instanceMatrix.needsUpdate = true;
+    g10.add(pillarInst, bannerInst); scene.add(g10); groups[16] = g10;
+  }
+
+  // 11F Snow Canyon: Snow floor contrast patch, Snow-Covered Pines, Ice Pillars & Frozen Stream (arch 17)
+  {
+    const g11 = new THREE.Group(); g11.visible = false;
+    const snowDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(21.0, 44),
+      new THREE.MeshStandardMaterial({ color: 0xdcebf7, roughness: 0.90, metalness: 0.02 })
     );
-    const bannerInst = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(1.15, 3.6),
-      new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0x450a0a, emissiveIntensity: 0.35, side: THREE.DoubleSide, roughness: 0.7 }),
+    snowDisc.rotation.x = -Math.PI / 2; snowDisc.position.y = 0.02; g11.add(snowDisc);
+    const icePatch = new THREE.Mesh(
+      new THREE.RingGeometry(5.5, 11.5, 36),
+      new THREE.MeshStandardMaterial({ color: 0x93c5fd, emissive: 0x1e3a8a, emissiveIntensity: 0.16, transparent: true, opacity: 0.34, roughness: 0.18, depthWrite: false })
+    );
+    icePatch.rotation.x = -Math.PI / 2; icePatch.position.y = 0.035; g11.add(icePatch);
+
+    const count = 22;
+    const pineInst = new THREE.InstancedMesh(new THREE.ConeGeometry(1.45, 4.6, 7), new THREE.MeshStandardMaterial({ color: 0xe2effa, roughness: 0.85 }), count);
+    const iceColInst = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.38, roughness: 0.25 }), 12);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2; const r = 15.6 + (i % 3) * 1.4; const sc = 0.9 + (i % 4) * 0.28;
+      dummy.position.set(Math.cos(a) * r, 2.2 * sc, Math.sin(a) * r); dummy.scale.set(sc, sc, sc); dummy.rotation.set(0, a, 0); dummy.updateMatrix();
+      pineInst.setMatrixAt(i, dummy.matrix);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.25; const r = 14.6 + (i % 2) * 1.5;
+      dummy.position.set(Math.cos(a) * r, 1.8, Math.sin(a) * r); dummy.scale.set(0.85, 2.4, 0.85); dummy.rotation.set(0.1, a, -0.1); dummy.updateMatrix();
+      iceColInst.setMatrixAt(i, dummy.matrix);
+    }
+    pineInst.instanceMatrix.needsUpdate = true; iceColInst.instanceMatrix.needsUpdate = true;
+    g11.add(pineInst, iceColInst); scene.add(g11); groups[17] = g11;
+  }
+
+  // 12F Glacier Crystal Cavern: Glowing Cyan Ice Crystal Clusters & Frozen Floor (arch 18)
+  {
+    const g12 = new THREE.Group(); g12.visible = false;
+    const glacierFloor = new THREE.Mesh(
+      new THREE.CircleGeometry(21.0, 44),
+      new THREE.MeshStandardMaterial({ color: 0x162d47, emissive: 0x082036, emissiveIntensity: 0.35, roughness: 0.32, metalness: 0.12 })
+    );
+    glacierFloor.rotation.x = -Math.PI / 2; glacierFloor.position.y = 0.02; g12.add(glacierFloor);
+    const count = 20;
+    const crysInst = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(0.95, 4.8, 6),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x06b6d4, emissiveIntensity: 0.72, roughness: 0.18, metalness: 0.10 }),
       count
     );
     for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2;
-      const r = 16.0;
-      const px = Math.cos(a) * r, pz = Math.sin(a) * r;
-      dummy.position.set(px, 3.8, pz);
-      dummy.scale.set(1, 1, 1);
-      dummy.rotation.set(0, -a, 0);
-      dummy.updateMatrix();
-      pillarInst.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(Math.cos(a) * (r - 0.82), 4.2, Math.sin(a) * (r - 0.82));
-      dummy.rotation.set(0, Math.atan2(-px, -pz), 0);
-      dummy.updateMatrix();
-      bannerInst.setMatrixAt(i, dummy.matrix);
+      const a = (i / count) * Math.PI * 2; const r = 14.8 + (i % 3) * 1.3; const sc = 0.85 + (i % 4) * 0.34;
+      dummy.position.set(Math.cos(a) * r, 2.2 * sc, Math.sin(a) * r); dummy.scale.set(sc, sc, sc); dummy.rotation.set((i % 2 === 0 ? 0.18 : -0.14), a, 0.10); dummy.updateMatrix();
+      crysInst.setMatrixAt(i, dummy.matrix);
     }
-    pillarInst.instanceMatrix.needsUpdate = true;
-    bannerInst.instanceMatrix.needsUpdate = true;
-    g10.add(pillarInst, bannerInst);
-    scene.add(g10);
-    groups[16] = g10;
+    crysInst.instanceMatrix.needsUpdate = true;
+    g12.add(crysInst); scene.add(g12); groups[18] = g12;
   }
 
-  function setVisibleArch(arch) {
-    Object.entries(groups).forEach(([k, grp]) => {
-      grp.visible = Number(k) === Number(arch);
+  // 13F Sandstorm Ruins: Desert Sandstone Floor, Broken Obelisks & Torch Braziers (arch 19)
+  {
+    const g13 = new THREE.Group(); g13.visible = false;
+    const sandFloor = new THREE.Mesh(
+      new THREE.CircleGeometry(21.5, 44),
+      new THREE.MeshStandardMaterial({ color: 0xc29b61, roughness: 0.94, metalness: 0.02 })
+    );
+    sandFloor.rotation.x = -Math.PI / 2; sandFloor.position.y = 0.02; g13.add(sandFloor);
+    const gridRing = new THREE.Mesh(
+      new THREE.RingGeometry(9.6, 10.2, 4),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
+    );
+    gridRing.rotation.x = -Math.PI / 2; gridRing.rotation.z = Math.PI / 4; gridRing.position.y = 0.035; g13.add(gridRing);
+    const count = 16;
+    const obelInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.3, 5.2, 1.3), new THREE.MeshStandardMaterial({ color: 0xa17c4c, roughness: 0.90 }), count);
+    const flameInst = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: 0xf97316 }), 8);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2; const r = 15.2 + (i % 2) * 1.4; const hSc = 0.65 + (i % 4) * 0.35;
+      dummy.position.set(Math.cos(a) * r, 2.4 * hSc, Math.sin(a) * r); dummy.scale.set(1, hSc, 1); dummy.rotation.set(0, -a, (i % 3 === 0 ? 0.12 : 0)); dummy.updateMatrix();
+      obelInst.setMatrixAt(i, dummy.matrix);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.2; const r = 13.8;
+      dummy.position.set(Math.cos(a) * r, 1.85, Math.sin(a) * r); dummy.scale.set(1, 1.3, 1); dummy.rotation.set(0, a, 0); dummy.updateMatrix();
+      flameInst.setMatrixAt(i, dummy.matrix);
+    }
+    obelInst.instanceMatrix.needsUpdate = true; flameInst.instanceMatrix.needsUpdate = true;
+    g13.add(obelInst, flameInst); scene.add(g13); groups[19] = g13;
+  }
+
+  // 16F Amethyst Vein: Dark Mine Floor + Timber Supports + Fixed Cover Pillars + Instanced `amethyst_geode_prop.glb`! (arch 20)
+  const g16 = new THREE.Group(); g16.visible = false;
+  const g16BossCovers = new THREE.Group(); g16BossCovers.visible = false;
+  const g16GeodesHolder = new THREE.Group();
+  let g16GeodesMounted = false;
+  {
+    const mineFloor = new THREE.Mesh(
+      new THREE.CircleGeometry(21.5, 44),
+      new THREE.MeshStandardMaterial({ color: 0x261b33, roughness: 0.88, metalness: 0.08 })
+    );
+    mineFloor.rotation.x = -Math.PI / 2; mineFloor.position.y = 0.02; g16.add(mineFloor);
+
+    // Timber mine frame posts around perimeter
+    const beamInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.92 }), 14);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2; const r = 15.8;
+      dummy.position.set(Math.cos(a) * r, 3.1, Math.sin(a) * r); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, -a, 0); dummy.updateMatrix();
+      beamInst.setMatrixAt(i, dummy.matrix);
+    }
+    beamInst.instanceMatrix.needsUpdate = true;
+    g16.add(beamInst);
+
+    // 3 Giant Boss-Room Amethyst Cover Pillars (exact match to FLOOR16_COVER_PILLARS_V21208 for Phase 2 Core Overload!)
+    const covMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0x581c87, emissiveIntensity: 0.65, roughness: 0.24, metalness: 0.15 });
+    FLOOR16_COVER_PILLARS_V21208.forEach((cp) => {
+      const pMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.25, 3.8, 7), covMat);
+      pMesh.position.set(cp.x, 1.9, cp.z);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(1.35, 1.65, 24),
+        new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+      );
+      ring.rotation.x = -Math.PI / 2; ring.position.set(cp.x, 0.05, cp.z);
+      g16BossCovers.add(pMesh, ring);
+    });
+    g16.add(g16BossCovers, g16GeodesHolder);
+    scene.add(g16);
+    groups[20] = g16;
+  }
+
+  function ensureF16GeodesMounted() {
+    if (g16GeodesMounted) return;
+    const asset = _assets.amethyst_geode_prop;
+    if (!asset || !asset.scene) {
+      loadBatchAGlb('amethyst_geode_prop');
+      return;
+    }
+    g16GeodesMounted = true;
+    // Limit to 10 instanced/cloned geodes around perimeter (7k tris each -> keep mobile FPS high!)
+    const geoCount = 10;
+    const sc = TB.f16GeodePropScale;
+    const srcMeshes = [];
+    asset.scene.updateMatrixWorld(true);
+    asset.scene.traverse((ch) => {
+      if (ch.isMesh && ch.geometry) srcMeshes.push(ch);
+    });
+    srcMeshes.forEach((sm) => {
+      const mat = Array.isArray(sm.material) ? sm.material[0].clone() : sm.material.clone();
+      if (String(mat.name || '').toLowerCase().includes('amethyst') && mat.emissive) {
+        mat.emissive.setHex(0x6b21a8);
+        mat.emissiveIntensity = 0.55;
+      }
+      const inst = new THREE.InstancedMesh(sm.geometry, mat, geoCount);
+      for (let i = 0; i < geoCount; i++) {
+        const a = (i / geoCount) * Math.PI * 2 + 0.16;
+        const r = 14.5 + (i % 2) * 1.4;
+        const gx = Math.cos(a) * r;
+        const gz = Math.sin(a) * r;
+        const localSc = sc * (0.85 + (i % 3) * 0.16);
+        dummy.position.set(gx, 0.053 * localSc, gz);
+        dummy.scale.setScalar(localSc);
+        // Cut face +Z faces inward toward center/player!
+        dummy.rotation.set(0, Math.atan2(-gx, -gz), 0);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      g16GeodesHolder.add(inst);
     });
   }
 
+  function setVisibleArch(arch, isBoss = false) {
+    Object.entries(groups).forEach(([k, grp]) => {
+      grp.visible = Number(k) === Number(arch);
+    });
+    g16BossCovers.visible = Number(arch) === 20 && Boolean(isBoss);
+    if (Number(arch) === 20) ensureF16GeodesMounted();
+  }
+
   return { setVisibleArch };
+}
+
+// ==============================================================================
+// 6. 16F BOSS CRYSTAL BARRIER MESH BUILDER (REUSES `amethyst_geode_prop.glb`)
+// ==============================================================================
+export function createF16CrystalBarrierMesh() {
+  const geode = createBatchAGlbModel('amethyst_geode_prop', { scale: 12.5 });
+  if (geode) return geode;
+  // Clean crystal cluster fallback ONLY if geode GLB is somehow still mid-fetch
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(
+    new THREE.OctahedronGeometry(1.15, 0),
+    new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.85, roughness: 0.22 })
+  );
+  m.position.y = 1.25;
+  m.scale.set(1.0, 1.4, 0.75);
+  g.add(m);
+  return g;
 }
