@@ -113,6 +113,36 @@ export const FLOOR20_COVER_PILLARS_V21210 = [
   { x:  0.0, z:  7.4, r: 2.1 }
 ];
 
+// === BATCH D & E (23·24·25·27·28·29F) POLCHO NAME / VARIANT / SCALE CONSTANTS ===
+// 27F Boss renamed from '볼트론' -> '천둥의 대정령 볼테온' (Voltron trademark avoidance)
+export const FLOOR27_BOSS_NAME_V21211 = '천둥의 대정령 볼테온';
+
+export const FLOOR23_USE_MID_ALT_V21211 = false;
+export const FLOOR24_USE_MOB_ALT_V21211 = false;
+export const FLOOR24_USE_BOSS_ALT_V21211 = false;
+export const FLOOR25_USE_MID_ALT_V21211 = false;
+export const FLOOR25_USE_BOSS_ALT_V21211 = false;
+export const FLOOR27_USE_MID_ALT_V21211 = false;
+export const FLOOR27_USE_BOSS_ALT_V21211 = false;
+export const FLOOR28_USE_MID_ALT_V21211 = false;
+export const FLOOR28_USE_BOSS_ALT_V21211 = false;
+export const FLOOR29_USE_BOSS_ALT_V21211 = false;
+
+export const BATCH_DE_TUNING_V21211 = {
+  f23MobScale: 1.02, f23MidScale: 0.92, f23MidAltScale: 0.92, f23BossScale: 1.00,
+  f23SummonCount: 3, f23SummonCap: 3,
+  f24MobScale: 0.90, f24MobAltScale: 0.80, f24MidScale: 1.22, f24BossScale: 2.70, f24BossAltScale: 1.20,
+  f24SummonCount: 2, f24SummonCap: 4,
+  f25MobScale: 1.02, f25MidScale: 1.12, f25MidAltScale: 1.12, f25BossScale: 1.38, f25BossAltScale: 1.38,
+  f25SummonCount: 2, f25SummonCap: 4,
+  f27MobScale: 0.75, f27MidScale: 1.02, f27MidAltScale: 1.00, f27BossScale: 1.65, f27BossAltScale: 1.45,
+  f27SummonCount: 2, f27SummonCap: 4,
+  f28MobScale: 1.05, f28MidScale: 1.22, f28MidAltScale: 1.18, f28BossScale: 1.50, f28BossAltScale: 1.50,
+  f28SummonCount: 2, f28SummonCap: 4,
+  f29MobScale: 1.05, f29MidScale: 1.28, f29BossScale: 1.55, f29BossAltScale: 1.55,
+  f29SummonCount: 2, f29SummonCap: 4
+};
+
 // ==============================================================================
 // 1. EXTENSIBLE CUMULATIVE CREDITS LIST (CC BY 4.0 + RECOMMENDED ATTRIBUTIONS)
 //    Exact wording from GEMINI_SPEC.md — add 1 line per future CC BY asset!
@@ -157,6 +187,29 @@ export const GAME_MODEL_CREDITS = [
   { category: '22F 몬스터 · 비전 수호 골렘', text: '"Antler Wraith" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured arcane and simplified for mobile' },
   { category: '22F 중간보스 · 룬 각인 거대 골렘', text: '"Cyclops" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured arcane and simplified for mobile' },
   { category: '22F 보스 · 고대 비전 마법 골렘', text: '"Stone Golem" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured arcane and simplified for mobile' },
+  { category: '23F 중간보스 · 중장갑 자동인형', text: '"Exo-Suit Soldier" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured brass-steel and simplified for mobile' },
+  { category: '23F 중간보스 대안 · 워킹 메크', text: '"Walking Mech" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured brass-steel' },
+  { category: '24F 몬스터 대안 · 심해 가고일', text: '"Gargoyle" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured deep-sea and simplified for mobile' },
+  { category: '24F 보스 대안 · 심해 바실리스크', text: '"Basilisk" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured deep-sea and simplified for mobile' },
+  { category: '25F 몬스터 · 벚꽃 낭인 무사', text: '"Ronin" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured sakura-ronin and simplified for mobile' },
+  { category: '25F 중간보스 · 홍매화 검호', text: '"Swordswoman" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured red-plum and simplified for mobile' },
+  { category: '25F 보스 · 흩날리는 벚꽃의 검호 무사', text: '"Samurai General" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured sakura-pink and simplified for mobile' },
+  { category: '25F 중간보스 대안 · 검객', text: '"Sword Master" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0' },
+  { category: '25F 보스 대안 · 사무라이 무사', text: '"Samurai Warrior" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0' },
+  { category: '27F 몬스터 · 번개 정령', text: '"Shadow Demon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to lightning, simplified for mobile' },
+  { category: '27F 중간보스 · 뇌전 폭풍 정령', text: '"Bat Winged Fiend" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to lightning, simplified for mobile' },
+  { category: '27F 보스 · 천둥의 대정령 볼테온', text: '"Horned Demon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to lightning, simplified for mobile' },
+  { category: '27F 중간보스 대안 · 폭풍 술사', text: '"Storm Sorcerer" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to lightning, simplified for mobile' },
+  { category: '27F 보스 대안 · 뇌조 피닉스', text: '"Phoenix" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to lightning, simplified for mobile' },
+  { category: '28F 몬스터 · 화염 성채 기사', text: '"Brigandine Knight" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured obsidian/crimson and simplified for mobile' },
+  { category: '28F 중간보스 · 홍련 화염 지휘관', text: '"Knight Commander" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured obsidian/crimson and simplified for mobile' },
+  { category: '28F 보스 · 불의 성채 홍련 대군주', text: '"Demon Warlord" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, crimson trim emissive enhanced for mobile' },
+  { category: '28F 중간보스 대안 · 화염 배틀메이지', text: '"Battlemage" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured obsidian/crimson for mobile' },
+  { category: '28F 보스 대안 · 화염 마신', text: '"Horned Demon" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '29F 몬스터 · 월광 은빛 기사', text: '"Lady Knight" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to moonlight silver and simplified for mobile' },
+  { category: '29F 중간보스 · 월광 수호 기사단장', text: '"Knight Commander" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to moonlight navy/silver and simplified for mobile' },
+  { category: '29F 보스 · 창백한 달빛의 성기사', text: '"Ghost Knight" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to pale moonlight and simplified for mobile' },
+  { category: '29F 보스 대안 · 월광 팔라딘', text: '"Paladin" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, recoloured to moonlight silver/navy and simplified for mobile' },
   { category: '플레이어 캐릭터 · 글레이시아(마법사)', text: 'Mage character model by Dawn to Dusk Games (itch.io), textures recolored.' }
 ];
 
@@ -306,8 +359,10 @@ export function openGameCreditsModal() {
 const VER_A = '21207';
 const VER_B = '21208';
 const VER_C = '21210';
+const VER_DE = '21211';
 const TB = BATCH_B_TUNING_V21208;
 const TC = BATCH_C_TUNING_V21210;
+const TDE = BATCH_DE_TUNING_V21211;
 
 export const BATCH_A_GLB_SPECS = {
   // === BATCH A (4F · 5F · 7F · 8F · 10F) ===
@@ -365,7 +420,39 @@ export const BATCH_A_GLB_SPECS = {
   garden_guardian_boss:      { url: `./assets/models/garden_guardian_boss.glb?v=${VER_C}`,      scale: TC.f21BossScale, vc: true,  blobR: 2.15, mode: 'garden_treant' },
   arcane_golem_mob:          { url: `./assets/models/arcane_golem_mob.glb?v=${VER_C}`,          scale: TC.f22MobScale,  vc: true,  blobR: 0.88, mode: 'arcane_mob' },
   arcane_golem_mid:          { url: `./assets/models/arcane_golem_mid.glb?v=${VER_C}`,          scale: TC.f22MidScale,  vc: true,  blobR: 1.45, mode: 'arcane_mob' },
-  arcane_golem_boss:         { url: `./assets/models/arcane_golem_boss.glb?v=${VER_C}`,         scale: TC.f22BossScale, vc: true,  blobR: 2.20, mode: 'arcane_boss' }
+  arcane_golem_boss:         { url: `./assets/models/arcane_golem_boss.glb?v=${VER_C}`,         scale: TC.f22BossScale, vc: true,  blobR: 2.20, mode: 'arcane_boss' },
+
+  // === BATCH D (23F · 24F · 25F · 27F) ===
+  floor23_mob:                     { url: `./assets/models/floor23_mob.glb?v=${VER_DE}`,                     scale: TDE.f23MobScale,     vc: false, blobR: 0.90, mode: 'mecha_unit' },
+  floor23_mid:                     { url: `./assets/models/floor23_mid.glb?v=${VER_DE}`,                     scale: TDE.f23MidScale,     vc: false, blobR: 1.35, mode: 'mecha_mid' },
+  floor23_mid_alt:                 { url: `./assets/models/floor23_mid_alt.glb?v=${VER_DE}`,                 scale: TDE.f23MidAltScale,  vc: false, blobR: 1.40, mode: 'gate_statue' },
+  floor23_boss:                    { url: `./assets/models/floor23_boss.glb?v=${VER_DE}`,                    scale: TDE.f23BossScale,    vc: false, blobR: 2.25, mode: 'mecha_boss' },
+  floor24_mob:                     { url: `./assets/models/floor24_mob.glb?v=${VER_DE}`,                     scale: TDE.f24MobScale,     vc: false, blobR: 0.88, mode: 'abyss_static', hoverY: 0.14 },
+  floor24_mob_alt:                 { url: `./assets/models/floor24_mob_alt.glb?v=${VER_DE}`,                 scale: TDE.f24MobAltScale,  vc: true,  blobR: 0.95, mode: 'amethyst_golem' },
+  floor24_mid:                     { url: `./assets/models/floor24_mid.glb?v=${VER_DE}`,                     scale: TDE.f24MidScale,     vc: false, blobR: 1.25, mode: 'abyss_static', hoverY: 0.18 },
+  floor24_boss:                    { url: `./assets/models/floor24_boss.glb?v=${VER_DE}`,                    scale: TDE.f24BossScale,    vc: false, blobR: 2.25, mode: 'leviathan_static' },
+  floor24_boss_alt:                { url: `./assets/models/floor24_boss_alt.glb?v=${VER_DE}`,                scale: TDE.f24BossAltScale, vc: true,  blobR: 2.40, mode: 'basilisk_alt' },
+  floor25_mob:                     { url: `./assets/models/floor25_mob.glb?v=${VER_DE}`,                     scale: TDE.f25MobScale,     vc: false, blobR: 0.85, mode: 'samurai' },
+  floor25_mid:                     { url: `./assets/models/floor25_mid.glb?v=${VER_DE}`,                     scale: TDE.f25MidScale,     vc: false, blobR: 1.02, mode: 'samurai' },
+  floor25_alt_mid_sword_master:    { url: `./assets/models/floor25_alt_mid_sword_master.glb?v=${VER_DE}`,    scale: TDE.f25MidAltScale,  vc: false, blobR: 1.05, mode: 'samurai' },
+  floor25_boss:                    { url: `./assets/models/floor25_boss.glb?v=${VER_DE}`,                    scale: TDE.f25BossScale,    vc: false, blobR: 1.48, mode: 'samurai_boss' },
+  floor25_alt_boss_samurai_warrior:{ url: `./assets/models/floor25_alt_boss_samurai_warrior.glb?v=${VER_DE}`,scale: TDE.f25BossAltScale, vc: false, blobR: 1.48, mode: 'samurai_boss' },
+  floor27_mob:                     { url: `./assets/models/floor27_mob.glb?v=${VER_DE}`,                     scale: TDE.f27MobScale,     vc: false, blobR: 0.80, mode: 'storm_spirit', hoverY: 0.22 },
+  floor27_mid:                     { url: `./assets/models/floor27_mid.glb?v=${VER_DE}`,                     scale: TDE.f27MidScale,     vc: false, blobR: 1.15, mode: 'storm_spirit', hoverY: 0.34 },
+  floor27_mid_alt:                 { url: `./assets/models/floor27_mid_alt.glb?v=${VER_DE}`,                 scale: TDE.f27MidAltScale,  vc: false, blobR: 1.05, mode: 'storm_spirit', hoverY: 0.14 },
+  floor27_boss:                    { url: `./assets/models/floor27_boss.glb?v=${VER_DE}`,                    scale: TDE.f27BossScale,    vc: true,  blobR: 1.85, mode: 'storm_boss' },
+  floor27_boss_alt:                { url: `./assets/models/floor27_boss_alt.glb?v=${VER_DE}`,                scale: TDE.f27BossAltScale, vc: true,  blobR: 2.30, mode: 'storm_phoenix', hoverY: 0.65 },
+
+  // === BATCH E (28F · 29F) ===
+  floor28_mob:                     { url: `./assets/models/floor28_mob.glb?v=${VER_DE}`,                     scale: TDE.f28MobScale,     vc: false, blobR: 0.86, mode: 'obsidian_knight' },
+  floor28_mid:                     { url: `./assets/models/floor28_mid.glb?v=${VER_DE}`,                     scale: TDE.f28MidScale,     vc: false, blobR: 1.12, mode: 'obsidian_knight' },
+  floor28_mid_alt:                 { url: `./assets/models/floor28_mid_alt.glb?v=${VER_DE}`,                 scale: TDE.f28MidAltScale,  vc: false, blobR: 1.08, mode: 'obsidian_knight' },
+  floor28_boss:                    { url: `./assets/models/floor28_boss.glb?v=${VER_DE}`,                    scale: TDE.f28BossScale,    vc: false, blobR: 1.65, mode: 'crimson_warlord' },
+  floor28_boss_alt:                { url: `./assets/models/floor28_boss_alt.glb?v=${VER_DE}`,                scale: TDE.f28BossAltScale, vc: true,  blobR: 1.80, mode: 'storm_boss' },
+  floor29_mob:                     { url: `./assets/models/floor29_mob.glb?v=${VER_DE}`,                     scale: TDE.f29MobScale,     vc: false, blobR: 0.85, mode: 'moonlight_knight' },
+  floor29_mid:                     { url: `./assets/models/floor29_mid.glb?v=${VER_DE}`,                     scale: TDE.f29MidScale,     vc: false, blobR: 1.15, mode: 'moonlight_knight' },
+  floor29_boss:                    { url: `./assets/models/floor29_boss.glb?v=${VER_DE}`,                    scale: TDE.f29BossScale,    vc: false, blobR: 1.58, mode: 'moonlight_boss' },
+  floor29_boss_alt:                { url: `./assets/models/floor29_boss_alt.glb?v=${VER_DE}`,                scale: TDE.f29BossAltScale, vc: false, blobR: 1.58, mode: 'moonlight_boss' }
 };
 
 export const ARCH_REQUIRED_BATCH_A_KEYS = {
@@ -395,7 +482,13 @@ export const ARCH_REQUIRED_BATCH_A_KEYS = {
   21: ['lava_lizard_mob', 'lava_lizard_mid', 'lava_lizard_boss'],
   22: [FLOOR20_USE_ALT_GOLEM_MOB_V21210 ? 'gate_golem_mob_alt' : 'gate_golem_mob', 'gate_golem_mid', FLOOR20_BOSS_MODEL_KEY_V21210],
   23: ['garden_guardian_mob', 'garden_guardian_mid', 'garden_guardian_boss'],
-  24: ['arcane_golem_mob', 'arcane_golem_mid', FLOOR22_BOSS_MODEL_KEY_V21210]
+  24: ['arcane_golem_mob', 'arcane_golem_mid', FLOOR22_BOSS_MODEL_KEY_V21210],
+  25: ['floor23_mob', FLOOR23_USE_MID_ALT_V21211 ? 'floor23_mid_alt' : 'floor23_mid', 'floor23_boss'],
+  26: [FLOOR24_USE_MOB_ALT_V21211 ? 'floor24_mob_alt' : 'floor24_mob', 'floor24_mid', FLOOR24_USE_BOSS_ALT_V21211 ? 'floor24_boss_alt' : 'floor24_boss'],
+  27: ['floor25_mob', FLOOR25_USE_MID_ALT_V21211 ? 'floor25_alt_mid_sword_master' : 'floor25_mid', FLOOR25_USE_BOSS_ALT_V21211 ? 'floor25_alt_boss_samurai_warrior' : 'floor25_boss'],
+  28: ['floor27_mob', FLOOR27_USE_MID_ALT_V21211 ? 'floor27_mid_alt' : 'floor27_mid', FLOOR27_USE_BOSS_ALT_V21211 ? 'floor27_boss_alt' : 'floor27_boss'],
+  29: ['floor28_mob', FLOOR28_USE_MID_ALT_V21211 ? 'floor28_mid_alt' : 'floor28_mid', FLOOR28_USE_BOSS_ALT_V21211 ? 'floor28_boss_alt' : 'floor28_boss'],
+  30: ['floor29_mob', 'floor29_mid', FLOOR29_USE_BOSS_ALT_V21211 ? 'floor29_boss_alt' : 'floor29_boss']
 };
 
 const _loader = new GLTFLoader();
@@ -562,7 +655,7 @@ export function createBatchAGlbModel(key, opts = {}) {
       else sharedSkeletons.push(sk);
     }
 
-    if ((spec.mode === 'knight' || spec.mode === 'garden_knight') && obj.isBone && obj.name) {
+    if ((spec.mode === 'knight' || spec.mode === 'garden_knight' || spec.mode === 'samurai' || spec.mode === 'samurai_boss' || spec.mode === 'mecha_mid' || spec.mode === 'obsidian_knight' || spec.mode === 'crimson_warlord' || spec.mode === 'moonlight_knight' || spec.mode === 'moonlight_boss') && obj.isBone && obj.name) {
       const lowB = obj.name.toLowerCase();
       if (lowB === 'spine' || lowB === 'chest' || lowB.includes('arm_r') || lowB.includes('shoulder_r')) {
         knightBones[lowB] = obj;
@@ -773,6 +866,62 @@ export function createBatchAGlbModel(key, opts = {}) {
               instMat.emissiveIntensity = 0.32;
             }
           }
+          else if (spec.mode === 'mecha_unit' || spec.mode === 'mecha_mid' || spec.mode === 'mecha_boss') {
+            if (mLow.includes('glow') || mLow.includes('core') || mLow.includes('visor')) {
+              coreMats.push(instMat);
+              if (instMat.emissive) instMat.emissive.setHex(0xf97316);
+              instMat.emissiveIntensity = Math.max(1.35, instMat.emissiveIntensity || 1.35);
+            } else if (typeof instMat.metalness === 'number' && instMat.metalness > 0.50) {
+              instMat.metalness = 0.45;
+              instMat.roughness = Math.max(0.35, instMat.roughness || 0.40);
+            }
+          } else if (spec.mode === 'abyss_static' || spec.mode === 'leviathan_static') {
+            instMat.metalness = 0.08;
+            instMat.roughness = Math.max(0.54, instMat.roughness || 0.62);
+            if (spec.mode === 'abyss_static' && !isMidBoss && instMat.color) {
+              const vPalette = [0xffffff, 0xd8f8ff, 0xcff5e7, 0xe0e7ff];
+              instMat.color.setHex(vPalette[Math.floor(Math.random() * vPalette.length)]);
+            }
+            if (spec.mode === 'leviathan_static') coreMats.push(instMat);
+          } else if (spec.mode === 'samurai' || spec.mode === 'samurai_boss') {
+            if (typeof instMat.metalness === 'number' && instMat.metalness > 0.48) {
+              instMat.metalness = 0.44;
+              instMat.roughness = Math.max(0.36, instMat.roughness || 0.40);
+            }
+            if (spec.mode === 'samurai_boss' && (mLow.includes('lamellar') || mLow.includes('gilt') || mLow.includes('cloth'))) {
+              coreMats.push(instMat);
+            }
+          } else if (spec.mode === 'storm_spirit' || spec.mode === 'storm_boss' || spec.mode === 'storm_phoenix') {
+            if (mLow.includes('eye') || mLow.includes('claw') || mLow.includes('horn') || mLow.includes('wing')) {
+              coreMats.push(instMat);
+              if (instMat.emissive) instMat.emissive.setHex(0x38bdf8);
+              instMat.emissiveIntensity = Math.max(1.25, instMat.emissiveIntensity || 1.25);
+            } else if (instMat.emissive && instMat.emissive.getHex() === 0x000000) {
+              instMat.emissive.setHex(0x0c2442);
+              instMat.emissiveIntensity = 0.36;
+            }
+          } else if (spec.mode === 'obsidian_knight' || spec.mode === 'crimson_warlord') {
+            if (mLow.includes('crimson') || mLow.includes('horn')) {
+              coreMats.push(instMat);
+              if (instMat.emissive) instMat.emissive.setHex(0x991b1b);
+              instMat.emissiveIntensity = spec.mode === 'crimson_warlord' ? 0.95 : 0.42;
+            } else if (typeof instMat.metalness === 'number' && instMat.metalness > 0.42) {
+              instMat.metalness = 0.38;
+              instMat.roughness = Math.max(0.36, instMat.roughness || 0.42);
+            }
+          } else if (spec.mode === 'moonlight_knight' || spec.mode === 'moonlight_boss') {
+            if (mLow.includes('gh_') || mLow.includes('ghost') || mLow.includes('gilt')) {
+              coreMats.push(instMat);
+              if (instMat.emissive && spec.mode === 'moonlight_boss') {
+                instMat.emissive.setHex(0x60a5fa);
+                instMat.emissiveIntensity = 0.72;
+              }
+            }
+            if (typeof instMat.metalness === 'number' && instMat.metalness > 0.46) {
+              instMat.metalness = 0.42;
+              instMat.roughness = Math.max(0.32, instMat.roughness || 0.36);
+            }
+          }
 
           instMat.userData._origEmissiveHex = instMat.emissive ? instMat.emissive.getHex() : 0x000000;
           instMat.userData._origEmissiveInt = typeof instMat.emissiveIntensity === 'number' ? instMat.emissiveIntensity : 1.0;
@@ -870,7 +1019,7 @@ export function createBatchAGlbModel(key, opts = {}) {
       if (mode === 'walk') return clipsByKey.trot ? 'trot' : (clipsByKey.walk ? 'walk' : 'idle');
       return 'idle';
     }
-    if (spec.mode === 'ice_dragon' || spec.mode === 'lava_dragon') {
+    if (spec.mode === 'ice_dragon' || spec.mode === 'lava_dragon' || spec.mode === 'storm_phoenix') {
       if (mode === 'run') return clipsByKey.fly ? 'fly' : (clipsByKey.walk ? 'walk' : 'idle');
       if (mode === 'walk') return clipsByKey.walk ? 'walk' : 'idle';
       return 'idle';
@@ -879,6 +1028,7 @@ export function createBatchAGlbModel(key, opts = {}) {
       return (mode === 'run' || mode === 'walk') && clipsByKey.walk ? 'walk' : 'idle';
     }
     if (spec.mode === 'kraken') return (mode === 'run' || mode === 'walk') && clipsByKey.writhe ? 'writhe' : 'idle';
+    if (spec.mode === 'basilisk_alt') return (mode === 'run' || mode === 'walk') && clipsByKey.slither ? 'slither' : 'idle';
     if (mode === 'run') return clipsByKey.run ? 'run' : (clipsByKey.walk ? 'walk' : 'idle');
     if (mode === 'walk') return clipsByKey.walk ? 'walk' : (clipsByKey.run ? 'run' : 'idle');
     return clipsByKey.idle ? 'idle' : Object.keys(clipsByKey)[0];
@@ -992,7 +1142,20 @@ export function createBatchAGlbModel(key, opts = {}) {
         procAttackType = 'slime_lunge'; procAttackElapsed = 0; procAttackDur = durReq;
       } else if (spec.mode === 'mushroom') {
         procAttackType = 'headbutt'; procAttackElapsed = 0; procAttackDur = durReq;
-      } else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss' || spec.mode === 'lava_drake' || spec.mode === 'lava_dragon' || spec.mode === 'gate_boss' || spec.mode === 'garden_treant' || spec.mode === 'arcane_mob' || spec.mode === 'arcane_boss') {
+      } else if (spec.mode === 'mecha_unit' || spec.mode === 'mecha_boss') {
+        dur = playOneShot(['attack'], Math.max(0.55, Math.min(1.15, durReq)), false);
+        if (spec.mode === 'mecha_boss' && variant === 1) { procAttackType = 'gear_spin'; procAttackElapsed = 0; procAttackDur = Math.max(0.85, durReq); }
+      } else if (spec.mode === 'abyss_static' || spec.mode === 'leviathan_static') {
+        procAttackType = spec.mode === 'leviathan_static' ? (variant === 1 ? 'gear_spin' : 'headbutt') : 'knight_thrust';
+        procAttackElapsed = 0; procAttackDur = durReq;
+      } else if (spec.mode === 'basilisk_alt') {
+        dur = playOneShot(variant === 3 ? ['hiss', 'strike'] : ['strike', 'hiss'], durReq, false);
+      } else if (spec.mode === 'storm_spirit') {
+        playOneShot(['run', 'walk'], durReq, false);
+        procAttackType = 'spirit_cast'; procAttackElapsed = 0; procAttackDur = durReq;
+      } else if (spec.mode === 'storm_phoenix') {
+        dur = playOneShot(['peck', 'call', 'fly'], durReq, false);
+      } else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss' || spec.mode === 'lava_drake' || spec.mode === 'lava_dragon' || spec.mode === 'gate_boss' || spec.mode === 'garden_treant' || spec.mode === 'arcane_mob' || spec.mode === 'arcane_boss' || spec.mode === 'storm_boss') {
         dur = playOneShot(variant === 3 ? ['roar', 'attack'] : ['attack', 'roar'], durReq, false);
       } else if (spec.mode === 'ice_dragon') {
         dur = playOneShot(variant === 3 ? ['roar', 'attack'] : ['attack', 'roar'], durReq, false);
@@ -1026,7 +1189,7 @@ export function createBatchAGlbModel(key, opts = {}) {
         procAttackType = 'bark_lunge'; procAttackElapsed = 0; procAttackDur = durReq;
       } else if (spec.mode === 'gate_statue') {
         procAttackType = 'headbutt'; procAttackElapsed = 0; procAttackDur = durReq;
-      } else if (spec.mode === 'knight' || spec.mode === 'garden_knight') {
+      } else if (spec.mode === 'knight' || spec.mode === 'garden_knight' || spec.mode === 'mecha_mid' || spec.mode === 'samurai' || spec.mode === 'samurai_boss' || spec.mode === 'obsidian_knight' || spec.mode === 'crimson_warlord' || spec.mode === 'moonlight_knight' || spec.mode === 'moonlight_boss') {
         playOneShot(['run', 'walk'], durReq, false);
         procAttackType = variant === 1 ? 'knight_slash_l' : (variant === 2 ? 'knight_thrust' : 'knight_slash_r');
         procAttackElapsed = 0; procAttackDur = durReq;
@@ -1043,7 +1206,7 @@ export function createBatchAGlbModel(key, opts = {}) {
       const d = Math.max(0.45, dur || 0.85);
       if (spec.mode === 'arachne') playOneShot(['threat'], d, false);
       else if (spec.mode === 'fox' || spec.mode === 'gumiho' || spec.mode === 'frost_wolf') playOneShot(['bark'], d, false);
-      else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'ice_dragon' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss' || spec.mode === 'lava_drake' || spec.mode === 'lava_dragon' || spec.mode === 'gate_boss' || spec.mode === 'garden_treant' || spec.mode === 'arcane_mob' || spec.mode === 'arcane_boss') playOneShot(['roar', 'attack'], d, false);
+      else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'ice_dragon' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss' || spec.mode === 'lava_drake' || spec.mode === 'lava_dragon' || spec.mode === 'gate_boss' || spec.mode === 'garden_treant' || spec.mode === 'arcane_mob' || spec.mode === 'arcane_boss' || spec.mode === 'storm_boss') playOneShot(['roar', 'attack'], d, false);
       else if (spec.mode === 'emp_scorpion') playOneShot(['strike'], d, false);
       else if (spec.mode === 'kraken') playOneShot(['rise', 'writhe'], d, false);
       else if (spec.mode === 'crab') playOneShot(['snap'], d, false);
@@ -1059,7 +1222,7 @@ export function createBatchAGlbModel(key, opts = {}) {
       const d = Math.max(0.65, dur || 1.15);
       if (spec.mode === 'fox' || spec.mode === 'gumiho' || spec.mode === 'frost_wolf') playOneShot(['bark'], d, false);
       else if (spec.mode === 'arachne') playOneShot(['threat'], d, false);
-      else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'ice_dragon' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss' || spec.mode === 'lava_drake' || spec.mode === 'lava_dragon' || spec.mode === 'gate_boss' || spec.mode === 'garden_treant' || spec.mode === 'arcane_mob' || spec.mode === 'arcane_boss') playOneShot(['roar', 'attack'], d, false);
+      else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'ice_dragon' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss' || spec.mode === 'lava_drake' || spec.mode === 'lava_dragon' || spec.mode === 'gate_boss' || spec.mode === 'garden_treant' || spec.mode === 'arcane_mob' || spec.mode === 'arcane_boss' || spec.mode === 'storm_boss') playOneShot(['roar', 'attack'], d, false);
       else if (spec.mode === 'kraken') playOneShot(['rise'], d, false);
       else if (spec.mode === 'pharaoh') { procAttackType = 'pharaoh_cast'; procAttackElapsed = 0; procAttackDur = d; }
       else { procAttackType = 'windup_coil'; procAttackElapsed = 0; procAttackDur = d; }
@@ -1117,9 +1280,7 @@ export function createBatchAGlbModel(key, opts = {}) {
       // Boss Core / Petal Overload pulsing glow (16F magenta, 20F amber, 21F sakura pink, 22F arcane indigo)!
       if (coreOverloadActive && coreMats.length > 0 && !this.dead) {
         const pulse = 1.65 + Math.sin(procTime * 12.0) * 0.85;
-        const glowHex = spec.mode === 'gate_boss'
-          ? 0xf59e0b
-          : (spec.mode === 'garden_treant' ? 0xf472b6 : (spec.mode === 'arcane_boss' ? 0x818cf8 : 0xf0abfc));
+        const glowHex = ({ gate_boss: 0xf59e0b, mecha_boss: 0xf97316, garden_treant: 0xf472b6, samurai_boss: 0xf472b6, arcane_boss: 0x818cf8, storm_boss: 0x38bdf8, crimson_warlord: 0xef4444, moonlight_boss: 0x93c5fd, leviathan_static: 0x06b6d4 })[spec.mode] || 0xf0abfc;
         coreMats.forEach((m) => {
           if (m.emissive) m.emissive.setHex(glowHex);
           m.emissiveIntensity = pulse;
@@ -1184,7 +1345,7 @@ export function createBatchAGlbModel(key, opts = {}) {
           else { sy = 1 + Math.sin(procTime * 2.8) * 0.04; }
         } else if (spec.mode === 'bat') {
           py = (spec.hoverY || 1.45) + Math.sin(procTime * 4.4) * 0.18;
-        } else if (spec.mode === 'ice_spirit') {
+        } else if (spec.mode === 'ice_spirit' || spec.mode === 'storm_spirit' || spec.mode === 'abyss_static') {
           py = (spec.hoverY || 0.25) + Math.sin(procTime * 3.2) * 0.14;
           if (isMoving) rx += 0.18;
         } else if (spec.mode === 'pharaoh') {
@@ -1201,6 +1362,9 @@ export function createBatchAGlbModel(key, opts = {}) {
         } else if (spec.mode === 'lava_lizard_mob') {
           if (isMoving) { ry = Math.sin(procTime * 10.5) * 0.16; rz = Math.sin(procTime * 10.5) * 0.08; py += Math.abs(Math.sin(procTime * 10.5)) * 0.06; }
           else { sy = 1 + Math.sin(procTime * 3.0) * 0.04; }
+        } else if (spec.mode === 'leviathan_static') {
+          ry = Math.sin(procTime * (isMoving ? 4.2 : 1.8)) * (isMoving ? 0.22 : 0.08);
+          py += Math.sin(procTime * 2.5) * 0.14;
         } else if (spec.mode === 'gate_statue') {
           if (isMoving) { const hop = Math.abs(Math.sin(procTime * 5.2)); py += hop * 0.34; rx = hop * 0.12; }
         } else if (spec.mode === 'crab') {
@@ -1214,7 +1378,9 @@ export function createBatchAGlbModel(key, opts = {}) {
         if (procAttackType) {
           procAttackElapsed += safeDt;
           const p = Math.min(1, procAttackElapsed / Math.max(0.01, procAttackDur));
-          if (procAttackType === 'tail_spin') {
+          if (procAttackType === 'gear_spin') {
+            ry += p * Math.PI * 4.0;
+          } else if (procAttackType === 'tail_spin') {
             ry += p * Math.PI * 4.0; py += Math.sin(p * Math.PI) * 0.25;
           } else if (procAttackType === 'bark_lunge' || procAttackType === 'spider_lunge') {
             const lunge = Math.sin(p * Math.PI);
@@ -1267,7 +1433,7 @@ export function createBatchAGlbModel(key, opts = {}) {
 
       if (mixer) mixer.update(safeDt);
 
-      if ((spec.mode === 'knight' || spec.mode === 'garden_knight') && procAttackType && !this.dead) {
+      if ((spec.mode === 'knight' || spec.mode === 'garden_knight' || spec.mode === 'mecha_mid' || spec.mode === 'samurai' || spec.mode === 'samurai_boss' || spec.mode === 'obsidian_knight' || spec.mode === 'crimson_warlord' || spec.mode === 'moonlight_knight' || spec.mode === 'moonlight_boss') && procAttackType && !this.dead) {
         const p = Math.min(1, procAttackElapsed / Math.max(0.01, procAttackDur));
         const sw = Math.sin(p * Math.PI);
         const dir = procAttackType === 'knight_slash_l' ? 1 : -1;
@@ -1684,6 +1850,102 @@ export function createBatchAArenaProps(scene) {
     }
     spireInst.instanceMatrix.needsUpdate = true;
     g22.add(spireInst); scene.add(g22); groups[24] = g22;
+  }
+
+  // 23F Clockwork Steel Factory (arch 25)
+  {
+    const g23 = new THREE.Group(); g23.visible = false;
+    const fl23 = new THREE.Mesh(new THREE.CircleGeometry(21.5, 44), new THREE.MeshStandardMaterial({ color: 0x2c2824, roughness: 0.72, metalness: 0.28 }));
+    fl23.rotation.x = -Math.PI / 2; fl23.position.y = 0.02; g23.add(fl23);
+    const gearRing = new THREE.Mesh(new THREE.RingGeometry(8.2, 9.6, 16), new THREE.MeshStandardMaterial({ color: 0xb45309, emissive: 0x451a03, emissiveIntensity: 0.35, roughness: 0.50, metalness: 0.35, depthWrite: false }));
+    gearRing.rotation.x = -Math.PI / 2; gearRing.position.y = 0.036; g23.add(gearRing);
+    const pipeInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.65, 0.75, 7.2, 10), new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.60, metalness: 0.38 }), 14);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2; const r = 15.6;
+      dummy.position.set(Math.cos(a) * r, 3.6, Math.sin(a) * r); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, a, 0); dummy.updateMatrix();
+      pipeInst.setMatrixAt(i, dummy.matrix);
+    }
+    pipeInst.instanceMatrix.needsUpdate = true; g23.add(pipeInst); scene.add(g23); groups[25] = g23;
+  }
+
+  // 24F Sunken Abyss Temple (arch 26)
+  {
+    const g24 = new THREE.Group(); g24.visible = false;
+    const fl24 = new THREE.Mesh(new THREE.CircleGeometry(21.5, 44), new THREE.MeshStandardMaterial({ color: 0x0f2e3b, roughness: 0.76, metalness: 0.10 }));
+    fl24.rotation.x = -Math.PI / 2; fl24.position.y = 0.02; g24.add(fl24);
+    const colInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.85, 1.05, 6.8, 10), new THREE.MeshStandardMaterial({ color: 0x1e4e5f, emissive: 0x083344, emissiveIntensity: 0.35, roughness: 0.78 }), 14);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2; const r = 15.4;
+      dummy.position.set(Math.cos(a) * r, 3.2, Math.sin(a) * r); dummy.scale.set(1, 0.75 + (i % 3) * 0.25, 1); dummy.rotation.set(0, a, 0); dummy.updateMatrix();
+      colInst.setMatrixAt(i, dummy.matrix);
+    }
+    colInst.instanceMatrix.needsUpdate = true; g24.add(colInst); scene.add(g24); groups[26] = g24;
+  }
+
+  // 25F Blooming Sakura Shrine (arch 27)
+  {
+    const g25 = new THREE.Group(); g25.visible = false;
+    const fl25 = new THREE.Mesh(new THREE.CircleGeometry(21.5, 44), new THREE.MeshStandardMaterial({ color: 0x3b2c35, roughness: 0.86 }));
+    fl25.rotation.x = -Math.PI / 2; fl25.position.y = 0.02; g25.add(fl25);
+    const toriiPil = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.52, 6.2, 10), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.72 }), 12);
+    const sakInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.1, 1), new THREE.MeshStandardMaterial({ color: 0xf9a8d4, emissive: 0x831843, emissiveIntensity: 0.28, roughness: 0.80 }), 12);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2; const r = 15.6;
+      dummy.position.set(Math.cos(a) * r, 3.1, Math.sin(a) * r); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, a, 0); dummy.updateMatrix(); toriiPil.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(Math.cos(a + 0.16) * (r + 0.4), 5.2, Math.sin(a + 0.16) * (r + 0.4)); dummy.scale.set(1.2, 0.72, 1.2); dummy.updateMatrix(); sakInst.setMatrixAt(i, dummy.matrix);
+    }
+    toriiPil.instanceMatrix.needsUpdate = true; sakInst.instanceMatrix.needsUpdate = true;
+    g25.add(toriiPil, sakInst); scene.add(g25); groups[27] = g25;
+  }
+
+  // 27F Storm Thundercloud Spire (arch 28)
+  {
+    const g27 = new THREE.Group(); g27.visible = false;
+    const fl27 = new THREE.Mesh(new THREE.CircleGeometry(21.5, 44), new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.75, metalness: 0.18 }));
+    fl27.rotation.x = -Math.PI / 2; fl27.position.y = 0.02; g27.add(fl27);
+    const rodInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.55, 7.8, 6), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.85, roughness: 0.22 }), 14);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2; const r = 15.4;
+      dummy.position.set(Math.cos(a) * r, 3.8, Math.sin(a) * r); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, a, 0); dummy.updateMatrix();
+      rodInst.setMatrixAt(i, dummy.matrix);
+    }
+    rodInst.instanceMatrix.needsUpdate = true; g27.add(rodInst); scene.add(g27); groups[28] = g27;
+  }
+
+  // 28F Burning Obsidian Citadel (arch 29)
+  {
+    const g28 = new THREE.Group(); g28.visible = false;
+    const fl28 = new THREE.Mesh(new THREE.CircleGeometry(21.5, 44), new THREE.MeshStandardMaterial({ color: 0x171214, roughness: 0.82, metalness: 0.18 }));
+    fl28.rotation.x = -Math.PI / 2; fl28.position.y = 0.02; g28.add(fl28);
+    const crackRing = new THREE.Mesh(new THREE.RingGeometry(10.8, 12.2, 36), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.85, roughness: 0.35, depthWrite: false }));
+    crackRing.rotation.x = -Math.PI / 2; crackRing.position.y = 0.036; g28.add(crackRing);
+    const wallInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.9, 7.8, 1.4), new THREE.MeshStandardMaterial({ color: 0x261d21, roughness: 0.86, metalness: 0.20 }), 14);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2; const r = 15.8;
+      dummy.position.set(Math.cos(a) * r, 3.9, Math.sin(a) * r); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, -a, 0); dummy.updateMatrix();
+      wallInst.setMatrixAt(i, dummy.matrix);
+    }
+    wallInst.instanceMatrix.needsUpdate = true; g28.add(wallInst); scene.add(g28); groups[29] = g28;
+  }
+
+  // 29F Moonlight Cathedral (arch 30)
+  {
+    const g29 = new THREE.Group(); g29.visible = false;
+    const fl29 = new THREE.Mesh(new THREE.CircleGeometry(21.5, 44), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.68, metalness: 0.16 }));
+    fl29.rotation.x = -Math.PI / 2; fl29.position.y = 0.02; g29.add(fl29);
+    const moonRing = new THREE.Mesh(new THREE.RingGeometry(9.2, 9.8, 40), new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    moonRing.rotation.x = -Math.PI / 2; moonRing.position.y = 0.036; g29.add(moonRing);
+    const pilInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.65, 0.78, 8.2, 10), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.65, metalness: 0.15 }), 12);
+    const glassInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.8, 5.2), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.42, side: THREE.DoubleSide }), 12);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2; const r = 15.8;
+      const px = Math.cos(a) * r, pz = Math.sin(a) * r;
+      dummy.position.set(px, 4.1, pz); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, -a, 0); dummy.updateMatrix(); pilInst.setMatrixAt(i, dummy.matrix);
+      const a2 = a + Math.PI / 12;
+      dummy.position.set(Math.cos(a2) * (r + 0.3), 4.6, Math.sin(a2) * (r + 0.3)); dummy.rotation.set(0, Math.atan2(-Math.cos(a2), -Math.sin(a2)), 0); dummy.updateMatrix(); glassInst.setMatrixAt(i, dummy.matrix);
+    }
+    pilInst.instanceMatrix.needsUpdate = true; glassInst.instanceMatrix.needsUpdate = true;
+    g29.add(pilInst, glassInst); scene.add(g29); groups[30] = g29;
   }
 
   function setVisibleArch(arch, isBoss = false) {
