@@ -1,13 +1,11 @@
 // ==============================================================================
-// AINCRAD RAID — TOWN PLAZA v4 (`js/town.js`)
-// Built strictly per GEMINI_SPEC.md:
-//   - Assembles 9 individual GLB models from `./assets/models/town/`
-//   - Exact position / scale / rotationY from spec table (never y=0 override!)
-//   - Renderer/Material rules: anisotropy<=8, flatShading=false, normalScale 0.7,
-//     metalness=0, arena-portal-backing vertexColors=true + DoubleSide
-//   - Exact inner-wall 24-angle curve collider + fountain circle + 6 OBB colliders
-//   - Camera wall/backing/ground clamp so exterior/underside is never visible
-//   - Async non-blocking preload with progress callback & permanent memory cache
+// AINCRAD RAID — TOWN PLAZA v4 (`js/town.js`) — V21.205 Human-Scale Fit (0.45x)
+//   - Uniformly scales the entire 9-GLB plaza assembly by `PLAZA_SCALE = 0.45`
+//     so every building, shop counter (~1.30m), crates (~0.85m), fountain (~5.6m),
+//     portals, and bulletin board match character scale (~1.85m) with ZERO gaps,
+//     ZERO floating, and exact relative placement preserved from GEMINI_SPEC.md!
+//   - All colliders (24-angle inner wall, fountain circle, 6 building OBBs),
+//     camera wall/backing clamp, spawn, stations, and NPCs scaled in lockstep.
 // ==============================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -15,7 +13,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const TOWN_GLB_BASE_URL = './assets/models/town/';
 const TOWN_GLB_CACHE_VER = '21204';
 
-// Exact placement table from GEMINI_SPEC.md (meters, plaza floor y≈0, North = -Z)
+// Uniform human-scale multiplier applied to ALL 9 plaza GLBs & colliders together
+// (Shop counter: 2.90m -> 1.30m chest/waist height; Guild/Shop/Forge: ~8.0~8.7m tall; Plaza: ~35x41m)
+const PLAZA_SCALE = 0.45;
+
+// Original GEMINI_SPEC.md transforms (uniformly multiplied by PLAZA_SCALE at mount time)
 const TOWN_PLAZA_MODELS = [
   {
     key: 'town-ground',
@@ -110,19 +112,18 @@ const TOWN_PLAZA_MODELS = [
   }
 ];
 
-// Measured exact inner wall radii of town-ground.glb around center (0, -3.3)
-// 24 sectors of 15 deg from -180 deg (North -Z) to +165 deg via 0 deg (South +Z)
-const WALL_CENTER_X = 0.0;
-const WALL_CENTER_Z = -3.3;
+// Measured exact inner wall radii of town-ground.glb scaled by PLAZA_SCALE
+const WALL_CENTER_X = 0.0 * PLAZA_SCALE;
+const WALL_CENTER_Z = -3.3 * PLAZA_SCALE;
 const INNER_WALL_RADII_15DEG = [
-  36.1, 34.7, 34.3, 34.8, 34.1, 34.3, // -180, -165, -150, -135, -120, -105
-  31.7, 30.1, 32.3, 33.9, 33.8, 37.0, //  -90,  -75,  -60,  -45,  -30,  -15
-  38.7, 37.3, 33.8, 33.9, 32.2, 30.1, //    0,  +15,  +30,  +45,  +60,  +75
-  31.2, 34.5, 34.1, 34.9, 34.4, 34.6  //  +90, +105, +120, +135, +150, +165
-];
+  36.1, 34.7, 34.3, 34.8, 34.1, 34.3,
+  31.7, 30.1, 32.3, 33.9, 33.8, 37.0,
+  38.7, 37.3, 33.8, 33.9, 32.2, 30.1,
+  31.2, 34.5, 34.1, 34.9, 34.4, 34.6
+].map((r) => r * PLAZA_SCALE);
 
 function getInnerWallRadiusAt(dx, dz) {
-  const deg = (Math.atan2(dx, dz) * 180) / Math.PI; // -180..+180
+  const deg = (Math.atan2(dx, dz) * 180) / Math.PI;
   let f = ((deg + 180) / 15) % 24;
   if (f < 0) f += 24;
   const i0 = Math.floor(f) % 24;
@@ -131,10 +132,14 @@ function getInnerWallRadiusAt(dx, dz) {
   return INNER_WALL_RADII_15DEG[i0] * (1 - t) + INNER_WALL_RADII_15DEG[i1] * t;
 }
 
-// Central Fountain circular collider (exact center from spec, radius ≈ 8.05m)
-const FOUNTAIN_COLLIDER = { x: 0.07, z: -3.30, r: 8.05 };
+// Central Fountain circular collider (scaled by PLAZA_SCALE)
+const FOUNTAIN_COLLIDER = {
+  x: 0.07 * PLAZA_SCALE,
+  z: -3.30 * PLAZA_SCALE,
+  r: 8.05 * PLAZA_SCALE
+};
 
-// Footprint OBB colliders for all 6 structures/portals/board (precomputed cos/sin)
+// Footprint OBB colliders for all 6 structures/portals/board (scaled by PLAZA_SCALE)
 const BUILDING_OBBS = [
   { key: 'dungeon-portal',    cx:   0.0, cz: -40.0, rotDeg:    0, hw:  8.6, hd: 5.1 },
   { key: 'arena-portal',      cx:   0.0, cz:  30.5, rotDeg:  180, hw:  8.1, hd: 2.4 },
@@ -144,10 +149,18 @@ const BUILDING_OBBS = [
   { key: 'quest-party-board', cx:  22.0, cz:  12.0, rotDeg: -115, hw:  8.0, hd: 1.8 }
 ].map((b) => {
   const rad = (b.rotDeg * Math.PI) / 180;
-  return { ...b, cos: Math.cos(rad), sin: Math.sin(rad) };
+  return {
+    key: b.key,
+    cx: b.cx * PLAZA_SCALE,
+    cz: b.cz * PLAZA_SCALE,
+    hw: b.hw * PLAZA_SCALE,
+    hd: b.hd * PLAZA_SCALE,
+    cos: Math.cos(rad),
+    sin: Math.sin(rad)
+  };
 });
 
-// Interactive Town Stations mapped directly to existing UI flows in js/main.js
+// Interactive Town Stations positioned cleanly in front of each scaled entrance
 const TOWN_STATIONS = [
   {
     id: 'tower',
@@ -156,11 +169,11 @@ const TOWN_STATIONS = [
     icon: '⚔️',
     theme: 'tower',
     x: 0.0,
-    z: -33.6,
-    radius: 4.8,
+    z: -14.55,
+    radius: 2.75,
     labelX: 0.0,
-    labelY: 4.6,
-    labelZ: -34.4,
+    labelY: 3.1,
+    labelZ: -15.2,
     ringColor: 0x38bdf8
   },
   {
@@ -170,11 +183,11 @@ const TOWN_STATIONS = [
     icon: '🏟️',
     theme: 'arena',
     x: 0.0,
-    z: 24.4,
-    radius: 4.6,
+    z: 10.75,
+    radius: 2.65,
     labelX: 0.0,
-    labelY: 4.5,
-    labelZ: 25.4,
+    labelY: 3.1,
+    labelZ: 11.4,
     ringColor: 0xf43f5e
   },
   {
@@ -183,12 +196,12 @@ const TOWN_STATIONS = [
     actionText: '길드 관리 · 출석',
     icon: '🏰',
     theme: 'guild',
-    x: -13.2,
-    z: -11.8,
-    radius: 4.4,
-    labelX: -14.6,
-    labelY: 3.6,
-    labelZ: -13.0,
+    x: -5.65,
+    z: -5.15,
+    radius: 2.55,
+    labelX: -6.25,
+    labelY: 2.75,
+    labelZ: -5.65,
     ringColor: 0xa855f7
   },
   {
@@ -197,12 +210,12 @@ const TOWN_STATIONS = [
     actionText: '포션 · 특가 · 펫',
     icon: '🛒',
     theme: 'shop',
-    x: 13.7,
-    z: -12.3,
-    radius: 4.4,
-    labelX: 15.0,
-    labelY: 3.6,
-    labelZ: -13.4,
+    x: 5.85,
+    z: -5.30,
+    radius: 2.55,
+    labelX: 6.45,
+    labelY: 2.75,
+    labelZ: -5.85,
     ringColor: 0xfbbf24
   },
   {
@@ -211,12 +224,12 @@ const TOWN_STATIONS = [
     actionText: '강화 · 제작 · 분해',
     icon: '⚒️',
     theme: 'forge',
-    x: -14.0,
-    z: 7.4,
-    radius: 4.4,
-    labelX: -15.6,
-    labelY: 3.6,
-    labelZ: 7.8,
+    x: -5.95,
+    z: 3.25,
+    radius: 2.55,
+    labelX: -6.65,
+    labelY: 2.75,
+    labelZ: 3.35,
     ringColor: 0xf97316
   },
   {
@@ -225,12 +238,12 @@ const TOWN_STATIONS = [
     actionText: '메인 · 튜토리얼 퀘스트',
     icon: '📜',
     theme: 'quest',
-    x: 19.3,
-    z: 7.0,
-    radius: 3.9,
-    labelX: 19.5,
-    labelY: 4.0,
-    labelZ: 7.6,
+    x: 8.35,
+    z: 2.85,
+    radius: 2.15,
+    labelX: 8.65,
+    labelY: 2.9,
+    labelZ: 3.1,
     ringColor: 0x34d399
   },
   {
@@ -239,12 +252,12 @@ const TOWN_STATIONS = [
     actionText: '파티 모집 · 참가',
     icon: '🚩',
     theme: 'party',
-    x: 16.6,
-    z: 13.0,
-    radius: 3.9,
-    labelX: 17.2,
-    labelY: 4.0,
-    labelZ: 12.6,
+    x: 7.05,
+    z: 5.75,
+    radius: 2.15,
+    labelX: 7.55,
+    labelY: 2.9,
+    labelZ: 5.65,
     ringColor: 0x60a5fa
   },
   {
@@ -253,31 +266,30 @@ const TOWN_STATIONS = [
     actionText: '소드 스킬 · 마스터리',
     icon: '⚡',
     theme: 'skills',
-    x: -11.0,
-    z: -3.3,
-    radius: 3.8,
-    labelX: -11.0,
-    labelY: 3.3,
-    labelZ: -3.3,
+    x: -4.95,
+    z: -0.35,
+    radius: 2.15,
+    labelX: -4.95,
+    labelY: 2.6,
+    labelZ: -0.35,
     ringColor: 0x38bdf8
   }
 ];
 
 // Clean stylized NPC figures stationed at building entrances & fountain perimeter
 const TOWN_NPC_SPECS = [
-  { name: 'npc_guild_master',  x: -14.6, z: -13.0, rotY:  0.84, bodyCol: 0x5b21b6, trimCol: 0xfde047, hairCol: 0xe2e8f0 },
-  { name: 'npc_shopkeeper',    x:  15.0, z: -13.4, rotY: -0.84, bodyCol: 0x0f766e, trimCol: 0xfbbf24, hairCol: 0x92400e },
-  { name: 'npc_blacksmith',    x: -15.6, z:   7.8, rotY:  1.74, bodyCol: 0x9a3412, trimCol: 0x94a3b8, hairCol: 0xf472b6 },
-  { name: 'npc_receptionist',  x:  18.8, z:  10.3, rotY: -2.01, bodyCol: 0x1d4ed8, trimCol: 0xf8fafc, hairCol: 0xf59e0b },
-  { name: 'npc_skill_master',  x: -11.0, z:  -3.3, rotY:  1.57, bodyCol: 0x1e293b, trimCol: 0x38bdf8, hairCol: 0x334155 },
-  { name: 'npc_townsman_e',    x:   9.6, z:  -3.3, rotY: -1.65, bodyCol: 0x3f6212, trimCol: 0xfef3c7, hairCol: 0x78350f },
-  { name: 'npc_townsman_se',   x:   6.2, z:   5.8, rotY: -2.20, bodyCol: 0x9f1239, trimCol: 0xfde68a, hairCol: 0x1f2937 }
+  { name: 'npc_guild_master',  x: -6.25, z: -5.65, rotY:  0.84, bodyCol: 0x5b21b6, trimCol: 0xfde047, hairCol: 0xe2e8f0 },
+  { name: 'npc_shopkeeper',    x:  6.45, z: -5.85, rotY: -0.84, bodyCol: 0x0f766e, trimCol: 0xfbbf24, hairCol: 0x92400e },
+  { name: 'npc_blacksmith',    x: -6.65, z:  3.35, rotY:  1.74, bodyCol: 0x9a3412, trimCol: 0x94a3b8, hairCol: 0xf472b6 },
+  { name: 'npc_receptionist',  x:  8.15, z:  4.45, rotY: -2.01, bodyCol: 0x1d4ed8, trimCol: 0xf8fafc, hairCol: 0xf59e0b },
+  { name: 'npc_skill_master',  x: -4.95, z: -0.35, rotY:  1.45, bodyCol: 0x1e293b, trimCol: 0x38bdf8, hairCol: 0x334155 },
+  { name: 'npc_townsman_e',    x:  4.65, z: -1.48, rotY: -1.65, bodyCol: 0x3f6212, trimCol: 0xfef3c7, hairCol: 0x78350f },
+  { name: 'npc_townsman_se',   x:  3.15, z:  2.75, rotY: -2.20, bodyCol: 0x9f1239, trimCol: 0xfde68a, hairCol: 0x1f2937 }
 ];
 
 function createStylizedTownNpc(spec) {
   const g = new THREE.Group();
   g.name = spec.name;
-  // Already built at final boosted character scale (~1.92m), mark so legacy scaler skips it!
   g.userData = { _saoTownNpcScaled: true, baseRotY: spec.rotY, phase: Math.random() * Math.PI * 2 };
 
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xf7d3b5, roughness: 0.72, metalness: 0 });
@@ -286,51 +298,50 @@ function createStylizedTownNpc(spec) {
   const hairMat = new THREE.MeshStandardMaterial({ color: spec.hairCol, roughness: 0.78, metalness: 0 });
   const bootMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.84, metalness: 0 });
 
-  // Ground contact shadow
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.55, 16),
+    new THREE.CircleGeometry(0.52, 16),
     new THREE.MeshBasicMaterial({ color: 0x090f1d, transparent: true, opacity: 0.36, depthWrite: false })
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.025;
+  shadow.position.y = 0.022;
   shadow.name = '__blobShadow';
   g.add(shadow);
 
-  const legGeo = new THREE.CylinderGeometry(0.11, 0.10, 0.74, 8);
-  const legL = new THREE.Mesh(legGeo, bootMat); legL.position.set(-0.14, 0.37, 0);
-  const legR = new THREE.Mesh(legGeo, bootMat); legR.position.set( 0.14, 0.37, 0);
+  const legGeo = new THREE.CylinderGeometry(0.105, 0.095, 0.72, 8);
+  const legL = new THREE.Mesh(legGeo, bootMat); legL.position.set(-0.13, 0.36, 0);
+  const legR = new THREE.Mesh(legGeo, bootMat); legR.position.set( 0.13, 0.36, 0);
   g.add(legL, legR);
 
   const upper = new THREE.Group();
-  upper.position.y = 0.74;
+  upper.position.y = 0.72;
   g.add(upper);
   g.userData.upper = upper;
 
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.66, 10), bodyMat);
-  torso.position.y = 0.33;
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.27, 0.64, 10), bodyMat);
+  torso.position.y = 0.32;
   upper.add(torso);
 
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.265, 0.10, 10), trimMat);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.09, 10), trimMat);
   belt.position.y = 0.12;
   upper.add(belt);
 
-  const cloak = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.34, 0.50, 10, 1, true, Math.PI * 0.65, Math.PI * 0.7), trimMat);
+  const cloak = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.33, 0.48, 10, 1, true, Math.PI * 0.65, Math.PI * 0.7), trimMat);
   cloak.material = trimMat.clone();
   cloak.material.side = THREE.DoubleSide;
-  cloak.position.set(0, 0.34, -0.05);
+  cloak.position.set(0, 0.33, -0.05);
   upper.add(cloak);
 
-  const armGeo = new THREE.CylinderGeometry(0.08, 0.07, 0.56, 8);
-  const armL = new THREE.Mesh(armGeo, bodyMat); armL.position.set(-0.31, 0.32, 0); armL.rotation.z = 0.16;
-  const armR = new THREE.Mesh(armGeo, bodyMat); armR.position.set( 0.31, 0.32, 0); armR.rotation.z = -0.16;
+  const armGeo = new THREE.CylinderGeometry(0.075, 0.068, 0.54, 8);
+  const armL = new THREE.Mesh(armGeo, bodyMat); armL.position.set(-0.30, 0.31, 0); armL.rotation.z = 0.16;
+  const armR = new THREE.Mesh(armGeo, bodyMat); armR.position.set( 0.30, 0.31, 0); armR.rotation.z = -0.16;
   upper.add(armL, armR);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 10), skinMat);
-  head.position.y = 0.86;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), skinMat);
+  head.position.y = 0.84;
   upper.add(head);
 
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.245, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
-  hair.position.set(0, 0.89, -0.02);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.235, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+  hair.position.set(0, 0.87, -0.02);
   upper.add(hair);
 
   g.traverse((ch) => {
@@ -344,7 +355,6 @@ function createStylizedTownNpc(spec) {
   return g;
 }
 
-// Permanent module-level cache so re-entering Town NEVER re-downloads GLBs!
 const _cachedTownGlbScenes = new Map();
 let _townPreloadPromise = null;
 let _townLoadedCount = 0;
@@ -408,33 +418,30 @@ export function createTownWorld(scene, renderer = null) {
   ringsGroup.name = 'townStationRings';
   root.add(ringsGroup);
 
-  // Subtle temporary stone ground placeholder visible ONLY while GLBs are still streaming in
   const placeholderFloor = new THREE.Mesh(
-    new THREE.CircleGeometry(42, 48),
+    new THREE.CircleGeometry(42 * PLAZA_SCALE, 48),
     new THREE.MeshStandardMaterial({ color: 0xb8aa96, roughness: 0.92, metalness: 0 })
   );
   placeholderFloor.rotation.x = -Math.PI / 2;
-  placeholderFloor.position.set(0, -0.04, -3.3);
+  placeholderFloor.position.set(0, -0.04, -3.3 * PLAZA_SCALE);
   placeholderFloor.receiveShadow = true;
   root.add(placeholderFloor);
 
-  // Warm ambient town point lights (toggled by setDetailMode)
+  // Warm ambient town point lights scaled to plaza proportions
   const townLightsGroup = new THREE.Group();
-  const l1 = new THREE.PointLight(0xffdfa8, 1.35, 36, 1.5); l1.position.set(0.07, 7.5, -3.30);
-  const l2 = new THREE.PointLight(0x7dd3fc, 1.45, 28, 1.6); l2.position.set(0, 6.2, -34.5);
-  const l3 = new THREE.PointLight(0xfda4af, 1.35, 24, 1.6); l3.position.set(0, 5.8, 26.0);
-  const l4 = new THREE.PointLight(0xfdba74, 1.25, 24, 1.6); l4.position.set(-15.5, 5.2, 7.5);
+  const l1 = new THREE.PointLight(0xffdfa8, 1.30, 20, 1.5); l1.position.set(0.07 * PLAZA_SCALE, 4.2, -3.30 * PLAZA_SCALE);
+  const l2 = new THREE.PointLight(0x7dd3fc, 1.35, 16, 1.6); l2.position.set(0, 3.6, -34.5 * PLAZA_SCALE);
+  const l3 = new THREE.PointLight(0xfda4af, 1.25, 14, 1.6); l3.position.set(0, 3.4, 26.0 * PLAZA_SCALE);
+  const l4 = new THREE.PointLight(0xfdba74, 1.20, 14, 1.6); l4.position.set(-15.5 * PLAZA_SCALE, 3.2, 7.5 * PLAZA_SCALE);
   townLightsGroup.add(l1, l2, l3, l4);
   root.add(townLightsGroup);
 
-  // Build NPCs
   const npcs = TOWN_NPC_SPECS.map((sp) => {
     const npc = createStylizedTownNpc(sp);
     npcsGroup.add(npc);
     return npc;
   });
 
-  // Build subtle glowing interaction rings at each station entrance
   const stationRings = [];
   TOWN_STATIONS.forEach((st) => {
     const ringMat = new THREE.MeshBasicMaterial({
@@ -444,9 +451,9 @@ export function createTownWorld(scene, renderer = null) {
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.62, 28), ringMat);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.06, 28), ringMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(st.x, 0.06, st.z);
+    ring.position.set(st.x, 0.045, st.z);
     ringsGroup.add(ring);
     stationRings.push({ mesh: ring, mat: ringMat, st });
   });
@@ -462,8 +469,12 @@ export function createTownWorld(scene, renderer = null) {
 
     const inst = baseScene;
     inst.name = `town_${spec.key}`;
-    inst.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
-    inst.scale.setScalar(spec.scale);
+    inst.position.set(
+      spec.pos[0] * PLAZA_SCALE,
+      spec.pos[1] * PLAZA_SCALE,
+      spec.pos[2] * PLAZA_SCALE
+    );
+    inst.scale.setScalar(spec.scale * PLAZA_SCALE);
     inst.rotation.set(0, (spec.rotDeg * Math.PI) / 180, 0);
     applySpecMaterialRules(inst, spec, maxAniso);
     modelsGroup.add(inst);
@@ -473,7 +484,6 @@ export function createTownWorld(scene, renderer = null) {
     }
   };
 
-  // Mount anything already cached
   TOWN_PLAZA_MODELS.forEach(mountCachedModel);
 
   const notifyProgress = (labelText) => {
@@ -544,8 +554,7 @@ export function createTownWorld(scene, renderer = null) {
     });
   }
 
-  // Push a 2D point out of all OBBs, central fountain, and inner outer-wall boundary
-  function clampTownPosition(pos, pad = 0.65) {
+  function clampTownPosition(pos, pad = 0.55) {
     if (!pos) return pos;
     let x = Number(pos.x || 0);
     let z = Number(pos.z || 0);
@@ -571,7 +580,6 @@ export function createTownWorld(scene, renderer = null) {
         const b = BUILDING_OBBS[i];
         const dx = x - b.cx;
         const dz = z - b.cz;
-        // Transform into box local coordinates (inverse rotationY)
         const lx = dx * b.cos - dz * b.sin;
         const lz = dx * b.sin + dz * b.cos;
         const ex = b.hw + pad;
@@ -586,23 +594,22 @@ export function createTownWorld(scene, renderer = null) {
           } else {
             nlz = lz >= 0 ? ez : -ez;
           }
-          // Rotate back to world coordinates
           x = b.cx + nlx * b.cos + nlz * b.sin;
           z = b.cz - nlx * b.sin + nlz * b.cos;
         }
       }
 
-      // 3) Outer Plaza Stone Wall (24-angle interpolated inner wall curve + hard AABB safety)
+      // 3) Outer Plaza Stone Wall (24-angle curve + scaled AABB guard)
       const wx = x - WALL_CENTER_X;
       const wz = z - WALL_CENTER_Z;
       const wr = Math.hypot(wx, wz);
-      const maxR = getInnerWallRadiusAt(wx, wz) - (1.15 + pad * 0.4);
+      const maxR = getInnerWallRadiusAt(wx, wz) - (0.68 + pad * 0.35);
       if (wr > maxR && wr > 0.001) {
         x = WALL_CENTER_X + (wx / wr) * maxR;
         z = WALL_CENTER_Z + (wz / wr) * maxR;
       }
-      x = Math.max(-35.5, Math.min(35.5, x));
-      z = Math.max(-38.5, Math.min(36.0, z));
+      x = Math.max(-35.5 * PLAZA_SCALE, Math.min(35.5 * PLAZA_SCALE, x));
+      z = Math.max(-38.5 * PLAZA_SCALE, Math.min(36.0 * PLAZA_SCALE, z));
     }
 
     pos.x = x;
@@ -610,19 +617,17 @@ export function createTownWorld(scene, renderer = null) {
     return pos;
   }
 
-  // Clamp camera inside the 9m plaza outer walls, above ground, and in front of arena-portal-backing!
+  // Clamp camera inside scaled outer walls (~4m tall) & in front of south arena-portal-backing!
   function clampTownCameraPosition(camVec, focusX = 0, focusZ = 0) {
     if (!camVec) return camVec;
-    // Height clamp: prevent underside-of-island view or soaring above walls awkwardly
-    camVec.y = Math.max(2.15, Math.min(14.5, camVec.y));
+    camVec.y = Math.max(1.95, Math.min(8.8, camVec.y));
 
-    // Pull camera inward along focus -> camera ray if outside the inner stone wall
+    const wallPad = 0.85;
     const wx = camVec.x - WALL_CENTER_X;
     const wz = camVec.z - WALL_CENTER_Z;
     const wr = Math.hypot(wx, wz);
-    const maxWallR = getInnerWallRadiusAt(wx, wz) - 1.55;
+    const maxWallR = getInnerWallRadiusAt(wx, wz) - wallPad;
     if (wr > maxWallR && wr > 0.001) {
-      // Binary-search safe t along segment from focus to camVec so framing angle stays smooth!
       let lo = 0.0;
       let hi = 1.0;
       for (let s = 0; s < 8; s++) {
@@ -631,7 +636,7 @@ export function createTownWorld(scene, renderer = null) {
         const tz = focusZ + (camVec.z - focusZ) * mid;
         const tdx = tx - WALL_CENTER_X;
         const tdz = tz - WALL_CENTER_Z;
-        if (Math.hypot(tdx, tdz) <= getInnerWallRadiusAt(tdx, tdz) - 1.55) {
+        if (Math.hypot(tdx, tdz) <= getInnerWallRadiusAt(tdx, tdz) - wallPad) {
           lo = mid;
         } else {
           hi = mid;
@@ -641,12 +646,14 @@ export function createTownWorld(scene, renderer = null) {
       camVec.z = focusZ + (camVec.z - focusZ) * lo;
     }
 
-    // Keep camera inside hard plaza interior & in front of south arena-portal-backing (z=30.5)
-    camVec.x = Math.max(-33.8, Math.min(33.8, camVec.x));
-    camVec.z = Math.max(-36.5, Math.min(34.0, camVec.z));
-    if (Math.abs(camVec.x) < 8.8 && camVec.z > 27.6 && focusZ < 28.5) {
+    camVec.x = Math.max(-33.5 * PLAZA_SCALE, Math.min(33.5 * PLAZA_SCALE, camVec.x));
+    camVec.z = Math.max(-36.0 * PLAZA_SCALE, Math.min(33.5 * PLAZA_SCALE, camVec.z));
+
+    // Keep camera cleanly in front of south arena-portal-backing (z = 30.5 * 0.45 = 13.725m)
+    const backingLimitZ = 12.15;
+    if (Math.abs(camVec.x) < 4.1 && camVec.z > backingLimitZ && focusZ < backingLimitZ + 0.4) {
       const denom = Math.max(0.001, camVec.z - focusZ);
-      const frac = Math.max(0.18, Math.min(1.0, (27.6 - focusZ) / denom));
+      const frac = Math.max(0.18, Math.min(1.0, (backingLimitZ - focusZ) / denom));
       camVec.x = focusX + (camVec.x - focusX) * frac;
       camVec.z = focusZ + (camVec.z - focusZ) * frac;
     }
@@ -679,7 +686,6 @@ export function createTownWorld(scene, renderer = null) {
   function update(dt, nowSec, player) {
     if (!root.visible) return;
 
-    // Gentle pulse on station interaction floor rings
     for (let i = 0; i < stationRings.length; i++) {
       const sr = stationRings[i];
       const near = player && Math.hypot((player.x || 0) - sr.st.x, (player.z || 0) - sr.st.z) <= sr.st.radius;
@@ -690,18 +696,17 @@ export function createTownWorld(scene, renderer = null) {
       sr.mesh.scale.setScalar(sc);
     }
 
-    // Subtle idle breathing & polite gaze toward nearby player for town NPCs
     for (let i = 0; i < npcs.length; i++) {
       const npc = npcs[i];
       const ph = npc.userData.phase || 0;
       if (npc.userData.upper) {
-        npc.userData.upper.position.y = 0.74 + Math.sin(nowSec * 2.2 + ph) * 0.025;
+        npc.userData.upper.position.y = 0.72 + Math.sin(nowSec * 2.2 + ph) * 0.024;
       }
       if (player) {
         const dx = (player.x || 0) - npc.position.x;
         const dz = (player.z || 0) - npc.position.z;
         const d = Math.hypot(dx, dz);
-        const wantYaw = d < 6.5 ? Math.atan2(dx, dz) : npc.userData.baseRotY;
+        const wantYaw = d < 4.8 ? Math.atan2(dx, dz) : npc.userData.baseRotY;
         let diff = wantYaw - npc.rotation.y;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
@@ -712,9 +717,11 @@ export function createTownWorld(scene, renderer = null) {
 
   return {
     isPlazaV4: true,
+    plazaScale: PLAZA_SCALE,
     root,
     stations: TOWN_STATIONS,
-    spawnPoint: { x: 0.0, y: 0.0, z: 19.2, rotY: Math.PI },
+    // Spawn on South main plaza facing North (-Z) toward Fountain & Dungeon Portal with clean camera clearance!
+    spawnPoint: { x: 0.0, y: 0.0, z: 5.5, rotY: Math.PI },
     preload,
     isReady: () => _townLoadFinished,
     getLoadProgress: () => ({ loaded: _townLoadedCount, total: TOWN_PLAZA_MODELS.length, ready: _townLoadFinished }),

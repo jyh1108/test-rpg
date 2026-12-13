@@ -1,9 +1,9 @@
 {
-  "version": "2.1.204",
+  "version": "2.1.205",
   "releasedAt": "2026-12-14",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 아인크라드 마을 광장 v4(개별 GLB 9종 조립·충돌·카메라·비동기 프리로드) 교체 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 마을 광장 v4 캐릭터 비율(0.45×) 맞춤 스케일 보정 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "아인크라드 마을 광장 v4 전면 교체: 개별 GLB 9종(assets/models/town/*.glb)을 GEMINI_SPEC.md 좌표표(position/scale/rotationY, 바닥 묻힘 y=-0.5/-0.4, 지형 y=-10.56) 그대로 조립 + 구 마을 비주얼·장식 제거 + 던전 포탈(계단 앞)·결투장 포탈(아치 앞)·길드/상점/대장간·퀘스트/파티 게시판·스킬 교관 상호작용 및 NPC 재배치 + 외벽 24방위 곡면·분수·건물 6종 충돌 및 벽 내부 카메라 제한 + 남쪽 (0,0,19.2) 북향 스폰 + anisotropy 8·flatShading off·normalScale 0.7·metalness 0·가림판 vertexColors/DoubleSide + 비동기 프리로드·진행률 표시·영구 캐시"
+  "note": "마을 광장 v4 전체(9종 GLB·지형·분수·건물·포탈·게시판)를 0.45배 동일 비율로 축소해 캐릭터·NPC 키(~1.85m)와 상점 카운터(~1.30m)·나무 상자(~0.85m) 비율을 자연스럽게 맞춤 + 외벽·분수·건물 충돌, 8개 상호작용 위치, NPC, 스폰(0,0,5.5), 카메라 거리(4.8~12.2m) 및 벽 내부 제한 일괄 동기화"
 }
