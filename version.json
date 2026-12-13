@@ -3,7 +3,7 @@
   "releasedAt": "2026-12-14",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 4·5·7·8·10층 신규 3D 몬스터·보스 17종(1~10층 완전 개방) 및 크레딧 화면 추가 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 4층(여우·구미호) · 5·7·8·10층 신규 3D 몬스터·보스 17종 개방 및 크레딧 화면 추가 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "1~10층 전면 개방 (4층 붉은 여우·아홉 꼬리 구미호, 홍련 / 5층 독포자 슬라임·포자 버섯·이끼 포자 늪지 군주 / 7층 동굴 박쥐·독거미·거대 맹독 거미·암흑 거미 여왕 아라크네 / 8층 갑각 게·어인 전사·거대 암초 갑각수·심해 집게 거대 갑각왕+크라켄 대안 GLB 포함 / 10층 강철 근위 병사·성채 선봉 기사·심홍의 관문 수호 기사) — 신규 GLB 17종 무수정 포함, 전용 5종 보스 기믹·지속 독/화염 장판·벽 충돌 기절·껍질 등 뒤 약점·HP 20% 중단 기믹·층별 테마 필드·3D 초상화 자동 베이킹 + 설정 메뉴 [크레딧] 화면(CC BY 4.0 전 항목 + 마법사 표기) 신설"
+  "note": "1~10층 전부 개방 (배치 A + 4층 여우·구미호): 4F 붉은 여우 & 아홉 꼬리 구미호, 홍련(fox_mob·gumiho_boss) / 5F 독포자 슬라임·포자 버섯·이끼 포자 늪지 군주(slime_mob·mushroom_mob·bog_boss) / 7F 동굴 박쥐·독거미·거대 맹독 거미·아라크네(bat_mob·spider_mob·spider_midboss·arachne_boss) / 8F 갑각 게·어인 전사·거대 암초 갑각수·심해 집게 거대 갑각왕(+크라켄 대안)(crab_mob·fishman_mob·reef_crab_midboss·crab_king_boss·kraken_boss_alt) / 10F 강철 근위 병사·성채 선봉 기사·심홍의 관문 수호 기사(knight_mob·knight_mid·knight_boss) 17종 무수정 GLB 연동 + 층별 전용 보스 5대 패턴·지속 장판·테마 프롭·중반/심층 오픈필드 개방 + 설정/패치노트 [크레딧] 화면 추가(CC BY 4.0 표기)"
 }
