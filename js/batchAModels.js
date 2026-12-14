@@ -659,6 +659,8 @@ export function createBatchAGlbModel(key, opts = {}) {
       const lowB = obj.name.toLowerCase();
       if (lowB === 'spine' || lowB === 'chest' || lowB.includes('arm_r') || lowB.includes('shoulder_r')) {
         knightBones[lowB] = obj;
+      if (!knightBones.armR && (lowB.includes('upperarm_r') || lowB.includes('upper_arm.r') || lowB.includes('rightarm') || lowB.includes('arm_r') || lowB.includes('r_arm'))) knightBones.armR = obj;
+      if (!knightBones.armL && (lowB.includes('upperarm_l') || lowB.includes('upper_arm.l') || lowB.includes('leftarm') || lowB.includes('arm_l') || lowB.includes('l_arm'))) knightBones.armL = obj;
       }
     }
 
@@ -1230,6 +1232,18 @@ export function createBatchAGlbModel(key, opts = {}) {
       this.actionDuration = d;
       this.actionTimer = d;
     },
+    triggerSpecialMotion(type = 'whirl_slash', targetDur = 0.95) {
+      if (this.dead) return;
+      const d = Math.max(0.45, Number(targetDur) || 0.95);
+      this.actionType = 'attack';
+      this.actionTimer = d;
+      if (type === 'leap_slam' || type === 'tremor_stomp') playOneShot(['attack', 'roar', 'run'], d, false);
+      else if (type === 'sky_cast') playOneShot(['roar', 'fly', 'attack'], d, false);
+      else playOneShot(['attack', 'run', 'roar'], d, false);
+      procAttackType = type;
+      procAttackElapsed = 0;
+      procAttackDur = d;
+    },
 
     triggerHit() {
       if (this.dead) return;
@@ -1415,8 +1429,49 @@ export function createBatchAGlbModel(key, opts = {}) {
             ry += dir * ((p - 0.45) * 1.45) * sw; pz += sw * 0.65; rx += sw * 0.20;
           } else if (procAttackType === 'knight_thrust') {
             const sw = Math.sin(p * Math.PI); pz += sw * 0.95; rx += sw * 0.24;
+          } else if (procAttackType === 'leap_slam') {
+            if (p < 0.25) {
+              const q = p / 0.25; sy *= (1 - q * 0.18); sx *= (1 + q * 0.14); sz *= (1 + q * 0.14); rx -= q * 0.26;
+            } else if (p < 0.80) {
+              const q = (p - 0.25) / 0.55;
+              py += Math.sin(q * Math.PI) * (isBoss ? 1.85 : 1.05);
+              rx += Math.sin(q * Math.PI) * 0.34;
+              pz += Math.sin(q * Math.PI) * 0.45;
+            } else {
+              const q = (p - 0.80) / 0.20;
+              const sq = Math.sin(q * Math.PI);
+              sy *= (1 - sq * 0.24); sx *= (1 + sq * 0.22); sz *= (1 + sq * 0.22);
+            }
+          } else if (procAttackType === 'whirl_slash') {
+            const s = Math.sin(p * Math.PI);
+            ry += p * Math.PI * 4.0;
+            py += s * (isBoss ? 0.52 : 0.26);
+            rz += Math.sin(p * Math.PI * 4.0) * 0.16;
+          } else if (procAttackType === 'cross_cleave') {
+            const dir = p < 0.5 ? -1 : 1;
+            const subP = p < 0.5 ? (p * 2.0) : ((p - 0.5) * 2.0);
+            const sw = Math.sin(subP * Math.PI);
+            ry += dir * ((subP - 0.45) * 1.75) * sw;
+            pz += sw * 0.65;
+            rx += sw * 0.24;
+          } else if (procAttackType === 'sky_cast') {
+            const s = Math.sin(p * Math.PI);
+            py += s * (isBoss ? 1.25 : 0.65);
+            rx -= s * 0.24;
+            const pulse = 1 + Math.sin(p * Math.PI * 6.0) * 0.06;
+            sx *= pulse; sy *= pulse; sz *= pulse;
+          } else if (procAttackType === 'tremor_stomp') {
+            if (p < 0.48) {
+              const q = p / 0.48; py += q * (isBoss ? 0.95 : 0.52); rx -= q * 0.34;
+            } else {
+              const q = (p - 0.48) / 0.52;
+              const sq = Math.sin(q * Math.PI);
+              rx += sq * 0.38; sy *= (1 - sq * 0.22); sx *= (1 + sq * 0.18); sz *= (1 + sq * 0.18);
+            }
           } else if (procAttackType === 'windup_coil') {
-            const c = Math.sin(p * Math.PI); sy *= (1 - c * 0.14); sx *= (1 + c * 0.10); sz *= (1 + c * 0.10);
+            const c = Math.sin(p * Math.PI);
+            sy *= (1 - c * 0.16); sx *= (1 + c * 0.12); sz *= (1 + c * 0.12);
+            rx -= c * 0.22; pz -= c * 0.22;
           }
           if (p >= 1) procAttackType = null;
         }
@@ -1437,8 +1492,10 @@ export function createBatchAGlbModel(key, opts = {}) {
         const p = Math.min(1, procAttackElapsed / Math.max(0.01, procAttackDur));
         const sw = Math.sin(p * Math.PI);
         const dir = procAttackType === 'knight_slash_l' ? 1 : -1;
-        if (knightBones.chest) knightBones.chest.rotation.y += dir * sw * 0.72;
-        if (knightBones.spine) knightBones.spine.rotation.x += sw * 0.28;
+        if (knightBones.chest) knightBones.chest.rotation.y += dir * sw * 0.85;
+        if (knightBones.spine) knightBones.spine.rotation.x += sw * 0.34;
+        if (knightBones.armR) knightBones.armR.rotation.x -= sw * 1.15;
+        if (knightBones.armL) knightBones.armL.rotation.x -= sw * 0.55;
       }
     }
   };

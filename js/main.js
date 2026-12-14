@@ -870,8 +870,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21213';
-import * as _saoCloudModule from './cloud.js?v=21213';
+} from './cloud.js?v=21214';
+import * as _saoCloudModule from './cloud.js?v=21214';
 import {
   initGuildUI,
   openGuildModal,
@@ -881,7 +881,7 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21213';
+import { createTownWorld } from './town.js?v=21214';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -922,7 +922,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21213';
+} from './batchAModels.js?v=21214';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -3240,11 +3240,16 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.48;
 container.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.2));
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
+// V21.214 Bright 3-Point Scene Lighting Rig (Bright Hemisphere + Ambient + Front-Fill + Sun Key!)
+scene.add(new THREE.HemisphereLight(0xf8fbff, 0x6b7f9e, 1.95));
+scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+const fillLightV21214 = new THREE.DirectionalLight(0xe0f2fe, 0.85);
+fillLightV21214.position.set(-18, 22, -16);
+scene.add(fillLightV21214);
+const dirLight = new THREE.DirectionalLight(0xffffff, 2.05);
 dirLight.position.set(16, 28, 16);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.width = 1024;
@@ -3720,7 +3725,7 @@ function toggleQuarterViewMode(forceVal = null) {
 function applyQuarterViewCameraFrameV21198(dt, vpInfo, focusX, focusY, focusZ, shakeX = 0, shakeZ = 0) {
   const isBossQv = state?.combatType === 'boss';
   const baseDist = isBossQv
-    ? (vpInfo.isPortrait ? 29.5 : (vpInfo.isMobileLandscape ? 25.5 : 27.0))
+    ? (vpInfo.isPortrait ? 26.2 : (vpInfo.isMobileLandscape ? 22.5 : 23.8))
     : (vpInfo.isPortrait ? 24.0 : (vpInfo.isMobileLandscape ? 20.5 : 21.5));
   const dist = baseDist * Math.max(0.76, Math.min(1.28, saoQuarterViewV21198.zoom || 1.0));
   const pitch = saoQuarterViewV21198.pitch;
@@ -5502,34 +5507,34 @@ const OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189 = 10;
 
 const OPEN_FIELD_THEME_STYLES_V21212 = {
   forest: {
-    skyHex: 0x8bd3ff, fogHex: 0xcdebfb, fogDensity: 0.0020, lightHex: 0xfff6e0, lightInt: 1.72,
-    cBase: 0x3f8c45, cHill: 0x52a64c, cAltA: 0x8c6d32, cAltB: 0x4a3b36, cRoad: 0xa68963, cPlaza: 0x8899a6,
-    safeHex: 0x34d399, coreHex: 0x6ee7b7, coreEmissive: 0x10b981, lampHex: 0xfef08a, plazaHex: 0x94a3b8
+    skyHex: 0x99dcff, fogHex: 0xdaf3ff, fogDensity: 0.0014, lightHex: 0xfffaf0, lightInt: 2.20,
+    cBase: 0x4ca852, cHill: 0x62bf5c, cAltA: 0xb08a42, cAltB: 0x6b5850, cRoad: 0xc2a378, cPlaza: 0xa2b3c2,
+    safeHex: 0x34d399, coreHex: 0x6ee7b7, coreEmissive: 0x10b981, lampHex: 0xfef08a, plazaHex: 0xa6b5c4
   },
   twilight_spore: {
-    skyHex: 0x522a38, fogHex: 0x733a44, fogDensity: 0.0044, lightHex: 0xffcfa8, lightInt: 1.62,
-    cBase: 0x4a353b, cHill: 0x66403c, cAltA: 0x2d4a36, cAltB: 0x2b1f3b, cRoad: 0x7a5c4d, cPlaza: 0x5e5466,
-    safeHex: 0xa3e635, coreHex: 0xd9f99d, coreEmissive: 0x65a30d, lampHex: 0xfb923c, plazaHex: 0x524659
+    skyHex: 0x8f5266, fogHex: 0xb56d7c, fogDensity: 0.0026, lightHex: 0xffe4cc, lightInt: 2.15,
+    cBase: 0x735660, cHill: 0x94645d, cAltA: 0x4b7857, cAltB: 0x534070, cRoad: 0xa38170, cPlaza: 0x877a91,
+    safeHex: 0xa3e635, coreHex: 0xd9f99d, coreEmissive: 0x65a30d, lampHex: 0xfb923c, plazaHex: 0x786882
   },
   coral_fortress: {
-    skyHex: 0x3895b8, fogHex: 0x6dc7e0, fogDensity: 0.0032, lightHex: 0xfff5db, lightInt: 1.74,
-    cBase: 0xc9b48a, cHill: 0x9e8c6b, cAltA: 0x1d7a8c, cAltB: 0x475569, cRoad: 0x8c7b65, cPlaza: 0x788496,
-    safeHex: 0x22d3ee, coreHex: 0x67e8f9, coreEmissive: 0x0891b2, lampHex: 0xfde047, plazaHex: 0x64748b
+    skyHex: 0x64bfe0, fogHex: 0x9ce2f5, fogDensity: 0.0020, lightHex: 0xfffaf0, lightInt: 2.22,
+    cBase: 0xdec99e, cHill: 0xbaa884, cAltA: 0x2ea0b5, cAltB: 0x6b7d94, cRoad: 0xb09e86, cPlaza: 0x96a3b5,
+    safeHex: 0x22d3ee, coreHex: 0x67e8f9, coreEmissive: 0x0891b2, lampHex: 0xfde047, plazaHex: 0x8496ab
   },
   frost_desert: {
-    skyHex: 0x8ec2e8, fogHex: 0xc2def2, fogDensity: 0.0030, lightHex: 0xf4f9ff, lightInt: 1.76,
-    cBase: 0xd9eaf7, cHill: 0xb8d6ed, cAltA: 0xc7a063, cAltB: 0x3d4f63, cRoad: 0x94a3b8, cPlaza: 0xcbd5e1,
-    safeHex: 0x38bdf8, coreHex: 0xbae6fd, coreEmissive: 0x0284c7, lampHex: 0xfbbf24, plazaHex: 0x94a3b8
+    skyHex: 0xa8d6f5, fogHex: 0xd8eefc, fogDensity: 0.0018, lightHex: 0xffffff, lightInt: 2.25,
+    cBase: 0xe6f2fc, cHill: 0xcbe3f5, cAltA: 0xdcb878, cAltB: 0x607894, cRoad: 0xb0c0d1, cPlaza: 0xdce6f0,
+    safeHex: 0x38bdf8, coreHex: 0xbae6fd, coreEmissive: 0x0284c7, lampHex: 0xfbbf24, plazaHex: 0xb0c2d4
   },
   amethyst_lava: {
-    skyHex: 0x241333, fogHex: 0x3b1e4d, fogDensity: 0.0048, lightHex: 0xf0d6ff, lightInt: 1.68,
-    cBase: 0x2a1d38, cHill: 0x3d244d, cAltA: 0x47231d, cAltB: 0x3d352e, cRoad: 0x4f3d59, cPlaza: 0x453a54,
-    safeHex: 0xe879f9, coreHex: 0xf0abfc, coreEmissive: 0x9333ea, lampHex: 0xf97316, plazaHex: 0x473854
+    skyHex: 0x573875, fogHex: 0x754b94, fogDensity: 0.0028, lightHex: 0xf7e6ff, lightInt: 2.18,
+    cBase: 0x533e6b, cHill: 0x6f4a8a, cAltA: 0x7d453b, cAltB: 0x6e6054, cRoad: 0x7a6287, cPlaza: 0x706082,
+    safeHex: 0xe879f9, coreHex: 0xf0abfc, coreEmissive: 0x9333ea, lampHex: 0xf97316, plazaHex: 0x6d5880
   },
   sky_moonlight: {
-    skyHex: 0x1a2747, fogHex: 0x2b3f6e, fogDensity: 0.0038, lightHex: 0xe8f0ff, lightInt: 1.78,
-    cBase: 0x33415c, cHill: 0x4b5c80, cAltA: 0x5c374c, cAltB: 0x23294d, cRoad: 0x94a3b8, cPlaza: 0xcbd5e1,
-    safeHex: 0x93c5fd, coreHex: 0xe0f2fe, coreEmissive: 0x3b82f6, lampHex: 0xf9a8d4, plazaHex: 0x94a3b8
+    skyHex: 0x4a69a8, fogHex: 0x6d8ec9, fogDensity: 0.0022, lightHex: 0xf5f9ff, lightInt: 2.26,
+    cBase: 0x5d7299, cHill: 0x7a90bd, cAltA: 0x8f5b78, cAltB: 0x4d588f, cRoad: 0xb8c7d9, cPlaza: 0xe2eaf2,
+    safeHex: 0x93c5fd, coreHex: 0xe0f2fe, coreEmissive: 0x3b82f6, lampHex: 0xf9a8d4, plazaHex: 0xb8c7d9
   }
 };
 
@@ -9019,7 +9024,7 @@ function buildMobMesh(floorNum, isMidBoss = false, mobKind = null) {
 }
 
 // V21.212 Giant Boss Scale Multiplier (3.0x bigger bosses across ALL 1~30F!)
-const BOSS_GIANT_SCALE_MULT_V21212 = 3.0;
+const BOSS_GIANT_SCALE_MULT_V21212 = 1.8;
 
 function _buildBossMeshCoreV21212(floorNum) {
   const arch = getFloorArchetypeV21201(floorNum);
@@ -9460,12 +9465,30 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
       dirLight.intensity = 1.66;
     }
   } else {
-    scene.background.setHex(0x090f1d);
-    scene.fog.color.setHex(0x090f1d);
-    scene.fog.density = 0.022;
+    scene.background.setHex(0x283a5c);
+    scene.fog.color.setHex(0x3a527d);
+    scene.fog.density = 0.008;
     dirLight.color.setHex(0xffffff);
-    dirLight.intensity = 1.3;
+    dirLight.intensity = 1.95;
   }
+  // V21.214 Global Arena Brightness & Visibility Lift (brightens ALL 1~30F boss rooms & dungeons cleanly!)
+  try {
+    const _liftTarget = new THREE.Color(0xb8c8de);
+    if (scene.background && typeof scene.background.getHSL === 'function') {
+      const hsl = { h: 0, s: 0, l: 0 };
+      scene.background.getHSL(hsl);
+      if (hsl.l < 0.36) scene.background.lerp(_liftTarget, 0.24);
+    }
+    if (scene.fog?.color && typeof scene.fog.color.getHSL === 'function') {
+      const fhsl = { h: 0, s: 0, l: 0 };
+      scene.fog.color.getHSL(fhsl);
+      if (fhsl.l < 0.42) scene.fog.color.lerp(_liftTarget, 0.26);
+    }
+    if (scene.fog && typeof scene.fog.density === 'number') {
+      scene.fog.density = Math.max(0.0022, scene.fog.density * 0.62);
+    }
+    dirLight.intensity = Math.max(2.10, (dirLight.intensity || 1.65) * 1.28);
+  } catch {}
 }
 let activeTownStation = null;
 const _townProjVec = new THREE.Vector3();
@@ -9674,7 +9697,7 @@ function setTownEnvironment(isTown) {
     scene.fog.color.setHex(0xe2f1fb);
     scene.fog.density = 0.0020;
     dirLight.color.setHex(0xfff1d2);
-    dirLight.intensity = 1.66;
+    dirLight.intensity = 2.18;
     if (uiLayer) uiLayer.classList.add('town-3d-active');
     if (combatCtrl) {
       combatCtrl.classList.remove('hidden');
@@ -9704,11 +9727,11 @@ function setTownEnvironment(isTown) {
       dirLight.color.setHex(0xfff6e0);
       dirLight.intensity = 1.72;
     } else {
-      scene.background.setHex(0x090f1d);
-      scene.fog.color.setHex(0x090f1d);
-      scene.fog.density = saoQuarterViewV21198.enabled ? 0.011 : 0.022;
+      scene.background.setHex(0x223354);
+      scene.fog.color.setHex(0x314975);
+      scene.fog.density = saoQuarterViewV21198.enabled ? 0.007 : 0.012;
       dirLight.color.setHex(0xffffff);
-      dirLight.intensity = 1.3;
+      dirLight.intensity = 2.05;
     }
     townCam.dragging = false;
     townCam.touchId = null;
@@ -10924,7 +10947,7 @@ function updateBossWorldHud(bossObj, w, h, modalOpen) {
 
   const gKey = bossObj.mesh?.userData?.glbKey;
   const hudYMap = { floor23_boss: 5.10, floor24_boss: 5.35, floor24_boss_alt: 4.15, floor25_boss: 3.95, floor27_boss: 4.45, floor27_boss_alt: 4.10, floor28_boss: 4.20, floor29_boss: 3.95, lava_lizard_boss: 4.35, gate_golem_boss: 5.15, garden_guardian_boss: 4.85, arcane_golem_boss: 5.15, wolf_boss_frostlord: 3.85, glacia_boss: 4.55, ice_golem_boss_alt: 4.65, ice_dragon_boss_alt: 4.10, pharaoh_boss: 4.15, crystal_golem_boss: 5.05, gumiho_boss: 3.55, bog_boss: 4.25, arachne_boss: 3.20, crab_king_boss: 3.45, kraken_boss_alt: 4.65, knight_boss: 4.15, werewolf_boss: 4.05, boss_tree_golem: 4.90, skeleton_king_boss: 4.80, flower_tree_golem_boss: 4.68, undead_pirate_boss: 4.68, bone_golem_boss: 4.35, ashen_troll: 4.10, forest_pig: 4.20, goblin_assassin: 3.30 };
-  const hudY = Math.min(11.2, (hudYMap[gKey] || 3.75) * 2.25);
+  const hudY = Math.min(7.6, (hudYMap[gKey] || 3.75) * 1.50);
   _mobProjVec.set(bossObj.x, hudY, bossObj.z).project(camera);
   _bossSideProjVec.set(bossObj.x, hudY + 0.10, bossObj.z).project(camera);
 
@@ -17343,6 +17366,24 @@ function preloadSingleImageAsset(url, { retries = 1, timeoutMs = 3200 } = {}) {
   return p;
 }
 
+const SKILL_ICON_CACHE_VER_V21214 = '21214';
+function getSkillIconUrlV21214(skillId) {
+  return skillId ? `./assets/skills/${skillId}.png?v=${SKILL_ICON_CACHE_VER_V21214}` : null;
+}
+function getSkillFallbackSvgDataUriV21214(skillId = '', glyph = '⚡') {
+  const s = String(skillId || '');
+  let c1 = '#0f2942', c2 = '#38bdf8', c3 = '#fef08a';
+  if (s.includes('crimson') || s.includes('vorpal') || s.includes('cascade') || s.includes('howl')) { c1 = '#450a0a'; c2 = '#ef4444'; c3 = '#fde047'; }
+  else if (s.includes('venom') || s === 'dodge') { c1 = '#052e16'; c2 = '#22c55e'; c3 = '#d9f99d'; }
+  else if (s.includes('star') || s.includes('luminous') || s.includes('linear') || s.includes('quadruple') || s.includes('parallel')) { c1 = '#3b0764'; c2 = '#ec4899'; c3 = '#fde047'; }
+  else if (s.includes('shadow') || s.includes('phantom') || s.includes('eclipse') || s.includes('fade')) { c1 = '#1e1b4b'; c2 = '#8b5cf6'; c3 = '#f0abfc'; }
+  else if (s.includes('sunlight') || s.includes('aegis') || s.includes('nova') || s.includes('heavy') || s.includes('earth')) { c1 = '#422006'; c2 = '#f59e0b'; c3 = '#fef08a'; }
+  const safeGlyph = String(glyph || '⚡').replace(/[<>&"']/g, '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="g" cx="50%" cy="48%" r="60%"><stop offset="0%" stop-color="${c2}"/><stop offset="100%" stop-color="${c1}"/></radialGradient></defs><rect x="2" y="2" width="60" height="60" rx="12" fill="url(#g)" stroke="${c3}" stroke-width="3"/><circle cx="32" cy="32" r="22" fill="none" stroke="#ffffff" stroke-opacity="0.32" stroke-width="1.5"/><path d="M16 48 L48 16" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-opacity="0.85"/><text x="32" y="40" text-anchor="middle" font-size="24">${safeGlyph}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+if (typeof window !== 'undefined') window.__saoSkillFallbackUri = getSkillFallbackSvgDataUriV21214;
+
 function setActionBtnImg(spanId, imgSrc, fallbackText = '', isWeapon = false) {
   const el = document.getElementById(spanId);
   if (!el) return;
@@ -17371,8 +17412,15 @@ function setActionBtnImg(spanId, imgSrc, fallbackText = '', isWeapon = false) {
           return;
         }
         _saoFailedImgUrls.add(imgSrc);
+        if (!isWeapon) {
+          const sidMatch = String(imgSrc || '').match(/skills\/([^.?/]+)/);
+          img.onerror = null;
+          img.src = getSkillFallbackSvgDataUriV21214(sidMatch ? sidMatch[1] : spanId, fallbackText || '⚡');
+          if (btn) btn.classList.add(artCls);
+          return;
+        }
         delete el.dataset.iconSrc;
-        el.textContent = fallbackText || (isWeapon ? '⚔️' : '⚡');
+        el.textContent = fallbackText || '⚔️';
         if (btn) btn.classList.remove('has-skill-art', 'has-wep-art');
       };
       img.src = imgSrc;
@@ -17391,12 +17439,12 @@ function syncCombatActionButtonIcons(stats) {
   const wepSrc = (stats.wepItem ? getWeaponIconPath(stats.wepItem) : null)
     || `./assets/weapons/icons/${stats.wepType.id}_t0.png`;
   setActionBtnImg('atk-icon', wepSrc, stats.wepType.atkIcon, true);
-  setActionBtnImg('sk1-icon', stats.sk1?.id ? `./assets/skills/${stats.sk1.id}.png` : null, stats.sk1?.icon || '⚡', false);
+  setActionBtnImg('sk1-icon', stats.sk1?.id ? getSkillIconUrlV21214(stats.sk1.id) : null, stats.sk1?.icon || '⚡', false);
   const sk2Btn = document.getElementById('btn-skill2');
   const sk2Lbl = document.getElementById('sk2-label');
   const sk2Mp = document.getElementById('sk2-mp');
   if (stats.sk2?.id) {
-    setActionBtnImg('sk2-icon', `./assets/skills/${stats.sk2.id}.png`, stats.sk2.icon || '🌀', false);
+    setActionBtnImg('sk2-icon', getSkillIconUrlV21214(stats.sk2.id), stats.sk2.icon || '🌀', false);
     if (sk2Btn) sk2Btn.classList.remove('empty-skill-slot');
     if (sk2Lbl) sk2Lbl.textContent = stats.sk2.name.slice(0, 4).trim();
     if (sk2Mp) sk2Mp.textContent = getSkillMpCost(stats.sk2);
@@ -17410,7 +17458,7 @@ function syncCombatActionButtonIcons(stats) {
   const sk3Lbl = document.getElementById('sk3-label');
   const sk3Mp = document.getElementById('sk3-mp');
   if (stats.sk3?.id) {
-    setActionBtnImg('sk3-icon', `./assets/skills/${stats.sk3.id}.png`, stats.sk3.icon || '🌟', false);
+    setActionBtnImg('sk3-icon', getSkillIconUrlV21214(stats.sk3.id), stats.sk3.icon || '🌟', false);
     if (sk3Btn) sk3Btn.classList.remove('empty-skill-slot');
     if (sk3Lbl) sk3Lbl.textContent = stats.sk3.name.slice(0, 4).trim();
     if (sk3Mp) sk3Mp.textContent = getSkillMpCost(stats.sk3);
@@ -17420,7 +17468,7 @@ function syncCombatActionButtonIcons(stats) {
     if (sk3Lbl) sk3Lbl.textContent = '미장착';
     if (sk3Mp) sk3Mp.textContent = '-';
   }
-  setActionBtnImg('dodge-icon', './assets/skills/dodge.png', '💨', false);
+  setActionBtnImg('dodge-icon', getSkillIconUrlV21214('dodge'), '💨', false);
 
   const sk1Lbl = document.getElementById('sk1-label');
   if (sk1Lbl && stats.sk1) sk1Lbl.textContent = stats.sk1.name.slice(0, 4).trim();
@@ -19006,7 +19054,7 @@ function startDungeonCombat(dungeonId, opts = {}) {
   state.dungeonRelicCores = 0;
 
   const stats = getPlayerStats();
-  const spSlot = isOnlineMultiParty(save) ? getMyPartySpawnSlot(save) : { x: 0, z: 10.5 };
+  const spSlot = isOnlineMultiParty(save) ? getMyPartySpawnSlot(save) : { x: 0, z: 9.0 };
   state.player.x = spSlot.x; state.player.z = spSlot.z; state.player.rotY = Math.PI;
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
@@ -19307,7 +19355,7 @@ function startFloorCombat(floorNum, opts = {}) {
   state.enemyWakeTimer = 0;
 
   const stats = getPlayerStats();
-  const spSlot = isOnlineMultiParty(save) ? getMyPartySpawnSlot(save) : { x: 0, z: 10.5 };
+  const spSlot = isOnlineMultiParty(save) ? getMyPartySpawnSlot(save) : { x: 0, z: 9.0 };
   state.player.x = spSlot.x; state.player.z = spSlot.z; state.player.rotY = Math.PI;
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
@@ -19320,7 +19368,7 @@ function startFloorCombat(floorNum, opts = {}) {
   spawnAiSquad(stats);
 
   const bossMesh = buildBossMesh(floorNum);
-  bossMesh.position.set(0, 0, -7.0);
+  bossMesh.position.set(0, 0, -5.8);
   // V21.160 (-10% exec speed) + V21.163 (7F~10F Boss Attack Speed +15% -> / (0.90 * 1.15))
   if (bossMesh.userData?.animCtrl && typeof bossMesh.userData.animCtrl.triggerWindup === 'function' && !bossMesh.userData.animCtrl._windupScaledV21160) {
     const _origBossWindup = bossMesh.userData.animCtrl.triggerWindup.bind(bossMesh.userData.animCtrl);
@@ -19331,7 +19379,7 @@ function startFloorCombat(floorNum, opts = {}) {
   scene.add(bossMesh);
 
   state.boss = {
-    data: floorData, element: getSafeFloorBossElement(floorNum), x: 0, z: -7.0, rotY: 0,
+    data: floorData, element: getSafeFloorBossElement(floorNum), x: 0, z: -5.8, rotY: 0,
     hp: scaleEnemyHpForParty(floorData.maxHp), maxHp: scaleEnemyHpForParty(floorData.maxHp),
     stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: getFloorArchetypeV21201(floorNum) === 3 ? 1.50 : (floorNum >= 7 ? 2.12 : 2.55),
     lockedAimAng: null, summonedArcherCaptain: false, summonedWarriorCaptain: false,
@@ -19409,7 +19457,7 @@ function setMechanicBanner(_text) {
 }
 
 function isPointInCone(px, pz, bx, bz, radius, angle, halfArc = Math.PI / 4 + 0.08) {
-  const effR = (state?.combatType === 'boss' && state.boss && Math.abs(bx - state.boss.x) < 0.05 && Math.abs(bz - state.boss.z) < 0.05) ? Math.min(18.5, radius * 1.38) : radius;
+  const effR = (state?.combatType === 'boss' && state.boss && Math.abs(bx - state.boss.x) < 0.05 && Math.abs(bz - state.boss.z) < 0.05) ? Math.min(16.5, radius * 1.18) : radius;
   const dx = px - bx, dz = pz - bz;
   const d = Math.hypot(dx, dz);
   if (d > effR) return false;
@@ -19420,8 +19468,8 @@ function isPointInCone(px, pz, bx, bz, radius, angle, halfArc = Math.PI / 4 + 0.
 
 function isPointInLine(px, pz, bx, bz, length, width, angle) {
   const isGiantB = Boolean(state?.combatType === 'boss' && state.boss);
-  const effL = isGiantB ? Math.min(20.5, length * 1.24) : length;
-  const effW = isGiantB ? Math.min(7.8, width * 1.42) : width;
+  const effL = isGiantB ? Math.min(18.5, length * 1.12) : length;
+  const effW = isGiantB ? Math.min(6.2, width * 1.20) : width;
   const dx = px - bx, dz = pz - bz;
   const fx = Math.sin(angle), fz = Math.cos(angle);
   const along = dx * fx + dz * fz;
@@ -19455,13 +19503,13 @@ function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration,
   const isSafeOrShare = type === 'share' || color === 0x34d399 || color === 0x4ade80;
   if (state?.combatType === 'boss' && state.boss && !isSafeOrShare) {
     if (type === 'cone') {
-      radius = Math.min(18.5, radius * 1.38);
+      radius = Math.min(16.5, radius * 1.18);
     } else if (type === 'line') {
-      radius = Math.min(20.5, radius * 1.24);
-      width = Math.min(7.8, width * 1.42);
+      radius = Math.min(18.5, radius * 1.12);
+      width = Math.min(6.2, width * 1.20);
       giantExpandedLine = true;
     } else if (type === 'circle' && rawRadius <= 7.5 && Math.hypot(x - state.boss.x, z - state.boss.z) < 1.8) {
-      radius = Math.min(15.0, radius * 1.42);
+      radius = Math.min(12.5, radius * 1.20);
       giantExpandedCircle = true;
     }
   }
@@ -20315,7 +20363,7 @@ function performAttack(skillObj = null) {
     } else {
       if (state.combatType === 'boss' && state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed)) {
         const d = Math.hypot(state.boss.x - state.player.x, state.boss.z - state.player.z);
-        if (d < bestD + 4.2) { bestD = d; bestE = state.boss; }
+        if (d < bestD + 2.6) { bestD = d; bestE = state.boss; }
       }
       (state.mobs || []).forEach((m) => {
         if (!m || m.hp <= 0) return;
@@ -20897,7 +20945,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSl, minDotSl, 3.65)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSl, minDotSl, 2.25)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -21102,7 +21150,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeVa, minDotVa, 3.65)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeVa, minDotVa, 2.25)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -21303,7 +21351,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeHs, minDotHs, 3.65)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeHs, minDotHs, 2.25)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -21442,7 +21490,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSn, minDotSn, 3.65)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSn, minDotSn, 2.25)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -21586,7 +21634,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeNa, minDotNa, 3.65)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeNa, minDotNa, 2.25)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -21770,7 +21818,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeQp, minDotQp, 3.65)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeQp, minDotQp, 2.25)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -21955,7 +22003,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeLs, minDotLs, 3.65)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeLs, minDotLs, 2.25)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -22100,7 +22148,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSs, minDotSs, 3.65)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSs, minDotSs, 2.25)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -23207,7 +23255,7 @@ function performAttack(skillObj = null) {
         applyHitToBossEntity(m, false);
       });
     }
-    if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, liveAimX, liveAimZ, effBossMeleeRange, minDot, 3.65)) {
+    if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, liveAimX, liveAimZ, effBossMeleeRange, minDot, 2.25)) {
       applyHitToBossEntity(state.boss, false);
     }
   };
@@ -23562,7 +23610,7 @@ function spawnBatchABossSummonsV21207(floorNum, mobKind, mobName, count, cap, hp
   for (let i = 0; i < toSpawn; i++) {
     const spread = toSpawn === 1 ? 0 : ((i / (toSpawn - 1)) - 0.5) * 2.4;
     const ang = baseAng + spread;
-    const pt = { x: b.x + Math.sin(ang) * 6.4, z: b.z + Math.cos(ang) * 6.4 };
+    const pt = { x: b.x + Math.sin(ang) * 5.0, z: b.z + Math.cos(ang) * 5.0 };
     clampArenaPos(pt);
     const mMesh = buildMobMesh(floorNum, false, mobKind);
     mMesh.position.set(pt.x, 0, pt.z);
@@ -25797,6 +25845,218 @@ function updateMobs(dt) {
   }
 }
 
+
+// ==============================================================================
+// V21.214 ENHANCED BOSS SIGNATURE PATTERN & MOTION EXPANSION (ALL 1~30F!)
+// ==============================================================================
+function triggerEnhancedBossSignatureV21214(b, _bArch, bCtrl, dx, dz, dist, target) {
+  if (!b || b.hp <= 0 || state.combatType !== 'boss') return false;
+  if (b.forceNextEruption || b.forceNextGateLaser || b.forceNextSkyFall || b.forceNextArcaneRampage || b.forceNextOverheat || b.forceNextMaelstrom || b.forceNextFullBloom || b.forceNextStormCloud || b.forceNextCrimsonFloor || b.forceNextFullMoon || b.forceNextFrostFangs || b.forceNextGlacierBeam || b.forceNextSandstorm || b.forceNextCrystalPrison || b.forceNextGumihoLeap || b.forceNextSporeRain || b.forceNextCeilingDrop || b.forceNextTidal || b.forceNextCharge) {
+    return false;
+  }
+  if (b._usedExtraSigLast) { b._usedExtraSigLast = false; return false; }
+  if (Math.random() > 0.36) return false;
+
+  const THEME_COLOR_MAP = {
+    1: 0xf97316, 2: 0xd946ef, 3: 0xf97316, 4: 0xf59e0b, 5: 0x2dd4bf, 6: 0x4ade80, 7: 0xe2e8f0, 8: 0xf472b6, 9: 0x22d3ee, 10: 0xc084fc,
+    11: 0x60a5fa, 12: 0xf97316, 13: 0x84cc16, 14: 0xc084fc, 15: 0x22d3ee, 16: 0xf43f5e, 17: 0x38bdf8, 18: 0x67e8f9, 19: 0xfbbf24, 20: 0xe879f9,
+    21: 0xf97316, 22: 0xf59e0b, 23: 0xf9a8d4, 24: 0x818cf8, 25: 0xf97316, 26: 0x06b6d4, 27: 0xf472b6, 28: 0x38bdf8, 29: 0xef4444, 30: 0x93c5fd
+  };
+  const col = THEME_COLOR_MAP[_bArch] || 0x38bdf8;
+  const el = b.element || 'none';
+
+  const CROSS_ARCHS = new Set([2, 10, 12, 16, 18, 19, 24, 27, 29, 30]);
+  const DONUT_ARCHS = new Set([5, 6, 7, 8, 13, 15, 20, 22, 25, 26]);
+  const SPIRAL_ARCHS = new Set([3, 9, 12, 14, 18, 19, 23, 24, 28, 30]);
+  const LEAP_ARCHS = new Set([1, 4, 11, 13, 14, 15, 17, 21, 27, 29]);
+  const WHIRL_ARCHS = new Set([1, 2, 4, 11, 16, 17, 21, 25, 28]);
+
+  const pool = [];
+  if (CROSS_ARCHS.has(_bArch)) pool.push('cross_rift');
+  if (DONUT_ARCHS.has(_bArch)) pool.push('donut_shockwave');
+  if (SPIRAL_ARCHS.has(_bArch)) pool.push('spiral_barrage');
+  if (LEAP_ARCHS.has(_bArch)) pool.push('leap_trishock');
+  if (WHIRL_ARCHS.has(_bArch)) pool.push('whirl_tempest');
+  if (pool.length === 0) pool.push('cross_rift', 'donut_shockwave');
+
+  const filt = pool.filter((k) => k !== b._lastExtraSigKind);
+  const kind = (filt.length > 0 ? filt : pool)[Math.floor(Math.random() * (filt.length > 0 ? filt.length : pool.length))];
+  b._lastExtraSigKind = kind;
+  b._usedExtraSigLast = true;
+
+  const playMotion = (mType, mDur) => {
+    if (bCtrl?.triggerSpecialMotion) bCtrl.triggerSpecialMotion(mType, mDur);
+    else if (bCtrl?.triggerAttack) bCtrl.triggerAttack(1, mDur);
+  };
+
+  if (kind === 'cross_rift') {
+    const baseA = Math.atan2(dx, dz);
+    const dur = b.phase2 ? 0.92 : 1.08;
+    const len = 13.5; const w = 2.8;
+    b.rotY = baseA; b.mesh.rotation.y = baseA; b.lockedAimAng = baseA;
+    b.swingTimer = dur + (b.phase2 ? 1.35 : 0.55);
+    if (bCtrl?.triggerWindup) bCtrl.triggerWindup(dur);
+    setMechanicBanner('⚔️ [신규 패턴] 십자 교차 균열! 4방향 검기 경로 사이로 회피하세요!');
+    const fireCross = (offsetAng, isSecond) => {
+      for (let k = 0; k < 4; k++) {
+        const a = baseA + offsetAng + (k * Math.PI) / 2;
+        createTelegraph({
+          type: 'line', x: b.x, z: b.z, radius: len, width: w, angle: a, duration: dur, color: col,
+          onResolve: () => {
+            if (k === 0) {
+              if (!isSecond && !b.phase2) setMechanicBanner('');
+              if (isSecond) setMechanicBanner('');
+              if (state.boss && state.boss.hp > 0 && state.boss.staggeredTimer <= 0) {
+                playMotion('cross_cleave', 0.65);
+                state.shakeTimer = Math.max(state.shakeTimer || 0, 0.26);
+              }
+            }
+            if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+            const fx = Math.sin(a), fz = Math.cos(a);
+            combatVfx.spawnSaoSwordTrail({
+              startX: b.x + fx * 1.2, startZ: b.z + fz * 1.2,
+              endX: b.x + fx * 11.5, endZ: b.z + fz * 11.5,
+              y: 1.25, glowColor: col, coreColor: 0xffffff, width: 0.72, ringCount: 4, ringRadius: 0.9, duration: 0.36
+            });
+            if (!state.player.downed && isPointInLine(state.player.x, state.player.z, b.x, b.z, len, w, a)) {
+              damagePlayer(Math.round(b.data.atk * 1.18), el, b, { unblockable: true });
+            }
+          }
+        });
+      }
+    };
+    fireCross(0, false);
+    if (b.phase2) {
+      setTimeout(() => {
+        if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
+        setMechanicBanner('⚔️ [2페이즈 연속] X자 대각 균열! 십자 자리로 바로 이동하세요!');
+        fireCross(Math.PI / 4, true);
+      }, Math.round((dur + 0.35) * 1000));
+    }
+    return true;
+  }
+
+  if (kind === 'donut_shockwave') {
+    const innerSafe = 4.4;
+    const outerR = 11.2;
+    const dur = b.phase2 ? 1.10 : 1.28;
+    b.swingTimer = dur + 0.60;
+    if (bCtrl?.triggerWindup) bCtrl.triggerWindup(dur);
+    setMechanicBanner('💥 [신규 패턴] 외곽 충격파 링! 보스 바로 안쪽(초록 원)으로 파고들어 회피하세요!');
+    createTelegraph({ type: 'circle', x: b.x, z: b.z, radius: innerSafe, duration: dur, color: 0x34d399, onResolve: () => {} });
+    createTelegraph({
+      type: 'circle', x: b.x, z: b.z, radius: outerR, duration: dur, color: col,
+      onResolve: () => {
+        setMechanicBanner('');
+        if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+        playMotion('tremor_stomp', 0.72);
+        state.shakeTimer = Math.max(state.shakeTimer || 0, 0.34);
+        combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: col, maxRadius: outerR, duration: 0.46 });
+        const dP = Math.hypot(state.player.x - b.x, state.player.z - b.z);
+        if (!state.player.downed && dP > innerSafe && dP <= outerR) {
+          damagePlayer(Math.round(b.data.atk * 1.32), el, b, { unblockable: true });
+        } else if (!state.player.downed && dP <= innerSafe) {
+          spawnFloatingText('✨ 근접 안쪽 회피!', state.player.x, state.player.z, '#4ade80');
+        }
+      }
+    });
+    return true;
+  }
+
+  if (kind === 'spiral_barrage') {
+    const dur = 0.85;
+    b.swingTimer = 2.15;
+    playMotion('sky_cast', 1.85);
+    setMechanicBanner('🌀 [신규 패턴] 원소 나선 탄막! 회전하며 퍼지는 구체 사이를 회피·가드하세요!');
+    const waves = b.phase2 ? 3 : 2;
+    for (let wIdx = 0; wIdx < waves; wIdx++) {
+      setTimeout(() => {
+        if (wIdx === waves - 1) setMechanicBanner('');
+        if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
+        const orbCnt = 6;
+        const baseA = (wIdx * Math.PI) / orbCnt;
+        combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: col, maxRadius: 4.0, duration: 0.30 });
+        for (let k = 0; k < orbCnt; k++) {
+          const a = baseA + (k / orbCnt) * Math.PI * 2;
+          const fx = Math.sin(a), fz = Math.cos(a);
+          spawnBossProjectile(b.x + fx * 1.8, b.z + fz * 1.8, fx, fz, {
+            shape: 'orb', color: col, haloColor: 0xffffff, speed: b.phase2 ? 11.4 : 9.8,
+            maxDist: 17.5, hitRadius: 0.88, dmg: Math.round(b.data.atk * 0.90), sourceBoss: b
+          });
+        }
+      }, Math.round((dur + wIdx * 0.48) * 1000));
+    }
+    return true;
+  }
+
+  if (kind === 'leap_trishock') {
+    const landPt = { x: target.ref.x, z: target.ref.z };
+    clampArenaPos(landPt);
+    const jumpA = Math.atan2(landPt.x - b.x, landPt.z - b.z);
+    const prep = 0.50; const flt = 0.56; const tot = prep + flt;
+    const slamR = 4.2;
+    b.rotY = jumpA; b.mesh.rotation.y = jumpA; b.lockedAimAng = jumpA;
+    b.swingTimer = tot + 0.65;
+    playMotion('leap_slam', tot + 0.25);
+    setMechanicBanner('☄️ [신규 패턴] 도약 분쇄 + 3갈래 충격파! 착지 지점과 전방 3방향을 피하세요!');
+    createTelegraph({
+      type: 'circle', x: landPt.x, z: landPt.z, radius: slamR, duration: tot, color: col,
+      onResolve: () => {
+        setMechanicBanner('');
+        if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+        state.boss.x = landPt.x; state.boss.z = landPt.z; clampArenaPos(state.boss);
+        state.boss.mesh.position.set(state.boss.x, 0, state.boss.z); state.boss.leapArc = null;
+        state.shakeTimer = Math.max(state.shakeTimer || 0, 0.34);
+        combatVfx.spawnSkillWave({ x: landPt.x, z: landPt.z, color: col, maxRadius: slamR, duration: 0.42 });
+        if (!state.player.downed && Math.hypot(state.player.x - landPt.x, state.player.z - landPt.z) <= slamR) {
+          damagePlayer(Math.round(b.data.atk * 1.24), el, b, { unblockable: true });
+        }
+        [-0.48, 0, 0.48].forEach((off) => {
+          const fa = jumpA + off; const fx = Math.sin(fa), fz = Math.cos(fa);
+          spawnBossProjectile(landPt.x + fx * 1.5, landPt.z + fz * 1.5, fx, fz, {
+            shape: 'orb', color: col, haloColor: 0xfde047, speed: 12.2, maxDist: 14.5, hitRadius: 0.95,
+            dmg: Math.round(b.data.atk * 0.92), sourceBoss: b
+          });
+        });
+      }
+    });
+    setTimeout(() => {
+      if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
+      state.boss.leapArc = { startX: state.boss.x, startZ: state.boss.z, endX: landPt.x, endZ: landPt.z, dur: flt, timer: flt, arcH: 3.6 };
+    }, Math.round(prep * 1000));
+    return true;
+  }
+
+  const rad = b.phase2 ? 5.8 : 5.1;
+  const dur = 0.95;
+  b.swingTimer = dur + 0.65;
+  if (bCtrl?.triggerWindup) bCtrl.triggerWindup(dur);
+  setMechanicBanner('🌪️ [신규 패턴] 회전 폭풍 참격! 고속 회전 강타와 사방 검기를 회피하세요!');
+  createTelegraph({
+    type: 'circle', x: b.x, z: b.z, radius: rad, duration: dur, color: col,
+    onResolve: () => {
+      setMechanicBanner('');
+      if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+      playMotion('whirl_slash', 0.78);
+      state.shakeTimer = Math.max(state.shakeTimer || 0, 0.30);
+      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: col, maxRadius: rad, duration: 0.42 });
+      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xffffff, maxRadius: rad * 0.68, duration: 0.28 });
+      if (!state.player.downed && Math.hypot(state.player.x - b.x, state.player.z - b.z) <= rad) {
+        damagePlayer(Math.round(b.data.atk * 1.22), el, b, { unblockable: false });
+      }
+      for (let k = 0; k < 4; k++) {
+        const a = (b.rotY || 0) + (k * Math.PI) / 2;
+        const fx = Math.sin(a), fz = Math.cos(a);
+        spawnBossProjectile(b.x + fx * 1.8, b.z + fz * 1.8, fx, fz, {
+          shape: 'orb', color: col, haloColor: 0xffffff, speed: 11.2, maxDist: 15.0, hitRadius: 0.88,
+          dmg: Math.round(b.data.atk * 0.86), sourceBoss: b
+        });
+      }
+    }
+  });
+  return true;
+}
+
 function updateBoss(dt) {
   const b = state.boss;
   if (!b || b.hp <= 0) return;
@@ -26023,7 +26283,7 @@ function updateBoss(dt) {
     if (bCtrl?.setShellGuard) bCtrl.setShellGuard(b.shellGuardTimer > 0);
     if (b.shellWeakRing) {
       const fAng = typeof b.shellGuardFacingAng === 'number' ? b.shellGuardFacingAng : (b.rotY || 0);
-      b.shellWeakRing.position.set(b.x - Math.sin(fAng) * 4.8, 0.08, b.z - Math.cos(fAng) * 4.8);
+      b.shellWeakRing.position.set(b.x - Math.sin(fAng) * 3.4, 0.08, b.z - Math.cos(fAng) * 3.4);
       b.shellWeakRing.rotation.z = performance.now() * 0.0025;
       b.shellWeakRing.visible = b.shellGuardTimer > 0;
     }
@@ -28228,7 +28488,7 @@ function updateBoss(dt) {
     const preWallR = Math.hypot(b.x, b.z);
     clampArenaPos(b);
     b.mesh.position.set(b.x, 0, b.z);
-    if ((b.chargeType === 'bog_charge' || b.chargeType === 'knight_shield_charge') && preWallR >= 16.2 && !b.chargeHitPlayer) {
+    if ((b.chargeType === 'bog_charge' || b.chargeType === 'knight_shield_charge') && preWallR >= 14.8 && !b.chargeHitPlayer) {
       b.chargeTimer = 0;
       b.staggeredTimer = b.chargeType === 'bog_charge' ? 2.5 : 2.2;
       state.shakeTimer = 0.34;
@@ -28238,7 +28498,7 @@ function updateBoss(dt) {
     }
     b.mesh.rotation.y = b.rotY;
 
-    const hitR = (b.chargeHitR || 2.45) * 1.60;
+    const hitR = (b.chargeHitR || 2.45) * 1.25;
     const hitMult = b.chargeDmgMult || 1.35;
     if (!b.chargeHitPlayer && !state.player.downed && Math.hypot(state.player.x - b.x, state.player.z - b.z) <= hitR) {
       b.chargeHitPlayer = true;
@@ -28282,7 +28542,7 @@ function updateBoss(dt) {
     b.rotY = lerpAngle(b.rotY || 0, Math.atan2(dx, dz), Math.min(1, dt * 10));
     b.mesh.rotation.y = b.rotY;
     const stopDistMap = { 11: 3.10, 12: 3.15, 13: 3.85, 14: 3.55, 15: 4.45, 16: 3.35, 17: 3.45, 18: 4.20, 19: 4.10, 20: 4.45, 21: 4.15, 22: 4.45, 23: 4.20, 24: 4.35, 25: 4.40, 26: 4.55, 27: 3.15, 28: 4.20, 29: 3.65, 30: 3.55, 2: 2.95, 3: 5.20, 4: 3.55, 5: 3.95, 6: 4.35, 7: 4.15, 8: 4.25, 9: 4.15, 10: 4.25 };
-    const stopDist = Math.max(5.2, (stopDistMap[_bArch] || 3.20) * 1.55);
+    const stopDist = Math.max(3.8, (stopDistMap[_bArch] || 3.20) * 1.25);
     const stopGoal = stopDist - 0.15;
     const resumeDist = stopDist + 1.05;
 
@@ -28361,7 +28621,9 @@ function updateBoss(dt) {
     const f7PlusPatSpeed = Number(b.data?.floor || 0) >= 7 ? 1.20 : 1.0;
     b.actionTimer = Number((basePatternInterval / (0.70 * f7PlusPatSpeed)).toFixed(2));
 
-    if (isFloor10SkeletonKing) {
+    if (triggerEnhancedBossSignatureV21214(b, _bArch, bCtrl, dx, dz, dist, target)) {
+      // Enhanced signature move executed!
+    } else if (isFloor10SkeletonKing) {
       // === FLOOR 10 BOSS: IMMORTAL SKELETON LORD ROTATION (Phase 2 includes random recurring Phantom Guillotine!) ===
       const readySpecials = [];
       if ((b.f10CrossCd || 0) <= 0) readySpecials.push('skill_reaper_cross');
@@ -30191,7 +30453,7 @@ function updateBoss(dt) {
           new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
         );
         weakRing.rotation.x = -Math.PI / 2;
-        weakRing.position.set(b.x - Math.sin(b.rotY) * 4.8, 0.08, b.z - Math.cos(b.rotY) * 4.8);
+        weakRing.position.set(b.x - Math.sin(b.rotY) * 3.4, 0.08, b.z - Math.cos(b.rotY) * 3.4);
         scene.add(weakRing);
         b.shellWeakRing = weakRing;
         combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0x38bdf8, maxRadius: 6.2, duration: 0.45 });
@@ -30926,7 +31188,7 @@ function updateAllies(dt) {
     }
 
     const dx = goalX - a.x, dz = goalZ - a.z, dist = Math.hypot(dx, dz);
-    const desiredRange = (safeFlowerGoal || shareTg) ? 0.75 : (bossReflectActive && !targetTotem ? 7.8 : (targetTotem ? a.wep.range : (a.wep.range + 2.45)));
+    const desiredRange = (safeFlowerGoal || shareTg) ? 0.75 : (bossReflectActive && !targetTotem ? 6.4 : (targetTotem ? a.wep.range : (a.wep.range + 1.35)));
     a.atkTimer -= dt;
 
     let aMoving = false;
@@ -31785,7 +32047,7 @@ function ensureGuardButtonUI() {
   gBtn.className = 'act-btn guard has-skill-art';
   gBtn.innerHTML = `<span id="guard-icon"></span><small id="guard-label">가드</small><div id="cd-guard" class="cd-overlay"></div>`;
   combatCtrl.appendChild(gBtn);
-  setActionBtnImg('guard-icon', './assets/skills/guard.png', '🛡️', false);
+  setActionBtnImg('guard-icon', getSkillIconUrlV21214('guard'), '🛡️', false);
   if (!gBtn.querySelector('kbd.sao-pc-keycap')) {
     gBtn.querySelectorAll('span.sao-pc-keycap').forEach((x) => x.remove());
     const cap = document.createElement('kbd');
@@ -32442,7 +32704,7 @@ function startSkillChargeCast(slotIdx, skillObj) {
     } else {
       if (state.combatType === 'boss' && state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed)) {
         const d = Math.hypot(state.boss.x - state.player.x, state.boss.z - state.player.z);
-        if (d < bestD + 4.2) { bestD = d; bestE = state.boss; }
+        if (d < bestD + 2.6) { bestD = d; bestE = state.boss; }
       }
       (state.mobs || []).forEach((m) => {
         if (!m || m.hp <= 0) return;
@@ -32642,7 +32904,7 @@ document.querySelectorAll('.ping-btn').forEach((btn) => {
 });
 
 function clampArenaPos(ent) {
-  const maxR = isOpenFieldActive() ? OPEN_FIELD_RADIUS_V21189 : (state?.combatType === 'boss' ? 19.2 : 16.2);
+  const maxR = isOpenFieldActive() ? OPEN_FIELD_RADIUS_V21189 : (state?.combatType === 'boss' ? 17.4 : 16.2);
   const r = Math.hypot(ent.x, ent.z);
   if (r > maxR) { ent.x = (ent.x / r) * maxR; ent.z = (ent.z / r) * maxR; }
 }
@@ -34044,7 +34306,7 @@ function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
           ${sIdx > 0 ? `<button type="button" class="sao-sk3-unequip" data-unequip-slot="${sIdx}" title="해제">✕</button>` : ''}
         </div>
         <div class="sao-sk3-slot-body">
-          <img class="sao-sk3-slot-img" src="./assets/skills/${sid}.png" alt="${escapeSocialHtml(scaled.name)}" onerror="this.style.display='none'" />
+          <img class="sao-sk3-slot-img" src="${getSkillIconUrlV21214(sid)}" alt="${escapeSocialHtml(scaled.name)}" onerror="this.onerror=null;this.src=(window.__saoSkillFallbackUri?window.__saoSkillFallbackUri('${sid}','${escapeSocialHtml(scaled.icon || '⚡')}'):'');" />
           <div class="sao-sk3-slot-meta">
             <strong>${escapeSocialHtml(scaled.name)}</strong>
             <small>Lv.${skLv} · ${effCd.toFixed(1)}s</small>
@@ -34081,7 +34343,7 @@ function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
       <div class="sao-sk3-card${unl.unlocked ? '' : ' locked'}${equippedSlotIdx >= 0 ? ' is-equipped' : ''}">
         <div class="sao-sk3-card-top">
           <div class="sao-sk3-icon-box">
-            <img src="./assets/skills/${sid}.png" alt="${escapeSocialHtml(baseSk.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+            <img src="${getSkillIconUrlV21214(sid)}" alt="${escapeSocialHtml(baseSk.name)}" onerror="this.onerror=null;this.src=(window.__saoSkillFallbackUri?window.__saoSkillFallbackUri('${sid}','${escapeSocialHtml(baseSk.icon || '⚡')}'):'');" />
             <span class="sao-sk3-ico-fb" style="display:none">${baseSk.icon || '⚡'}</span>
             <span class="sao-sk3-req-lv ${unl.unlocked ? 'ok' : 'lock'}">Lv.${unl.reqLevel}</span>
           </div>
@@ -34574,8 +34836,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_214Note = {
+    version: 'v2.1.214 (현재 버전)',
+    date: '2026-12-14',
+    items: [
+      '[전체 조명·노출 대폭 밝기 개선 (필드·보스방·마을 전체)] 렌더러 노출(1.12→1.48)과 3점 광원(반구광+환경광+반대편 보조광+태양광)을 전면 강화하고, 6대 오픈필드와 1~30F 모든 보스방·던전의 어두운 배경·안개를 선명하고 밝게 보정했습니다',
+      '[스킬 아이콘 38종 전면 복구·교체 (전 무기 36스킬 + 회피·가드)] 128x128 고해상도 SAO 검기 스타일 스킬 아이콘 PNG 38종을 assets/skills/에 전부 수록하고 ?v=21214 캐시 갱신과 SVG 비상 폴백을 적용해 전투 HUD와 스킬창에서 아이콘 깨짐이 완전히 사라졌습니다',
+      '[보스 크기 40% 축소 (3.0x → 1.8x) & 히트박스·장판·카메라 정밀 동기화] 초대형 보스를 쾌적한 1.8배 크기로 조정하고 근접/투사체 히트박스(2.25m/+1.70m), 공격 장판 범위(1.12~1.20x), 아레나 반경(17.4m), HUD 높이 및 카메라 거리를 모두 1.8배 비율에 맞춰 재조정했습니다',
+      '[전 층 보스 신규 모션 5종 & 시그니처 패턴 대거 추가] 도약 분쇄(leap_slam)·회전 참격(whirl_slash)·교차 베기(cross_cleave)·공중 영창(sky_cast)·지진 밟기(tremor_stomp)와 상체·팔 본 모션을 강화하고, 1~30F 전 층 보스에 십자/X자 검기 균열·안쪽 안전 도넛 충격파·원소 나선 탄막·도약 3갈래 파동·회전 폭풍 참격 등 층별 신규 패턴을 추가했습니다'
+    ]
+  };
   const v2_1_213Note = {
-    version: 'v2.1.213 (현재 버전)',
+    version: 'v2.1.213',
     date: '2026-12-14',
     items: [
       '[긴급 핫픽스 — v21.212 로딩 5% 멈춤 TDZ ReferenceError 완전 해결] v21.212에서 추가된 오픈필드 지형 높이 함수(getOpenFieldGroundY)가 모듈 초기화 시점(createEarlyOpenFieldArena)에 아직 선언 전인 state 객체를 참조해 발생하던 ReferenceError(Cannot access state before initialization)를 제거하고, 전용 테마 상태 변수(_activeOpenFieldThemeIdV21213)로 분리했습니다',
@@ -37047,7 +37319,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -38674,7 +38946,7 @@ function animate(now) {
               }
             }
           }
-          if (!hitTarget && state.boss && state.boss.hp > 0 && Math.hypot(state.boss.x - p.x, state.boss.z - p.z) <= p.hitRadius + 2.85) {
+          if (!hitTarget && state.boss && state.boss.hp > 0 && Math.hypot(state.boss.x - p.x, state.boss.z - p.z) <= p.hitRadius + 1.70) {
             hitTarget = state.boss;
           }
         }
@@ -38919,7 +39191,7 @@ function animate(now) {
       // V21.200: Slightly wider 3rd-person camera distance in Boss Raids ONLY (+1.8~2.0m for clearer telegraph & pattern reads!)
       const isBossCamNow = state.combatType === 'boss';
       const baseDist = isBossCamNow
-        ? (vpB.isPortrait ? 17.8 : (vpB.isMobileLandscape ? 14.2 : 15.0))
+        ? (vpB.isPortrait ? 15.0 : (vpB.isMobileLandscape ? 11.8 : 12.4))
         : (vpB.isPortrait ? 11.6 : (vpB.isMobileLandscape ? 8.4 : 8.6));
       const minComfortDist = baseDist * 0.80;
       const basePitch = isBossCamNow
@@ -38929,7 +39201,7 @@ function animate(now) {
       const camDirX = Math.sin(combatTpsCam.yaw);
       const camDirZ = Math.cos(combatTpsCam.yaw);
 
-      const safeCamRadius = isOpenFieldActive() ? 96.0 : (isBossCamNow ? 29.0 : 21.5);
+      const safeCamRadius = isOpenFieldActive() ? 96.0 : (isBossCamNow ? 25.5 : 21.5);
       const pxNow = state.player.x;
       const pzNow = state.player.z;
       const bDot = pxNow * camDirX + pzNow * camDirZ;
@@ -39473,7 +39745,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.213';
+const SAO_CLIENT_VERSION = '2.1.214';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -48616,15 +48888,15 @@ function hideSaoLoadingScreen() {
 
 function collectEssentialSkillAndWeaponIconUrls() {
   const urls = new Set([
-    './assets/skills/dodge.png',
-    './assets/skills/guard.png'
+    getSkillIconUrlV21214('dodge'),
+    getSkillIconUrlV21214('guard')
   ]);
   // V21.166: Preload ONLY active 6-weapon roadmap skills (eliminates 60+ legacy deleted-skill 404 console errors!)
   if (typeof WEAPON_SKILL_ROADMAP_V2194 === 'object' && WEAPON_SKILL_ROADMAP_V2194) {
     Object.values(WEAPON_SKILL_ROADMAP_V2194).forEach((arr) => {
       if (Array.isArray(arr)) {
         arr.forEach((sid) => {
-          if (sid) urls.add(`./assets/skills/${sid}.png`);
+          if (sid) urls.add(getSkillIconUrlV21214(sid));
         });
       }
     });
@@ -48645,16 +48917,16 @@ function collectEssentialSkillAndWeaponIconUrls() {
 }
 
 function collectActiveCombatIconUrls() {
-  const urls = ['./assets/skills/dodge.png', './assets/skills/guard.png'];
+  const urls = [getSkillIconUrlV21214('dodge'), getSkillIconUrlV21214('guard')];
   try {
     if (save) {
       const stats = getPlayerStats();
       const wepSrc = (stats?.wepItem ? getWeaponIconPath(stats.wepItem) : null)
         || (stats?.wepType?.id ? `./assets/weapons/icons/${stats.wepType.id}_t0.png` : null);
       if (wepSrc) urls.push(wepSrc);
-      if (stats?.sk1?.id) urls.push(`./assets/skills/${stats.sk1.id}.png`);
-      if (stats?.sk2?.id) urls.push(`./assets/skills/${stats.sk2.id}.png`);
-      if (stats?.sk3?.id) urls.push(`./assets/skills/${stats.sk3.id}.png`);
+      if (stats?.sk1?.id) urls.push(getSkillIconUrlV21214(stats.sk1.id));
+      if (stats?.sk2?.id) urls.push(getSkillIconUrlV21214(stats.sk2.id));
+      if (stats?.sk3?.id) urls.push(getSkillIconUrlV21214(stats.sk3.id));
     }
   } catch {}
   return Array.from(new Set(urls));

@@ -1,9 +1,9 @@
 {
-  "version": "2.1.213",
+  "version": "2.1.214",
   "releasedAt": "2026-12-14",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 v21.212 로딩 5% 멈춤 원인(getOpenFieldGroundY TDZ ReferenceError) 긴급 수정 · 3중 로딩 워치독 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 전체 조명·노출 밝기 상향 · 스킬 아이콘 38종 복구 · 보스 크기 1.8배 최적화 · 보스 모션/패턴 확장 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "v21.212 로딩 5% 멈춤 긴급 수정: ① createEarlyOpenFieldArena 초기화 시 getOpenFieldGroundY()가 아직 미선언 상태인 state를 참조하던 TDZ ReferenceError 제거(_activeOpenFieldThemeIdV21213 분리 + 초기 호출 'forest' 명시) ② 모듈 최상단 전역 오류/11초 부팅 워치독 + 모든 로딩 화면 공용 진행률 하트비트·11.5초 강제 해제 타이머 도입 ③ ?v=21213 모듈 캐시 갱신"
+  "note": "1) 전체 조명·노출 대폭 밝게 개선(exposure 1.12→1.48, 3점 광원+환경광, 6대 오픈필드·1~30F 보스방/던전 밝기·안개 리프트) 2) 전 스킬 아이콘 38종(무기 36스킬+회피+가드) 신규 128x128 PNG 수록 + ?v=21214 캐시 갱신 + SVG 비상 폴백 복구 3) 보스 크기 40% 축소(3.0x→1.8x) + 히트박스·장판/패턴 범위·아레나·카메라·HUD 동시 동기화 4) 보스 신규 모션 5종(도약 분쇄·회전 참격·교차 베기·공중 영창·지진 밟기)+팔 본 스윙 및 전 층 시그니처 패턴(십자/X자 검기 균열·안쪽 안전 도넛 충격파·원소 나선 탄막·도약 3갈래 파동·회전 폭풍 참격) 추가"
 }
