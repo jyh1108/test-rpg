@@ -815,8 +815,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21211';
-import * as _saoCloudModule from './cloud.js?v=21211';
+} from './cloud.js?v=21212';
+import * as _saoCloudModule from './cloud.js?v=21212';
 import {
   initGuildUI,
   openGuildModal,
@@ -826,7 +826,7 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21211';
+import { createTownWorld } from './town.js?v=21212';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -867,7 +867,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21211';
+} from './batchAModels.js?v=21212';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -3663,7 +3663,10 @@ function toggleQuarterViewMode(forceVal = null) {
 }
 
 function applyQuarterViewCameraFrameV21198(dt, vpInfo, focusX, focusY, focusZ, shakeX = 0, shakeZ = 0) {
-  const baseDist = vpInfo.isPortrait ? 24.0 : (vpInfo.isMobileLandscape ? 20.5 : 21.5);
+  const isBossQv = state?.combatType === 'boss';
+  const baseDist = isBossQv
+    ? (vpInfo.isPortrait ? 29.5 : (vpInfo.isMobileLandscape ? 25.5 : 27.0))
+    : (vpInfo.isPortrait ? 24.0 : (vpInfo.isMobileLandscape ? 20.5 : 21.5));
   const dist = baseDist * Math.max(0.76, Math.min(1.28, saoQuarterViewV21198.zoom || 1.0));
   const pitch = saoQuarterViewV21198.pitch;
   const yaw = saoQuarterViewV21198.yaw;
@@ -5442,9 +5445,44 @@ const OPEN_FIELD_RADIUS_V21189 = 92.0;
 const OPEN_FIELD_SAFE_RADIUS_V21189 = 10.5;
 const OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189 = 10;
 
+const OPEN_FIELD_THEME_STYLES_V21212 = {
+  forest: {
+    skyHex: 0x8bd3ff, fogHex: 0xcdebfb, fogDensity: 0.0020, lightHex: 0xfff6e0, lightInt: 1.72,
+    cBase: 0x3f8c45, cHill: 0x52a64c, cAltA: 0x8c6d32, cAltB: 0x4a3b36, cRoad: 0xa68963, cPlaza: 0x8899a6,
+    safeHex: 0x34d399, coreHex: 0x6ee7b7, coreEmissive: 0x10b981, lampHex: 0xfef08a, plazaHex: 0x94a3b8
+  },
+  twilight_spore: {
+    skyHex: 0x522a38, fogHex: 0x733a44, fogDensity: 0.0044, lightHex: 0xffcfa8, lightInt: 1.62,
+    cBase: 0x4a353b, cHill: 0x66403c, cAltA: 0x2d4a36, cAltB: 0x2b1f3b, cRoad: 0x7a5c4d, cPlaza: 0x5e5466,
+    safeHex: 0xa3e635, coreHex: 0xd9f99d, coreEmissive: 0x65a30d, lampHex: 0xfb923c, plazaHex: 0x524659
+  },
+  coral_fortress: {
+    skyHex: 0x3895b8, fogHex: 0x6dc7e0, fogDensity: 0.0032, lightHex: 0xfff5db, lightInt: 1.74,
+    cBase: 0xc9b48a, cHill: 0x9e8c6b, cAltA: 0x1d7a8c, cAltB: 0x475569, cRoad: 0x8c7b65, cPlaza: 0x788496,
+    safeHex: 0x22d3ee, coreHex: 0x67e8f9, coreEmissive: 0x0891b2, lampHex: 0xfde047, plazaHex: 0x64748b
+  },
+  frost_desert: {
+    skyHex: 0x8ec2e8, fogHex: 0xc2def2, fogDensity: 0.0030, lightHex: 0xf4f9ff, lightInt: 1.76,
+    cBase: 0xd9eaf7, cHill: 0xb8d6ed, cAltA: 0xc7a063, cAltB: 0x3d4f63, cRoad: 0x94a3b8, cPlaza: 0xcbd5e1,
+    safeHex: 0x38bdf8, coreHex: 0xbae6fd, coreEmissive: 0x0284c7, lampHex: 0xfbbf24, plazaHex: 0x94a3b8
+  },
+  amethyst_lava: {
+    skyHex: 0x241333, fogHex: 0x3b1e4d, fogDensity: 0.0048, lightHex: 0xf0d6ff, lightInt: 1.68,
+    cBase: 0x2a1d38, cHill: 0x3d244d, cAltA: 0x47231d, cAltB: 0x3d352e, cRoad: 0x4f3d59, cPlaza: 0x453a54,
+    safeHex: 0xe879f9, coreHex: 0xf0abfc, coreEmissive: 0x9333ea, lampHex: 0xf97316, plazaHex: 0x473854
+  },
+  sky_moonlight: {
+    skyHex: 0x1a2747, fogHex: 0x2b3f6e, fogDensity: 0.0038, lightHex: 0xe8f0ff, lightInt: 1.78,
+    cBase: 0x33415c, cHill: 0x4b5c80, cAltA: 0x5c374c, cAltB: 0x23294d, cRoad: 0x94a3b8, cPlaza: 0xcbd5e1,
+    safeHex: 0x93c5fd, coreHex: 0xe0f2fe, coreEmissive: 0x3b82f6, lampHex: 0xf9a8d4, plazaHex: 0x94a3b8
+  }
+};
+
 const OPEN_FIELD_DEFS_V21189 = [
   {
     id: 'field_1t_early',
+    themeId: 'forest',
+    emblem: '🌲',
     tier: 1,
     name: '1T 초입던전 · 에메랄드 숲',
     shortName: '초입던전',
@@ -5454,25 +5492,13 @@ const OPEN_FIELD_DEFS_V21189 = [
     minUnlockedFloor: 1,
     maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
     recCpRange: '600 ~ 2,010',
-    desc: '3개 지역(1F 멧돼지 · 2F 회색 숲 늑대 · 3F 쌍검 고블린)마다 3군데씩 총 9개 사냥 스팟(54마리+네임드 3종)이 펼쳐진 대형 숲 오픈필드! 원하는 자리에서 자유롭게 파밍하세요.',
-    dropSummary: '1~3F 초입 장비 & 전용 재료(상아·은빛 송곳니·독침) · 네임드(65~90초 리젠) 처치 시 해당 층 보스 해금',
+    desc: '푸른 에메랄드 초원·소나무 숲·고블린 숲길이 펼쳐진 1~3F 초입 숲 오픈필드! 자유롭게 파밍하세요.',
+    dropSummary: '1~3F 초입 장비 & 전용 재료(상아·은빛 송곳니·독침) · 네임드 처치 시 해당 층 보스 해금',
     zones: [
       {
-        id: 'z1_boar',
-        floor: 1,
-        dungeonId: '1-1',
-        name: '1지역 · 에메랄드 초원 (1F 돼지 3구역)',
-        shortLabel: '1F 돼지구역',
-        color: '#4ade80',
-        cx: -40,
-        cz: 28,
-        radius: 36.0,
-        recCp: 600,
-        mobCount: 6,
-        mobName: '성난 들멧돼지',
-        namedName: '폭주한 거대 멧돼지',
-        mobRespawnSec: 6.5,
-        namedRespawnSec: 65.0,
+        id: 'z1_boar', floor: 1, dungeonId: '1-1', name: '1지역 · 에메랄드 초원 (1F 돼지)', shortLabel: '1F 돼지구역',
+        color: '#4ade80', cx: -40, cz: 28, radius: 36.0, recCp: 600, mobCount: 6,
+        mobName: '성난 들멧돼지', namedName: '폭주한 거대 멧돼지', mobRespawnSec: 6.5, namedRespawnSec: 65.0,
         camps: [
           { id: 'c1_a', label: '1F 초원 앞마당', cx: -26, cz: 22, radius: 14.0, mobCount: 6, hasNamed: false },
           { id: 'c1_b', label: '1F 서쪽 언덕',   cx: -54, cz: 14, radius: 14.5, mobCount: 6, hasNamed: false },
@@ -5480,21 +5506,9 @@ const OPEN_FIELD_DEFS_V21189 = [
         ]
       },
       {
-        id: 'z2_wolf',
-        floor: 2,
-        dungeonId: '2-1',
-        name: '2지역 · 안개 소나무 숲 (2F 늑대 3구역)',
-        shortLabel: '2F 늑대구역',
-        color: '#60a5fa',
-        cx: 47,
-        cz: 12,
-        radius: 37.0,
-        recCp: 1280,
-        mobCount: 6,
-        mobName: '회색 숲 늑대',
-        namedName: '무리의 알파 늑대',
-        mobRespawnSec: 7.0,
-        namedRespawnSec: 75.0,
+        id: 'z2_wolf', floor: 2, dungeonId: '2-1', name: '2지역 · 안개 소나무 숲 (2F 늑대)', shortLabel: '2F 늑대구역',
+        color: '#60a5fa', cx: 47, cz: 12, radius: 37.0, recCp: 1280, mobCount: 6,
+        mobName: '회색 숲 늑대', namedName: '무리의 알파 늑대', mobRespawnSec: 7.0, namedRespawnSec: 75.0,
         camps: [
           { id: 'c2_a', label: '2F 안개 숲 입구', cx: 32, cz: 10, radius: 14.0, mobCount: 6, hasNamed: false },
           { id: 'c2_b', label: '2F 동쪽 늑대길', cx: 58, cz: -8, radius: 14.5, mobCount: 6, hasNamed: false },
@@ -5502,21 +5516,9 @@ const OPEN_FIELD_DEFS_V21189 = [
         ]
       },
       {
-        id: 'z3_goblin',
-        floor: 3,
-        dungeonId: '3-1',
-        name: '3지역 · 붉은 숲길 고지대 (3F 고블린 3구역)',
-        shortLabel: '3F 고블린',
-        color: '#fb923c',
-        cx: -5,
-        cz: -47,
-        radius: 38.0,
-        recCp: 2010,
-        mobCount: 6,
-        mobName: '쌍검 고블린 약탈자',
-        namedName: '고블린 정찰대장',
-        mobRespawnSec: 7.5,
-        namedRespawnSec: 90.0,
+        id: 'z3_goblin', floor: 3, dungeonId: '3-1', name: '3지역 · 붉은 숲길 고지대 (3F 고블린)', shortLabel: '3F 고블린',
+        color: '#fb923c', cx: -5, cz: -47, radius: 38.0, recCp: 2010, mobCount: 6,
+        mobName: '쌍검 고블린 약탈자', namedName: '고블린 정찰대장', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
         camps: [
           { id: 'c3_a', label: '3F 고블린 초소', cx: -4,  cz: -34, radius: 14.5, mobCount: 6, hasNamed: false },
           { id: 'c3_b', label: '3F 북서 약탈지', cx: -36, cz: -52, radius: 14.5, mobCount: 6, hasNamed: false },
@@ -5527,17 +5529,19 @@ const OPEN_FIELD_DEFS_V21189 = [
   },
   {
     id: 'field_1t_mid',
+    themeId: 'twilight_spore',
+    emblem: '🍄',
     tier: 1,
-    name: '1T 중반던전 · 황혼 구릉과 포자 균열',
+    name: '1T 중반던전 · 황혼 포자 협곡',
     shortName: '중반던전',
     badge: '⚔️ 중반 (4~7F)',
-    color: '#38bdf8',
+    color: '#c084fc',
     comingSoon: false,
     minUnlockedFloor: 4,
     maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
     recCpRange: '3,690 ~ 9,610',
-    desc: '붉은 여우(4F) · 독포자 슬라임·버섯(5F) · 마그마 고블린(6F) · 동굴 박쥐·독거미(7F) 중반 통합 오픈필드!',
-    dropSummary: '4~7F 중반 장비 & 전용 재료(여우불 구슬·독포자 핵·비전 보주·암흑 독선) · 네임드 처치 시 해당 층 보스 해금',
+    desc: '황혼 구릉과 거대 포자 버섯·화산 바위·석회동굴이 어우러진 4~7F 중반 협곡 오픈필드!',
+    dropSummary: '4~7F 중반 장비 & 전용 재료(여우불 구슬·독포자 핵·비전 보주·암흑 독선)',
     zones: [
       {
         id: 'z4_fox', floor: 4, dungeonId: '4-1', name: '1지역 · 황혼 여우 구릉 (4F)', shortLabel: '4F 여우구역',
@@ -5561,33 +5565,31 @@ const OPEN_FIELD_DEFS_V21189 = [
         id: 'z6_magma', floor: 6, dungeonId: '6-1', name: '3지역 · 화산 마그마 단층 (6F)', shortLabel: '6F 화산구역',
         color: '#f97316', cx: -32, cz: -46, radius: 30.0, recCp: 7400, mobCount: 6,
         mobName: '마그마 고블린', namedName: '마그마 고블린 대장', mobRespawnSec: 7.5, namedRespawnSec: 85.0,
-        camps: [
-          { id: 'c6_a', label: '6F 용암 단층', cx: -36, cz: -50, radius: 15.0, mobCount: 6, hasNamed: true }
-        ]
+        camps: [{ id: 'c6_a', label: '6F 용암 단층', cx: -36, cz: -50, radius: 15.0, mobCount: 6, hasNamed: true }]
       },
       {
         id: 'z7_cave', floor: 7, dungeonId: '7-1', name: '4지역 · 침묵의 석회동굴 (7F)', shortLabel: '7F 동굴구역',
         color: '#c084fc', cx: 26, cz: -52, radius: 32.0, recCp: 9610, mobCount: 6,
         mobName: '동굴 박쥐·독거미', namedName: '거대 맹독 거미', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
-        camps: [
-          { id: 'c7_a', label: '7F 독거미 둥지', cx: 26, cz: -54, radius: 15.5, mobCount: 6, hasNamed: true }
-        ]
+        camps: [{ id: 'c7_a', label: '7F 독거미 둥지', cx: 26, cz: -54, radius: 15.5, mobCount: 6, hasNamed: true }]
       }
     ]
   },
   {
     id: 'field_1t_deep',
+    themeId: 'coral_fortress',
+    emblem: '🦀',
     tier: 1,
     name: '1T 심층던전 · 산호 석호와 관문 성채',
-    shortName: '심층던전',
-    badge: '🔥 심층 (8~10F)',
-    color: '#fbbf24',
+    shortName: '1T 심층던전',
+    badge: '🔥 1T 심층 (8~10F)',
+    color: '#22d3ee',
     comingSoon: false,
     minUnlockedFloor: 8,
     maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
     recCpRange: '11,330 ~ 20,350',
-    desc: '갑각 게·어인 전사(8F) · 오크 전초 기지(9F) · 강철 근위 병사(10F) 심층 통합 오픈필드!',
-    dropSummary: '8~10F 심층 장비 & 전용 재료(산호 갑각·강철 파편·기사 인장) · 네임드 처치 시 해당 층 보스 해금',
+    desc: '청록 산호 해안·오크 황무지·관문 성채 기둥과 붉은 깃발이 선 8~10F 1T 심층 오픈필드!',
+    dropSummary: '8~10F 심층 장비 & 전용 재료(산호 갑각·강철 파편·기사 인장)',
     zones: [
       {
         id: 'z8_lagoon', floor: 8, dungeonId: '8-1', name: '1지역 · 산호 해안 석호 (8F)', shortLabel: '8F 석호구역',
@@ -5617,6 +5619,132 @@ const OPEN_FIELD_DEFS_V21189 = [
         ]
       }
     ]
+  },
+  {
+    id: 'field_2t_early',
+    themeId: 'frost_desert',
+    emblem: '❄️',
+    tier: 2,
+    name: '2T 중층 초입 · 만년설과 모래 왕릉',
+    shortName: '2T 설원·사막',
+    badge: '❄️ 중층 (11~14F)',
+    color: '#7dd3fc',
+    comingSoon: false,
+    minUnlockedFloor: 11,
+    maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
+    recCpRange: '23,600 ~ 36,800',
+    desc: '만년설 빙하 첨탑과 고대 모래 왕릉 오벨리스크·안개 묘지가 공존하는 11~14F 중층 오픈필드!',
+    dropSummary: '11~14F 중층 장비 & 전용 재료(빙결 뿔·빙하 수정핵·황금 앙크·트롤 심장)',
+    zones: [
+      {
+        id: 'z11_snow', floor: 11, dungeonId: '11-1', name: '1지역 · 만년설 늑대 협곡 (11F)', shortLabel: '11F 설원구역',
+        color: '#7dd3fc', cx: -40, cz: 28, radius: 34.0, recCp: 23600, mobCount: 6,
+        mobName: '설원 늑대', namedName: '서리 송곳니 우두머리', mobRespawnSec: 7.0, namedRespawnSec: 85.0,
+        camps: [{ id: 'c11_a', label: '11F 만년설 협곡', cx: -38, cz: 32, radius: 15.5, mobCount: 6, hasNamed: true }]
+      },
+      {
+        id: 'z12_glacier', floor: 12, dungeonId: '12-1', name: '2지역 · 빙하 수정 동굴 (12F)', shortLabel: '12F 빙하구역',
+        color: '#38bdf8', cx: 47, cz: 12, radius: 34.0, recCp: 27400, mobCount: 6,
+        mobName: '얼음 정령', namedName: '상급 빙결 정령', mobRespawnSec: 7.0, namedRespawnSec: 85.0,
+        camps: [{ id: 'c12_a', label: '12F 빙하 수정굴', cx: 46, cz: 18, radius: 15.5, mobCount: 6, hasNamed: true }]
+      },
+      {
+        id: 'z13_desert', floor: 13, dungeonId: '13-1', name: '3지역 · 모래폭풍 왕릉 (13F)', shortLabel: '13F 사막구역',
+        color: '#f59e0b', cx: -32, cz: -46, radius: 32.0, recCp: 31800, mobCount: 6,
+        mobName: '사막 전갈·미라', namedName: '저주받은 전갈 수호자', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
+        camps: [{ id: 'c13_a', label: '13F 모래 왕릉', cx: -34, cz: -48, radius: 15.5, mobCount: 6, hasNamed: true }]
+      },
+      {
+        id: 'z14_crypt', floor: 14, dungeonId: '14-1', name: '4지역 · 잿빛 구울 묘지 (14F)', shortLabel: '14F 묘지구역',
+        color: '#94a3b8', cx: 28, cz: -50, radius: 32.0, recCp: 36800, mobCount: 6,
+        mobName: '굶주린 구울', namedName: '폭식하는 구울 대장', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
+        camps: [{ id: 'c14_a', label: '14F 잿빛 묘지', cx: 28, cz: -52, radius: 15.5, mobCount: 6, hasNamed: true }]
+      }
+    ]
+  },
+  {
+    id: 'field_2t_deep',
+    themeId: 'amethyst_lava',
+    emblem: '💎',
+    tier: 2,
+    name: '2T 중층 심층 · 자수정 광맥과 용암 관문',
+    shortName: '2T 심층(15~20F)',
+    badge: '💎 2T 심층 (15~20F)',
+    color: '#e879f9',
+    comingSoon: false,
+    minUnlockedFloor: 15,
+    maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
+    recCpRange: '42,700 ~ 89,800',
+    desc: '보라 자수정 첨탑·용암 현무암 균열·20층 청동 관문 회랑이 이어지는 15~20F 중층 심층 오픈필드!',
+    dropSummary: '15~20F 중층 심층 장비 & 전용 재료(자수정 코어·용암 비늘핵·관문 코어)',
+    zones: [
+      {
+        id: 'z16_amethyst', floor: 16, dungeonId: '16-1', name: '1지역 · 자수정 결정 광산 (16F)', shortLabel: '16F 자수정',
+        color: '#e879f9', cx: -40, cz: 28, radius: 34.0, recCp: 49500, mobCount: 6,
+        mobName: FLOOR16_MOB_NAME_V21208, namedName: '거대 자수정 골렘', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
+        camps: [{ id: 'c16_a', label: '16F 자수정 광맥', cx: -38, cz: 32, radius: 15.5, mobCount: 6, hasNamed: true }]
+      },
+      {
+        id: 'z18_worldtree', floor: 18, dungeonId: '18-1', name: '2지역 · 고대 세계수 습지 (17~18F)', shortLabel: '18F 세계수',
+        color: '#4ade80', cx: 47, cz: 12, radius: 34.0, recCp: 66700, mobCount: 6,
+        mobName: '고대 나무 골렘', namedName: '거대 이끼 나무 골렘', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
+        camps: [{ id: 'c18_a', label: '18F 세계수 숲', cx: 46, cz: 18, radius: 15.5, mobCount: 6, hasNamed: true }]
+      },
+      {
+        id: 'z19_lava', floor: 19, dungeonId: '19-1', name: '3지역 · 용암 도마뱀 화구 (19F)', shortLabel: '19F 용암화구',
+        color: '#f97316', cx: -32, cz: -46, radius: 32.0, recCp: 77400, mobCount: 6,
+        mobName: '화염 도마뱀', namedName: '불꽃 비늘 도마뱀 대장', mobRespawnSec: 7.5, namedRespawnSec: 92.0,
+        camps: [{ id: 'c19_a', label: '19F 용암 분화구', cx: -34, cz: -48, radius: 15.5, mobCount: 6, hasNamed: true }]
+      },
+      {
+        id: 'z20_gate', floor: 20, dungeonId: '20-1', name: '4지역 · 중층 관문 거신 회랑 (20F)', shortLabel: '20F 관문회랑',
+        color: '#fbbf24', cx: 28, cz: -50, radius: 34.0, recCp: 89800, mobCount: 6,
+        mobName: FLOOR20_MOB_NAME_V21210, namedName: '중층 파수꾼 골렘', mobRespawnSec: 8.0, namedRespawnSec: 95.0,
+        camps: [{ id: 'c20_a', label: '20F 관문 회랑', cx: 28, cz: -52, radius: 15.5, mobCount: 6, hasNamed: true }]
+      }
+    ]
+  },
+  {
+    id: 'field_3t_deep',
+    themeId: 'sky_moonlight',
+    emblem: '🌙',
+    tier: 3,
+    name: '3T 상층 심층 · 천공 정원과 월광 성채',
+    shortName: '3T 심층(21~30F)',
+    badge: '🌙 3T 심층 (21~30F)',
+    color: '#93c5fd',
+    comingSoon: false,
+    minUnlockedFloor: 21,
+    maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
+    recCpRange: '104,150 ~ 396,000',
+    desc: '벚꽃 천공 정원·마도 비전 첨탑·흑요석 성채·월광 대성당이 펼쳐지는 21~30F 최상층 심층 오픈필드!',
+    dropSummary: '21~30F 최상층 장비 & 전용 재료(천공 꽃핵·비전 룬핵·뇌운 번개핵·홍련 화염핵·만월 인장)',
+    zones: [
+      {
+        id: 'z21_sky', floor: 21, dungeonId: '21-1', name: '1지역 · 천공 정원 & 마도 탑 (21~22F)', shortLabel: '21~22F 천공',
+        color: '#f9a8d4', cx: -40, cz: 28, radius: 34.0, recCp: 104150, mobCount: 6,
+        mobName: '정원 파수꾼', namedName: '천공 정원 수호기사', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
+        camps: [{ id: 'c21_a', label: '21F 하늘 정원', cx: -38, cz: 32, radius: 15.5, mobCount: 6, hasNamed: true }]
+      },
+      {
+        id: 'z25_sakura', floor: 25, dungeonId: '25-1', name: '2지역 · 벚꽃 신사 & 태엽 요새 (23~25F)', shortLabel: '25F 벚꽃신사',
+        color: '#f472b6', cx: 47, cz: 12, radius: 34.0, recCp: 188500, mobCount: 6,
+        mobName: '벚꽃 낭인 무사', namedName: '홍매화 검호', mobRespawnSec: 7.5, namedRespawnSec: 92.0,
+        camps: [{ id: 'c25_a', label: '25F 벚꽃 신사', cx: 46, cz: 18, radius: 15.5, mobCount: 6, hasNamed: true }]
+      },
+      {
+        id: 'z28_obsidian', floor: 28, dungeonId: '28-1', name: '3지역 · 뇌운 첨탑 & 불의 성채 (27~28F)', shortLabel: '28F 불의성채',
+        color: '#ef4444', cx: -32, cz: -46, radius: 34.0, recCp: 294500, mobCount: 6,
+        mobName: '화염 성채 기사', namedName: '홍련 화염 지휘관', mobRespawnSec: 8.0, namedRespawnSec: 95.0,
+        camps: [{ id: 'c28_a', label: '28F 흑요석 성채', cx: -34, cz: -48, radius: 15.5, mobCount: 6, hasNamed: true }]
+      },
+      {
+        id: 'z29_moonlight', floor: 29, dungeonId: '29-1', name: '4지역 · 월광 대성당 (29~30F)', shortLabel: '29F 월광성당',
+        color: '#93c5fd', cx: 28, cz: -50, radius: 34.0, recCp: 341600, mobCount: 6,
+        mobName: '월광 은빛 기사', namedName: '월광 수호 기사단장', mobRespawnSec: 8.0, namedRespawnSec: 95.0,
+        camps: [{ id: 'c29_a', label: '29F 월광 회랑', cx: 28, cz: -52, radius: 15.5, mobCount: 6, hasNamed: true }]
+      }
+    ]
   }
 ];
 
@@ -5629,20 +5757,43 @@ function _ofSmoothstep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 
-function getOpenFieldGroundY(x, z) {
+function getOpenFieldGroundY(x, z, themeOverride = null) {
   const r = Math.hypot(x, z);
   const plazaMask = _ofSmoothstep(9.8, 16.5, r);
   if (plazaMask <= 0.0001) return 0;
 
+  const th = themeOverride || state?.openField?.def?.themeId || 'forest';
+  const rim = _ofSmoothstep(84.0, 99.0, r) * 4.8;
+  if (th === 'coral_fortress') {
+    const coast = 0.28 * Math.sin(x * 0.055) * Math.cos(z * 0.055);
+    const northPlat = 2.65 * _ofSmoothstep(-15, -45, z);
+    return Math.max(0, (coast + 0.15 + northPlat + rim * 0.85) * plazaMask);
+  }
+  if (th === 'twilight_spore') {
+    const ridges = 0.85 * Math.sin(x * 0.082) * Math.sin(z * 0.072) + 0.55 * Math.cos((x - z) * 0.048);
+    return Math.max(0, (ridges + 0.95 + rim * 1.15) * plazaMask);
+  }
+  if (th === 'frost_desert') {
+    const dunes = 0.90 * Math.sin(x * 0.055 + z * 0.032) + 0.45 * Math.cos(z * 0.085);
+    const alpinePeak = 2.4 * Math.exp(-((x + 42) * (x + 42) + (z - 22) * (z - 22)) / 1100);
+    return Math.max(0, (dunes + 0.72 + alpinePeak + rim) * plazaMask);
+  }
+  if (th === 'amethyst_lava') {
+    const crat = 0.68 * Math.cos(r * 0.11) + 0.48 * Math.sin(x * 0.075) * Math.cos(z * 0.075);
+    const northVolc = 2.2 * Math.exp(-((x + 12) * (x + 12) + (z + 48) * (z + 48)) / 1200);
+    return Math.max(0, (crat + 0.85 + northVolc + rim * 1.25) * plazaMask);
+  }
+  if (th === 'sky_moonlight') {
+    const terrace = Math.floor(_ofSmoothstep(18, 78, r) * 3) * 0.55 + 0.22 * Math.sin(x * 0.06) * Math.cos(z * 0.06);
+    return Math.max(0, (terrace + 0.25 + rim * 0.75) * plazaMask);
+  }
   const wave = 0.50 * Math.sin(x * 0.068) * Math.cos(z * 0.068) + 0.32 * Math.sin((x + z) * 0.044);
-  // Broad gentle hills under each of the 3 Grand Regions (with higher peaks toward outer Named camps!)
   const h1 = 1.45 * Math.exp(-((x + 36) * (x + 36) + (z - 28) * (z - 28)) / 920)
     + 1.15 * Math.exp(-((x + 40) * (x + 40) + (z - 48) * (z - 48)) / 420);
   const h2 = 1.85 * Math.exp(-((x - 45) * (x - 45) + (z - 12) * (z - 12)) / 960)
     + 1.25 * Math.exp(-((x - 52) * (x - 52) + (z - 34) * (z - 34)) / 440);
   const h3 = 2.45 * Math.exp(-((x + 5) * (x + 5) + (z + 46) * (z + 46)) / 1080)
     + 1.45 * Math.exp(-((x - 26) * (x - 26) + (z + 56) * (z + 56)) / 480);
-  const rim = _ofSmoothstep(84.0, 99.0, r) * 4.6;
   return Math.max(0, (wave + 0.32 + h1 + h2 + h3 + rim) * plazaMask);
 }
 
@@ -5771,29 +5922,7 @@ function createEarlyOpenFieldArena(parentScene) {
     root.add(pillar, orb);
   }
 
-  // 3) 9 Hunting Camp Rings & Named-Camp Landmark Beacons!
   const zoneBeacons = [];
-  allCamps.forEach((c) => {
-    const cy = getOpenFieldGroundY(c.cx, c.cz);
-    const colHex = new THREE.Color(c.color);
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(c.radius - 0.30, c.radius, 36),
-      new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: c.hasNamed ? 0.30 : 0.18, side: THREE.DoubleSide, depthWrite: false })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(c.cx, cy + 0.14, c.cz);
-    root.add(ring);
-
-    if (c.hasNamed) {
-      const crystal = new THREE.Mesh(
-        new THREE.ConeGeometry(0.58, 1.85, 6),
-        new THREE.MeshStandardMaterial({ color: colHex, emissive: colHex, emissiveIntensity: 0.78, roughness: 0.3 })
-      );
-      crystal.position.set(c.cx, cy + 2.6, c.cz);
-      root.add(crystal);
-      zoneBeacons.push({ mesh: crystal, baseY: cy + 2.6 });
-    }
-  });
 
   // 4) Instanced Lush Forest Trees (310 trees across 208m map — only 3 draw calls!)
   const treePositions = [];
@@ -5924,10 +6053,210 @@ function createEarlyOpenFieldArena(parentScene) {
   if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
   root.add(rockInst);
 
+  const forestPropsGrp = new THREE.Group();
+  root.remove(trunkInst, foliageLoInst, foliageHiInst, rockInst);
+  forestPropsGrp.add(trunkInst, foliageLoInst, foliageHiInst, rockInst);
+  root.add(forestPropsGrp);
+
+  const dynamicCampsGrp = new THREE.Group();
+  root.add(dynamicCampsGrp);
+  const themedPropGroups = { forest: forestPropsGrp };
+
+  const buildThemedOpenFieldProps = (themeId) => {
+    if (themedPropGroups[themeId]) return themedPropGroups[themeId];
+    const g = new THREE.Group();
+    g.visible = false;
+    const dObj = new THREE.Object3D();
+    const pts = treePositions;
+    const cnt = Math.min(220, pts.length);
+
+    if (themeId === 'twilight_spore') {
+      const stemI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.52, 3.2, 7), new THREE.MeshStandardMaterial({ color: 0xd6cfc7, roughness: 0.9 }), cnt);
+      const capI = new THREE.InstancedMesh(new THREE.ConeGeometry(2.3, 1.35, 9), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x3b0764, emissiveIntensity: 0.48, roughness: 0.72 }), cnt);
+      const cPurp = new THREE.Color(0x9333ea), cLime = new THREE.Color(0x65a30d), cAmb = new THREE.Color(0xd97706);
+      for (let i = 0; i < cnt; i++) {
+        const tp = pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = tp.s * 1.05;
+        dObj.position.set(tp.x, ty + 1.5 * sc, tp.z); dObj.scale.set(sc, sc, sc); dObj.rotation.set(0, i * 0.7, 0); dObj.updateMatrix();
+        stemI.setMatrixAt(i, dObj.matrix);
+        dObj.position.y = ty + 3.2 * sc; dObj.updateMatrix(); capI.setMatrixAt(i, dObj.matrix);
+        capI.setColorAt(i, i % 3 === 0 ? cLime : (i % 3 === 1 ? cPurp : cAmb));
+      }
+      stemI.instanceMatrix.needsUpdate = true; capI.instanceMatrix.needsUpdate = true;
+      if (capI.instanceColor) capI.instanceColor.needsUpdate = true;
+      g.add(stemI, capI);
+    } else if (themeId === 'coral_fortress') {
+      const lagoonWater = new THREE.Mesh(
+        new THREE.RingGeometry(18.0, 96.0, 48),
+        new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0e7490, emissiveIntensity: 0.25, transparent: true, opacity: 0.34, roughness: 0.22, depthWrite: false })
+      );
+      lagoonWater.rotation.x = -Math.PI / 2; lagoonWater.position.y = 0.22;
+      g.add(lagoonWater);
+      const colN = 70, corN = 120;
+      const pilI = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 6.8, 1.6), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85, metalness: 0.14 }), colN);
+      const banI = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 3.2), new THREE.MeshStandardMaterial({ color: 0xbe123c, emissive: 0x4c0519, emissiveIntensity: 0.38, side: THREE.DoubleSide }), colN);
+      const corI = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.35, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.74 }), corN);
+      const cPink = new THREE.Color(0xfb7185), cTeal = new THREE.Color(0x2dd4bf), cGold = new THREE.Color(0xfbbf24);
+      for (let i = 0; i < colN; i++) {
+        const tp = pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = 0.9 + (i % 3) * 0.28;
+        dObj.position.set(tp.x, ty + 3.2 * sc, tp.z); dObj.scale.set(sc, sc, sc); dObj.rotation.set(0, Math.atan2(-tp.x, -tp.z), 0); dObj.updateMatrix();
+        pilI.setMatrixAt(i, dObj.matrix);
+        dObj.position.set(tp.x, ty + 4.0 * sc, tp.z + 0.9); dObj.updateMatrix(); banI.setMatrixAt(i, dObj.matrix);
+      }
+      for (let i = 0; i < corN; i++) {
+        const tp = pts[colN + i] || pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = 0.8 + (i % 4) * 0.35;
+        dObj.position.set(tp.x, ty + 0.8 * sc, tp.z); dObj.scale.set(sc, sc * 1.4, sc); dObj.rotation.set(i, i * 0.5, 0); dObj.updateMatrix();
+        corI.setMatrixAt(i, dObj.matrix); corI.setColorAt(i, i % 3 === 0 ? cPink : (i % 3 === 1 ? cTeal : cGold));
+      }
+      pilI.instanceMatrix.needsUpdate = true; banI.instanceMatrix.needsUpdate = true; corI.instanceMatrix.needsUpdate = true;
+      if (corI.instanceColor) corI.instanceColor.needsUpdate = true;
+      g.add(pilI, banI, corI);
+    } else if (themeId === 'frost_desert') {
+      const half = Math.floor(cnt / 2);
+      const iceI = new THREE.InstancedMesh(new THREE.ConeGeometry(1.45, 5.8, 6), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.42, roughness: 0.22 }), half);
+      const obeI = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 6.2, 1.5), new THREE.MeshStandardMaterial({ color: 0xb88b54, roughness: 0.90 }), half);
+      for (let i = 0; i < half; i++) {
+        const tp = pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = tp.s * 1.05;
+        dObj.position.set(tp.x, ty + 2.6 * sc, tp.z); dObj.scale.set(sc, sc, sc); dObj.rotation.set(0.08, i, -0.06); dObj.updateMatrix();
+        iceI.setMatrixAt(i, dObj.matrix);
+      }
+      for (let i = 0; i < half; i++) {
+        const tp = pts[half + i] || pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = tp.s;
+        dObj.position.set(tp.x, ty + 2.8 * sc, tp.z); dObj.scale.set(sc, sc, sc); dObj.rotation.set(0, i * 0.5, (i % 3 === 0 ? 0.12 : 0)); dObj.updateMatrix();
+        obeI.setMatrixAt(i, dObj.matrix);
+      }
+      iceI.instanceMatrix.needsUpdate = true; obeI.instanceMatrix.needsUpdate = true;
+      g.add(iceI, obeI);
+    } else if (themeId === 'amethyst_lava') {
+      const lavaRim = new THREE.Mesh(
+        new THREE.RingGeometry(74.0, 98.0, 48),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xdc2626, emissiveIntensity: 0.65, roughness: 0.38, depthWrite: false })
+      );
+      lavaRim.rotation.x = -Math.PI / 2; lavaRim.position.y = 0.26;
+      g.add(lavaRim);
+      const crysN = 120, gateN = 80;
+      const crysI = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.5, 0), new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x7e22ce, emissiveIntensity: 0.78, roughness: 0.20 }), crysN);
+      const gateI = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 6.4, 1.6), new THREE.MeshStandardMaterial({ color: 0x44403c, emissive: 0x451a03, emissiveIntensity: 0.28, roughness: 0.82, metalness: 0.22 }), gateN);
+      for (let i = 0; i < crysN; i++) {
+        const tp = pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = 0.85 + (i % 4) * 0.35;
+        dObj.position.set(tp.x, ty + 2.0 * sc, tp.z); dObj.scale.set(sc * 0.75, sc * 2.2, sc * 0.75); dObj.rotation.set(0.14, i, -0.10); dObj.updateMatrix();
+        crysI.setMatrixAt(i, dObj.matrix);
+      }
+      for (let i = 0; i < gateN; i++) {
+        const tp = pts[crysN + i] || pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = 0.9 + (i % 3) * 0.25;
+        dObj.position.set(tp.x, ty + 3.0 * sc, tp.z); dObj.scale.set(sc, sc, sc); dObj.rotation.set(0, i * 0.4, 0); dObj.updateMatrix();
+        gateI.setMatrixAt(i, dObj.matrix);
+      }
+      crysI.instanceMatrix.needsUpdate = true; gateI.instanceMatrix.needsUpdate = true;
+      g.add(crysI, gateI);
+    } else if (themeId === 'sky_moonlight') {
+      const colN = 100, spN = 100;
+      const colI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.62, 0.78, 6.4, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65, metalness: 0.12 }), colN);
+      const bloI = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.1, 1), new THREE.MeshStandardMaterial({ color: 0xf9a8d4, emissive: 0x9d174d, emissiveIntensity: 0.30, roughness: 0.78 }), colN);
+      const arcI = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.3, 0), new THREE.MeshStandardMaterial({ color: 0x818cf8, emissive: 0x4338ca, emissiveIntensity: 0.88, roughness: 0.18 }), spN);
+      for (let i = 0; i < colN; i++) {
+        const tp = pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = 0.85 + (i % 3) * 0.24;
+        dObj.position.set(tp.x, ty + 3.1 * sc, tp.z); dObj.scale.set(sc, sc, sc); dObj.rotation.set(0, i, 0); dObj.updateMatrix();
+        colI.setMatrixAt(i, dObj.matrix);
+        dObj.position.y = ty + 6.4 * sc; dObj.scale.set(sc * 1.15, sc * 0.75, sc * 1.15); dObj.updateMatrix();
+        bloI.setMatrixAt(i, dObj.matrix);
+      }
+      for (let i = 0; i < spN; i++) {
+        const tp = pts[colN + i] || pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = 0.9 + (i % 3) * 0.32;
+        dObj.position.set(tp.x, ty + 2.8 * sc, tp.z); dObj.scale.set(sc * 0.7, sc * 2.2, sc * 0.7); dObj.rotation.set(0, i * 0.6, 0); dObj.updateMatrix();
+        arcI.setMatrixAt(i, dObj.matrix);
+      }
+      colI.instanceMatrix.needsUpdate = true; bloI.instanceMatrix.needsUpdate = true; arcI.instanceMatrix.needsUpdate = true;
+      g.add(colI, bloI, arcI);
+    }
+    root.add(g);
+    themedPropGroups[themeId] = g;
+    return g;
+  };
+
+  const applyTheme = (themeId = 'forest', fDef = null) => {
+    const style = OPEN_FIELD_THEME_STYLES_V21212[themeId] || OPEN_FIELD_THEME_STYLES_V21212.forest;
+    const colAttr = tGeo.attributes.color;
+    const cB = new THREE.Color(style.cBase);
+    const cH = new THREE.Color(style.cHill);
+    const cA = new THREE.Color(style.cAltA);
+    const cAlt = new THREE.Color(style.cAltB);
+    const cRd = new THREE.Color(style.cRoad);
+    const cPl = new THREE.Color(style.cPlaza);
+    for (let i = 0; i < posAttr.count; i++) {
+      const vx = posAttr.getX(i), vz = posAttr.getZ(i);
+      const vy = getOpenFieldGroundY(vx, vz, themeId);
+      posAttr.setY(i, vy);
+      const r = Math.hypot(vx, vz);
+      const dZ2 = Math.hypot(vx - 47, vz - 12);
+      const dZ3 = Math.hypot(vx + 5, vz + 47);
+      let roadDist = 999;
+      for (let ri = 0; ri < roadSegs.length; ri++) {
+        const s = roadSegs[ri];
+        const d = distPointToSeg(vx, vz, s[0], s[1], s[2], s[3]);
+        if (d < roadDist) roadDist = d;
+      }
+      tmpC.copy(cB).lerp(cH, Math.min(1, vy / 3.8));
+      if (dZ2 < 46) tmpC.lerp(cA, (1 - dZ2 / 46) * 0.68);
+      if (dZ3 < 48) tmpC.lerp(cAlt, (1 - dZ3 / 48) * 0.78);
+      if (roadDist < 3.6 && r > 8.5) tmpC.lerp(cRd, (1 - roadDist / 3.6) * 0.68);
+      if (r < 11.2) tmpC.lerp(cPl, _ofSmoothstep(11.2, 8.8, r) * 0.65);
+      const nShade = 0.94 + ((Math.sin(vx * 0.38) * Math.cos(vz * 0.38)) * 0.06);
+      colAttr.setXYZ(i, tmpC.r * nShade, tmpC.g * nShade, tmpC.b * nShade);
+    }
+    posAttr.needsUpdate = true;
+    colAttr.needsUpdate = true;
+    tGeo.computeVertexNormals();
+
+    plazaDisc.material.color.setHex(style.plazaHex);
+    safeRingMat.color.setHex(style.safeHex);
+    sanctCore.material.color.setHex(style.coreHex);
+    sanctCore.material.emissive.setHex(style.coreEmissive);
+    lampMat.color.setHex(style.lampHex);
+
+    const activeProps = buildThemedOpenFieldProps(themeId);
+    Object.values(themedPropGroups).forEach((grp) => { grp.visible = (grp === activeProps); });
+
+    while (dynamicCampsGrp.children.length > 0) {
+      const ch = dynamicCampsGrp.children.pop();
+      if (ch.geometry) ch.geometry.dispose();
+      if (ch.material) ch.material.dispose();
+    }
+    zoneBeacons.length = 0;
+    const zList = Array.isArray(fDef?.zones) ? fDef.zones : zoneSpecs;
+    zList.forEach((z) => {
+      const camps = Array.isArray(z.camps) && z.camps.length > 0
+        ? z.camps
+        : [{ id: z.id, cx: z.cx, cz: z.cz, radius: z.radius || 15, hasNamed: true }];
+      camps.forEach((c) => {
+        const cy = getOpenFieldGroundY(c.cx, c.cz, themeId);
+        const colHex = new THREE.Color(z.color || '#38bdf8');
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry((c.radius || 15) - 0.32, c.radius || 15, 36),
+          new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: c.hasNamed ? 0.36 : 0.20, side: THREE.DoubleSide, depthWrite: false })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(c.cx, cy + 0.16, c.cz);
+        dynamicCampsGrp.add(ring);
+        if (c.hasNamed) {
+          const crystal = new THREE.Mesh(
+            new THREE.ConeGeometry(0.62, 1.95, 6),
+            new THREE.MeshStandardMaterial({ color: colHex, emissive: colHex, emissiveIntensity: 0.82, roughness: 0.28 })
+          );
+          crystal.position.set(c.cx, cy + 2.7, c.cz);
+          dynamicCampsGrp.add(crystal);
+          zoneBeacons.push({ mesh: crystal, baseY: cy + 2.7 });
+        }
+      });
+    });
+
+    return style;
+  };
+
   parentScene.add(root);
 
   return {
     root,
+    applyTheme,
     setVisible(vis) {
       root.visible = Boolean(vis);
     },
@@ -6090,17 +6419,36 @@ function spawnOpenFieldMobUnitV21189(zone, isNamed = false, slotIdx = 0, camp = 
   const _ofArch = getFloorArchetypeV21201(zone.floor);
   let _ofMobKind = null;
   if (isNamed) {
-    if (_ofArch === 14) _ofMobKind = 'spider_midboss';
-    else if (_ofArch === 15) _ofMobKind = 'reef_crab_midboss';
-    else if (_ofArch === 16) _ofMobKind = 'knight_mid';
-    else if (_ofArch === 13) _ofMobKind = 'mushroom_mob';
-    else if (_ofArch === 12) _ofMobKind = 'fox_mob';
+    const namedMap = {
+      5: 'ghoul', 6: 'tree_golem', 8: 'bog_golem', 9: 'sea_occultist',
+      12: 'fox_mob', 13: 'mushroom_mob', 14: 'spider_midboss', 15: 'reef_crab_midboss', 16: 'knight_mid',
+      17: 'wolf_mid_frostfang', 18: 'frost_spirit_mid', 19: 'scorpion_midboss', 20: 'crystal_golem_mid',
+      21: 'lava_lizard_mid', 22: 'gate_golem_mid', 23: 'garden_guardian_mid', 24: 'arcane_golem_mid',
+      25: 'floor23_mid', 26: 'floor24_mid', 27: 'floor25_mid', 28: 'floor27_mid', 29: 'floor28_mid', 30: 'floor29_mid'
+    };
+    _ofMobKind = namedMap[_ofArch] || null;
   } else {
     if (_ofArch === 12) _ofMobKind = 'fox_mob';
     else if (_ofArch === 13) _ofMobKind = (slotIdx % 2 === 0 ? 'slime_mob' : 'mushroom_mob');
     else if (_ofArch === 14) _ofMobKind = (slotIdx % 2 === 0 ? 'bat_mob' : 'spider_mob');
     else if (_ofArch === 15) _ofMobKind = (slotIdx % 2 === 0 ? 'crab_mob' : 'fishman_mob');
     else if (_ofArch === 16) _ofMobKind = 'knight_mob';
+    else if (_ofArch === 17) _ofMobKind = 'wolf_mob_snow';
+    else if (_ofArch === 18) _ofMobKind = 'ice_spirit_mob';
+    else if (_ofArch === 19) _ofMobKind = (slotIdx % 2 === 0 ? 'scorpion_mob' : 'mummy_mob');
+    else if (_ofArch === 20) _ofMobKind = 'crystal_golem_mob';
+    else if (_ofArch === 21) _ofMobKind = 'lava_lizard_mob';
+    else if (_ofArch === 22) _ofMobKind = 'gate_golem_mob';
+    else if (_ofArch === 23) _ofMobKind = 'garden_guardian_mob';
+    else if (_ofArch === 24) _ofMobKind = 'arcane_golem_mob';
+    else if (_ofArch === 25) _ofMobKind = 'floor23_mob';
+    else if (_ofArch === 26) _ofMobKind = 'floor24_mob';
+    else if (_ofArch === 27) _ofMobKind = 'floor25_mob';
+    else if (_ofArch === 28) _ofMobKind = 'floor27_mob';
+    else if (_ofArch === 29) _ofMobKind = 'floor28_mob';
+    else if (_ofArch === 30) _ofMobKind = 'floor29_mob';
+    else if (_ofArch === 5) _ofMobKind = 'ghoul';
+    else if (_ofArch === 6) _ofMobKind = 'tree_golem';
   }
   const mesh = buildMobMesh(zone.floor, isNamed, _ofMobKind);
   const gy = getOpenFieldGroundY(pt.x, pt.z);
@@ -6563,14 +6911,14 @@ async function startOpenFieldV21189(fieldId = 'field_1t_early', opts = {}) {
   }
 
   if (!opts.assetsReady && isGlbEnabled()) {
-    const legacyNeed = fieldId === 'field_1t_mid'
-      ? ['kirito', 'yuuki', 'warrior_sword_shield', 'magma_goblin']
-      : (fieldId === 'field_1t_deep'
-          ? ['kirito', 'yuuki', 'warrior_sword_shield', 'orc_warrior', 'orc_archer']
-          : ['kirito', 'yuuki', 'warrior_sword_shield', 'pig_base', 'goblin_dual']);
-    const needKeys = legacyNeed.filter((k) => !isGlbReady(k));
-    const needWolf = fieldId === 'field_1t_early' && !isWolfPackGlbReadyV21202('wolf_mob');
-    const batchAArchs = fieldId === 'field_1t_mid' ? [12, 13, 14] : (fieldId === 'field_1t_deep' ? [15, 16] : []);
+    const zoneArchs = Array.from(new Set((fDef.zones || []).map((z) => getFloorArchetypeV21201(z.floor)).filter(Boolean)));
+    const legacyNeedSet = new Set(['kirito', 'yuuki', 'warrior_sword_shield']);
+    zoneArchs.forEach((a) => {
+      (FLOOR_REQUIRED_GLB_KEYS[a] || []).forEach((k) => legacyNeedSet.add(k));
+    });
+    const needKeys = Array.from(legacyNeedSet).filter((k) => !isGlbReady(k));
+    const needWolf = zoneArchs.includes(11) && !isWolfPackGlbReadyV21202('wolf_mob');
+    const batchAArchs = zoneArchs.filter((a) => a >= 12);
     const needBatchA = batchAArchs.flatMap((a) => getMissingBatchAKeysForArch(a));
     if (needKeys.length > 0 || needWolf || needBatchA.length > 0) {
       showSaoLoadingScreen(`${fDef.shortName} // LOADING`, `${fDef.shortName} 3D 몬스터 에셋 불러오는 중...`, 16);
@@ -6667,13 +7015,13 @@ async function startOpenFieldV21189(fieldId = 'field_1t_early', opts = {}) {
 
   setCombatArenaVisual(0, false, null);
   arenaGroup.visible = false;
+  const appliedOfStyle = earlyOpenFieldArena.applyTheme(fDef.themeId || 'forest', fDef);
   earlyOpenFieldArena.setVisible(true);
-  // Bright sunlit daytime forest sky & soft sky-blue horizon fog (zero dark/black upper sky!)
-  scene.background.setHex(0x8bd3ff);
-  scene.fog.color.setHex(0xcdebfb);
-  scene.fog.density = 0.0020;
-  dirLight.color.setHex(0xfff6e0);
-  dirLight.intensity = 1.72;
+  scene.background.setHex(appliedOfStyle.skyHex);
+  scene.fog.color.setHex(appliedOfStyle.fogHex);
+  scene.fog.density = appliedOfStyle.fogDensity;
+  dirLight.color.setHex(appliedOfStyle.lightHex);
+  dirLight.intensity = appliedOfStyle.lightInt;
   document.getElementById('hud-floor-tag').textContent = `FIELD // ${fDef.shortName}`;
 
   (fDef.zones || []).forEach((zone) => {
@@ -6697,7 +7045,7 @@ async function startOpenFieldV21189(fieldId = 'field_1t_early', opts = {}) {
   }
   syncOpenFieldPeersFromPresenceV21189();
   drawOpenFieldMinimapV21189();
-  showToast(`🌲 [${fDef.name}] 입장! 1F 초원 · 2F 숲길 · 3F 고지대 중 원하는 사냥터를 골라 사냥하세요!`);
+  showToast(`${fDef.emblem || '🌲'} [${fDef.name}] 입장! 각 구역 몬스터와 네임드를 자유롭게 사냥하세요!`);
   updateHud();
 }
 
@@ -8599,8 +8947,10 @@ function buildMobMesh(floorNum, isMidBoss = false, mobKind = null) {
   return new THREE.Group();
 }
 
-// Smart Boss Builder (V21.201 Archetype-Routed · Preserves ALL existing boss GLB models at their new floors!)
-function buildBossMesh(floorNum) {
+// V21.212 Giant Boss Scale Multiplier (3.0x bigger bosses across ALL 1~30F!)
+const BOSS_GIANT_SCALE_MULT_V21212 = 3.0;
+
+function _buildBossMeshCoreV21212(floorNum) {
   const arch = getFloorArchetypeV21201(floorNum);
   if (arch === 1) {
     const glb = createAnimatedGlbModel('forest_pig', { scale: 0.106, isBoss: true });
@@ -8697,6 +9047,16 @@ function buildBossMesh(floorNum) {
   }
   console.warn(`[SAO Floor Reorg] Blocked geometric boss fallback on floor ${floorNum} (arch=${arch})`);
   return new THREE.Group();
+}
+
+function buildBossMesh(floorNum) {
+  const m = _buildBossMeshCoreV21212(floorNum);
+  if (m && m.scale) {
+    m.scale.multiplyScalar(BOSS_GIANT_SCALE_MULT_V21212);
+    m.userData = m.userData || {};
+    m.userData.giantBossScaleMult = BOSS_GIANT_SCALE_MULT_V21212;
+  }
+  return m;
 }
 
 function setDuelArenaVisual() {
@@ -10493,7 +10853,7 @@ function updateBossWorldHud(bossObj, w, h, modalOpen) {
 
   const gKey = bossObj.mesh?.userData?.glbKey;
   const hudYMap = { floor23_boss: 5.10, floor24_boss: 5.35, floor24_boss_alt: 4.15, floor25_boss: 3.95, floor27_boss: 4.45, floor27_boss_alt: 4.10, floor28_boss: 4.20, floor29_boss: 3.95, lava_lizard_boss: 4.35, gate_golem_boss: 5.15, garden_guardian_boss: 4.85, arcane_golem_boss: 5.15, wolf_boss_frostlord: 3.85, glacia_boss: 4.55, ice_golem_boss_alt: 4.65, ice_dragon_boss_alt: 4.10, pharaoh_boss: 4.15, crystal_golem_boss: 5.05, gumiho_boss: 3.55, bog_boss: 4.25, arachne_boss: 3.20, crab_king_boss: 3.45, kraken_boss_alt: 4.65, knight_boss: 4.15, werewolf_boss: 4.05, boss_tree_golem: 4.90, skeleton_king_boss: 4.80, flower_tree_golem_boss: 4.68, undead_pirate_boss: 4.68, bone_golem_boss: 4.35, ashen_troll: 4.10, forest_pig: 4.20, goblin_assassin: 3.30 };
-  const hudY = hudYMap[gKey] || 3.75;
+  const hudY = Math.min(11.2, (hudYMap[gKey] || 3.75) * 2.25);
   _mobProjVec.set(bossObj.x, hudY, bossObj.z).project(camera);
   _bossSideProjVec.set(bossObj.x, hudY + 0.10, bossObj.z).project(camera);
 
@@ -16310,7 +16670,7 @@ function clearCombatEntities() {
   clearAllRemotePeers();
   if (typeof clearAllTownCrowdPeers === 'function') clearAllTownCrowdPeers();
   if (typeof hideSelfTownChatBubble === 'function') hideSelfTownChatBubble();
-  if (state.boss) { removeBossShieldDome(state.boss); if (state.boss.mesh) scene.remove(state.boss.mesh); state.boss = null; }
+  if (state.boss) { removeBossShieldDome(state.boss); if (state.boss.shellWeakRing) { scene.remove(state.boss.shellWeakRing); state.boss.shellWeakRing.geometry?.dispose(); state.boss.shellWeakRing.material?.dispose(); state.boss.shellWeakRing = null; } if (state.boss.mesh) scene.remove(state.boss.mesh); state.boss = null; }
   clearPlayerRootSnare();
   clearFloor8BossEffects();
   clearFloor9BossEffects();
@@ -18575,7 +18935,7 @@ function startDungeonCombat(dungeonId, opts = {}) {
   state.dungeonRelicCores = 0;
 
   const stats = getPlayerStats();
-  const spSlot = isOnlineMultiParty(save) ? getMyPartySpawnSlot(save) : { x: 0, z: 8 };
+  const spSlot = isOnlineMultiParty(save) ? getMyPartySpawnSlot(save) : { x: 0, z: 10.5 };
   state.player.x = spSlot.x; state.player.z = spSlot.z; state.player.rotY = Math.PI;
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
@@ -18876,7 +19236,7 @@ function startFloorCombat(floorNum, opts = {}) {
   state.enemyWakeTimer = 0;
 
   const stats = getPlayerStats();
-  const spSlot = isOnlineMultiParty(save) ? getMyPartySpawnSlot(save) : { x: 0, z: 8 };
+  const spSlot = isOnlineMultiParty(save) ? getMyPartySpawnSlot(save) : { x: 0, z: 10.5 };
   state.player.x = spSlot.x; state.player.z = spSlot.z; state.player.rotY = Math.PI;
   state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
   state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
@@ -18889,7 +19249,7 @@ function startFloorCombat(floorNum, opts = {}) {
   spawnAiSquad(stats);
 
   const bossMesh = buildBossMesh(floorNum);
-  bossMesh.position.set(0, 0, -5);
+  bossMesh.position.set(0, 0, -7.0);
   // V21.160 (-10% exec speed) + V21.163 (7F~10F Boss Attack Speed +15% -> / (0.90 * 1.15))
   if (bossMesh.userData?.animCtrl && typeof bossMesh.userData.animCtrl.triggerWindup === 'function' && !bossMesh.userData.animCtrl._windupScaledV21160) {
     const _origBossWindup = bossMesh.userData.animCtrl.triggerWindup.bind(bossMesh.userData.animCtrl);
@@ -18900,7 +19260,7 @@ function startFloorCombat(floorNum, opts = {}) {
   scene.add(bossMesh);
 
   state.boss = {
-    data: floorData, element: getSafeFloorBossElement(floorNum), x: 0, z: -5, rotY: 0,
+    data: floorData, element: getSafeFloorBossElement(floorNum), x: 0, z: -7.0, rotY: 0,
     hp: scaleEnemyHpForParty(floorData.maxHp), maxHp: scaleEnemyHpForParty(floorData.maxHp),
     stagger: 0, staggeredTimer: 0, phase2: false, castingSpecial: false, actionTimer: getFloorArchetypeV21201(floorNum) === 3 ? 1.50 : (floorNum >= 7 ? 2.12 : 2.55),
     lockedAimAng: null, summonedArcherCaptain: false, summonedWarriorCaptain: false,
@@ -18978,21 +19338,25 @@ function setMechanicBanner(_text) {
 }
 
 function isPointInCone(px, pz, bx, bz, radius, angle, halfArc = Math.PI / 4 + 0.08) {
+  const effR = (state?.combatType === 'boss' && state.boss && Math.abs(bx - state.boss.x) < 0.05 && Math.abs(bz - state.boss.z) < 0.05) ? Math.min(18.5, radius * 1.38) : radius;
   const dx = px - bx, dz = pz - bz;
   const d = Math.hypot(dx, dz);
-  if (d > radius) return false;
+  if (d > effR) return false;
   if (d <= 0.9) return true;
   const dot = (dx / d) * Math.sin(angle) + (dz / d) * Math.cos(angle);
   return dot >= Math.cos(halfArc);
 }
 
 function isPointInLine(px, pz, bx, bz, length, width, angle) {
+  const isGiantB = Boolean(state?.combatType === 'boss' && state.boss);
+  const effL = isGiantB ? Math.min(20.5, length * 1.24) : length;
+  const effW = isGiantB ? Math.min(7.8, width * 1.42) : width;
   const dx = px - bx, dz = pz - bz;
   const fx = Math.sin(angle), fz = Math.cos(angle);
   const along = dx * fx + dz * fz;
-  if (along < -0.6 || along > length + 0.6) return false;
+  if (along < -0.6 || along > effL + 0.6) return false;
   const perp = Math.abs(dx * fz - dz * fx);
-  return perp <= (width * 0.5) + 0.35;
+  return perp <= (effW * 0.5) + 0.35;
 }
 
 function disposeTelegraph(tg) {
@@ -19013,6 +19377,23 @@ function clearAllTelegraphs() {
 }
 
 function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration, color, onResolve }) {
+  const rawRadius = radius;
+  const rawWidth = width;
+  let giantExpandedCircle = false;
+  let giantExpandedLine = false;
+  const isSafeOrShare = type === 'share' || color === 0x34d399 || color === 0x4ade80;
+  if (state?.combatType === 'boss' && state.boss && !isSafeOrShare) {
+    if (type === 'cone') {
+      radius = Math.min(18.5, radius * 1.38);
+    } else if (type === 'line') {
+      radius = Math.min(20.5, radius * 1.24);
+      width = Math.min(7.8, width * 1.42);
+      giantExpandedLine = true;
+    } else if (type === 'circle' && rawRadius <= 7.5 && Math.hypot(x - state.boss.x, z - state.boss.z) < 1.8) {
+      radius = Math.min(15.0, radius * 1.42);
+      giantExpandedCircle = true;
+    }
+  }
   const group = new THREE.Group();
   // V21.160 (-10% exec speed) + V21.163 (7F~10F Boss Attack Speed +15%!)
   const isF7PlusBossExec = state?.combatType === 'boss' && !isOnlineClient(save) && Number(state.boss?.data?.floor || 0) >= 7;
@@ -19183,7 +19564,7 @@ function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration,
   scene.add(group);
 
   state.telegraphs.push({
-    type, x, z, radius, width, angle,
+    type, x, z, radius, width, angle, rawRadius, rawWidth, giantExpandedCircle, giantExpandedLine,
     timer: safeDur, maxDuration: safeDur,
     mesh: group, fillMesh, leadMesh, fillMat, borderMat, leadMat,
     onResolve
@@ -19863,7 +20244,7 @@ function performAttack(skillObj = null) {
     } else {
       if (state.combatType === 'boss' && state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed)) {
         const d = Math.hypot(state.boss.x - state.player.x, state.boss.z - state.player.z);
-        if (d < bestD + 1.5) { bestD = d; bestE = state.boss; }
+        if (d < bestD + 4.2) { bestD = d; bestE = state.boss; }
       }
       (state.mobs || []).forEach((m) => {
         if (!m || m.hp <= 0) return;
@@ -20445,7 +20826,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, staggerGain, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSl, minDotSl, 1.24)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSl, minDotSl, 3.65)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -20650,7 +21031,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeVa, minDotVa, 1.12)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeVa, minDotVa, 3.65)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -20851,7 +21232,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeHs, minDotHs, 1.35)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeHs, minDotHs, 3.65)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -20990,7 +21371,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSn, minDotSn, 1.28)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSn, minDotSn, 3.65)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -21134,7 +21515,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeNa, minDotNa, 1.40)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeNa, minDotNa, 3.65)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -21318,7 +21699,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeQp, minDotQp, 1.25)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeQp, minDotQp, 3.65)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -21503,7 +21884,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeLs, minDotLs, 1.35)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeLs, minDotLs, 3.65)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -21648,7 +22029,7 @@ function performAttack(skillObj = null) {
             damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
           );
         }
-        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSs, minDotSs, 1.42)) {
+        if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, aimX, aimZ, hitRangeSs, minDotSs, 3.65)) {
           const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
           let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
           if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -22755,7 +23136,7 @@ function performAttack(skillObj = null) {
         applyHitToBossEntity(m, false);
       });
     }
-    if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, liveAimX, liveAimZ, effBossMeleeRange, minDot, 1.25)) {
+    if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && isTargetInAimCone(state.boss.x, state.boss.z, liveAimX, liveAimZ, effBossMeleeRange, minDot, 3.65)) {
       applyHitToBossEntity(state.boss, false);
     }
   };
@@ -23093,16 +23474,24 @@ function triggerFloor5SummonRoar(isCaptain = false) {
 
 function spawnBatchABossSummonsV21207(floorNum, mobKind, mobName, count, cap, hpMult = 0.72, waveCol = 0x60a5fa) {
   if (!state.boss || state.combatType !== 'boss') return 0;
+  const bRef = state.boss;
+  const nowMs = Date.now();
+  if ((bRef._bossSummonWavesUsed || 0) >= 2) return 0;
+  if (bRef._lastBossSummonAt && (nowMs - bRef._lastBossSummonAt) < 32000) return 0;
+  const reducedCap = Math.min(cap, 2);
+  const reducedCount = Math.max(1, Math.min(2, Math.floor((count || 1) * 0.5)));
   const alive = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
-  const toSpawn = Math.max(0, Math.min(count, cap - alive));
+  const toSpawn = Math.max(0, Math.min(reducedCount, reducedCap - alive));
   if (toSpawn <= 0) return 0;
+  bRef._bossSummonWavesUsed = (bRef._bossSummonWavesUsed || 0) + 1;
+  bRef._lastBossSummonAt = nowMs;
   const dg = DUNGEONS[`${floorNum}-1`] || { mobHp: 500, mobAtk: 100 };
   const b = state.boss;
   const baseAng = Math.atan2(state.player.x - b.x, state.player.z - b.z);
   for (let i = 0; i < toSpawn; i++) {
     const spread = toSpawn === 1 ? 0 : ((i / (toSpawn - 1)) - 0.5) * 2.4;
     const ang = baseAng + spread;
-    const pt = { x: b.x + Math.sin(ang) * 4.2, z: b.z + Math.cos(ang) * 4.2 };
+    const pt = { x: b.x + Math.sin(ang) * 6.4, z: b.z + Math.cos(ang) * 6.4 };
     clampArenaPos(pt);
     const mMesh = buildMobMesh(floorNum, false, mobKind);
     mMesh.position.set(pt.x, 0, pt.z);
@@ -23180,7 +23569,7 @@ function spawnFloor5BossGhoul(isCaptain = false) {
   const _bFl5 = state.boss?.data?.floor || 14;
   const dg5 = DUNGEONS[`${_bFl5}-1`] || { mobHp: 1200, mobAtk: 140, midBossHp: 3200, midBossAtk: 210 };
   const b = state.boss;
-  const count = isCaptain ? 1 : 2;
+  const count = 1;
   for (let i = 0; i < count; i++) {
     const offAng = isCaptain ? 0.65 : (i === 0 ? -1.05 : 1.05);
     const spawnAng = Math.atan2(state.player.x - b.x, state.player.z - b.z) + offAng;
@@ -23406,18 +23795,19 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
   // V21.186: Common passive Boss DR (-10% P1 / -40% P2) REMOVED for transparent damage & epic HP pools!
   // V21.207 8F Crab King Boss: Shell Guard (5s Front -65% DR, Back 1.35x Weakpoint!)
   if (_bArchDmg === 15 && (state.boss.shellGuardTimer || 0) > 0 && !fromRemote) {
-    const bFx = Math.sin(state.boss.rotY || 0);
-    const bFz = Math.cos(state.boss.rotY || 0);
+    const lockAng = typeof state.boss.shellGuardFacingAng === 'number' ? state.boss.shellGuardFacingAng : (state.boss.rotY || 0);
+    const bFx = Math.sin(lockAng);
+    const bFz = Math.cos(lockAng);
     const pDx = state.player.x - state.boss.x;
     const pDz = state.player.z - state.boss.z;
     const pLen = Math.hypot(pDx, pDz) || 1;
     const frontDot = (pDx * bFx + pDz * bFz) / pLen;
-    if (frontDot < -0.15) {
-      dmg = Math.max(1, Math.round(dmg * 1.35));
-      spawnFloatingText('💥 등 뒤 약점! (+35%)', state.boss.x, state.boss.z, '#fde047');
+    if (frontDot < 0.15) {
+      dmg = Math.max(1, Math.round(dmg * 1.45));
+      spawnFloatingText('💥 등 뒤 약점! (+45%)', state.boss.x, state.boss.z, '#fde047');
     } else {
       dmg = Math.max(1, Math.round(dmg * 0.35));
-      spawnFloatingText('🛡️ 껍질 방어! (등 뒤를 노리세요)', state.boss.x, state.boss.z, '#38bdf8');
+      spawnFloatingText('🛡️ 정면 껍질 방어! (등 뒤 노란 원으로)', state.boss.x, state.boss.z, '#38bdf8');
     }
   }
 
@@ -23632,10 +24022,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       state.boss.summonedArcherCaptain = true;
       spawnFloor4BossCaptain('orc_archer');
     }
-    if (!state.boss.summonedWarriorCaptain && state.boss.hp <= state.boss.maxHp * 0.25) {
-      state.boss.summonedWarriorCaptain = true;
-      spawnFloor4BossCaptain('orc_warrior');
-    }
+    // V21.212: Reduced Orc Boss summons to 1 wave (75% only)
   }
   if (!state.boss.phase2 && state.boss.hp <= state.boss.maxHp * 0.5) {
     if (state.boss.data.mechanicType === 'emperor_phase2') {
@@ -23828,7 +24215,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       showToast('🐺 HP 50% 이하! 웨어울프 블러드문 광폭화 & 늑대 무리 소집!');
       if (!state.boss.summonedWolfPack) {
         state.boss.summonedWolfPack = true;
-        spawnFloor2WerewolfPack(2);
+        spawnFloor2WerewolfPack(1);
       }
     } else if (_bArchDmg === 2) {
       state.boss.phase2 = true;
@@ -25028,8 +25415,8 @@ function updateMobs(dt) {
           m.atkTimer = 2.35;
           if (mCtrl) mCtrl.triggerAttack(0, 0.72);
           m.swingTimer = 0.72;
-          if (m.f12MidSeq % 3 === 0 && alive12 < 4) {
-            const need = Math.min(2, 4 - alive12);
+          if (m.f12MidSeq % 5 === 0 && alive12 < 2) {
+            const need = Math.min(1, 2 - alive12);
             for (let si = 0; si < need; si++) {
               const angS = Math.random() * Math.PI * 2;
               const pt = { x: m.x + Math.cos(angS) * 3.0, z: m.z + Math.sin(angS) * 3.0 };
@@ -25563,7 +25950,22 @@ function updateBoss(dt) {
   if ((b.shellGuardTimer || 0) > 0) {
     b.shellGuardTimer = Math.max(0, b.shellGuardTimer - dt);
     if (bCtrl?.setShellGuard) bCtrl.setShellGuard(b.shellGuardTimer > 0);
-    if (b.shellGuardTimer <= 0) setMechanicBanner('');
+    if (b.shellWeakRing) {
+      const fAng = typeof b.shellGuardFacingAng === 'number' ? b.shellGuardFacingAng : (b.rotY || 0);
+      b.shellWeakRing.position.set(b.x - Math.sin(fAng) * 4.8, 0.08, b.z - Math.cos(fAng) * 4.8);
+      b.shellWeakRing.rotation.z = performance.now() * 0.0025;
+      b.shellWeakRing.visible = b.shellGuardTimer > 0;
+    }
+    if (b.shellGuardTimer <= 0) {
+      b.shellGuardFacingAng = null;
+      if (b.shellWeakRing) {
+        scene.remove(b.shellWeakRing);
+        if (b.shellWeakRing.geometry) b.shellWeakRing.geometry.dispose();
+        if (b.shellWeakRing.material) b.shellWeakRing.material.dispose();
+        b.shellWeakRing = null;
+      }
+      setMechanicBanner('');
+    }
   }
   if ((b.f10FinalCastTimer || 0) > 0) {
     b.f10FinalCastTimer = Math.max(0, b.f10FinalCastTimer - dt);
@@ -27755,7 +28157,7 @@ function updateBoss(dt) {
     const preWallR = Math.hypot(b.x, b.z);
     clampArenaPos(b);
     b.mesh.position.set(b.x, 0, b.z);
-    if ((b.chargeType === 'bog_charge' || b.chargeType === 'knight_shield_charge') && preWallR >= 13.75 && !b.chargeHitPlayer) {
+    if ((b.chargeType === 'bog_charge' || b.chargeType === 'knight_shield_charge') && preWallR >= 16.2 && !b.chargeHitPlayer) {
       b.chargeTimer = 0;
       b.staggeredTimer = b.chargeType === 'bog_charge' ? 2.5 : 2.2;
       state.shakeTimer = 0.34;
@@ -27765,7 +28167,7 @@ function updateBoss(dt) {
     }
     b.mesh.rotation.y = b.rotY;
 
-    const hitR = b.chargeHitR || 2.45;
+    const hitR = (b.chargeHitR || 2.45) * 1.60;
     const hitMult = b.chargeDmgMult || 1.35;
     if (!b.chargeHitPlayer && !state.player.downed && Math.hypot(state.player.x - b.x, state.player.z - b.z) <= hitR) {
       b.chargeHitPlayer = true;
@@ -27797,12 +28199,19 @@ function updateBoss(dt) {
   const bossAttackingNow = b.castingSpecial || b.swingTimer > 0 || bossRushingNow || bossAnimBusy || hasDirTelegraph || (Array.isArray(b.pendingStabs) && b.pendingStabs.length > 0);
 
   let bossMoving = false;
-  if (!bossAttackingNow) {
+  const isCrabShellLocked = Boolean(isFloor8CrabKing && (b.shellGuardTimer || 0) > 0);
+  if (isCrabShellLocked) {
+    b.isChasing = false;
+    if (typeof b.shellGuardFacingAng === 'number') {
+      b.rotY = b.shellGuardFacingAng;
+      b.mesh.rotation.y = b.rotY;
+    }
+  } else if (!bossAttackingNow) {
     b.lockedAimAng = null;
     b.rotY = lerpAngle(b.rotY || 0, Math.atan2(dx, dz), Math.min(1, dt * 10));
     b.mesh.rotation.y = b.rotY;
     const stopDistMap = { 11: 3.10, 12: 3.15, 13: 3.85, 14: 3.55, 15: 4.45, 16: 3.35, 17: 3.45, 18: 4.20, 19: 4.10, 20: 4.45, 21: 4.15, 22: 4.45, 23: 4.20, 24: 4.35, 25: 4.40, 26: 4.55, 27: 3.15, 28: 4.20, 29: 3.65, 30: 3.55, 2: 2.95, 3: 5.20, 4: 3.55, 5: 3.95, 6: 4.35, 7: 4.15, 8: 4.25, 9: 4.15, 10: 4.25 };
-    const stopDist = stopDistMap[_bArch] || 3.20;
+    const stopDist = Math.max(5.2, (stopDistMap[_bArch] || 3.20) * 1.55);
     const stopGoal = stopDist - 0.15;
     const resumeDist = stopDist + 1.05;
 
@@ -27851,7 +28260,7 @@ function updateBoss(dt) {
   }
 
   b.actionTimer -= dt;
-  if (b.actionTimer <= 0 && !bossAttackingNow) {
+  if (b.actionTimer <= 0 && !bossAttackingNow && !isCrabShellLocked) {
     const mech = b.data.mechanicType;
     const isFloor1Boar = _bArch === 1;
     const basePatternInterval = (isFloor4Gumiho || isFloor5Bog || isFloor7Arachne || isFloor8CrabKing || isFloor10Knight || isFloor11FrostWolf || isFloor12Glacia || isFloor13Pharaoh || isFloor16CrystalGolem || isFloor19LavaLord || isFloor20GateColossus || isFloor21SkyGuardian || isFloor22ArcaneGolem || isFloor23MechaLord || isFloor24Leviathan || isFloor25SakuraBlade || isFloor27Volteon || isFloor28CrimsonLord || isFloor29MoonPaladin)
@@ -28101,7 +28510,7 @@ function updateBoss(dt) {
     } else if (isFloor23MechaLord) {
       const aliveSum23 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool23 = ['gear_spin', 'steam_blast'];
-      if (aliveSum23 === 0) pool23.push('mecha_summon');
+      if (aliveSum23 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool23.push('mecha_summon');
       if (b.phase2) pool23.push('overheat_blasts', 'overheat_blasts');
       const filt23 = pool23.filter((sk) => sk !== b.b23Last);
       const pick23 = b.forceNextOverheat ? ((b.forceNextOverheat = false), 'overheat_blasts') : filt23[Math.floor(Math.random() * filt23.length)];
@@ -28174,7 +28583,7 @@ function updateBoss(dt) {
     } else if (isFloor24Leviathan) {
       const aliveSum24 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool24 = ['abyss_wave', 'tentacle_slams'];
-      if (aliveSum24 <= 2) pool24.push('abyss_summon');
+      if (aliveSum24 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool24.push('abyss_summon');
       if (b.phase2) pool24.push('maelstrom', 'maelstrom');
       const filt24 = pool24.filter((sk) => sk !== b.b24Last);
       const pick24 = b.forceNextMaelstrom ? ((b.forceNextMaelstrom = false), 'maelstrom') : filt24[Math.floor(Math.random() * filt24.length)];
@@ -28251,7 +28660,7 @@ function updateBoss(dt) {
     } else if (isFloor25SakuraBlade) {
       const aliveSum25 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool25 = ['sakura_4slash', 'iai_dash'];
-      if (aliveSum25 <= 2) pool25.push('ronin_summon');
+      if (aliveSum25 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool25.push('ronin_summon');
       if (b.phase2) pool25.push('full_bloom_slashes', 'full_bloom_slashes');
       const filt25 = pool25.filter((sk) => sk !== b.b25Last);
       const pick25 = b.forceNextFullBloom ? ((b.forceNextFullBloom = false), 'full_bloom_slashes') : filt25[Math.floor(Math.random() * filt25.length)];
@@ -28335,7 +28744,7 @@ function updateBoss(dt) {
     } else if (isFloor27Volteon) {
       const aliveSum27 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool27 = ['lightning_strikes', 'chain_lightning'];
-      if (aliveSum27 <= 2) pool27.push('storm_summon');
+      if (aliveSum27 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool27.push('storm_summon');
       if (b.phase2) pool27.push('thundercloud_storm', 'thundercloud_storm');
       const filt27 = pool27.filter((sk) => sk !== b.b27Last);
       const pick27 = b.forceNextStormCloud ? ((b.forceNextStormCloud = false), 'thundercloud_storm') : filt27[Math.floor(Math.random() * filt27.length)];
@@ -28415,7 +28824,7 @@ function updateBoss(dt) {
     } else if (isFloor28CrimsonLord) {
       const aliveSum28 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool28 = ['crimson_slash', 'citadel_barrage'];
-      if (aliveSum28 <= 2) pool28.push('flame_summon');
+      if (aliveSum28 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool28.push('flame_summon');
       if (b.phase2) pool28.push('crimson_floor', 'crimson_floor');
       const filt28 = pool28.filter((sk) => sk !== b.b28Last);
       const pick28 = b.forceNextCrimsonFloor ? ((b.forceNextCrimsonFloor = false), 'crimson_floor') : filt28[Math.floor(Math.random() * filt28.length)];
@@ -28483,7 +28892,7 @@ function updateBoss(dt) {
     } else if (isFloor29MoonPaladin) {
       const aliveSum29 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool29 = ['moon_3slash', 'moon_judgment'];
-      if (aliveSum29 <= 2) pool29.push('moon_summon');
+      if (aliveSum29 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool29.push('moon_summon');
       if (b.phase2) pool29.push('full_moon_heal', 'full_moon_heal');
       const filt29 = pool29.filter((sk) => sk !== b.b29Last);
       const pick29 = b.forceNextFullMoon ? ((b.forceNextFullMoon = false), 'full_moon_heal') : filt29[Math.floor(Math.random() * filt29.length)];
@@ -28669,7 +29078,7 @@ function updateBoss(dt) {
       // === V21.210 20F BOSS: 중층 관문 수호 거신 골렘 (①거신 주먹+파동 링 ②관문 회전 레이저 기둥 엄폐 ③석상 소환 2기 상한4 ④2P 코어 노출 약점) ===
       const aliveSum20 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool20 = ['colossus_fist', 'gate_laser'];
-      if (aliveSum20 <= 2) pool20.push('gate_summon');
+      if (aliveSum20 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool20.push('gate_summon');
       const filt20 = pool20.filter((sk) => sk !== b.b20Last);
       const pick20 = b.forceNextGateLaser ? ((b.forceNextGateLaser = false), 'gate_laser') : filt20[Math.floor(Math.random() * filt20.length)];
       b.b20Last = pick20;
@@ -28764,7 +29173,7 @@ function updateBoss(dt) {
       // === V21.210 21F BOSS: 천공 정원의 수호자 (①꽃잎 칼날 5발 부채꼴 산탄 ②덩굴 속박 2초 ③파수꾼 소환 2기 상한4 ④2P 천공 낙하 섬 파편) ===
       const aliveSum21 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool21 = ['petal_blades', 'vine_snare'];
-      if (aliveSum21 <= 2) pool21.push('guardian_summon');
+      if (aliveSum21 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool21.push('guardian_summon');
       if (b.phase2) pool21.push('sky_fall', 'sky_fall');
       const filt21 = pool21.filter((sk) => sk !== b.b21Last);
       const pick21 = b.forceNextSkyFall ? ((b.forceNextSkyFall = false), 'sky_fall') : filt21[Math.floor(Math.random() * filt21.length)];
@@ -28842,7 +29251,7 @@ function updateBoss(dt) {
       // === V21.210 22F BOSS: 고대 비전 마법 골렘 (①비전 미사일 4발 추적 구체 ②룬 폭발 순차 장판 ③마법 골렘 소환 2기 상한4 ④2P 비전 폭주 텔레포트+전방위 산탄) ===
       const aliveSum22 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool22 = ['arcane_missiles', 'rune_burst'];
-      if (aliveSum22 <= 2) pool22.push('arcane_summon');
+      if (aliveSum22 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool22.push('arcane_summon');
       if (b.phase2) pool22.push('arcane_rampage', 'arcane_rampage');
       const filt22 = pool22.filter((sk) => sk !== b.b22Last);
       const pick22 = b.forceNextArcaneRampage ? ((b.forceNextArcaneRampage = false), 'arcane_rampage') : filt22[Math.floor(Math.random() * filt22.length)];
@@ -28927,7 +29336,7 @@ function updateBoss(dt) {
       // === V21.208 11F BOSS: 백설의 서리 늑대 군주 (①서리 돌진+빙결 흔적 ②눈보라 포효 ③설원 늑대 소환 ④2P 빙결 송곳니 2연타) ===
       const aliveSum11 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool11 = ['frost_charge', 'blizzard_howl'];
-      if (aliveSum11 <= 2) pool11.push('frost_summon');
+      if (aliveSum11 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool11.push('frost_summon');
       if (b.phase2) pool11.push('frost_fangs', 'frost_fangs');
       const filt11 = pool11.filter((sk) => sk !== b.b11Last);
       const pick11 = b.forceNextFrostFangs ? ((b.forceNextFrostFangs = false), 'frost_fangs') : filt11[Math.floor(Math.random() * filt11.length)];
@@ -29014,7 +29423,7 @@ function updateBoss(dt) {
       // === V21.208 12F BOSS: 빙결의 대정령 글라시아 (①얼음 창 비 ②빙결 파동 확산링 ③얼음 정령 소환 ④2P 절대영도 안전지대 ⑤전방 강타) ===
       const aliveSum12 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool12 = ['ice_rain', 'frost_pulse', 'glacia_slam'];
-      if (aliveSum12 <= 1) pool12.push('ice_summon');
+      if (aliveSum12 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool12.push('ice_summon');
       if (b.phase2) pool12.push('absolute_zero', 'absolute_zero');
       const filt12 = pool12.filter((sk) => sk !== b.b12Last);
       const pick12 = b.forceNextAbsoluteZero ? ((b.forceNextAbsoluteZero = false), 'absolute_zero') : filt12[Math.floor(Math.random() * filt12.length)];
@@ -29125,7 +29534,7 @@ function updateBoss(dt) {
       // === V21.208 13F BOSS: 사막 왕릉의 미라 파라오 (①모래 폭풍 ②저주 붕대 속박 ③전갈 소환 ④2P 왕릉 격자 함정) ===
       const aliveSum13 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool13 = ['sandstorm', 'curse_bandage'];
-      if (aliveSum13 <= 2) pool13.push('scorpion_summon');
+      if (aliveSum13 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool13.push('scorpion_summon');
       if (b.phase2) pool13.push('tomb_grid', 'tomb_grid');
       const filt13 = pool13.filter((sk) => sk !== b.b13Last);
       const pick13 = b.forceNextTombGrid ? ((b.forceNextTombGrid = false), 'tomb_grid') : filt13[Math.floor(Math.random() * filt13.length)];
@@ -29408,7 +29817,7 @@ function updateBoss(dt) {
     } else if (isFloor5Bog) {
       const aliveSum5 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool5 = ['bog_jump_spore', 'bog_spray', 'bog_charge'];
-      if (aliveSum5 <= 2) pool5.push('bog_summon');
+      if (aliveSum5 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool5.push('bog_summon');
       if (b.phase2) pool5.push('bog_spore_rain', 'bog_spore_rain');
       const filt5 = pool5.filter((sk) => sk !== b.b5Last);
       const pick5 = b.forceNextSporeRain ? ((b.forceNextSporeRain = false), 'bog_spore_rain') : filt5[Math.floor(Math.random() * filt5.length)];
@@ -29514,7 +29923,7 @@ function updateBoss(dt) {
     } else if (isFloor7Arachne) {
       const aliveSum7 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const pool7 = ['arachne_web', 'arachne_fang', 'arachne_miasma'];
-      if (aliveSum7 <= 2) pool7.push('arachne_summon');
+      if (aliveSum7 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool7.push('arachne_summon');
       if (b.phase2) pool7.push('arachne_drop', 'arachne_drop');
       const filt7 = pool7.filter((sk) => sk !== b.b7Last);
       const pick7 = b.forceNextCeilingDrop ? ((b.forceNextCeilingDrop = false), 'arachne_drop') : filt7[Math.floor(Math.random() * filt7.length)];
@@ -29693,12 +30102,30 @@ function updateBoss(dt) {
           }
         });
       } else if (pick8 === 'crab_shell') {
-        b.shellGuardTimer = 5.0;
-        b.swingTimer = 0.85;
+        b.shellGuardTimer = 6.5;
+        b.shellGuardFacingAng = b.rotY || Math.atan2(dx, dz);
+        b.rotY = b.shellGuardFacingAng;
+        if (b.mesh) b.mesh.rotation.y = b.rotY;
+        b.isChasing = false;
+        b.swingTimer = 0.65;
+        b.actionTimer = Math.max(b.actionTimer || 0, 6.2);
         if (bCtrl?.setShellGuard) bCtrl.setShellGuard(true);
-        combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0x38bdf8, maxRadius: 4.5, duration: 0.42 });
-        setMechanicBanner('🛡️ 껍질 방어 활성화(5초)! 등 뒤로 돌아가 공격하면 약점 피해가 들어갑니다!');
-        showToast('🛡️ 갑각왕 껍질 방어! 등 뒤에서 공격하세요!');
+        if (b.shellWeakRing) {
+          scene.remove(b.shellWeakRing);
+          b.shellWeakRing.geometry?.dispose();
+          b.shellWeakRing.material?.dispose();
+        }
+        const weakRing = new THREE.Mesh(
+          new THREE.RingGeometry(1.6, 2.8, 28),
+          new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+        );
+        weakRing.rotation.x = -Math.PI / 2;
+        weakRing.position.set(b.x - Math.sin(b.rotY) * 4.8, 0.08, b.z - Math.cos(b.rotY) * 4.8);
+        scene.add(weakRing);
+        b.shellWeakRing = weakRing;
+        combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0x38bdf8, maxRadius: 6.2, duration: 0.45 });
+        setMechanicBanner('🛡️ 껍질 방어(6.5초 · 방향 고정)! 노란 약점 원(등 뒤)으로 돌아가 공격하세요! (+45% 약점)');
+        showToast('🛡️ 갑각왕이 방향을 고정하고 껍질 방어 중! 등 뒤로 돌아가 공격하세요!');
       } else {
         const waveR = 6.2; const dur = 1.15;
         b.swingTimer = dur + 0.50;
@@ -29723,7 +30150,7 @@ function updateBoss(dt) {
       const aliveSum10 = state.mobs.filter((m) => m && m.hp > 0 && m.isBossSummon).length;
       const triggerFinal = !b.f10FinalStrikeDone && b.hp <= b.maxHp * 0.22;
       const pool10 = ['knight_combo', 'knight_shield_charge'];
-      if (aliveSum10 <= 2) pool10.push('knight_summon');
+      if (aliveSum10 === 0 && (b._bossSummonWavesUsed || 0) < 2 && Date.now() - (b._lastBossSummonAt || 0) >= 32000 && Math.random() < 0.35) pool10.push('knight_summon');
       if (b.phase2) pool10.push('knight_aura');
       const filt10 = pool10.filter((sk) => sk !== b.b10Last);
       const pick10 = triggerFinal
@@ -30428,7 +30855,7 @@ function updateAllies(dt) {
     }
 
     const dx = goalX - a.x, dz = goalZ - a.z, dist = Math.hypot(dx, dz);
-    const desiredRange = (safeFlowerGoal || shareTg) ? 0.75 : (bossReflectActive && !targetTotem ? 5.6 : a.wep.range);
+    const desiredRange = (safeFlowerGoal || shareTg) ? 0.75 : (bossReflectActive && !targetTotem ? 7.8 : (targetTotem ? a.wep.range : (a.wep.range + 2.45)));
     a.atkTimer -= dt;
 
     let aMoving = false;
@@ -31944,7 +32371,7 @@ function startSkillChargeCast(slotIdx, skillObj) {
     } else {
       if (state.combatType === 'boss' && state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed)) {
         const d = Math.hypot(state.boss.x - state.player.x, state.boss.z - state.player.z);
-        if (d < bestD + 1.5) { bestD = d; bestE = state.boss; }
+        if (d < bestD + 4.2) { bestD = d; bestE = state.boss; }
       }
       (state.mobs || []).forEach((m) => {
         if (!m || m.hp <= 0) return;
@@ -32144,7 +32571,7 @@ document.querySelectorAll('.ping-btn').forEach((btn) => {
 });
 
 function clampArenaPos(ent) {
-  const maxR = isOpenFieldActive() ? OPEN_FIELD_RADIUS_V21189 : 16.2;
+  const maxR = isOpenFieldActive() ? OPEN_FIELD_RADIUS_V21189 : (state?.combatType === 'boss' ? 19.2 : 16.2);
   const r = Math.hypot(ent.x, ent.z);
   if (r > maxR) { ent.x = (ent.x / r) * maxR; ent.z = (ent.z / r) * maxR; }
 }
@@ -34076,8 +34503,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_212Note = {
+    version: 'v2.1.212 (현재 버전)',
+    date: '2026-12-14',
+    items: [
+      '[일반던전(오픈필드) 6대 구간별 고유 테마·지형·프롭·조명 전면 분리 (1~30F)] 초입(1~3F 에메랄드 숲) · 중반(4~7F 황혼 포자 협곡) · 1T 심층(8~10F 산호 석호·관문 성채) · 2T 초입(11~14F 만년설·모래 왕릉) · 2T 심층(15~20F 자수정 광맥·용암 관문) · 3T 심층(21~30F 천공 정원·월광 성채)이 각각 다른 지형 고도·색감·장식 프롭·하늘/조명으로 렌더링됩니다',
+      '[전 층 보스 크기 3배 초대형화 & 히트박스·패턴 범위·카메라 연동] 1~30F 모든 보스 모델 크기를 3배로 확대하고, 근접·원거리 히트박스(3.65m/+2.85m), 부채꼴·직선·보스 중심 장판 범위(1.38~1.42×), 돌진 판정, 아레나 반경(19.2m), HUD 높이 및 3인칭·쿼터뷰 보스 카메라 거리를 함께 최적화했습니다',
+      '[보스 소환 기믹 대폭 축소] 보스 소환 빈도(전투당 최대 2회 · 쿨타임 32초 · 소환몹 0기일 때 저확률)와 소환 수량(1회 1~2기 · 동시 상한 2기)을 대폭 줄여 보스 본체 공략에 집중할 수 있게 개선했습니다',
+      '[8층 갑각왕 "뒤를 노리시오" 회전 버그 완전 수정] 껍질 방어(6.5초) 발동 시 갑각왕이 방향을 고정하고 추적을 멈추도록 수정했으며, 등 뒤 약점 위치를 노란 링으로 표시하고 후방 약점 각도를 넓혀(+45% 피해) 확실하게 뒤를 공략할 수 있습니다'
+    ]
+  };
   const v2_1_211Note = {
-    version: 'v2.1.211 (현재 버전)',
+    version: 'v2.1.211',
     date: '2026-12-14',
     items: [
       '[1~30층 전 층 완성! 23·24·25·27·28·29층 신규 3D 몬스터·보스 28종 연동 (배치 D + E)] 23F 강철 톱니 공장 · 24F 가라앉은 심해 신전 · 25F 만개한 벚꽃 신사 · 27F 폭풍 뇌운 첨탑(보스명 천둥의 대정령 볼테온) · 28F 불타는 흑요석 성채 · 29F 월광 대성당을 모두 개방해 1~30층 전체 공략이 완성되었습니다',
@@ -36531,7 +36968,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -36718,7 +37155,7 @@ function renderTowerModal(opts = {}) {
       return `
         <div class="floor-item-v6 floor-current-frontier sao-of-card active-field">
           <div class="floor-v6-top">
-            <div class="sao-of-emblem">🌲</div>
+            <div class="sao-of-emblem">${fd.emblem || '🌲'}</div>
             <div class="floor-meta">
               <h4 style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
                 <span>${fd.name}</span>
@@ -36727,7 +37164,7 @@ function renderTowerModal(opts = {}) {
               </h4>
               <div class="sao-tower-cp-row">
                 <span class="sao-tcp-pill cp-ok">🗺️ 적정 전투력 <strong>${fd.recCpRange}</strong></span>
-                <span class="sao-tcp-pill cp-easy">🌲 오픈필드 3구역 · 자유 사냥</span>
+                <span class="sao-tcp-pill cp-easy">${fd.emblem || '🌲'} 오픈필드 ${(fd.zones || []).length}구역 · 자유 사냥</span>
               </div>
               <p>${fd.desc}<br/><span style="color:#94a3b8;font-size:10.5px">${fd.dropSummary}</span></p>
             </div>
@@ -36735,7 +37172,7 @@ function renderTowerModal(opts = {}) {
           <div class="sao-of-zgrid">${zonesChipsHtml}</div>
           <div class="floor-v6-actions">
             <button type="button" class="floor-stage-btn dungeon sao-of-enter-btn" data-open-field="${fd.id}" style="grid-column:1/-1">
-              <span>🌲 ${fd.shortName} 입장하기 (최대 ${fd.maxPlayers}인)</span>
+              <span>${fd.emblem || '🌲'} ${fd.shortName} 입장하기 (최대 ${fd.maxPlayers}인)</span>
             </button>
           </div>
         </div>
@@ -38158,7 +38595,7 @@ function animate(now) {
               }
             }
           }
-          if (!hitTarget && state.boss && state.boss.hp > 0 && Math.hypot(state.boss.x - p.x, state.boss.z - p.z) <= p.hitRadius + 0.95) {
+          if (!hitTarget && state.boss && state.boss.hp > 0 && Math.hypot(state.boss.x - p.x, state.boss.z - p.z) <= p.hitRadius + 2.85) {
             hitTarget = state.boss;
           }
         }
@@ -38209,7 +38646,27 @@ function animate(now) {
       if (tg.timer <= 0) {
         disposeTelegraph(tg);
         state.telegraphs.splice(i, 1);
+        const _preHp = state.player.hp;
+        const _preSh = state.player.shield || 0;
         if (tg.onResolve) tg.onResolve();
+        if (state.combatType === 'boss' && state.boss && state.boss.hp > 0 && state.boss.staggeredTimer <= 0 && !state.player.downed && state.player.hp === _preHp && (state.player.shield || 0) === _preSh) {
+          if (tg.giantExpandedCircle) {
+            const dP = Math.hypot(state.player.x - tg.x, state.player.z - tg.z);
+            if (dP > (tg.rawRadius || 0) && dP <= tg.radius) {
+              damagePlayer(Math.round((state.boss.data?.atk || 100) * 1.16), state.boss.element || 'none', state.boss, { unblockable: true });
+            }
+          } else if (tg.giantExpandedLine) {
+            const fxL = Math.sin(tg.angle || 0), fzL = Math.cos(tg.angle || 0);
+            const rxL = state.player.x - tg.x, rzL = state.player.z - tg.z;
+            const alongL = rxL * fxL + rzL * fzL;
+            const perpL = Math.abs(rxL * fzL - rzL * fxL);
+            const inExpanded = alongL >= -0.4 && alongL <= tg.radius && perpL <= tg.width * 0.55;
+            const inRaw = alongL >= -0.4 && alongL <= (tg.rawRadius || 0) && perpL <= (tg.rawWidth || 0) * 0.55;
+            if (inExpanded && !inRaw) {
+              damagePlayer(Math.round((state.boss.data?.atk || 100) * 1.15), state.boss.element || 'none', state.boss, { unblockable: true });
+            }
+          }
+        }
       }
     }
 
@@ -38383,7 +38840,7 @@ function animate(now) {
       // V21.200: Slightly wider 3rd-person camera distance in Boss Raids ONLY (+1.8~2.0m for clearer telegraph & pattern reads!)
       const isBossCamNow = state.combatType === 'boss';
       const baseDist = isBossCamNow
-        ? (vpB.isPortrait ? 13.4 : (vpB.isMobileLandscape ? 10.2 : 10.6))
+        ? (vpB.isPortrait ? 17.8 : (vpB.isMobileLandscape ? 14.2 : 15.0))
         : (vpB.isPortrait ? 11.6 : (vpB.isMobileLandscape ? 8.4 : 8.6));
       const minComfortDist = baseDist * 0.80;
       const basePitch = isBossCamNow
@@ -38393,7 +38850,7 @@ function animate(now) {
       const camDirX = Math.sin(combatTpsCam.yaw);
       const camDirZ = Math.cos(combatTpsCam.yaw);
 
-      const safeCamRadius = isOpenFieldActive() ? 96.0 : (isBossCamNow ? 23.2 : 21.5);
+      const safeCamRadius = isOpenFieldActive() ? 96.0 : (isBossCamNow ? 29.0 : 21.5);
       const pxNow = state.player.x;
       const pzNow = state.player.z;
       const bDot = pxNow * camDirX + pzNow * camDirZ;
@@ -38937,7 +39394,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.211';
+const SAO_CLIENT_VERSION = '2.1.212';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
