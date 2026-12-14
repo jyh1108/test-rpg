@@ -501,14 +501,14 @@ export const BATCH_A_GLB_SPECS = {
   floor29_boss_alt:                { url: `./assets/models/floor29_boss_alt.glb?v=${VER_DE}`,                scale: TDE.f29BossAltScale, vc: false, blobR: 1.58, mode: 'moonlight_boss' },
 
   // === V21.216 MESHY RIGGED BOSS PACK (8 BOSSES — 4F, 12F, 19F, 20F, 24F, 26F, 28F, 30F) ===
-  meshy_f04_kyuubi:        { url: `./assets/models/boss/boss_f04_kyuubi.glb?v=${VER_M}`,                 scale: 1.24, vc: false, blobR: 1.55, mode: 'meshy_boss',   rimHex: 0x2dd4bf, rimInt: 0.36 },
-  meshy_f12_colossus:      { url: `./assets/models/boss/boss_f12_frostbound_colossus.glb?v=${VER_M}`,    scale: 1.40, vc: false, blobR: 1.85, mode: 'meshy_boss',   rimHex: 0x38bdf8, rimInt: 0.38 },
-  meshy_f19_dragon:        { url: `./assets/models/boss/boss_f19_colossal_dragon.glb?v=${VER_M}`,        scale: 1.48, vc: false, blobR: 2.05, mode: 'meshy_dragon', rimHex: 0xf97316, rimInt: 0.38 },
-  meshy_f20_castle_golem:  { url: `./assets/models/boss/boss_f20_castle_golem.glb?v=${VER_M}`,           scale: 1.44, vc: false, blobR: 1.95, mode: 'meshy_boss',   rimHex: 0xf59e0b, rimInt: 0.34 },
-  meshy_f24_behemoth:      { url: `./assets/models/boss/boss_f24_azure_behemoth.glb?v=${VER_M}`,         scale: 1.42, vc: false, blobR: 1.95, mode: 'meshy_boss',   rimHex: 0x06b6d4, rimInt: 0.38, yOffset: -0.14 },
-  meshy_f26_death_knight:  { url: `./assets/models/boss/boss_f26_death_knight.glb?v=${VER_M}`,           scale: 1.38, vc: false, blobR: 1.75, mode: 'meshy_boss',   rimHex: 0xa855f7, rimInt: 0.42 },
-  meshy_f28_infernal:      { url: `./assets/models/boss/boss_f28_rusted_infernal_golem.glb?v=${VER_M}`,  scale: 1.42, vc: false, blobR: 1.90, mode: 'meshy_boss',   rimHex: 0xef4444, rimInt: 0.40 },
-  meshy_f30_tri_dragon:    { url: `./assets/models/boss/boss_f30_three_headed_dragon.glb?v=${VER_M}`,    scale: 1.56, vc: false, blobR: 2.25, mode: 'meshy_dragon', rimHex: 0xc084fc, rimInt: 0.44 }
+  meshy_f04_kyuubi:        { url: `./assets/models/boss/boss_f04_kyuubi.glb?v=${VER_M}`,                 scale: 1.24, vc: false, blobR: 1.55, mode: 'meshy_boss',   rimHex: 0x2dd4bf, rimInt: 0.20 },
+  meshy_f12_colossus:      { url: `./assets/models/boss/boss_f12_frostbound_colossus.glb?v=${VER_M}`,    scale: 1.40, vc: false, blobR: 1.85, mode: 'meshy_boss',   rimHex: 0x38bdf8, rimInt: 0.21 },
+  meshy_f19_dragon:        { url: `./assets/models/boss/boss_f19_colossal_dragon.glb?v=${VER_M}`,        scale: 1.48, vc: false, blobR: 2.05, mode: 'meshy_dragon', rimHex: 0xf97316, rimInt: 0.21 },
+  meshy_f20_castle_golem:  { url: `./assets/models/boss/boss_f20_castle_golem.glb?v=${VER_M}`,           scale: 1.44, vc: false, blobR: 1.95, mode: 'meshy_boss',   rimHex: 0xf59e0b, rimInt: 0.18 },
+  meshy_f24_behemoth:      { url: `./assets/models/boss/boss_f24_azure_behemoth.glb?v=${VER_M}`,         scale: 1.42, vc: false, blobR: 1.95, mode: 'meshy_boss',   rimHex: 0x06b6d4, rimInt: 0.21, yOffset: -0.14 },
+  meshy_f26_death_knight:  { url: `./assets/models/boss/boss_f26_death_knight.glb?v=${VER_M}`,           scale: 1.38, vc: false, blobR: 1.75, mode: 'meshy_boss',   rimHex: 0xa855f7, rimInt: 0.23 },
+  meshy_f28_infernal:      { url: `./assets/models/boss/boss_f28_rusted_infernal_golem.glb?v=${VER_M}`,  scale: 1.42, vc: false, blobR: 1.90, mode: 'meshy_boss',   rimHex: 0xef4444, rimInt: 0.22 },
+  meshy_f30_tri_dragon:    { url: `./assets/models/boss/boss_f30_three_headed_dragon.glb?v=${VER_M}`,    scale: 1.56, vc: false, blobR: 2.25, mode: 'meshy_dragon', rimHex: 0xc084fc, rimInt: 0.24 }
 };
 
 export const ARCH_REQUIRED_BATCH_A_KEYS = {
@@ -984,9 +984,9 @@ export function createBatchAGlbModel(key, opts = {}) {
             if (instMat.emissive) {
               if (instMat.emissive.getHex() === 0x000000) {
                 instMat.emissive.setHex(spec.rimHex || 0x38bdf8);
-                instMat.emissiveIntensity = spec.rimInt || 0.36;
+                instMat.emissiveIntensity = spec.rimInt || 0.20;
               } else {
-                instMat.emissiveIntensity = Math.max(1.15, instMat.emissiveIntensity || 1.15);
+                instMat.emissiveIntensity = Math.min(0.72, Math.max(0.45, (instMat.emissiveIntensity || 0.65) * 0.68));
               }
             }
             coreMats.push(instMat);
@@ -1360,8 +1360,8 @@ export function createBatchAGlbModel(key, opts = {}) {
         if (!wasFlashing) {
           wasFlashing = true;
           uniqueMats.forEach((m) => {
-            if (m.emissive) m.emissive.setHex(0x661a1a);
-            m.emissiveIntensity = 0.65;
+            if (m.emissive) m.emissive.setHex(0x521818);
+            m.emissiveIntensity = 0.42;
           });
         }
       } else if (wasFlashing) {
@@ -1375,7 +1375,7 @@ export function createBatchAGlbModel(key, opts = {}) {
 
       // Boss Core / Petal Overload pulsing glow (16F magenta, 20F amber, 21F sakura pink, 22F arcane indigo)!
       if (coreOverloadActive && coreMats.length > 0 && !this.dead) {
-        const pulse = 1.65 + Math.sin(procTime * 12.0) * 0.85;
+        const pulse = 0.46 + Math.sin(procTime * 8.0) * 0.20;
         const glowHex = spec.rimHex || ({ gate_boss: 0xf59e0b, mecha_boss: 0xf97316, garden_treant: 0xf472b6, samurai_boss: 0xf472b6, arcane_boss: 0x818cf8, storm_boss: 0x38bdf8, crimson_warlord: 0xef4444, moonlight_boss: 0x93c5fd, leviathan_static: 0x06b6d4 })[spec.mode] || 0xf0abfc;
         coreMats.forEach((m) => {
           if (m.emissive) m.emissive.setHex(glowHex);

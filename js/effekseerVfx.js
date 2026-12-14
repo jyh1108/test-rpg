@@ -9,7 +9,7 @@
 //   - Effects: 40 Effekseer official sample .efkpkg effects (CC0)
 // ==============================================================================
 
-const EFK_CACHE_VER = '21218';
+const EFK_CACHE_VER = '21219';
 const EFK_JS_URL = `./js/vendor/effekseer.min.js?v=${EFK_CACHE_VER}`;
 const EFK_WASM_URL = `./js/vendor/effekseer.wasm?v=${EFK_CACHE_VER}`;
 const EFK_ASSETS_DIR = './assets/effects/';
@@ -535,8 +535,18 @@ export function createEffekseerVfxManager() {
       const sc = Math.max(0.15, Math.min(6.0, Number(scale) || 1.0));
       h.setScale(sc, sc, sc);
       if (speed && speed !== 1.0 && typeof h.setSpeed === 'function') h.setSpeed(speed);
-      if (Array.isArray(tint) && tint.length === 4 && typeof h.setAllColor === 'function') {
-        h.setAllColor(tint[0], tint[1], tint[2], tint[3]);
+      if (typeof h.setAllColor === 'function') {
+        // V21.219: Gentle eye-comfort brightness damper (preserves vivid Effekseer effects without blinding whiteout!)
+        if (Array.isArray(tint) && tint.length === 4) {
+          h.setAllColor(
+            Math.round(tint[0] * 0.78),
+            Math.round(tint[1] * 0.78),
+            Math.round(tint[2] * 0.78),
+            Math.min(215, Math.round(tint[3] * 0.86))
+          );
+        } else {
+          h.setAllColor(186, 186, 186, 206);
+        }
       }
       activeHandles.push({ handle: h, key, single: isSingle });
       return true;

@@ -1,9 +1,9 @@
 {
-  "version": "2.1.218",
+  "version": "2.1.219",
   "releasedAt": "2026-12-14",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 스킬 임팩트 위치/타이밍 보정 · 보스/스킬명 개편 · 보스 마법진 제거 · 원본 스킬 아이콘 복원 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 플레이어 발밑 룬 서클 제거 · 일러스트 스킬 아이콘 38종 교체 · 이펙트 발광/맵 밝기 눈 편안한 톤 조정 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "1) 스킬 모션 유지 + 임팩트/Effekseer 이펙트 실제 타격 프레임(executeBladeContact/dealSkillAreaStrike) 및 적 정면 접촉 표면/지면 높이 정밀 동기화 2) 1~30F 보스명 & 6무기 36스킬명 자연스러운 한국어 RPG 명칭으로 전면 개편 3) 보스 시전/등장/페이즈 소환진·마법진(boss_magic_circle & spawnRuneCircle) 완전 제거 4) 스킬 아이콘 로더를 기존 원본 ./assets/skills/*.png 방식으로 원복"
+  "note": "1) 플레이어 발밑 룬 서클/마법진 완전 제거(보스 소환진 제거 유지) 2) 고퀄리티 SAO 일러스트 스타일 스킬 아이콘 38종(무기 36스킬+회피+가드) 교체 및 ZIP 내 assets/skills/ 직접 수록(?v=21219) 3) 이펙트 유지하면서 과한 발광·플래시 강도 완화(Effekseer 밝기 보정, 타격/피격 플래시·속성 파티클·보스 광폭 발광 완화) 4) 전체 맵 밝기(노출 1.22, 3점 광원, 6대 오픈필드·마을·1~30F 던전/보스방)를 눈에 편안한 중간 톤으로 재조정"
 }

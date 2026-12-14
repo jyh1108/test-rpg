@@ -920,8 +920,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21218';
-import * as _saoCloudModule from './cloud.js?v=21218';
+} from './cloud.js?v=21219';
+import * as _saoCloudModule from './cloud.js?v=21219';
 import {
   initGuildUI,
   openGuildModal,
@@ -931,8 +931,8 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21218';
-import { createEffekseerVfxManager } from './effekseerVfx.js?v=21218';
+import { createTownWorld } from './town.js?v=21219';
+import { createEffekseerVfxManager } from './effekseerVfx.js?v=21219';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -973,7 +973,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21218';
+} from './batchAModels.js?v=21219';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -3294,19 +3294,19 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.48;
+renderer.toneMappingExposure = 1.22;
 container.appendChild(renderer.domElement);
 // V21.217 Effekseer WebGL VFX Manager (async non-blocking init + automatic fallback!)
 const saoEffekseerVfx = createEffekseerVfxManager();
 setTimeout(() => { try { saoEffekseerVfx.initAsync(renderer); } catch {} }, 120);
 
-// V21.214 Bright 3-Point Scene Lighting Rig (Bright Hemisphere + Ambient + Front-Fill + Sun Key!)
-scene.add(new THREE.HemisphereLight(0xf8fbff, 0x6b7f9e, 1.95));
-scene.add(new THREE.AmbientLight(0xffffff, 0.72));
-const fillLightV21214 = new THREE.DirectionalLight(0xe0f2fe, 0.85);
+// V21.219 Eye-Comfort Balanced 3-Point Lighting Rig (natural contrast — neither murky nor washed out!)
+scene.add(new THREE.HemisphereLight(0xeef6ff, 0x475569, 1.42));
+scene.add(new THREE.AmbientLight(0xffffff, 0.36));
+const fillLightV21214 = new THREE.DirectionalLight(0xdbeafe, 0.42);
 fillLightV21214.position.set(-18, 22, -16);
 scene.add(fillLightV21214);
-const dirLight = new THREE.DirectionalLight(0xffffff, 2.05);
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.55);
 dirLight.position.set(16, 28, 16);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.width = 1024;
@@ -5564,34 +5564,34 @@ const OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189 = 10;
 
 const OPEN_FIELD_THEME_STYLES_V21212 = {
   forest: {
-    skyHex: 0x99dcff, fogHex: 0xdaf3ff, fogDensity: 0.0014, lightHex: 0xfffaf0, lightInt: 2.20,
-    cBase: 0x4ca852, cHill: 0x62bf5c, cAltA: 0xb08a42, cAltB: 0x6b5850, cRoad: 0xc2a378, cPlaza: 0xa2b3c2,
-    safeHex: 0x34d399, coreHex: 0x6ee7b7, coreEmissive: 0x10b981, lampHex: 0xfef08a, plazaHex: 0xa6b5c4
+    skyHex: 0x7fc4eb, fogHex: 0xbfe2f5, fogDensity: 0.0018, lightHex: 0xfff5e0, lightInt: 1.56,
+    cBase: 0x418f47, cHill: 0x54a84f, cAltA: 0x967536, cAltB: 0x594943, cRoad: 0xad9068, cPlaza: 0x8b9cab,
+    safeHex: 0x34d399, coreHex: 0x6ee7b7, coreEmissive: 0x10b981, lampHex: 0xfef08a, plazaHex: 0x8f9fad
   },
   twilight_spore: {
-    skyHex: 0x8f5266, fogHex: 0xb56d7c, fogDensity: 0.0026, lightHex: 0xffe4cc, lightInt: 2.15,
-    cBase: 0x735660, cHill: 0x94645d, cAltA: 0x4b7857, cAltB: 0x534070, cRoad: 0xa38170, cPlaza: 0x877a91,
-    safeHex: 0xa3e635, coreHex: 0xd9f99d, coreEmissive: 0x65a30d, lampHex: 0xfb923c, plazaHex: 0x786882
+    skyHex: 0x6e3d4f, fogHex: 0x8f5262, fogDensity: 0.0032, lightHex: 0xffd7b5, lightInt: 1.54,
+    cBase: 0x59424a, cHill: 0x754e49, cAltA: 0x3b6145, cAltB: 0x3f2f57, cRoad: 0x8a6c5d, cPlaza: 0x6e6278,
+    safeHex: 0xa3e635, coreHex: 0xd9f99d, coreEmissive: 0x65a30d, lampHex: 0xfb923c, plazaHex: 0x63556b
   },
   coral_fortress: {
-    skyHex: 0x64bfe0, fogHex: 0x9ce2f5, fogDensity: 0.0020, lightHex: 0xfffaf0, lightInt: 2.22,
-    cBase: 0xdec99e, cHill: 0xbaa884, cAltA: 0x2ea0b5, cAltB: 0x6b7d94, cRoad: 0xb09e86, cPlaza: 0x96a3b5,
-    safeHex: 0x22d3ee, coreHex: 0x67e8f9, coreEmissive: 0x0891b2, lampHex: 0xfde047, plazaHex: 0x8496ab
+    skyHex: 0x4ca3c7, fogHex: 0x82cce3, fogDensity: 0.0024, lightHex: 0xfff6e3, lightInt: 1.58,
+    cBase: 0xc9b58b, cHill: 0xa39270, cAltA: 0x248599, cAltB: 0x56677d, cRoad: 0x998771, cPlaza: 0x7f8d9e,
+    safeHex: 0x22d3ee, coreHex: 0x67e8f9, coreEmissive: 0x0891b2, lampHex: 0xfde047, plazaHex: 0x708094
   },
   frost_desert: {
-    skyHex: 0xa8d6f5, fogHex: 0xd8eefc, fogDensity: 0.0018, lightHex: 0xffffff, lightInt: 2.25,
-    cBase: 0xe6f2fc, cHill: 0xcbe3f5, cAltA: 0xdcb878, cAltB: 0x607894, cRoad: 0xb0c0d1, cPlaza: 0xdce6f0,
-    safeHex: 0x38bdf8, coreHex: 0xbae6fd, coreEmissive: 0x0284c7, lampHex: 0xfbbf24, plazaHex: 0xb0c2d4
+    skyHex: 0x87bade, fogHex: 0xb8d7ed, fogDensity: 0.0022, lightHex: 0xf5faff, lightInt: 1.56,
+    cBase: 0xcadceb, cHill: 0xb0cde3, cAltA: 0xc4a266, cAltB: 0x4d627a, cRoad: 0x96a7b8, cPlaza: 0xc0cdd9,
+    safeHex: 0x38bdf8, coreHex: 0xbae6fd, coreEmissive: 0x0284c7, lampHex: 0xfbbf24, plazaHex: 0x96a8ba
   },
   amethyst_lava: {
-    skyHex: 0x573875, fogHex: 0x754b94, fogDensity: 0.0028, lightHex: 0xf7e6ff, lightInt: 2.18,
-    cBase: 0x533e6b, cHill: 0x6f4a8a, cAltA: 0x7d453b, cAltB: 0x6e6054, cRoad: 0x7a6287, cPlaza: 0x706082,
-    safeHex: 0xe879f9, coreHex: 0xf0abfc, coreEmissive: 0x9333ea, lampHex: 0xf97316, plazaHex: 0x6d5880
+    skyHex: 0x3f2757, fogHex: 0x573670, fogDensity: 0.0034, lightHex: 0xedd9ff, lightInt: 1.56,
+    cBase: 0x3e2d52, cHill: 0x54376b, cAltA: 0x63352d, cAltB: 0x544940, cRoad: 0x614d6e, cPlaza: 0x574a66,
+    safeHex: 0xe879f9, coreHex: 0xf0abfc, coreEmissive: 0x9333ea, lampHex: 0xf97316, plazaHex: 0x564666
   },
   sky_moonlight: {
-    skyHex: 0x4a69a8, fogHex: 0x6d8ec9, fogDensity: 0.0022, lightHex: 0xf5f9ff, lightInt: 2.26,
-    cBase: 0x5d7299, cHill: 0x7a90bd, cAltA: 0x8f5b78, cAltB: 0x4d588f, cRoad: 0xb8c7d9, cPlaza: 0xe2eaf2,
-    safeHex: 0x93c5fd, coreHex: 0xe0f2fe, coreEmissive: 0x3b82f6, lampHex: 0xf9a8d4, plazaHex: 0xb8c7d9
+    skyHex: 0x365085, fogHex: 0x5270a6, fogDensity: 0.0028, lightHex: 0xebf2ff, lightInt: 1.60,
+    cBase: 0x485a7a, cHill: 0x607399, cAltA: 0x734760, cAltB: 0x3b4470, cRoad: 0x9aa9bd, cPlaza: 0xc0ccd9,
+    safeHex: 0x93c5fd, coreHex: 0xe0f2fe, coreEmissive: 0x3b82f6, lampHex: 0xf9a8d4, plazaHex: 0x9ba9bc
   }
 };
 
@@ -7526,7 +7526,7 @@ const saoImpactVfxV21195 = (() => {
     grp.visible = false;
     grp.renderOrder = 22;
 
-    const m1 = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    const m1 = new THREE.MeshBasicMaterial({ color: 0xdce8ff, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     const m2 = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     const b1 = new THREE.Mesh(bladeGeo, m1);
     const b2 = new THREE.Mesh(bladeGeo, m2);
@@ -7550,7 +7550,7 @@ const saoImpactVfxV21195 = (() => {
     slot.active = true;
     slot.maxDur = isCrit ? 0.21 : (isSkill ? 0.17 : 0.13);
     slot.timer = slot.maxDur;
-    slot.baseScale = isCrit ? 1.48 : (isSkill ? 1.22 : 0.92);
+    slot.baseScale = isCrit ? 1.24 : (isSkill ? 1.05 : 0.82);
     slot.showRing = Boolean(isCrit || isSkill);
     slot.m2.color.setHex(isCrit ? 0xfbbf24 : accentColor);
     slot.rMat.color.setHex(isCrit ? 0xfde047 : accentColor);
@@ -7577,12 +7577,12 @@ const saoImpactVfxV21195 = (() => {
       const pop = p < 0.25 ? (0.45 + (p / 0.25) * 0.85) : (1.30 - ((p - 0.25) / 0.75) * 0.35);
       s.grp.scale.setScalar(s.baseScale * pop);
       const fade = Math.max(0, 1 - p * p);
-      s.m1.opacity = fade;
-      s.m2.opacity = fade * 0.92;
+      s.m1.opacity = fade * 0.56;
+      s.m2.opacity = fade * 0.52;
       if (s.showRing) {
-        const rSc = 0.55 + p * 1.65;
+        const rSc = 0.55 + p * 1.55;
         s.ring.scale.set(rSc, rSc, 1);
-        s.rMat.opacity = Math.max(0, (1 - p) * 0.85);
+        s.rMat.opacity = Math.max(0, (1 - p) * 0.48);
       }
     }
   };
@@ -7677,31 +7677,15 @@ const saoElemVfxV21216 = (() => {
       s.spin = (Math.random() - 0.5) * 10;
       const pickCol = i % 4 === 0 ? pal.core : (i % 4 === 3 ? pal.smoke : pal.main);
       s.mat.color.setHex(pickCol);
-      s.mat.opacity = 0.92;
+      s.mat.opacity = 0.56;
       s.mesh.position.set(x + (Math.random() - 0.5) * 0.6, y + Math.random() * 0.5, z + (Math.random() - 0.5) * 0.6);
       s.mesh.scale.setScalar(s.baseSc);
       s.mesh.visible = true;
     }
   };
 
-  const spawnRuneCircle = ({ x = 0, y = 0.08, z = 0, elem = 'ice', startR = 1.6, endR = 5.2, duration = 0.95, spin = 2.4 } = {}) => {
-    const pal = ELEM_VFX_PALETTES_V21216[elem] || ELEM_VFX_PALETTES_V21216.ice;
-    const r = runes[rCur];
-    rCur = (rCur + 1) % MAX_RUNES;
-    r.active = true;
-    r.life = duration;
-    r.maxLife = duration;
-    r.startR = startR;
-    r.endR = endR;
-    r.spin = spin;
-    r.m1.color.setHex(pal.main);
-    r.m2.color.setHex(pal.core);
-    r.m1.opacity = 0.85;
-    r.m2.opacity = 0.80;
-    r.grp.position.set(x, y, z);
-    r.grp.scale.setScalar(startR);
-    r.grp.visible = true;
-  };
+  // V21.219: Ground rune/magic circles completely disabled for BOTH bosses and players!
+  const spawnRuneCircle = () => {};
 
   const triggerHitVignette = (dur = 0.24) => {
     const el = ensureVignette();
@@ -7717,18 +7701,13 @@ const saoElemVfxV21216 = (() => {
     if (wepId === 'rapier') {
       spawnBurst({ x: gx, y: gy + 1.1, z: gz, elem: 'lightning', count: Math.round(10 * lvScale), speed: 6.5, rise: 1.5, scale: 0.78 * lvScale, duration: 0.42 });
     } else if (wepId === 'greatsword') {
-      spawnRuneCircle({ x: gx, y: gy + 0.09, z: gz, elem: 'earth', startR: 1.0, endR: 3.8 * lvScale, duration: 0.48, spin: 3.0 });
       spawnBurst({ x: gx, y: gy + 0.6, z: gz, elem: 'fire', count: Math.round(14 * lvScale), speed: 6.8, rise: 4.5, scale: 1.05 * lvScale, duration: 0.56 });
     } else if (wepId === 'dagger' || wepId === 'dual_blades') {
       spawnBurst({ x: gx, y: gy + 1.1, z: gz, elem: 'dark', count: Math.round(12 * lvScale), speed: 7.2, rise: 2.2, scale: 0.82 * lvScale, duration: 0.45 });
     } else if (normalizeHeroGenderV21193(save?.gender) === 'mage') {
-      spawnRuneCircle({ x, y: gy + 0.09, z, elem: 'ice', startR: 1.1, endR: 3.4 * lvScale, duration: 0.55, spin: 3.5 });
       spawnBurst({ x: gx, y: gy + 1.2, z: gz, elem: 'ice', count: Math.round(12 * lvScale), speed: 5.8, rise: 3.2, scale: 0.90 * lvScale, duration: 0.52 });
     } else {
       spawnBurst({ x: gx, y: gy + 1.1, z: gz, elem: 'water', count: Math.round(10 * lvScale), speed: 5.8, rise: 2.2, scale: 0.85 * lvScale, duration: 0.45 });
-    }
-    if (isUlt) {
-      spawnRuneCircle({ x, y: gy + 0.10, z, elem: 'lightning', startR: 1.4, endR: 5.2, duration: 0.65, spin: -4.2 });
     }
   };
 
@@ -7747,7 +7726,7 @@ const saoElemVfxV21216 = (() => {
       s.mesh.rotation.x += s.spin * safeDt;
       s.mesh.rotation.y += s.spin * 0.8 * safeDt;
       s.mesh.scale.setScalar(s.baseSc * Math.max(0.12, 1 - p * 0.72));
-      s.mat.opacity = Math.max(0, (1 - p) * 0.92);
+      s.mat.opacity = Math.max(0, (1 - p) * 0.56);
     }
     for (let i = 0; i < MAX_RUNES; i++) {
       const r = runes[i];
@@ -7829,8 +7808,8 @@ const saoHitFeelV21195 = {
       for (let i = 0; i < mats.length; i++) {
         const m = mats[i];
         if (!m || !m.emissive) continue;
-        m.emissive.setHex(0xffffff);
-        m.emissiveIntensity = 1.45;
+        m.emissive.setHex(0xbcd4f0);
+        m.emissiveIntensity = 0.48;
       }
     }
   },
@@ -7849,8 +7828,8 @@ const saoHitFeelV21195 = {
         if (entity._whiteFlashTimer > 0) {
           for (let i = 0; i < mats.length; i++) {
             if (mats[i]?.emissive) {
-              mats[i].emissive.setHex(0xffffff);
-              mats[i].emissiveIntensity = 1.38;
+              mats[i].emissive.setHex(0xbcd4f0);
+              mats[i].emissiveIntensity = 0.44;
             }
           }
         } else {
@@ -9839,23 +9818,23 @@ function setCombatArenaVisual(floorNum, isBoss = false, dungeonId = null) {
     dirLight.color.setHex(0xffffff);
     dirLight.intensity = 1.95;
   }
-  // V21.214 Global Arena Brightness & Visibility Lift (brightens ALL 1~30F boss rooms & dungeons cleanly!)
+  // V21.219 Eye-Comfort Arena Brightness Calibration (mid-tone visibility, never blinding or pitch-black!)
   try {
-    const _liftTarget = new THREE.Color(0xb8c8de);
+    const _liftTarget = new THREE.Color(0x9cb0c9);
     if (scene.background && typeof scene.background.getHSL === 'function') {
       const hsl = { h: 0, s: 0, l: 0 };
       scene.background.getHSL(hsl);
-      if (hsl.l < 0.36) scene.background.lerp(_liftTarget, 0.24);
+      if (hsl.l < 0.24) scene.background.lerp(_liftTarget, 0.14);
     }
     if (scene.fog?.color && typeof scene.fog.color.getHSL === 'function') {
       const fhsl = { h: 0, s: 0, l: 0 };
       scene.fog.color.getHSL(fhsl);
-      if (fhsl.l < 0.42) scene.fog.color.lerp(_liftTarget, 0.26);
+      if (fhsl.l < 0.28) scene.fog.color.lerp(_liftTarget, 0.15);
     }
     if (scene.fog && typeof scene.fog.density === 'number') {
-      scene.fog.density = Math.max(0.0022, scene.fog.density * 0.62);
+      scene.fog.density = Math.max(0.0026, scene.fog.density * 0.78);
     }
-    dirLight.intensity = Math.max(2.10, (dirLight.intensity || 1.65) * 1.28);
+    dirLight.intensity = Math.min(1.72, Math.max(1.45, (dirLight.intensity || 1.55) * 0.96));
   } catch {}
 }
 let activeTownStation = null;
@@ -10065,7 +10044,7 @@ function setTownEnvironment(isTown) {
     scene.fog.color.setHex(0xe2f1fb);
     scene.fog.density = 0.0020;
     dirLight.color.setHex(0xfff1d2);
-    dirLight.intensity = 2.18;
+    dirLight.intensity = 1.62;
     if (uiLayer) uiLayer.classList.add('town-3d-active');
     if (combatCtrl) {
       combatCtrl.classList.remove('hidden');
@@ -10095,11 +10074,11 @@ function setTownEnvironment(isTown) {
       dirLight.color.setHex(0xfff6e0);
       dirLight.intensity = 1.72;
     } else {
-      scene.background.setHex(0x223354);
-      scene.fog.color.setHex(0x314975);
-      scene.fog.density = saoQuarterViewV21198.enabled ? 0.007 : 0.012;
+      scene.background.setHex(0x18253d);
+      scene.fog.color.setHex(0x243757);
+      scene.fog.density = saoQuarterViewV21198.enabled ? 0.008 : 0.014;
       dirLight.color.setHex(0xffffff);
-      dirLight.intensity = 2.05;
+      dirLight.intensity = 1.55;
     }
     townCam.dragging = false;
     townCam.touchId = null;
@@ -17785,12 +17764,12 @@ function syncCombatActionButtonIcons(stats) {
   const wepSrc = (stats.wepItem ? getWeaponIconPath(stats.wepItem) : null)
     || `./assets/weapons/icons/${stats.wepType.id}_t0.png`;
   setActionBtnImg('atk-icon', wepSrc, stats.wepType.atkIcon, true);
-  setActionBtnImg('sk1-icon', stats.sk1?.id ? `./assets/skills/${stats.sk1.id}.png` : null, stats.sk1?.icon || '⚡', false);
+  setActionBtnImg('sk1-icon', stats.sk1?.id ? `./assets/skills/${stats.sk1.id}.png?v=21219` : null, stats.sk1?.icon || '⚡', false);
   const sk2Btn = document.getElementById('btn-skill2');
   const sk2Lbl = document.getElementById('sk2-label');
   const sk2Mp = document.getElementById('sk2-mp');
   if (stats.sk2?.id) {
-    setActionBtnImg('sk2-icon', `./assets/skills/${stats.sk2.id}.png`, stats.sk2.icon || '🌀', false);
+    setActionBtnImg('sk2-icon', `./assets/skills/${stats.sk2.id}.png?v=21219`, stats.sk2.icon || '🌀', false);
     if (sk2Btn) sk2Btn.classList.remove('empty-skill-slot');
     if (sk2Lbl) sk2Lbl.textContent = stats.sk2.name.slice(0, 4).trim();
     if (sk2Mp) sk2Mp.textContent = getSkillMpCost(stats.sk2);
@@ -17804,7 +17783,7 @@ function syncCombatActionButtonIcons(stats) {
   const sk3Lbl = document.getElementById('sk3-label');
   const sk3Mp = document.getElementById('sk3-mp');
   if (stats.sk3?.id) {
-    setActionBtnImg('sk3-icon', `./assets/skills/${stats.sk3.id}.png`, stats.sk3.icon || '🌟', false);
+    setActionBtnImg('sk3-icon', `./assets/skills/${stats.sk3.id}.png?v=21219`, stats.sk3.icon || '🌟', false);
     if (sk3Btn) sk3Btn.classList.remove('empty-skill-slot');
     if (sk3Lbl) sk3Lbl.textContent = stats.sk3.name.slice(0, 4).trim();
     if (sk3Mp) sk3Mp.textContent = getSkillMpCost(stats.sk3);
@@ -17814,7 +17793,7 @@ function syncCombatActionButtonIcons(stats) {
     if (sk3Lbl) sk3Lbl.textContent = '미장착';
     if (sk3Mp) sk3Mp.textContent = '-';
   }
-  setActionBtnImg('dodge-icon', './assets/skills/dodge.png', '💨', false);
+  setActionBtnImg('dodge-icon', './assets/skills/dodge.png?v=21219', '💨', false);
 
   const sk1Lbl = document.getElementById('sk1-label');
   if (sk1Lbl && stats.sk1) sk1Lbl.textContent = stats.sk1.name.slice(0, 4).trim();
@@ -20230,7 +20209,6 @@ function grantPartyHeal(ratio) {
   spawnFloatingText(`+${healAmt}`, state.player.x, state.player.z, '#4ade80');
   if (typeof saoElemVfxV21216 !== 'undefined') {
     const gyH = getCombatGroundY(state.player.x, state.player.z);
-    saoElemVfxV21216.spawnRuneCircle({ x: state.player.x, y: gyH + 0.09, z: state.player.z, elem: 'foxfire', startR: 0.9, endR: 2.8, duration: 0.72, spin: 2.8 });
     saoElemVfxV21216.spawnBurst({ x: state.player.x, y: gyH + 0.4, z: state.player.z, elem: 'foxfire', count: 10, speed: 1.8, rise: 4.2, scale: 0.75, duration: 0.65 });
     if (typeof saoEffekseerVfx !== 'undefined') saoEffekseerVfx.playPlayerHeal(state.player.x, gyH, state.player.z);
   }
@@ -20247,7 +20225,6 @@ function grantPartyShield(ratio, duration = 0) {
   spawnFloatingText(duration > 0 ? `SHIELD +${shAmt} (${duration}s)` : `SHIELD +${shAmt}`, state.player.x, state.player.z, '#38bdf8');
   if (typeof saoElemVfxV21216 !== 'undefined') {
     const gyS = getCombatGroundY(state.player.x, state.player.z);
-    saoElemVfxV21216.spawnRuneCircle({ x: state.player.x, y: gyS + 0.09, z: state.player.z, elem: 'ice', startR: 1.0, endR: 3.1, duration: 0.75, spin: -3.2 });
     if (typeof saoEffekseerVfx !== 'undefined') saoEffekseerVfx.playPlayerShield(state.player.x, gyS, state.player.z);
   }
   state.allies.forEach((a) => {
@@ -33295,7 +33272,7 @@ function ensureGuardButtonUI() {
   gBtn.className = 'act-btn guard has-skill-art';
   gBtn.innerHTML = `<span id="guard-icon"></span><small id="guard-label">가드</small><div id="cd-guard" class="cd-overlay"></div>`;
   combatCtrl.appendChild(gBtn);
-  setActionBtnImg('guard-icon', './assets/skills/guard.png', '🛡️', false);
+  setActionBtnImg('guard-icon', './assets/skills/guard.png?v=21219', '🛡️', false);
   if (!gBtn.querySelector('kbd.sao-pc-keycap')) {
     gBtn.querySelectorAll('span.sao-pc-keycap').forEach((x) => x.remove());
     const cap = document.createElement('kbd');
@@ -35562,7 +35539,7 @@ function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
           ${sIdx > 0 ? `<button type="button" class="sao-sk3-unequip" data-unequip-slot="${sIdx}" title="해제">✕</button>` : ''}
         </div>
         <div class="sao-sk3-slot-body">
-          <img class="sao-sk3-slot-img" src="./assets/skills/${sid}.png" alt="${escapeSocialHtml(scaled.name)}" onerror="this.style.display='none'" />
+          <img class="sao-sk3-slot-img" src="./assets/skills/${sid}.png?v=21219" alt="${escapeSocialHtml(scaled.name)}" onerror="this.style.display='none'" />
           <div class="sao-sk3-slot-meta">
             <strong>${escapeSocialHtml(scaled.name)}</strong>
             <small>Lv.${skLv} · ${effCd.toFixed(1)}s</small>
@@ -35599,7 +35576,7 @@ function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
       <div class="sao-sk3-card${unl.unlocked ? '' : ' locked'}${equippedSlotIdx >= 0 ? ' is-equipped' : ''}">
         <div class="sao-sk3-card-top">
           <div class="sao-sk3-icon-box">
-            <img src="./assets/skills/${sid}.png" alt="${escapeSocialHtml(baseSk.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+            <img src="./assets/skills/${sid}.png?v=21219" alt="${escapeSocialHtml(baseSk.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
             <span class="sao-sk3-ico-fb" style="display:none">${baseSk.icon || '⚡'}</span>
             <span class="sao-sk3-req-lv ${unl.unlocked ? 'ok' : 'lock'}">Lv.${unl.reqLevel}</span>
           </div>
@@ -36092,8 +36069,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_219Note = {
+    version: 'v2.1.219 (현재 버전)',
+    date: '2026-12-14',
+    items: [
+      '[플레이어 발밑 룬 서클/마법진 완전 제거 (보스 소환진 제거 유지)] 대검·마법사·궁극기(3슬롯)·회복·보호막 시전 시 플레이어 발밑에 뜨던 룬 서클을 전부 제거하고 spawnRuneCircle을 전역 비활성화해 전투 시야를 깔끔하게 유지합니다',
+      '[고퀄리티 일러스트 스타일 스킬 아이콘 38종 교체 & ZIP 직접 포함] 이전 단순 도형 아이콘을 무기·검기·별빛 광채가 어우러진 38종(전 무기 36스킬 + 회피·가드) 일러스트 아이콘 PNG로 교체해 assets/skills/에 직접 수록하고 ?v=21219 캐시 갱신을 적용했습니다',
+      '[눈부신 이펙트·발광·플래시 강도 완화 (이펙트 연출은 유지)] Effekseer 이펙트 밝기/알파 보정, 타격 십자 플래시·피격 백색 발광·속성 파티클 불투명도 완화, 보스 림라이트·광폭 코어 발광 강도를 낮춰 눈의 피로를 줄였습니다',
+      '[전체 맵 밝기 중간 톤으로 편안하게 조정] 렌더러 노출(1.48→1.22), 3점 광원(반구광 1.42 · 환경광 0.36 · 보조광 0.42 · 태양광 1.55), 6대 오픈필드·마을·1~30F 보스방/던전 조명을 너무 밝거나 어둡지 않은 균형 잡힌 밝기로 재조정했습니다'
+    ]
+  };
   const v2_1_218Note = {
-    version: 'v2.1.218 (현재 버전)',
+    version: 'v2.1.218',
     date: '2026-12-14',
     items: [
       '[스킬 모션 유지 · 임팩트 이펙트 위치/타이밍 정밀 보정] 스킬 모션과 돌진 물리 로직은 그대로 두고, 프레임 0에서 먼저 터지던 Effekseer 검격·스킬 이펙트를 실제 타격 프레임(executeBladeContact / dealSkillAreaStrike)과 돌진 후 실시간 위치에 동기화했습니다. 보스·몬스터 타격 이펙트도 모델 내부가 아닌 정면 접촉 표면과 실제 지면 높이에 맞춰 정확히 표시됩니다',
@@ -38612,7 +38599,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -41065,7 +41052,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.218';
+const SAO_CLIENT_VERSION = '2.1.219';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -50208,15 +50195,15 @@ function hideSaoLoadingScreen() {
 
 function collectEssentialSkillAndWeaponIconUrls() {
   const urls = new Set([
-    './assets/skills/dodge.png',
-    './assets/skills/guard.png'
+    './assets/skills/dodge.png?v=21219',
+    './assets/skills/guard.png?v=21219'
   ]);
   // V21.166: Preload ONLY active 6-weapon roadmap skills (eliminates 60+ legacy deleted-skill 404 console errors!)
   if (typeof WEAPON_SKILL_ROADMAP_V2194 === 'object' && WEAPON_SKILL_ROADMAP_V2194) {
     Object.values(WEAPON_SKILL_ROADMAP_V2194).forEach((arr) => {
       if (Array.isArray(arr)) {
         arr.forEach((sid) => {
-          if (sid) urls.add(`./assets/skills/${sid}.png`);
+          if (sid) urls.add(`./assets/skills/${sid}.png?v=21219`);
         });
       }
     });
@@ -50237,16 +50224,16 @@ function collectEssentialSkillAndWeaponIconUrls() {
 }
 
 function collectActiveCombatIconUrls() {
-  const urls = ['./assets/skills/dodge.png', './assets/skills/guard.png'];
+  const urls = ['./assets/skills/dodge.png?v=21219', './assets/skills/guard.png?v=21219'];
   try {
     if (save) {
       const stats = getPlayerStats();
       const wepSrc = (stats?.wepItem ? getWeaponIconPath(stats.wepItem) : null)
         || (stats?.wepType?.id ? `./assets/weapons/icons/${stats.wepType.id}_t0.png` : null);
       if (wepSrc) urls.push(wepSrc);
-      if (stats?.sk1?.id) urls.push(`./assets/skills/${stats.sk1.id}.png`);
-      if (stats?.sk2?.id) urls.push(`./assets/skills/${stats.sk2.id}.png`);
-      if (stats?.sk3?.id) urls.push(`./assets/skills/${stats.sk3.id}.png`);
+      if (stats?.sk1?.id) urls.push(`./assets/skills/${stats.sk1.id}.png?v=21219`);
+      if (stats?.sk2?.id) urls.push(`./assets/skills/${stats.sk2.id}.png?v=21219`);
+      if (stats?.sk3?.id) urls.push(`./assets/skills/${stats.sk3.id}.png?v=21219`);
     }
   } catch {}
   return Array.from(new Set(urls));
