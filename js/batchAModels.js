@@ -255,6 +255,9 @@ export const GAME_MODEL_CREDITS = [
   { category: '30F 최종보스 · 삼두 마룡 (Meshy)', text: '"3-Headed Demonic Dragon" — Meshy Community (CC0), 2026-12-14' },
   { category: '전투 이펙트 · Effekseer 샘플 40종', text: 'Effekseer sample effects (CC0) — https://effekseer.github.io/en/contribute.html' },
   { category: '이펙트 런타임 · Effekseer for WebGL', text: 'Effekseer for WebGL v1.70e (MIT License, Copyright 2011 Effekseer Project)' },
+  { category: '전투 보조 이펙트 · PVFX Foundry 1.3', text: 'PVFX Foundry 1.3 Sprite-Sheet Effects (CC0 1.0 Public Domain)' },
+  { category: '28F 보스 · 홍련 대군주 (Infernal Warlord)', text: 'Infernal Warlord of the Ember Forge by pawowo2742 (Meshy Community, CC0)' },
+  { category: '29F 보스 · 베일의 심판자 세라프 (Veiled Seraph)', text: 'Veiled Judgment Seraph by 87888 (Meshy Community, CC0)' },
   { category: '플레이어 캐릭터 · 글레이시아(마법사)', text: 'Mage character model by Dawn to Dusk Games (itch.io), textures recolored.' }
 ];
 
@@ -406,6 +409,7 @@ const VER_B = '21208';
 const VER_C = '21210';
 const VER_DE = '21211';
 const VER_M = '21216';
+const VER_B2829 = '21222';
 const TB = BATCH_B_TUNING_V21208;
 const TC = BATCH_C_TUNING_V21210;
 const TDE = BATCH_DE_TUNING_V21211;
@@ -507,7 +511,8 @@ export const BATCH_A_GLB_SPECS = {
   meshy_f20_castle_golem:  { url: `./assets/models/boss/boss_f20_castle_golem.glb?v=${VER_M}`,           scale: 1.44, vc: false, blobR: 1.95, mode: 'meshy_boss',   rimHex: 0xf59e0b, rimInt: 0.18 },
   meshy_f24_behemoth:      { url: `./assets/models/boss/boss_f24_azure_behemoth.glb?v=${VER_M}`,         scale: 1.42, vc: false, blobR: 1.95, mode: 'meshy_boss',   rimHex: 0x06b6d4, rimInt: 0.21, yOffset: -0.14 },
   meshy_f26_death_knight:  { url: `./assets/models/boss/boss_f26_death_knight.glb?v=${VER_M}`,           scale: 1.38, vc: false, blobR: 1.75, mode: 'meshy_boss',   rimHex: 0xa855f7, rimInt: 0.23 },
-  meshy_f28_infernal:      { url: `./assets/models/boss/boss_f28_rusted_infernal_golem.glb?v=${VER_M}`,  scale: 1.42, vc: false, blobR: 1.90, mode: 'meshy_boss',   rimHex: 0xef4444, rimInt: 0.22 },
+  meshy_f28_infernal:      { url: `./assets/models/boss/boss28_infernal_warlord_rigged.glb?v=${VER_B2829}`, scale: 1.44, vc: false, blobR: 1.90, mode: 'meshy_warlord', rimHex: 0xef4444, rimInt: 0.22 },
+  meshy_f29_seraph:        { url: `./assets/models/boss/boss29_veiled_seraph_rigged.glb?v=${VER_B2829}`,    scale: 1.40, vc: false, blobR: 1.82, hoverY: 0.36, mode: 'meshy_seraph',  rimHex: 0x93c5fd, rimInt: 0.22 },
   meshy_f30_tri_dragon:    { url: `./assets/models/boss/boss_f30_three_headed_dragon.glb?v=${VER_M}`,    scale: 1.56, vc: false, blobR: 2.25, mode: 'meshy_dragon', rimHex: 0xc084fc, rimInt: 0.24 }
 };
 
@@ -540,7 +545,7 @@ export const ARCH_REQUIRED_BATCH_A_KEYS = {
   27: ['floor25_mob', FLOOR25_USE_MID_ALT_V21211 ? 'floor25_alt_mid_sword_master' : 'floor25_mid', FLOOR25_USE_BOSS_ALT_V21211 ? 'floor25_alt_boss_samurai_warrior' : 'floor25_boss'],
   28: ['floor27_mob', FLOOR27_USE_MID_ALT_V21211 ? 'floor27_mid_alt' : 'floor27_mid', FLOOR27_USE_BOSS_ALT_V21211 ? 'floor27_boss_alt' : 'floor27_boss'],
   29: ['floor28_mob', FLOOR28_USE_MID_ALT_V21211 ? 'floor28_mid_alt' : 'floor28_mid', 'meshy_f28_infernal'],
-  30: ['floor29_mob', 'floor29_mid', FLOOR29_USE_BOSS_ALT_V21211 ? 'floor29_boss_alt' : 'floor29_boss']
+  30: ['floor29_mob', 'floor29_mid', 'meshy_f29_seraph']
 };
 
 const _loader = new GLTFLoader();
@@ -976,7 +981,7 @@ export function createBatchAGlbModel(key, opts = {}) {
               instMat.roughness = Math.max(0.32, instMat.roughness || 0.36);
             }
           }
-          else if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon') {
+          else if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon' || spec.mode === 'meshy_warlord' || spec.mode === 'meshy_seraph') {
             if (typeof instMat.metalness === 'number' && instMat.metalness > 0.42) {
               instMat.metalness = 0.38;
               instMat.roughness = Math.max(0.36, instMat.roughness || 0.42);
@@ -1039,6 +1044,67 @@ export function createBatchAGlbModel(key, opts = {}) {
     wrapper.add(ring);
   }
 
+  // V21.222: Capture bind-pose rest quaternions for 29F Veiled Seraph robe-safe upper-body clip sanitizer!
+  const seraphRestQuats = new Map();
+  if (spec.mode === 'meshy_seraph') {
+    cloned.traverse((obj) => {
+      if (obj && obj.name && obj.quaternion) {
+        seraphRestQuats.set(obj.name, obj.quaternion.clone());
+      }
+    });
+  }
+
+  const sanitizeSeraphClipV21222 = (clip, lowName) => {
+    if (!clip || !Array.isArray(clip.tracks)) return clip;
+    const LOWER_RE = /(upleg|leftleg|rightleg|foot|toebase|thigh|calf|shin|knee)/i;
+    const isExtremeClip = lowName === 'running' || lowName === 'charged_ground_slam';
+    const qRestTmp = new THREE.Quaternion();
+    const qKeyTmp = new THREE.Quaternion();
+    const keptTracks = [];
+
+    for (let ti = 0; ti < clip.tracks.length; ti++) {
+      const tr = clip.tracks[ti];
+      const dotIdx = tr.name.lastIndexOf('.');
+      const boneName = dotIdx >= 0 ? tr.name.slice(0, dotIdx) : tr.name;
+      const propName = dotIdx >= 0 ? tr.name.slice(dotIdx + 1) : '';
+      const lowB = boneName.toLowerCase();
+
+      // 1) Completely strip ALL lower-body bone tracks (legs/feet/toes stay in crisp upright robe pose!)
+      if (LOWER_RE.test(lowB)) continue;
+      // 2) Strip ALL Hips position/scale tracks (prevents crouch drop & floor penetration of the robe!)
+      if (lowB.includes('hips') && (propName === 'position' || propName === 'scale')) continue;
+
+      const clonedTr = tr.clone();
+      // 3) Dampen Hips & Spine quaternions toward rest bind pose to eliminate torso/robe folding & wing twist!
+      if (propName === 'quaternion' && clonedTr.values && clonedTr.values.length >= 4) {
+        let dampToRest = 0;
+        if (lowB.includes('hips')) dampToRest = 0.92;
+        else if (lowB.endsWith('spine')) dampToRest = 0.76;
+        else if (lowB.endsWith('spine1')) dampToRest = 0.68;
+        else if (lowB.endsWith('spine2')) dampToRest = 0.54;
+        else if (isExtremeClip && (lowB.includes('arm') || lowB.includes('shoulder'))) dampToRest = 0.16;
+
+        if (dampToRest > 0) {
+          const restQ = seraphRestQuats.get(boneName);
+          if (restQ) {
+            qRestTmp.copy(restQ);
+            const vals = clonedTr.values;
+            for (let k = 0; k < vals.length; k += 4) {
+              qKeyTmp.set(vals[k], vals[k + 1], vals[k + 2], vals[k + 3]).normalize();
+              qKeyTmp.slerp(qRestTmp, dampToRest).normalize();
+              vals[k] = qKeyTmp.x;
+              vals[k + 1] = qKeyTmp.y;
+              vals[k + 2] = qKeyTmp.z;
+              vals[k + 3] = qKeyTmp.w;
+            }
+          }
+        }
+      }
+      keptTracks.push(clonedTr);
+    }
+    return new THREE.AnimationClip(`${clip.name}_seraphSafe`, clip.duration, keptTracks);
+  };
+
   // AnimationMixer + clip lookup
   const hasAnims = Array.isArray(asset.animations) && asset.animations.length > 0;
   const mixer = hasAnims ? new THREE.AnimationMixer(cloned) : null;
@@ -1050,7 +1116,7 @@ export function createBatchAGlbModel(key, opts = {}) {
     const low = clean.toLowerCase();
     if (low === 'sit') return; // Never use Sit in combat!
     if (!clipsByKey[low] || !raw.includes('|')) {
-      clipsByKey[low] = cl;
+      clipsByKey[low] = spec.mode === 'meshy_seraph' ? sanitizeSeraphClipV21222(cl, low) : cl;
       durations[low] = Math.max(0.22, cl.duration || 0.8);
     }
   });
@@ -1098,7 +1164,11 @@ export function createBatchAGlbModel(key, opts = {}) {
     }
     if (spec.mode === 'kraken') return (mode === 'run' || mode === 'walk') && clipsByKey.writhe ? 'writhe' : 'idle';
     if (spec.mode === 'basilisk_alt') return (mode === 'run' || mode === 'walk') && clipsByKey.slither ? 'slither' : 'idle';
-    if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon') {
+    if (spec.mode === 'meshy_seraph') {
+      // V21.222 29F Veiled Seraph: NEVER play walking/running leg strides — serene floating hover glide!
+      return clipsByKey.idle ? 'idle' : Object.keys(clipsByKey)[0];
+    }
+    if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon' || spec.mode === 'meshy_warlord') {
       if (mode === 'charge' || mode === 'sprint') return clipsByKey.running ? 'running' : (clipsByKey.walking ? 'walking' : 'idle');
       if (mode === 'run' || mode === 'walk') {
         if (spec.mode === 'meshy_dragon') return clipsByKey.slow_orc_walk ? 'slow_orc_walk' : 'idle';
@@ -1233,6 +1303,28 @@ export function createBatchAGlbModel(key, opts = {}) {
         procAttackType = 'spirit_cast'; procAttackElapsed = 0; procAttackDur = durReq;
       } else if (spec.mode === 'storm_phoenix') {
         dur = playOneShot(['peck', 'call', 'fly'], durReq, false);
+      } else if (spec.mode === 'meshy_warlord') {
+        // V21.222 28F Infernal Warlord — 4 distinct pack animations for 4 patterns!
+        const wClips = variant === 0
+          ? ['walking', 'charged_ground_slam']
+          : (variant === 1
+              ? ['charged_ground_slam', 'shouting_angrily']
+              : (variant === 2 ? ['running', 'walking'] : ['shouting_angrily', 'charged_ground_slam']));
+        dur = playOneShot(wClips, Math.max(0.62, Math.min(2.15, durReq)), false);
+        if (variant === 0) { procAttackType = 'cross_cleave'; procAttackElapsed = 0; procAttackDur = Math.max(0.55, Math.min(1.05, durReq)); }
+      } else if (spec.mode === 'meshy_seraph') {
+        // V21.222 29F Veiled Seraph — 4 distinct UPPER-BODY-FILTERED pack animations (zero robe distortion!)
+        const sClips = variant === 0
+          ? ['walking', 'idle']
+          : (variant === 1
+              ? ['charged_ground_slam', 'shouting_angrily']
+              : (variant === 2 ? ['running', 'walking'] : ['shouting_angrily', 'idle']));
+        dur = playOneShot(sClips, Math.max(0.62, Math.min(2.25, durReq)), false);
+        procAttackType = variant === 0
+          ? 'seraph_thrust'
+          : (variant === 1 ? 'seraph_judgment_cast' : (variant === 2 ? 'seraph_wing_glide' : 'seraph_full_moon'));
+        procAttackElapsed = 0;
+        procAttackDur = Math.max(0.55, Math.min(2.25, durReq));
       } else if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon') {
         dur = playOneShot(variant === 3 ? ['shouting_angrily', 'charged_ground_slam'] : ['charged_ground_slam', 'shouting_angrily'], Math.max(0.65, Math.min(1.65, durReq)), false);
       } else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss' || spec.mode === 'lava_drake' || spec.mode === 'lava_dragon' || spec.mode === 'gate_boss' || spec.mode === 'garden_treant' || spec.mode === 'arcane_mob' || spec.mode === 'arcane_boss' || spec.mode === 'storm_boss') {
@@ -1286,7 +1378,7 @@ export function createBatchAGlbModel(key, opts = {}) {
       const d = Math.max(0.45, dur || 0.85);
       if (spec.mode === 'arachne') playOneShot(['threat'], d, false);
       else if (spec.mode === 'fox' || spec.mode === 'gumiho' || spec.mode === 'frost_wolf') playOneShot(['bark'], d, false);
-      else if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon') playOneShot(['shouting_angrily', 'charged_ground_slam'], Math.min(2.2, Math.max(0.85, d)), false);
+      else if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon' || spec.mode === 'meshy_warlord' || spec.mode === 'meshy_seraph') playOneShot(['shouting_angrily', 'charged_ground_slam'], Math.min(2.2, Math.max(0.85, d)), false);
       else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'ice_dragon' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss' || spec.mode === 'lava_drake' || spec.mode === 'lava_dragon' || spec.mode === 'gate_boss' || spec.mode === 'garden_treant' || spec.mode === 'arcane_mob' || spec.mode === 'arcane_boss' || spec.mode === 'storm_boss') playOneShot(['roar', 'attack'], d, false);
       else if (spec.mode === 'emp_scorpion') playOneShot(['strike'], d, false);
       else if (spec.mode === 'kraken') playOneShot(['rise', 'writhe'], d, false);
@@ -1303,7 +1395,7 @@ export function createBatchAGlbModel(key, opts = {}) {
       const d = Math.max(0.65, dur || 1.15);
       if (spec.mode === 'fox' || spec.mode === 'gumiho' || spec.mode === 'frost_wolf') playOneShot(['bark'], d, false);
       else if (spec.mode === 'arachne') playOneShot(['threat'], d, false);
-      else if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon') playOneShot(['shouting_angrily', 'charged_ground_slam'], Math.min(2.2, Math.max(0.85, d)), false);
+      else if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon' || spec.mode === 'meshy_warlord' || spec.mode === 'meshy_seraph') playOneShot(['shouting_angrily', 'charged_ground_slam'], Math.min(2.2, Math.max(0.85, d)), false);
       else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'ice_dragon' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss' || spec.mode === 'lava_drake' || spec.mode === 'lava_dragon' || spec.mode === 'gate_boss' || spec.mode === 'garden_treant' || spec.mode === 'arcane_mob' || spec.mode === 'arcane_boss' || spec.mode === 'storm_boss') playOneShot(['roar', 'attack'], d, false);
       else if (spec.mode === 'kraken') playOneShot(['rise'], d, false);
       else if (spec.mode === 'pharaoh') { procAttackType = 'pharaoh_cast'; procAttackElapsed = 0; procAttackDur = d; }
@@ -1317,7 +1409,7 @@ export function createBatchAGlbModel(key, opts = {}) {
       const d = Math.max(0.45, Number(targetDur) || 0.95);
       this.actionType = 'attack';
       this.actionTimer = d;
-      if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon') {
+      if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon' || spec.mode === 'meshy_warlord' || spec.mode === 'meshy_seraph') {
         playOneShot(type === 'sky_cast' ? ['shouting_angrily', 'charged_ground_slam'] : ['charged_ground_slam', 'shouting_angrily'], Math.max(0.65, d), false);
       } else if (type === 'leap_slam' || type === 'tremor_stomp') playOneShot(['attack', 'roar', 'run'], d, false);
       else if (type === 'sky_cast') playOneShot(['roar', 'fly', 'attack'], d, false);
@@ -1447,6 +1539,15 @@ export function createBatchAGlbModel(key, opts = {}) {
         } else if (spec.mode === 'pharaoh') {
           py = (spec.hoverY || 0.42) + Math.sin(procTime * 2.4) * 0.18;
           rz = Math.sin(procTime * 1.6) * 0.05;
+        } else if (spec.mode === 'meshy_seraph') {
+          // V21.222 29F Veiled Seraph: Smooth hovering angelic glide (never walks, robe stays cleanly above floor!)
+          const baseH = spec.hoverY || 0.36;
+          py = baseH + Math.sin(procTime * 2.2) * 0.14;
+          rz = Math.sin(procTime * 1.5) * 0.032;
+          if (isMoving) {
+            rx += 0.085;
+            py += 0.06;
+          }
         } else if (spec.mode === 'mummy') {
           if (isMoving) {
             rz = Math.sin(procTime * 5.8) * 0.13;
@@ -1554,6 +1655,29 @@ export function createBatchAGlbModel(key, opts = {}) {
             const c = Math.sin(p * Math.PI);
             sy *= (1 - c * 0.16); sx *= (1 + c * 0.12); sz *= (1 + c * 0.12);
             rx -= c * 0.22; pz -= c * 0.22;
+          } else if (procAttackType === 'seraph_thrust') {
+            // Smooth forward glide spear thrust — ZERO squash, robe stays elevated & upright!
+            const sw = Math.sin(p * Math.PI);
+            pz += sw * 0.55;
+            py += sw * 0.14;
+            rx += sw * 0.08;
+          } else if (procAttackType === 'seraph_judgment_cast') {
+            // Serene angelic rise for Lunar Judgment — never dips toward floor!
+            const sw = Math.sin(p * Math.PI);
+            py += sw * 0.58;
+            rx -= sw * 0.09;
+          } else if (procAttackType === 'seraph_wing_glide') {
+            // Forward banking wing-sweep glide — gentle lean, level robe!
+            const sw = Math.sin(p * Math.PI);
+            py += sw * 0.28;
+            pz += sw * 0.48;
+            rx += sw * 0.10;
+            ry += Math.sin(p * Math.PI * 2.0) * 0.16;
+          } else if (procAttackType === 'seraph_full_moon') {
+            // Elevated levitation chant for Full Moon Sanctum!
+            const sw = Math.sin(p * Math.PI);
+            py += sw * 0.68;
+            rz += Math.sin(p * Math.PI * 3.0) * 0.04;
           }
           if (p >= 1) procAttackType = null;
         }
