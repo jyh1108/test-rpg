@@ -1,9 +1,9 @@
 {
-  "version": "2.1.216",
+  "version": "2.1.217",
   "releasedAt": "2026-12-14",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 Meshy 리깅 보스 8종 교체 · 전용 패턴/HP 70%/40% 페이즈 · 속성별 보스/플레이어 이펙트 강화 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 Effekseer WebGL 런타임 · 1~30F 전 층 보스/플레이어 이펙트 40종 업데이트 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "Meshy 리깅 보스 8종 교체(4F 구미호 큐비 · 12F 프로스트바운드 콜로서스 · 19F 콜로설 드래곤 · 20F 캐슬 골렘 · 24F 애저 베헤모스 · 26F 루미네센트 데스나이트 · 28F 러스티드 인페르날 골렘 · 30F 삼두 마룡) + 6종 모션 연동(Idle/Slow_Orc_Walk/Walking/Running/Charged_Ground_Slam/Shouting_Angrily) + 보스별 4패턴·HP 70%/40% 페이즈·등장 포효 + 속성별 풀링 보스/플레이어 이펙트(무기별 연출·치유/보호막 룬·대시 잔상·피격 비네트) + 크레딧 8종 누적(총 106종)"
+  "note": "Effekseer WebGL v1.70e(MIT) + 공식 샘플 이펙트 40종(CC0) 통합: ① 1~30F 전 층 속성별 보스 패턴 매핑(화염/용암/얼음/물/뇌전/어둠/빛/대지/바람/운석/마법진/레이저/충격파/사망 + 4F 청백 여우불 틴트) ② 플레이어 14종 기본검격·속성검기·마법검·창·타격·회복·실드 연동 ③ 층별 lazy load(동시 12개 상한·거리 컬링·대형 1개 제한·타임아웃 시 기존 코드 VFX 자동 폴백) ④ 크레딧 누적(총 108종)"
 }

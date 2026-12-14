@@ -870,8 +870,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21216';
-import * as _saoCloudModule from './cloud.js?v=21216';
+} from './cloud.js?v=21217';
+import * as _saoCloudModule from './cloud.js?v=21217';
 import {
   initGuildUI,
   openGuildModal,
@@ -881,7 +881,8 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21216';
+import { createTownWorld } from './town.js?v=21217';
+import { createEffekseerVfxManager } from './effekseerVfx.js?v=21217';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -922,7 +923,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21216';
+} from './batchAModels.js?v=21217';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -1997,6 +1998,9 @@ function useHpPercentPotionV21134(charObj, playerObj, itemId) {
   const cdSec = Math.max(1.5, Number(def?.cd || def?.cooldown || 3.0));
   playerObj.potionCd = cdSec;
 
+  if (typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady()) {
+    saoEffekseerVfx.playPlayerHeal(playerObj.x, getCombatGroundY(playerObj.x, playerObj.z), playerObj.z);
+  }
   if (typeof combatVfx !== 'undefined') {
     combatVfx.spawnSkillWave({ x: playerObj.x, z: playerObj.z, color: 0x4ade80, maxRadius: 1.85, duration: 0.36 });
     combatVfx.spawnHitSparks({ x: playerObj.x, y: 1.05, z: playerObj.z, color: 0x86efac, count: 10 });
@@ -3242,6 +3246,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.48;
 container.appendChild(renderer.domElement);
+// V21.217 Effekseer WebGL VFX Manager (async non-blocking init + automatic fallback!)
+const saoEffekseerVfx = createEffekseerVfxManager();
+setTimeout(() => { try { saoEffekseerVfx.initAsync(renderer); } catch {} }, 120);
 
 // V21.214 Bright 3-Point Scene Lighting Rig (Bright Hemisphere + Ambient + Front-Fill + Sun Key!)
 scene.add(new THREE.HemisphereLight(0xf8fbff, 0x6b7f9e, 1.95));
@@ -7890,6 +7897,9 @@ const saoHitFeelV21195 = {
     const cz = target.z - dz * contactOff;
     const accentCol = isMage ? 0x38bdf8 : (isUlt ? 0xf97316 : (isSkill ? 0x7dd3fc : 0xfef08a));
     saoImpactVfxV21195.spawn({ x: cx, y: impactY, z: cz, isCrit, isSkill: isSkill || isUlt, accentColor: accentCol });
+    if (typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady()) {
+      saoEffekseerVfx.playPlayerHit(cx, impactY - 0.8, cz, Boolean(isCrit || isSkill || isUlt));
+    }
 
     // 6) Live Combo Hit Counter HUD!
     this.comboCount = Math.min(999, (this.comboCount || 0) + 1);
@@ -13912,6 +13922,7 @@ initPartyBoardUI({
         if (state.boss && state.boss.mesh) {
           removeBossWorldHud(state.boss);
           if (typeof saoMonsterDeathAudio !== 'undefined') saoMonsterDeathAudio.play('boss');
+      if (typeof saoEffekseerVfx !== 'undefined' && state.boss) saoEffekseerVfx.playBossDeath(state.boss.x, 1.2, state.boss.z);
           combatVfx.addDyingMesh(state.boss.mesh, { isBoss: true, x: state.boss.x, z: state.boss.z });
           state.boss.mesh = null;
           state.boss.hp = 0;
@@ -17098,6 +17109,7 @@ function clearCombatEntities() {
   if (typeof setOpenFieldHudVisibleV21189 === 'function') setOpenFieldHudVisibleV21189(false);
   if (typeof saoImpactVfxV21195 !== 'undefined') saoImpactVfxV21195.clear();
   if (typeof saoElemVfxV21216 !== 'undefined') saoElemVfxV21216.clear();
+  if (typeof saoEffekseerVfx !== 'undefined') saoEffekseerVfx.stopAll();
   if (typeof saoHitFeelV21195 !== 'undefined') saoHitFeelV21195.resetCombo();
   state.dungeonWave = 0;
   state.dungeonWaveDelay = 0;
@@ -19732,6 +19744,15 @@ function startFloorCombat(floorNum, opts = {}) {
     if (bossMesh?.userData?.animCtrl?.triggerRoar) bossMesh.userData.animCtrl.triggerRoar(1.65);
     saoElemVfxV21216.spawnRuneCircle({ x: state.boss.x, y: 0.12, z: state.boss.z, elem: _entElem, startR: 1.8, endR: 8.5, duration: 1.35, spin: 2.2 });
     saoElemVfxV21216.spawnBurst({ x: state.boss.x, y: 2.2, z: state.boss.z, elem: _entElem, count: 22, speed: 7.2, rise: 5.0, scale: 1.35, duration: 0.95 });
+    if (typeof saoEffekseerVfx !== 'undefined') {
+      saoEffekseerVfx.preloadBossFloor(floorNum).then(() => {
+        if (state.mode === 'combat' && state.combatType === 'boss' && state.boss && state.boss.hp > 0) {
+          const prof = saoEffekseerVfx.getFloorProfile(floorNum);
+          saoEffekseerVfx.playBossPattern(floorNum, 'cast', { x: state.boss.x, y: 0.14, z: state.boss.z, scale: 1.35, force: true });
+          if (prof.aura) saoEffekseerVfx.play(prof.aura, { x: state.boss.x, y: 0.25, z: state.boss.z, scale: 1.35, tint: prof.tint || null, force: true });
+        }
+      });
+    }
     state.shakeTimer = Math.max(state.shakeTimer || 0, 0.24);
   } catch {}
   const _bossPartyScale = getPartyEnemyAtkScaleInfo();
@@ -19826,6 +19847,16 @@ function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration,
       radius = Math.min(12.5, radius * 1.20);
       giantExpandedCircle = true;
     }
+  }
+  if (state?.combatType === 'boss' && state.boss && !isSafeOrShare && typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady()) {
+    const _efkFl = Number(state.boss.data?.floor || state.currentFloor || 1);
+    const _castX = (type === 'circle' && Math.hypot(x - state.boss.x, z - state.boss.z) > 2.2) ? x : state.boss.x;
+    const _castZ = (type === 'circle' && Math.hypot(x - state.boss.x, z - state.boss.z) > 2.2) ? z : state.boss.z;
+    saoEffekseerVfx.playBossPattern(_efkFl, 'cast', {
+      x: _castX, y: 0.14, z: _castZ,
+      scale: Math.min(1.85, Math.max(0.85, (radius || 4.0) * 0.18)),
+      rateLimitMs: 620, rateTag: 'boss_cast_circle'
+    });
   }
   const group = new THREE.Group();
   // V21.160 (-10% exec speed) + V21.163 (7F~10F Boss Attack Speed +15%!)
@@ -19997,7 +20028,7 @@ function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration,
   scene.add(group);
 
   state.telegraphs.push({
-    type, x, z, radius, width, angle, rawRadius, rawWidth, giantExpandedCircle, giantExpandedLine,
+    type, x, z, radius, width, angle, color, rawRadius, rawWidth, giantExpandedCircle, giantExpandedLine,
     timer: safeDur, maxDuration: safeDur,
     mesh: group, fillMesh, leadMesh, fillMat, borderMat, leadMat,
     onResolve
@@ -20061,6 +20092,9 @@ function spawnBossProjectile(sx, sz, dirX, dirZ, opts = {}) {
   const projBossFloor = Number(sourceBoss?.data?.floor || state?.boss?.data?.floor || 0);
   const projSpdMult = (state?.combatType === 'boss' || sourceBoss) ? (projBossFloor >= 7 ? (0.90 * 1.15) : 0.90) : 1.0;
   const speed = Number((rawSpeed * projSpdMult).toFixed(2));
+  if (projBossFloor > 0 && typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady()) {
+    saoEffekseerVfx.playBossPattern(projBossFloor, 'proj', { x: sx, y: 1.35, z: sz, rotY: Math.atan2(dirX || 0, dirZ || 1), scale: 0.92, rateLimitMs: 360, rateTag: 'boss_proj' });
+  }
   const grp = new THREE.Group();
   let coreMat, haloMat;
   if (shape === 'arrow') {
@@ -20179,6 +20213,7 @@ function grantPartyHeal(ratio) {
     const gyH = getCombatGroundY(state.player.x, state.player.z);
     saoElemVfxV21216.spawnRuneCircle({ x: state.player.x, y: gyH + 0.09, z: state.player.z, elem: 'foxfire', startR: 0.9, endR: 2.8, duration: 0.72, spin: 2.8 });
     saoElemVfxV21216.spawnBurst({ x: state.player.x, y: gyH + 0.4, z: state.player.z, elem: 'foxfire', count: 10, speed: 1.8, rise: 4.2, scale: 0.75, duration: 0.65 });
+    if (typeof saoEffekseerVfx !== 'undefined') saoEffekseerVfx.playPlayerHeal(state.player.x, gyH, state.player.z);
   }
   state.allies.forEach((a) => { if (!a.downed) a.hp = Math.min(a.maxHp, a.hp + Math.round(a.maxHp * ratio * fMult)); });
 }
@@ -20194,6 +20229,7 @@ function grantPartyShield(ratio, duration = 0) {
   if (typeof saoElemVfxV21216 !== 'undefined') {
     const gyS = getCombatGroundY(state.player.x, state.player.z);
     saoElemVfxV21216.spawnRuneCircle({ x: state.player.x, y: gyS + 0.09, z: state.player.z, elem: 'ice', startR: 1.0, endR: 3.1, duration: 0.75, spin: -3.2 });
+    if (typeof saoEffekseerVfx !== 'undefined') saoEffekseerVfx.playPlayerShield(state.player.x, gyS, state.player.z);
   }
   state.allies.forEach((a) => {
     if (a.downed) return;
@@ -20721,9 +20757,13 @@ function performAttack(skillObj = null) {
   const pvpCritMult = Number(stats.pvpCritDmgMult || 1.5);
   triggerRelicSetOnHit(Boolean(skillObj));
   saoHitFeelV21195.recordPlayerAttack(skillObj, isSk3, wt?.id || 'one_hand_sword', aimX, aimZ);
-  if (skillObj && typeof saoElemVfxV21216 !== 'undefined') {
-    const skLvNow = (save?.skillLevels && save.skillLevels[skillObj.id]) || 1;
-    saoElemVfxV21216.spawnPlayerSkillFlair(wt?.id || 'one_hand_sword', skLvNow, state.player.x, state.player.z, aimX, aimZ, isSk3);
+  const _efkSkLv = skillObj ? ((save?.skillLevels && save.skillLevels[skillObj.id]) || 1) : 1;
+  const _efkIsMage = normalizeHeroGenderV21193(save?.gender) === 'mage';
+  const _efkPlayed = (typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady())
+    ? saoEffekseerVfx.playPlayerAttack(skillObj, wt?.id || 'one_hand_sword', state.player.x, getCombatGroundY(state.player.x, state.player.z), state.player.z, aimX, aimZ, isSk3, _efkSkLv, _efkIsMage)
+    : false;
+  if (skillObj && typeof saoElemVfxV21216 !== 'undefined' && (!_efkPlayed || isSk3)) {
+    saoElemVfxV21216.spawnPlayerSkillFlair(wt?.id || 'one_hand_sword', _efkSkLv, state.player.x, state.player.z, aimX, aimZ, isSk3);
   }
   let basicAtkAnimInfo = null;
   if (pCtrl) {
@@ -24489,6 +24529,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       state.boss.actionTimer = Math.min(state.boss.actionTimer || 1.0, 0.9);
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.34);
       if (state.boss.mesh?.userData?.animCtrl?.triggerRoar) state.boss.mesh.userData.animCtrl.triggerRoar(1.45);
+      if (typeof saoEffekseerVfx !== 'undefined') saoEffekseerVfx.playBossPattern(state.boss.data?.floor || state.currentFloor, 'ult', { x: state.boss.x, y: 0.25, z: state.boss.z, scale: 1.55, force: true });
       saoElemVfxV21216.spawnRuneCircle({ x: state.boss.x, y: 0.12, z: state.boss.z, elem: mMeta.elem, startR: 1.8, endR: 9.2, duration: 1.15, spin: 3.0 });
       saoElemVfxV21216.spawnBurst({ x: state.boss.x, y: 2.2, z: state.boss.z, elem: mMeta.elem, count: 24, speed: 8.0, rise: 5.5, scale: 1.35, duration: 0.85 });
       setMechanicBanner(mMeta.p70);
@@ -24500,6 +24541,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       state.boss.actionTimer = Math.min(state.boss.actionTimer || 0.8, 0.75);
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.42);
       if (state.boss.mesh?.userData?.animCtrl?.triggerRoar) state.boss.mesh.userData.animCtrl.triggerRoar(1.55);
+      if (typeof saoEffekseerVfx !== 'undefined') saoEffekseerVfx.playBossPattern(state.boss.data?.floor || state.currentFloor, 'ult', { x: state.boss.x, y: 0.25, z: state.boss.z, scale: 1.75, force: true });
       if (state.boss.mesh?.userData?.animCtrl?.setCoreOverload) state.boss.mesh.userData.animCtrl.setCoreOverload(true);
       saoElemVfxV21216.spawnRuneCircle({ x: state.boss.x, y: 0.12, z: state.boss.z, elem: mMeta.elem, startR: 2.0, endR: 10.5, duration: 1.25, spin: -3.6 });
       saoElemVfxV21216.spawnBurst({ x: state.boss.x, y: 2.4, z: state.boss.z, elem: mMeta.elem, count: 24, speed: 9.2, rise: 6.2, scale: 1.45, duration: 0.95 });
@@ -24822,6 +24864,7 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     setMechanicBanner('');
     if (state.boss.mesh) {
       if (typeof saoMonsterDeathAudio !== 'undefined') saoMonsterDeathAudio.play('boss');
+      if (typeof saoEffekseerVfx !== 'undefined' && state.boss) saoEffekseerVfx.playBossDeath(state.boss.x, 1.2, state.boss.z);
       combatVfx.addDyingMesh(state.boss.mesh, { isBoss: true, x: state.boss.x, z: state.boss.z });
       state.boss.mesh = null;
     }
@@ -32825,6 +32868,7 @@ function startGuardHold() {
   state.player.guardTimer = 2.0;
   state.player.guardElapsed = 0;
   state.player.parryWindowTimer = 0.30;
+  if (typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady()) saoEffekseerVfx.playPlayerShield(state.player.x, getCombatGroundY(state.player.x, state.player.z), state.player.z);
   const pCtrl = state.player.mesh?.userData?.animCtrl;
   // V21.174: Clean Guard Stance + Weapon Glow (removed forward curved barrier wall!)
   if (pCtrl && typeof pCtrl.triggerGuard === 'function') pCtrl.triggerGuard(2.0);
@@ -36022,8 +36066,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_217Note = {
+    version: 'v2.1.217 (현재 버전)',
+    date: '2026-12-14',
+    items: [
+      '[Effekseer WebGL 이펙트 엔진 & 40종 정식 이펙트 통합 (1~30F 전 층 + 플레이어 전 스킬)] Effekseer v1.70e WebGL 런타임(js/vendor/)과 40종 .efkpkg 이펙트를 Three.js 공용 컨텍스트에 연동해 보스 패턴과 플레이어 스킬 연출을 전면 업그레이드했습니다',
+      '[1~30F 층별 속성 매핑 & 4F 청백 여우불 틴트] 화염·용암(6/10/19/28F), 얼음·눈보라(11/12F), 물(8/15/24F), 뇌전(23/27F), 어둠(3/7/14/26F), 빛·신성(16/21/22/29F), 대지·바위(1/5/9/13/18/20F), 바람·회오리(2/17/25F), 여우불(4F 청백 틴트), 삼두 마룡 혼돈·운석(30F)과 보스 사망·마법진·충격파·레이저를 전 층에 매핑했습니다',
+      '[플레이어 14종 스킬 이펙트 & 지연 로딩·폴백 보장] 기본 3연타 검격·속성 검기(화염/뇌전/월광/신성/질풍)·마법검·창 찌르기·타격/강타·회복·실드까지 모두 적용했으며, 층 진입 시 해당 속성만 lazy load(동시 12개 상한·거리 컬링·타임아웃 자동 폴백)해 5% 로딩 멈춤 없이 쾌적하게 동작합니다'
+    ]
+  };
   const v2_1_216Note = {
-    version: 'v2.1.216 (현재 버전)',
+    version: 'v2.1.216',
     date: '2026-12-14',
     items: [
       '[Meshy 리깅 하이퀄리티 보스 8종 전면 교체 & 3D 초상화 갱신] 4F 구미호 큐비 · 12F 프로스트바운드 콜로서스 · 19F 콜로설 드래곤 · 20F 캐슬 골렘 · 24F 애저 베헤모스 · 26F 루미네센트 데스나이트 · 28F 러스티드 인페르날 골렘 · 30F 삼두 마룡을 6종 애니메이션(Idle·Slow_Orc_Walk·Walking·Running·Charged_Ground_Slam·Shouting_Angrily)이 탑재된 Meshy GLB로 교체했습니다',
@@ -38523,7 +38576,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -39734,7 +39787,7 @@ function animate(now) {
     return;
   }
 
-  if (state.hitstopTimer > 0) { state.hitstopTimer -= dt; renderer.render(scene, camera); return; }
+  if (state.hitstopTimer > 0) { state.hitstopTimer -= dt; renderer.render(scene, camera); if (typeof saoEffekseerVfx !== 'undefined') saoEffekseerVfx.renderFrame(0, camera, renderer); return; }
 
   state.player.dodgeCd = Math.max(0, state.player.dodgeCd - dt);
   if ((state.player.parryStunTimer || 0) > 0) state.player.parryStunTimer = Math.max(0, state.player.parryStunTimer - dt);
@@ -40204,6 +40257,30 @@ function animate(now) {
         const _preHp = state.player.hp;
         const _preSh = state.player.shield || 0;
         if (tg.onResolve) tg.onResolve();
+        if (state.combatType === 'boss' && state.boss && state.boss.hp > 0 && state.boss.staggeredTimer <= 0 && typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady()) {
+          const _isSafeTg = tg.type === 'share' || tg.color === 0x34d399 || tg.color === 0x4ade80;
+          if (!_isSafeTg) {
+            const _bFl = Number(state.boss.data?.floor || state.currentFloor || 1);
+            const _nearBoss = Math.hypot((tg.x || 0) - state.boss.x, (tg.z || 0) - state.boss.z) < 2.2;
+            const _role = tg.type === 'line'
+              ? 'line'
+              : (tg.type === 'cone'
+                  ? 'cone'
+                  : ((tg.radius || 0) >= 11.5 ? 'ult' : (_nearBoss ? 'slam' : 'burst')));
+            const _effSc = tg.type === 'line'
+              ? 1.35
+              : Math.min(2.15, Math.max(0.85, (tg.radius || 4.0) * 0.24));
+            saoEffekseerVfx.playBossPattern(_bFl, _role, {
+              x: tg.x || state.boss.x,
+              y: tg.type === 'line' ? 1.15 : 0.16,
+              z: tg.z || state.boss.z,
+              rotY: tg.angle || 0,
+              scale: _effSc,
+              rateLimitMs: 140,
+              rateTag: `boss_res_${_role}`
+            });
+          }
+        }
         if (state.combatType === 'boss' && state.boss && state.boss.hp > 0 && state.boss.staggeredTimer <= 0 && !state.player.downed && state.player.hp === _preHp && (state.player.shield || 0) === _preSh) {
           if (tg.giantExpandedCircle) {
             const dP = Math.hypot(state.player.x - tg.x, state.player.z - tg.z);
@@ -40517,6 +40594,9 @@ function animate(now) {
     renderInvAvatarPreview(dt);
   }
   renderer.render(scene, camera);
+  if (state.mode === 'combat' && typeof saoEffekseerVfx !== 'undefined') {
+    saoEffekseerVfx.renderFrame(dt, camera, renderer);
+  }
 }
 
 let _lastResizeWasPortrait = null;
@@ -40949,7 +41029,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.216';
+const SAO_CLIENT_VERSION = '2.1.217';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -41431,7 +41511,7 @@ const saoAutoUpdater = (() => {
     } catch {}
 
     try {
-      const bustFiles = ['./index.html', './js/main.js', './js/cloud.js', './js/town.js', './js/batchAModels.js', './party.css', './style.css'];
+      const bustFiles = ['./index.html', './js/main.js', './js/cloud.js', './js/town.js', './js/batchAModels.js', './js/effekseerVfx.js', './party.css', './style.css'];
       await withTimeout(
         Promise.allSettled(bustFiles.map((u) => fetch(u, { cache: 'reload' }).catch(() => {}))),
         2500

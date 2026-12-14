@@ -253,6 +253,8 @@ export const GAME_MODEL_CREDITS = [
   { category: '26F 보스 · 루미네센트 데스나이트 (Meshy)', text: '"Luminescent Death Knight" — Meshy Community (CC0), 2026-12-14' },
   { category: '28F 보스 · 러스티드 인페르날 골렘 (Meshy)', text: '"Rusted Infernal Golem" — Meshy Community (CC0), 2026-12-14' },
   { category: '30F 최종보스 · 삼두 마룡 (Meshy)', text: '"3-Headed Demonic Dragon" — Meshy Community (CC0), 2026-12-14' },
+  { category: '전투 이펙트 · Effekseer 샘플 40종', text: 'Effekseer sample effects (CC0) — https://effekseer.github.io/en/contribute.html' },
+  { category: '이펙트 런타임 · Effekseer for WebGL', text: 'Effekseer for WebGL v1.70e (MIT License, Copyright 2011 Effekseer Project)' },
   { category: '플레이어 캐릭터 · 글레이시아(마법사)', text: 'Mage character model by Dawn to Dusk Games (itch.io), textures recolored.' }
 ];
 
