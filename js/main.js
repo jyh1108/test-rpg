@@ -920,8 +920,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21220';
-import * as _saoCloudModule from './cloud.js?v=21220';
+} from './cloud.js?v=21221';
+import * as _saoCloudModule from './cloud.js?v=21221';
 import {
   initGuildUI,
   openGuildModal,
@@ -931,8 +931,8 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21220';
-import { createEffekseerVfxManager } from './effekseerVfx.js?v=21220';
+import { createTownWorld } from './town.js?v=21221';
+import { createEffekseerVfxManager } from './effekseerVfx.js?v=21221';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -973,7 +973,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21220';
+} from './batchAModels.js?v=21221';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -15408,21 +15408,21 @@ function triggerFloor8SeedDonut(targetRef) {
 
   // Visual Donut Telegraph (Outer danger ring + Inner bright green SAFE circle!)
   const grp = new THREE.Group();
-  const outerMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.30, side: THREE.DoubleSide, depthWrite: false });
-  const outerRing = new THREE.Mesh(new THREE.RingGeometry(innerSafeR, outerHitR, 36), outerMat);
-  outerRing.rotation.x = -Math.PI / 2;
-  outerRing.position.y = 0.06;
-  const innerMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
-  const innerDisc = new THREE.Mesh(new THREE.CircleGeometry(innerSafeR, 28), innerMat);
-  innerDisc.rotation.x = -Math.PI / 2;
-  innerDisc.position.y = 0.068;
-  const fillMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.44, side: THREE.DoubleSide, depthWrite: false });
-  const fillRing = new THREE.Mesh(new THREE.RingGeometry(innerSafeR, outerHitR, 36), fillMat);
-  fillRing.rotation.x = -Math.PI / 2;
-  fillRing.position.y = 0.072;
-  fillRing.scale.set(0.38, 0.38, 1);
-  grp.add(outerRing, innerDisc, fillRing);
-  grp.position.set(cx, 0, cz);
+  const outerMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const outerRing = new THREE.Mesh(new THREE.RingGeometry(innerSafeR, outerHitR, 40), outerMat);
+  outerRing.rotation.x = -Math.PI / 2; outerRing.position.y = 0.14; outerRing.renderOrder = 50;
+  const innerMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.30, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const innerDisc = new THREE.Mesh(new THREE.CircleGeometry(innerSafeR, 32), innerMat);
+  innerDisc.rotation.x = -Math.PI / 2; innerDisc.position.y = 0.15; innerDisc.renderOrder = 58;
+  const fillMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.40, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const fillRing = new THREE.Mesh(new THREE.RingGeometry(innerSafeR, outerHitR, 40), fillMat);
+  fillRing.rotation.x = -Math.PI / 2; fillRing.position.y = 0.155; fillRing.scale.set(0.38, 0.38, 1); fillRing.renderOrder = 51;
+  const outBorder = new THREE.Mesh(new THREE.RingGeometry(outerHitR - 0.28, outerHitR, 40), new THREE.MeshBasicMaterial({ color: 0xfda4af, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
+  outBorder.rotation.x = -Math.PI / 2; outBorder.position.y = 0.165; outBorder.renderOrder = 54;
+  const inBorder = new THREE.Mesh(new THREE.RingGeometry(innerSafeR - 0.22, innerSafeR, 32), new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
+  inBorder.rotation.x = -Math.PI / 2; inBorder.position.y = 0.17; inBorder.renderOrder = 60;
+  grp.add(outerRing, innerDisc, fillRing, outBorder, inBorder);
+  grp.position.set(cx, getCombatGroundY(cx, cz), cz);
   scene.add(grp);
 
   spawnFloatingText('🌰 씨앗 도넛 폭탄! (안쪽 안전)', cx, cz, '#86efac');
@@ -16340,7 +16340,7 @@ function triggerFloor4QuakeDonutV21186() {
   b.swingTimer = 2.0;
   spawnFloatingText('💥 대지 도넛 충격파! (안쪽 안전)', b.x, b.z, '#fbbf24');
   createTelegraph({
-    type: 'circle', x: b.x, z: b.z, radius: 11.5, duration: 1.55, color: 0xf97316,
+    type: 'donut', x: b.x, z: b.z, radius: 11.5, innerRadius: 3.8, duration: 1.55, color: 0xf97316,
     onResolve: () => {
       if (!state.boss || state.boss.hp <= 0) return;
       combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xf97316, maxRadius: 11.5, duration: 0.45 });
@@ -19904,13 +19904,33 @@ function clearAllTelegraphs() {
   state.telegraphs = [];
 }
 
-function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration, color, onResolve }) {
+// V21.221: Crisp geometric chevron mesh helper for directional line/cone telegraphs (ZERO rune motifs!)
+function _buildTelegraphChevronGeoV21221(spanW, depthL, thick) {
+  const hw = spanW * 0.5;
+  const t = Math.max(0.10, thick);
+  const s = new THREE.Shape();
+  s.moveTo(0, depthL);
+  s.lineTo(hw, 0);
+  s.lineTo(hw - t, -t * 0.45);
+  s.lineTo(0, depthL - t * 1.15);
+  s.lineTo(-(hw - t), -t * 0.45);
+  s.lineTo(-hw, 0);
+  s.closePath();
+  return new THREE.ShapeGeometry(s);
+}
+
+function createTelegraph({ type, x, z, radius, innerRadius = 0, width = 3.2, angle = 0, halfAngle = null, duration, color, onResolve, role = null }) {
   const rawRadius = radius;
   const rawWidth = width;
   let giantExpandedCircle = false;
   let giantExpandedLine = false;
   const isSafeOrShare = type === 'share' || color === 0x34d399 || color === 0x4ade80;
-  if (state?.combatType === 'boss' && state.boss && !isSafeOrShare) {
+  const isDonut = type === 'donut' && Number(innerRadius) > 0.2;
+  const coneHalf = (typeof halfAngle === 'number' && Number.isFinite(halfAngle) && halfAngle > 0.15)
+    ? Math.min(Math.PI * 0.92, halfAngle)
+    : (Math.PI / 4);
+
+  if (state?.combatType === 'boss' && state.boss && !isSafeOrShare && !isDonut && role !== 'summon') {
     if (type === 'cone') {
       radius = Math.min(16.5, radius * 1.18);
     } else if (type === 'line') {
@@ -19922,178 +19942,281 @@ function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration,
       giantExpandedCircle = true;
     }
   }
-  // V21.218: Boss casting magic circle removed per user request
+
   const group = new THREE.Group();
-  // V21.160 (-10% exec speed) + V21.163 (7F~10F Boss Attack Speed +15%!)
   const isF7PlusBossExec = state?.combatType === 'boss' && !isOnlineClient(save) && Number(state.boss?.data?.floor || 0) >= 7;
   const bossExecDurMult = (state?.combatType === 'boss' && !isOnlineClient(save))
     ? (isF7PlusBossExec ? (1 / (0.90 * 1.15)) : (1 / 0.90))
     : 1.0;
   const safeDur = Math.max(0.05, (duration || 1.0) * bossExecDurMult);
-  const borderW = Math.min(0.22, Math.max(0.11, radius * 0.032));
+  const borderW = Math.min(0.40, Math.max(0.20, radius * 0.050));
+  const darkRimPad = Math.min(0.14, Math.max(0.07, borderW * 0.34));
 
-  // Brighter highlight tint for crisp outer border & expanding leading edge
-  const edgeColor = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.38);
+  // Color contrast without blinding whiteout (vivid main tint + dark outline under-rim!)
+  const mainColObj = new THREE.Color(color || 0xef4444);
+  const edgeColor = mainColObj.clone().lerp(new THREE.Color(0xfff1d6), 0.28);
+  const leadColor = mainColObj.clone().lerp(new THREE.Color(0xfff6db), 0.52);
+  const baseOrder = isSafeOrShare ? 58 : 50;
 
-  const baseMat = new THREE.MeshBasicMaterial({
-    color,
+  const mkMat = (colHexOrObj, opacity, alwaysOnTop = false) => new THREE.MeshBasicMaterial({
+    color: colHexOrObj,
     transparent: true,
-    opacity: 0.16,
+    opacity,
     side: THREE.DoubleSide,
-    depthWrite: false
+    depthWrite: false,
+    depthTest: !alwaysOnTop,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4
   });
-  const fillMat = new THREE.MeshBasicMaterial({
-    color,
-    transparent: true,
-    opacity: 0.44,
-    side: THREE.DoubleSide,
-    depthWrite: false
-  });
-  const borderMat = new THREE.MeshBasicMaterial({
-    color: edgeColor,
-    transparent: true,
-    opacity: 0.88,
-    side: THREE.DoubleSide,
-    depthWrite: false
-  });
-  const leadMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.78,
-    side: THREE.DoubleSide,
-    depthWrite: false
-  });
+
+  const baseMat = mkMat(mainColObj, isSafeOrShare ? 0.30 : 0.25, false);
+  const fillMat = mkMat(mainColObj, isSafeOrShare ? 0.42 : 0.38, false);
+  const darkRimMat = mkMat(0x090e1a, 0.78, true);
+  const borderMat = mkMat(edgeColor, 0.94, true);
+  const leadMat = mkMat(leadColor, 0.78, true);
+  const arrowMat = mkMat(edgeColor, 0.88, true);
 
   let fillMesh = null;
   let leadMesh = null;
 
-  if (type === 'circle' || type === 'share') {
-    const segs = 36;
+  if (isDonut) {
+    const segs = 44;
+    const inR = Math.max(0.5, Math.min(radius - 0.6, Number(innerRadius)));
+    // 1) Inner Green SAFE Zone Disc + Bold Safe Border
+    const safeFillMat = mkMat(0x22c55e, 0.28, false);
+    const safeBorderMat = mkMat(0x4ade80, 0.95, true);
+    const innerSafeDisc = new THREE.Mesh(new THREE.CircleGeometry(inR, 32), safeFillMat);
+    innerSafeDisc.position.z = 0.006;
+    innerSafeDisc.renderOrder = 58;
+    group.add(innerSafeDisc);
+
+    const innerDarkRim = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.1, inR - borderW - darkRimPad), inR + darkRimPad, 36), darkRimMat);
+    innerDarkRim.position.z = 0.020;
+    innerDarkRim.renderOrder = 59;
+    group.add(innerDarkRim);
+
+    const innerSafeBorder = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.1, inR - borderW * 0.95), inR, 36), safeBorderMat);
+    innerSafeBorder.position.z = 0.026;
+    innerSafeBorder.renderOrder = 60;
+    group.add(innerSafeBorder);
+
+    // 2) Hollow Outer Danger Footprint (inR -> radius)
+    const baseMesh = new THREE.Mesh(new THREE.RingGeometry(inR, radius, segs), baseMat);
+    baseMesh.renderOrder = baseOrder;
+    group.add(baseMesh);
+
+    // 3) Expanding Fill Ring (starts at inR, grows smoothly to radius)
+    fillMesh = new THREE.Mesh(new THREE.RingGeometry(inR, radius, segs), fillMat);
+    fillMesh.position.z = 0.010;
+    const initFrac = inR / Math.max(0.5, radius);
+    fillMesh.scale.set(initFrac, initFrac, 1);
+    fillMesh.renderOrder = baseOrder + 1;
+    group.add(fillMesh);
+
+    // 4) Bold Contrast Outer Rim + Expanding Lead Ring
+    const outDarkRim = new THREE.Mesh(new THREE.RingGeometry(Math.max(inR, radius - borderW - darkRimPad), radius + darkRimPad, segs), darkRimMat);
+    outDarkRim.position.z = 0.018;
+    outDarkRim.renderOrder = baseOrder + 2;
+    group.add(outDarkRim);
+
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(Math.max(inR, radius - borderW), radius, segs), borderMat);
+    outerRing.position.z = 0.024;
+    outerRing.renderOrder = baseOrder + 3;
+    group.add(outerRing);
+
+    leadMesh = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.08, radius - borderW * 0.72), radius, segs), leadMat);
+    leadMesh.position.z = 0.030;
+    leadMesh.scale.set(initFrac, initFrac, 1);
+    leadMesh.renderOrder = baseOrder + 4;
+    group.add(leadMesh);
+  } else if (type === 'circle' || type === 'share') {
+    const segs = 40;
     const baseMesh = new THREE.Mesh(new THREE.CircleGeometry(radius, segs), baseMat);
-    baseMesh.renderOrder = 1;
+    baseMesh.renderOrder = baseOrder;
     group.add(baseMesh);
 
     fillMesh = new THREE.Mesh(new THREE.CircleGeometry(radius, segs), fillMat);
-    fillMesh.position.z = 0.008;
+    fillMesh.position.z = 0.010;
     fillMesh.scale.set(0.02, 0.02, 1);
-    fillMesh.renderOrder = 2;
+    fillMesh.renderOrder = baseOrder + 1;
     group.add(fillMesh);
 
-    const outerRing = new THREE.Mesh(
-      new THREE.RingGeometry(Math.max(0.08, radius - borderW), radius, segs),
-      borderMat
-    );
-    outerRing.position.z = 0.016;
-    outerRing.renderOrder = 3;
+    const darkRim = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.08, radius - borderW - darkRimPad), radius + darkRimPad, segs), darkRimMat);
+    darkRim.position.z = 0.018;
+    darkRim.renderOrder = baseOrder + 2;
+    group.add(darkRim);
+
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.08, radius - borderW), radius, segs), borderMat);
+    outerRing.position.z = 0.024;
+    outerRing.renderOrder = baseOrder + 3;
     group.add(outerRing);
 
-    leadMesh = new THREE.Mesh(
-      new THREE.RingGeometry(Math.max(0.04, radius - borderW * 0.78), radius, segs),
-      leadMat
-    );
-    leadMesh.position.z = 0.022;
+    leadMesh = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.04, radius - borderW * 0.74), radius, segs), leadMat);
+    leadMesh.position.z = 0.030;
     leadMesh.scale.set(0.02, 0.02, 1);
-    leadMesh.renderOrder = 4;
+    leadMesh.renderOrder = baseOrder + 4;
     group.add(leadMesh);
 
+    // Pure geometric center target crosshair ticks for drop/summon/safe readability (NO runes!)
+    if (radius <= 6.5 || isSafeOrShare || role === 'summon') {
+      const tickLen = Math.min(0.85, Math.max(0.32, radius * 0.22));
+      const tickW = Math.min(0.14, Math.max(0.08, borderW * 0.48));
+      const tickOff = Math.min(0.75, radius * 0.34);
+      [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5].forEach((ta) => {
+        const tGeo = new THREE.PlaneGeometry(tickLen, tickW);
+        tGeo.translate(tickOff, 0, 0);
+        const tMesh = new THREE.Mesh(tGeo, arrowMat);
+        tMesh.rotation.z = ta;
+        tMesh.position.z = 0.028;
+        tMesh.renderOrder = baseOrder + 3;
+        group.add(tMesh);
+      });
+    }
     if (type === 'share') {
-      // Extra inner guide ring for stack/share readability
-      const innerGuide = new THREE.Mesh(
-        new THREE.RingGeometry(radius * 0.44, radius * 0.50, 28),
-        borderMat
-      );
-      innerGuide.position.z = 0.018;
-      innerGuide.renderOrder = 3;
+      const innerGuide = new THREE.Mesh(new THREE.RingGeometry(radius * 0.44, radius * 0.52, 28), borderMat);
+      innerGuide.position.z = 0.024;
+      innerGuide.renderOrder = baseOrder + 3;
       group.add(innerGuide);
     }
   } else if (type === 'line') {
     const baseGeo = new THREE.PlaneGeometry(width, radius);
     baseGeo.translate(0, radius * 0.5, 0);
     const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-    baseMesh.renderOrder = 1;
+    baseMesh.renderOrder = baseOrder;
     group.add(baseMesh);
 
     const fillGeo = new THREE.PlaneGeometry(width, radius);
     fillGeo.translate(0, radius * 0.5, 0);
     fillMesh = new THREE.Mesh(fillGeo, fillMat);
-    fillMesh.position.z = 0.008;
+    fillMesh.position.z = 0.010;
     fillMesh.scale.set(1, 0.02, 1);
-    fillMesh.renderOrder = 2;
+    fillMesh.renderOrder = baseOrder + 1;
     group.add(fillMesh);
 
-    // Fixed rectangular outer border (left, right, back, front)
-    const sideW = Math.min(0.16, borderW);
+    // Bold dark-backed rectangular outer border (left, right, back, front)
+    const sideW = Math.min(0.28, Math.max(0.16, borderW * 0.92));
+    const darkSideW = sideW + darkRimPad * 1.6;
     [-width * 0.5 + sideW * 0.5, width * 0.5 - sideW * 0.5].forEach((sx) => {
+      const dBar = new THREE.Mesh(new THREE.PlaneGeometry(darkSideW, radius + darkRimPad * 2), darkRimMat);
+      dBar.position.set(sx, radius * 0.5, 0.018);
+      dBar.renderOrder = baseOrder + 2;
+      group.add(dBar);
       const sideBar = new THREE.Mesh(new THREE.PlaneGeometry(sideW, radius), borderMat);
-      sideBar.position.set(sx, radius * 0.5, 0.016);
-      sideBar.renderOrder = 3;
+      sideBar.position.set(sx, radius * 0.5, 0.024);
+      sideBar.renderOrder = baseOrder + 3;
       group.add(sideBar);
     });
     [sideW * 0.5, radius - sideW * 0.5].forEach((sy) => {
+      const dCap = new THREE.Mesh(new THREE.PlaneGeometry(width + darkRimPad * 2, darkSideW), darkRimMat);
+      dCap.position.set(0, sy, 0.018);
+      dCap.renderOrder = baseOrder + 2;
+      group.add(dCap);
       const capBar = new THREE.Mesh(new THREE.PlaneGeometry(width, sideW), borderMat);
-      capBar.position.set(0, sy, 0.016);
-      capBar.renderOrder = 3;
+      capBar.position.set(0, sy, 0.024);
+      capBar.renderOrder = baseOrder + 3;
       group.add(capBar);
     });
 
-    // Moving front bar showing exact charge fill progress along the lane
-    leadMesh = new THREE.Mesh(new THREE.PlaneGeometry(width, sideW * 1.25), leadMat);
-    leadMesh.position.set(0, sideW * 0.65, 0.022);
-    leadMesh.renderOrder = 4;
+    // Forward-pointing directional chevrons (>>>) along the lane/charge path!
+    const chevCount = radius >= 10.5 ? 3 : 2;
+    const chevW = Math.min(width * 0.62, 2.2);
+    const chevL = Math.min(1.15, Math.max(0.55, width * 0.34));
+    const chevGeo = _buildTelegraphChevronGeoV21221(chevW, chevL, Math.min(0.20, Math.max(0.12, sideW * 0.78)));
+    for (let ci = 0; ci < chevCount; ci++) {
+      const frac = (ci + 0.65) / (chevCount + 0.35);
+      const chev = new THREE.Mesh(chevGeo, arrowMat);
+      chev.position.set(0, radius * frac - chevL * 0.4, 0.027);
+      chev.renderOrder = baseOrder + 3;
+      group.add(chev);
+    }
+
+    // Moving front progress bar showing exact cast completion
+    leadMesh = new THREE.Mesh(new THREE.PlaneGeometry(width, sideW * 1.35), leadMat);
+    leadMesh.position.set(0, sideW * 0.7, 0.032);
+    leadMesh.renderOrder = baseOrder + 4;
     group.add(leadMesh);
   } else {
-    // Front Cone (-45° ~ +45° around local +X)
-    const segs = 28;
-    const baseMesh = new THREE.Mesh(new THREE.CircleGeometry(radius, segs, -Math.PI / 4, Math.PI / 2), baseMat);
-    baseMesh.renderOrder = 1;
+    // Front Cone (-coneHalf ~ +coneHalf around local +X) — 1:1 synced with halfAngle!
+    const segs = 32;
+    const arcSpan = coneHalf * 2;
+    const baseMesh = new THREE.Mesh(new THREE.CircleGeometry(radius, segs, -coneHalf, arcSpan), baseMat);
+    baseMesh.renderOrder = baseOrder;
     group.add(baseMesh);
 
-    fillMesh = new THREE.Mesh(new THREE.CircleGeometry(radius, segs, -Math.PI / 4, Math.PI / 2), fillMat);
-    fillMesh.position.z = 0.008;
+    fillMesh = new THREE.Mesh(new THREE.CircleGeometry(radius, segs, -coneHalf, arcSpan), fillMat);
+    fillMesh.position.z = 0.010;
     fillMesh.scale.set(0.02, 0.02, 1);
-    fillMesh.renderOrder = 2;
+    fillMesh.renderOrder = baseOrder + 1;
     group.add(fillMesh);
 
-    // Fixed outer arc + left/right straight edges
+    const darkArc = new THREE.Mesh(
+      new THREE.RingGeometry(Math.max(0.08, radius - borderW - darkRimPad), radius + darkRimPad, segs, 1, -coneHalf, arcSpan),
+      darkRimMat
+    );
+    darkArc.position.z = 0.018;
+    darkArc.renderOrder = baseOrder + 2;
+    group.add(darkArc);
+
     const outerArc = new THREE.Mesh(
-      new THREE.RingGeometry(Math.max(0.08, radius - borderW), radius, segs, 1, -Math.PI / 4, Math.PI / 2),
+      new THREE.RingGeometry(Math.max(0.08, radius - borderW), radius, segs, 1, -coneHalf, arcSpan),
       borderMat
     );
-    outerArc.position.z = 0.016;
-    outerArc.renderOrder = 3;
+    outerArc.position.z = 0.024;
+    outerArc.renderOrder = baseOrder + 3;
     group.add(outerArc);
 
-    const edgeW = Math.min(0.14, borderW * 0.9);
-    [-Math.PI / 4, Math.PI / 4].forEach((aEdge) => {
+    const edgeW = Math.min(0.24, Math.max(0.15, borderW * 0.85));
+    [-coneHalf, coneHalf].forEach((aEdge) => {
+      const dGeo = new THREE.PlaneGeometry(radius, edgeW + darkRimPad * 1.5);
+      dGeo.translate(radius * 0.5, 0, 0);
+      const dMesh = new THREE.Mesh(dGeo, darkRimMat);
+      dMesh.rotation.z = aEdge;
+      dMesh.position.z = 0.018;
+      dMesh.renderOrder = baseOrder + 2;
+      group.add(dMesh);
+
       const sideGeo = new THREE.PlaneGeometry(radius, edgeW);
       sideGeo.translate(radius * 0.5, 0, 0);
       const sideMesh = new THREE.Mesh(sideGeo, borderMat);
       sideMesh.rotation.z = aEdge;
-      sideMesh.position.z = 0.016;
-      sideMesh.renderOrder = 3;
+      sideMesh.position.z = 0.024;
+      sideMesh.renderOrder = baseOrder + 3;
       group.add(sideMesh);
     });
 
+    // Forward directional chevron inside the cone (pointing along local +X = forward!)
+    const cChevW = Math.min(2.1, Math.max(0.95, radius * 0.34));
+    const cChevL = Math.min(1.05, Math.max(0.50, radius * 0.18));
+    const cChevGeo = _buildTelegraphChevronGeoV21221(cChevW, cChevL, Math.min(0.20, Math.max(0.12, edgeW * 0.8)));
+    const cChev = new THREE.Mesh(cChevGeo, arrowMat);
+    cChev.rotation.z = -Math.PI / 2;
+    cChev.position.set(radius * 0.54, 0, 0.027);
+    cChev.renderOrder = baseOrder + 3;
+    group.add(cChev);
+
     leadMesh = new THREE.Mesh(
-      new THREE.RingGeometry(Math.max(0.04, radius - borderW * 0.78), radius, segs, 1, -Math.PI / 4, Math.PI / 2),
+      new THREE.RingGeometry(Math.max(0.04, radius - borderW * 0.74), radius, segs, 1, -coneHalf, arcSpan),
       leadMat
     );
-    leadMesh.position.z = 0.022;
+    leadMesh.position.z = 0.032;
     leadMesh.scale.set(0.02, 0.02, 1);
-    leadMesh.renderOrder = 4;
+    leadMesh.renderOrder = baseOrder + 4;
     group.add(leadMesh);
   }
 
   group.rotation.x = -Math.PI / 2;
-  // Euler 'XYZ' with Rx(-PI/2): local +X -> (cos(rz),0,-sin(rz)), local +Y -> (-sin(rz),0,-cos(rz))
-  // Match boss forward (sin(angle), 0, cos(angle)):
   if (type === 'cone') group.rotation.z = angle - Math.PI / 2;
   else if (type === 'line') group.rotation.z = angle + Math.PI;
-  group.position.set(x, getCombatGroundY(x, z) + (isOpenFieldActive() ? 0.16 : 0.055), z);
+  const tgLiftY = (isOpenFieldActive() ? 0.24 : 0.14) + (isSafeOrShare ? 0.035 : 0);
+  group.position.set(x, getCombatGroundY(x, z) + tgLiftY, z);
   scene.add(group);
 
   state.telegraphs.push({
-    type, x, z, radius, width, angle, color, rawRadius, rawWidth, giantExpandedCircle, giantExpandedLine,
+    type: isDonut ? 'donut' : type,
+    x, z, radius, innerRadius: isDonut ? Math.max(0.5, Math.min(radius - 0.6, Number(innerRadius))) : 0,
+    width, angle, halfAngle: coneHalf, color, role,
+    rawRadius, rawWidth, giantExpandedCircle, giantExpandedLine,
     timer: safeDur, maxDuration: safeDur,
     mesh: group, fillMesh, leadMesh, fillMat, borderMat, leadMat,
     onResolve
@@ -24063,29 +24186,37 @@ function spawnBatchABossSummonsV21207(floorNum, mobKind, mobName, count, cap, hp
     const ang = baseAng + spread;
     const pt = { x: b.x + Math.sin(ang) * 5.0, z: b.z + Math.cos(ang) * 5.0 };
     clampArenaPos(pt);
-    const mMesh = buildMobMesh(floorNum, false, mobKind);
-    mMesh.position.set(pt.x, 0, pt.z);
-    scene.add(mMesh);
-    const mHp = Math.round(scaleEnemyHpForParty(dg.mobHp || 500) * hpMult);
-    state.mobs.push({
-      id: `ba_sum_${mobKind}_${i}_${Date.now()}`,
-      name: mobName,
-      isMidBoss: false,
-      isBossSummon: true,
-      mobKind,
-      element: getSafeDungeonMobElement(floorNum, false),
-      x: pt.x, z: pt.z, rotY: baseAng,
-      hp: mHp, maxHp: mHp,
-      atk: Math.round((dg.mobAtk || 100) * 0.85),
-      speed: mobKind === 'fox_mob' ? 4.85 : (mobKind === 'spider_mob' ? 4.05 : 3.45),
-      range: 2.30,
-      atkTimer: 0.75 + i * 0.30,
-      swingTimer: 0,
-      stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
-      isChasing: true,
-      mesh: mMesh
+    // V21.221: Clear 0.85s geometric summon-location circle telegraph (ZERO runes) before arrival!
+    createTelegraph({
+      type: 'circle', x: pt.x, z: pt.z, radius: 2.0, duration: 0.85, color: waveCol || 0x60a5fa, role: 'summon',
+      onResolve: () => {
+        if (!state.boss || state.boss.hp <= 0 || state.mode !== 'combat' || state.combatType !== 'boss') return;
+        const mMesh = buildMobMesh(floorNum, false, mobKind);
+        mMesh.position.set(pt.x, 0, pt.z);
+        scene.add(mMesh);
+        const mHp = Math.round(scaleEnemyHpForParty(dg.mobHp || 500) * hpMult);
+        state.mobs.push({
+          id: `ba_sum_${mobKind}_${i}_${Date.now()}`,
+          name: mobName,
+          isMidBoss: false,
+          isBossSummon: true,
+          mobKind,
+          element: getSafeDungeonMobElement(floorNum, false),
+          x: pt.x, z: pt.z, rotY: baseAng,
+          hp: mHp, maxHp: mHp,
+          atk: Math.round((dg.mobAtk || 100) * 0.85),
+          speed: mobKind === 'fox_mob' ? 4.85 : (mobKind === 'spider_mob' ? 4.05 : 3.45),
+          range: 2.30,
+          atkTimer: 0.75 + i * 0.30,
+          swingTimer: 0,
+          stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
+          isChasing: true,
+          mesh: mMesh
+        });
+        combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: waveCol, maxRadius: 2.2, duration: 0.34 });
+        if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+      }
     });
-    combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: waveCol, maxRadius: 2.2, duration: 0.34 });
   }
   if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
   return toSpawn;
@@ -24105,31 +24236,38 @@ function spawnFloor2WerewolfPack(count = 2) {
       z: b.z + Math.cos(spawnAng) * 3.9
     };
     clampArenaPos(pt);
-    const wMesh = buildMobMesh(_wFl, false, 'wolf_mob');
-    wMesh.position.set(pt.x, 0, pt.z);
-    scene.add(wMesh);
-    const wHp = Math.round(scaleEnemyHpForParty(_dgW.mobHp || 460) * 0.80);
-    const wAtk = Math.round((_dgW.mobAtk || 95) * 0.85);
-    state.mobs.push({
-      id: `werewolf_pack_${wi}_${Date.now()}`,
-      name: '회색 숲 늑대',
-      isMidBoss: false,
-      isBossSummon: true,
-      mobKind: 'wolf_mob',
-      element: getSafeDungeonMobElement(_wFl, false),
-      x: pt.x, z: pt.z, rotY: baseAng,
-      hp: wHp, maxHp: wHp,
-      atk: wAtk,
-      speed: 4.65,
-      range: 2.35,
-      atkTimer: 0.70 + wi * 0.35,
-      swingTimer: 0,
-      stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
-      isChasing: true,
-      mesh: wMesh
+    createTelegraph({
+      type: 'circle', x: pt.x, z: pt.z, radius: 2.0, duration: 0.80, color: 0x60a5fa, role: 'summon',
+      onResolve: () => {
+        if (!state.boss || state.boss.hp <= 0 || state.mode !== 'combat' || state.combatType !== 'boss') return;
+        const wMesh = buildMobMesh(_wFl, false, 'wolf_mob');
+        wMesh.position.set(pt.x, 0, pt.z);
+        scene.add(wMesh);
+        const wHp = Math.round(scaleEnemyHpForParty(_dgW.mobHp || 460) * 0.80);
+        const wAtk = Math.round((_dgW.mobAtk || 95) * 0.85);
+        state.mobs.push({
+          id: `werewolf_pack_${wi}_${Date.now()}`,
+          name: '회색 숲 늑대',
+          isMidBoss: false,
+          isBossSummon: true,
+          mobKind: 'wolf_mob',
+          element: getSafeDungeonMobElement(_wFl, false),
+          x: pt.x, z: pt.z, rotY: baseAng,
+          hp: wHp, maxHp: wHp,
+          atk: wAtk,
+          speed: 4.65,
+          range: 2.35,
+          atkTimer: 0.70 + wi * 0.35,
+          swingTimer: 0,
+          stagger: 0, staggeredTimer: 0, pendingHits: [], lungeTimer: 0,
+          isChasing: true,
+          mesh: wMesh
+        });
+        combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0x60a5fa, maxRadius: 2.4, duration: 0.38 });
+        combatVfx.spawnHitSparks({ x: pt.x, y: 0.9, z: pt.z, color: 0x93c5fd, count: 12 });
+        if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
+      }
     });
-    combatVfx.spawnSkillWave({ x: pt.x, z: pt.z, color: 0x60a5fa, maxRadius: 2.4, duration: 0.38 });
-    combatVfx.spawnHitSparks({ x: pt.x, y: 0.9, z: pt.z, color: 0x93c5fd, count: 12 });
   }
   if (isOnlineHost(save)) broadcastOnlineWorld(buildHostWorldSnapshot(), true);
 }
@@ -26408,43 +26546,57 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
     b._mLast = pick;
 
     if (pick === 'kyuubi_homing3') {
-      b.swingTimer = 1.95 * castSpd;
+      b.swingTimer = 2.15 * castSpd;
       playRoar(1.3);
-      setMechanicBanner('🦊 여우불 유도탄 3연발! 청록 도깨비불 궤적을 회피·가드하세요!');
+      setMechanicBanner('🦊 여우불 유도탄 3연발! 청록 직선 예고 경로를 회피·가드하세요!');
       for (let i = 0; i < 3; i++) {
         setTimeout(() => {
-          if (i === 2) setMechanicBanner('');
           if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
           const a = Math.atan2(state.player.x - state.boss.x, state.player.z - state.boss.z);
           const fx = Math.sin(a), fz = Math.cos(a);
-          saoElemVfxV21216.spawnBurst({ x: state.boss.x + fx * 1.6, y: 1.8, z: state.boss.z + fz * 1.6, elem: 'foxfire', count: 8, speed: 4.5, rise: 2.0, duration: 0.45 });
-          spawnBossProjectile(state.boss.x + fx * 1.6, state.boss.z + fz * 1.6, fx, fz, {
-            shape: 'orb', color: 0x2dd4bf, haloColor: 0xccfbf1, speed: enraged ? 13.0 : 11.4, maxDist: 18.0, hitRadius: 0.92,
-            dmg: Math.round(b.data.atk * 0.94 * atkMult), sourceBoss: b
+          const ox = state.boss.x, oz = state.boss.z;
+          createTelegraph({
+            type: 'line', x: ox, z: oz, radius: 15.0, width: 2.0, angle: a, duration: 0.46 * castSpd, color: 0x2dd4bf,
+            onResolve: () => {
+              if (i === 2) setMechanicBanner('');
+              if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
+              saoElemVfxV21216.spawnBurst({ x: state.boss.x + fx * 1.6, y: 1.8, z: state.boss.z + fz * 1.6, elem: 'foxfire', count: 8, speed: 4.5, rise: 2.0, duration: 0.45 });
+              spawnBossProjectile(state.boss.x + fx * 1.6, state.boss.z + fz * 1.6, fx, fz, {
+                shape: 'orb', color: 0x2dd4bf, haloColor: 0xccfbf1, speed: enraged ? 13.0 : 11.4, maxDist: 18.0, hitRadius: 0.92,
+                dmg: Math.round(b.data.atk * 0.94 * atkMult), sourceBoss: b
+              });
+            }
           });
-        }, Math.round((380 + i * 320) * castSpd));
+        }, Math.round((160 + i * 380) * castSpd));
       }
     } else if (pick === 'kyuubi_mirage2') {
-      b.swingTimer = 1.25;
+      b.swingTimer = 1.45;
       playRoar(1.2);
-      setMechanicBanner('🦊 환영 분신 2체 전개! 반투명 분신에 속지 말고 본체 큐비를 공격하세요!');
+      setMechanicBanner('🦊 환영 분신 2체 전개! 예고 위치에 소환되는 분신에 속지 말고 본체를 공격하세요!');
       b.kyuubiClones = b.kyuubiClones || [];
-      [-2.1, 2.1].forEach((offA) => {
+      [-2.1, 2.1].forEach((offA, idxM) => {
         const pt = { x: b.x + Math.cos(offA) * 5.2, z: b.z + Math.sin(offA) * 5.2 };
         clampArenaPos(pt);
-        const cm = buildBossMesh(4);
-        cm.position.set(pt.x, 0, pt.z);
-        cm.traverse((o) => {
-          if (o.isMesh && o.material) {
-            const ms = Array.isArray(o.material) ? o.material : [o.material];
-            ms.forEach((m) => { m.transparent = true; m.opacity = 0.42; if (m.emissive) { m.emissive.setHex(0x2dd4bf); m.emissiveIntensity = 0.85; } });
+        createTelegraph({
+          type: 'circle', x: pt.x, z: pt.z, radius: 2.2, duration: 0.65, color: 0x2dd4bf, role: 'summon',
+          onResolve: () => {
+            if (idxM === 1) setTimeout(() => setMechanicBanner(''), 1400);
+            if (!state.boss || state.boss.hp <= 0 || state.mode !== 'combat') return;
+            const cm = buildBossMesh(4);
+            cm.position.set(pt.x, 0, pt.z);
+            cm.traverse((o) => {
+              if (o.isMesh && o.material) {
+                const ms = Array.isArray(o.material) ? o.material : [o.material];
+                ms.forEach((m) => { m.transparent = true; m.opacity = 0.42; if (m.emissive) { m.emissive.setHex(0x2dd4bf); m.emissiveIntensity = 0.45; } });
+              }
+            });
+            scene.add(cm);
+            saoElemVfxV21216.spawnBurst({ x: pt.x, y: 1.5, z: pt.z, elem: 'foxfire', count: 14, speed: 5.0, rise: 3.0, duration: 0.6 });
+            state.boss.kyuubiClones = state.boss.kyuubiClones || [];
+            state.boss.kyuubiClones.push({ x: pt.x, z: pt.z, timer: 6.5, mesh: cm });
           }
         });
-        scene.add(cm);
-        saoElemVfxV21216.spawnBurst({ x: pt.x, y: 1.5, z: pt.z, elem: 'foxfire', count: 14, speed: 5.0, rise: 3.0, duration: 0.6 });
-        b.kyuubiClones.push({ x: pt.x, z: pt.z, timer: 6.5, mesh: cm });
       });
-      setTimeout(() => setMechanicBanner(''), 2000);
     } else if (pick === 'kyuubi_tail_whirl') {
       const rad = 5.4; const dur = 0.95 * castSpd;
       b.swingTimer = dur + 0.55;
@@ -26724,7 +26876,7 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
             damagePlayer(Math.round(b.data.atk * 1.28 * atkMult), 'earth', b, { unblockable: true });
           }
           createTelegraph({
-            type: 'circle', x: b.x, z: b.z, radius: 10.5, duration: 0.85 * castSpd, color: 0xd97706,
+            type: 'donut', x: b.x, z: b.z, radius: 10.5, innerRadius: 4.4, duration: 0.92 * castSpd, color: 0xd97706,
             onResolve: () => {
               setMechanicBanner('');
               if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
@@ -27227,9 +27379,8 @@ function triggerEnhancedBossSignatureV21214(b, _bArch, bCtrl, dx, dz, dist, targ
     b.swingTimer = dur + 0.60;
     if (bCtrl?.triggerWindup) bCtrl.triggerWindup(dur);
     setMechanicBanner('💥 [신규 패턴] 외곽 충격파 링! 보스 바로 안쪽(초록 원)으로 파고들어 회피하세요!');
-    createTelegraph({ type: 'circle', x: b.x, z: b.z, radius: innerSafe, duration: dur, color: 0x34d399, onResolve: () => {} });
     createTelegraph({
-      type: 'circle', x: b.x, z: b.z, radius: outerR, duration: dur, color: col,
+      type: 'donut', x: b.x, z: b.z, radius: outerR, innerRadius: innerSafe, duration: dur, color: col,
       onResolve: () => {
         setMechanicBanner('');
         if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
@@ -27248,27 +27399,34 @@ function triggerEnhancedBossSignatureV21214(b, _bArch, bCtrl, dx, dz, dist, targ
   }
 
   if (kind === 'spiral_barrage') {
-    const dur = 0.85;
-    b.swingTimer = 2.15;
+    const dur = 0.52;
+    b.swingTimer = 2.35;
     playMotion('sky_cast', 1.85);
-    setMechanicBanner('🌀 [신규 패턴] 원소 나선 탄막! 회전하며 퍼지는 구체 사이를 회피·가드하세요!');
+    setMechanicBanner('🌀 [신규 패턴] 원소 나선 탄막! 예고된 6방향 궤적 사이 빈틈으로 회피하세요!');
     const waves = b.phase2 ? 3 : 2;
     for (let wIdx = 0; wIdx < waves; wIdx++) {
       setTimeout(() => {
-        if (wIdx === waves - 1) setMechanicBanner('');
         if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
         const orbCnt = 6;
         const baseA = (wIdx * Math.PI) / orbCnt;
-        combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: col, maxRadius: 4.0, duration: 0.30 });
+        const ox = state.boss.x, oz = state.boss.z;
         for (let k = 0; k < orbCnt; k++) {
           const a = baseA + (k / orbCnt) * Math.PI * 2;
           const fx = Math.sin(a), fz = Math.cos(a);
-          spawnBossProjectile(b.x + fx * 1.8, b.z + fz * 1.8, fx, fz, {
-            shape: 'orb', color: col, haloColor: 0xffffff, speed: b.phase2 ? 11.4 : 9.8,
-            maxDist: 17.5, hitRadius: 0.88, dmg: Math.round(b.data.atk * 0.90), sourceBoss: b
+          createTelegraph({
+            type: 'line', x: ox, z: oz, radius: 14.0, width: 1.7, angle: a, duration: dur, color: col,
+            onResolve: () => {
+              if (k === 0 && wIdx === waves - 1) setMechanicBanner('');
+              if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
+              if (k === 0) combatVfx.spawnSkillWave({ x: state.boss.x, z: state.boss.z, color: col, maxRadius: 4.0, duration: 0.30 });
+              spawnBossProjectile(state.boss.x + fx * 1.8, state.boss.z + fz * 1.8, fx, fz, {
+                shape: 'orb', color: col, haloColor: 0xffffff, speed: b.phase2 ? 11.4 : 9.8,
+                maxDist: 17.5, hitRadius: 0.88, dmg: Math.round(b.data.atk * 0.90), sourceBoss: b
+              });
+            }
           });
         }
-      }, Math.round((dur + wIdx * 0.48) * 1000));
+      }, Math.round((260 + wIdx * 620)));
     }
     return true;
   }
@@ -29499,21 +29657,27 @@ function updateBoss(dt) {
         }
       });
     } else if (moveKind === 'basic_orb') {
-      // Periodic Ranged Basic Attack: Fires 1 glowing magic orb toward target!
-      b.swingTimer = 0.40;
-      if (bCtrl) bCtrl.triggerAttack(1);
+      // Periodic Ranged Basic Attack: 0.42s directional line telegraph -> glowing magic orb!
+      b.swingTimer = 0.82;
       const fx = Math.sin(aimAng), fz = Math.cos(aimAng);
-      const sx = b.x + fx * 1.15;
-      const sz = b.z + fz * 1.15;
-      combatVfx.spawnHitSparks({ x: sx, y: 1.3, z: sz, color: 0xc084fc, count: 8 });
-      spawnBossProjectile(sx, sz, fx, fz, {
-        color: 0xd8b4fe,
-        haloColor: 0x34d399,
-        speed: b.phase2 ? 15.8 : 13.8,
-        maxDist: 21,
-        hitRadius: 0.96,
-        dmg: Math.round(b.data.atk * 0.78),
-        sourceBoss: b
+      createTelegraph({
+        type: 'line', x: b.x, z: b.z, radius: 15.0, width: 2.0, angle: aimAng, duration: 0.42, color: 0xc084fc,
+        onResolve: () => {
+          if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
+          if (bCtrl) bCtrl.triggerAttack(1);
+          const sx = state.boss.x + fx * 1.15;
+          const sz = state.boss.z + fz * 1.15;
+          combatVfx.spawnHitSparks({ x: sx, y: 1.3, z: sz, color: 0xc084fc, count: 8 });
+          spawnBossProjectile(sx, sz, fx, fz, {
+            color: 0xd8b4fe,
+            haloColor: 0x34d399,
+            speed: b.phase2 ? 15.8 : 13.8,
+            maxDist: 21,
+            hitRadius: 0.96,
+            dmg: Math.round(b.data.atk * 0.78),
+            sourceBoss: b
+          });
+        }
       });
     } else {
       // Periodic Melee Basic Attack: Quick Close-Range Staff Swipe!
@@ -30882,20 +31046,26 @@ function updateBoss(dt) {
       b.b22Last = pick22;
 
       if (pick22 === 'arcane_missiles') {
-        b.swingTimer = 1.95;
+        b.swingTimer = 2.25;
         if (bCtrl?.triggerRoar) bCtrl.triggerRoar(1.4);
-        setMechanicBanner('✨ 비전 미사일! 순차 추적 발사되는 4개의 비전 구체를 회피하세요!');
+        setMechanicBanner('✨ 비전 미사일! 순차 예고되는 4갈래 직선 경로를 회피하세요!');
         for (let mi = 0; mi < 4; mi++) {
           setTimeout(() => {
-            if (mi === 3) setMechanicBanner('');
             if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
             const aimA = Math.atan2(state.player.x - state.boss.x, state.player.z - state.boss.z);
             const fx = Math.sin(aimA), fz = Math.cos(aimA);
-            spawnBossProjectile(state.boss.x + fx * 1.4, state.boss.z + fz * 1.4, fx, fz, {
-              shape: 'orb', color: 0x818cf8, haloColor: 0xc084fc, speed: 12.8, maxDist: 18.0, hitRadius: 0.92,
-              dmg: Math.round(b.data.atk * 0.92), sourceBoss: b
+            createTelegraph({
+              type: 'line', x: state.boss.x, z: state.boss.z, radius: 15.5, width: 2.0, angle: aimA, duration: 0.44, color: 0x818cf8,
+              onResolve: () => {
+                if (mi === 3) setMechanicBanner('');
+                if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
+                spawnBossProjectile(state.boss.x + fx * 1.4, state.boss.z + fz * 1.4, fx, fz, {
+                  shape: 'orb', color: 0x818cf8, haloColor: 0xc084fc, speed: 12.8, maxDist: 18.0, hitRadius: 0.92,
+                  dmg: Math.round(b.data.atk * 0.92), sourceBoss: b
+                });
+              }
             });
-          }, 360 + mi * 280);
+          }, 160 + mi * 340);
         }
       } else if (pick22 === 'rune_burst') {
         b.swingTimer = 2.05;
@@ -36137,8 +36307,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_221Note = {
+    version: 'v2.1.221 (현재 버전)',
+    date: '2026-12-14',
+    items: [
+      '[1~30F 전 층 보스 패턴 예고 장판 1:1 전면 강화 (가림/투명도 해결)] 모든 바닥 장판 높이를 지면 프롭 위로 상향(polygonOffset + renderOrder 50~64 + 테두리/화살표 depthTest:false)하고, 어두운 외곽 대비 테두리+굵은 컬러 테두리+직선/부채꼴 방향 화살표(▲)를 적용해 밝은/어두운 맵 어디서든 눈부심 없이 선명하게 보입니다',
+      '[도넛·안전지대·부채꼴·소환·유도탄 예고 1:1 보정 및 누락 패턴 전면 추가] 9F 오크 대지 도넛·17F 씨앗 도넛·20F 캐슬 골렘 충격파 링·공통 도넛 충격파를 실제 판정과 1:1인 속 빈 도넛+안쪽 초록 안전지대로 통일하고, 부채꼴 각도(halfAngle) 1:1 반영 및 전 층 보스 소환 위치·2F 늑대 무리·4F 여우불 3연발/분신·6F 마법구·22F 비전 미사일·나선 탄막까지 모두 예고 장판을 추가했습니다',
+      '[Effekseer 패턴 위치 정밀 재생 & 폴백 보장 (모션·마법진 금지·아이콘·밝기 유지)] Effekseer 경로를 import.meta.url 절대 URL로 보강하고 직선 중앙/원거리·부채꼴 전방·낙하/소환 지점에서 정확히 재생되며 로드 실패 시에도 속성 파티클+충격파 폴백이 표시됩니다 (플레이어/보스 모션 유지, 보스·플레이어 마법진/룬 서클 완전 금지, v21.220 스킬 아이콘 38종 및 v21.219 눈부심·맵 밝기 유지)'
+    ]
+  };
   const v2_1_220Note = {
-    version: 'v2.1.220 (현재 버전)',
+    version: 'v2.1.220',
     date: '2026-12-14',
     items: [
       '[전투 HUD · 스킬창 스킬 아이콘 미표시 버그 완전 해결] 부팅 프리로드 타임아웃 시 _saoFailedImgUrls에 스킬 아이콘 URL이 세션 영구 차단되던 치명적 버그를 제거하고, 모든 스킬 아이콘 경로를 import.meta.url 기준 절대 URL(../assets/skills/<id>.png?v=21220) + 2단계 자동 재시도로 통일했습니다',
@@ -38676,7 +38855,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_220Note, v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_221Note, v2_1_220Note, v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -40328,28 +40507,30 @@ function animate(now) {
       if (tg.type === 'share') {
         tg.x = state.player.x;
         tg.z = state.player.z;
-        tg.mesh.position.set(tg.x, 0.055, tg.z);
+        tg.mesh.position.set(tg.x, getCombatGroundY(tg.x, tg.z) + (isOpenFieldActive() ? 0.275 : 0.175), tg.z);
       }
       const p = Math.max(0, Math.min(1, 1 - tg.timer / Math.max(0.01, tg.maxDuration)));
       const s = Math.max(0.02, p);
       if (tg.fillMesh) {
         if (tg.type === 'line') {
           tg.fillMesh.scale.set(1, s, 1);
-          if (tg.leadMesh) tg.leadMesh.position.y = Math.max(0.08, tg.radius * s);
-        } else if (tg.type === 'f8_donut') {
-          const minFrac = (tg.innerSafeR || 2.25) / Math.max(0.5, tg.radius || 5.85);
+          if (tg.leadMesh) tg.leadMesh.position.y = Math.max(0.10, tg.radius * s);
+        } else if (tg.type === 'donut' || tg.type === 'f8_donut') {
+          const inRRef = tg.type === 'donut' ? (tg.innerRadius || 3.5) : (tg.innerSafeR || 2.25);
+          const minFrac = inRRef / Math.max(0.5, tg.radius || 5.85);
           const ds = minFrac + (1 - minFrac) * p;
           tg.fillMesh.scale.set(ds, ds, 1);
+          if (tg.leadMesh) tg.leadMesh.scale.set(ds, ds, 1);
         } else {
           tg.fillMesh.scale.set(s, s, 1);
           if (tg.leadMesh) tg.leadMesh.scale.set(s, s, 1);
         }
       }
-      // Subtle warning flash right before full fill (last 12%) for crisp dodge timing
-      const nearHit = p >= 0.88 ? (p - 0.88) / 0.12 : 0;
-      if (tg.fillMat) tg.fillMat.opacity = 0.42 + p * 0.16 + nearHit * 0.16;
-      if (tg.leadMat) tg.leadMat.opacity = 0.72 + nearHit * 0.28;
-      if (tg.borderMat) tg.borderMat.opacity = 0.85 + nearHit * 0.15;
+      // Smooth contrast ramp right before impact (vivid border & fill, zero harsh whiteout!)
+      const nearHit = p >= 0.86 ? (p - 0.86) / 0.14 : 0;
+      if (tg.fillMat) tg.fillMat.opacity = 0.34 + p * 0.18 + nearHit * 0.12;
+      if (tg.leadMat) tg.leadMat.opacity = 0.68 + nearHit * 0.22;
+      if (tg.borderMat) tg.borderMat.opacity = 0.90 + nearHit * 0.08;
 
       if (tg.timer <= 0) {
         disposeTelegraph(tg);
@@ -40357,28 +40538,86 @@ function animate(now) {
         const _preHp = state.player.hp;
         const _preSh = state.player.shield || 0;
         if (tg.onResolve) tg.onResolve();
-        if (state.combatType === 'boss' && state.boss && state.boss.hp > 0 && state.boss.staggeredTimer <= 0 && typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady()) {
+        // V21.221: Exact Pattern-Location Effekseer Playback + Guaranteed Non-Blinding Fallback (ALL 1~30F!)
+        if (state.combatType === 'boss' && state.boss && state.boss.hp > 0 && state.boss.staggeredTimer <= 0) {
           const _isSafeTg = tg.type === 'share' || tg.color === 0x34d399 || tg.color === 0x4ade80;
           if (!_isSafeTg) {
             const _bFl = Number(state.boss.data?.floor || state.currentFloor || 1);
+            const _ang = tg.angle || 0;
+            const _fx = Math.sin(_ang), _fz = Math.cos(_ang);
             const _nearBoss = Math.hypot((tg.x || 0) - state.boss.x, (tg.z || 0) - state.boss.z) < 2.2;
-            const _role = tg.type === 'line'
-              ? 'line'
-              : (tg.type === 'cone'
-                  ? 'cone'
-                  : ((tg.radius || 0) >= 11.5 ? 'ult' : (_nearBoss ? 'slam' : 'burst')));
+            const _role = tg.role === 'summon'
+              ? 'summon'
+              : (tg.type === 'line'
+                  ? 'line'
+                  : (tg.type === 'cone'
+                      ? 'cone'
+                      : ((tg.type === 'donut' || tg.type === 'f8_donut')
+                          ? 'donut'
+                          : ((tg.radius || 0) >= 11.5 ? 'ult' : (_nearBoss ? 'slam' : 'burst')))));
+            let _effX = tg.x ?? state.boss.x;
+            let _effZ = tg.z ?? state.boss.z;
+            if (tg.type === 'line') {
+              const midD = Math.min(8.5, Math.max(2.6, (tg.radius || 10) * 0.42));
+              _effX += _fx * midD;
+              _effZ += _fz * midD;
+            } else if (tg.type === 'cone') {
+              const fwdD = Math.min(4.8, Math.max(1.8, (tg.radius || 5) * 0.45));
+              _effX += _fx * fwdD;
+              _effZ += _fz * fwdD;
+            }
+            const _effGroundY = getCombatGroundY(_effX, _effZ);
+            const _effY = _effGroundY + (tg.type === 'line' ? 0.95 : (tg.type === 'cone' ? 0.72 : 0.22));
             const _effSc = tg.type === 'line'
               ? 1.35
-              : Math.min(2.15, Math.max(0.85, (tg.radius || 4.0) * 0.24));
-            saoEffekseerVfx.playBossPattern(_bFl, _role, {
-              x: tg.x || state.boss.x,
-              y: tg.type === 'line' ? 1.15 : 0.16,
-              z: tg.z || state.boss.z,
-              rotY: tg.angle || 0,
-              scale: _effSc,
-              rateLimitMs: 140,
-              rateTag: `boss_res_${_role}`
-            });
+              : Math.min(2.35, Math.max(0.95, (tg.radius || 4.0) * 0.26));
+            const _spBucket = `${Math.round(_effX * 0.4)}_${Math.round(_effZ * 0.4)}`;
+            let _playedEfk = false;
+            if (typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady()) {
+              _playedEfk = saoEffekseerVfx.playBossPattern(_bFl, _role, {
+                x: _effX, y: _effY, z: _effZ,
+                rotY: _ang,
+                scale: _effSc,
+                rateLimitMs: 85,
+                rateTag: `boss_res_${_role}_${_spBucket}`
+              });
+              if (_playedEfk && tg.type === 'line' && (tg.radius || 0) >= 11.0) {
+                const farD = Math.min(13.5, (tg.radius || 12) * 0.78);
+                saoEffekseerVfx.playBossPattern(_bFl, _role, {
+                  x: (tg.x ?? state.boss.x) + _fx * farD,
+                  y: _effY,
+                  z: (tg.z ?? state.boss.z) + _fz * farD,
+                  rotY: _ang,
+                  scale: _effSc * 0.92,
+                  rateLimitMs: 85,
+                  rateTag: `boss_res_far_${_spBucket}`
+                });
+              }
+            }
+            // Guaranteed visible non-blinding fallback whenever Effekseer is unavailable/loading/failed!
+            if (!_playedEfk) {
+              const _fbElemMap = {
+                1: 'earth', 2: 'water', 3: 'dark', 4: 'foxfire', 5: 'earth', 6: 'fire', 7: 'dark', 8: 'water', 9: 'earth', 10: 'fire',
+                11: 'ice', 12: 'ice', 13: 'earth', 14: 'dark', 15: 'water', 16: 'lightning', 17: 'water', 18: 'earth', 19: 'fire', 20: 'earth',
+                21: 'lightning', 22: 'lightning', 23: 'lightning', 24: 'water', 25: 'water', 26: 'dark', 27: 'lightning', 28: 'lava', 29: 'lightning', 30: 'fire'
+              };
+              const _fbEl = _fbElemMap[_bFl] || (state.boss.element || 'fire');
+              if (typeof saoElemVfxV21216 !== 'undefined') {
+                saoElemVfxV21216.spawnBurst({
+                  x: _effX, y: _effGroundY + 1.0, z: _effZ,
+                  elem: _fbEl, count: Math.min(18, Math.max(10, Math.round((tg.radius || 4) * 2.2))),
+                  speed: 6.2, rise: 3.8, scale: Math.min(1.35, Math.max(0.85, (tg.radius || 4) * 0.16)), duration: 0.58
+                });
+              }
+              if (typeof combatVfx !== 'undefined') {
+                combatVfx.spawnSkillWave({
+                  x: _effX, z: _effZ,
+                  color: tg.color || 0xf97316,
+                  maxRadius: Math.min(11.0, Math.max(2.6, (tg.type === 'line' ? (tg.width || 3.2) : (tg.radius || 4.0)))),
+                  duration: 0.38
+                });
+              }
+            }
           }
         }
         if (state.combatType === 'boss' && state.boss && state.boss.hp > 0 && state.boss.staggeredTimer <= 0 && !state.player.downed && state.player.hp === _preHp && (state.player.shield || 0) === _preSh) {
@@ -41129,7 +41368,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.220';
+const SAO_CLIENT_VERSION = '2.1.221';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';

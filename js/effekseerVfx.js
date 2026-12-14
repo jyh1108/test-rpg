@@ -9,10 +9,13 @@
 //   - Effects: 40 Effekseer official sample .efkpkg effects (CC0)
 // ==============================================================================
 
-const EFK_CACHE_VER = '21220';
-const EFK_JS_URL = `./js/vendor/effekseer.min.js?v=${EFK_CACHE_VER}`;
-const EFK_WASM_URL = `./js/vendor/effekseer.wasm?v=${EFK_CACHE_VER}`;
-const EFK_ASSETS_DIR = './assets/effects/';
+const EFK_CACHE_VER = '21221';
+const _resolveEfkRel = (rel, fallback) => {
+  try { return new URL(rel, import.meta.url).href; } catch { return fallback; }
+};
+const EFK_JS_URL = _resolveEfkRel(`./vendor/effekseer.min.js?v=${EFK_CACHE_VER}`, `./js/vendor/effekseer.min.js?v=${EFK_CACHE_VER}`);
+const EFK_WASM_URL = _resolveEfkRel(`./vendor/effekseer.wasm?v=${EFK_CACHE_VER}`, `./js/vendor/effekseer.wasm?v=${EFK_CACHE_VER}`);
+const EFK_ASSETS_DIR = _resolveEfkRel('../assets/effects/', './assets/effects/');
 
 const MAX_CONCURRENT_HANDLES = 12;
 const CULL_DISTANCE = 48.0;
@@ -536,16 +539,16 @@ export function createEffekseerVfxManager() {
       h.setScale(sc, sc, sc);
       if (speed && speed !== 1.0 && typeof h.setSpeed === 'function') h.setSpeed(speed);
       if (typeof h.setAllColor === 'function') {
-        // V21.219: Gentle eye-comfort brightness damper (preserves vivid Effekseer effects without blinding whiteout!)
+        // V21.221: Crisp, eye-friendly Effekseer brightness (clearly visible on all maps without whiteout!)
         if (Array.isArray(tint) && tint.length === 4) {
           h.setAllColor(
-            Math.round(tint[0] * 0.78),
-            Math.round(tint[1] * 0.78),
-            Math.round(tint[2] * 0.78),
-            Math.min(215, Math.round(tint[3] * 0.86))
+            Math.round(tint[0] * 0.84),
+            Math.round(tint[1] * 0.84),
+            Math.round(tint[2] * 0.84),
+            Math.min(226, Math.round(tint[3] * 0.90))
           );
         } else {
-          h.setAllColor(186, 186, 186, 206);
+          h.setAllColor(204, 204, 204, 222);
         }
       }
       activeHandles.push({ handle: h, key, single: isSingle });
@@ -563,14 +566,16 @@ export function createEffekseerVfxManager() {
   function playBossPattern(floorNum, role = 'burst', opts = {}) {
     if (role === 'cast') return false;
     const prof = getFloorProfile(floorNum);
-    const key = prof[role] || prof.burst || 'boss_shockwave';
+    const effRole = role === 'donut' ? 'slam' : (role === 'summon' ? 'burst' : role);
+    const key = prof[effRole] || prof.burst || 'boss_shockwave';
     if (!key || key === 'boss_magic_circle') return false;
-    const scale = (opts.scale || 1.0) * (role === 'ult' ? 1.55 : (role === 'cast' ? 1.25 : 1.15));
+    const roleMult = effRole === 'ult' ? 1.60 : (effRole === 'line' ? 1.32 : (effRole === 'slam' ? 1.28 : 1.20));
+    const scale = Math.max(0.85, Math.min(3.4, (opts.scale || 1.0) * roleMult));
     return play(key, {
       ...opts,
       scale,
       tint: opts.tint || prof.tint || null,
-      force: role === 'ult' || role === 'cast' || Boolean(opts.force)
+      force: effRole === 'ult' || Boolean(opts.force)
     });
   }
 
