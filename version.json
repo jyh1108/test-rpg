@@ -1,9 +1,9 @@
 {
-  "version": "2.1.219",
+  "version": "2.1.220",
   "releasedAt": "2026-12-14",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 플레이어 발밑 룬 서클 제거 · 일러스트 스킬 아이콘 38종 교체 · 이펙트 발광/맵 밝기 눈 편안한 톤 조정 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 스킬 아이콘 미표시 버그 수정(전투 HUD·스킬창 경로/캐시/프리로드 차단 해제/CSS 보강 및 38종 RGB PNG 재수록) 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "1) 플레이어 발밑 룬 서클/마법진 완전 제거(보스 소환진 제거 유지) 2) 고퀄리티 SAO 일러스트 스타일 스킬 아이콘 38종(무기 36스킬+회피+가드) 교체 및 ZIP 내 assets/skills/ 직접 수록(?v=21219) 3) 이펙트 유지하면서 과한 발광·플래시 강도 완화(Effekseer 밝기 보정, 타격/피격 플래시·속성 파티클·보스 광폭 발광 완화) 4) 전체 맵 밝기(노출 1.22, 3점 광원, 6대 오픈필드·마을·1~30F 던전/보스방)를 눈에 편안한 중간 톤으로 재조정"
+  "note": "전투 HUD·스킬창 스킬 아이콘 미표시 원인 전수 수정: ① 부팅 프리로드 타임아웃 시 _saoFailedImgUrls 영구 차단 버그 제거 ② import.meta.url 기준 절대 경로(../assets/skills/<id>.png?v=21220) + 2단계 자동 재시도 적용 ③ #dodge-icon 누락 span 자동 복구 및 전투 버튼 5종·스킬창 아이콘 고우선순위 CSS 내장 ④ assets/skills/ 38종 PNG(36스킬+dodge+guard) 파일명·대소문자 전수 일치 검증 및 표준 24비트 RGB PNG 재수록 (v21.219 발밑 룬 서클 제거·눈부심 완화·중간 톤 밝기 유지)"
 }

@@ -920,8 +920,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21219';
-import * as _saoCloudModule from './cloud.js?v=21219';
+} from './cloud.js?v=21220';
+import * as _saoCloudModule from './cloud.js?v=21220';
 import {
   initGuildUI,
   openGuildModal,
@@ -931,8 +931,8 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21219';
-import { createEffekseerVfxManager } from './effekseerVfx.js?v=21219';
+import { createTownWorld } from './town.js?v=21220';
+import { createEffekseerVfxManager } from './effekseerVfx.js?v=21220';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -973,7 +973,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21219';
+} from './batchAModels.js?v=21220';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -17657,10 +17657,42 @@ const _saoLoadedImgUrls = new Set();
 const _saoFailedImgUrls = new Set();
 const _saoImgInFlight = new Map();
 
-function preloadSingleImageAsset(url, { retries = 1, timeoutMs = 3200 } = {}) {
+// V21.220: Single Source of Truth for Skill Icon URLs (resolved cleanly against js/main.js -> ../assets/skills/*.png?v=21220)
+const SAO_SKILL_ICON_VER_V21220 = '21220';
+function getSkillIconUrlV21220(skillId, retryStep = 0) {
+  const sid = String(skillId || '').trim().toLowerCase();
+  if (!sid) return null;
+  if (retryStep === 1) return `./assets/skills/${sid}.png?v=${SAO_SKILL_ICON_VER_V21220}&r=1`;
+  if (retryStep === 2) return `assets/skills/${sid}.png?v=${SAO_SKILL_ICON_VER_V21220}&r=2`;
+  try {
+    return new URL(`../assets/skills/${sid}.png?v=${SAO_SKILL_ICON_VER_V21220}`, import.meta.url).href;
+  } catch {
+    return `./assets/skills/${sid}.png?v=${SAO_SKILL_ICON_VER_V21220}`;
+  }
+}
+
+// Resilient retry handler for Skills Modal <img> tags (never permanently hides on first transient failure!)
+if (typeof window !== 'undefined') {
+  window.__saoSkillImgErrorV21220 = function (imgEl, sid) {
+    if (!imgEl) return;
+    const step = Number(imgEl.dataset.retryStep || '0') + 1;
+    if (step <= 2 && sid) {
+      imgEl.dataset.retryStep = String(step);
+      imgEl.src = getSkillIconUrlV21220(sid, step);
+      return;
+    }
+    imgEl.onerror = null;
+    imgEl.style.display = 'none';
+    const fb = imgEl.nextElementSibling;
+    if (fb && fb.classList?.contains('sao-sk3-ico-fb')) {
+      fb.style.display = 'flex';
+    }
+  };
+}
+
+function preloadSingleImageAsset(url, { retries = 1, timeoutMs = 5500 } = {}) {
   if (!url) return Promise.resolve(false);
   if (_saoLoadedImgUrls.has(url)) return Promise.resolve(true);
-  if (_saoFailedImgUrls.has(url)) return Promise.resolve(false);
   if (_saoImgInFlight.has(url)) return _saoImgInFlight.get(url);
 
   const p = new Promise((resolve) => {
@@ -17674,9 +17706,9 @@ function preloadSingleImageAsset(url, { retries = 1, timeoutMs = 3200 } = {}) {
       if (ok) {
         _saoLoadedImgUrls.add(url);
         _saoFailedImgUrls.delete(url);
-      } else {
-        _saoFailedImgUrls.add(url);
       }
+      // V21.220: NEVER permanently blacklist timed-out preloads in _saoFailedImgUrls!
+      // Boot preload races 50+ GLBs; letting live <img> elements load naturally prevents permanent icon loss.
       _saoImgInFlight.delete(url);
       resolve(ok);
     };
@@ -17690,12 +17722,12 @@ function preloadSingleImageAsset(url, { retries = 1, timeoutMs = 3200 } = {}) {
         if (attemptTimer) { clearTimeout(attemptTimer); attemptTimer = null; }
         if (attempt < retries) {
           attempt++;
-          setTimeout(tryLoad, 180);
+          setTimeout(tryLoad, 220);
         } else {
           finishImg(false);
         }
       };
-      attemptTimer = setTimeout(onFail, Math.max(1200, Number(timeoutMs) || 3200));
+      attemptTimer = setTimeout(onFail, Math.max(2000, Number(timeoutMs) || 5500));
       img.onload = () => {
         if (attemptTimer) { clearTimeout(attemptTimer); attemptTimer = null; }
         if (typeof img.decode === 'function') {
@@ -17716,14 +17748,39 @@ function preloadSingleImageAsset(url, { retries = 1, timeoutMs = 3200 } = {}) {
   return p;
 }
 
-function setActionBtnImg(spanId, imgSrc, fallbackText = '', isWeapon = false) {
-  const el = document.getElementById(spanId);
+const _ACTION_BTN_SPAN_FALLBACK_PARENT = {
+  'atk-icon': 'btn-attack',
+  'sk1-icon': 'btn-skill1',
+  'sk2-icon': 'btn-skill2',
+  'sk3-icon': 'btn-skill3',
+  'dodge-icon': 'btn-dodge',
+  'guard-icon': 'btn-guard'
+};
+
+function resolveActionIconSpanV21220(spanId) {
+  let el = document.getElementById(spanId);
+  if (el) return el;
+  const parentBtnId = _ACTION_BTN_SPAN_FALLBACK_PARENT[spanId];
+  const btn = parentBtnId ? document.getElementById(parentBtnId) : null;
+  if (!btn) return null;
+  el = btn.querySelector(':scope > span:not(.sao-pc-keycap)');
+  if (!el) {
+    el = document.createElement('span');
+    btn.insertBefore(el, btn.firstChild);
+  }
+  el.id = spanId;
+  return el;
+}
+
+function setActionBtnImg(spanId, imgSrc, fallbackText = '', isWeapon = false, skillIdForRetry = null) {
+  const el = resolveActionIconSpanV21220(spanId);
   if (!el) return;
   const btn = el.closest('.act-btn');
   const artCls = isWeapon ? 'has-wep-art' : 'has-skill-art';
-  if (imgSrc && !_saoFailedImgUrls.has(imgSrc)) {
+  if (imgSrc) {
     const existingImg = el.querySelector('img');
-    const needsCreate = (el.dataset.iconSrc !== imgSrc) || !existingImg;
+    const isBroken = existingImg && existingImg.complete && existingImg.naturalWidth === 0;
+    const needsCreate = (el.dataset.iconSrc !== imgSrc) || !existingImg || isBroken;
     if (needsCreate) {
       el.dataset.iconSrc = imgSrc;
       el.innerHTML = '';
@@ -17731,19 +17788,26 @@ function setActionBtnImg(spanId, imgSrc, fallbackText = '', isWeapon = false) {
       img.className = isWeapon ? 'act-wep-img' : 'act-skill-img';
       img.alt = '';
       img.draggable = false;
+      img.decoding = 'async';
       img.dataset.retry = '0';
       img.onload = () => {
         _saoLoadedImgUrls.add(imgSrc);
         _saoFailedImgUrls.delete(imgSrc);
+        img.style.display = 'block';
         if (btn) btn.classList.add(artCls);
       };
       img.onerror = () => {
-        if (img.dataset.retry === '0') {
+        const step = Number(img.dataset.retry || '0') + 1;
+        if (!isWeapon && skillIdForRetry && step <= 2) {
+          img.dataset.retry = String(step);
+          img.src = getSkillIconUrlV21220(skillIdForRetry, step);
+          return;
+        }
+        if (step === 1) {
           img.dataset.retry = '1';
           img.src = `${imgSrc}${imgSrc.includes('?') ? '&' : '?'}r=1`;
           return;
         }
-        _saoFailedImgUrls.add(imgSrc);
         delete el.dataset.iconSrc;
         el.textContent = fallbackText || (isWeapon ? '⚔️' : '⚡');
         if (btn) btn.classList.remove('has-skill-art', 'has-wep-art');
@@ -17763,18 +17827,18 @@ function syncCombatActionButtonIcons(stats) {
   if (!stats) return;
   const wepSrc = (stats.wepItem ? getWeaponIconPath(stats.wepItem) : null)
     || `./assets/weapons/icons/${stats.wepType.id}_t0.png`;
-  setActionBtnImg('atk-icon', wepSrc, stats.wepType.atkIcon, true);
-  setActionBtnImg('sk1-icon', stats.sk1?.id ? `./assets/skills/${stats.sk1.id}.png?v=21219` : null, stats.sk1?.icon || '⚡', false);
+  setActionBtnImg('atk-icon', wepSrc, stats.wepType.atkIcon, true, null);
+  setActionBtnImg('sk1-icon', stats.sk1?.id ? getSkillIconUrlV21220(stats.sk1.id) : null, stats.sk1?.icon || '⚡', false, stats.sk1?.id || null);
   const sk2Btn = document.getElementById('btn-skill2');
   const sk2Lbl = document.getElementById('sk2-label');
   const sk2Mp = document.getElementById('sk2-mp');
   if (stats.sk2?.id) {
-    setActionBtnImg('sk2-icon', `./assets/skills/${stats.sk2.id}.png?v=21219`, stats.sk2.icon || '🌀', false);
+    setActionBtnImg('sk2-icon', getSkillIconUrlV21220(stats.sk2.id), stats.sk2.icon || '🌀', false, stats.sk2.id);
     if (sk2Btn) sk2Btn.classList.remove('empty-skill-slot');
     if (sk2Lbl) sk2Lbl.textContent = stats.sk2.name.slice(0, 4).trim();
     if (sk2Mp) sk2Mp.textContent = getSkillMpCost(stats.sk2);
   } else {
-    setActionBtnImg('sk2-icon', null, '🔒', false);
+    setActionBtnImg('sk2-icon', null, '🔒', false, null);
     if (sk2Btn) sk2Btn.classList.add('empty-skill-slot');
     if (sk2Lbl) sk2Lbl.textContent = '미장착';
     if (sk2Mp) sk2Mp.textContent = '-';
@@ -17783,17 +17847,20 @@ function syncCombatActionButtonIcons(stats) {
   const sk3Lbl = document.getElementById('sk3-label');
   const sk3Mp = document.getElementById('sk3-mp');
   if (stats.sk3?.id) {
-    setActionBtnImg('sk3-icon', `./assets/skills/${stats.sk3.id}.png?v=21219`, stats.sk3.icon || '🌟', false);
+    setActionBtnImg('sk3-icon', getSkillIconUrlV21220(stats.sk3.id), stats.sk3.icon || '🌟', false, stats.sk3.id);
     if (sk3Btn) sk3Btn.classList.remove('empty-skill-slot');
     if (sk3Lbl) sk3Lbl.textContent = stats.sk3.name.slice(0, 4).trim();
     if (sk3Mp) sk3Mp.textContent = getSkillMpCost(stats.sk3);
   } else {
-    setActionBtnImg('sk3-icon', null, '🔒', false);
+    setActionBtnImg('sk3-icon', null, '🔒', false, null);
     if (sk3Btn) sk3Btn.classList.add('empty-skill-slot');
     if (sk3Lbl) sk3Lbl.textContent = '미장착';
     if (sk3Mp) sk3Mp.textContent = '-';
   }
-  setActionBtnImg('dodge-icon', './assets/skills/dodge.png?v=21219', '💨', false);
+  setActionBtnImg('dodge-icon', getSkillIconUrlV21220('dodge'), '💨', false, 'dodge');
+  if (document.getElementById('btn-guard')) {
+    setActionBtnImg('guard-icon', getSkillIconUrlV21220('guard'), '🛡️', false, 'guard');
+  }
 
   const sk1Lbl = document.getElementById('sk1-label');
   if (sk1Lbl && stats.sk1) sk1Lbl.textContent = stats.sk1.name.slice(0, 4).trim();
@@ -33272,7 +33339,7 @@ function ensureGuardButtonUI() {
   gBtn.className = 'act-btn guard has-skill-art';
   gBtn.innerHTML = `<span id="guard-icon"></span><small id="guard-label">가드</small><div id="cd-guard" class="cd-overlay"></div>`;
   combatCtrl.appendChild(gBtn);
-  setActionBtnImg('guard-icon', './assets/skills/guard.png?v=21219', '🛡️', false);
+  setActionBtnImg('guard-icon', getSkillIconUrlV21220('guard'), '🛡️', false, 'guard');
   if (!gBtn.querySelector('kbd.sao-pc-keycap')) {
     gBtn.querySelectorAll('span.sao-pc-keycap').forEach((x) => x.remove());
     const cap = document.createElement('kbd');
@@ -35539,7 +35606,8 @@ function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
           ${sIdx > 0 ? `<button type="button" class="sao-sk3-unequip" data-unequip-slot="${sIdx}" title="해제">✕</button>` : ''}
         </div>
         <div class="sao-sk3-slot-body">
-          <img class="sao-sk3-slot-img" src="./assets/skills/${sid}.png?v=21219" alt="${escapeSocialHtml(scaled.name)}" onerror="this.style.display='none'" />
+          <img class="sao-sk3-slot-img" src="${getSkillIconUrlV21220(sid)}" alt="${escapeSocialHtml(scaled.name)}" decoding="async" onerror="window.__saoSkillImgErrorV21220&&window.__saoSkillImgErrorV21220(this,'${sid}')" />
+          <span class="sao-sk3-ico-fb sao-sk3-slot-fb" style="display:none">${scaled.icon || '⚡'}</span>
           <div class="sao-sk3-slot-meta">
             <strong>${escapeSocialHtml(scaled.name)}</strong>
             <small>Lv.${skLv} · ${effCd.toFixed(1)}s</small>
@@ -35576,7 +35644,7 @@ function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
       <div class="sao-sk3-card${unl.unlocked ? '' : ' locked'}${equippedSlotIdx >= 0 ? ' is-equipped' : ''}">
         <div class="sao-sk3-card-top">
           <div class="sao-sk3-icon-box">
-            <img src="./assets/skills/${sid}.png?v=21219" alt="${escapeSocialHtml(baseSk.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+            <img src="${getSkillIconUrlV21220(sid)}" alt="${escapeSocialHtml(baseSk.name)}" decoding="async" onerror="window.__saoSkillImgErrorV21220&&window.__saoSkillImgErrorV21220(this,'${sid}')" />
             <span class="sao-sk3-ico-fb" style="display:none">${baseSk.icon || '⚡'}</span>
             <span class="sao-sk3-req-lv ${unl.unlocked ? 'ok' : 'lock'}">Lv.${unl.reqLevel}</span>
           </div>
@@ -36069,8 +36137,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_220Note = {
+    version: 'v2.1.220 (현재 버전)',
+    date: '2026-12-14',
+    items: [
+      '[전투 HUD · 스킬창 스킬 아이콘 미표시 버그 완전 해결] 부팅 프리로드 타임아웃 시 _saoFailedImgUrls에 스킬 아이콘 URL이 세션 영구 차단되던 치명적 버그를 제거하고, 모든 스킬 아이콘 경로를 import.meta.url 기준 절대 URL(../assets/skills/<id>.png?v=21220) + 2단계 자동 재시도로 통일했습니다',
+      '[회피(#btn-dodge)·가드·스킬3 아이콘 DOM/CSS 보강] #dodge-icon ID 누락 시 자동 복구(resolveActionIconSpanV21220) 및 전투 버튼 5종(.has-skill-art / .act-skill-img)과 스킬창 슬롯/카드 아이콘 전용 고우선순위 CSS를 내장해 외부 CSS 캐시와 무관하게 선명하게 표시됩니다',
+      '[assets/skills/ 38종 PNG 전수 대조 및 표준 RGB 24비트 재수록] 무기 6종 36개 스킬 + dodge.png + guard.png 38개 파일명·대소문자·경로 100% 일치를 검증해 표준 RGB PNG로 재수록했습니다 (플레이어 발밑 룬 서클 제거·보스 소환진 제거·눈부심/맵 밝기 중간 톤 유지)'
+    ]
+  };
   const v2_1_219Note = {
-    version: 'v2.1.219 (현재 버전)',
+    version: 'v2.1.219',
     date: '2026-12-14',
     items: [
       '[플레이어 발밑 룬 서클/마법진 완전 제거 (보스 소환진 제거 유지)] 대검·마법사·궁극기(3슬롯)·회복·보호막 시전 시 플레이어 발밑에 뜨던 룬 서클을 전부 제거하고 spawnRuneCircle을 전역 비활성화해 전투 시야를 깔끔하게 유지합니다',
@@ -38599,7 +38676,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_220Note, v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -41052,7 +41129,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.219';
+const SAO_CLIENT_VERSION = '2.1.220';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -50195,15 +50272,15 @@ function hideSaoLoadingScreen() {
 
 function collectEssentialSkillAndWeaponIconUrls() {
   const urls = new Set([
-    './assets/skills/dodge.png?v=21219',
-    './assets/skills/guard.png?v=21219'
+    getSkillIconUrlV21220('dodge'),
+    getSkillIconUrlV21220('guard')
   ]);
   // V21.166: Preload ONLY active 6-weapon roadmap skills (eliminates 60+ legacy deleted-skill 404 console errors!)
   if (typeof WEAPON_SKILL_ROADMAP_V2194 === 'object' && WEAPON_SKILL_ROADMAP_V2194) {
     Object.values(WEAPON_SKILL_ROADMAP_V2194).forEach((arr) => {
       if (Array.isArray(arr)) {
         arr.forEach((sid) => {
-          if (sid) urls.add(`./assets/skills/${sid}.png?v=21219`);
+          if (sid) urls.add(getSkillIconUrlV21220(sid));
         });
       }
     });
@@ -50224,16 +50301,16 @@ function collectEssentialSkillAndWeaponIconUrls() {
 }
 
 function collectActiveCombatIconUrls() {
-  const urls = ['./assets/skills/dodge.png?v=21219', './assets/skills/guard.png?v=21219'];
+  const urls = [getSkillIconUrlV21220('dodge'), getSkillIconUrlV21220('guard')];
   try {
     if (save) {
       const stats = getPlayerStats();
       const wepSrc = (stats?.wepItem ? getWeaponIconPath(stats.wepItem) : null)
         || (stats?.wepType?.id ? `./assets/weapons/icons/${stats.wepType.id}_t0.png` : null);
       if (wepSrc) urls.push(wepSrc);
-      if (stats?.sk1?.id) urls.push(`./assets/skills/${stats.sk1.id}.png?v=21219`);
-      if (stats?.sk2?.id) urls.push(`./assets/skills/${stats.sk2.id}.png?v=21219`);
-      if (stats?.sk3?.id) urls.push(`./assets/skills/${stats.sk3.id}.png?v=21219`);
+      if (stats?.sk1?.id) urls.push(getSkillIconUrlV21220(stats.sk1.id));
+      if (stats?.sk2?.id) urls.push(getSkillIconUrlV21220(stats.sk2.id));
+      if (stats?.sk3?.id) urls.push(getSkillIconUrlV21220(stats.sk3.id));
     }
   } catch {}
   return Array.from(new Set(urls));
@@ -52984,12 +53061,71 @@ function ensureResponsivePcLandscapeUI() {
         gap: 6px;
         min-width: 0;
       }
+      /* V21.220 Bulletproof Combat HUD & Skills Modal Skill Icon Visibility CSS */
+      .act-btn.has-skill-art {
+        background: #070d1a !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      .act-btn.has-skill-art > span:not(.sao-pc-keycap) {
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        display: block !important;
+        line-height: 0 !important;
+        z-index: 1 !important;
+        border-radius: 50% !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
+      }
+      .act-btn.has-skill-art img.act-skill-img {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+        display: block !important;
+        border-radius: 50% !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+      }
+      .act-btn.has-skill-art small {
+        position: absolute !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        z-index: 2 !important;
+        margin: 0 !important;
+        padding: 2px 3px 4px !important;
+        border-radius: 0 0 999px 999px !important;
+        color: #ffffff !important;
+        background: linear-gradient(180deg, rgba(4, 8, 18, 0) 0%, rgba(4, 8, 18, 0.84) 58%, rgba(4, 8, 18, 0.95) 100%) !important;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 1) !important;
+        pointer-events: none !important;
+      }
+      .act-btn.skill3.has-skill-art {
+        border: 2px solid rgba(192, 132, 252, 0.92) !important;
+      }
+      .act-btn.guard.has-skill-art {
+        border: 2px solid rgba(56, 189, 248, 0.92) !important;
+      }
       .sao-sk3-slot-img {
-        width: 30px;
-        height: 30px;
+        width: 32px !important;
+        height: 32px !important;
         border-radius: 7px;
-        object-fit: cover;
+        object-fit: cover !important;
+        display: block;
         border: 1px solid rgba(125, 211, 252, 0.55);
+        flex-shrink: 0;
+        opacity: 1 !important;
+        visibility: visible !important;
+      }
+      .sao-sk3-slot-fb {
+        width: 32px;
+        height: 32px;
+        border-radius: 7px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(125, 211, 252, 0.45);
+        font-size: 16px;
         flex-shrink: 0;
       }
       .sao-sk3-slot-meta {

@@ -9,7 +9,7 @@
 //   - Effects: 40 Effekseer official sample .efkpkg effects (CC0)
 // ==============================================================================
 
-const EFK_CACHE_VER = '21219';
+const EFK_CACHE_VER = '21220';
 const EFK_JS_URL = `./js/vendor/effekseer.min.js?v=${EFK_CACHE_VER}`;
 const EFK_WASM_URL = `./js/vendor/effekseer.wasm?v=${EFK_CACHE_VER}`;
 const EFK_ASSETS_DIR = './assets/effects/';
