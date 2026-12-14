@@ -245,6 +245,14 @@ export const GAME_MODEL_CREDITS = [
   { category: '오픈필드 심층 · 발광 마그마 암석', text: '"Glowing Magma Boulders" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
   { category: '오픈필드 심층 · 용암 웅덩이', text: '"Lava Lake Pool" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
   { category: '오픈필드 심층 · 유황 분기공', text: '"Sulfur Fumarole" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0, simplified for mobile' },
+  { category: '4F 보스 · 구미호 큐비 (Meshy)', text: '"Kyuubi no Kitsune" — Meshy Community (CC0), 2026-12-14' },
+  { category: '12F 보스 · 프로스트바운드 콜로서스 (Meshy)', text: '"Frostbound Colossus" by pamanjoromeu — Meshy Community (CC0), 2026-12-14' },
+  { category: '19F 보스 · 콜로설 드래곤 (Meshy)', text: '"Colossal Dragon" by Jonathan — Meshy Community (CC0), 2026-12-14' },
+  { category: '20F 보스 · 캐슬 골렘 (Meshy)', text: '"Castle Golem" by CodeMalone — Meshy Community (CC0), 2026-12-14' },
+  { category: '24F 보스 · 애저 베헤모스 (Meshy)', text: '"Azure Behemoth" by Orcana — Meshy Community (CC0), 2026-12-14' },
+  { category: '26F 보스 · 루미네센트 데스나이트 (Meshy)', text: '"Luminescent Death Knight" — Meshy Community (CC0), 2026-12-14' },
+  { category: '28F 보스 · 러스티드 인페르날 골렘 (Meshy)', text: '"Rusted Infernal Golem" — Meshy Community (CC0), 2026-12-14' },
+  { category: '30F 최종보스 · 삼두 마룡 (Meshy)', text: '"3-Headed Demonic Dragon" — Meshy Community (CC0), 2026-12-14' },
   { category: '플레이어 캐릭터 · 글레이시아(마법사)', text: 'Mage character model by Dawn to Dusk Games (itch.io), textures recolored.' }
 ];
 
@@ -395,6 +403,7 @@ const VER_A = '21207';
 const VER_B = '21208';
 const VER_C = '21210';
 const VER_DE = '21211';
+const VER_M = '21216';
 const TB = BATCH_B_TUNING_V21208;
 const TC = BATCH_C_TUNING_V21210;
 const TDE = BATCH_DE_TUNING_V21211;
@@ -487,11 +496,23 @@ export const BATCH_A_GLB_SPECS = {
   floor29_mob:                     { url: `./assets/models/floor29_mob.glb?v=${VER_DE}`,                     scale: TDE.f29MobScale,     vc: false, blobR: 0.85, mode: 'moonlight_knight' },
   floor29_mid:                     { url: `./assets/models/floor29_mid.glb?v=${VER_DE}`,                     scale: TDE.f29MidScale,     vc: false, blobR: 1.15, mode: 'moonlight_knight' },
   floor29_boss:                    { url: `./assets/models/floor29_boss.glb?v=${VER_DE}`,                    scale: TDE.f29BossScale,    vc: false, blobR: 1.58, mode: 'moonlight_boss' },
-  floor29_boss_alt:                { url: `./assets/models/floor29_boss_alt.glb?v=${VER_DE}`,                scale: TDE.f29BossAltScale, vc: false, blobR: 1.58, mode: 'moonlight_boss' }
+  floor29_boss_alt:                { url: `./assets/models/floor29_boss_alt.glb?v=${VER_DE}`,                scale: TDE.f29BossAltScale, vc: false, blobR: 1.58, mode: 'moonlight_boss' },
+
+  // === V21.216 MESHY RIGGED BOSS PACK (8 BOSSES — 4F, 12F, 19F, 20F, 24F, 26F, 28F, 30F) ===
+  meshy_f04_kyuubi:        { url: `./assets/models/boss/boss_f04_kyuubi.glb?v=${VER_M}`,                 scale: 1.24, vc: false, blobR: 1.55, mode: 'meshy_boss',   rimHex: 0x2dd4bf, rimInt: 0.36 },
+  meshy_f12_colossus:      { url: `./assets/models/boss/boss_f12_frostbound_colossus.glb?v=${VER_M}`,    scale: 1.40, vc: false, blobR: 1.85, mode: 'meshy_boss',   rimHex: 0x38bdf8, rimInt: 0.38 },
+  meshy_f19_dragon:        { url: `./assets/models/boss/boss_f19_colossal_dragon.glb?v=${VER_M}`,        scale: 1.48, vc: false, blobR: 2.05, mode: 'meshy_dragon', rimHex: 0xf97316, rimInt: 0.38 },
+  meshy_f20_castle_golem:  { url: `./assets/models/boss/boss_f20_castle_golem.glb?v=${VER_M}`,           scale: 1.44, vc: false, blobR: 1.95, mode: 'meshy_boss',   rimHex: 0xf59e0b, rimInt: 0.34 },
+  meshy_f24_behemoth:      { url: `./assets/models/boss/boss_f24_azure_behemoth.glb?v=${VER_M}`,         scale: 1.42, vc: false, blobR: 1.95, mode: 'meshy_boss',   rimHex: 0x06b6d4, rimInt: 0.38, yOffset: -0.14 },
+  meshy_f26_death_knight:  { url: `./assets/models/boss/boss_f26_death_knight.glb?v=${VER_M}`,           scale: 1.38, vc: false, blobR: 1.75, mode: 'meshy_boss',   rimHex: 0xa855f7, rimInt: 0.42 },
+  meshy_f28_infernal:      { url: `./assets/models/boss/boss_f28_rusted_infernal_golem.glb?v=${VER_M}`,  scale: 1.42, vc: false, blobR: 1.90, mode: 'meshy_boss',   rimHex: 0xef4444, rimInt: 0.40 },
+  meshy_f30_tri_dragon:    { url: `./assets/models/boss/boss_f30_three_headed_dragon.glb?v=${VER_M}`,    scale: 1.56, vc: false, blobR: 2.25, mode: 'meshy_dragon', rimHex: 0xc084fc, rimInt: 0.44 }
 };
 
 export const ARCH_REQUIRED_BATCH_A_KEYS = {
-  12: ['fox_mob', 'gumiho_boss'],
+  7:  ['meshy_f26_death_knight'],
+  10: ['meshy_f30_tri_dragon'],
+  12: ['fox_mob', 'meshy_f04_kyuubi'],
   13: ['slime_mob', 'mushroom_mob', 'bog_boss'],
   14: ['bat_mob', 'spider_mob', 'spider_midboss', 'arachne_boss'],
   15: FLOOR8_USE_KRAKEN_ALT_V21207
@@ -500,13 +521,7 @@ export const ARCH_REQUIRED_BATCH_A_KEYS = {
   16: ['knight_mob', 'knight_mid', 'knight_boss'],
   // Batch B
   17: ['wolf_mob_snow', 'wolf_mid_frostfang', 'wolf_boss_frostlord'],
-  18: [
-    'ice_spirit_mob',
-    'frost_spirit_mid',
-    FLOOR12_BOSS_VARIANT_V21208 === 'ice_dragon'
-      ? 'ice_dragon_boss_alt'
-      : (FLOOR12_BOSS_VARIANT_V21208 === 'ice_golem' ? 'ice_golem_boss_alt' : 'glacia_boss')
-  ],
+  18: ['ice_spirit_mob', 'frost_spirit_mid', 'meshy_f12_colossus'],
   19: [
     FLOOR13_USE_ANIM_SCORPION_ALT_V21208 ? 'scorpion_mob_animated_alt' : 'scorpion_mob',
     'mummy_mob',
@@ -514,15 +529,15 @@ export const ARCH_REQUIRED_BATCH_A_KEYS = {
     'pharaoh_boss'
   ],
   20: ['crystal_golem_mob', 'crystal_golem_mid', 'crystal_golem_boss', 'amethyst_geode_prop'],
-  21: ['lava_lizard_mob', 'lava_lizard_mid', 'lava_lizard_boss'],
-  22: [FLOOR20_USE_ALT_GOLEM_MOB_V21210 ? 'gate_golem_mob_alt' : 'gate_golem_mob', 'gate_golem_mid', FLOOR20_BOSS_MODEL_KEY_V21210],
+  21: ['lava_lizard_mob', 'lava_lizard_mid', 'meshy_f19_dragon'],
+  22: [FLOOR20_USE_ALT_GOLEM_MOB_V21210 ? 'gate_golem_mob_alt' : 'gate_golem_mob', 'gate_golem_mid', 'meshy_f20_castle_golem'],
   23: ['garden_guardian_mob', 'garden_guardian_mid', 'garden_guardian_boss'],
   24: ['arcane_golem_mob', 'arcane_golem_mid', FLOOR22_BOSS_MODEL_KEY_V21210],
   25: ['floor23_mob', FLOOR23_USE_MID_ALT_V21211 ? 'floor23_mid_alt' : 'floor23_mid', 'floor23_boss'],
-  26: [FLOOR24_USE_MOB_ALT_V21211 ? 'floor24_mob_alt' : 'floor24_mob', 'floor24_mid', FLOOR24_USE_BOSS_ALT_V21211 ? 'floor24_boss_alt' : 'floor24_boss'],
+  26: [FLOOR24_USE_MOB_ALT_V21211 ? 'floor24_mob_alt' : 'floor24_mob', 'floor24_mid', 'meshy_f24_behemoth'],
   27: ['floor25_mob', FLOOR25_USE_MID_ALT_V21211 ? 'floor25_alt_mid_sword_master' : 'floor25_mid', FLOOR25_USE_BOSS_ALT_V21211 ? 'floor25_alt_boss_samurai_warrior' : 'floor25_boss'],
   28: ['floor27_mob', FLOOR27_USE_MID_ALT_V21211 ? 'floor27_mid_alt' : 'floor27_mid', FLOOR27_USE_BOSS_ALT_V21211 ? 'floor27_boss_alt' : 'floor27_boss'],
-  29: ['floor28_mob', FLOOR28_USE_MID_ALT_V21211 ? 'floor28_mid_alt' : 'floor28_mid', FLOOR28_USE_BOSS_ALT_V21211 ? 'floor28_boss_alt' : 'floor28_boss'],
+  29: ['floor28_mob', FLOOR28_USE_MID_ALT_V21211 ? 'floor28_mid_alt' : 'floor28_mid', 'meshy_f28_infernal'],
   30: ['floor29_mob', 'floor29_mid', FLOOR29_USE_BOSS_ALT_V21211 ? 'floor29_boss_alt' : 'floor29_boss']
 };
 
@@ -959,6 +974,21 @@ export function createBatchAGlbModel(key, opts = {}) {
               instMat.roughness = Math.max(0.32, instMat.roughness || 0.36);
             }
           }
+          else if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon') {
+            if (typeof instMat.metalness === 'number' && instMat.metalness > 0.42) {
+              instMat.metalness = 0.38;
+              instMat.roughness = Math.max(0.36, instMat.roughness || 0.42);
+            }
+            if (instMat.emissive) {
+              if (instMat.emissive.getHex() === 0x000000) {
+                instMat.emissive.setHex(spec.rimHex || 0x38bdf8);
+                instMat.emissiveIntensity = spec.rimInt || 0.36;
+              } else {
+                instMat.emissiveIntensity = Math.max(1.15, instMat.emissiveIntensity || 1.15);
+              }
+            }
+            coreMats.push(instMat);
+          }
 
           instMat.userData._origEmissiveHex = instMat.emissive ? instMat.emissive.getHex() : 0x000000;
           instMat.userData._origEmissiveInt = typeof instMat.emissiveIntensity === 'number' ? instMat.emissiveIntensity : 1.0;
@@ -1066,6 +1096,14 @@ export function createBatchAGlbModel(key, opts = {}) {
     }
     if (spec.mode === 'kraken') return (mode === 'run' || mode === 'walk') && clipsByKey.writhe ? 'writhe' : 'idle';
     if (spec.mode === 'basilisk_alt') return (mode === 'run' || mode === 'walk') && clipsByKey.slither ? 'slither' : 'idle';
+    if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon') {
+      if (mode === 'charge' || mode === 'sprint') return clipsByKey.running ? 'running' : (clipsByKey.walking ? 'walking' : 'idle');
+      if (mode === 'run' || mode === 'walk') {
+        if (spec.mode === 'meshy_dragon') return clipsByKey.slow_orc_walk ? 'slow_orc_walk' : 'idle';
+        return clipsByKey.slow_orc_walk ? 'slow_orc_walk' : (clipsByKey.walking ? 'walking' : (clipsByKey.running ? 'running' : 'idle'));
+      }
+      return clipsByKey.idle ? 'idle' : Object.keys(clipsByKey)[0];
+    }
     if (mode === 'run') return clipsByKey.run ? 'run' : (clipsByKey.walk ? 'walk' : 'idle');
     if (mode === 'walk') return clipsByKey.walk ? 'walk' : (clipsByKey.run ? 'run' : 'idle');
     return clipsByKey.idle ? 'idle' : Object.keys(clipsByKey)[0];
@@ -1122,6 +1160,7 @@ export function createBatchAGlbModel(key, opts = {}) {
   };
 
   if (spec.hoverY) pivot.position.y = spec.hoverY;
+  if (spec.yOffset) cloned.position.y += spec.yOffset;
   playLoco('idle', 1.0);
 
   const ctrl = {
@@ -1192,6 +1231,8 @@ export function createBatchAGlbModel(key, opts = {}) {
         procAttackType = 'spirit_cast'; procAttackElapsed = 0; procAttackDur = durReq;
       } else if (spec.mode === 'storm_phoenix') {
         dur = playOneShot(['peck', 'call', 'fly'], durReq, false);
+      } else if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon') {
+        dur = playOneShot(variant === 3 ? ['shouting_angrily', 'charged_ground_slam'] : ['charged_ground_slam', 'shouting_angrily'], Math.max(0.65, Math.min(1.65, durReq)), false);
       } else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss' || spec.mode === 'lava_drake' || spec.mode === 'lava_dragon' || spec.mode === 'gate_boss' || spec.mode === 'garden_treant' || spec.mode === 'arcane_mob' || spec.mode === 'arcane_boss' || spec.mode === 'storm_boss') {
         dur = playOneShot(variant === 3 ? ['roar', 'attack'] : ['attack', 'roar'], durReq, false);
       } else if (spec.mode === 'ice_dragon') {
@@ -1243,6 +1284,7 @@ export function createBatchAGlbModel(key, opts = {}) {
       const d = Math.max(0.45, dur || 0.85);
       if (spec.mode === 'arachne') playOneShot(['threat'], d, false);
       else if (spec.mode === 'fox' || spec.mode === 'gumiho' || spec.mode === 'frost_wolf') playOneShot(['bark'], d, false);
+      else if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon') playOneShot(['shouting_angrily', 'charged_ground_slam'], Math.min(2.2, Math.max(0.85, d)), false);
       else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'ice_dragon' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss' || spec.mode === 'lava_drake' || spec.mode === 'lava_dragon' || spec.mode === 'gate_boss' || spec.mode === 'garden_treant' || spec.mode === 'arcane_mob' || spec.mode === 'arcane_boss' || spec.mode === 'storm_boss') playOneShot(['roar', 'attack'], d, false);
       else if (spec.mode === 'emp_scorpion') playOneShot(['strike'], d, false);
       else if (spec.mode === 'kraken') playOneShot(['rise', 'writhe'], d, false);
@@ -1259,6 +1301,7 @@ export function createBatchAGlbModel(key, opts = {}) {
       const d = Math.max(0.65, dur || 1.15);
       if (spec.mode === 'fox' || spec.mode === 'gumiho' || spec.mode === 'frost_wolf') playOneShot(['bark'], d, false);
       else if (spec.mode === 'arachne') playOneShot(['threat'], d, false);
+      else if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon') playOneShot(['shouting_angrily', 'charged_ground_slam'], Math.min(2.2, Math.max(0.85, d)), false);
       else if (spec.mode === 'bog_boss' || spec.mode === 'fishman' || spec.mode === 'ice_boss' || spec.mode === 'ice_dragon' || spec.mode === 'amethyst_golem' || spec.mode === 'amethyst_boss' || spec.mode === 'lava_drake' || spec.mode === 'lava_dragon' || spec.mode === 'gate_boss' || spec.mode === 'garden_treant' || spec.mode === 'arcane_mob' || spec.mode === 'arcane_boss' || spec.mode === 'storm_boss') playOneShot(['roar', 'attack'], d, false);
       else if (spec.mode === 'kraken') playOneShot(['rise'], d, false);
       else if (spec.mode === 'pharaoh') { procAttackType = 'pharaoh_cast'; procAttackElapsed = 0; procAttackDur = d; }
@@ -1272,7 +1315,9 @@ export function createBatchAGlbModel(key, opts = {}) {
       const d = Math.max(0.45, Number(targetDur) || 0.95);
       this.actionType = 'attack';
       this.actionTimer = d;
-      if (type === 'leap_slam' || type === 'tremor_stomp') playOneShot(['attack', 'roar', 'run'], d, false);
+      if (spec.mode === 'meshy_boss' || spec.mode === 'meshy_dragon') {
+        playOneShot(type === 'sky_cast' ? ['shouting_angrily', 'charged_ground_slam'] : ['charged_ground_slam', 'shouting_angrily'], Math.max(0.65, d), false);
+      } else if (type === 'leap_slam' || type === 'tremor_stomp') playOneShot(['attack', 'roar', 'run'], d, false);
       else if (type === 'sky_cast') playOneShot(['roar', 'fly', 'attack'], d, false);
       else playOneShot(['attack', 'run', 'roar'], d, false);
       procAttackType = type;
@@ -1329,7 +1374,7 @@ export function createBatchAGlbModel(key, opts = {}) {
       // Boss Core / Petal Overload pulsing glow (16F magenta, 20F amber, 21F sakura pink, 22F arcane indigo)!
       if (coreOverloadActive && coreMats.length > 0 && !this.dead) {
         const pulse = 1.65 + Math.sin(procTime * 12.0) * 0.85;
-        const glowHex = ({ gate_boss: 0xf59e0b, mecha_boss: 0xf97316, garden_treant: 0xf472b6, samurai_boss: 0xf472b6, arcane_boss: 0x818cf8, storm_boss: 0x38bdf8, crimson_warlord: 0xef4444, moonlight_boss: 0x93c5fd, leviathan_static: 0x06b6d4 })[spec.mode] || 0xf0abfc;
+        const glowHex = spec.rimHex || ({ gate_boss: 0xf59e0b, mecha_boss: 0xf97316, garden_treant: 0xf472b6, samurai_boss: 0xf472b6, arcane_boss: 0x818cf8, storm_boss: 0x38bdf8, crimson_warlord: 0xef4444, moonlight_boss: 0x93c5fd, leviathan_static: 0x06b6d4 })[spec.mode] || 0xf0abfc;
         coreMats.forEach((m) => {
           if (m.emissive) m.emissive.setHex(glowHex);
           m.emissiveIntensity = pulse;
