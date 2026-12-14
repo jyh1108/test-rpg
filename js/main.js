@@ -56,6 +56,61 @@ import {
   setInvAvatarWeaponLabel,
   getHpPotionIconPath
 } from './weaponIcons.js';
+// ==============================================================================
+// V21.213 GLOBAL BOOT WATCHDOG & ANTI-STALL FAILSAFE
+//   - Installed immediately upon module evaluation (before any 3D world/arena init)
+//   - Prevents #sao-loading-overlay from EVER remaining stuck at 5% on any error or stall
+// ==============================================================================
+if (typeof window !== 'undefined' && !window.__saoBootWatchdogV21213) {
+  window.__saoBootWatchdogV21213 = true;
+  window.__saoBootCompletedV21213 = false;
+  window.__saoForceUnlockLoaderV21213 = (reason = 'watchdog') => {
+    try {
+      const ov = document.getElementById('sao-loading-overlay');
+      if (ov && !ov.classList.contains('hidden')) {
+        console.warn('[SAO BootWatchdog] Forcing loading screen completion:', reason);
+        const fill = ov.querySelector('#sao-ld-fill');
+        const pct = ov.querySelector('#sao-ld-pct');
+        const msg = ov.querySelector('#sao-ld-msg');
+        if (fill) fill.style.width = '100%';
+        if (pct) pct.textContent = '100%';
+        if (msg) msg.textContent = '로딩 완료 — 화면 전환 중...';
+        ov.classList.add('fade-out');
+        setTimeout(() => { try { ov.classList.add('hidden'); } catch {} }, 320);
+      }
+    } catch {}
+  };
+  window.addEventListener('error', (ev) => {
+    if (!window.__saoBootCompletedV21213) {
+      window.__saoForceUnlockLoaderV21213(ev?.message || 'uncaught error');
+    }
+  });
+  window.addEventListener('unhandledrejection', (ev) => {
+    if (!window.__saoBootCompletedV21213) {
+      window.__saoForceUnlockLoaderV21213(String(ev?.reason || 'unhandled rejection'));
+    }
+  });
+  setTimeout(() => {
+    if (window.__saoBootCompletedV21213) return;
+    try {
+      const ov = document.getElementById('sao-loading-overlay');
+      if (!ov || ov.classList.contains('hidden')) return;
+      const pctEl = ov.querySelector('#sao-ld-pct');
+      const fillEl = ov.querySelector('#sao-ld-fill');
+      const curP = parseInt(pctEl?.textContent || '0', 10) || 0;
+      if (curP < 25) {
+        if (fillEl) fillEl.style.width = '28%';
+        if (pctEl) pctEl.textContent = '28%';
+      }
+    } catch {}
+  }, 2400);
+  setTimeout(() => {
+    if (!window.__saoBootCompletedV21213) {
+      window.__saoForceUnlockLoaderV21213('11s hard boot watchdog');
+    }
+  }, 11000);
+}
+
 installWeaponSystem();
 
 // V21.154: Lower Skill Enhancement Damage Scaling Ratio (+14%/Lv -> +6%/Lv so high-level skill multipliers stay balanced)
@@ -815,8 +870,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21212';
-import * as _saoCloudModule from './cloud.js?v=21212';
+} from './cloud.js?v=21213';
+import * as _saoCloudModule from './cloud.js?v=21213';
 import {
   initGuildUI,
   openGuildModal,
@@ -826,7 +881,7 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21212';
+import { createTownWorld } from './town.js?v=21213';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -867,7 +922,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21212';
+} from './batchAModels.js?v=21213';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -5748,8 +5803,14 @@ const OPEN_FIELD_DEFS_V21189 = [
   }
 ];
 
+let _activeOpenFieldThemeIdV21213 = 'forest';
+
 function isOpenFieldActive() {
-  return Boolean(state && state.mode === 'combat' && state.openField && state.openField.active);
+  try {
+    return Boolean(typeof state === 'object' && state && state.mode === 'combat' && state.openField && state.openField.active);
+  } catch {
+    return false;
+  }
 }
 
 function _ofSmoothstep(edge0, edge1, x) {
@@ -5762,7 +5823,8 @@ function getOpenFieldGroundY(x, z, themeOverride = null) {
   const plazaMask = _ofSmoothstep(9.8, 16.5, r);
   if (plazaMask <= 0.0001) return 0;
 
-  const th = themeOverride || state?.openField?.def?.themeId || 'forest';
+  // V21.213: Uses dedicated pre-declared theme var (no early TDZ access during module boot!)
+  const th = themeOverride || _activeOpenFieldThemeIdV21213 || 'forest';
   const rim = _ofSmoothstep(84.0, 99.0, r) * 4.8;
   if (th === 'coral_fortress') {
     const coast = 0.28 * Math.sin(x * 0.055) * Math.cos(z * 0.055);
@@ -5851,7 +5913,7 @@ function createEarlyOpenFieldArena(parentScene) {
   for (let i = 0; i < posAttr.count; i++) {
     const vx = posAttr.getX(i);
     const vz = posAttr.getZ(i);
-    const vy = getOpenFieldGroundY(vx, vz);
+    const vy = getOpenFieldGroundY(vx, vz, 'forest');
     posAttr.setY(i, vy);
 
     const r = Math.hypot(vx, vz);
@@ -5986,7 +6048,7 @@ function createEarlyOpenFieldArena(parentScene) {
   const fColChar = new THREE.Color(0x52525b);
 
   treePositions.forEach((tp, idx) => {
-    const ty = getOpenFieldGroundY(tp.x, tp.z);
+    const ty = getOpenFieldGroundY(tp.x, tp.z, 'forest');
     const sc = tp.s;
     dummy.position.set(tp.x, ty + 1.3 * sc, tp.z);
     dummy.scale.set(sc, sc, sc);
@@ -6037,7 +6099,7 @@ function createEarlyOpenFieldArena(parentScene) {
       }
       if (ok) break;
     }
-    const ry = getOpenFieldGroundY(rx, rz);
+    const ry = getOpenFieldGroundY(rx, rz, 'forest');
     const sx = 0.75 + rand() * 1.45;
     const sy = 0.55 + rand() * 0.95;
     const sz = 0.75 + rand() * 1.45;
@@ -6174,6 +6236,7 @@ function createEarlyOpenFieldArena(parentScene) {
   };
 
   const applyTheme = (themeId = 'forest', fDef = null) => {
+    _activeOpenFieldThemeIdV21213 = themeId || 'forest';
     const style = OPEN_FIELD_THEME_STYLES_V21212[themeId] || OPEN_FIELD_THEME_STYLES_V21212.forest;
     const colAttr = tGeo.attributes.color;
     const cB = new THREE.Color(style.cBase);
@@ -6273,7 +6336,14 @@ function createEarlyOpenFieldArena(parentScene) {
   };
 }
 
-const earlyOpenFieldArena = createEarlyOpenFieldArena(scene);
+const earlyOpenFieldArena = (() => {
+  try {
+    return createEarlyOpenFieldArena(scene);
+  } catch (ofErr) {
+    console.error('[OpenField] Arena init fallback:', ofErr);
+    return { root: new THREE.Group(), applyTheme: (t) => OPEN_FIELD_THEME_STYLES_V21212[t] || OPEN_FIELD_THEME_STYLES_V21212.forest, setVisible() {}, update() {} };
+  }
+})();
 const batchAHazardsV21207 = createBatchAHazardManager(scene);
 const batchAArenaPropsV21207 = createBatchAArenaProps(scene);
 setBatchAOnLoadedCallback(() => { try { refreshCustom3dPortraitElements(); } catch {} });
@@ -6965,6 +7035,7 @@ async function startOpenFieldV21189(fieldId = 'field_1t_early', opts = {}) {
     clearCol: 0,
     clearStone: 0
   };
+  _activeOpenFieldThemeIdV21213 = fDef.themeId || 'forest';
   state.openField = {
     active: true,
     id: fDef.id,
@@ -34503,8 +34574,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_213Note = {
+    version: 'v2.1.213 (현재 버전)',
+    date: '2026-12-14',
+    items: [
+      '[긴급 핫픽스 — v21.212 로딩 5% 멈춤 TDZ ReferenceError 완전 해결] v21.212에서 추가된 오픈필드 지형 높이 함수(getOpenFieldGroundY)가 모듈 초기화 시점(createEarlyOpenFieldArena)에 아직 선언 전인 state 객체를 참조해 발생하던 ReferenceError(Cannot access state before initialization)를 제거하고, 전용 테마 상태 변수(_activeOpenFieldThemeIdV21213)로 분리했습니다',
+      '[3중 부팅·로딩 강제 진행 워치독 도입] 모듈 최상단 전역 오류/타임아웃 워치독(11초), 모든 로딩 화면(부팅·마을·오픈필드·던전·보스) 공용 진행률 하트비트 + 11.5초 강제 완료 타이머, 오픈필드 아레나 생성 try/catch 보호를 적용해 어떤 상황에서도 로딩 화면이 5%나 중간 단계에서 멈추지 않도록 보강했습니다'
+    ]
+  };
   const v2_1_212Note = {
-    version: 'v2.1.212 (현재 버전)',
+    version: 'v2.1.212',
     date: '2026-12-14',
     items: [
       '[일반던전(오픈필드) 6대 구간별 고유 테마·지형·프롭·조명 전면 분리 (1~30F)] 초입(1~3F 에메랄드 숲) · 중반(4~7F 황혼 포자 협곡) · 1T 심층(8~10F 산호 석호·관문 성채) · 2T 초입(11~14F 만년설·모래 왕릉) · 2T 심층(15~20F 자수정 광맥·용암 관문) · 3T 심층(21~30F 천공 정원·월광 성채)이 각각 다른 지형 고도·색감·장식 프롭·하늘/조명으로 렌더링됩니다',
@@ -36968,7 +37047,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -39394,7 +39473,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.212';
+const SAO_CLIENT_VERSION = '2.1.213';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -48468,22 +48547,51 @@ function ensureSaoLoadingScreenDom() {
 }
 
 let _saoLoaderHideTimer = null;
+let _saoLoaderWatchdogTimer = null;
+let _saoLoaderHeartbeatTimer = null;
+let _saoLoaderLastPct = 5;
+
+function _clearSaoLoaderGuards() {
+  if (_saoLoaderWatchdogTimer) { clearTimeout(_saoLoaderWatchdogTimer); _saoLoaderWatchdogTimer = null; }
+  if (_saoLoaderHeartbeatTimer) { clearInterval(_saoLoaderHeartbeatTimer); _saoLoaderHeartbeatTimer = null; }
+}
+
 function showSaoLoadingScreen(subTitle = 'LINK START // SYSTEM LOADING', statusMsg = '리소스 불러오는 중...', pct = 8) {
   const el = ensureSaoLoadingScreenDom();
   if (!el) return;
   if (_saoLoaderHideTimer) { clearTimeout(_saoLoaderHideTimer); _saoLoaderHideTimer = null; }
+  _clearSaoLoaderGuards();
+  _saoLoaderLastPct = Math.max(8, Math.min(99, Math.round(pct || 8)));
   el.classList.remove('hidden', 'fade-out');
   const subEl = el.querySelector('#sao-ld-sub');
   const tipEl = el.querySelector('#sao-ld-tip');
   if (subEl) subEl.textContent = subTitle;
   if (tipEl) tipEl.textContent = SAO_LOADING_TIPS[Math.floor(Math.random() * SAO_LOADING_TIPS.length)];
-  updateSaoLoadingScreen(pct, statusMsg);
+  updateSaoLoadingScreen(_saoLoaderLastPct, statusMsg);
+
+  // Smooth anti-freeze heartbeat: gently advances progress up to 94% if network is slow
+  _saoLoaderHeartbeatTimer = setInterval(() => {
+    const ov = document.getElementById('sao-loading-overlay');
+    if (!ov || ov.classList.contains('hidden')) { _clearSaoLoaderGuards(); return; }
+    if (_saoLoaderLastPct < 94) {
+      _saoLoaderLastPct = Math.min(94, _saoLoaderLastPct + 4);
+      updateSaoLoadingScreen(_saoLoaderLastPct, null);
+    }
+  }, 550);
+
+  // Hard universal failsafe: force-dismiss ANY loading screen after 11.5s!
+  _saoLoaderWatchdogTimer = setTimeout(() => {
+    console.warn('[SAO LoaderWatchdog] Auto-completing stalled loading overlay after 11.5s');
+    hideSaoLoadingScreen();
+  }, 11500);
 }
 
 function updateSaoLoadingScreen(pct, statusMsg = null) {
   const el = document.getElementById('sao-loading-overlay');
   if (!el) return;
-  const clamped = Math.max(4, Math.min(100, Math.round(pct || 0)));
+  const raw = Math.max(4, Math.min(100, Math.round(pct || 0)));
+  const clamped = raw >= 100 ? 100 : Math.max(_saoLoaderLastPct, raw);
+  _saoLoaderLastPct = clamped;
   const fillEl = el.querySelector('#sao-ld-fill');
   const pctEl = el.querySelector('#sao-ld-pct');
   const msgEl = el.querySelector('#sao-ld-msg');
@@ -48493,8 +48601,11 @@ function updateSaoLoadingScreen(pct, statusMsg = null) {
 }
 
 function hideSaoLoadingScreen() {
+  _clearSaoLoaderGuards();
+  if (typeof window !== 'undefined') window.__saoBootCompletedV21213 = true;
   const el = document.getElementById('sao-loading-overlay');
   if (!el || el.classList.contains('hidden')) return;
+  _saoLoaderLastPct = 100;
   updateSaoLoadingScreen(100, '준비 완료!');
   el.classList.add('fade-out');
   _saoLoaderHideTimer = setTimeout(() => {
@@ -56449,6 +56560,7 @@ const runMaintenanceAwareBoot = () => {
     updateSaoLoadingScreen(8, '시스템 모듈 초기화 완료...');
     ensureResponsivePcLandscapeUI();
     if (typeof saoMaintenanceGate !== 'undefined' && saoMaintenanceGate.isBlockedForUser()) {
+      if (typeof window !== 'undefined') window.__saoBootCompletedV21213 = true;
       saoMaintenanceGate.activateMaintenanceScreen(true);
       return;
     }
