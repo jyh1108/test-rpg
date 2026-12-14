@@ -954,8 +954,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21225';
-import * as _saoCloudModule from './cloud.js?v=21225';
+} from './cloud.js?v=21226';
+import * as _saoCloudModule from './cloud.js?v=21226';
 import {
   initGuildUI,
   openGuildModal,
@@ -965,8 +965,8 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21225';
-import { createEffekseerVfxManager, createPvfxSpriteManager } from './effekseerVfx.js?v=21225';
+import { createTownWorld } from './town.js?v=21226';
+import { createEffekseerVfxManager, createPvfxSpriteManager } from './effekseerVfx.js?v=21226';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -1007,7 +1007,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21225';
+} from './batchAModels.js?v=21226';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -10227,6 +10227,7 @@ const state = {
     shield: 0, shieldTimer: 0, downed: false,
     invulnTimer: 0, dodgeCd: 0, guardCd: 0, guardTimer: 0, guardElapsed: 0, parryWindowTimer: 0, sk1Cd: 0, sk2Cd: 0, sk3Cd: 0, atkCd: 0, potionCd: 0,
     dashTimer: 0, dashDuration: 0.24, dashDist: 2.35, dashDirX: 0, dashDirZ: 0, dashSparkDone: false,
+    kbTimer: 0, kbDuration: 0.22, kbVx: 0, kbVz: 0,
     faceLockTimer: 0,
     activeBuffs: {},
     swingTimer: 0, skillCharge: null, reviveProgress: 0, mesh: null
@@ -18128,7 +18129,7 @@ async function enterTown(opts = {}) {
     saoQuarterViewV21198.snapNextFrame = true;
     state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
     state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
-    state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false; state.player.potionCd = 0; state.player.dungeonPotionUsed = 0;
+    state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false; state.player.potionCd = 0; state.player.dungeonPotionUsed = 0; state.player.kbTimer = 0;
     rebuildPlayerMesh();
     setTownEnvironment(true);
 
@@ -18829,12 +18830,17 @@ function performDuelAttack(skillObj, stats, wt, range, scale, isMovingNow, aimX,
   if (!state.duel || state.duel.phase !== 'fight' || state.duel.settled) return;
   const opp = state.duel.opp;
 
-  if (skillObj?.blinkToBoss) {
-    state.player.x += aimX * 2.3;
-    state.player.z += aimZ * 2.3;
-    clampArenaPos(state.player);
+  // V21.226: Never instant-teleport player coordinates; only intended dash skills perform a smooth lunge!
+  if (skillObj && ['shield_bash', 'sonic_leap', 'flashing_penetrator', 'shadow_stitch'].includes(skillObj.id)) {
+    const aLenD = Math.hypot(aimX || 0, aimZ || 0) || 1;
+    state.player.dashDuration = 0.18;
+    state.player.dashTimer = 0.18;
+    state.player.dashDist = 2.2;
+    state.player.dashDirX = (aimX || 0) / aLenD;
+    state.player.dashDirZ = (aimZ || 1) / aLenD;
+    state.player.dashSparkDone = false;
+    state.player.isSkillLunge = true;
     state.player.invulnTimer = 0.32;
-    showToast(`👤 ${skillObj.name}! 전방 급습!`);
   }
 
   const isCrit = Math.random() < stats.crit;
@@ -20443,6 +20449,19 @@ function createTelegraph({ type, x, z, radius, innerRadius = 0, width = 3.2, ang
   group.position.set(x, getCombatGroundY(x, z) + tgLiftY, z);
   scene.add(group);
 
+  // V21.226: Strictly lock Boss aim direction & attack timer as soon as ANY attack telegraph begins!
+  if (state?.combatType === 'boss' && state.boss && !isSafeOrShare && role !== 'summon') {
+    const bLock = state.boss;
+    if ((type === 'cone' || type === 'line') && typeof angle === 'number' && Number.isFinite(angle)) {
+      bLock.lockedAimAng = angle;
+      bLock.rotY = angle;
+      if (bLock.mesh) bLock.mesh.rotation.y = angle;
+    } else if (typeof bLock.lockedAimAng !== 'number') {
+      bLock.lockedAimAng = bLock.rotY || 0;
+    }
+    bLock.swingTimer = Math.max(bLock.swingTimer || 0, safeDur + 0.28);
+  }
+
   state.telegraphs.push({
     type: isDonut ? 'donut' : type,
     x, z, radius, innerRadius: isDonut ? Math.max(0.5, Math.min(radius - 0.6, Number(innerRadius))) : 0,
@@ -20512,7 +20531,7 @@ function spawnBossProjectile(sx, sz, dirX, dirZ, opts = {}) {
   const projSpdMult = (state?.combatType === 'boss' || sourceBoss) ? (projBossFloor >= 7 ? (0.90 * 1.15) : 0.90) : 1.0;
   const speed = Number((rawSpeed * projSpdMult).toFixed(2));
   if (projBossFloor > 0 && typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady()) {
-    saoEffekseerVfx.playBossPattern(projBossFloor, 'proj', { x: sx, y: 1.35, z: sz, rotY: Math.atan2(dirX || 0, dirZ || 1), scale: 0.92, rateLimitMs: 360, rateTag: 'boss_proj' });
+    saoEffekseerVfx.playBossPattern(projBossFloor, 'proj', { x: sx, y: 1.35, z: sz, rotY: Math.atan2(dirX || 0, dirZ || 1), scale: 0.62, rateLimitMs: 420, rateTag: `boss_proj_${projBossFloor}` });
   }
   const grp = new THREE.Group();
   let coreMat, haloMat;
@@ -21318,12 +21337,19 @@ function performAttack(skillObj = null) {
   const rightZ = -Math.sin(rotY);
   const sid = skillObj?.id || null;
 
+  const INTENDED_SKILL_LUNGE_IDS_V21226 = new Set(['shield_bash', 'sonic_leap', 'flashing_penetrator', 'shadow_stitch']);
   const startSkillLunge = (lungeDist, lungeDur = 0.19, invuln = 0.34) => {
-    state.player.dashTimer = lungeDur;
-    state.player.dashDuration = lungeDur;
-    state.player.dashDist = lungeDist;
-    state.player.dashDirX = aimX;
-    state.player.dashDirZ = aimZ;
+    // V21.226: Only explicitly intended dash/lunge skills may move the player smoothly!
+    if (!sid || !INTENDED_SKILL_LUNGE_IDS_V21226.has(sid)) return;
+    const aLenL = Math.hypot(aimX || 0, aimZ || 0);
+    if (!Number.isFinite(aLenL) || aLenL < 0.001) return;
+    const safeDist = Math.max(0.4, Math.min(3.25, Number(lungeDist) || 2.0));
+    const safeDur = Math.max(0.14, Math.min(0.28, Number(lungeDur) || 0.19));
+    state.player.dashTimer = safeDur;
+    state.player.dashDuration = safeDur;
+    state.player.dashDist = safeDist;
+    state.player.dashDirX = aimX / aLenL;
+    state.player.dashDirZ = aimZ / aLenL;
     state.player.dashSparkDone = false;
     state.player.isSkillLunge = true;
     state.player.invulnTimer = invuln;
@@ -23903,8 +23929,6 @@ function performAttack(skillObj = null) {
       }
     );
     return;
-  } else if (skillObj?.blinkToBoss) {
-    startSkillLunge(2.5, 0.18, 0.38);
   }
 
   // V21.196: True Lost Ark Blade-Contact Timing — damage & hit reactions fire ONLY when the sword physically crosses the target!
@@ -25437,6 +25461,19 @@ function isAttackBlockedFromFront(attackerOrPos = null) {
   return dot >= 0.50;
 }
 
+// V21.226: Smooth 0.22s player knockback slide (eliminates sudden 5m+ instant position teleport!)
+function applyPlayerKnockbackV21226(dirX, dirZ, dist = 4.0, dur = 0.22) {
+  if (!state?.player || state.player.downed) return;
+  const dLen = Math.hypot(dirX || 0, dirZ || 0);
+  if (dLen < 0.001) return;
+  const safeDist = Math.max(0.5, Math.min(4.8, Number(dist) || 3.8));
+  const safeDur = Math.max(0.14, Math.min(0.35, Number(dur) || 0.22));
+  state.player.kbDuration = safeDur;
+  state.player.kbTimer = safeDur;
+  state.player.kbVx = (dirX / dLen) * (safeDist / safeDur);
+  state.player.kbVz = (dirZ / dLen) * (safeDist / safeDur);
+}
+
 function damagePlayer(rawDmg, attackerElem = 'none', attacker = null, opts = {}) {
   if (state.player.downed || state.player.invulnTimer > 0) return;
   if (state.mode === 'combat' && (state.combatType === 'dungeon' || state.combatType === 'boss')) {
@@ -26773,13 +26810,15 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
     b._mLast = pick;
 
     if (pick === 'kyuubi_homing3') {
+      const lockedBaseA = Math.atan2(dx, dz);
+      b.lockedAimAng = lockedBaseA; b.rotY = lockedBaseA; b.mesh.rotation.y = lockedBaseA;
       b.swingTimer = 2.15 * castSpd;
       playRoar(1.3);
-      setMechanicBanner('🦊 여우불 유도탄 3연발! 청록 직선 예고 경로를 회피·가드하세요!');
+      setMechanicBanner('🦊 여우불 3연발! 예고된 청록 직선 경로에서 옆으로 굴러 회피하세요!');
       for (let i = 0; i < 3; i++) {
         setTimeout(() => {
           if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
-          const a = Math.atan2(state.player.x - state.boss.x, state.player.z - state.boss.z);
+          const a = lockedBaseA + (i - 1) * 0.24;
           const fx = Math.sin(a), fz = Math.cos(a);
           const ox = state.boss.x, oz = state.boss.z;
           createTelegraph({
@@ -27029,7 +27068,7 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
             damagePlayer(Math.round(b.data.atk * 1.10 * atkMult), 'fire', b, { unblockable: false });
             const nx = dp > 0.01 ? (state.player.x - b.x) / dp : 0;
             const nz = dp > 0.01 ? (state.player.z - b.z) / dp : 1;
-            state.player.x += nx * 5.6; state.player.z += nz * 5.6; clampArenaPos(state.player);
+            applyPlayerKnockbackV21226(nx, nz, 4.4, 0.24);
             spawnFloatingText('🌪️ 날개 강풍 넉백!', state.player.x, state.player.z, '#fde047');
           }
         }
@@ -27458,14 +27497,16 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
 
     if (pick === 'f29_moonlight_spear') {
       const spearLen = 13.0; const spearW = 2.6;
+      const baseSpearA = Math.atan2(dx, dz);
+      b.lockedAimAng = baseSpearA; b.rotY = baseSpearA; b.mesh.rotation.y = baseSpearA;
       b.swingTimer = 2.45 * castSpd;
-      setMechanicBanner('🌙 월광 창격 3연! 연속 예고되는 청백 직선 창격을 회피·패링하세요!');
+      setMechanicBanner('🌙 월광 창격 3연! 예고된 청백 직선 창격을 옆으로 굴러 회피·패링하세요!');
       const fireSpear = (si) => {
         if (si >= 3 || !state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') {
           setMechanicBanner('');
           return;
         }
-        const a = Math.atan2(state.player.x - state.boss.x, state.player.z - state.boss.z);
+        const a = baseSpearA + (si === 1 ? -0.22 : (si === 2 ? 0.22 : 0));
         const dur = (si === 2 ? 0.78 : 0.66) * castSpd;
         state.boss.lockedAimAng = a; state.boss.rotY = a; state.boss.mesh.rotation.y = a;
         if (state.boss.mesh?.userData?.animCtrl?.triggerAttack) {
@@ -27549,10 +27590,10 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
           if (!state.player.downed && isPointInCone(state.player.x, state.player.z, b.x, b.z, coneR, ang, halfA)) {
             damagePlayer(Math.round(b.data.atk * 1.18 * atkMult), 'light', b, { unblockable: false });
           }
-          // Chained straight hovering glide dash with advance line telegraph!
-          const gAng = Math.atan2(state.player.x - state.boss.x, state.player.z - state.boss.z);
+          // Chained straight hovering glide dash locked to initial wing-sweep direction!
+          const gAng = ang;
           const gLen = 12.5; const gW = 3.2; const gDur = 0.82 * castSpd;
-          state.boss.rotY = gAng; state.boss.mesh.rotation.y = gAng;
+          state.boss.lockedAimAng = gAng; state.boss.rotY = gAng; state.boss.mesh.rotation.y = gAng;
           createTelegraph({
             type: 'line', x: state.boss.x, z: state.boss.z, radius: gLen, width: gW, angle: gAng, duration: gDur, color: 0xbae6fd,
             onResolve: () => {
@@ -27796,7 +27837,7 @@ function triggerEnhancedBossSignatureV21214(b, _bArch, bCtrl, dx, dz, dist, targ
             combatVfx.spawnSaoSwordTrail({
               startX: b.x + fx * 1.2, startZ: b.z + fz * 1.2,
               endX: b.x + fx * 11.5, endZ: b.z + fz * 11.5,
-              y: 1.25, glowColor: col, coreColor: 0xffffff, width: 0.72, ringCount: 4, ringRadius: 0.9, duration: 0.36
+              y: 1.25, glowColor: col, coreColor: col, width: 0.54, ringCount: 2, ringRadius: 0.65, duration: 0.32, flashScale: 0
             });
             if (!state.player.downed && isPointInLine(state.player.x, state.player.z, b.x, b.z, len, w, a)) {
               damagePlayer(Math.round(b.data.atk * 1.18), el, b, { unblockable: true });
@@ -27925,8 +27966,7 @@ function triggerEnhancedBossSignatureV21214(b, _bArch, bCtrl, dx, dz, dist, targ
       if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
       playMotion('whirl_slash', 0.78);
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.30);
-      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: col, maxRadius: rad, duration: 0.42 });
-      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: 0xffffff, maxRadius: rad * 0.68, duration: 0.28 });
+      combatVfx.spawnSkillWave({ x: b.x, z: b.z, color: col, maxRadius: rad, duration: 0.40 });
       if (!state.player.downed && Math.hypot(state.player.x - b.x, state.player.z - b.z) <= rad) {
         damagePlayer(Math.round(b.data.atk * 1.22), el, b, { unblockable: false });
       }
@@ -30178,6 +30218,7 @@ function updateBoss(dt) {
     const aimAng = Math.atan2(tdx, tdz);
     // Phase 2 slightly boosts attack speed (telegraph gauge fills ~28% faster!)
     const speedMult = b.phase2 ? 0.78 : 1.0;
+    b.lockedAimAng = aimAng;
     b.rotY = aimAng;
     b.mesh.rotation.y = aimAng;
 
@@ -30426,7 +30467,7 @@ function updateBoss(dt) {
   }
 
   const bossAnimBusy = Boolean(bCtrl && (bCtrl.actionType === 'attack' || bCtrl.actionType === 'windup') && bCtrl.actionTimer > 0);
-  const hasDirTelegraph = state.telegraphs.some((tg) => tg.type === 'cone' || tg.type === 'line');
+  const hasDirTelegraph = state.telegraphs.some((tg) => tg && tg.type !== 'share' && tg.role !== 'summon');
   const bossAttackingNow = b.castingSpecial || b.swingTimer > 0 || bossRushingNow || bossAnimBusy || hasDirTelegraph || (Array.isArray(b.pendingStabs) && b.pendingStabs.length > 0);
 
   let bossMoving = false;
@@ -30790,7 +30831,7 @@ function updateBoss(dt) {
             combatVfx.spawnSkillWave({ x: b.x + fx * 3.0, z: b.z + fz * 3.0, color: 0xe2e8f0, maxRadius: 3.8, duration: 0.36 });
             if (!state.player.downed && isPointInCone(state.player.x, state.player.z, b.x, b.z, coneR, ang)) {
               damagePlayer(Math.round(b.data.atk * 1.18), 'fire', b, { unblockable: false });
-              state.player.x += fx * 5.0; state.player.z += fz * 5.0; clampArenaPos(state.player);
+              applyPlayerKnockbackV21226(fx, fz, 4.0, 0.22);
               spawnFloatingText('💨 고압 증기 밀려남!', state.player.x, state.player.z, '#fde68a');
             }
           }
@@ -30909,12 +30950,14 @@ function updateBoss(dt) {
 
       if (pick25 === 'sakura_4slash') {
         const coneR = 5.4; b.swingTimer = 2.65;
-        setMechanicBanner('🌸 벚꽃 검격 4연! 연속 부채꼴 발도 베기를 회피·패링하세요!');
+        const baseA25 = Math.atan2(dx, dz);
+        b.lockedAimAng = baseA25; b.rotY = baseA25; b.mesh.rotation.y = baseA25;
+        setMechanicBanner('🌸 벚꽃 검격 4연! 예고 방향 밖으로 굴러 회피·패링하세요!');
         const runSlash = (si) => {
           if (si >= 4 || !state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') {
             setMechanicBanner(''); return;
           }
-          const a = Math.atan2(state.player.x - state.boss.x, state.player.z - state.boss.z);
+          const a = baseA25 + [0, -0.22, 0.22, 0][si];
           state.boss.lockedAimAng = a; state.boss.rotY = a; state.boss.mesh.rotation.y = a;
           if (state.boss.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerAttack(si % 2, 0.54);
           createTelegraph({
@@ -30925,7 +30968,7 @@ function updateBoss(dt) {
               combatVfx.spawnSaoSwordTrail({
                 startX: state.boss.x + fx * 1.0 - fz * 1.8, startZ: state.boss.z + fz * 1.0 + fx * 1.8, startY: 1.4,
                 endX: state.boss.x + fx * 3.0 + fz * 1.8, endZ: state.boss.z + fz * 3.0 - fx * 1.8, endY: 0.8,
-                glowColor: 0xf472b6, coreColor: 0xffffff, width: 0.52, ringCount: 3, ringRadius: 0.7, duration: 0.34
+                glowColor: 0xf472b6, coreColor: 0xfbcfe8, width: 0.44, ringCount: 2, ringRadius: 0.55, duration: 0.30, flashScale: 0
               });
               if (!state.player.downed && isPointInCone(state.player.x, state.player.z, state.boss.x, state.boss.z, coneR, a)) {
                 damagePlayer(Math.round(b.data.atk * (si === 3 ? 1.15 : 0.78)), 'wind', b, { unblockable: si === 3 });
@@ -30947,7 +30990,7 @@ function updateBoss(dt) {
             if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
             const ox = b.x, oz = b.z, fx = Math.sin(ang), fz = Math.cos(ang);
             const pt = { x: ox + fx * Math.min(len, 11.5), z: oz + fz * Math.min(len, 11.5) }; clampArenaPos(pt);
-            combatVfx.spawnSaoSwordTrail({ startX: ox, startZ: oz, endX: pt.x, endZ: pt.z, y: 1.25, glowColor: 0xf472b6, coreColor: 0xffffff, width: 0.85, ringCount: 6, ringRadius: 1.0, duration: 0.45 });
+            combatVfx.spawnSaoSwordTrail({ startX: ox, startZ: oz, endX: pt.x, endZ: pt.z, y: 1.25, glowColor: 0xf472b6, coreColor: 0xfbcfe8, width: 0.56, ringCount: 3, ringRadius: 0.68, duration: 0.36, flashScale: 0 });
             b.x = pt.x; b.z = pt.z; if (b.mesh) b.mesh.position.set(b.x, 0, b.z);
             if (bCtrl) bCtrl.triggerAttack(2, 0.50);
             const rx = state.player.x - ox, rz = state.player.z - oz;
@@ -31141,12 +31184,14 @@ function updateBoss(dt) {
 
       if (pick29 === 'moon_3slash') {
         const coneR = 5.4; b.swingTimer = 2.25;
-        setMechanicBanner('🌙 월광 검격 3연! 연속 발광 검 베기를 회피·패링하세요!');
+        const baseA29 = Math.atan2(dx, dz);
+        b.lockedAimAng = baseA29; b.rotY = baseA29; b.mesh.rotation.y = baseA29;
+        setMechanicBanner('🌙 월광 검격 3연! 예고 방향 밖으로 굴러 회피·패링하세요!');
         const doMoon = (si) => {
           if (si >= 3 || !state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') {
             setMechanicBanner(''); return;
           }
-          const a = Math.atan2(state.player.x - state.boss.x, state.player.z - state.boss.z);
+          const a = baseA29 + [0, -0.22, 0.22][si];
           state.boss.lockedAimAng = a; state.boss.rotY = a; state.boss.mesh.rotation.y = a;
           if (state.boss.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerAttack(si % 2, 0.56);
           createTelegraph({
@@ -31157,7 +31202,7 @@ function updateBoss(dt) {
               combatVfx.spawnSaoSwordTrail({
                 startX: state.boss.x + fx * 1.1 - fz * 1.9, startZ: state.boss.z + fz * 1.1 + fx * 1.9, startY: 1.4,
                 endX: state.boss.x + fx * 3.1 + fz * 1.9, endZ: state.boss.z + fz * 3.1 - fx * 1.9, endY: 0.8,
-                glowColor: 0xbae6fd, coreColor: 0xffffff, width: 0.56, ringCount: 3, ringRadius: 0.75, duration: 0.34
+                glowColor: 0x93c5fd, coreColor: 0xbfdbfe, width: 0.46, ringCount: 2, ringRadius: 0.58, duration: 0.30, flashScale: 0
               });
               if (!state.player.downed && isPointInCone(state.player.x, state.player.z, state.boss.x, state.boss.z, coneR, a)) {
                 damagePlayer(Math.round(b.data.atk * (si === 2 ? 1.20 : 0.85)), 'light', b, { unblockable: si === 2 });
@@ -31499,13 +31544,15 @@ function updateBoss(dt) {
       b.b22Last = pick22;
 
       if (pick22 === 'arcane_missiles') {
+        const baseA22 = Math.atan2(dx, dz);
+        b.lockedAimAng = baseA22; b.rotY = baseA22; b.mesh.rotation.y = baseA22;
         b.swingTimer = 2.25;
         if (bCtrl?.triggerRoar) bCtrl.triggerRoar(1.4);
-        setMechanicBanner('✨ 비전 미사일! 순차 예고되는 4갈래 직선 경로를 회피하세요!');
+        setMechanicBanner('✨ 비전 미사일! 예고된 4갈래 직선 경로 밖으로 회피하세요!');
         for (let mi = 0; mi < 4; mi++) {
           setTimeout(() => {
             if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
-            const aimA = Math.atan2(state.player.x - state.boss.x, state.player.z - state.boss.z);
+            const aimA = baseA22 + (mi - 1.5) * 0.22;
             const fx = Math.sin(aimA), fz = Math.cos(aimA);
             createTelegraph({
               type: 'line', x: state.boss.x, z: state.boss.z, radius: 15.5, width: 2.0, angle: aimA, duration: 0.44, color: 0x818cf8,
@@ -31647,7 +31694,7 @@ function updateBoss(dt) {
             if (!state.player.downed && isPointInCone(state.player.x, state.player.z, b.x, b.z, coneR, ang1 - 0.30)) {
               damagePlayer(Math.round(b.data.atk * 1.05), 'ice', b, { unblockable: false });
             }
-            const ang2 = Math.atan2(state.player.x - b.x, state.player.z - b.z) + 0.25;
+            const ang2 = ang1 + 0.30;
             b.lockedAimAng = ang2; b.rotY = ang2; b.mesh.rotation.y = ang2;
             if (bCtrl) bCtrl.triggerAttack(0, 0.68);
             createTelegraph({
@@ -32207,7 +32254,7 @@ function updateBoss(dt) {
             if (!state.player.downed && isPointInCone(state.player.x, state.player.z, b.x, b.z, coneR, ang)) {
               damagePlayer(Math.round(b.data.atk * 0.92), 'poison', b, { unblockable: false });
             }
-            const ang2 = Math.atan2(state.player.x - b.x, state.player.z - b.z);
+            const ang2 = ang;
             b.lockedAimAng = ang2; b.rotY = ang2; b.mesh.rotation.y = ang2;
             createTelegraph({
               type: 'cone', x: b.x, z: b.z, radius: coneR + 0.4, angle: ang2, halfAngle: 0.84, duration: dur2, color: 0xf43f5e,
@@ -32343,7 +32390,7 @@ function updateBoss(dt) {
             const along = rx * fx + rz * fz; const perp = Math.abs(rx * fz - rz * fx);
             if (!state.player.downed && along >= 0 && along <= len && perp <= w * 0.58) {
               damagePlayer(Math.round(b.data.atk * 1.24), 'water', b, { unblockable: true });
-              state.player.x += fx * 5.2; state.player.z += fz * 5.2; clampArenaPos(state.player);
+              applyPlayerKnockbackV21226(fx, fz, 4.2, 0.22);
               spawnFloatingText('🌊 수압 밀려남!', state.player.x, state.player.z, '#67e8f9');
             }
           }
@@ -32435,7 +32482,7 @@ function updateBoss(dt) {
         b.lockedAimAng = ang1; b.rotY = ang1; b.mesh.rotation.y = ang1; b.swingTimer = 2.65;
         const doSlash = (stepIdx) => {
           if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0 || state.mode !== 'combat') return;
-          const curA = Math.atan2(state.player.x - state.boss.x, state.player.z - state.boss.z);
+          const curA = ang1 + (stepIdx === 1 ? -0.20 : (stepIdx === 2 ? 0.20 : 0));
           state.boss.lockedAimAng = curA; state.boss.rotY = curA; state.boss.mesh.rotation.y = curA;
           if (stepIdx < 3) {
             if (state.boss.mesh?.userData?.animCtrl) state.boss.mesh.userData.animCtrl.triggerAttack(stepIdx % 2, 0.56);
@@ -32607,7 +32654,7 @@ function updateBoss(dt) {
             combatVfx.spawnSaoSwordTrail({
               startX: cb.x + fx1 * 1.2 - fz1 * 1.7, startZ: cb.z + fz1 * 1.2 + fx1 * 1.7, startY: 1.55,
               endX: cb.x + fx1 * 2.4 + fz1 * 1.7, endZ: cb.z + fz1 * 2.4 - fx1 * 1.7, endY: 0.85,
-              glowColor: 0x93c5fd, coreColor: 0xffffff, width: 0.45, ringCount: 2, ringRadius: 0.55, duration: 0.30
+              glowColor: 0x93c5fd, coreColor: 0xbfdbfe, width: 0.42, ringCount: 2, ringRadius: 0.52, duration: 0.28, flashScale: 0
             });
             const pd = Math.hypot(state.player.x - cb.x, state.player.z - cb.z);
             const pa = Math.abs(angleDiff(Math.atan2(state.player.x - cb.x, state.player.z - cb.z), ang1));
@@ -32621,7 +32668,7 @@ function updateBoss(dt) {
               if (ad <= slashR && aa <= slashHalf) damageAiAlly(a, Math.round(cb.data.atk * 0.65), 8);
             });
 
-            const ang2 = Math.atan2(state.player.x - cb.x, state.player.z - cb.z);
+            const ang2 = ang1;
             const useCross = cb.phase2 || Math.random() < 0.55;
             const hit2Half = useCross ? 0.94 : 0.84;
             const hit2R = useCross ? 5.1 : 4.8;
@@ -32643,13 +32690,13 @@ function updateBoss(dt) {
                 combatVfx.spawnSaoSwordTrail({
                   startX: cb2.x + fx2 * 1.1 + fz2 * 1.8, startZ: cb2.z + fz2 * 1.1 - fx2 * 1.8, startY: 1.55,
                   endX: cb2.x + fx2 * 2.7 - fz2 * 1.8, endZ: cb2.z + fz2 * 2.7 + fx2 * 1.8, endY: 0.78,
-                  glowColor: useCross ? 0xf43f5e : 0xc084fc, coreColor: 0xffffff, width: 0.52, ringCount: 3, ringRadius: 0.65, duration: 0.34
+                  glowColor: useCross ? 0xf43f5e : 0xc084fc, coreColor: useCross ? 0xfda4af : 0xd8b4fe, width: 0.46, ringCount: 2, ringRadius: 0.55, duration: 0.30, flashScale: 0
                 });
                 if (useCross) {
                   combatVfx.spawnSaoSwordTrail({
                     startX: cb2.x + fx2 * 1.1 - fz2 * 1.8, startZ: cb2.z + fz2 * 1.1 + fx2 * 1.8, startY: 1.55,
                     endX: cb2.x + fx2 * 2.7 + fz2 * 1.8, endZ: cb2.z + fz2 * 2.7 - fx2 * 1.8, endY: 0.78,
-                    glowColor: 0xf43f5e, coreColor: 0xffffff, width: 0.52, ringCount: 3, ringRadius: 0.65, duration: 0.34
+                    glowColor: 0xf43f5e, coreColor: 0xfda4af, width: 0.46, ringCount: 2, ringRadius: 0.55, duration: 0.30, flashScale: 0
                   });
                   state.shakeTimer = 0.24;
                 }
@@ -32703,6 +32750,7 @@ function updateBoss(dt) {
         const chargeLen = b.phase2 ? 11.2 : 9.8;
         const chargeWidth = 3.0;
         const windupSec = b.phase2 ? 0.76 : 0.90;
+        b.lockedAimAng = chargeAng;
         b.rotY = chargeAng;
         b.mesh.rotation.y = b.rotY;
         b.swingTimer = windupSec + 1.05;
@@ -32794,6 +32842,7 @@ function updateBoss(dt) {
       const chargeLen = 10.6;
       const chargeWidth = 3.2;
       const windupSec = 0.95;
+      b.lockedAimAng = chargeAng;
       b.rotY = chargeAng;
       b.mesh.rotation.y = b.rotY;
       b.swingTimer = windupSec + 1.15;
@@ -36761,8 +36810,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_226Note = {
+    version: 'v2.1.226 (현재 버전)',
+    date: '2026-12-15',
+    items: [
+      '[전 층 보스 눈뽕(화이트아웃) 이펙트 완전 제거 & 감광] 21F·25F를 포함한 전 층 보스 프로파일에서 순백(White.png) 및 무텍스처 플래시 이펙트(holy_glow_small·boss_holy·speed_lines·boss_shockwave)를 컬러 이펙트로 교체하고, 보스 채널 동시 핸들 상한(1개)·휘도/알파 상한(132~158)·투사체/직선 중복 재생 제한·순백 검기 코어 완화를 적용해 화면 전체가 하얗게 번쩍이는 현상을 근본 제거했습니다',
+      '[보스 패턴 예고 시작 시점 방향·위치 완전 고정 (굴러서 회피 가능)] createTelegraph 및 updateBoss에서 모든 보스 예고(부채꼴·직선·원형·도넛)가 진행 중일 때 보스 회전을 즉시 고정하고, 25F 벚꽃 4연·29F 세라프 창격/날개 돌진·4F 구미호·7F 아라크네·10F 수호기사·11F 서리 늑대·22F 비전 미사일·2F 웨어울프 등 10종 연속/연계 패턴의 중간 재조준을 제거해 구르기로 깔끔하게 회피할 수 있습니다',
+      '[스킬 시전 시 캐릭터 순간이동 버그 완전 차단] 의도된 돌진 스킬 4종(실드 배시·소닉 리프·플래싱 페네트레이터·그림자 습격)만 화이트리스트로 부드러운 돌진을 허용하고, 결투장/폴백 blinkToBoss 즉시 좌표 점프 제거·보스 5m 즉시 넉백을 부드러운 슬라이드 넉백(0.22초)으로 전환·GLB 스킬 루트모션 튐 차단 가드를 적용했습니다'
+    ]
+  };
   const v2_1_225Note = {
-    version: 'v2.1.225 (현재 버전)',
+    version: 'v2.1.225',
     date: '2026-12-14',
     items: [
       '[오픈필드 28~29F 적정 전투력 오표기(294,500/341,600) 완전 수정 & 1~30F 단일 테이블 동기화] 오픈필드 정의(OPEN_FIELD_DEFS_V21189)에 남아 있던 구버전 적정 전투력을 1~30F 밸런스 테이블(FLOOR_BALANCE_TABLE_V21181)과 1:1 자동 동기화했습니다 — 이제 28F(65,900 · 보스 86,700), 29F(72,300 · 보스 95,100), 30F(80,950 · 보스 106,500) 모두 Lv.60 최종장비(전투력 ~13.2만)로 여유롭게 클리어·표시됩니다',
@@ -39344,7 +39402,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_225Note, v2_1_224Note, v2_1_223Note, v2_1_222Note, v2_1_221Note, v2_1_220Note, v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_226Note, v2_1_225Note, v2_1_224Note, v2_1_223Note, v2_1_222Note, v2_1_221Note, v2_1_220Note, v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -40772,6 +40830,16 @@ function animate(now) {
       _isAnimPlayingSkill
     );
     let cvx = 0, cvz = 0;
+    if ((state.player.kbTimer || 0) > 0 && !state.player.downed) {
+      const kbStep = Math.min(dt, state.player.kbTimer);
+      const kbDur = Math.max(0.01, state.player.kbDuration || 0.22);
+      const kbProg = 1 - (state.player.kbTimer / kbDur);
+      const kbEase = Math.max(0.25, 1.45 - 1.15 * kbProg);
+      state.player.x += (state.player.kbVx || 0) * kbEase * kbStep;
+      state.player.z += (state.player.kbVz || 0) * kbEase * kbStep;
+      clampArenaPos(state.player);
+      state.player.kbTimer = Math.max(0, state.player.kbTimer - dt);
+    }
     if (state.player.dashTimer > 0 && !state.player.downed) {
       engageCombatOnPlayerAction();
       const stepDt = Math.min(dt, state.player.dashTimer);
@@ -40880,6 +40948,10 @@ function animate(now) {
     }
     const isPlayerStunnedNow = (state.player.parryStunTimer || 0) > 0 || (state.player.paralyzeTimer || 0) > 0;
     const isSwingingNow = state.player.swingTimer > 0 || isSkillCastingLocked || Boolean(state.player.skillCharge) || (state.player.guardTimer || 0) > 0 || (state.player.rootTimer || 0) > 0 || isPlayerStunnedNow;
+    if (!Number.isFinite(state.player.x) || !Number.isFinite(state.player.z)) {
+      state.player.x = 0;
+      state.player.z = 3.5;
+    }
     if (state.player.mesh) {
       const pCtrl = state.player.mesh.userData?.animCtrl;
       state.player.mesh.position.set(state.player.x, getCombatGroundY(state.player.x, state.player.z), state.player.z);
@@ -40893,6 +40965,14 @@ function animate(now) {
         else if (!isSwingingNow && len > 0.05 && !state.player.downed) pCtrl.setLocomotion('walk', 1.05);
         else pCtrl.setLocomotion('idle', 1.0);
         pCtrl.update(_playerActDt);
+        // V21.226: Prevent GLB root-motion position tracks from visually teleporting the avatar off its world anchor during skills!
+        const chList = state.player.mesh.children;
+        for (let ci = 0; ci < chList.length; ci++) {
+          const ch = chList[ci];
+          if (!ch || ch.name === '__blobShadow') continue;
+          if (Math.abs(ch.position.x) > 0.01) ch.position.x = 0;
+          if (Math.abs(ch.position.z) > 0.01) ch.position.z = 0;
+        }
       } else {
         state.player.mesh.rotation.z = state.player.downed ? Math.PI / 2 : 0;
         if (state.player.swingTimer > 0) {
@@ -41075,22 +41155,10 @@ function animate(now) {
               _playedEfk = saoEffekseerVfx.playBossPattern(_bFl, _role, {
                 x: _effX, y: _effY, z: _effZ,
                 rotY: _ang,
-                scale: _effSc,
-                rateLimitMs: 110,
-                rateTag: `boss_res_${_role}_${_spBucket}`
+                scale: Math.min(0.82, _effSc),
+                rateLimitMs: 240,
+                rateTag: `boss_res_${_role}`
               });
-              if (_playedEfk && tg.type === 'line' && (tg.radius || 0) >= 12.0) {
-                const farD = Math.min(12.5, (tg.radius || 12) * 0.74);
-                saoEffekseerVfx.playBossPattern(_bFl, _role, {
-                  x: (tg.x ?? state.boss.x) + _fx * farD,
-                  y: _effY,
-                  z: (tg.z ?? state.boss.z) + _fz * farD,
-                  rotY: _ang,
-                  scale: Math.min(0.88, _effSc * 0.90),
-                  rateLimitMs: 110,
-                  rateTag: `boss_res_far_${_spBucket}`
-                });
-              }
             }
             // Guaranteed visible non-blinding fallback whenever Effekseer is unavailable/loading/failed!
             if (!_playedEfk) {
@@ -41866,7 +41934,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.225';
+const SAO_CLIENT_VERSION = '2.1.226';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';

@@ -10,7 +10,7 @@
 //   - Runtime: Effekseer for WebGL v1.70e (MIT License — see js/vendor/LICENSE)
 // ==============================================================================
 
-const EFK_CACHE_VER = '21225';
+const EFK_CACHE_VER = '21226';
 const _resolveEfkRel = (rel, fallback) => {
   try { return new URL(rel, import.meta.url).href; } catch { return fallback; }
 };
@@ -20,8 +20,16 @@ const EFK_ASSETS_DIR = _resolveEfkRel('../assets/effects/', './assets/effects/')
 const PVFX_ASSETS_DIR = _resolveEfkRel('../assets/effects/pvfx/', './assets/effects/pvfx/');
 
 const MAX_PLAYER_HANDLES = 2;
-const MAX_BOSS_HANDLES = 2;
-const MAX_CONCURRENT_HANDLES = 4;
+const MAX_BOSS_HANDLES = 1;
+const MAX_CONCURRENT_HANDLES = 3;
+
+// V21.226 Anti-Whiteout: High-luminance / White.png / untextured flash keys damped heavily on boss channel
+const WHITE_GLARE_DAMP_KEYS = new Set([
+  'holy_glow_small', 'boss_holy', 'speed_lines', 'boss_shockwave',
+  'wind_impact', 'wind_slash', 'boss_icicle', 'ice_shatter',
+  'holy_benediction', 'seraph_feathers', 'boss_roar', 'boss_sonic_boom',
+  'power_up', 'heavy_impact', 'boss_lightning_strike', 'boss_thunder'
+]);
 const CULL_DISTANCE = 48.0;
 
 // STRICT BANNED LIST (NEVER load, NEVER play — zero sword summons, zero red lances, zero magic circles, zero sci-fi lasers!)
@@ -92,7 +100,7 @@ export const PLAYER_EFK_KEYS = [
 // ==============================================================================
 export const FLOOR_EFK_PROFILES_V21217 = {
   1:  { elem: 'earth',   cast: null, line: 'earth_rock_small',   cone: 'heavy_impact',        burst: 'boss_rock',             slam: 'boss_shockwave',    ult: 'boss_rock',             proj: 'earth_rock_small',  preload: ['earth_rock_small', 'heavy_impact', 'boss_rock', 'boss_shockwave', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  2:  { elem: 'wind',    cast: null, line: 'wind_slash',         cone: 'wind_impact',         burst: 'wind_spiral',           slam: 'boss_shockwave',    ult: 'boss_tornado',          proj: 'wind_slash',        preload: ['wind_slash', 'wind_impact', 'wind_spiral', 'boss_tornado', 'boss_shockwave', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
+  2:  { elem: 'wind',    cast: null, line: 'wind_slash',         cone: 'wind_spiral',         burst: 'wind_spiral',           slam: 'wind_spiral',       ult: 'boss_tornado',          proj: 'wind_spiral',       tint: [145, 205, 195, 165], preload: ['wind_slash', 'wind_spiral', 'boss_tornado', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
   3:  { elem: 'dark',    cast: null, line: 'rogue_claw_cross',   cone: 'rogue_claw_slash',    burst: 'rogue_shadow_burst',    slam: 'boss_shockwave',    ult: 'boss_dark',             proj: 'rogue_shadow_burst', preload: ['rogue_claw_cross', 'rogue_claw_slash', 'rogue_shadow_burst', 'boss_dark', 'boss_shockwave', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
   4:  { elem: 'foxfire', cast: null, line: 'fire_pot_small',     cone: 'boss_flame',          burst: 'fire_pot_small',        slam: 'boss_flame',        ult: 'boss_fire_ball',        proj: 'fire_pot_small',    tint: [105, 240, 255, 240], preload: ['fire_pot_small', 'boss_flame', 'boss_fire_ball', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
   5:  { elem: 'earth',   cast: null, line: 'earth_rock_small',   cone: 'heavy_impact',        burst: 'boss_rock',             slam: 'boss_shockwave',    ult: 'boss_rock',             proj: 'earth_rock_small',  pvfx: 'nature_poison-cloud', preload: ['earth_rock_small', 'heavy_impact', 'boss_rock', 'boss_shockwave', 'boss_roar', 'boss_death'] },
@@ -106,20 +114,20 @@ export const FLOOR_EFK_PROFILES_V21217 = {
   13: { elem: 'earth',   cast: null, line: 'wind_spiral',        cone: 'earth_rock_small',    burst: 'wind_spiral',           slam: 'boss_rock',         ult: 'wind_spiral',           proj: 'wind_spiral',       tint: [242, 198, 118, 232], preload: ['wind_spiral', 'earth_rock_small', 'boss_rock', 'boss_roar', 'boss_death'] },
   14: { elem: 'dark',    cast: null, line: 'rogue_shadow_burst', cone: 'heavy_impact',        burst: 'boss_dark',             slam: 'boss_shockwave',    ult: 'boss_dark',             proj: 'rogue_shadow_burst', preload: ['rogue_shadow_burst', 'heavy_impact', 'boss_dark', 'boss_shockwave', 'boss_roar', 'boss_death'] },
   15: { elem: 'water',   cast: null, line: 'water_impact_small', cone: 'rogue_shadow_veil',   burst: 'water_impact_small',    slam: 'boss_water_impact', ult: 'rogue_shadow_veil',     proj: 'water_impact_small', preload: ['rogue_shadow_veil', 'water_impact_small', 'boss_water_impact', 'boss_roar', 'boss_death'] },
-  16: { elem: 'light',   cast: null, line: 'holy_glow_small',    cone: 'holy_glow_small',     burst: 'boss_holy',             slam: 'earth_rock_small',  ult: 'boss_holy',             proj: 'holy_glow_small',   preload: ['holy_glow_small', 'boss_holy', 'earth_rock_small', 'boss_roar', 'boss_death'] },
-  17: { elem: 'wind',    cast: null, line: 'wind_slash',         cone: 'wind_impact',         burst: 'wind_slash',            slam: 'holy_glow_small',   ult: 'wind_spiral',           proj: 'wind_slash',        pvfx: 'nature_vine-snare', preload: ['wind_slash', 'wind_impact', 'wind_spiral', 'holy_glow_small', 'boss_roar', 'boss_death'] },
-  18: { elem: 'earth',   cast: null, line: 'earth_rock_small',   cone: 'boss_holy',           burst: 'boss_rock',             slam: 'boss_shockwave',    ult: 'boss_holy',             proj: 'earth_rock_small',  pvfx: 'nature_vine-snare', preload: ['earth_rock_small', 'boss_holy', 'boss_rock', 'boss_shockwave', 'boss_roar', 'boss_death'] },
+  16: { elem: 'light',   cast: null, line: 'chaos_mist',         cone: 'earth_rock_small',    burst: 'chaos_mist',            slam: 'earth_rock_small',  ult: 'boss_rock',             proj: 'chaos_mist',        tint: [195, 130, 235, 165], preload: ['chaos_mist', 'earth_rock_small', 'boss_rock', 'boss_roar', 'boss_death'] },
+  17: { elem: 'wind',    cast: null, line: 'wind_spiral',        cone: 'wind_spiral',         burst: 'wind_spiral',           slam: 'earth_rock_small',  ult: 'wind_spiral',           proj: 'wind_spiral',       tint: [120, 210, 155, 165], pvfx: 'nature_vine-snare', preload: ['wind_spiral', 'earth_rock_small', 'boss_roar', 'boss_death'] },
+  18: { elem: 'earth',   cast: null, line: 'earth_rock_small',   cone: 'earth_rock_small',    burst: 'boss_rock',             slam: 'boss_rock',         ult: 'boss_rock',             proj: 'earth_rock_small',  tint: [135, 198, 128, 165], pvfx: 'nature_vine-snare', preload: ['earth_rock_small', 'boss_rock', 'boss_roar', 'boss_death'] },
   19: { elem: 'fire',    cast: null, line: 'fire_pot_small',     cone: 'boss_flame',          burst: 'boss_fire_ball',        slam: 'heavy_impact',      ult: 'boss_flame',            proj: 'fire_pot_small',    preload: ['fire_pot_small', 'boss_flame', 'boss_fire_ball', 'heavy_impact', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
   20: { elem: 'earth',   cast: null, line: 'earth_rock_small',   cone: 'heavy_impact',        burst: 'boss_rock',             slam: 'boss_shockwave',    ult: 'boss_rock',             proj: 'earth_rock_small',  preload: ['earth_rock_small', 'heavy_impact', 'boss_rock', 'boss_shockwave', 'boss_roar', 'boss_death'] },
-  21: { elem: 'wind',    cast: null, line: 'wind_slash',         cone: 'wind_impact',         burst: 'holy_glow_small',       slam: 'wind_spiral',       ult: 'boss_holy',             proj: 'wind_slash',        pvfx: 'nature_vine-snare', preload: ['wind_slash', 'wind_impact', 'wind_spiral', 'holy_glow_small', 'boss_holy', 'boss_roar', 'boss_death'] },
-  22: { elem: 'light',   cast: null, line: 'holy_glow_small',    cone: 'chaos_mist',          burst: 'boss_holy',             slam: 'chaos_mist',        ult: 'boss_meteo',            proj: 'holy_glow_small',   preload: ['chaos_mist', 'holy_glow_small', 'boss_holy', 'boss_meteo', 'boss_roar', 'boss_death'] },
+  21: { elem: 'wind',    cast: null, line: 'wind_spiral',        cone: 'wind_spiral',         burst: 'wind_spiral',           slam: 'wind_spiral',       ult: 'boss_tornado',          proj: 'wind_spiral',       tint: [215, 132, 178, 155], pvfx: 'nature_vine-snare', preload: ['wind_spiral', 'boss_tornado', 'boss_roar', 'boss_death'] },
+  22: { elem: 'light',   cast: null, line: 'chaos_mist',         cone: 'chaos_mist',          burst: 'chaos_mist',            slam: 'chaos_mist',        ult: 'boss_meteo',            proj: 'chaos_mist',        tint: [148, 156, 238, 160], preload: ['chaos_mist', 'boss_meteo', 'boss_roar', 'boss_death'] },
   23: { elem: 'thunder', cast: null, line: 'thunder_dust',       cone: 'boss_thunder',        burst: 'thunder_dust',          slam: 'heavy_impact',      ult: 'boss_lightning_strike', proj: 'thunder_dust',      preload: ['thunder_dust', 'boss_thunder', 'boss_lightning_strike', 'heavy_impact', 'boss_roar', 'boss_death'] },
   24: { elem: 'water',   cast: null, line: 'water_impact_small', cone: 'water_impact_small',  burst: 'boss_water_impact',     slam: 'boss_shockwave',    ult: 'boss_water_impact',     proj: 'water_impact_small', preload: ['water_impact_small', 'boss_water_impact', 'boss_shockwave', 'boss_roar', 'boss_death'] },
-  25: { elem: 'wind',    cast: null, line: 'wind_slash',         cone: 'wind_impact',         burst: 'wind_spiral',           slam: 'speed_lines',       ult: 'wind_spiral',           proj: 'wind_slash',        preload: ['wind_slash', 'wind_impact', 'wind_spiral', 'speed_lines', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
+  25: { elem: 'wind',    cast: null, line: 'wind_spiral',        cone: 'wind_spiral',         burst: 'wind_spiral',           slam: 'wind_spiral',       ult: 'boss_tornado',          proj: 'wind_spiral',       tint: [220, 118, 162, 155], preload: ['wind_spiral', 'boss_tornado', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
   26: { elem: 'dark',    cast: null, line: 'rogue_shadow_burst', cone: 'rogue_bleed',         burst: 'rogue_shadow_burst',    slam: 'boss_dark',         ult: 'rogue_bleed',           proj: 'rogue_shadow_burst', preload: ['rogue_shadow_burst', 'rogue_bleed', 'boss_dark', 'boss_roar', 'boss_death'] },
   27: { elem: 'thunder', cast: null, line: 'thunder_dust',       cone: 'boss_thunder',        burst: 'boss_lightning_strike', slam: 'boss_shockwave',    ult: 'boss_lightning_strike', proj: 'thunder_dust',      preload: ['thunder_dust', 'boss_thunder', 'boss_lightning_strike', 'boss_shockwave', 'boss_roar', 'boss_death'] },
   28: { elem: 'lava',    cast: null, line: 'fire_pot_small',     cone: 'boss_flame',          burst: 'fire_pot_small',        slam: 'heavy_impact',      ult: 'boss_meteo',            proj: 'fire_pot_small',    pvfx: 'fire_lava-burst', preload: ['fire_pot_small', 'boss_flame', 'heavy_impact', 'boss_meteo', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  29: { elem: 'light',   cast: null, line: 'seraph_feathers',    cone: 'seraph_feathers',     burst: 'holy_benediction',      slam: 'holy_glow_small',   ult: 'holy_benediction',      proj: 'seraph_feathers',   pvfx: 'holy_angel-feathers', preload: ['seraph_feathers', 'holy_benediction', 'holy_glow_small', 'boss_holy', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
+  29: { elem: 'light',   cast: null, line: 'seraph_feathers',    cone: 'seraph_feathers',     burst: 'holy_benediction',      slam: 'seraph_feathers',   ult: 'holy_benediction',      proj: 'seraph_feathers',   tint: [152, 188, 235, 158], pvfx: 'holy_angel-feathers', preload: ['seraph_feathers', 'holy_benediction', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
   30: { elem: 'chaos',   cast: null, line: 'chaos_mist',         cone: 'fire_pot_small',      burst: 'thunder_dust',          slam: 'ice_shatter',       ult: 'boss_meteo',            proj: 'chaos_mist',        cycle: ['fire_pot_small', 'ice_shatter', 'thunder_dust', 'chaos_mist'], preload: ['chaos_mist', 'fire_pot_small', 'ice_shatter', 'thunder_dust', 'boss_meteo', 'boss_roar', 'boss_sonic_boom', 'boss_death'] }
 };
 
@@ -765,15 +773,20 @@ export function createEffekseerVfxManager() {
       h.setScale(sc, sc, sc);
       if (speed && speed !== 1.0 && typeof h.setSpeed === 'function') h.setSpeed(speed);
       if (typeof h.setAllColor === 'function') {
+        const isBossChan = channel === 'boss';
+        const isGlareKey = WHITE_GLARE_DAMP_KEYS.has(key);
+        const lumMult = isBossChan ? (isGlareKey ? 0.56 : 0.72) : (isGlareKey ? 0.74 : 0.82);
+        const alphaCap = isBossChan ? (isGlareKey ? 132 : 158) : (isGlareKey ? 185 : 210);
         if (Array.isArray(tint) && tint.length === 4) {
           h.setAllColor(
-            Math.round(tint[0] * 0.82),
-            Math.round(tint[1] * 0.82),
-            Math.round(tint[2] * 0.82),
-            Math.min(218, Math.round(tint[3] * 0.88))
+            Math.min(185, Math.round(tint[0] * lumMult)),
+            Math.min(185, Math.round(tint[1] * lumMult)),
+            Math.min(185, Math.round(tint[2] * lumMult)),
+            Math.min(alphaCap, Math.round(tint[3] * (isBossChan ? 0.78 : 0.88)))
           );
         } else {
-          h.setAllColor(198, 198, 198, 214);
+          const baseRgb = isBossChan ? (isGlareKey ? 124 : 150) : (isGlareKey ? 172 : 196);
+          h.setAllColor(baseRgb, baseRgb, Math.min(198, baseRgb + 6), alphaCap);
         }
       }
       const effMaxLife = maxLifeMs > 0 ? maxLifeMs : (channel === 'player' ? 560 : 900);
@@ -801,12 +814,12 @@ export function createEffekseerVfxManager() {
     if (!key || BANNED_EFK_KEYS.has(key)) return false;
 
     const isUlt = effRole === 'ult';
-    const rawSc = Number(opts.scale || 0.88);
+    const rawSc = Number(opts.scale || 0.78);
     let finalSc = isUlt
-      ? Math.max(0.92, Math.min(1.18, rawSc))
-      : Math.max(0.68, Math.min(0.98, rawSc));
-    if (key === 'boss_tornado' || key === 'chaos_mist' || key === 'boss_meteo' || key === 'boss_snowstorm') {
-      finalSc = Math.min(isUlt ? 1.05 : 0.78, finalSc);
+      ? Math.max(0.76, Math.min(1.00, rawSc))
+      : Math.max(0.55, Math.min(0.82, rawSc));
+    if (key === 'boss_tornado' || key === 'chaos_mist' || key === 'boss_meteo' || key === 'boss_snowstorm' || WHITE_GLARE_DAMP_KEYS.has(key)) {
+      finalSc = Math.min(isUlt ? 0.90 : 0.68, finalSc);
     }
 
     if (pvfxMgr && prof.pvfx) {
@@ -833,26 +846,20 @@ export function createEffekseerVfxManager() {
   function playBossRoar(x, y, z, tint = null) {
     return play('boss_roar', {
       x, y: Math.max(0.5, (y || 0.2) + 0.85), z,
-      scale: 0.85, speed: 1.25, tint, force: true,
-      rateLimitMs: 350, rateTag: 'ev_boss_roar',
-      channel: 'boss', maxLifeMs: 850
+      scale: 0.68, speed: 1.35, tint, force: false,
+      rateLimitMs: 500, rateTag: 'ev_boss_roar',
+      channel: 'boss', maxLifeMs: 650
     });
   }
 
   function playBossCharge(x, y, z, rotY = 0) {
-    const ok = play('boss_sonic_boom', {
+    // V21.226: Single clean tinted sonic boom (removed untextured white speed_lines flash stack!)
+    return play('boss_sonic_boom', {
       x, y: Math.max(0.5, (y || 0.2) + 0.80), z, rotY,
-      scale: 0.78, speed: 1.35, force: false,
-      rateLimitMs: 260, rateTag: 'ev_charge_boom',
-      channel: 'boss', maxLifeMs: 650
-    });
-    play('speed_lines', {
-      x, y: Math.max(0.5, (y || 0.2) + 0.85), z, rotY,
-      scale: 0.70, speed: 1.45,
-      rateLimitMs: 260, rateTag: 'ev_charge_spd',
+      scale: 0.64, speed: 1.40, force: false,
+      rateLimitMs: 360, rateTag: 'ev_charge_boom',
       channel: 'boss', maxLifeMs: 520
     });
-    return ok;
   }
 
   function playBossDeath(x, y, z) {
