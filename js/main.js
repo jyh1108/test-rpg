@@ -954,8 +954,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21224';
-import * as _saoCloudModule from './cloud.js?v=21224';
+} from './cloud.js?v=21225';
+import * as _saoCloudModule from './cloud.js?v=21225';
 import {
   initGuildUI,
   openGuildModal,
@@ -965,8 +965,8 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21224';
-import { createEffekseerVfxManager, createPvfxSpriteManager } from './effekseerVfx.js?v=21224';
+import { createTownWorld } from './town.js?v=21225';
+import { createEffekseerVfxManager, createPvfxSpriteManager } from './effekseerVfx.js?v=21225';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -1007,7 +1007,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21224';
+} from './batchAModels.js?v=21225';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -5670,13 +5670,13 @@ const OPEN_FIELD_DEFS_V21189 = [
     comingSoon: false,
     minUnlockedFloor: 1,
     maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
-    recCpRange: '600 ~ 2,010',
+    recCpRange: '700 ~ 1,800',
     desc: '푸른 에메랄드 초원·소나무 숲·고블린 숲길이 펼쳐진 1~3F 초입 숲 오픈필드! 자유롭게 파밍하세요.',
     dropSummary: '1~3F 초입 장비 & 전용 재료(상아·은빛 송곳니·독침) · 네임드 처치 시 해당 층 보스 해금',
     zones: [
       {
         id: 'z1_boar', floor: 1, dungeonId: '1-1', name: '1지역 · 에메랄드 초원 (1F 돼지)', shortLabel: '1F 돼지구역',
-        color: '#4ade80', cx: -40, cz: 28, radius: 36.0, recCp: 600, mobCount: 6,
+        color: '#4ade80', cx: -40, cz: 28, radius: 36.0, recCp: 700, mobCount: 6,
         mobName: '성난 들멧돼지', namedName: '폭주한 거대 멧돼지', mobRespawnSec: 6.5, namedRespawnSec: 65.0,
         camps: [
           { id: 'c1_a', label: '1F 초원 앞마당', cx: -26, cz: 22, radius: 14.0, mobCount: 6, hasNamed: false },
@@ -5686,7 +5686,7 @@ const OPEN_FIELD_DEFS_V21189 = [
       },
       {
         id: 'z2_wolf', floor: 2, dungeonId: '2-1', name: '2지역 · 안개 소나무 숲 (2F 늑대)', shortLabel: '2F 늑대구역',
-        color: '#60a5fa', cx: 47, cz: 12, radius: 37.0, recCp: 1280, mobCount: 6,
+        color: '#60a5fa', cx: 47, cz: 12, radius: 37.0, recCp: 1100, mobCount: 6,
         mobName: '회색 숲 늑대', namedName: '무리의 알파 늑대', mobRespawnSec: 7.0, namedRespawnSec: 75.0,
         camps: [
           { id: 'c2_a', label: '2F 안개 숲 입구', cx: 32, cz: 10, radius: 14.0, mobCount: 6, hasNamed: false },
@@ -5696,7 +5696,7 @@ const OPEN_FIELD_DEFS_V21189 = [
       },
       {
         id: 'z3_goblin', floor: 3, dungeonId: '3-1', name: '3지역 · 붉은 숲길 고지대 (3F 고블린)', shortLabel: '3F 고블린',
-        color: '#fb923c', cx: -5, cz: -47, radius: 38.0, recCp: 2010, mobCount: 6,
+        color: '#fb923c', cx: -5, cz: -47, radius: 38.0, recCp: 1800, mobCount: 6,
         mobName: '쌍검 고블린 약탈자', namedName: '고블린 정찰대장', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
         camps: [
           { id: 'c3_a', label: '3F 고블린 초소', cx: -4,  cz: -34, radius: 14.5, mobCount: 6, hasNamed: false },
@@ -5718,13 +5718,13 @@ const OPEN_FIELD_DEFS_V21189 = [
     comingSoon: false,
     minUnlockedFloor: 4,
     maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
-    recCpRange: '3,690 ~ 9,610',
+    recCpRange: '3,250 ~ 7,000',
     desc: '황혼 구릉과 거대 포자 버섯·화산 바위·석회동굴이 어우러진 4~7F 중반 협곡 오픈필드!',
     dropSummary: '4~7F 중반 장비 & 전용 재료(여우불 구슬·독포자 핵·비전 보주·암흑 독선)',
     zones: [
       {
         id: 'z4_fox', floor: 4, dungeonId: '4-1', name: '1지역 · 황혼 여우 구릉 (4F)', shortLabel: '4F 여우구역',
-        color: '#fb923c', cx: -40, cz: 28, radius: 36.0, recCp: 3690, mobCount: 6,
+        color: '#fb923c', cx: -40, cz: 28, radius: 36.0, recCp: 3250, mobCount: 6,
         mobName: '붉은 여우', namedName: '송곳니 들개 대장', mobRespawnSec: 6.5, namedRespawnSec: 70.0,
         camps: [
           { id: 'c4_a', label: '4F 황혼 입구', cx: -26, cz: 22, radius: 14.0, mobCount: 6, hasNamed: false },
@@ -5733,7 +5733,7 @@ const OPEN_FIELD_DEFS_V21189 = [
       },
       {
         id: 'z5_swamp', floor: 5, dungeonId: '5-1', name: '2지역 · 포자 버섯 습지 (5F)', shortLabel: '5F 습지구역',
-        color: '#a3e635', cx: 47, cz: 12, radius: 37.0, recCp: 5400, mobCount: 6,
+        color: '#a3e635', cx: 47, cz: 12, radius: 37.0, recCp: 4050, mobCount: 6,
         mobName: '독포자 슬라임·버섯', namedName: '거대 왕포자 버섯', mobRespawnSec: 7.0, namedRespawnSec: 78.0,
         camps: [
           { id: 'c5_a', label: '5F 슬라임 웅덩이', cx: 32, cz: 10, radius: 14.0, mobCount: 6, hasNamed: false },
@@ -5742,13 +5742,13 @@ const OPEN_FIELD_DEFS_V21189 = [
       },
       {
         id: 'z6_magma', floor: 6, dungeonId: '6-1', name: '3지역 · 화산 마그마 단층 (6F)', shortLabel: '6F 화산구역',
-        color: '#f97316', cx: -32, cz: -46, radius: 30.0, recCp: 7400, mobCount: 6,
+        color: '#f97316', cx: -32, cz: -46, radius: 30.0, recCp: 5950, mobCount: 6,
         mobName: '마그마 고블린', namedName: '마그마 고블린 대장', mobRespawnSec: 7.5, namedRespawnSec: 85.0,
         camps: [{ id: 'c6_a', label: '6F 용암 단층', cx: -36, cz: -50, radius: 15.0, mobCount: 6, hasNamed: true }]
       },
       {
         id: 'z7_cave', floor: 7, dungeonId: '7-1', name: '4지역 · 침묵의 석회동굴 (7F)', shortLabel: '7F 동굴구역',
-        color: '#c084fc', cx: 26, cz: -52, radius: 32.0, recCp: 9610, mobCount: 6,
+        color: '#c084fc', cx: 26, cz: -52, radius: 32.0, recCp: 7000, mobCount: 6,
         mobName: '동굴 박쥐·독거미', namedName: '거대 맹독 거미', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
         camps: [{ id: 'c7_a', label: '7F 독거미 둥지', cx: 26, cz: -54, radius: 15.5, mobCount: 6, hasNamed: true }]
       }
@@ -5766,13 +5766,13 @@ const OPEN_FIELD_DEFS_V21189 = [
     comingSoon: false,
     minUnlockedFloor: 8,
     maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
-    recCpRange: '11,330 ~ 20,350',
+    recCpRange: '7,900 ~ 10,300',
     desc: '청록 산호 해안·오크 황무지·관문 성채 기둥과 붉은 깃발이 선 8~10F 1T 심층 오픈필드!',
     dropSummary: '8~10F 심층 장비 & 전용 재료(산호 갑각·강철 파편·기사 인장)',
     zones: [
       {
         id: 'z8_lagoon', floor: 8, dungeonId: '8-1', name: '1지역 · 산호 해안 석호 (8F)', shortLabel: '8F 석호구역',
-        color: '#22d3ee', cx: -40, cz: 28, radius: 36.0, recCp: 11330, mobCount: 6,
+        color: '#22d3ee', cx: -40, cz: 28, radius: 36.0, recCp: 7900, mobCount: 6,
         mobName: '갑각 게·어인 전사', namedName: '거대 암초 갑각수', mobRespawnSec: 7.5, namedRespawnSec: 85.0,
         camps: [
           { id: 'c8_a', label: '8F 산호 해안', cx: -26, cz: 22, radius: 14.0, mobCount: 6, hasNamed: false },
@@ -5781,7 +5781,7 @@ const OPEN_FIELD_DEFS_V21189 = [
       },
       {
         id: 'z9_orc', floor: 9, dungeonId: '9-1', name: '2지역 · 오크 전초 기지 (9F)', shortLabel: '9F 오크구역',
-        color: '#f59e0b', cx: 47, cz: 12, radius: 37.0, recCp: 15400, mobCount: 6,
+        color: '#f59e0b', cx: 47, cz: 12, radius: 37.0, recCp: 9050, mobCount: 6,
         mobName: '오크 한손검 전사', namedName: '오크 쌍두 대장', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
         camps: [
           { id: 'c9_a', label: '9F 오크 초소', cx: 32, cz: 10, radius: 14.0, mobCount: 6, hasNamed: false },
@@ -5790,7 +5790,7 @@ const OPEN_FIELD_DEFS_V21189 = [
       },
       {
         id: 'z10_fort', floor: 10, dungeonId: '10-1', name: '3지역 · 관문 수호 성채 (10F)', shortLabel: '10F 성채구역',
-        color: '#f43f5e', cx: -5, cz: -47, radius: 38.0, recCp: 20350, mobCount: 6,
+        color: '#f43f5e', cx: -5, cz: -47, radius: 38.0, recCp: 10300, mobCount: 6,
         mobName: '강철 근위 병사', namedName: '성채 선봉 기사', mobRespawnSec: 8.0, namedRespawnSec: 95.0,
         camps: [
           { id: 'c10_a', label: '10F 외성 초소', cx: -4, cz: -34, radius: 14.5, mobCount: 6, hasNamed: false },
@@ -5811,31 +5811,31 @@ const OPEN_FIELD_DEFS_V21189 = [
     comingSoon: false,
     minUnlockedFloor: 11,
     maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
-    recCpRange: '23,600 ~ 36,800',
+    recCpRange: '10,700 ~ 14,700',
     desc: '만년설 빙하 첨탑과 고대 모래 왕릉 오벨리스크·안개 묘지가 공존하는 11~14F 중층 오픈필드!',
     dropSummary: '11~14F 중층 장비 & 전용 재료(빙결 뿔·빙하 수정핵·황금 앙크·트롤 심장)',
     zones: [
       {
         id: 'z11_snow', floor: 11, dungeonId: '11-1', name: '1지역 · 만년설 늑대 협곡 (11F)', shortLabel: '11F 설원구역',
-        color: '#7dd3fc', cx: -40, cz: 28, radius: 34.0, recCp: 23600, mobCount: 6,
+        color: '#7dd3fc', cx: -40, cz: 28, radius: 34.0, recCp: 10700, mobCount: 6,
         mobName: '설원 늑대', namedName: '서리 송곳니 우두머리', mobRespawnSec: 7.0, namedRespawnSec: 85.0,
         camps: [{ id: 'c11_a', label: '11F 만년설 협곡', cx: -38, cz: 32, radius: 15.5, mobCount: 6, hasNamed: true }]
       },
       {
         id: 'z12_glacier', floor: 12, dungeonId: '12-1', name: '2지역 · 빙하 수정 동굴 (12F)', shortLabel: '12F 빙하구역',
-        color: '#38bdf8', cx: 47, cz: 12, radius: 34.0, recCp: 27400, mobCount: 6,
+        color: '#38bdf8', cx: 47, cz: 12, radius: 34.0, recCp: 11800, mobCount: 6,
         mobName: '얼음 정령', namedName: '상급 빙결 정령', mobRespawnSec: 7.0, namedRespawnSec: 85.0,
         camps: [{ id: 'c12_a', label: '12F 빙하 수정굴', cx: 46, cz: 18, radius: 15.5, mobCount: 6, hasNamed: true }]
       },
       {
         id: 'z13_desert', floor: 13, dungeonId: '13-1', name: '3지역 · 모래폭풍 왕릉 (13F)', shortLabel: '13F 사막구역',
-        color: '#f59e0b', cx: -32, cz: -46, radius: 32.0, recCp: 31800, mobCount: 6,
+        color: '#f59e0b', cx: -32, cz: -46, radius: 32.0, recCp: 13400, mobCount: 6,
         mobName: '사막 전갈·미라', namedName: '저주받은 전갈 수호자', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
         camps: [{ id: 'c13_a', label: '13F 모래 왕릉', cx: -34, cz: -48, radius: 15.5, mobCount: 6, hasNamed: true }]
       },
       {
         id: 'z14_crypt', floor: 14, dungeonId: '14-1', name: '4지역 · 잿빛 구울 묘지 (14F)', shortLabel: '14F 묘지구역',
-        color: '#94a3b8', cx: 28, cz: -50, radius: 32.0, recCp: 36800, mobCount: 6,
+        color: '#94a3b8', cx: 28, cz: -50, radius: 32.0, recCp: 14700, mobCount: 6,
         mobName: '굶주린 구울', namedName: '폭식하는 구울 대장', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
         camps: [{ id: 'c14_a', label: '14F 잿빛 묘지', cx: 28, cz: -52, radius: 15.5, mobCount: 6, hasNamed: true }]
       }
@@ -5853,31 +5853,31 @@ const OPEN_FIELD_DEFS_V21189 = [
     comingSoon: false,
     minUnlockedFloor: 15,
     maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
-    recCpRange: '42,700 ~ 89,800',
+    recCpRange: '21,050 ~ 32,150',
     desc: '보라 자수정 첨탑·용암 현무암 균열·20층 청동 관문 회랑이 이어지는 15~20F 중층 심층 오픈필드!',
     dropSummary: '15~20F 중층 심층 장비 & 전용 재료(자수정 코어·용암 비늘핵·관문 코어)',
     zones: [
       {
         id: 'z16_amethyst', floor: 16, dungeonId: '16-1', name: '1지역 · 자수정 결정 광산 (16F)', shortLabel: '16F 자수정',
-        color: '#e879f9', cx: -40, cz: 28, radius: 34.0, recCp: 49500, mobCount: 6,
+        color: '#e879f9', cx: -40, cz: 28, radius: 34.0, recCp: 21050, mobCount: 6,
         mobName: FLOOR16_MOB_NAME_V21208, namedName: '거대 자수정 골렘', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
         camps: [{ id: 'c16_a', label: '16F 자수정 광맥', cx: -38, cz: 32, radius: 15.5, mobCount: 6, hasNamed: true }]
       },
       {
         id: 'z18_worldtree', floor: 18, dungeonId: '18-1', name: '2지역 · 고대 세계수 습지 (17~18F)', shortLabel: '18F 세계수',
-        color: '#4ade80', cx: 47, cz: 12, radius: 34.0, recCp: 66700, mobCount: 6,
+        color: '#4ade80', cx: 47, cz: 12, radius: 34.0, recCp: 26050, mobCount: 6,
         mobName: '고대 나무 골렘', namedName: '거대 이끼 나무 골렘', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
         camps: [{ id: 'c18_a', label: '18F 세계수 숲', cx: 46, cz: 18, radius: 15.5, mobCount: 6, hasNamed: true }]
       },
       {
         id: 'z19_lava', floor: 19, dungeonId: '19-1', name: '3지역 · 용암 도마뱀 화구 (19F)', shortLabel: '19F 용암화구',
-        color: '#f97316', cx: -32, cz: -46, radius: 32.0, recCp: 77400, mobCount: 6,
+        color: '#f97316', cx: -32, cz: -46, radius: 32.0, recCp: 28600, mobCount: 6,
         mobName: '화염 도마뱀', namedName: '불꽃 비늘 도마뱀 대장', mobRespawnSec: 7.5, namedRespawnSec: 92.0,
         camps: [{ id: 'c19_a', label: '19F 용암 분화구', cx: -34, cz: -48, radius: 15.5, mobCount: 6, hasNamed: true }]
       },
       {
         id: 'z20_gate', floor: 20, dungeonId: '20-1', name: '4지역 · 중층 관문 거신 회랑 (20F)', shortLabel: '20F 관문회랑',
-        color: '#fbbf24', cx: 28, cz: -50, radius: 34.0, recCp: 89800, mobCount: 6,
+        color: '#fbbf24', cx: 28, cz: -50, radius: 34.0, recCp: 32150, mobCount: 6,
         mobName: FLOOR20_MOB_NAME_V21210, namedName: '중층 파수꾼 골렘', mobRespawnSec: 8.0, namedRespawnSec: 95.0,
         camps: [{ id: 'c20_a', label: '20F 관문 회랑', cx: 28, cz: -52, radius: 15.5, mobCount: 6, hasNamed: true }]
       }
@@ -5895,37 +5895,59 @@ const OPEN_FIELD_DEFS_V21189 = [
     comingSoon: false,
     minUnlockedFloor: 21,
     maxPlayers: OPEN_FIELD_MAX_CHANNEL_PLAYERS_V21189,
-    recCpRange: '104,150 ~ 396,000',
+    recCpRange: '32,750 ~ 72,300',
     desc: '벚꽃 천공 정원·마도 비전 첨탑·흑요석 성채·월광 대성당이 펼쳐지는 21~30F 최상층 심층 오픈필드!',
     dropSummary: '21~30F 최상층 장비 & 전용 재료(천공 꽃핵·비전 룬핵·뇌운 번개핵·홍련 화염핵·만월 인장)',
     zones: [
       {
         id: 'z21_sky', floor: 21, dungeonId: '21-1', name: '1지역 · 천공 정원 & 마도 탑 (21~22F)', shortLabel: '21~22F 천공',
-        color: '#f9a8d4', cx: -40, cz: 28, radius: 34.0, recCp: 104150, mobCount: 6,
+        color: '#f9a8d4', cx: -40, cz: 28, radius: 34.0, recCp: 32750, mobCount: 6,
         mobName: '정원 파수꾼', namedName: '천공 정원 수호기사', mobRespawnSec: 7.5, namedRespawnSec: 90.0,
         camps: [{ id: 'c21_a', label: '21F 하늘 정원', cx: -38, cz: 32, radius: 15.5, mobCount: 6, hasNamed: true }]
       },
       {
         id: 'z25_sakura', floor: 25, dungeonId: '25-1', name: '2지역 · 벚꽃 신사 & 태엽 요새 (23~25F)', shortLabel: '25F 벚꽃신사',
-        color: '#f472b6', cx: 47, cz: 12, radius: 34.0, recCp: 188500, mobCount: 6,
+        color: '#f472b6', cx: 47, cz: 12, radius: 34.0, recCp: 49650, mobCount: 6,
         mobName: '벚꽃 낭인 무사', namedName: '홍매화 검호', mobRespawnSec: 7.5, namedRespawnSec: 92.0,
         camps: [{ id: 'c25_a', label: '25F 벚꽃 신사', cx: 46, cz: 18, radius: 15.5, mobCount: 6, hasNamed: true }]
       },
       {
         id: 'z28_obsidian', floor: 28, dungeonId: '28-1', name: '3지역 · 뇌운 첨탑 & 불의 성채 (27~28F)', shortLabel: '28F 불의성채',
-        color: '#ef4444', cx: -32, cz: -46, radius: 34.0, recCp: 294500, mobCount: 6,
+        color: '#ef4444', cx: -32, cz: -46, radius: 34.0, recCp: 65900, mobCount: 6,
         mobName: '화염 성채 기사', namedName: '홍련 화염 지휘관', mobRespawnSec: 8.0, namedRespawnSec: 95.0,
         camps: [{ id: 'c28_a', label: '28F 흑요석 성채', cx: -34, cz: -48, radius: 15.5, mobCount: 6, hasNamed: true }]
       },
       {
         id: 'z29_moonlight', floor: 29, dungeonId: '29-1', name: '4지역 · 월광 대성당 (29~30F)', shortLabel: '29F 월광성당',
-        color: '#93c5fd', cx: 28, cz: -50, radius: 34.0, recCp: 341600, mobCount: 6,
+        color: '#93c5fd', cx: 28, cz: -50, radius: 34.0, recCp: 72300, mobCount: 6,
         mobName: '월광 은빛 기사', namedName: '월광 수호 기사단장', mobRespawnSec: 8.0, namedRespawnSec: 95.0,
         camps: [{ id: 'c29_a', label: '29F 월광 회랑', cx: 28, cz: -52, radius: 15.5, mobCount: 6, hasNamed: true }]
       }
     ]
   }
 ];
+
+// V21.225: Single-Source-of-Truth Open Field recCp & recCpRange Sync from FLOOR_BALANCE_TABLE_V21181
+(function syncOpenFieldRecCpFromBalanceTableV21225() {
+  const tbl = (typeof window !== 'undefined' && window._SAO_FLOOR_BALANCE_V21181) || null;
+  if (!tbl || !Array.isArray(OPEN_FIELD_DEFS_V21189)) return;
+  OPEN_FIELD_DEFS_V21189.forEach((fd) => {
+    if (!fd || !Array.isArray(fd.zones) || fd.zones.length === 0) return;
+    let minCp = Infinity;
+    let maxCp = 0;
+    fd.zones.forEach((z) => {
+      const row = tbl[Number(z.floor) || 1];
+      if (row && typeof row.recDgCp === 'number') {
+        z.recCp = row.recDgCp;
+      }
+      if (z.recCp < minCp) minCp = z.recCp;
+      if (z.recCp > maxCp) maxCp = z.recCp;
+    });
+    if (Number.isFinite(minCp) && maxCp >= minCp) {
+      fd.recCpRange = `${minCp.toLocaleString()} ~ ${maxCp.toLocaleString()}`;
+    }
+  });
+})();
 
 let _activeOpenFieldThemeIdV21213 = 'forest';
 
@@ -14973,12 +14995,13 @@ function loginCharacter(charObj) {
   persistAccount();
   if (state.previewMesh) { scene.remove(state.previewMesh); state.previewMesh = null; }
   document.getElementById('char-screen').classList.add('hidden');
-  document.getElementById('ui-layer').classList.remove('hidden');
-  enterTown();
-  syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
-  syncMyOnlineParty(save).then(() => updateHud());
-  if (typeof startSocialSystems === 'function') startSocialSystems();
-  showToast(`⚔️ [Lv.${save.level} ${JOB_CLASSES[save.jobId].name}] ${save.name} 접속!`);
+  enterTown({
+    onEntered: () => {
+      syncMyGuildSnapshot(save).then(() => { syncPlayerMaxHp(); updateHud(); });
+      syncMyOnlineParty(save).then(() => updateHud());
+      showToast(`⚔️ [Lv.${save.level} ${JOB_CLASSES[save.jobId].name}] ${save.name} 접속!`);
+    }
+  });
 }
 
 // --- BroadcastChannel Realtime Sync ---
@@ -17969,64 +17992,208 @@ function setupCommonCombatHud(stats, floorData, portraitKey = null) {
   }
 }
 
-function enterTown() {
-  state.mode = 'town';
-  if (typeof AincradBgmManager !== 'undefined') AincradBgmManager.setScene('town', { restart: true });
+let _townEntryTokenV21225 = 0;
+let _townGpuWarmedOnceV21225 = false;
+
+function _uploadObjectTexturesToGpuV21225(rootObj) {
+  if (!rootObj || !renderer || typeof renderer.initTexture !== 'function') return;
+  const seen = new Set();
+  const keys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'];
+  rootObj.traverse((obj) => {
+    if (!obj || !obj.isMesh || !obj.material) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (let i = 0; i < mats.length; i++) {
+      const m = mats[i];
+      if (!m) continue;
+      for (let k = 0; k < keys.length; k++) {
+        const t = m[keys[k]];
+        if (t && !seen.has(t)) {
+          seen.add(t);
+          try { renderer.initTexture(t); } catch {}
+        }
+      }
+    }
+  });
+}
+
+async function enterTown(opts = {}) {
+  const myToken = ++_townEntryTokenV21225;
+  state.mode = 'town_loading';
   clearCombatEntities();
   resetMovementInput();
-  const stats = getPlayerStats();
-  const sp = townWorld?.spawnPoint || { x: 0, z: 19.2, rotY: Math.PI };
-  state.player.x = sp.x; state.player.z = sp.z; state.player.rotY = sp.rotY;
-  if (typeof townWorld?.clampTownPosition === 'function') {
-    townWorld.clampTownPosition(state.player);
-  }
-  resetTownCamera();
-  if (typeof townWorld?.isReady === 'function' && !townWorld.isReady() && typeof townWorld.preload === 'function') {
-    const progNow = townWorld.getLoadProgress ? townWorld.getLoadProgress() : { loaded: 0, total: 9 };
-    const initPct = 8 + Math.round((progNow.loaded / Math.max(1, progNow.total)) * 88);
-    showSaoLoadingScreen('TOWN PLAZA // LOADING', `아인크라드 마을 광장 불러오는 중 (${progNow.loaded}/${progNow.total})...`, initPct);
-    Promise.race([
-      townWorld.preload((done, total, msg) => {
-        const pct = 8 + Math.round((done / Math.max(1, total)) * 90);
-        updateSaoLoadingScreen(pct, msg || `마을 광장 불러오는 중 (${done}/${total})...`);
-      }).catch(() => false),
-      new Promise((r) => setTimeout(r, 10500))
-    ]).finally(() => {
-      hideSaoLoadingScreen();
-    });
-  }
   if (typeof saoTpsOcclusionGuard !== 'undefined') saoTpsOcclusionGuard.restoreAll();
   if (typeof saoTpsLockReticle !== 'undefined') saoTpsLockReticle.hide();
-  ensureCombatTpsTestButtonUi();
-  saoQuarterViewV21198.snapNextFrame = true;
-  state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
-  state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
-  state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false; state.player.potionCd = 0; state.player.dungeonPotionUsed = 0;
-  rebuildPlayerMesh();
 
-  setTownEnvironment(true);
-  onReturnTownPartyReset(save);
-  document.getElementById('boss-hud').classList.add('hidden');
-  if (syncDailyShop(save, generateLootItem, true)) persistSave();
-  document.getElementById('hud-floor-tag').textContent = `TOWN // ${save.unlockedFloor}F`;
-  preloadWeaponIconImages();
-  updateHud();
-  if (typeof _saoCloudModule?.setPresenceTownModeFlag === 'function') {
-    _saoCloudModule.setPresenceTownModeFlag(true);
+  const uiLayerEl = document.getElementById('ui-layer');
+  const charScreenEl = document.getElementById('char-screen');
+  if (charScreenEl) charScreenEl.classList.add('hidden');
+
+  const townAlreadyReady = typeof townWorld?.isReady === 'function' && townWorld.isReady();
+  const isMageChar = normalizeHeroGenderV21193(save?.gender) === 'mage';
+  const needHeroKeys = isGlbEnabled()
+    ? ['kirito', 'yuuki', 'warrior_sword_shield', ...getPriorityWeaponGlbKeys()].filter((k) => !isGlbReady(k))
+    : [];
+  const needMageGlb = isGlbEnabled() && isMageChar && !_glaciaMageAssetV21193;
+  const activeIcons = typeof collectActiveCombatIconUrls === 'function'
+    ? collectActiveCombatIconUrls().filter((u) => !_saoLoadedImgUrls.has(u))
+    : [];
+  const needsFullPreloadScreen = !townAlreadyReady || needHeroKeys.length > 0 || needMageGlb || !_townGpuWarmedOnceV21225;
+
+  if (needsFullPreloadScreen) {
+    if (uiLayerEl) uiLayerEl.classList.add('hidden');
+    showSaoLoadingScreen(
+      'TOWN PLAZA // LOADING',
+      '아인크라드 마을 맵·오브젝트·NPC·텍스처 불러오는 중...',
+      6,
+      { realProgressOnly: true, watchdogMs: 36000 }
+    );
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (myToken !== _townEntryTokenV21225) return;
   }
-  _townPoseSyncState.lastSentAt = Date.now();
-  _townPoseSyncState.lastFullSyncAt = Date.now();
-  _townPoseSyncState.lastX = state.player.x || 0;
-  _townPoseSyncState.lastZ = state.player.z || 0;
-  _townPoseSyncState.lastRotY = state.player.rotY || Math.PI;
-  _townPoseSyncState.stopSent = true;
-  _townPoseSyncState.wasMoving = false;
-  if (typeof startSocialSystems === 'function') startSocialSystems({ skipInitialPush: true });
-  if (typeof pushMySocialPresence === 'function') pushMySocialPresence('마을');
-  if (typeof syncTownCrowdPeersFromPresence === 'function') syncTownCrowdPeersFromPresence();
-  if (typeof refreshOnlineCountBadges === 'function') refreshOnlineCountBadges();
-  if (typeof saoAutoUpdater !== 'undefined' && typeof saoAutoUpdater.onEnterTown === 'function') {
-    saoAutoUpdater.onEnterTown();
+
+  try {
+    // PHASE 1 (6% -> 66%): Load ALL 19 Town 3D Assets (9 Plaza Buildings/Ground + 2 Decor + 8 Animated NPCs)
+    if (!townAlreadyReady && typeof townWorld?.preload === 'function') {
+      await Promise.race([
+        townWorld.preload((done, total, msg) => {
+          if (myToken !== _townEntryTokenV21225) return;
+          const pct = 6 + Math.round((done / Math.max(1, total)) * 60);
+          updateSaoLoadingScreen(pct, msg || `마을 에셋 불러오는 중 (${done}/${total})...`);
+        }).catch(() => false),
+        new Promise((r) => setTimeout(r, 24000))
+      ]);
+      if (myToken !== _townEntryTokenV21225) return;
+    } else if (needsFullPreloadScreen) {
+      updateSaoLoadingScreen(66, '마을 3D 맵·NPC 확인 완료!');
+    }
+
+    // PHASE 2 (66% -> 80%): Load Player Hero & Weapon 3D GLBs
+    if (needHeroKeys.length > 0 || needMageGlb) {
+      if (needsFullPreloadScreen) updateSaoLoadingScreen(68, '캐릭터·무기 3D 모델 불러오는 중...');
+      const heroTasks = [];
+      if (needHeroKeys.length > 0) {
+        heroTasks.push(
+          ensureGlbKeysLoaded(needHeroKeys, {
+            timeoutMs: 9000,
+            onProgress: (d) => {
+              if (myToken !== _townEntryTokenV21225 || !needsFullPreloadScreen) return;
+              const pct = 68 + Math.round((d / Math.max(1, needHeroKeys.length)) * 11);
+              updateSaoLoadingScreen(pct, `캐릭터·무기 3D 모델 동기화 중 (${d}/${needHeroKeys.length})...`);
+            }
+          }).catch(() => false)
+        );
+      }
+      if (needMageGlb && typeof loadGlaciaMageGlbV21193 === 'function') {
+        heroTasks.push(loadGlaciaMageGlbV21193().catch(() => null));
+      }
+      await Promise.race([
+        Promise.all(heroTasks),
+        new Promise((r) => setTimeout(r, 10000))
+      ]);
+      if (myToken !== _townEntryTokenV21225) return;
+    }
+    if (needsFullPreloadScreen) updateSaoLoadingScreen(81, '아이콘·UI 텍스처 캐싱 중...');
+
+    // PHASE 3 (81% -> 89%): Preload Weapon & Skill Icons
+    try { preloadWeaponIconImages(); } catch {}
+    if (activeIcons.length > 0) {
+      let icoDone = 0;
+      await Promise.race([
+        Promise.all(
+          activeIcons.map((u) =>
+            preloadSingleImageAsset(u, { retries: 1, timeoutMs: 3200 }).catch(() => false).finally(() => {
+              icoDone++;
+              if (myToken === _townEntryTokenV21225 && needsFullPreloadScreen) {
+                const pct = 81 + Math.round((icoDone / Math.max(1, activeIcons.length)) * 8);
+                updateSaoLoadingScreen(pct, `아이콘 텍스처 캐싱 중 (${icoDone}/${activeIcons.length})...`);
+              }
+            })
+          )
+        ),
+        new Promise((r) => setTimeout(r, 4500))
+      ]);
+      if (myToken !== _townEntryTokenV21225) return;
+    }
+
+    // PHASE 4 (89% -> 98%): Mount Town, Build Player, Upload Textures to GPU, Compile Shaders & Warmup 2 Frames!
+    if (needsFullPreloadScreen) updateSaoLoadingScreen(90, '마을 광장 셰이더·텍스처 GPU 최적화 중...');
+    const stats = getPlayerStats();
+    const sp = townWorld?.spawnPoint || { x: 0, z: 19.2, rotY: Math.PI };
+    state.player.x = sp.x; state.player.z = sp.z; state.player.rotY = sp.rotY;
+    if (typeof townWorld?.clampTownPosition === 'function') {
+      townWorld.clampTownPosition(state.player);
+    }
+    resetTownCamera();
+    ensureCombatTpsTestButtonUi();
+    saoQuarterViewV21198.snapNextFrame = true;
+    state.player.hp = stats.maxHp; state.player.maxHp = stats.maxHp;
+    state.player.mp = stats.maxMp; state.player.maxMp = stats.maxMp;
+    state.player.shield = 0; state.player.shieldTimer = 0; state.player.downed = false; state.player.potionCd = 0; state.player.dungeonPotionUsed = 0;
+    rebuildPlayerMesh();
+    setTownEnvironment(true);
+
+    try {
+      scene.updateMatrixWorld(true);
+      if (typeof townWorld?.warmupGpu === 'function') townWorld.warmupGpu(renderer);
+      if (state.player.mesh) _uploadObjectTexturesToGpuV21225(state.player.mesh);
+      if (renderer && typeof renderer.compile === 'function') {
+        renderer.compile(scene, camera);
+      }
+      if (needsFullPreloadScreen) updateSaoLoadingScreen(96, '첫 프레임 렌더링 안정화 중...');
+      await new Promise((r) => requestAnimationFrame(() => {
+        try { if (renderer && scene && camera) renderer.render(scene, camera); } catch {}
+        requestAnimationFrame(() => {
+          try { if (renderer && scene && camera) renderer.render(scene, camera); } catch {}
+          r();
+        });
+      }));
+      _townGpuWarmedOnceV21225 = true;
+    } catch (warmErr) {
+      console.warn('[TownWarmup] Skipped optional GPU warmup step:', warmErr);
+    }
+
+    if (myToken !== _townEntryTokenV21225) return;
+
+    // PHASE 5 (100%): ALL LOADING & WARMUP DONE -> Enter Town Smoothly & Reveal UI!
+    state.mode = 'town';
+    if (uiLayerEl) uiLayerEl.classList.remove('hidden');
+    if (typeof AincradBgmManager !== 'undefined') AincradBgmManager.setScene('town', { restart: true });
+    onReturnTownPartyReset(save);
+    document.getElementById('boss-hud').classList.add('hidden');
+    if (syncDailyShop(save, generateLootItem, true)) persistSave();
+    document.getElementById('hud-floor-tag').textContent = `TOWN // ${save.unlockedFloor}F`;
+    updateHud();
+    if (typeof _saoCloudModule?.setPresenceTownModeFlag === 'function') {
+      _saoCloudModule.setPresenceTownModeFlag(true);
+    }
+    _townPoseSyncState.lastSentAt = Date.now();
+    _townPoseSyncState.lastFullSyncAt = Date.now();
+    _townPoseSyncState.lastX = state.player.x || 0;
+    _townPoseSyncState.lastZ = state.player.z || 0;
+    _townPoseSyncState.lastRotY = state.player.rotY || Math.PI;
+    _townPoseSyncState.stopSent = true;
+    _townPoseSyncState.wasMoving = false;
+    if (typeof startSocialSystems === 'function') startSocialSystems({ skipInitialPush: true });
+    if (typeof pushMySocialPresence === 'function') pushMySocialPresence('마을');
+    if (typeof syncTownCrowdPeersFromPresence === 'function') syncTownCrowdPeersFromPresence();
+    if (typeof refreshOnlineCountBadges === 'function') refreshOnlineCountBadges();
+    if (typeof saoAutoUpdater !== 'undefined' && typeof saoAutoUpdater.onEnterTown === 'function') {
+      saoAutoUpdater.onEnterTown();
+    }
+    if (typeof opts?.onEntered === 'function') {
+      try { opts.onEntered(); } catch {}
+    }
+  } catch (err) {
+    console.error('[enterTown] Recovered from loading error:', err);
+    if (myToken === _townEntryTokenV21225) {
+      state.mode = 'town';
+      if (uiLayerEl) uiLayerEl.classList.remove('hidden');
+      try { setTownEnvironment(true); updateHud(); } catch {}
+    }
+  } finally {
+    if (myToken === _townEntryTokenV21225 && needsFullPreloadScreen) {
+      hideSaoLoadingScreen();
+    }
   }
 }
 
@@ -36594,8 +36761,16 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_225Note = {
+    version: 'v2.1.225 (현재 버전)',
+    date: '2026-12-14',
+    items: [
+      '[오픈필드 28~29F 적정 전투력 오표기(294,500/341,600) 완전 수정 & 1~30F 단일 테이블 동기화] 오픈필드 정의(OPEN_FIELD_DEFS_V21189)에 남아 있던 구버전 적정 전투력을 1~30F 밸런스 테이블(FLOOR_BALANCE_TABLE_V21181)과 1:1 자동 동기화했습니다 — 이제 28F(65,900 · 보스 86,700), 29F(72,300 · 보스 95,100), 30F(80,950 · 보스 106,500) 모두 Lv.60 최종장비(전투력 ~13.2만)로 여유롭게 클리어·표시됩니다',
+      '[마을 진입 전 100% 완전 로딩 게이트 & GPU 셰이더/텍스처 워밍업 적용 (마을 렉 해소)] 마을 로딩창에서 광장 건축·지형(9종) + 장식 오브젝트(2종) + 마을 전용 NPC(8종) 총 19개 3D 모델과 캐릭터·무기 GLB, 아이콘, GPU 텍스처 업로드(initTexture), 셰이더 컴파일(renderer.compile), 2프레임 워밍업을 실시간 진행률(0~100%)과 함께 모두 완료한 뒤에야 마을에 입장합니다'
+    ]
+  };
   const v2_1_224Note = {
-    version: 'v2.1.224 (현재 버전)',
+    version: 'v2.1.224',
     date: '2026-12-14',
     items: [
       '[1~30F 전 층 장비·캐릭터·몬스터·보스 밸런스 전면 재조정] 11~30F에서 몬스터/보스 체력·공격력이 지수 폭증하던 구조와 선형 장비 성장의 격차를 해소했습니다 — 이제 각 층에서 얻는 장비를 착용하면 해당 층 던전(일반몹 2.6~4.5초 · 피격 7~8%)과 보스(32~83초 · 통상 피격 17~21%)를 무리 없이 공략할 수 있습니다',
@@ -39169,7 +39344,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_224Note, v2_1_223Note, v2_1_222Note, v2_1_221Note, v2_1_220Note, v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_225Note, v2_1_224Note, v2_1_223Note, v2_1_222Note, v2_1_221Note, v2_1_220Note, v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -39342,14 +39517,19 @@ function renderTowerModal(opts = {}) {
         `;
       }
       const onlineCnt = getOpenFieldOnlineCountV21189(fd.id);
+      const fdMaxRec = Math.max(1, ...(fd.zones || []).map((z) => Number(z.recCp || 1)));
+      const fdRatio = myCpNow / fdMaxRec;
+      const ofCpCls = (r) => (r >= 1.12 ? 'cp-easy' : (r >= 0.90 ? 'cp-ok' : (r >= 0.72 ? 'cp-hard' : 'cp-low')));
+      const ofCpLbl = (r) => (r >= 1.12 ? '여유' : (r >= 0.90 ? '적정' : (r >= 0.72 ? '도전' : '부족')));
+      const ofCpCol = (r) => (r >= 1.12 ? '#4ade80' : (r >= 0.90 ? '#7dd3fc' : (r >= 0.72 ? '#fbbf24' : '#fca5a5')));
       const zonesChipsHtml = (fd.zones || []).map((z) => {
         const namedCleared = clearedDg.includes(z.dungeonId);
-        const cpOk = myCpNow >= z.recCp * 0.90;
+        const zRatio = myCpNow / Math.max(1, Number(z.recCp || 1));
         return `
           <div class="sao-of-zchip" style="border-color:${z.color}66">
             <strong style="color:${z.color}">${z.shortLabel} (${(z.camps?.length || 1)}곳 · ${(z.camps || []).reduce((s, c) => s + (c.mobCount || 6), 0) || z.mobCount}마리)</strong>
             <span>${z.mobName} · ★${z.namedName}</span>
-            <small>적정 <b style="color:${cpOk ? '#4ade80' : '#fca5a5'}">${z.recCp.toLocaleString()}</b> · ${namedCleared ? '✔ 보스 해금됨' : '🔒 네임드 처치 시 보스 해금'}</small>
+            <small>적정 <b style="color:${ofCpCol(zRatio)}">${z.recCp.toLocaleString()} (${ofCpLbl(zRatio)})</b> · ${namedCleared ? '✔ 보스 해금됨' : '🔒 네임드 처치 시 보스 해금'}</small>
           </div>
         `;
       }).join('');
@@ -39364,7 +39544,7 @@ function renderTowerModal(opts = {}) {
                 <span class="sao-of-live-pill">👥 ${onlineCnt}/${fd.maxPlayers}명</span>
               </h4>
               <div class="sao-tower-cp-row">
-                <span class="sao-tcp-pill cp-ok">🗺️ 적정 전투력 <strong>${fd.recCpRange}</strong></span>
+                <span class="sao-tcp-pill ${ofCpCls(fdRatio)}">🗺️ 적정 전투력 <strong>${fd.recCpRange}</strong> <em>(${ofCpLbl(fdRatio)})</em></span>
                 <span class="sao-tcp-pill cp-easy">${fd.emblem || '🌲'} 오픈필드 ${(fd.zones || []).length}구역 · 자유 사냥</span>
               </div>
               <p>${fd.desc}<br/><span style="color:#94a3b8;font-size:10.5px">${fd.dropSummary}</span></p>
@@ -40356,6 +40536,7 @@ function animate(now) {
   const dt = Math.min(0.06, elapsedMs / 1000);
   lastTime = now;
 
+  if (state.mode === 'town_loading') return;
   if (state.mode === 'char_select' || state.mode === 'char_create') {
     if (state.previewMesh) {
       state.previewMesh.rotation.y += dt * 0.65;
@@ -41685,7 +41866,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.224';
+const SAO_CLIENT_VERSION = '2.1.225';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -50762,18 +50943,30 @@ let _saoLoaderHideTimer = null;
 let _saoLoaderWatchdogTimer = null;
 let _saoLoaderHeartbeatTimer = null;
 let _saoLoaderLastPct = 5;
+let _saoLoaderWatchdogMs = 11500;
 
 function _clearSaoLoaderGuards() {
   if (_saoLoaderWatchdogTimer) { clearTimeout(_saoLoaderWatchdogTimer); _saoLoaderWatchdogTimer = null; }
   if (_saoLoaderHeartbeatTimer) { clearInterval(_saoLoaderHeartbeatTimer); _saoLoaderHeartbeatTimer = null; }
 }
 
-function showSaoLoadingScreen(subTitle = 'LINK START // SYSTEM LOADING', statusMsg = '리소스 불러오는 중...', pct = 8) {
+function _armSaoLoaderWatchdog(ms) {
+  if (_saoLoaderWatchdogTimer) clearTimeout(_saoLoaderWatchdogTimer);
+  _saoLoaderWatchdogMs = Math.max(8000, Number(ms) || 11500);
+  _saoLoaderWatchdogTimer = setTimeout(() => {
+    console.warn(`[SAO LoaderWatchdog] Auto-completing stalled loading overlay after ${Math.round(_saoLoaderWatchdogMs / 1000)}s`);
+    hideSaoLoadingScreen();
+  }, _saoLoaderWatchdogMs);
+}
+
+function showSaoLoadingScreen(subTitle = 'LINK START // SYSTEM LOADING', statusMsg = '리소스 불러오는 중...', pct = 8, opts = null) {
   const el = ensureSaoLoadingScreenDom();
   if (!el) return;
   if (_saoLoaderHideTimer) { clearTimeout(_saoLoaderHideTimer); _saoLoaderHideTimer = null; }
   _clearSaoLoaderGuards();
-  _saoLoaderLastPct = Math.max(8, Math.min(99, Math.round(pct || 8)));
+  const realProgressOnly = Boolean(opts && opts.realProgressOnly);
+  const watchdogMs = (opts && Number(opts.watchdogMs)) ? Number(opts.watchdogMs) : (realProgressOnly ? 32000 : 11500);
+  _saoLoaderLastPct = Math.max(4, Math.min(99, Math.round(pct || 8)));
   el.classList.remove('hidden', 'fade-out');
   const subEl = el.querySelector('#sao-ld-sub');
   const tipEl = el.querySelector('#sao-ld-tip');
@@ -50781,21 +50974,17 @@ function showSaoLoadingScreen(subTitle = 'LINK START // SYSTEM LOADING', statusM
   if (tipEl) tipEl.textContent = SAO_LOADING_TIPS[Math.floor(Math.random() * SAO_LOADING_TIPS.length)];
   updateSaoLoadingScreen(_saoLoaderLastPct, statusMsg);
 
-  // Smooth anti-freeze heartbeat: gently advances progress up to 94% if network is slow
-  _saoLoaderHeartbeatTimer = setInterval(() => {
-    const ov = document.getElementById('sao-loading-overlay');
-    if (!ov || ov.classList.contains('hidden')) { _clearSaoLoaderGuards(); return; }
-    if (_saoLoaderLastPct < 94) {
-      _saoLoaderLastPct = Math.min(94, _saoLoaderLastPct + 4);
-      updateSaoLoadingScreen(_saoLoaderLastPct, null);
-    }
-  }, 550);
-
-  // Hard universal failsafe: force-dismiss ANY loading screen after 11.5s!
-  _saoLoaderWatchdogTimer = setTimeout(() => {
-    console.warn('[SAO LoaderWatchdog] Auto-completing stalled loading overlay after 11.5s');
-    hideSaoLoadingScreen();
-  }, 11500);
+  if (!realProgressOnly) {
+    _saoLoaderHeartbeatTimer = setInterval(() => {
+      const ov = document.getElementById('sao-loading-overlay');
+      if (!ov || ov.classList.contains('hidden')) { _clearSaoLoaderGuards(); return; }
+      if (_saoLoaderLastPct < 94) {
+        _saoLoaderLastPct = Math.min(94, _saoLoaderLastPct + 4);
+        updateSaoLoadingScreen(_saoLoaderLastPct, null);
+      }
+    }, 550);
+  }
+  _armSaoLoaderWatchdog(watchdogMs);
 }
 
 function updateSaoLoadingScreen(pct, statusMsg = null) {
@@ -50803,6 +50992,7 @@ function updateSaoLoadingScreen(pct, statusMsg = null) {
   if (!el) return;
   const raw = Math.max(4, Math.min(100, Math.round(pct || 0)));
   const clamped = raw >= 100 ? 100 : Math.max(_saoLoaderLastPct, raw);
+  const advanced = clamped > _saoLoaderLastPct;
   _saoLoaderLastPct = clamped;
   const fillEl = el.querySelector('#sao-ld-fill');
   const pctEl = el.querySelector('#sao-ld-pct');
@@ -50810,6 +51000,9 @@ function updateSaoLoadingScreen(pct, statusMsg = null) {
   if (fillEl) fillEl.style.width = `${clamped}%`;
   if (pctEl) pctEl.textContent = `${clamped}%`;
   if (statusMsg && msgEl) msgEl.textContent = statusMsg;
+  if (advanced && _saoLoaderWatchdogTimer && clamped < 100) {
+    _armSaoLoaderWatchdog(_saoLoaderWatchdogMs);
+  }
 }
 
 function hideSaoLoadingScreen() {

@@ -654,65 +654,80 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
   root.add(extraDecorGroup);
   const mountedExtraDecor = new Set();
 
-  function loadAndMountExtraDecorV21215() {
-    TOWN_EXTRA_DECOR_SPECS.forEach((ds) => {
-      if (mountedExtraDecor.has(ds.key)) return;
-      const attachDecor = (baseObj) => {
-        if (!baseObj || mountedExtraDecor.has(ds.key)) return;
-        mountedExtraDecor.add(ds.key);
-        const clone = baseObj.clone(true);
-        clone.name = ds.key;
-        clone.position.set(ds.x, ds.y || 0, ds.z);
-        clone.rotation.set(0, ds.rotY || 0, 0);
-        clone.scale.setScalar(ds.scale || 1.0);
-        clone.traverse((o) => {
-          if (!o.isMesh) return;
-          o.castShadow = true;
-          o.receiveShadow = true;
-          const ms = Array.isArray(o.material) ? o.material : [o.material];
-          ms.forEach((m) => {
-            if (m && (m.alphaMap || m.alphaTest > 0)) {
-              m.alphaTest = Math.max(0.35, m.alphaTest || 0.45);
-              m.side = THREE.DoubleSide;
-            }
+  function loadAndMountExtraDecorV21215(onEachDone = null) {
+    return Promise.all(
+      TOWN_EXTRA_DECOR_SPECS.map((ds) => {
+        const attachDecor = (baseObj) => {
+          if (!baseObj || mountedExtraDecor.has(ds.key)) return;
+          mountedExtraDecor.add(ds.key);
+          const clone = baseObj.clone(true);
+          clone.name = ds.key;
+          clone.position.set(ds.x, ds.y || 0, ds.z);
+          clone.rotation.set(0, ds.rotY || 0, 0);
+          clone.scale.setScalar(ds.scale || 1.0);
+          clone.traverse((o) => {
+            if (!o.isMesh) return;
+            o.castShadow = true;
+            o.receiveShadow = true;
+            const ms = Array.isArray(o.material) ? o.material : [o.material];
+            ms.forEach((m) => {
+              if (m && (m.alphaMap || m.alphaTest > 0)) {
+                m.alphaTest = Math.max(0.35, m.alphaTest || 0.45);
+                m.side = THREE.DoubleSide;
+              }
+            });
           });
-        });
-        extraDecorGroup.add(clone);
-      };
-      if (_cachedExtraDecorV21215.has(ds.key)) {
-        attachDecor(_cachedExtraDecorV21215.get(ds.key));
-        return;
-      }
-      const url = `${TOWN_GLB_BASE_URL}${ds.file}?v=${TOWN_NPC_CACHE_VER}`;
-      let done = false;
-      const tid = setTimeout(() => { done = true; }, 7000);
-      try {
-        _npcLoaderV21215.load(
-          url,
-          (gltf) => {
+          extraDecorGroup.add(clone);
+        };
+        if (mountedExtraDecor.has(ds.key) || _cachedExtraDecorV21215.has(ds.key)) {
+          if (_cachedExtraDecorV21215.has(ds.key)) attachDecor(_cachedExtraDecorV21215.get(ds.key));
+          if (typeof onEachDone === 'function') { try { onEachDone(ds.key, true); } catch {} }
+          return Promise.resolve(true);
+        }
+        const url = `${TOWN_GLB_BASE_URL}${ds.file}?v=${TOWN_NPC_CACHE_VER}`;
+        return new Promise((resolve) => {
+          let settled = false;
+          const finish = (ok) => {
+            if (settled) return;
+            settled = true;
             clearTimeout(tid);
-            if (done) return;
-            const sc = gltf?.scene || gltf?.scenes?.[0];
-            if (sc) {
-              _cachedExtraDecorV21215.set(ds.key, sc);
-              attachDecor(sc);
-            }
-          },
-          undefined,
-          () => { clearTimeout(tid); }
-        );
-      } catch { clearTimeout(tid); }
-    });
+            if (typeof onEachDone === 'function') { try { onEachDone(ds.key, ok); } catch {} }
+            resolve(ok);
+          };
+          const tid = setTimeout(() => finish(false), 10000);
+          try {
+            _npcLoaderV21215.load(
+              url,
+              (gltf) => {
+                const sc = gltf?.scene || gltf?.scenes?.[0];
+                if (sc) {
+                  _cachedExtraDecorV21215.set(ds.key, sc);
+                  attachDecor(sc);
+                  finish(true);
+                } else {
+                  finish(false);
+                }
+              },
+              undefined,
+              () => finish(false)
+            );
+          } catch { finish(false); }
+        });
+      })
+    );
   }
 
-  function preloadDedicatedNpcsV21215() {
-    loadAndMountExtraDecorV21215();
+  function preloadDedicatedNpcsV21215(onEachDone = null) {
     return Promise.all(
       TOWN_NPC_SPECS.map((sp) =>
         loadTownNpcGlbV21215(sp.file).then((pack) => {
           if (pack) refreshNpcModels();
+          if (typeof onEachDone === 'function') { try { onEachDone(sp.name || sp.id, Boolean(pack)); } catch {} }
           return Boolean(pack);
-        }).catch(() => false)
+        }).catch(() => {
+          if (typeof onEachDone === 'function') { try { onEachDone(sp.name || sp.id, false); } catch {} }
+          return false;
+        })
       )
     );
   }
@@ -807,10 +822,11 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
 
   TOWN_PLAZA_MODELS.forEach(mountCachedModel);
 
+  const TOTAL_TOWN_ASSETS_V21225 = TOWN_PLAZA_MODELS.length + TOWN_EXTRA_DECOR_SPECS.length + TOWN_NPC_SPECS.length;
+
   const notifyProgress = (labelText) => {
-    const total = TOWN_PLAZA_MODELS.length;
     _townProgressListeners.forEach((fn) => {
-      try { fn(_townLoadedCount, total, labelText); } catch {}
+      try { fn(_townLoadedCount, TOTAL_TOWN_ASSETS_V21225, labelText); } catch {}
     });
   };
 
@@ -818,22 +834,33 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
     if (typeof onProgress === 'function') {
       _townProgressListeners.add(onProgress);
       try {
-        onProgress(_townLoadedCount, TOWN_PLAZA_MODELS.length, _townLoadFinished ? '마을 광장 준비 완료!' : '마을 광장 불러오는 중...');
+        onProgress(
+          _townLoadedCount,
+          TOTAL_TOWN_ASSETS_V21225,
+          _townLoadFinished ? '마을 광장·NPC 준비 완료!' : `마을 에셋 불러오는 중 (${_townLoadedCount}/${TOTAL_TOWN_ASSETS_V21225})...`
+        );
       } catch {}
     }
 
     if (_townLoadFinished) {
       TOWN_PLAZA_MODELS.forEach(mountCachedModel);
+      if (!_allNpcsMounted) _allNpcsMounted = refreshNpcModels();
       if (typeof onProgress === 'function') _townProgressListeners.delete(onProgress);
       return Promise.resolve(true);
     }
 
     if (!_townPreloadPromise) {
       const loader = new GLTFLoader();
-      _townLoadedCount = _cachedTownGlbScenes.size;
-      const tasks = TOWN_PLAZA_MODELS.map((spec) => {
+      _townLoadedCount = 0;
+      const bumpCount = (labelTxt) => {
+        _townLoadedCount = Math.min(TOTAL_TOWN_ASSETS_V21225, _townLoadedCount + 1);
+        notifyProgress(`${labelTxt} (${_townLoadedCount}/${TOTAL_TOWN_ASSETS_V21225})`);
+      };
+
+      const plazaTasks = TOWN_PLAZA_MODELS.map((spec) => {
         if (_cachedTownGlbScenes.has(spec.key)) {
           mountCachedModel(spec);
+          bumpCount(`마을 건축 · ${spec.label}`);
           return Promise.resolve(true);
         }
         const url = `${TOWN_GLB_BASE_URL}${spec.file}?v=${TOWN_GLB_CACHE_VER}`;
@@ -843,14 +870,13 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
             if (settled) return;
             settled = true;
             clearTimeout(timerId);
-            _townLoadedCount = Math.min(TOWN_PLAZA_MODELS.length, _townLoadedCount + 1);
-            notifyProgress(`${spec.label} ${statusTxt} (${_townLoadedCount}/${TOWN_PLAZA_MODELS.length})`);
+            bumpCount(`마을 건축 · ${spec.label} ${statusTxt}`);
             resolve(ok);
           };
           const timerId = setTimeout(() => {
             console.warn(`[TownPlazaV4] Timeout loading ${url} — skipping`);
-            finish(false, '시간 초과 건너뜀');
-          }, 8000);
+            finish(false, '건너뜀');
+          }, 12000);
           try {
             loader.load(
               url,
@@ -860,7 +886,7 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
                   _cachedTownGlbScenes.set(spec.key, obj);
                   try { mountCachedModel(spec); } catch {}
                 }
-                finish(true, '로딩 완료');
+                finish(true, '완료');
               },
               undefined,
               (err) => {
@@ -875,10 +901,20 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
         });
       });
 
-      _townPreloadPromise = Promise.all(tasks).then(() => {
+      const decorTask = loadAndMountExtraDecorV21215((k) => {
+        bumpCount(`마을 오브젝트 · ${k === 'town_market_stall' ? '시장 노점' : '건초 수레'}`);
+      });
+
+      const npcTask = preloadDedicatedNpcsV21215((npcLabel) => {
+        bumpCount(`마을 NPC · ${npcLabel}`);
+      });
+
+      _townPreloadPromise = Promise.all([...plazaTasks, decorTask, npcTask]).then(() => {
         _townLoadFinished = true;
         TOWN_PLAZA_MODELS.forEach(mountCachedModel);
-        notifyProgress('아인크라드 마을 광장 준비 완료!');
+        _allNpcsMounted = refreshNpcModels();
+        _townLoadedCount = TOTAL_TOWN_ASSETS_V21225;
+        notifyProgress('아인크라드 마을 광장·오브젝트·NPC 준비 완료!');
         _townProgressListeners.clear();
         return true;
       });
@@ -886,6 +922,34 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
 
     return _townPreloadPromise.finally(() => {
       if (typeof onProgress === 'function') _townProgressListeners.delete(onProgress);
+    });
+  }
+
+  function warmupGpu(activeRenderer = renderer) {
+    root.updateMatrixWorld(true);
+    for (let i = 0; i < npcSlots.length; i++) {
+      const ctrl = npcSlots[i]?.mesh?.userData?.animCtrl;
+      if (ctrl && typeof ctrl.update === 'function') {
+        try { ctrl.update(0.016); } catch {}
+      }
+    }
+    if (!activeRenderer || typeof activeRenderer.initTexture !== 'function') return;
+    const seenTex = new Set();
+    const texKeys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'];
+    root.traverse((obj) => {
+      if (!obj || !obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (let mi = 0; mi < mats.length; mi++) {
+        const m = mats[mi];
+        if (!m) continue;
+        for (let tk = 0; tk < texKeys.length; tk++) {
+          const t = m[texKeys[tk]];
+          if (t && !seenTex.has(t)) {
+            seenTex.add(t);
+            try { activeRenderer.initTexture(t); } catch {}
+          }
+        }
+      }
     });
   }
 
@@ -1110,7 +1174,8 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
     preload,
     refreshNpcModels: () => { _allNpcsMounted = refreshNpcModels(); return _allNpcsMounted; },
     isReady: () => _townLoadFinished,
-    getLoadProgress: () => ({ loaded: _townLoadedCount, total: TOWN_PLAZA_MODELS.length, ready: _townLoadFinished }),
+    getLoadProgress: () => ({ loaded: _townLoadedCount, total: TOTAL_TOWN_ASSETS_V21225, ready: _townLoadFinished }),
+    warmupGpu,
     setVisible,
     setDetailMode,
     clampTownPosition,

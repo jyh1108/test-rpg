@@ -10,7 +10,7 @@
 //   - Runtime: Effekseer for WebGL v1.70e (MIT License — see js/vendor/LICENSE)
 // ==============================================================================
 
-const EFK_CACHE_VER = '21224';
+const EFK_CACHE_VER = '21225';
 const _resolveEfkRel = (rel, fallback) => {
   try { return new URL(rel, import.meta.url).href; } catch { return fallback; }
 };
