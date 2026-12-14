@@ -870,8 +870,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21214';
-import * as _saoCloudModule from './cloud.js?v=21214';
+} from './cloud.js?v=21215';
+import * as _saoCloudModule from './cloud.js?v=21215';
 import {
   initGuildUI,
   openGuildModal,
@@ -881,7 +881,7 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21214';
+import { createTownWorld } from './town.js?v=21215';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -922,7 +922,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21214';
+} from './batchAModels.js?v=21215';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -5868,6 +5868,203 @@ function getCombatGroundY(x, z) {
   return isOpenFieldActive() ? getOpenFieldGroundY(x, z) : 0;
 }
 
+// ==============================================================================
+// V21.215 REAL 3D OPEN-FIELD GLB PROPS ENGINE (ZERO PRIMITIVE CONE/SPHERE TREES!)
+//   - Loads unmodified GLBs from ./assets/models/field/<file>.glb?v=21215
+//   - Preserves alpha MASK foliage cards (alphaTest >= 0.40, side: DoubleSide)
+//   - Per-zone lazy preload with 5.5s per-file timeout & automatic skip-on-failure
+//   - Cylinder colliders ONLY for trees & buildings (small props pass-through!)
+// ==============================================================================
+const FIELD_PROP_BASE_URL_V21215 = './assets/models/field/';
+const FIELD_PROP_CACHE_VER_V21215 = '21215';
+
+// Catalog of all 23 real field prop GLBs (exact scales from GEMINI_SPEC.md!)
+const FIELD_PROP_SPECS_V21215 = {
+  // Early Forest (1~10F)
+  early_oak:           { file: 'early_oak.glb',           minSc: 0.46, maxSc: 0.62, collideR: 0.95, kind: 'tree' },
+  early_pine:          { file: 'early_pine.glb',          minSc: 0.45, maxSc: 0.58, collideR: 0.85, kind: 'tree' },
+  early_beech:         { file: 'early_beech.glb',         minSc: 0.46, maxSc: 0.60, collideR: 0.90, kind: 'tree' },
+  early_shrub:         { file: 'early_shrub.glb',         minSc: 0.90, maxSc: 1.25, collideR: 0,    kind: 'small' },
+  early_fern:          { file: 'early_fern.glb',          minSc: 0.95, maxSc: 1.35, collideR: 0,    kind: 'small' },
+  early_mushrooms:     { file: 'early_mushrooms.glb',     minSc: 2.80, maxSc: 3.40, collideR: 0,    kind: 'small' },
+  early_wildflowers:   { file: 'early_wildflowers.glb',   minSc: 1.00, maxSc: 1.38, collideR: 0,    kind: 'small' },
+  // Mid Twilight / Autumn / Crystal (11~20F)
+  mid_autumn_oak:      { file: 'mid_autumn_oak.glb',      minSc: 0.48, maxSc: 0.64, collideR: 0.95, kind: 'tree' },
+  mid_scarlet_oak:     { file: 'mid_scarlet_oak.glb',     minSc: 0.46, maxSc: 0.60, collideR: 0.95, kind: 'tree' },
+  mid_autumn_maple:    { file: 'mid_autumn_maple.glb',    minSc: 0.50, maxSc: 0.65, collideR: 0.90, kind: 'tree' },
+  mid_swamp_tree:      { file: 'mid_swamp_tree.glb',      minSc: 0.50, maxSc: 0.64, collideR: 0.95, kind: 'tree' },
+  mid_glowing_crystal: { file: 'mid_glowing_crystal.glb', minSc: 1.00, maxSc: 1.55, collideR: 0,    kind: 'crystal', boostEmissive: 1.55 },
+  mid_amethyst_geode:  { file: 'mid_amethyst_geode.glb',  minSc: 8.50, maxSc: 11.8, collideR: 0,    kind: 'crystal', boostEmissive: 0.85 },
+  mid_watchtower:      { file: 'mid_watchtower.glb',      minSc: 0.68, maxSc: 0.74, collideR: 2.35, kind: 'building' },
+  mid_stone_well:      { file: 'mid_stone_well.glb',      minSc: 0.95, maxSc: 1.15, collideR: 1.30, kind: 'building' },
+  // Deep Volcanic / Dead / Magma (21~30F)
+  deep_burned_tree:    { file: 'deep_burned_tree.glb',    minSc: 0.82, maxSc: 1.12, collideR: 0.85, kind: 'tree' },
+  deep_dead_oak:       { file: 'deep_dead_oak.glb',       minSc: 0.82, maxSc: 1.10, collideR: 0.95, kind: 'tree' },
+  deep_claw_tree:      { file: 'deep_claw_tree.glb',      minSc: 0.88, maxSc: 1.16, collideR: 0.95, kind: 'tree' },
+  deep_basalt_columns: { file: 'deep_basalt_columns.glb', minSc: 1.00, maxSc: 1.38, collideR: 1.15, kind: 'rock' },
+  deep_obsidian:       { file: 'deep_obsidian.glb',       minSc: 1.05, maxSc: 1.45, collideR: 0,    kind: 'small' },
+  deep_magma_boulders: { file: 'deep_magma_boulders.glb', minSc: 1.05, maxSc: 1.42, collideR: 0,    kind: 'magma', boostEmissive: 1.75 },
+  deep_lava_pool:      { file: 'deep_lava_pool.glb',      minSc: 1.00, maxSc: 1.28, collideR: 0,    kind: 'lava',  boostEmissive: 1.95 },
+  deep_fumarole:       { file: 'deep_fumarole.glb',       minSc: 1.00, maxSc: 1.28, collideR: 0,    kind: 'smoke', boostEmissive: 1.15 }
+};
+
+// Maps each of the 6 Open Field themes to its real GLB prop composition (88~104 props total per zone!)
+const OPEN_FIELD_PROP_PACKS_V21215 = {
+  forest: {
+    tierGroup: 'early',
+    trees: ['early_oak', 'early_pine', 'early_beech'],
+    smalls: ['early_shrub', 'early_fern', 'early_mushrooms', 'early_wildflowers'],
+    landmarks: [],
+    treeCount: 44, smallCount: 48, landmarkCount: 0
+  },
+  twilight_spore: {
+    tierGroup: 'mid',
+    trees: ['mid_autumn_oak', 'mid_scarlet_oak', 'mid_autumn_maple', 'mid_swamp_tree'],
+    smalls: ['mid_glowing_crystal', 'mid_amethyst_geode', 'early_mushrooms'],
+    landmarks: ['mid_watchtower', 'mid_stone_well'],
+    treeCount: 42, smallCount: 40, landmarkCount: 7
+  },
+  coral_fortress: {
+    tierGroup: 'early_mid',
+    trees: ['early_pine', 'mid_scarlet_oak', 'early_beech'],
+    smalls: ['early_shrub', 'early_wildflowers', 'mid_glowing_crystal'],
+    landmarks: ['mid_watchtower', 'mid_stone_well'],
+    treeCount: 38, smallCount: 42, landmarkCount: 8
+  },
+  frost_desert: {
+    tierGroup: 'mid',
+    trees: ['mid_autumn_oak', 'mid_scarlet_oak', 'mid_autumn_maple', 'mid_swamp_tree'],
+    smalls: ['mid_glowing_crystal', 'mid_amethyst_geode'],
+    landmarks: ['mid_watchtower', 'mid_stone_well'],
+    treeCount: 42, smallCount: 40, landmarkCount: 8
+  },
+  amethyst_lava: {
+    tierGroup: 'mid_deep',
+    trees: ['mid_swamp_tree', 'deep_burned_tree', 'deep_dead_oak'],
+    smalls: ['mid_glowing_crystal', 'mid_amethyst_geode', 'deep_magma_boulders', 'deep_obsidian'],
+    landmarks: ['mid_watchtower', 'deep_lava_pool', 'deep_fumarole'],
+    treeCount: 36, smallCount: 46, landmarkCount: 10
+  },
+  sky_moonlight: {
+    tierGroup: 'deep',
+    trees: ['deep_burned_tree', 'deep_dead_oak', 'deep_claw_tree'],
+    smalls: ['deep_basalt_columns', 'deep_obsidian', 'deep_magma_boulders'],
+    landmarks: ['deep_lava_pool', 'deep_fumarole'],
+    treeCount: 40, smallCount: 44, landmarkCount: 10
+  }
+};
+
+const _fieldPropLoaderV21215 = new GLTFLoader();
+const _cachedFieldPropsV21215 = new Map();
+const _failedFieldPropsV21215 = new Set();
+const _fieldPropPromisesV21215 = new Map();
+
+function getRequiredFieldPropKeysForThemeV21215(themeId = 'forest') {
+  const pk = OPEN_FIELD_PROP_PACKS_V21215[themeId] || OPEN_FIELD_PROP_PACKS_V21215.forest;
+  return Array.from(new Set([...(pk.trees || []), ...(pk.smalls || []), ...(pk.landmarks || [])]));
+}
+
+function prepareFieldPropMaterialsV21215(rootObj, spec) {
+  rootObj.traverse((obj) => {
+    if (!obj.isMesh) return;
+    obj.castShadow = spec.kind === 'tree' || spec.kind === 'building';
+    obj.receiveShadow = true;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach((m) => {
+      if (!m) return;
+      const mLow = String(m.name || '').toLowerCase();
+      const isFoliageCard = Boolean(
+        m.alphaMap || (m.alphaTest && m.alphaTest > 0) ||
+        mLow.includes('leaf') || mLow.includes('leaves') || mLow.includes('foliage') ||
+        mLow.includes('fern') || mLow.includes('flower') || mLow.includes('shrub') ||
+        mLow.includes('needle') || mLow.includes('bush') || mLow.includes('branch')
+      );
+      if (isFoliageCard) {
+        m.alphaTest = Math.max(0.35, m.alphaTest || 0.45);
+        m.side = THREE.DoubleSide;
+        m.transparent = false;
+        m.depthWrite = true;
+      }
+      if (typeof m.metalness === 'number' && m.metalness > 0.45) {
+        m.metalness = 0.35;
+        m.roughness = Math.max(0.45, m.roughness || 0.50);
+      }
+      if (spec.boostEmissive) {
+        if (m.emissive && m.emissive.getHex() !== 0x000000) {
+          m.emissiveIntensity = Math.max(spec.boostEmissive, m.emissiveIntensity || spec.boostEmissive);
+        } else if (spec.kind === 'crystal' && mLow.includes('amethyst')) {
+          if (m.emissive) m.emissive.setHex(0x6b21a8);
+          m.emissiveIntensity = spec.boostEmissive;
+        }
+      }
+    });
+  });
+}
+
+function loadFieldPropGlbV21215(key, timeoutMs = 5500) {
+  const spec = FIELD_PROP_SPECS_V21215[key];
+  if (!spec) return Promise.resolve(null);
+  if (_cachedFieldPropsV21215.has(key)) return Promise.resolve(_cachedFieldPropsV21215.get(key));
+  if (_failedFieldPropsV21215.has(key)) return Promise.resolve(null);
+  if (_fieldPropPromisesV21215.has(key)) return _fieldPropPromisesV21215.get(key);
+
+  const url = `${FIELD_PROP_BASE_URL_V21215}${spec.file}?v=${FIELD_PROP_CACHE_VER_V21215}`;
+  const p = new Promise((resolve) => {
+    let settled = false;
+    const finish = (val, failed = false) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(tid);
+      _fieldPropPromisesV21215.delete(key);
+      if (failed) _failedFieldPropsV21215.add(key);
+      resolve(val);
+    };
+    const tid = setTimeout(() => {
+      console.warn(`[FieldProp] Timeout loading ${url} — skipping`);
+      finish(null, true);
+    }, Math.max(2500, Number(timeoutMs) || 5500));
+
+    try {
+      _fieldPropLoaderV21215.load(
+        url,
+        (gltf) => {
+          const sc = gltf?.scene || gltf?.scenes?.[0];
+          if (sc) {
+            prepareFieldPropMaterialsV21215(sc, spec);
+            _cachedFieldPropsV21215.set(key, sc);
+            finish(sc, false);
+          } else {
+            finish(null, true);
+          }
+        },
+        undefined,
+        (err) => {
+          console.warn(`[FieldProp] Failed loading ${url}:`, err);
+          finish(null, true);
+        }
+      );
+    } catch (ex) {
+      console.warn(`[FieldProp] Exception loading ${url}:`, ex);
+      finish(null, true);
+    }
+  });
+  _fieldPropPromisesV21215.set(key, p);
+  return p;
+}
+
+function preloadOpenFieldPackGlbsV21215(themeId = 'forest', onEachDone = null) {
+  const keys = getRequiredFieldPropKeysForThemeV21215(themeId);
+  return Promise.all(
+    keys.map((k) =>
+      loadFieldPropGlbV21215(k, 5500).catch(() => null).finally(() => {
+        if (typeof onEachDone === 'function') {
+          try { onEachDone(k); } catch {}
+        }
+      })
+    )
+  );
+}
+
 function createEarlyOpenFieldArena(parentScene) {
   const root = new THREE.Group();
   root.visible = false;
@@ -5991,253 +6188,120 @@ function createEarlyOpenFieldArena(parentScene) {
 
   const zoneBeacons = [];
 
-  // 4) Instanced Lush Forest Trees (310 trees across 208m map — only 3 draw calls!)
-  const treePositions = [];
-  const isBlockedForTree = (tx, tz) => {
+  // 4) Obstacle-Free Anchor Slots for Real 3D Field Prop GLBs (60~105 real models per zone — ZERO geometric trees!)
+  const propAnchors = [];
+  const isBlockedForProp = (tx, tz, minClear = 4.2) => {
     const r = Math.hypot(tx, tz);
-    if (r < 12.8 || r > 97.5) return true;
+    if (r < 13.5 || r > 94.0) return true;
     for (let ri = 0; ri < roadSegs.length; ri++) {
       const s = roadSegs[ri];
-      if (distPointToSeg(tx, tz, s[0], s[1], s[2], s[3]) < 4.4) return true;
+      if (distPointToSeg(tx, tz, s[0], s[1], s[2], s[3]) < minClear) return true;
     }
     for (let ci = 0; ci < allCamps.length; ci++) {
-      if (Math.hypot(tx - allCamps[ci].cx, tz - allCamps[ci].cz) < (allCamps[ci].radius - 2.2)) return true;
+      if (Math.hypot(tx - allCamps[ci].cx, tz - allCamps[ci].cz) < Math.max(9.5, (allCamps[ci].radius || 14.5) - 2.4)) return true;
     }
     return false;
   };
 
-  for (let i = 0; i < 130; i++) {
-    const a = (i / 130) * Math.PI * 2 + (rand() - 0.5) * 0.04;
-    const rad = 90.5 + rand() * 6.5;
-    const px = Math.cos(a) * rad, pz = Math.sin(a) * rad;
-    treePositions.push({
-      x: px, z: pz, s: 1.15 + rand() * 0.75,
-      isAutumn: Math.hypot(px - 47, pz - 12) < 56,
-      isVolc: Math.hypot(px + 5, pz + 47) < 56
-    });
+  // Ring of scenic perimeter anchors + interior organic anchors
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2 + (rand() - 0.5) * 0.08;
+    const rad = 84.5 + rand() * 8.5;
+    propAnchors.push({ x: Math.cos(a) * rad, z: Math.sin(a) * rad, rotY: rand() * Math.PI * 2, r01: rand(), slotKind: 'outer' });
   }
-  let guardT = 0;
-  while (treePositions.length < 310 && guardT < 2600) {
-    guardT++;
-    const tx = (rand() - 0.5) * 176;
-    const tz = (rand() - 0.5) * 176;
-    if (isBlockedForTree(tx, tz)) continue;
-    if (treePositions.some((tp) => Math.hypot(tp.x - tx, tp.z - tz) < 4.6)) continue;
-    treePositions.push({
-      x: tx, z: tz, s: 0.85 + rand() * 0.60,
-      isAutumn: Math.hypot(tx - 47, tz - 12) < 42,
-      isVolc: Math.hypot(tx + 5, tz + 47) < 44
-    });
+  let guardP = 0;
+  while (propAnchors.length < 130 && guardP < 2400) {
+    guardP++;
+    const tx = (rand() - 0.5) * 168;
+    const tz = (rand() - 0.5) * 168;
+    if (isBlockedForProp(tx, tz, 4.5)) continue;
+    if (propAnchors.some((p) => Math.hypot(p.x - tx, p.z - tz) < 5.2)) continue;
+    propAnchors.push({ x: tx, z: tz, rotY: rand() * Math.PI * 2, r01: rand(), slotKind: 'inner' });
   }
-
-  const dummy = new THREE.Object3D();
-  const tCount = treePositions.length;
-  const trunkInst = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.24, 0.38, 2.8, 7),
-    new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.92 }),
-    tCount
-  );
-  const foliageLoInst = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(1.95, 3.8, 7),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }),
-    tCount
-  );
-  const foliageHiInst = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(1.38, 3.1, 7),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 }),
-    tCount
-  );
-  const fColGreen = new THREE.Color(0x2d7a3e);
-  const fColBright = new THREE.Color(0x3fa34d);
-  const fColAutumn = new THREE.Color(0xd97706);
-  const fColChar = new THREE.Color(0x52525b);
-
-  treePositions.forEach((tp, idx) => {
-    const ty = getOpenFieldGroundY(tp.x, tp.z, 'forest');
-    const sc = tp.s;
-    dummy.position.set(tp.x, ty + 1.3 * sc, tp.z);
-    dummy.scale.set(sc, sc, sc);
-    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-    dummy.updateMatrix();
-    trunkInst.setMatrixAt(idx, dummy.matrix);
-
-    dummy.position.set(tp.x, ty + 3.45 * sc, tp.z);
-    dummy.updateMatrix();
-    foliageLoInst.setMatrixAt(idx, dummy.matrix);
-
-    dummy.position.set(tp.x, ty + 5.15 * sc, tp.z);
-    dummy.updateMatrix();
-    foliageHiInst.setMatrixAt(idx, dummy.matrix);
-
-    const pickCol = tp.isVolc ? fColChar : (tp.isAutumn ? fColAutumn : (idx % 2 === 0 ? fColGreen : fColBright));
-    foliageLoInst.setColorAt(idx, pickCol);
-    foliageHiInst.setColorAt(idx, pickCol.clone().multiplyScalar(1.12));
-  });
-  trunkInst.instanceMatrix.needsUpdate = true;
-  foliageLoInst.instanceMatrix.needsUpdate = true;
-  foliageHiInst.instanceMatrix.needsUpdate = true;
-  if (foliageLoInst.instanceColor) foliageLoInst.instanceColor.needsUpdate = true;
-  if (foliageHiInst.instanceColor) foliageHiInst.instanceColor.needsUpdate = true;
-  root.add(trunkInst, foliageLoInst, foliageHiInst);
-
-  // 5) Instanced Boulders (100 rocks -> 1 draw call!)
-  const rockCount = 100;
-  const rockInst = new THREE.InstancedMesh(
-    new THREE.DodecahedronGeometry(0.95, 0),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.90 }),
-    rockCount
-  );
-  const rColMoss = new THREE.Color(0x64748b);
-  const rColBasalt = new THREE.Color(0x3f3f46);
-  const rColEmber = new THREE.Color(0xb45309);
-  for (let i = 0; i < rockCount; i++) {
-    let rx = 0, rz = 0;
-    for (let tr = 0; tr < 24; tr++) {
-      const a = rand() * Math.PI * 2;
-      const rad = 14 + rand() * 76;
-      rx = Math.cos(a) * rad;
-      rz = Math.sin(a) * rad;
-      let ok = true;
-      for (let ri = 0; ri < roadSegs.length; ri++) {
-        const s = roadSegs[ri];
-        if (distPointToSeg(rx, rz, s[0], s[1], s[2], s[3]) < 4.2) { ok = false; break; }
-      }
-      if (ok) break;
-    }
-    const ry = getOpenFieldGroundY(rx, rz, 'forest');
-    const sx = 0.75 + rand() * 1.45;
-    const sy = 0.55 + rand() * 0.95;
-    const sz = 0.75 + rand() * 1.45;
-    dummy.position.set(rx, ry + sy * 0.35, rz);
-    dummy.rotation.set(rand() * 2, rand() * 3, rand() * 2);
-    dummy.scale.set(sx, sy, sz);
-    dummy.updateMatrix();
-    rockInst.setMatrixAt(i, dummy.matrix);
-    const nearVolc = Math.hypot(rx + 5, rz + 47) < 42;
-    rockInst.setColorAt(i, nearVolc ? (i % 3 === 0 ? rColEmber : rColBasalt) : rColMoss);
-  }
-  rockInst.instanceMatrix.needsUpdate = true;
-  if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
-  root.add(rockInst);
-
-  const forestPropsGrp = new THREE.Group();
-  root.remove(trunkInst, foliageLoInst, foliageHiInst, rockInst);
-  forestPropsGrp.add(trunkInst, foliageLoInst, foliageHiInst, rockInst);
-  root.add(forestPropsGrp);
 
   const dynamicCampsGrp = new THREE.Group();
   root.add(dynamicCampsGrp);
-  const themedPropGroups = { forest: forestPropsGrp };
+  const realPropsGrp = new THREE.Group();
+  realPropsGrp.name = 'openFieldRealGlbPropsV21215';
+  root.add(realPropsGrp);
+  const deepLightsGrp = new THREE.Group();
+  root.add(deepLightsGrp);
 
-  const buildThemedOpenFieldProps = (themeId) => {
-    if (themedPropGroups[themeId]) return themedPropGroups[themeId];
-    const g = new THREE.Group();
-    g.visible = false;
-    const dObj = new THREE.Object3D();
-    const pts = treePositions;
-    const cnt = Math.min(220, pts.length);
+  let activePropColliders = []; // Cylinder colliders ONLY for trees & buildings!
+  let activeLavaPools = [];
+  let activeFumaroles = [];
+  let activeFumarolePuffs = [];
+  let _builtPropsSignature = '';
 
-    if (themeId === 'twilight_spore') {
-      const stemI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.52, 3.2, 7), new THREE.MeshStandardMaterial({ color: 0xd6cfc7, roughness: 0.9 }), cnt);
-      const capI = new THREE.InstancedMesh(new THREE.ConeGeometry(2.3, 1.35, 9), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x3b0764, emissiveIntensity: 0.48, roughness: 0.72 }), cnt);
-      const cPurp = new THREE.Color(0x9333ea), cLime = new THREE.Color(0x65a30d), cAmb = new THREE.Color(0xd97706);
-      for (let i = 0; i < cnt; i++) {
-        const tp = pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = tp.s * 1.05;
-        dObj.position.set(tp.x, ty + 1.5 * sc, tp.z); dObj.scale.set(sc, sc, sc); dObj.rotation.set(0, i * 0.7, 0); dObj.updateMatrix();
-        stemI.setMatrixAt(i, dObj.matrix);
-        dObj.position.y = ty + 3.2 * sc; dObj.updateMatrix(); capI.setMatrixAt(i, dObj.matrix);
-        capI.setColorAt(i, i % 3 === 0 ? cLime : (i % 3 === 1 ? cPurp : cAmb));
+  const rebuildRealGlbPropsForTheme = (themeId) => {
+    const pk = OPEN_FIELD_PROP_PACKS_V21215[themeId] || OPEN_FIELD_PROP_PACKS_V21215.forest;
+    const keysAll = getRequiredFieldPropKeysForThemeV21215(themeId);
+    const readyMask = keysAll.map((k) => (_cachedFieldPropsV21215.has(k) ? '1' : '0')).join('');
+    const sig = `${themeId}:${readyMask}`;
+    if (_builtPropsSignature === sig && realPropsGrp.children.length > 0) return;
+    _builtPropsSignature = sig;
+
+    // Clear previous props & deep point lights cleanly (preserve shared cached geometries/materials!)
+    while (realPropsGrp.children.length > 0) realPropsGrp.remove(realPropsGrp.children[realPropsGrp.children.length - 1]);
+    while (deepLightsGrp.children.length > 0) deepLightsGrp.remove(deepLightsGrp.children[deepLightsGrp.children.length - 1]);
+    activePropColliders = [];
+    activeLavaPools = [];
+    activeFumaroles = [];
+    activeFumarolePuffs = [];
+
+    const availTrees = (pk.trees || []).filter((k) => _cachedFieldPropsV21215.has(k));
+    const availSmalls = (pk.smalls || []).filter((k) => _cachedFieldPropsV21215.has(k));
+    const availLands = (pk.landmarks || []).filter((k) => _cachedFieldPropsV21215.has(k));
+
+    let anchorCursor = 0;
+    const placeFromPool = (pool, count) => {
+      if (!pool || pool.length === 0 || count <= 0) return;
+      for (let i = 0; i < count && anchorCursor < propAnchors.length; i++, anchorCursor++) {
+        const key = pool[i % pool.length];
+        const baseObj = _cachedFieldPropsV21215.get(key);
+        const spec = FIELD_PROP_SPECS_V21215[key];
+        if (!baseObj || !spec) continue;
+        const ap = propAnchors[anchorCursor];
+        const py = getOpenFieldGroundY(ap.x, ap.z, themeId);
+        const sc = spec.minSc + ap.r01 * (spec.maxSc - spec.minSc);
+        const clone = baseObj.clone(true);
+        clone.position.set(ap.x, py - 0.04, ap.z);
+        clone.rotation.set(0, ap.rotY, 0);
+        clone.scale.setScalar(sc);
+        realPropsGrp.add(clone);
+
+        if (spec.collideR && spec.collideR > 0) {
+          activePropColliders.push({ x: ap.x, z: ap.z, r: spec.collideR * Math.max(0.75, Math.min(1.35, sc)) });
+        }
+        if (spec.kind === 'lava') {
+          activeLavaPools.push({ x: ap.x, z: ap.z, y: py, r: 2.9 * sc });
+          if (deepLightsGrp.children.length < 4) {
+            const pLight = new THREE.PointLight(0xff6b2b, 2.4, 24, 1.4);
+            pLight.position.set(ap.x, py + 2.8, ap.z);
+            deepLightsGrp.add(pLight);
+          }
+        } else if (spec.kind === 'smoke') {
+          activeFumaroles.push({ x: ap.x, z: ap.z, y: py + 2.2 * sc });
+          const puff = new THREE.Mesh(
+            new THREE.SphereGeometry(0.65, 7, 6),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.24, depthWrite: false })
+          );
+          puff.position.set(ap.x, py + 2.4 * sc, ap.z);
+          realPropsGrp.add(puff);
+          activeFumarolePuffs.push({ mesh: puff, baseY: py + 2.1 * sc, phase: i * 1.7 });
+        }
       }
-      stemI.instanceMatrix.needsUpdate = true; capI.instanceMatrix.needsUpdate = true;
-      if (capI.instanceColor) capI.instanceColor.needsUpdate = true;
-      g.add(stemI, capI);
-    } else if (themeId === 'coral_fortress') {
-      const lagoonWater = new THREE.Mesh(
-        new THREE.RingGeometry(18.0, 96.0, 48),
-        new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0e7490, emissiveIntensity: 0.25, transparent: true, opacity: 0.34, roughness: 0.22, depthWrite: false })
-      );
-      lagoonWater.rotation.x = -Math.PI / 2; lagoonWater.position.y = 0.22;
-      g.add(lagoonWater);
-      const colN = 70, corN = 120;
-      const pilI = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 6.8, 1.6), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85, metalness: 0.14 }), colN);
-      const banI = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 3.2), new THREE.MeshStandardMaterial({ color: 0xbe123c, emissive: 0x4c0519, emissiveIntensity: 0.38, side: THREE.DoubleSide }), colN);
-      const corI = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.35, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.74 }), corN);
-      const cPink = new THREE.Color(0xfb7185), cTeal = new THREE.Color(0x2dd4bf), cGold = new THREE.Color(0xfbbf24);
-      for (let i = 0; i < colN; i++) {
-        const tp = pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = 0.9 + (i % 3) * 0.28;
-        dObj.position.set(tp.x, ty + 3.2 * sc, tp.z); dObj.scale.set(sc, sc, sc); dObj.rotation.set(0, Math.atan2(-tp.x, -tp.z), 0); dObj.updateMatrix();
-        pilI.setMatrixAt(i, dObj.matrix);
-        dObj.position.set(tp.x, ty + 4.0 * sc, tp.z + 0.9); dObj.updateMatrix(); banI.setMatrixAt(i, dObj.matrix);
-      }
-      for (let i = 0; i < corN; i++) {
-        const tp = pts[colN + i] || pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = 0.8 + (i % 4) * 0.35;
-        dObj.position.set(tp.x, ty + 0.8 * sc, tp.z); dObj.scale.set(sc, sc * 1.4, sc); dObj.rotation.set(i, i * 0.5, 0); dObj.updateMatrix();
-        corI.setMatrixAt(i, dObj.matrix); corI.setColorAt(i, i % 3 === 0 ? cPink : (i % 3 === 1 ? cTeal : cGold));
-      }
-      pilI.instanceMatrix.needsUpdate = true; banI.instanceMatrix.needsUpdate = true; corI.instanceMatrix.needsUpdate = true;
-      if (corI.instanceColor) corI.instanceColor.needsUpdate = true;
-      g.add(pilI, banI, corI);
-    } else if (themeId === 'frost_desert') {
-      const half = Math.floor(cnt / 2);
-      const iceI = new THREE.InstancedMesh(new THREE.ConeGeometry(1.45, 5.8, 6), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.42, roughness: 0.22 }), half);
-      const obeI = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 6.2, 1.5), new THREE.MeshStandardMaterial({ color: 0xb88b54, roughness: 0.90 }), half);
-      for (let i = 0; i < half; i++) {
-        const tp = pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = tp.s * 1.05;
-        dObj.position.set(tp.x, ty + 2.6 * sc, tp.z); dObj.scale.set(sc, sc, sc); dObj.rotation.set(0.08, i, -0.06); dObj.updateMatrix();
-        iceI.setMatrixAt(i, dObj.matrix);
-      }
-      for (let i = 0; i < half; i++) {
-        const tp = pts[half + i] || pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = tp.s;
-        dObj.position.set(tp.x, ty + 2.8 * sc, tp.z); dObj.scale.set(sc, sc, sc); dObj.rotation.set(0, i * 0.5, (i % 3 === 0 ? 0.12 : 0)); dObj.updateMatrix();
-        obeI.setMatrixAt(i, dObj.matrix);
-      }
-      iceI.instanceMatrix.needsUpdate = true; obeI.instanceMatrix.needsUpdate = true;
-      g.add(iceI, obeI);
-    } else if (themeId === 'amethyst_lava') {
-      const lavaRim = new THREE.Mesh(
-        new THREE.RingGeometry(74.0, 98.0, 48),
-        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xdc2626, emissiveIntensity: 0.65, roughness: 0.38, depthWrite: false })
-      );
-      lavaRim.rotation.x = -Math.PI / 2; lavaRim.position.y = 0.26;
-      g.add(lavaRim);
-      const crysN = 120, gateN = 80;
-      const crysI = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.5, 0), new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x7e22ce, emissiveIntensity: 0.78, roughness: 0.20 }), crysN);
-      const gateI = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 6.4, 1.6), new THREE.MeshStandardMaterial({ color: 0x44403c, emissive: 0x451a03, emissiveIntensity: 0.28, roughness: 0.82, metalness: 0.22 }), gateN);
-      for (let i = 0; i < crysN; i++) {
-        const tp = pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = 0.85 + (i % 4) * 0.35;
-        dObj.position.set(tp.x, ty + 2.0 * sc, tp.z); dObj.scale.set(sc * 0.75, sc * 2.2, sc * 0.75); dObj.rotation.set(0.14, i, -0.10); dObj.updateMatrix();
-        crysI.setMatrixAt(i, dObj.matrix);
-      }
-      for (let i = 0; i < gateN; i++) {
-        const tp = pts[crysN + i] || pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = 0.9 + (i % 3) * 0.25;
-        dObj.position.set(tp.x, ty + 3.0 * sc, tp.z); dObj.scale.set(sc, sc, sc); dObj.rotation.set(0, i * 0.4, 0); dObj.updateMatrix();
-        gateI.setMatrixAt(i, dObj.matrix);
-      }
-      crysI.instanceMatrix.needsUpdate = true; gateI.instanceMatrix.needsUpdate = true;
-      g.add(crysI, gateI);
-    } else if (themeId === 'sky_moonlight') {
-      const colN = 100, spN = 100;
-      const colI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.62, 0.78, 6.4, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65, metalness: 0.12 }), colN);
-      const bloI = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.1, 1), new THREE.MeshStandardMaterial({ color: 0xf9a8d4, emissive: 0x9d174d, emissiveIntensity: 0.30, roughness: 0.78 }), colN);
-      const arcI = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1.3, 0), new THREE.MeshStandardMaterial({ color: 0x818cf8, emissive: 0x4338ca, emissiveIntensity: 0.88, roughness: 0.18 }), spN);
-      for (let i = 0; i < colN; i++) {
-        const tp = pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = 0.85 + (i % 3) * 0.24;
-        dObj.position.set(tp.x, ty + 3.1 * sc, tp.z); dObj.scale.set(sc, sc, sc); dObj.rotation.set(0, i, 0); dObj.updateMatrix();
-        colI.setMatrixAt(i, dObj.matrix);
-        dObj.position.y = ty + 6.4 * sc; dObj.scale.set(sc * 1.15, sc * 0.75, sc * 1.15); dObj.updateMatrix();
-        bloI.setMatrixAt(i, dObj.matrix);
-      }
-      for (let i = 0; i < spN; i++) {
-        const tp = pts[colN + i] || pts[i], ty = getOpenFieldGroundY(tp.x, tp.z, themeId), sc = 0.9 + (i % 3) * 0.32;
-        dObj.position.set(tp.x, ty + 2.8 * sc, tp.z); dObj.scale.set(sc * 0.7, sc * 2.2, sc * 0.7); dObj.rotation.set(0, i * 0.6, 0); dObj.updateMatrix();
-        arcI.setMatrixAt(i, dObj.matrix);
-      }
-      colI.instanceMatrix.needsUpdate = true; bloI.instanceMatrix.needsUpdate = true; arcI.instanceMatrix.needsUpdate = true;
-      g.add(colI, bloI, arcI);
-    }
-    root.add(g);
-    themedPropGroups[themeId] = g;
-    return g;
+    };
+
+    // Place landmarks first on inner anchors, then trees, then small floor decorations (total ~85~100 real GLBs!)
+    const innerOnly = propAnchors.filter((a) => a.slotKind === 'inner');
+    const outerOnly = propAnchors.filter((a) => a.slotKind === 'outer');
+    propAnchors.length = 0;
+    propAnchors.push(...innerOnly.slice(0, 14), ...outerOnly, ...innerOnly.slice(14));
+
+    placeFromPool(availLands, pk.landmarkCount || 0);
+    placeFromPool(availTrees, pk.treeCount || 40);
+    placeFromPool(availSmalls, pk.smallCount || 42);
   };
 
   const applyTheme = (themeId = 'forest', fDef = null) => {
@@ -6281,8 +6345,14 @@ function createEarlyOpenFieldArena(parentScene) {
     sanctCore.material.emissive.setHex(style.coreEmissive);
     lampMat.color.setHex(style.lampHex);
 
-    const activeProps = buildThemedOpenFieldProps(themeId);
-    Object.values(themedPropGroups).forEach((grp) => { grp.visible = (grp === activeProps); });
+    rebuildRealGlbPropsForTheme(themeId);
+    // Trigger background load for any prop GLBs not yet cached & rebuild smoothly on arrival
+    const missingProps = getRequiredFieldPropKeysForThemeV21215(themeId).filter((k) => !_cachedFieldPropsV21215.has(k) && !_failedFieldPropsV21215.has(k));
+    if (missingProps.length > 0) {
+      preloadOpenFieldPackGlbsV21215(themeId).then(() => {
+        if (_activeOpenFieldThemeIdV21213 === themeId) rebuildRealGlbPropsForTheme(themeId);
+      });
+    }
 
     while (dynamicCampsGrp.children.length > 0) {
       const ch = dynamicCampsGrp.children.pop();
@@ -6322,9 +6392,31 @@ function createEarlyOpenFieldArena(parentScene) {
 
   parentScene.add(root);
 
+  function resolvePropCollisions(ent, pad = 0.55) {
+    if (!ent || !root.visible || activePropColliders.length === 0) return;
+    for (let i = 0; i < activePropColliders.length; i++) {
+      const c = activePropColliders[i];
+      const dx = ent.x - c.x;
+      const dz = ent.z - c.z;
+      const minD = c.r + pad;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minD * minD) {
+        const d = Math.sqrt(dSq);
+        if (d > 0.0001) {
+          ent.x = c.x + (dx / d) * minD;
+          ent.z = c.z + (dz / d) * minD;
+        } else {
+          ent.x = c.x + minD;
+        }
+      }
+    }
+  }
+
+  let _lavaHeatLastAt = 0;
   return {
     root,
     applyTheme,
+    resolvePropCollisions,
     setVisible(vis) {
       root.visible = Boolean(vis);
     },
@@ -6337,6 +6429,29 @@ function createEarlyOpenFieldArena(parentScene) {
         zb.mesh.rotation.y = tSec * 1.3 + idx;
         zb.mesh.position.y = zb.baseY + Math.sin(tSec * 2.0 + idx * 1.4) * 0.18;
       });
+      // Animate sulfur fumarole rising smoke puffs in Deep Field
+      for (let i = 0; i < activeFumarolePuffs.length; i++) {
+        const fp = activeFumarolePuffs[i];
+        const cyc = (tSec * 0.45 + fp.phase) % 1.0;
+        fp.mesh.position.y = fp.baseY + cyc * 3.2;
+        const sc = 0.6 + cyc * 1.45;
+        fp.mesh.scale.set(sc, sc * 1.15, sc);
+        fp.mesh.material.opacity = (1.0 - cyc) * 0.28;
+      }
+      // Subtle heat shimmer sparks near deep lava pools
+      if (activeLavaPools.length > 0 && state?.player && !state.player.downed) {
+        const nowMs = performance.now();
+        if (nowMs - _lavaHeatLastAt > 900) {
+          for (let i = 0; i < activeLavaPools.length; i++) {
+            const lp = activeLavaPools[i];
+            if (Math.hypot(state.player.x - lp.x, state.player.z - lp.z) < lp.r) {
+              _lavaHeatLastAt = nowMs;
+              try { combatVfx.spawnHitSparks({ x: state.player.x, y: getOpenFieldGroundY(state.player.x, state.player.z) + 0.6, z: state.player.z, color: 0xf97316, count: 6 }); } catch {}
+              break;
+            }
+          }
+        }
+      }
     }
   };
 }
@@ -6346,7 +6461,7 @@ const earlyOpenFieldArena = (() => {
     return createEarlyOpenFieldArena(scene);
   } catch (ofErr) {
     console.error('[OpenField] Arena init fallback:', ofErr);
-    return { root: new THREE.Group(), applyTheme: (t) => OPEN_FIELD_THEME_STYLES_V21212[t] || OPEN_FIELD_THEME_STYLES_V21212.forest, setVisible() {}, update() {} };
+    return { root: new THREE.Group(), applyTheme: (t) => OPEN_FIELD_THEME_STYLES_V21212[t] || OPEN_FIELD_THEME_STYLES_V21212.forest, resolvePropCollisions() {}, setVisible() {}, update() {} };
   }
 })();
 const batchAHazardsV21207 = createBatchAHazardManager(scene);
@@ -6995,10 +7110,12 @@ async function startOpenFieldV21189(fieldId = 'field_1t_early', opts = {}) {
     const needWolf = zoneArchs.includes(11) && !isWolfPackGlbReadyV21202('wolf_mob');
     const batchAArchs = zoneArchs.filter((a) => a >= 12);
     const needBatchA = batchAArchs.flatMap((a) => getMissingBatchAKeysForArch(a));
-    if (needKeys.length > 0 || needWolf || needBatchA.length > 0) {
-      showSaoLoadingScreen(`${fDef.shortName} // LOADING`, `${fDef.shortName} 3D 몬스터 에셋 불러오는 중...`, 16);
+    const needFieldProps = getRequiredFieldPropKeysForThemeV21215(fDef.themeId || 'forest')
+      .filter((k) => !_cachedFieldPropsV21215.has(k) && !_failedFieldPropsV21215.has(k));
+    if (needKeys.length > 0 || needWolf || needBatchA.length > 0 || needFieldProps.length > 0) {
+      showSaoLoadingScreen(`${fDef.shortName} // LOADING`, `${fDef.shortName} 3D 몬스터·필드 리소스 불러오는 중...`, 16);
       try {
-        const totalOf = needKeys.length + (needWolf ? 1 : 0) + needBatchA.length;
+        const totalOf = needKeys.length + (needWolf ? 1 : 0) + needBatchA.length + needFieldProps.length;
         let doneOf = 0;
         const bumpOf = (label = `${fDef.shortName} 에셋 준비 중...`) => {
           doneOf = Math.min(totalOf, doneOf + 1);
@@ -7013,9 +7130,10 @@ async function startOpenFieldV21189(fieldId = 'field_1t_early', opts = {}) {
                 }).catch(() => false)
               : Promise.resolve(true),
             needWolf ? loadWolfPackGlbV21202('wolf_mob').catch(() => null).finally(() => bumpOf('늑대 모델 확인')) : Promise.resolve(true),
-            ...needBatchA.map((bk) => loadBatchAGlb(bk, 6000).catch(() => null).finally(() => bumpOf('몬스터 모델 확인')))
+            ...needBatchA.map((bk) => loadBatchAGlb(bk, 5800).catch(() => null).finally(() => bumpOf('몬스터 모델 확인'))),
+            ...needFieldProps.map((pk) => loadFieldPropGlbV21215(pk, 5500).catch(() => null).finally(() => bumpOf('필드 자연 프롭 확인')))
           ]),
-          new Promise((r) => setTimeout(r, 7800))
+          new Promise((r) => setTimeout(r, 8200))
         ]);
       } catch {} finally {
         hideSaoLoadingScreen();
@@ -32904,7 +33022,11 @@ document.querySelectorAll('.ping-btn').forEach((btn) => {
 });
 
 function clampArenaPos(ent) {
-  const maxR = isOpenFieldActive() ? OPEN_FIELD_RADIUS_V21189 : (state?.combatType === 'boss' ? 17.4 : 16.2);
+  const inOf = isOpenFieldActive();
+  const maxR = inOf ? OPEN_FIELD_RADIUS_V21189 : (state?.combatType === 'boss' ? 17.4 : 16.2);
+  if (inOf && typeof earlyOpenFieldArena?.resolvePropCollisions === 'function') {
+    earlyOpenFieldArena.resolvePropCollisions(ent, 0.55);
+  }
   const r = Math.hypot(ent.x, ent.z);
   if (r > maxR) { ent.x = (ent.x / r) * maxR; ent.z = (ent.z / r) * maxR; }
 }
@@ -34836,8 +34958,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_215Note = {
+    version: 'v2.1.215 (현재 버전)',
+    date: '2026-12-14',
+    items: [
+      '[마을 전용 3D NPC 8종 전면 교체 & 광장 순찰/배회 모션 구현] 대장장이·상인·길드마스터·퀘스트 예언자·스킬 강사·던전 문지기(고정 Idle + 접근 시 플레이어 쪽 회전)와 광장 경비·마을 주민(Walk 순찰/배회 → Idle 휴식 → 접근 시 정지·응시)을 전용 애니메이션 GLB 8종으로 교체하고 시장 노점·수레 장식을 배치했습니다',
+      '[일반던전 오픈필드 23종 실사 3D 프롭 전면 교체 (도형 나무 완전 제거)] 기존 원뿔/구슬 도형 나무를 전부 삭제하고, 초입 숲(참나무·소나무·너도밤나무·관목·고사리·버섯·들꽃 7종), 중반(단풍·늪나무·발광 크리스탈·자수정 지오드·망루·돌 우물 8종), 심층(불탄 나무·고목·현무암·흑요석·마그마 암석·용암 웅덩이·유황 분기공 8종)을 구간별로 분리 배치했습니다',
+      '[필드 최적화 & 충돌 분리 · 구간별 지연 프리로드] 나무·건물에만 원기둥 충돌을 적용하고 꽃·버섯·크리스탈 등 작은 장식은 자유 통과 처리했으며, 진입 시 해당 구간 프롭만 프리로드(실패 시 자동 건너뛰기)하고 인게임 [📜 크레딧] 화면에 35종 출처를 누적 반영(총 98종)했습니다'
+    ]
+  };
   const v2_1_214Note = {
-    version: 'v2.1.214 (현재 버전)',
+    version: 'v2.1.214',
     date: '2026-12-14',
     items: [
       '[전체 조명·노출 대폭 밝기 개선 (필드·보스방·마을 전체)] 렌더러 노출(1.12→1.48)과 3점 광원(반구광+환경광+반대편 보조광+태양광)을 전면 강화하고, 6대 오픈필드와 1~30F 모든 보스방·던전의 어두운 배경·안개를 선명하고 밝게 보정했습니다',
@@ -37319,7 +37450,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -39745,7 +39876,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.214';
+const SAO_CLIENT_VERSION = '2.1.215';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';

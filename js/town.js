@@ -10,6 +10,7 @@
 // ==============================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const TOWN_GLB_BASE_URL = './assets/models/town/';
 const TOWN_GLB_CACHE_VER = '21204';
@@ -271,80 +272,222 @@ const TOWN_STATIONS = [
   }
 ];
 
-// 5 Purposeful Town NPCs powered 100% by the user's real 3D AI character GLB models!
-// Blacksmith stands INSIDE the Forge on the workshop floor right behind the anvil!
+// V21.215: 8 Dedicated Animated Town NPCs (assets/models/npc/*.glb, scale 1.0, Idle/Walk/Run!)
+const TOWN_NPC_GLB_BASE_URL = './assets/models/npc/';
+const TOWN_NPC_CACHE_VER = '21215';
+
 const TOWN_NPC_SPECS = [
   {
     id: 'npc_blacksmith',
     role: 'forge',
-    modelType: 'warrior_sword_shield',
-    fallbackType: 'kirito',
-    weaponTypeId: 'greatsword',
-    weaponTier: 2,
-    glowColor: 0xf97316,
-    x: -10.14,
-    y: 0.13,
-    z: 4.37,
-    rotY: 1.745, // +100 deg: facing straight out over the anvil toward the player!
-    lookDist: 7.5
+    file: 'npc_blacksmith.glb',
+    modelType: 'npc_blacksmith',
+    scale: 1.0,
+    x: -7.55, y: 0.0, z: 3.75,
+    rotY: 1.38,
+    lookDist: 6.2
   },
   {
-    id: 'npc_shopkeeper',
+    id: 'npc_merchant',
     role: 'shop',
-    modelType: 'glacia_mage',
-    fallbackType: 'yuuki',
-    weaponTypeId: 'rapier',
-    weaponTier: 2,
-    glowColor: 0xfbbf24,
-    x: 6.75,
-    y: 0.04,
-    z: -6.10,
+    file: 'npc_merchant.glb',
+    modelType: 'npc_merchant',
+    scale: 1.0,
+    x: 6.75, y: 0.0, z: -6.10,
     rotY: -0.84,
-    lookDist: 5.5
+    lookDist: 5.8
   },
   {
-    id: 'npc_guild_master',
+    id: 'npc_guildmaster',
     role: 'guild',
-    modelType: 'kirito',
-    fallbackType: 'warrior_sword_shield',
-    weaponTypeId: 'greatsword',
-    weaponTier: 3,
-    glowColor: 0xa855f7,
-    x: -6.35,
-    y: 0.0,
-    z: -5.75,
+    file: 'npc_guildmaster.glb',
+    modelType: 'npc_guildmaster',
+    scale: 1.0,
+    x: -6.35, y: 0.0, z: -5.75,
     rotY: 0.84,
-    lookDist: 5.5
+    lookDist: 5.8
   },
   {
-    id: 'npc_receptionist',
+    id: 'npc_quest_seer',
     role: 'board',
-    modelType: 'yuuki',
-    fallbackType: 'glacia_mage',
-    weaponTypeId: 'rapier',
-    weaponTier: 2,
-    glowColor: 0x34d399,
-    x: 8.15,
-    y: 0.0,
-    z: 4.45,
+    file: 'npc_quest_seer.glb',
+    modelType: 'npc_quest_seer',
+    scale: 1.0,
+    x: 8.15, y: 0.0, z: 4.45,
     rotY: -2.01,
-    lookDist: 5.5
+    lookDist: 5.8
   },
   {
-    id: 'npc_skill_master',
+    id: 'npc_skill_instructor',
     role: 'skills',
-    modelType: 'kirito',
-    fallbackType: 'yuuki',
-    weaponTypeId: 'dual_blade',
-    weaponTier: 2,
-    glowColor: 0x38bdf8,
-    x: 4.85,
-    y: 0.0,
-    z: -1.48,
+    file: 'npc_skill_instructor.glb',
+    modelType: 'npc_skill_instructor',
+    scale: 1.0,
+    x: 4.85, y: 0.0, z: -1.48,
     rotY: -1.65,
-    lookDist: 5.5
+    lookDist: 5.8
+  },
+  {
+    id: 'npc_gatekeeper',
+    role: 'tower',
+    file: 'npc_gatekeeper.glb',
+    modelType: 'npc_gatekeeper',
+    scale: 1.0,
+    x: -2.65, y: 0.0, z: -12.65,
+    rotY: 0.28,
+    lookDist: 6.2
+  },
+  {
+    id: 'npc_guard',
+    role: 'patrol',
+    file: 'npc_guard.glb',
+    modelType: 'npc_guard',
+    scale: 1.0,
+    x: -4.4, y: 0.0, z: -4.2,
+    rotY: 0.0,
+    lookDist: 4.2,
+    walkSpeed: 1.45,
+    waypoints: [
+      { x: -4.4, z: -4.2 },
+      { x:  4.4, z: -4.2 },
+      { x:  4.6, z:  4.2 },
+      { x: -4.6, z:  4.2 }
+    ]
+  },
+  {
+    id: 'npc_villager',
+    role: 'wander',
+    file: 'npc_villager.glb',
+    modelType: 'npc_villager',
+    scale: 1.0,
+    x: -3.6, y: 0.0, z: 7.4,
+    rotY: 0.4,
+    lookDist: 4.0,
+    walkSpeed: 1.25,
+    waypoints: [
+      { x: -3.6, z:  7.4 },
+      { x:  3.4, z:  7.8 },
+      { x:  5.0, z:  2.2 },
+      { x: -4.8, z:  1.9 }
+    ]
   }
 ];
+
+// Optional Town Plaza Decor (placed cleanly in open plaza pockets — smithy/longhouse omitted to avoid overlapping existing buildings!)
+const TOWN_EXTRA_DECOR_SPECS = [
+  { key: 'town_market_stall', file: 'town_market_stall.glb', x:  9.1, y: 0.0, z: -2.6, rotY: -1.25, scale: 0.78 },
+  { key: 'town_hay_cart',     file: 'town_hay_cart.glb',     x: -9.2, y: 0.0, z:  8.1, rotY:  0.65, scale: 0.78 }
+];
+
+const _cachedNpcGlbsV21215 = new Map();
+const _npcLoadPromisesV21215 = new Map();
+const _cachedExtraDecorV21215 = new Map();
+const _npcLoaderV21215 = new GLTFLoader();
+
+function loadTownNpcGlbV21215(file) {
+  if (!file) return Promise.resolve(null);
+  if (_cachedNpcGlbsV21215.has(file)) return Promise.resolve(_cachedNpcGlbsV21215.get(file));
+  if (_npcLoadPromisesV21215.has(file)) return _npcLoadPromisesV21215.get(file);
+  const url = `${TOWN_NPC_GLB_BASE_URL}${file}?v=${TOWN_NPC_CACHE_VER}`;
+  const p = new Promise((resolve) => {
+    let settled = false;
+    const done = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(tid);
+      if (!val) _npcLoadPromisesV21215.delete(file);
+      resolve(val);
+    };
+    const tid = setTimeout(() => {
+      console.warn(`[TownNPC] Timeout loading ${url} — skipping`);
+      done(null);
+    }, 7000);
+    try {
+      _npcLoaderV21215.load(
+        url,
+        (gltf) => {
+          const sc = gltf?.scene || gltf?.scenes?.[0];
+          if (sc) {
+            const pack = { scene: sc, animations: gltf.animations || [] };
+            _cachedNpcGlbsV21215.set(file, pack);
+            done(pack);
+          } else {
+            done(null);
+          }
+        },
+        undefined,
+        (err) => {
+          console.warn(`[TownNPC] Failed loading ${url}:`, err);
+          done(null);
+        }
+      );
+    } catch (ex) {
+      console.warn(`[TownNPC] Exception loading ${url}:`, ex);
+      done(null);
+    }
+  });
+  _npcLoadPromisesV21215.set(file, p);
+  return p;
+}
+
+function buildDedicatedTownNpcMeshV21215(spec) {
+  const pack = _cachedNpcGlbsV21215.get(spec.file);
+  if (!pack || !pack.scene) return null;
+  const cloned = SkeletonUtils.clone(pack.scene);
+  cloned.scale.setScalar(spec.scale || 1.0);
+  cloned.traverse((obj) => {
+    if (!obj.isMesh) return;
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach((m) => {
+      if (!m) return;
+      if (typeof m.metalness === 'number' && m.metalness > 0.50) {
+        m.metalness = 0.45;
+        m.roughness = Math.max(0.36, m.roughness || 0.40);
+      }
+      if (m.alphaMap || m.alphaTest > 0) {
+        m.alphaTest = Math.max(0.35, m.alphaTest || 0.45);
+        m.side = THREE.DoubleSide;
+      }
+    });
+  });
+
+  const mixer = new THREE.AnimationMixer(cloned);
+  const actions = {};
+  (pack.animations || []).forEach((clip) => {
+    const low = String(clip.name || '').toLowerCase();
+    const act = mixer.clipAction(clip);
+    if (low.includes('idle')) actions.idle = act;
+    else if (low.includes('walk')) actions.walk = act;
+    else if (low.includes('run')) actions.run = act;
+  });
+  let activeKey = null;
+  const setLocomotion = (mode = 'idle', speed = 1.0) => {
+    const pick = actions[mode] ? mode : (actions.idle ? 'idle' : Object.keys(actions)[0]);
+    if (!pick || !actions[pick]) return;
+    actions[pick].timeScale = speed;
+    if (activeKey === pick) return;
+    const prev = activeKey ? actions[activeKey] : null;
+    const next = actions[pick];
+    next.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+    if (prev && prev !== next) {
+      prev.crossFadeTo(next, 0.25, false);
+    }
+    activeKey = pick;
+  };
+  setLocomotion('idle', 0.95);
+
+  cloned.userData = {
+    _saoTownNpcScaled: true,
+    isDedicatedNpcV21215: true,
+    animCtrl: {
+      setLocomotion,
+      update: (dt) => { mixer.update(Math.min(0.05, Math.max(0.001, dt || 0.016))); }
+    }
+  };
+  return { mesh: cloned, modelType: spec.modelType };
+}
 
 const _cachedTownGlbScenes = new Map();
 let _townPreloadPromise = null;
@@ -487,8 +630,8 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
   townLightsGroup.add(l1, l2, l3, l4);
   root.add(townLightsGroup);
 
-  // Create AI-model NPC anchors (ZERO primitive geometric stick figures!)
-  const npcSlots = TOWN_NPC_SPECS.map((spec) => {
+  // V21.215: 8 Dedicated Animated Town NPC Anchors (Fixed Idle + Patrol/Wander Waypoints!)
+  const npcSlots = TOWN_NPC_SPECS.map((spec, idx) => {
     const anchor = new THREE.Group();
     anchor.name = spec.id;
     anchor.position.set(spec.x, spec.y || 0, spec.z);
@@ -499,12 +642,82 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
       spec,
       anchor,
       mesh: null,
-      mountedModelType: null
+      mountedModelType: null,
+      wpIdx: 0,
+      pauseTimer: 1.8 + (idx % 3) * 1.1,
+      isWalking: false
     };
   });
 
+  const extraDecorGroup = new THREE.Group();
+  extraDecorGroup.name = 'townExtraDecorV21215';
+  root.add(extraDecorGroup);
+  const mountedExtraDecor = new Set();
+
+  function loadAndMountExtraDecorV21215() {
+    TOWN_EXTRA_DECOR_SPECS.forEach((ds) => {
+      if (mountedExtraDecor.has(ds.key)) return;
+      const attachDecor = (baseObj) => {
+        if (!baseObj || mountedExtraDecor.has(ds.key)) return;
+        mountedExtraDecor.add(ds.key);
+        const clone = baseObj.clone(true);
+        clone.name = ds.key;
+        clone.position.set(ds.x, ds.y || 0, ds.z);
+        clone.rotation.set(0, ds.rotY || 0, 0);
+        clone.scale.setScalar(ds.scale || 1.0);
+        clone.traverse((o) => {
+          if (!o.isMesh) return;
+          o.castShadow = true;
+          o.receiveShadow = true;
+          const ms = Array.isArray(o.material) ? o.material : [o.material];
+          ms.forEach((m) => {
+            if (m && (m.alphaMap || m.alphaTest > 0)) {
+              m.alphaTest = Math.max(0.35, m.alphaTest || 0.45);
+              m.side = THREE.DoubleSide;
+            }
+          });
+        });
+        extraDecorGroup.add(clone);
+      };
+      if (_cachedExtraDecorV21215.has(ds.key)) {
+        attachDecor(_cachedExtraDecorV21215.get(ds.key));
+        return;
+      }
+      const url = `${TOWN_GLB_BASE_URL}${ds.file}?v=${TOWN_NPC_CACHE_VER}`;
+      let done = false;
+      const tid = setTimeout(() => { done = true; }, 7000);
+      try {
+        _npcLoaderV21215.load(
+          url,
+          (gltf) => {
+            clearTimeout(tid);
+            if (done) return;
+            const sc = gltf?.scene || gltf?.scenes?.[0];
+            if (sc) {
+              _cachedExtraDecorV21215.set(ds.key, sc);
+              attachDecor(sc);
+            }
+          },
+          undefined,
+          () => { clearTimeout(tid); }
+        );
+      } catch { clearTimeout(tid); }
+    });
+  }
+
+  function preloadDedicatedNpcsV21215() {
+    loadAndMountExtraDecorV21215();
+    return Promise.all(
+      TOWN_NPC_SPECS.map((sp) =>
+        loadTownNpcGlbV21215(sp.file).then((pack) => {
+          if (pack) refreshNpcModels();
+          return Boolean(pack);
+        }).catch(() => false)
+      )
+    );
+  }
+
   function refreshNpcModels() {
-    if (!createNpcModelFn) return false;
     let allPrimaryMounted = true;
     for (let i = 0; i < npcSlots.length; i++) {
       const slot = npcSlots[i];
@@ -512,7 +725,11 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
 
       let built = null;
       try {
-        built = createNpcModelFn(slot.spec, slot.mountedModelType);
+        // Prefer dedicated v21.215 NPC GLB first!
+        built = buildDedicatedTownNpcMeshV21215(slot.spec);
+        if (!built && createNpcModelFn && !slot.mesh) {
+          built = createNpcModelFn(slot.spec, slot.mountedModelType);
+        }
       } catch (npcErr) {
         console.warn('[TownPlazaV4] NPC model build deferred:', npcErr);
         built = null;
@@ -530,7 +747,7 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
         slot.mountedModelType = built.modelType || slot.spec.modelType;
         const ctrl = slot.mesh.userData?.animCtrl;
         if (ctrl && typeof ctrl.setLocomotion === 'function') {
-          ctrl.setLocomotion('idle', 0.92);
+          ctrl.setLocomotion('idle', 0.95);
         }
       }
       if (slot.mountedModelType !== slot.spec.modelType) {
@@ -790,8 +1007,9 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
 
   function setVisible(vis) {
     root.visible = Boolean(vis);
-    if (vis && !_allNpcsMounted) {
-      _allNpcsMounted = refreshNpcModels();
+    if (vis) {
+      preloadDedicatedNpcsV21215();
+      if (!_allNpcsMounted) _allNpcsMounted = refreshNpcModels();
     }
   }
 
@@ -822,24 +1040,63 @@ export function createTownWorld(scene, renderer = null, opts = {}) {
       sr.mesh.scale.setScalar(sc);
     }
 
-    // Animate 3D GLB AI NPCs (idle breathing clip + natural gaze toward nearby player)
+    // Animate all 8 Dedicated Town NPCs (fixed Idle + patrol/wander Walk->Idle + slow gaze toward player!)
     for (let i = 0; i < npcSlots.length; i++) {
       const slot = npcSlots[i];
       if (!slot.mesh) continue;
       const ctrl = slot.mesh.userData?.animCtrl;
+      const wps = Array.isArray(slot.spec.waypoints) && slot.spec.waypoints.length >= 2 ? slot.spec.waypoints : null;
+      const pDx = player ? ((player.x || 0) - slot.anchor.position.x) : 999;
+      const pDz = player ? ((player.z || 0) - slot.anchor.position.z) : 999;
+      const pDist = Math.hypot(pDx, pDz);
+      const lookDist = slot.spec.lookDist || 5.5;
+      let wantYaw = slot.spec.rotY || 0;
+
+      if (wps) {
+        if (pDist < 3.6) {
+          // Player approached patrolling/wandering NPC -> pause politely & turn toward player!
+          slot.isWalking = false;
+          wantYaw = Math.atan2(pDx, pDz);
+        } else if (slot.pauseTimer > 0) {
+          slot.pauseTimer -= safeDt;
+          slot.isWalking = false;
+          wantYaw = pDist < lookDist ? Math.atan2(pDx, pDz) : slot.anchor.rotation.y;
+        } else {
+          const wp = wps[slot.wpIdx % wps.length];
+          const wx = wp.x - slot.anchor.position.x;
+          const wz = wp.z - slot.anchor.position.z;
+          const wd = Math.hypot(wx, wz);
+          if (wd < 0.25) {
+            slot.wpIdx = (slot.wpIdx + 1) % wps.length;
+            slot.pauseTimer = 3.0 + (i % 3) * 1.1;
+            slot.isWalking = false;
+            wantYaw = slot.anchor.rotation.y;
+          } else {
+            const spd = slot.spec.walkSpeed || 1.35;
+            const step = Math.min(wd, spd * safeDt);
+            slot.anchor.position.x += (wx / wd) * step;
+            slot.anchor.position.z += (wz / wd) * step;
+            slot.isWalking = true;
+            wantYaw = Math.atan2(wx, wz);
+          }
+        }
+        if (ctrl && typeof ctrl.setLocomotion === 'function') {
+          ctrl.setLocomotion(slot.isWalking ? 'walk' : 'idle', slot.isWalking ? 1.0 : 0.95);
+        }
+      } else {
+        wantYaw = pDist < lookDist ? Math.atan2(pDx, pDz) : (slot.spec.rotY || 0);
+        if (ctrl && typeof ctrl.setLocomotion === 'function') {
+          ctrl.setLocomotion('idle', 0.95);
+        }
+      }
+
+      let diff = wantYaw - slot.anchor.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      slot.anchor.rotation.y += diff * Math.min(1, safeDt * 3.6);
+
       if (ctrl && typeof ctrl.update === 'function') {
         ctrl.update(safeDt);
-      }
-      if (player) {
-        const dx = (player.x || 0) - slot.anchor.position.x;
-        const dz = (player.z || 0) - slot.anchor.position.z;
-        const d = Math.hypot(dx, dz);
-        const lookDist = slot.spec.lookDist || 5.5;
-        const wantYaw = d < lookDist ? Math.atan2(dx, dz) : (slot.spec.rotY || 0);
-        let diff = wantYaw - slot.anchor.rotation.y;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        slot.anchor.rotation.y += diff * Math.min(1, safeDt * 4.8);
       }
     }
   }
