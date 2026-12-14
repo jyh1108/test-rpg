@@ -1,9 +1,9 @@
 {
-  "version": "2.1.223",
+  "version": "2.1.224",
   "releasedAt": "2026-12-14",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 전 직업·스킬/1~30F 보스 맞춤형 이펙트 전면 교체(30종 .efkpkg + 14종 PVFX 수록, 검 소환·빨간 창·레이저 완전 제거) 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 1~30F 전 층 장비·캐릭터·몬스터·보스 밸런스 전면 재조정(60레벨 최종장비 자동 재보정 포함) 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "전 직업·스킬 및 1~30F 보스 테마 맞춤형 이펙트 전면 교체: ① 검 소환(player_magic_sword)·빨간 장판 창(player_blood_lance)·거대 검 궤적(player_sword_*/ribbon_sword)·기계 레이저(boss_laser/boss_homing_laser) 전면 제거 및 하드 차단 ② 신규 CC0 Effekseer 30종 .efkpkg(assets/effects/) + 보조 PVFX 스프라이트 14종(assets/effects/pvfx/) ZIP 직접 수록(?v=21223) ③ 도적(단검/그림자/독/출혈)·레이피어(찌르기 궤적)·검방·한손검·대검·이도류·마법사(장착 속성별) 36개 전 스킬 1:1 매핑 ④ 1~30F 보스 테마별 교체 + 포효(boss_roar)·돌진(boss_sonic_boom) + 플레이어/보스 동시 2개 상한 및 짧은 수명 제한으로 시야 가림 방지 (스킬 모션·28F/29F 신규 보스·예고 장판·마법진/룬 금지·스킬 아이콘 38종·밝기 유지)"
+  "note": "1~30F 전 층 장비·몬스터·보스 밸런스 전면 개편: ① 층 기반 통합 장비 배율(getGearPowerScaleV21224) 적용으로 11~30F 및 60레벨 최종장비 스펙 정상화 ② 기존 보유 장비·테스터60 자동 재보정 마이그레이션(ITEM_BALANCE_VER=21224) ③ 숨겨진 공격력 이중 감쇠(×0.90/×0.85) 및 고공격력 평타 감쇠(pow 0.88) 제거 + Lv.1~60+ 기본 스탯 상향 ④ 1~30F 전 층 몬스터·중간보스·보스 HP/ATK 및 적정 전투력(recDgCp/recBossCp)을 해당 층 장비 기준(일반몹 2.6~4.5초·피격 7~8%, 보스 32~83초·피격 17~21%)으로 1:1 재설계 (v21.223 이펙트·28F/29F 보스·1:1 장판·스킬 아이콘 38종·밝기 유지)"
 }

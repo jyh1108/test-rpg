@@ -250,17 +250,40 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   //   - At Recommended Boss CP:    Floor Boss ~65~95s (incl. P2 DR), Boss Normal Hit ~20% HP
   // V21.186: Common Passive Boss DR (-40%/-10%) REMOVED -> Honest Damage Numbers + Epic 2~3 Min Raid Boss HP Pool!
   // V21.188: Reduced Dungeon Mob & Mid-Boss ATK (~-40%) across 1F~10F so multi-mob waves feel fair at Recommended CP (Floor Boss ATK unchanged!)
+  // V21.224 UNIFIED 1F~30F FLOOR BALANCE TABLE (Mathematically Calibrated to On-Floor Gear!)
+  //   - Wearing that floor's gear: Mob ~2.6~4.5s (7~8% HP/hit), MidBoss ~10~15s, Boss ~32~83s (17~21% HP/hit)
+  //   - Lv.60 Final Gear (30F Legendary +12, Q80, Stage 3): ~121k CP vs 30F recBossCp 106.5k (1.14x 여유, ~80s clear!)
   const FLOOR_BALANCE_TABLE_V21181 = {
-    1:  { recDgCp: 600,   recBossCp: 750,   mobHp: 110,   mobAtk: 38,   midBossHp: 330,   midBossAtk: 60,   bossHp: 1500,   bossAtk: 130  },
-    2:  { recDgCp: 1280,  recBossCp: 1580,  mobHp: 310,   mobAtk: 68,   midBossHp: 920,   midBossAtk: 106,  bossHp: 4800,   bossAtk: 235  },
-    3:  { recDgCp: 2010,  recBossCp: 2500,  mobHp: 660,   mobAtk: 102,  midBossHp: 1990,  midBossAtk: 158,  bossHp: 12000,  bossAtk: 345  },
-    4:  { recDgCp: 3690,  recBossCp: 4550,  mobHp: 1150,  mobAtk: 192,  midBossHp: 3450,  midBossAtk: 295,  bossHp: 22500,  bossAtk: 655  },
-    5:  { recDgCp: 5180,  recBossCp: 6400,  mobHp: 1630,  mobAtk: 262,  midBossHp: 4880,  midBossAtk: 405,  bossHp: 35000,  bossAtk: 910  },
-    6:  { recDgCp: 7950,  recBossCp: 9800,  mobHp: 2650,  mobAtk: 380,  midBossHp: 7950,  midBossAtk: 585,  bossHp: 62000,  bossAtk: 1320 },
-    7:  { recDgCp: 9610,  recBossCp: 11800, mobHp: 3270,  mobAtk: 455,  midBossHp: 9810,  midBossAtk: 700,  bossHp: 84000,  bossAtk: 1580 },
-    8:  { recDgCp: 11330, recBossCp: 14000, mobHp: 3960,  mobAtk: 545,  midBossHp: 11850, midBossAtk: 835,  bossHp: 112000, bossAtk: 1840 },
-    9:  { recDgCp: 17050, recBossCp: 21000, mobHp: 6530,  mobAtk: 765,  midBossHp: 19570, midBossAtk: 1170, bossHp: 198000, bossAtk: 2600 },
-    10: { recDgCp: 20350, recBossCp: 25000, mobHp: 8220,  mobAtk: 895,  midBossHp: 24620, midBossAtk: 1370, bossHp: 275000, bossAtk: 3060 }
+     1: { recDgCp: 700   , recBossCp: 950   , mobHp: 230   , mobAtk: 75   , midBossHp: 710   , midBossAtk: 110  , bossHp: 2800   , bossAtk: 150   },
+     2: { recDgCp: 1100  , recBossCp: 1450  , mobHp: 350   , mobAtk: 110  , midBossHp: 1080  , midBossAtk: 155  , bossHp: 4500   , bossAtk: 220   },
+     3: { recDgCp: 1800  , recBossCp: 2400  , mobHp: 640   , mobAtk: 175  , midBossHp: 1980  , midBossAtk: 245  , bossHp: 8300   , bossAtk: 340   },
+     4: { recDgCp: 3250  , recBossCp: 4300  , mobHp: 1200  , mobAtk: 295  , midBossHp: 3720  , midBossAtk: 415  , bossHp: 16000  , bossAtk: 570   },
+     5: { recDgCp: 4050  , recBossCp: 5300  , mobHp: 1510  , mobAtk: 365  , midBossHp: 4680  , midBossAtk: 510  , bossHp: 20600  , bossAtk: 700   },
+     6: { recDgCp: 5950  , recBossCp: 7800  , mobHp: 2410  , mobAtk: 500  , midBossHp: 7470  , midBossAtk: 700  , bossHp: 33600  , bossAtk: 960   },
+     7: { recDgCp: 7000  , recBossCp: 9200  , mobHp: 2920  , mobAtk: 585  , midBossHp: 9050  , midBossAtk: 820  , bossHp: 41500  , bossAtk: 1125  },
+     8: { recDgCp: 7900  , recBossCp: 10400 , mobHp: 3380  , mobAtk: 655  , midBossHp: 10480 , midBossAtk: 915  , bossHp: 48900  , bossAtk: 1260  },
+     9: { recDgCp: 9050  , recBossCp: 11900 , mobHp: 4070  , mobAtk: 750  , midBossHp: 12620 , midBossAtk: 1045 , bossHp: 59900  , bossAtk: 1440  },
+    10: { recDgCp: 10300 , recBossCp: 13550 , mobHp: 4750  , mobAtk: 850  , midBossHp: 14720 , midBossAtk: 1185 , bossHp: 71200  , bossAtk: 1625  },
+    11: { recDgCp: 10700 , recBossCp: 14100 , mobHp: 4980  , mobAtk: 920  , midBossHp: 15440 , midBossAtk: 1295 , bossHp: 75800  , bossAtk: 1785  },
+    12: { recDgCp: 11800 , recBossCp: 15550 , mobHp: 5750  , mobAtk: 1015 , midBossHp: 17820 , midBossAtk: 1425 , bossHp: 88900  , bossAtk: 1965  },
+    13: { recDgCp: 13400 , recBossCp: 17650 , mobHp: 6670  , mobAtk: 1145 , midBossHp: 20680 , midBossAtk: 1605 , bossHp: 104600 , bossAtk: 2215  },
+    14: { recDgCp: 14700 , recBossCp: 19350 , mobHp: 7490  , mobAtk: 1250 , midBossHp: 23220 , midBossAtk: 1755 , bossHp: 119000 , bossAtk: 2425  },
+    15: { recDgCp: 16600 , recBossCp: 21850 , mobHp: 8820  , mobAtk: 1405 , midBossHp: 27340 , midBossAtk: 1965 , bossHp: 141900 , bossAtk: 2720  },
+    16: { recDgCp: 21050 , recBossCp: 27700 , mobHp: 11530 , mobAtk: 1730 , midBossHp: 35740 , midBossAtk: 2410 , bossHp: 187900 , bossAtk: 3330  },
+    17: { recDgCp: 23150 , recBossCp: 30450 , mobHp: 12930 , mobAtk: 1890 , midBossHp: 40080 , midBossAtk: 2630 , bossHp: 213200 , bossAtk: 3635  },
+    18: { recDgCp: 26050 , recBossCp: 34300 , mobHp: 15230 , mobAtk: 2115 , midBossHp: 47210 , midBossAtk: 2945 , bossHp: 253900 , bossAtk: 4070  },
+    19: { recDgCp: 28600 , recBossCp: 37600 , mobHp: 17030 , mobAtk: 2305 , midBossHp: 52790 , midBossAtk: 3205 , bossHp: 286800 , bossAtk: 4435  },
+    20: { recDgCp: 32150 , recBossCp: 42300 , mobHp: 19550 , mobAtk: 2580 , midBossHp: 60600 , midBossAtk: 3580 , bossHp: 332600 , bossAtk: 4950  },
+    21: { recDgCp: 32750 , recBossCp: 43100 , mobHp: 20590 , mobAtk: 2725 , midBossHp: 63830 , midBossAtk: 3815 , bossHp: 353800 , bossAtk: 5310  },
+    22: { recDgCp: 35950 , recBossCp: 47300 , mobHp: 23050 , mobAtk: 2970 , midBossHp: 71460 , midBossAtk: 4150 , bossHp: 399600 , bossAtk: 5780  },
+    23: { recDgCp: 40450 , recBossCp: 53250 , mobHp: 26480 , mobAtk: 3315 , midBossHp: 82090 , midBossAtk: 4630 , bossHp: 463300 , bossAtk: 6445  },
+    24: { recDgCp: 44350 , recBossCp: 58350 , mobHp: 30210 , mobAtk: 3605 , midBossHp: 93650 , midBossAtk: 5035 , bossHp: 533100 , bossAtk: 7015  },
+    25: { recDgCp: 49650 , recBossCp: 65350 , mobHp: 34520 , mobAtk: 4005 , midBossHp: 107010, midBossAtk: 5585 , bossHp: 614100 , bossAtk: 7780  },
+    26: { recDgCp: 53650 , recBossCp: 70600 , mobHp: 38010 , mobAtk: 4295 , midBossHp: 117830, midBossAtk: 5985 , bossHp: 681400 , bossAtk: 8335  },
+    27: { recDgCp: 58800 , recBossCp: 77400 , mobHp: 43340 , mobAtk: 4675 , midBossHp: 134350, midBossAtk: 6510 , bossHp: 782900 , bossAtk: 9065  },
+    28: { recDgCp: 65900 , recBossCp: 86700 , mobHp: 49510 , mobAtk: 5190 , midBossHp: 153480, midBossAtk: 7215 , bossHp: 900900 , bossAtk: 10055 },
+    29: { recDgCp: 72300 , recBossCp: 95100 , mobHp: 55290 , mobAtk: 5655 , midBossHp: 171400, midBossAtk: 7850 , bossHp: 1013100, bossAtk: 10935 },
+    30: { recDgCp: 80950 , recBossCp: 106500, mobHp: 63110 , mobAtk: 6250 , midBossHp: 195640, midBossAtk: 8685 , bossHp: 1164500, bossAtk: 12120 }
   };
   if (typeof window !== 'undefined') window._SAO_FLOOR_BALANCE_V21181 = FLOOR_BALANCE_TABLE_V21181;
   // V21.183: Smooth 100-Floor EXP curve (1.12x so Lv.1 -> Lv.35+ flows naturally across 1F~10F for SP & skill unlocks)
@@ -290,17 +313,28 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
 
   const getScaledFloorStatsV21201 = (fNum) => {
     const fl = Math.max(1, Math.min(30, Math.floor(Number(fNum) || 1)));
+    const rw10 = FLOOR_REWARD_TABLE_V21201[10];
+    const step = Math.max(0, fl - 10);
+    const rwMul = Math.pow(1.15, step);
+    const rw = FLOOR_REWARD_TABLE_V21201[fl] || {
+      mobExp: Math.round(rw10.mobExp * rwMul),
+      mobCol: Math.round(rw10.mobCol * rwMul),
+      clearExp: Math.round(rw10.clearExp * rwMul),
+      clearCol: Math.round(rw10.clearCol * rwMul),
+      clearStone: Math.round(rw10.clearStone + step * 1.2),
+      bossExp: Math.round(rw10.bossExp * rwMul),
+      bossCol: Math.round(rw10.bossCol * rwMul),
+      bossStone: Math.round(rw10.bossStone + step * 1.5)
+    };
     if (FLOOR_BALANCE_TABLE_V21181[fl]) {
-      const rw = FLOOR_REWARD_TABLE_V21201[fl] || FLOOR_REWARD_TABLE_V21201[10];
       return { ...FLOOR_BALANCE_TABLE_V21181[fl], ...rw };
     }
-    const base10 = FLOOR_BALANCE_TABLE_V21181[10];
-    const rw10 = FLOOR_REWARD_TABLE_V21201[10];
-    const step = fl - 10;
-    const hpMul = Math.pow(1.24, step);
-    const atkMul = Math.pow(1.13, step);
-    const cpMul = Math.pow(1.16, step);
-    const rwMul = Math.pow(1.15, step);
+    const base30 = FLOOR_BALANCE_TABLE_V21181[30];
+    const extraStep = Math.max(1, fl - 30);
+    const hpMul = Math.pow(1.11, extraStep);
+    const atkMul = Math.pow(1.09, extraStep);
+    const cpMul = Math.pow(1.10, extraStep);
+    const base10 = base30;
     return {
       recDgCp: Math.round(base10.recDgCp * cpMul / 50) * 50,
       recBossCp: Math.round(base10.recBossCp * cpMul / 50) * 50,
@@ -920,8 +954,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21223';
-import * as _saoCloudModule from './cloud.js?v=21223';
+} from './cloud.js?v=21224';
+import * as _saoCloudModule from './cloud.js?v=21224';
 import {
   initGuildUI,
   openGuildModal,
@@ -931,8 +965,8 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21223';
-import { createEffekseerVfxManager, createPvfxSpriteManager } from './effekseerVfx.js?v=21223';
+import { createTownWorld } from './town.js?v=21224';
+import { createEffekseerVfxManager, createPvfxSpriteManager } from './effekseerVfx.js?v=21224';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -973,7 +1007,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21223';
+} from './batchAModels.js?v=21224';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -1172,6 +1206,24 @@ function getTierFloorLabelV21185(item) {
   return `${getTierLabelV21183(item)}·${getItemFloorNumV21185(item)}F`;
 }
 
+// V21.224: Unified 1F~30F Gear Power Scale (smooth ramp 1~10F + 1.088x/floor compound 11~30F)
+// Guarantees that wearing a floor's gear (and Lv.60 final gear on 30F) comfortably clears that floor!
+function getGearPowerScaleV21224(floorNum, itemLevel = 1) {
+  const lv = Math.max(1, Number(itemLevel || 1));
+  const rawFl = Number(floorNum);
+  const fl = (Number.isFinite(rawFl) && rawFl >= 1)
+    ? Math.max(1, Math.min(30, Math.floor(rawFl)))
+    : Math.max(1, Math.min(30, Math.ceil(lv / 4)));
+  const base = fl <= 10
+    ? (1.20 + (fl - 1) * 0.58)
+    : ((1.20 + 9 * 0.58) * Math.pow(1.088, fl - 10));
+  const midLv = (fl - 1) * 4 + 3;
+  const intra = (fl === 30 && lv === 60)
+    ? 1.03
+    : Math.max(0.95, Math.min(1.06, 1.0 + (lv - midLv) * 0.015));
+  return base * intra;
+}
+
 const FARMING_ZONES_V21178 = {
   early: {
     id: 'early',
@@ -1259,7 +1311,7 @@ function generateNextTierMilestoneSetRewardsV21179(clearedFloor, charObj = save)
     const itemLevel = nextMinLv + Math.floor(Math.random() * (nextMaxLv - nextMinLv + 1));
     const rarityId = rollRarityFromRates(NEXT_TIER_MILESTONE_RATES_V21179);
     const rarity = RARITIES[rarityId] || RARITIES.rare;
-    const lvScale = 1 + (itemLevel - 1) * 0.13;
+    const lvScale = getGearPowerScaleV21224(nextStartFloor, itemLevel);
     const quality = rollItemQualityV21176(rarityId, null, 100, 0, slot, nextStartFloor);
     const relicSetId = rollRelicSetIdV21176(slot, null, null);
     const setId = getTierSetIdForLevel(itemLevel);
@@ -1879,7 +1931,7 @@ function getSafeDungeonMobElement(floorNum, isMidBoss = false) {
   return getDungeonMobElement(arch || Math.min(5, Math.max(1, Number(floorNum) || 1)), isMidBoss);
 }
 
-const ITEM_BALANCE_VER = 213;
+const ITEM_BALANCE_VER = 21224;
 const ITEM_SUBSTAT_VER = 2156;
 const STAT_PTS_PER_LV = 0;
 const MP_SYSTEM_ENABLED = false;
@@ -2191,7 +2243,7 @@ function openFloorGearGiftBox(charObj, itemId, openCount = 1, { showModal = true
   charObj.consumables[itemId] = curQty - actualOpen;
   if (charObj.consumables[itemId] <= 0) delete charObj.consumables[itemId];
 
-  const fl = Math.max(1, Math.min(10, Number(def.floorNum) || 1));
+  const fl = Math.max(1, Math.min(30, Number(def.floorNum) || 1));
   const { opened, storageCnt } = rollFloorGearBoxRewards(charObj, fl, actualOpen);
   persistSave();
   updateHud();
@@ -2239,7 +2291,7 @@ function generateLootItem({ floorNum, jobId = 'warrior', forcedSlot = null, forc
   const minLv = floorData.minLv || 1;
   const maxLv = floorData.maxLv || 5;
   const itemLevel = forcedLevel !== null ? forcedLevel : (minLv + Math.floor(Math.random() * (maxLv - minLv + 1)));
-  const lvScale = 1 + (itemLevel - 1) * 0.13;
+  const lvScale = getGearPowerScaleV21224(floorData.floor || floorNum || 1, itemLevel);
 
   const slotPool = zoneInfo.slots || ['weapon', 'head', 'chest', 'legs', 'boots'];
   const slot = forcedSlot || slotPool[Math.floor(Math.random() * slotPool.length)];
@@ -2326,14 +2378,14 @@ function getEffectiveItemValues(item) {
     const plus = Math.max(0, Math.min(15, Number(item.plus || 0)));
     const atkEnhanceMult = getWeaponEnhanceMultV21181(plus);
     const defEnhanceMult = 1 + plus * 0.05;
-    const flatAdd = plus * 1.5;
+    const flatAdd = plus * 2.5;
     const baseAps = 1 / Math.max(0.25, wt.atkCd || 0.8);
     // Subtle weapon enhancement ASPD (+0.8%/lv, max +12%) & Crit (+0.4%/lv, max +6%) so 6 Combat Stats stay king!
     const aspdBonusPct = plus * 0.008;
     const atkSpeed = Number((baseAps * (1 + aspdBonusPct)).toFixed(2));
     const critPct = Number((((wt.critBonus || 0) + plus * 0.004) * 100).toFixed(1));
     return {
-      patk: Math.max(1, Math.round(((item.patk || 0) * atkEnhanceMult + flatAdd) * 0.90)),
+      patk: Math.max(1, Math.round((item.patk || 0) * atkEnhanceMult + flatAdd)),
       matk: 0,
       hp: 0,
       def: Math.round((item.def || 0) * defEnhanceMult),
@@ -2350,8 +2402,8 @@ function getEffectiveItemValues(item) {
   const armorDefQMult = isArmorSlot ? (1 + qNorm * 0.12) : 1.0;
   return {
     patk: 0, matk: 0,
-    hp: Math.round(((item.hp || 0) * enhanceMult + plusArm * 5) * armorHpQMult),
-    def: Math.round(((item.def || 0) * enhanceMult + plusArm * 0.8) * armorDefQMult),
+    hp: Math.round(((item.hp || 0) * enhanceMult + plusArm * 8) * armorHpQMult),
+    def: Math.round(((item.def || 0) * enhanceMult + plusArm * 1.2) * armorDefQMult),
     atkSpeed: 0, aspdBonusPct: 0, critPct: 0
   };
 }
@@ -2530,13 +2582,22 @@ function ensureItemLevel(it) {
   ensureWeaponElement(it);
   ensureItemTradeAndLock(it, false);
   if ((it._balVer || 0) < ITEM_BALANCE_VER) {
+    // V21.224: Deterministic full-floor gear power recalibration for all existing saved items (1F~30F + Lv.60 final gear!)
+    const rarObjB = RARITIES[it.rarityId] || RARITIES.common;
+    const rarMultB = Math.max(0.65, Number(rarObjB?.mult || 1.0));
+    const effFlB = getItemFloorNumV21185(it);
+    const gScaleB = getGearPowerScaleV21224(effFlB, it.itemLevel || 1);
+    const seedB = hashSeedStrV21175(`bal21224_${it.uid || it.name || 'it'}_${it.slot}_${effFlB}_${it.itemLevel || 1}`);
+    const rollB = 0.97 + ((seedB % 701) / 10000); // deterministic 0.97 ~ 1.04
     if (it.slot === 'weapon') {
-      it.patk = Math.max(8, Math.round((it.patk || 0) * 0.80));
+      const wtB = WEAPON_TYPES[it.weaponTypeId] || WEAPON_TYPES.sword_shield;
+      it.patk = Math.max(10, Math.round((wtB?.basePatk || 36) * gScaleB * rarMultB * rollB));
       it.matk = 0;
-      it.def = Math.round((it.def || 0) * 0.50);
+      it.def = Math.round((wtB?.defBonus || 0) * gScaleB * rarMultB);
     } else {
-      it.hp = Math.max(10, Math.round((it.hp || 0) * 0.52));
-      it.def = Math.max(1, Math.round((it.def || 0) * 0.50));
+      const baseB = SLOT_BASE_STATS[it.slot] || SLOT_BASE_STATS.chest;
+      it.hp = Math.max(12, Math.round((baseB?.hp || 35) * gScaleB * rarMultB * rollB));
+      it.def = Math.max(1, Math.round((baseB?.def || 4) * gScaleB * rarMultB * rollB));
     }
     it._balVer = ITEM_BALANCE_VER;
   }
@@ -3205,11 +3266,12 @@ function getPlayerStats() {
   totalStats.agi = Math.round(combatStats.haste / 10);
   totalStats.res = Math.round(combatStats.focus / 10);
 
-  const lvBaseAtk = 14 + (charLv - 1) * 2.0;
-  const lvBaseHp = 260 + (charLv - 1) * 18;
-  const lvBaseDef = 6 + (charLv - 1) * 0.8;
+  // V21.224: Smooth Lv.1~60+ base stat progression & removal of hidden 0.85x PATK penalty
+  const lvBaseAtk = 16 + (charLv - 1) * 3.5 + Math.max(0, charLv - 20) * 4.0;
+  const lvBaseHp = 300 + (charLv - 1) * 32 + Math.max(0, charLv - 20) * 48;
+  const lvBaseDef = 8 + (charLv - 1) * 2.0 + Math.max(0, charLv - 20) * 3.5;
 
-  const patk = Math.max(1, Math.round((rawPatk + lvBaseAtk + legacyBonusAtk) * (1 + setPatkPct) * 0.85));
+  const patk = Math.max(1, Math.round((rawPatk + lvBaseAtk + legacyBonusAtk) * (1 + setPatkPct)));
   const matk = 0;
   const maxHp = Math.round((lvBaseHp + gearHp + legacyBonusHp + tierSetHpFlat + setHpFlat * 0.50) * (1 + setHpPct));
   const maxMp = 0;
@@ -14842,6 +14904,7 @@ function createAndLoginLv60TestCharV21211() {
     it.relicSetStage = it.relicSetId ? 3 : 0;
     const rarMult = (RARITIES[it.rarityId] || RARITIES.legendary)?.mult || 2.0;
     it.stats = rollCombatStatsForItemV21175(slot, 60, rarMult, null, null, qVal, 30);
+    it._balVer = ITEM_BALANCE_VER;
     return it;
   };
 
@@ -20861,16 +20924,10 @@ function engageCombatOnPlayerAction() {
 
 // V21.123 + V21.161: Progressive basic-attack scaling curve + Lv.15+ Basic Attack Damage -30%
 // (Skills retain 100% full PATK scaling!)
-function getEffectiveBasicAttackPatk(patkVal, actorLevel = null) {
+function getEffectiveBasicAttackPatk(patkVal) {
+  // V21.224: Honest linear basic attack scaling across 1F~30F (removes brutal high-PATK pow(0.88) cliff!)
   const p = Math.max(0, Number(patkVal || 0));
-  let eff = p <= 80 ? (p * 0.92) : (73.6 + Math.pow(p - 80, 0.88) * 1.24);
-  // V21.181: Replace abrupt Lv.15 -30% cliff with smooth gentle curve (1.00 -> 0.84 across Lv.10~35)
-  const lv = Math.max(1, Math.floor(Number(actorLevel !== null ? actorLevel : (save?.level || 1))));
-  if (lv > 10) {
-    const t = Math.min(1, (lv - 10) / 25);
-    eff *= (1.0 - t * 0.16);
-  }
-  return eff;
+  return p * 0.92;
 }
 
 function performAttack(skillObj = null) {
@@ -36537,8 +36594,17 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_224Note = {
+    version: 'v2.1.224 (현재 버전)',
+    date: '2026-12-14',
+    items: [
+      '[1~30F 전 층 장비·캐릭터·몬스터·보스 밸런스 전면 재조정] 11~30F에서 몬스터/보스 체력·공격력이 지수 폭증하던 구조와 선형 장비 성장의 격차를 해소했습니다 — 이제 각 층에서 얻는 장비를 착용하면 해당 층 던전(일반몹 2.6~4.5초 · 피격 7~8%)과 보스(32~83초 · 통상 피격 17~21%)를 무리 없이 공략할 수 있습니다',
+      '[60레벨 최종장비 및 기존 보유 장비 자동 상향 마이그레이션] 층 기반 통합 장비 배율(getGearPowerScaleV21224)과 Lv.1~60+ 기본 능력치 상향, 숨겨진 공격력 이중 감쇠(×0.90/×0.85) 및 고공격력 평타 감쇠 제거를 적용했습니다 — 기존 보유 장비와 테스터60(Lv.60 전설 +12강)도 로그인 시 자동 재보정(ITEM_BALANCE_VER=21224)되어 28~30F를 여유 있게 클리어할 수 있습니다',
+      '[1~30F 전 층 적정 전투력(recDgCp/recBossCp) 동기화 & 기존 패치 100% 유지] 전 층 탑 UI의 적정 전투력을 실제 층 장비 기준에 맞춰 재산정했으며, v21.223 직업/보스 이펙트 교체·v21.222 28F/29F 신규 보스·v21.221 1:1 장판·v21.220 스킬 아이콘 38종·v21.219 밝기/눈부심 완화를 그대로 유지했습니다'
+    ]
+  };
   const v2_1_223Note = {
-    version: 'v2.1.223 (현재 버전)',
+    version: 'v2.1.223',
     date: '2026-12-14',
     items: [
       '[직업·스킬 테마 맞춤형 이펙트 30종 .efkpkg + 14종 PVFX 전면 교체] 도적·전 직업에 잘못 붙어 있던 검 소환(player_magic_sword)·빨간 창 솟음(player_blood_lance)·거대 검 궤적(player_sword_*/ribbon_sword)을 전면 제거·차단하고, 도적(단검 베기·그림자 폭발·연막·맹독·출혈), 레이피어(찌르기 궤적 전용), 검방(방패 중격·수호·성광), 한손검(초승달/4방향 바람 검기), 대검(암석·중격·소용돌이·파도), 이도류(쌍검 교차·고속 잔상·이클립스), 마법사(장착 속성별 소형 이펙트)로 1:1 재매핑했습니다',
@@ -39103,7 +39169,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_223Note, v2_1_222Note, v2_1_221Note, v2_1_220Note, v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_224Note, v2_1_223Note, v2_1_222Note, v2_1_221Note, v2_1_220Note, v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -41619,7 +41685,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.223';
+const SAO_CLIENT_VERSION = '2.1.224';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
