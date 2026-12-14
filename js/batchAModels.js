@@ -14,7 +14,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 // === POLCHO NAME & VARIANT FLAGS (Edit in 1 place to rename/switch!) ===
-export const FLOOR5_BOSS_NAME_V21207 = '이끼 포자 늪지 군주';
+export const FLOOR5_BOSS_NAME_V21207 = '포자 늪의 군주';
 export const FLOOR8_USE_KRAKEN_ALT_V21207 = false;
 
 // 12F Boss Name & Variant ('glacia' | 'ice_golem' | 'ice_dragon')
@@ -115,7 +115,7 @@ export const FLOOR20_COVER_PILLARS_V21210 = [
 
 // === BATCH D & E (23·24·25·27·28·29F) POLCHO NAME / VARIANT / SCALE CONSTANTS ===
 // 27F Boss renamed from '볼트론' -> '천둥의 대정령 볼테온' (Voltron trademark avoidance)
-export const FLOOR27_BOSS_NAME_V21211 = '천둥의 대정령 볼테온';
+export const FLOOR27_BOSS_NAME_V21211 = '뇌운의 폭풍 군주';
 
 export const FLOOR23_USE_MID_ALT_V21211 = false;
 export const FLOOR24_USE_MOB_ALT_V21211 = false;

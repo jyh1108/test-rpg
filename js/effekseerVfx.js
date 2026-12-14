@@ -9,7 +9,7 @@
 //   - Effects: 40 Effekseer official sample .efkpkg effects (CC0)
 // ==============================================================================
 
-const EFK_CACHE_VER = '21217';
+const EFK_CACHE_VER = '21218';
 const EFK_JS_URL = `./js/vendor/effekseer.min.js?v=${EFK_CACHE_VER}`;
 const EFK_WASM_URL = `./js/vendor/effekseer.wasm?v=${EFK_CACHE_VER}`;
 const EFK_ASSETS_DIR = './assets/effects/';
@@ -43,36 +43,36 @@ export const PLAYER_EFK_KEYS = [
 
 // Explicit 1~30F Floor-by-Floor Elemental Effect Mapping (Covers ALL 26 boss_*.efkpkg!)
 export const FLOOR_EFK_PROFILES_V21217 = {
-  1:  { elem: 'earth',   cast: 'boss_magic_circle', line: 'boss_earth_magic',    cone: 'boss_earth_magic',    burst: 'boss_rock',             slam: 'boss_shockwave', ult: 'boss_rock',             proj: 'boss_rock',             preload: ['boss_earth_magic', 'boss_rock', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  2:  { elem: 'wind',    cast: 'boss_magic_circle', line: 'boss_wind_magic',     cone: 'boss_wind_magic',     burst: 'boss_tornado',          slam: 'boss_shockwave', ult: 'boss_tornado',          proj: 'boss_wind_magic',       preload: ['boss_wind_magic', 'boss_tornado', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  3:  { elem: 'dark',    cast: 'boss_magic_circle', line: 'boss_dark_magic',     cone: 'boss_dark_magic',     burst: 'boss_dark',             slam: 'boss_shockwave', ult: 'boss_dark',             proj: 'boss_dark_magic',       preload: ['boss_dark_magic', 'boss_dark', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  4:  { elem: 'foxfire', cast: 'boss_magic_circle', line: 'boss_homing_laser',   cone: 'boss_flame',          burst: 'boss_fire_ball',        slam: 'boss_flame',     ult: 'boss_flame',            proj: 'boss_homing_laser',     tint: [105, 248, 255, 255], preload: ['boss_flame', 'boss_fire_ball', 'boss_homing_laser', 'boss_magic_circle', 'boss_shockwave', 'boss_death'] },
-  5:  { elem: 'earth',   cast: 'boss_magic_circle', line: 'boss_water_magic',    cone: 'boss_earth_magic',    burst: 'boss_rock',             slam: 'boss_shockwave', ult: 'boss_earth_magic',      proj: 'boss_water_magic',      preload: ['boss_earth_magic', 'boss_rock', 'boss_water_magic', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  6:  { elem: 'fire',    cast: 'boss_magic_circle', line: 'boss_flame',          cone: 'boss_fire_magic',     burst: 'boss_fire_ball',        slam: 'boss_shockwave', ult: 'boss_flame',            proj: 'boss_fire_ball',        preload: ['boss_fire_magic', 'boss_fire_ball', 'boss_flame', 'boss_magic_circle', 'boss_shockwave', 'boss_death'] },
-  7:  { elem: 'dark',    cast: 'boss_magic_circle', line: 'boss_dark_magic',     cone: 'boss_dark',           burst: 'boss_dark',             slam: 'boss_shockwave', ult: 'boss_dark_magic',       proj: 'boss_dark_magic',       preload: ['boss_dark_magic', 'boss_dark', 'boss_magic_circle', 'boss_shockwave', 'boss_death'] },
-  8:  { elem: 'water',   cast: 'boss_magic_circle', line: 'boss_water_magic',    cone: 'boss_water_magic',    burst: 'boss_water_impact',     slam: 'boss_shockwave', ult: 'boss_water_impact',     proj: 'boss_water_magic',      preload: ['boss_water_magic', 'boss_water_impact', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  9:  { elem: 'earth',   cast: 'boss_magic_circle', line: 'boss_flame',          cone: 'boss_earth_magic',    burst: 'boss_rock',             slam: 'boss_shockwave', ult: 'boss_rock',             proj: 'boss_rock',             preload: ['boss_earth_magic', 'boss_rock', 'boss_flame', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  10: { elem: 'fire',    cast: 'boss_magic_circle', line: 'boss_laser',          cone: 'boss_flame',          burst: 'boss_fire_magic',       slam: 'boss_shockwave', ult: 'boss_flame',            proj: 'boss_laser',            preload: ['boss_fire_magic', 'boss_flame', 'boss_laser', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  11: { elem: 'ice',     cast: 'boss_magic_circle', line: 'boss_ice_magic',      cone: 'boss_wind_magic',     burst: 'boss_icicle',           slam: 'boss_shockwave', ult: 'boss_icicle',           proj: 'boss_ice_magic',        preload: ['boss_ice_magic', 'boss_icicle', 'boss_wind_magic', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  12: { elem: 'ice',     cast: 'boss_magic_circle', line: 'boss_ice_magic',      cone: 'boss_ice_magic',      burst: 'boss_icicle',           slam: 'boss_shockwave', ult: 'boss_snowstorm',        proj: 'boss_icicle',           aura: 'boss_snowstorm', preload: ['boss_ice_magic', 'boss_icicle', 'boss_snowstorm', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  13: { elem: 'earth',   cast: 'boss_magic_circle', line: 'boss_light_magic',    cone: 'boss_earth_magic',    burst: 'boss_tornado',          slam: 'boss_shockwave', ult: 'boss_tornado',          proj: 'boss_light_magic',      preload: ['boss_earth_magic', 'boss_tornado', 'boss_light_magic', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  14: { elem: 'dark',    cast: 'boss_magic_circle', line: 'boss_dark_magic',     cone: 'boss_dark_magic',     burst: 'boss_rock',             slam: 'boss_shockwave', ult: 'boss_dark_magic',       proj: 'boss_dark_magic',       preload: ['boss_dark_magic', 'boss_rock', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  15: { elem: 'water',   cast: 'boss_magic_circle', line: 'boss_water_magic',    cone: 'boss_dark_magic',     burst: 'boss_water_impact',     slam: 'boss_tornado',   ult: 'boss_water_impact',     proj: 'boss_water_magic',      preload: ['boss_water_magic', 'boss_water_impact', 'boss_tornado', 'boss_dark_magic', 'boss_magic_circle', 'boss_death'] },
-  16: { elem: 'light',   cast: 'boss_magic_circle', line: 'boss_laser',          cone: 'boss_light_magic',    burst: 'boss_holy',             slam: 'boss_shockwave', ult: 'boss_holy',             proj: 'boss_laser',            preload: ['boss_light_magic', 'boss_holy', 'boss_laser', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  17: { elem: 'wind',    cast: 'boss_magic_circle', line: 'boss_wind_magic',     cone: 'boss_light_magic',    burst: 'boss_tornado',          slam: 'boss_shockwave', ult: 'boss_tornado',          proj: 'boss_wind_magic',       preload: ['boss_wind_magic', 'boss_light_magic', 'boss_tornado', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  18: { elem: 'earth',   cast: 'boss_magic_circle', line: 'boss_earth_magic',    cone: 'boss_holy',           burst: 'boss_rock',             slam: 'boss_shockwave', ult: 'boss_holy',             proj: 'boss_earth_magic',      preload: ['boss_earth_magic', 'boss_rock', 'boss_holy', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  19: { elem: 'fire',    cast: 'boss_magic_circle', line: 'boss_flame',          cone: 'boss_fire_magic',     burst: 'boss_fire_ball',        slam: 'boss_shockwave', ult: 'boss_magma_aura',       proj: 'boss_fire_ball',        aura: 'boss_magma_aura', preload: ['boss_fire_magic', 'boss_fire_ball', 'boss_flame', 'boss_magma_aura', 'boss_laser', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  20: { elem: 'earth',   cast: 'boss_magic_circle', line: 'boss_laser',          cone: 'boss_earth_magic',    burst: 'boss_rock',             slam: 'boss_shockwave', ult: 'boss_rock',             proj: 'boss_laser',            preload: ['boss_earth_magic', 'boss_rock', 'boss_shockwave', 'boss_laser', 'boss_magic_circle', 'boss_death'] },
-  21: { elem: 'light',   cast: 'boss_magic_circle', line: 'boss_wind_magic',     cone: 'boss_light_magic',    burst: 'boss_holy',             slam: 'boss_tornado',   ult: 'boss_holy',             proj: 'boss_wind_magic',       preload: ['boss_light_magic', 'boss_holy', 'boss_wind_magic', 'boss_tornado', 'boss_magic_circle', 'boss_death'] },
-  22: { elem: 'light',   cast: 'boss_magic_circle', line: 'boss_laser',          cone: 'boss_light_magic',    burst: 'boss_homing_laser',     slam: 'boss_meteo',     ult: 'boss_meteo',            proj: 'boss_homing_laser',     preload: ['boss_magic_circle', 'boss_laser', 'boss_homing_laser', 'boss_light_magic', 'boss_meteo', 'boss_death'] },
-  23: { elem: 'thunder', cast: 'boss_magic_circle', line: 'boss_laser',          cone: 'boss_thunder_magic',  burst: 'boss_homing_laser',     slam: 'boss_shockwave', ult: 'boss_laser',            proj: 'boss_homing_laser',     preload: ['boss_thunder_magic', 'boss_laser', 'boss_homing_laser', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  24: { elem: 'water',   cast: 'boss_magic_circle', line: 'boss_water_magic',    cone: 'boss_water_magic',    burst: 'boss_water_impact',     slam: 'boss_shockwave', ult: 'boss_tornado',          proj: 'boss_water_magic',      preload: ['boss_water_magic', 'boss_water_impact', 'boss_tornado', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  25: { elem: 'wind',    cast: 'boss_magic_circle', line: 'boss_wind_magic',     cone: 'boss_light_magic',    burst: 'boss_tornado',          slam: 'boss_shockwave', ult: 'boss_tornado',          proj: 'boss_wind_magic',       preload: ['boss_wind_magic', 'boss_tornado', 'boss_light_magic', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  26: { elem: 'dark',    cast: 'boss_magic_circle', line: 'boss_dark_magic',     cone: 'boss_dark',           burst: 'boss_dark',             slam: 'boss_shockwave', ult: 'boss_dark_magic',       proj: 'boss_dark_magic',       preload: ['boss_dark_magic', 'boss_dark', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  27: { elem: 'thunder', cast: 'boss_magic_circle', line: 'boss_thunder_magic',  cone: 'boss_thunder',        burst: 'boss_lightning_strike', slam: 'boss_shockwave', ult: 'boss_lightning_strike', proj: 'boss_thunder',          preload: ['boss_thunder_magic', 'boss_lightning_strike', 'boss_thunder', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  28: { elem: 'lava',    cast: 'boss_magic_circle', line: 'boss_flame',          cone: 'boss_flame',          burst: 'boss_fire_ball',        slam: 'boss_shockwave', ult: 'boss_meteo',            proj: 'boss_fire_ball',        aura: 'boss_magma_aura', preload: ['boss_magma_aura', 'boss_flame', 'boss_fire_ball', 'boss_meteo', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  29: { elem: 'light',   cast: 'boss_magic_circle', line: 'boss_laser',          cone: 'boss_light_magic',    burst: 'boss_holy',             slam: 'boss_shockwave', ult: 'boss_holy',             proj: 'boss_light_magic',      preload: ['boss_light_magic', 'boss_holy', 'boss_laser', 'boss_shockwave', 'boss_magic_circle', 'boss_death'] },
-  30: { elem: 'chaos',   cast: 'boss_magic_circle', line: 'boss_laser',          cone: 'boss_flame',          burst: 'boss_lightning_strike', slam: 'boss_shockwave', ult: 'boss_meteo',            proj: 'boss_fire_ball',        aura: 'boss_dark', preload: ['boss_fire_ball', 'boss_flame', 'boss_icicle', 'boss_snowstorm', 'boss_lightning_strike', 'boss_thunder', 'boss_dark', 'boss_meteo', 'boss_laser', 'boss_magic_circle', 'boss_shockwave', 'boss_death'] }
+  1:  { elem: 'earth',   cast: null, line: 'boss_earth_magic',    cone: 'boss_earth_magic',    burst: 'boss_rock',             slam: 'boss_shockwave', ult: 'boss_rock',             proj: 'boss_rock',             preload: ['boss_earth_magic', 'boss_rock', 'boss_shockwave', 'boss_death'] },
+  2:  { elem: 'wind',    cast: null, line: 'boss_wind_magic',     cone: 'boss_wind_magic',     burst: 'boss_tornado',          slam: 'boss_shockwave', ult: 'boss_tornado',          proj: 'boss_wind_magic',       preload: ['boss_wind_magic', 'boss_tornado', 'boss_shockwave', 'boss_death'] },
+  3:  { elem: 'dark',    cast: null, line: 'boss_dark_magic',     cone: 'boss_dark_magic',     burst: 'boss_dark',             slam: 'boss_shockwave', ult: 'boss_dark',             proj: 'boss_dark_magic',       preload: ['boss_dark_magic', 'boss_dark', 'boss_shockwave', 'boss_death'] },
+  4:  { elem: 'foxfire', cast: null, line: 'boss_homing_laser',   cone: 'boss_flame',          burst: 'boss_fire_ball',        slam: 'boss_flame',     ult: 'boss_flame',            proj: 'boss_homing_laser',     tint: [105, 248, 255, 255], preload: ['boss_flame', 'boss_fire_ball', 'boss_homing_laser', 'boss_shockwave', 'boss_death'] },
+  5:  { elem: 'earth',   cast: null, line: 'boss_water_magic',    cone: 'boss_earth_magic',    burst: 'boss_rock',             slam: 'boss_shockwave', ult: 'boss_earth_magic',      proj: 'boss_water_magic',      preload: ['boss_earth_magic', 'boss_rock', 'boss_water_magic', 'boss_shockwave', 'boss_death'] },
+  6:  { elem: 'fire',    cast: null, line: 'boss_flame',          cone: 'boss_fire_magic',     burst: 'boss_fire_ball',        slam: 'boss_shockwave', ult: 'boss_flame',            proj: 'boss_fire_ball',        preload: ['boss_fire_magic', 'boss_fire_ball', 'boss_flame', 'boss_shockwave', 'boss_death'] },
+  7:  { elem: 'dark',    cast: null, line: 'boss_dark_magic',     cone: 'boss_dark',           burst: 'boss_dark',             slam: 'boss_shockwave', ult: 'boss_dark_magic',       proj: 'boss_dark_magic',       preload: ['boss_dark_magic', 'boss_dark', 'boss_shockwave', 'boss_death'] },
+  8:  { elem: 'water',   cast: null, line: 'boss_water_magic',    cone: 'boss_water_magic',    burst: 'boss_water_impact',     slam: 'boss_shockwave', ult: 'boss_water_impact',     proj: 'boss_water_magic',      preload: ['boss_water_magic', 'boss_water_impact', 'boss_shockwave', 'boss_death'] },
+  9:  { elem: 'earth',   cast: null, line: 'boss_flame',          cone: 'boss_earth_magic',    burst: 'boss_rock',             slam: 'boss_shockwave', ult: 'boss_rock',             proj: 'boss_rock',             preload: ['boss_earth_magic', 'boss_rock', 'boss_flame', 'boss_shockwave', 'boss_death'] },
+  10: { elem: 'fire',    cast: null, line: 'boss_laser',          cone: 'boss_flame',          burst: 'boss_fire_magic',       slam: 'boss_shockwave', ult: 'boss_flame',            proj: 'boss_laser',            preload: ['boss_fire_magic', 'boss_flame', 'boss_laser', 'boss_shockwave', 'boss_death'] },
+  11: { elem: 'ice',     cast: null, line: 'boss_ice_magic',      cone: 'boss_wind_magic',     burst: 'boss_icicle',           slam: 'boss_shockwave', ult: 'boss_icicle',           proj: 'boss_ice_magic',        preload: ['boss_ice_magic', 'boss_icicle', 'boss_wind_magic', 'boss_shockwave', 'boss_death'] },
+  12: { elem: 'ice',     cast: null, line: 'boss_ice_magic',      cone: 'boss_ice_magic',      burst: 'boss_icicle',           slam: 'boss_shockwave', ult: 'boss_snowstorm',        proj: 'boss_icicle',           aura: 'boss_snowstorm', preload: ['boss_ice_magic', 'boss_icicle', 'boss_snowstorm', 'boss_shockwave', 'boss_death'] },
+  13: { elem: 'earth',   cast: null, line: 'boss_light_magic',    cone: 'boss_earth_magic',    burst: 'boss_tornado',          slam: 'boss_shockwave', ult: 'boss_tornado',          proj: 'boss_light_magic',      preload: ['boss_earth_magic', 'boss_tornado', 'boss_light_magic', 'boss_shockwave', 'boss_death'] },
+  14: { elem: 'dark',    cast: null, line: 'boss_dark_magic',     cone: 'boss_dark_magic',     burst: 'boss_rock',             slam: 'boss_shockwave', ult: 'boss_dark_magic',       proj: 'boss_dark_magic',       preload: ['boss_dark_magic', 'boss_rock', 'boss_shockwave', 'boss_death'] },
+  15: { elem: 'water',   cast: null, line: 'boss_water_magic',    cone: 'boss_dark_magic',     burst: 'boss_water_impact',     slam: 'boss_tornado',   ult: 'boss_water_impact',     proj: 'boss_water_magic',      preload: ['boss_water_magic', 'boss_water_impact', 'boss_tornado', 'boss_dark_magic', 'boss_death'] },
+  16: { elem: 'light',   cast: null, line: 'boss_laser',          cone: 'boss_light_magic',    burst: 'boss_holy',             slam: 'boss_shockwave', ult: 'boss_holy',             proj: 'boss_laser',            preload: ['boss_light_magic', 'boss_holy', 'boss_laser', 'boss_shockwave', 'boss_death'] },
+  17: { elem: 'wind',    cast: null, line: 'boss_wind_magic',     cone: 'boss_light_magic',    burst: 'boss_tornado',          slam: 'boss_shockwave', ult: 'boss_tornado',          proj: 'boss_wind_magic',       preload: ['boss_wind_magic', 'boss_light_magic', 'boss_tornado', 'boss_shockwave', 'boss_death'] },
+  18: { elem: 'earth',   cast: null, line: 'boss_earth_magic',    cone: 'boss_holy',           burst: 'boss_rock',             slam: 'boss_shockwave', ult: 'boss_holy',             proj: 'boss_earth_magic',      preload: ['boss_earth_magic', 'boss_rock', 'boss_holy', 'boss_shockwave', 'boss_death'] },
+  19: { elem: 'fire',    cast: null, line: 'boss_flame',          cone: 'boss_fire_magic',     burst: 'boss_fire_ball',        slam: 'boss_shockwave', ult: 'boss_magma_aura',       proj: 'boss_fire_ball',        aura: 'boss_magma_aura', preload: ['boss_fire_magic', 'boss_fire_ball', 'boss_flame', 'boss_magma_aura', 'boss_laser', 'boss_shockwave', 'boss_death'] },
+  20: { elem: 'earth',   cast: null, line: 'boss_laser',          cone: 'boss_earth_magic',    burst: 'boss_rock',             slam: 'boss_shockwave', ult: 'boss_rock',             proj: 'boss_laser',            preload: ['boss_earth_magic', 'boss_rock', 'boss_shockwave', 'boss_laser', 'boss_death'] },
+  21: { elem: 'light',   cast: null, line: 'boss_wind_magic',     cone: 'boss_light_magic',    burst: 'boss_holy',             slam: 'boss_tornado',   ult: 'boss_holy',             proj: 'boss_wind_magic',       preload: ['boss_light_magic', 'boss_holy', 'boss_wind_magic', 'boss_tornado', 'boss_death'] },
+  22: { elem: 'light',   cast: null, line: 'boss_laser',          cone: 'boss_light_magic',    burst: 'boss_homing_laser',     slam: 'boss_meteo',     ult: 'boss_meteo',            proj: 'boss_homing_laser',     preload: ['boss_laser', 'boss_homing_laser', 'boss_light_magic', 'boss_meteo', 'boss_death'] },
+  23: { elem: 'thunder', cast: null, line: 'boss_laser',          cone: 'boss_thunder_magic',  burst: 'boss_homing_laser',     slam: 'boss_shockwave', ult: 'boss_laser',            proj: 'boss_homing_laser',     preload: ['boss_thunder_magic', 'boss_laser', 'boss_homing_laser', 'boss_shockwave', 'boss_death'] },
+  24: { elem: 'water',   cast: null, line: 'boss_water_magic',    cone: 'boss_water_magic',    burst: 'boss_water_impact',     slam: 'boss_shockwave', ult: 'boss_tornado',          proj: 'boss_water_magic',      preload: ['boss_water_magic', 'boss_water_impact', 'boss_tornado', 'boss_shockwave', 'boss_death'] },
+  25: { elem: 'wind',    cast: null, line: 'boss_wind_magic',     cone: 'boss_light_magic',    burst: 'boss_tornado',          slam: 'boss_shockwave', ult: 'boss_tornado',          proj: 'boss_wind_magic',       preload: ['boss_wind_magic', 'boss_tornado', 'boss_light_magic', 'boss_shockwave', 'boss_death'] },
+  26: { elem: 'dark',    cast: null, line: 'boss_dark_magic',     cone: 'boss_dark',           burst: 'boss_dark',             slam: 'boss_shockwave', ult: 'boss_dark_magic',       proj: 'boss_dark_magic',       preload: ['boss_dark_magic', 'boss_dark', 'boss_shockwave', 'boss_death'] },
+  27: { elem: 'thunder', cast: null, line: 'boss_thunder_magic',  cone: 'boss_thunder',        burst: 'boss_lightning_strike', slam: 'boss_shockwave', ult: 'boss_lightning_strike', proj: 'boss_thunder',          preload: ['boss_thunder_magic', 'boss_lightning_strike', 'boss_thunder', 'boss_shockwave', 'boss_death'] },
+  28: { elem: 'lava',    cast: null, line: 'boss_flame',          cone: 'boss_flame',          burst: 'boss_fire_ball',        slam: 'boss_shockwave', ult: 'boss_meteo',            proj: 'boss_fire_ball',        aura: 'boss_magma_aura', preload: ['boss_magma_aura', 'boss_flame', 'boss_fire_ball', 'boss_meteo', 'boss_shockwave', 'boss_death'] },
+  29: { elem: 'light',   cast: null, line: 'boss_laser',          cone: 'boss_light_magic',    burst: 'boss_holy',             slam: 'boss_shockwave', ult: 'boss_holy',             proj: 'boss_light_magic',      preload: ['boss_light_magic', 'boss_holy', 'boss_laser', 'boss_shockwave', 'boss_death'] },
+  30: { elem: 'chaos',   cast: null, line: 'boss_laser',          cone: 'boss_flame',          burst: 'boss_lightning_strike', slam: 'boss_shockwave', ult: 'boss_meteo',            proj: 'boss_fire_ball',        aura: 'boss_dark', preload: ['boss_fire_ball', 'boss_flame', 'boss_icicle', 'boss_snowstorm', 'boss_lightning_strike', 'boss_thunder', 'boss_dark', 'boss_meteo', 'boss_laser', 'boss_shockwave', 'boss_death'] }
 };
 
 // Player skill ID -> Effekseer effect key mapping (Covers ALL 14 player_*.efkpkg!)
@@ -480,7 +480,7 @@ export function createEffekseerVfxManager() {
   }
 
   function play(key, opts = {}) {
-    if (!ready || !ctx || !key) return false;
+    if (!ready || !ctx || !key || key === 'boss_magic_circle') return false;
     const efk = loadedEffects.get(key);
     if (!efk || !efk.isLoaded) {
       if (!failedKeys.has(key) && !loadingPromises.has(key)) loadEffectKey(key, 5500);
@@ -551,8 +551,10 @@ export function createEffekseerVfxManager() {
   }
 
   function playBossPattern(floorNum, role = 'burst', opts = {}) {
+    if (role === 'cast') return false;
     const prof = getFloorProfile(floorNum);
     const key = prof[role] || prof.burst || 'boss_shockwave';
+    if (!key || key === 'boss_magic_circle') return false;
     const scale = (opts.scale || 1.0) * (role === 'ult' ? 1.55 : (role === 'cast' ? 1.25 : 1.15));
     return play(key, {
       ...opts,
@@ -567,9 +569,20 @@ export function createEffekseerVfxManager() {
   }
 
   let _basicComboToggle = 0;
-  function playPlayerAttack(skillObj, weaponTypeId, x, y, z, aimX, aimZ, isUlt = false, skillLv = 1, isMage = false) {
+  function playPlayerAttack(skillObj, weaponTypeId, x, y, z, aimX, aimZ, isUlt = false, skillLv = 1, isMage = false, targetPos = null) {
     const rotY = Math.atan2(aimX || 0, aimZ || 1);
     const lvMult = 1.0 + Math.min(0.45, (Math.max(1, skillLv || 1) - 1) * 0.05) + (isUlt ? 0.35 : 0);
+    const reachOff = !skillObj
+      ? ((weaponTypeId === 'greatsword' || weaponTypeId === 'rapier') ? 0.98 : 0.78)
+      : ((weaponTypeId === 'greatsword' || weaponTypeId === 'rapier') ? 1.15 : 0.92);
+    let sx = x + (aimX || 0) * reachOff;
+    let sz = z + (aimZ || 0) * reachOff;
+    if (targetPos && typeof targetPos.x === 'number' && typeof targetPos.z === 'number') {
+      // Anchor right at the strike center / blade-to-target contact zone!
+      sx = targetPos.x;
+      sz = targetPos.z;
+    }
+    const sy = y + 1.02;
     if (!skillObj) {
       let key = 'player_sword1';
       if (isMage) key = 'player_magic_sword';
@@ -579,23 +592,24 @@ export function createEffekseerVfxManager() {
         key = seq[(_basicComboToggle++) % seq.length];
       }
       return play(key, {
-        x: x + (aimX || 0) * 1.1, y: y + 1.05, z: z + (aimZ || 0) * 1.1,
-        rotY, scale: 0.72, speed: 1.25, rateLimitMs: 110, rateTag: 'player_basic'
+        x: sx, y: sy, z: sz,
+        rotY, scale: 0.70, speed: 1.25, rateLimitMs: 100, rateTag: 'player_basic'
       });
     }
     const key = isMage ? 'player_magic_sword' : (PLAYER_SKILL_EFK_MAP[skillObj.id] || 'player_sword_sacred');
     return play(key, {
-      x: x + (aimX || 0) * 1.35, y: y + 1.05, z: z + (aimZ || 0) * 1.35,
-      rotY, scale: 0.92 * lvMult, speed: 1.12, rateLimitMs: 90, rateTag: `sk_${skillObj.id}`
+      x: sx, y: sy, z: sz,
+      rotY, scale: 0.88 * lvMult, speed: 1.15, rateLimitMs: 140, rateTag: `sk_${skillObj.id}`
     });
   }
 
-  function playPlayerHit(x, y, z, isCritOrSkill = false) {
+  function playPlayerHit(x, worldY, z, isCritOrSkill = false) {
+    // V21.218: Uses exact worldY at blade-to-target surface contact (zero spurious +1.0 offset!)
     return play(isCritOrSkill ? 'player_impact' : 'player_hit', {
-      x, y: y + 1.0, z,
-      scale: isCritOrSkill ? 0.95 : 0.70,
-      speed: 1.2,
-      rateLimitMs: isCritOrSkill ? 75 : 120,
+      x, y: Math.max(0.25, Number(worldY) || 1.05), z,
+      scale: isCritOrSkill ? 0.92 : 0.68,
+      speed: 1.22,
+      rateLimitMs: isCritOrSkill ? 75 : 115,
       rateTag: isCritOrSkill ? 'hit_imp' : 'hit_norm'
     });
   }

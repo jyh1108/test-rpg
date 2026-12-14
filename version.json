@@ -1,9 +1,9 @@
 {
-  "version": "2.1.217",
+  "version": "2.1.218",
   "releasedAt": "2026-12-14",
   "maintenance": true,
   "maintenanceTitle": "점검 중 입니다.",
-  "maintenanceMessage": "현재 서버 점검 및 Effekseer WebGL 런타임 · 1~30F 전 층 보스/플레이어 이펙트 40종 업데이트 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
+  "maintenanceMessage": "현재 서버 점검 및 스킬 임팩트 위치/타이밍 보정 · 보스/스킬명 개편 · 보스 마법진 제거 · 원본 스킬 아이콘 복원 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
-  "note": "Effekseer WebGL v1.70e(MIT) + 공식 샘플 이펙트 40종(CC0) 통합: ① 1~30F 전 층 속성별 보스 패턴 매핑(화염/용암/얼음/물/뇌전/어둠/빛/대지/바람/운석/마법진/레이저/충격파/사망 + 4F 청백 여우불 틴트) ② 플레이어 14종 기본검격·속성검기·마법검·창·타격·회복·실드 연동 ③ 층별 lazy load(동시 12개 상한·거리 컬링·대형 1개 제한·타임아웃 시 기존 코드 VFX 자동 폴백) ④ 크레딧 누적(총 108종)"
+  "note": "1) 스킬 모션 유지 + 임팩트/Effekseer 이펙트 실제 타격 프레임(executeBladeContact/dealSkillAreaStrike) 및 적 정면 접촉 표면/지면 높이 정밀 동기화 2) 1~30F 보스명 & 6무기 36스킬명 자연스러운 한국어 RPG 명칭으로 전면 개편 3) 보스 시전/등장/페이즈 소환진·마법진(boss_magic_circle & spawnRuneCircle) 완전 제거 4) 스킬 아이콘 로더를 기존 원본 ./assets/skills/*.png 방식으로 원복"
 }

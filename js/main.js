@@ -324,40 +324,40 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   // Master 1~30F Catalog (1~10F active/resource-gated, 11~30F structured & locked)
   const AINCRAD_FLOOR_CATALOG_V21201 = [
     // === 1~10F (Tier 1) ===
-    { floor: 1,  legacyFloor: 1,  hasGlb: true,  name: '숲의 폭군 자이언트 보어',   theme: '에메랄드 숲 · 멧돼지 서식지',   dgName: '에메랄드 들멧돼지 숲',    mobName: '성난 들멧돼지',       midBossName: '폭주한 거대 멧돼지',      icon: '🐗' },
-    { floor: 2,  legacyFloor: 11, hasGlb: true,  name: '은빛 송곳니 웨어울프 군주', theme: '안개 소나무 숲 · 늑대·웨어울프', dgName: '안개 늑대 숲길',          mobName: '회색 숲 늑대',        midBossName: '무리의 알파 늑대',        icon: '🐺' },
-    { floor: 3,  legacyFloor: 2,  hasGlb: true,  name: '그림자 고블린 암살자',      theme: '붉은 숲길 · 고블린 야영지',     dgName: '고블린 약탈단 숲길',      mobName: '쌍검 고블린 약탈자',  midBossName: '고블린 정찰대장',         icon: '🗡️' },
+    { floor: 1,  legacyFloor: 1,  hasGlb: true,  name: '숲의 폭군 대멧돼지',   theme: '에메랄드 숲 · 멧돼지 서식지',   dgName: '에메랄드 들멧돼지 숲',    mobName: '성난 들멧돼지',       midBossName: '폭주한 거대 멧돼지',      icon: '🐗' },
+    { floor: 2,  legacyFloor: 11, hasGlb: true,  name: '은빛 송곳니 늑대군주', theme: '안개 소나무 숲 · 늑대·웨어울프', dgName: '안개 늑대 숲길',          mobName: '회색 숲 늑대',        midBossName: '무리의 알파 늑대',        icon: '🐺' },
+    { floor: 3,  legacyFloor: 2,  hasGlb: true,  name: '그림자 암살자 고블린',      theme: '붉은 숲길 · 고블린 야영지',     dgName: '고블린 약탈단 숲길',      mobName: '쌍검 고블린 약탈자',  midBossName: '고블린 정찰대장',         icon: '🗡️' },
     // TODO(polcho): 4F midBossName '송곳니 들개 대장' kept unchanged until '홍염 여우 대장' proposal is approved
-    { floor: 4,  legacyFloor: 12, hasGlb: true,  name: '구미호 큐비',    theme: '황혼 구릉지 · 여우·구미호 굴',  dgName: '황혼 여우 구릉',          mobName: '붉은 여우',           midBossName: '송곳니 들개 대장',        icon: '🦊' },
+    { floor: 4,  legacyFloor: 12, hasGlb: true,  name: '홍련의 구미호',    theme: '황혼 구릉지 · 여우·구미호 굴',  dgName: '황혼 여우 구릉',          mobName: '붉은 여우',           midBossName: '송곳니 들개 대장',        icon: '🦊' },
     // TODO(polcho): 5F boss name configurable via FLOOR5_BOSS_NAME_V21207; midBoss uses temp enlarged mushroom_mob
     { floor: 5,  legacyFloor: 13, hasGlb: true,  name: FLOOR5_BOSS_NAME_V21207,     theme: '습지 포자림 · 슬라임·버섯 군락', dgName: '포자 버섯 습지',          mobName: '독포자 슬라임·버섯',  midBossName: '거대 왕포자 버섯',        icon: '🍄' },
-    { floor: 6,  legacyFloor: 3,  hasGlb: true,  name: '고블린 대마법사',           theme: '화산 룬 폐허 · 마그마 고블린',  dgName: '화산 마그마 단층',        mobName: '마그마 고블린',       midBossName: '마그마 고블린 대장',      icon: '🔮' },
-    { floor: 7,  legacyFloor: 14, hasGlb: true,  name: '암흑 거미 여왕 아라크네',   theme: '침묵의 석회동굴 · 박쥐·거미',   dgName: '박쥐·거미 지하동굴',      mobName: '동굴 박쥐·독거미',    midBossName: '거대 맹독 거미',          icon: '🕷️' },
-    { floor: 8,  legacyFloor: 15, hasGlb: true,  name: FLOOR8_USE_KRAKEN_ALT_V21207 ? '심해 거대 크라켄' : '심해 집게 거대 갑각왕', theme: '산호 해안 석호 · 게·어인 전사', dgName: '산호 해안 석호', mobName: '갑각 게·어인 전사', midBossName: '거대 암초 갑각수', icon: '🦀' },
-    { floor: 9,  legacyFloor: 4,  hasGlb: true,  name: '철퇴 오크 군주',            theme: '오크 황무지 · 철퇴 투기장',     dgName: '오크 전초 기지',          mobName: '오크 한손검 전사',    midBossName: '오크 쌍두 대장',          icon: '🪓' },
-    { floor: 10, legacyFloor: 16, hasGlb: true,  name: '심홍의 관문 수호 기사',     theme: '10층 관문 성채 · 기사형 보스',  dgName: '관문 수호 기사단 요새',   mobName: '강철 근위 병사',      midBossName: '성채 선봉 기사',          icon: '🛡️' },
+    { floor: 6,  legacyFloor: 3,  hasGlb: true,  name: '화염술사 고블린 군주',           theme: '화산 룬 폐허 · 마그마 고블린',  dgName: '화산 마그마 단층',        mobName: '마그마 고블린',       midBossName: '마그마 고블린 대장',      icon: '🔮' },
+    { floor: 7,  legacyFloor: 14, hasGlb: true,  name: '심연의 거미 여왕',   theme: '침묵의 석회동굴 · 박쥐·거미',   dgName: '박쥐·거미 지하동굴',      mobName: '동굴 박쥐·독거미',    midBossName: '거대 맹독 거미',          icon: '🕷️' },
+    { floor: 8,  legacyFloor: 15, hasGlb: true,  name: FLOOR8_USE_KRAKEN_ALT_V21207 ? '심해의 거대 크라켄' : '산호 해안의 갑각왕', theme: '산호 해안 석호 · 게·어인 전사', dgName: '산호 해안 석호', mobName: '갑각 게·어인 전사', midBossName: '거대 암초 갑각수', icon: '🦀' },
+    { floor: 9,  legacyFloor: 4,  hasGlb: true,  name: '강철 철퇴의 오크 대족장',            theme: '오크 황무지 · 철퇴 투기장',     dgName: '오크 전초 기지',          mobName: '오크 한손검 전사',    midBossName: '오크 쌍두 대장',          icon: '🪓' },
+    { floor: 10, legacyFloor: 16, hasGlb: true,  name: '심홍의 성채 수호기사',     theme: '10층 관문 성채 · 기사형 보스',  dgName: '관문 수호 기사단 요새',   mobName: '강철 근위 병사',      midBossName: '성채 선봉 기사',          icon: '🛡️' },
     // === 11~20F (Tier 2 · 11·12·13·14·15·16·17·18F Playable, 19~20F Resource-Locked) ===
-    { floor: 11, legacyFloor: 17, hasGlb: true,  name: '백설의 서리 늑대 군주',     theme: '만년설 협곡 · 설원 늑대',       dgName: '설원 늑대 협곡',          mobName: '설원 늑대',           midBossName: '서리 송곳니 우두머리',    icon: '🐺' },
-    { floor: 12, legacyFloor: 18, hasGlb: true,  name: '프로스트바운드 콜로서스',    theme: '빙하 수정 동굴 · 얼음 정령',    dgName: '빙하 정령 동굴',          mobName: '얼음 정령',           midBossName: '상급 빙결 정령',          icon: '❄️' },
-    { floor: 13, legacyFloor: 19, hasGlb: true,  name: '사막 왕릉의 미라 파라오',   theme: '모래폭풍 유적 · 전갈·미라',     dgName: '고대 모래 왕릉',          mobName: '사막 전갈·미라',      midBossName: '저주받은 전갈 수호자',    icon: '🦂' },
-    { floor: 14, legacyFloor: 5,  hasGlb: true,  name: '잿빛 거인 트롤',            theme: '잿빛 안개 묘지 · 구울·트롤',    dgName: '잿빛 구울 묘지',          mobName: '굶주린 구울',         midBossName: '폭식하는 구울 대장',      icon: '🪨' },
-    { floor: 15, legacyFloor: 9,  hasGlb: true,  name: '저주받은 유령 선장',        theme: '침몰한 유령선 부두 · 해적단',   dgName: '유령선 선착장',           mobName: '심해 문어 선원',      midBossName: '심해 문어 항해사',        icon: '⚓' },
-    { floor: 16, legacyFloor: 20, hasGlb: true,  name: '수정 핵 크리스탈 골렘',     theme: '자수정 광맥 · 크리스탈 골렘',   dgName: '자수정 결정 광산',        mobName: FLOOR16_MOB_NAME_V21208, midBossName: '거대 자수정 골렘',      icon: '💎' },
-    { floor: 17, legacyFloor: 8,  hasGlb: true,  name: '만개의 수호자 꽃 나무골렘', theme: '고대 늪이끼 습지 · 꽃 거신',    dgName: '고대 늪이끼 습지',        mobName: '늪이끼 골렘',         midBossName: '고대 늪지 거신 골렘',     icon: '🌸' },
-    { floor: 18, legacyFloor: 6,  hasGlb: true,  name: '고대 뿌리 거신',            theme: '고대 세계수의 숲 · 나무 거신',  dgName: '고대 세계수의 숲',        mobName: '고대 나무 골렘',      midBossName: '거대 이끼 나무 골렘',     icon: '🌿' },
-    { floor: 19, legacyFloor: 21, hasGlb: true,  name: '콜로설 드래곤',   theme: '용암 분화구 · 화염 도마뱀',     dgName: '용암 도마뱀 화구',        mobName: '화염 도마뱀',             midBossName: '불꽃 비늘 도마뱀 대장', icon: '🦎' },
-    { floor: 20, legacyFloor: 22, hasGlb: true,  name: '캐슬 골렘',  theme: '20층 중층 관문 · 관문 회랑',    dgName: '중층 관문 거신 회랑',     mobName: FLOOR20_MOB_NAME_V21210,   midBossName: '중층 파수꾼 골렘',      icon: '🗿' },
+    { floor: 11, legacyFloor: 17, hasGlb: true,  name: '만년설의 서리 늑대왕',     theme: '만년설 협곡 · 설원 늑대',       dgName: '설원 늑대 협곡',          mobName: '설원 늑대',           midBossName: '서리 송곳니 우두머리',    icon: '🐺' },
+    { floor: 12, legacyFloor: 18, hasGlb: true,  name: '서리 거신 글라시아',    theme: '빙하 수정 동굴 · 얼음 정령',    dgName: '빙하 정령 동굴',          mobName: '얼음 정령',           midBossName: '상급 빙결 정령',          icon: '❄️' },
+    { floor: 13, legacyFloor: 19, hasGlb: true,  name: '모래 왕릉의 불멸 파라오',   theme: '모래폭풍 유적 · 전갈·미라',     dgName: '고대 모래 왕릉',          mobName: '사막 전갈·미라',      midBossName: '저주받은 전갈 수호자',    icon: '🦂' },
+    { floor: 14, legacyFloor: 5,  hasGlb: true,  name: '잿빛 묘지의 거인 트롤',            theme: '잿빛 안개 묘지 · 구울·트롤',    dgName: '잿빛 구울 묘지',          mobName: '굶주린 구울',         midBossName: '폭식하는 구울 대장',      icon: '🪨' },
+    { floor: 15, legacyFloor: 9,  hasGlb: true,  name: '유령선의 저주받은 선장',        theme: '침몰한 유령선 부두 · 해적단',   dgName: '유령선 선착장',           mobName: '심해 문어 선원',      midBossName: '심해 문어 항해사',        icon: '⚓' },
+    { floor: 16, legacyFloor: 20, hasGlb: true,  name: '자수정 광맥의 수정 거신',     theme: '자수정 광맥 · 크리스탈 골렘',   dgName: '자수정 결정 광산',        mobName: FLOOR16_MOB_NAME_V21208, midBossName: '거대 자수정 골렘',      icon: '💎' },
+    { floor: 17, legacyFloor: 8,  hasGlb: true,  name: '만개한 숲의 꽃 수호자', theme: '고대 늪이끼 습지 · 꽃 거신',    dgName: '고대 늪이끼 습지',        mobName: '늪이끼 골렘',         midBossName: '고대 늪지 거신 골렘',     icon: '🌸' },
+    { floor: 18, legacyFloor: 6,  hasGlb: true,  name: '세계수의 고대 거신',            theme: '고대 세계수의 숲 · 나무 거신',  dgName: '고대 세계수의 숲',        mobName: '고대 나무 골렘',      midBossName: '거대 이끼 나무 골렘',     icon: '🌿' },
+    { floor: 19, legacyFloor: 21, hasGlb: true,  name: '홍련의 화염룡',   theme: '용암 분화구 · 화염 도마뱀',     dgName: '용암 도마뱀 화구',        mobName: '화염 도마뱀',             midBossName: '불꽃 비늘 도마뱀 대장', icon: '🦎' },
+    { floor: 20, legacyFloor: 22, hasGlb: true,  name: '중층 관문의 성채 거신',  theme: '20층 중층 관문 · 관문 회랑',    dgName: '중층 관문 거신 회랑',     mobName: FLOOR20_MOB_NAME_V21210,   midBossName: '중층 파수꾼 골렘',      icon: '🗿' },
     // === 21~30F (Tier 3 · 21·22F Playable, 23~30F Locked) ===
-    { floor: 21, legacyFloor: 23, hasGlb: true,  name: '천공 정원의 수호자',        theme: '부유 하늘 정원 · 천공 유적',    dgName: '하늘 정원 회랑',          mobName: '정원 파수꾼',             midBossName: '천공 정원 수호기사',    icon: '☁️' },
-    { floor: 22, legacyFloor: 24, hasGlb: true,  name: '고대 비전 마법 골렘',       theme: '부유 마도 탑 · 비전 마법 공방', dgName: '고대 마도 공방',          mobName: FLOOR22_MOB_NAME_V21210,   midBossName: '룬 각인 거대 골렘',     icon: '✨' },
-    { floor: 23, legacyFloor: 25, hasGlb: true,  name: '태엽 강철 자동인형 군주',   theme: '강철 톱니 공장 · 기계 몬스터',  dgName: '태엽 기계 요새',          mobName: '기계 파수병',         midBossName: '중장갑 자동인형',         icon: '⚙️' },
-    { floor: 24, legacyFloor: 26, hasGlb: true,  name: '애저 베헤모스', theme: '가라앉은 심해 신전 · 수중 유적', dgName: '심해 신전 내곽',        mobName: '심해 신전 수호병',    midBossName: '심연 삼지창 사제',        icon: '🔱' },
-    { floor: 25, legacyFloor: 27, hasGlb: true,  name: '흩날리는 벚꽃의 검호 무사', theme: '만개한 벚꽃 신사 · 벚꽃 무사',  dgName: '벚꽃 안개 신사',          mobName: '벚꽃 낭인 무사',      midBossName: '홍매화 검호',             icon: '🌸' },
-    { floor: 26, legacyFloor: 7,  hasGlb: true,  name: '루미네센트 데스나이트',            theme: '용암 화로 심연 · 백골 거신',    dgName: '용암 화로 단층',          mobName: '용암 화로 골렘',      midBossName: '거대 화로 마그마 골렘',   icon: '💀' },
+    { floor: 21, legacyFloor: 23, hasGlb: true,  name: '천공 정원의 수호기사',        theme: '부유 하늘 정원 · 천공 유적',    dgName: '하늘 정원 회랑',          mobName: '정원 파수꾼',             midBossName: '천공 정원 수호기사',    icon: '☁️' },
+    { floor: 22, legacyFloor: 24, hasGlb: true,  name: '비전 마도탑의 수호거신',       theme: '부유 마도 탑 · 비전 마법 공방', dgName: '고대 마도 공방',          mobName: FLOOR22_MOB_NAME_V21210,   midBossName: '룬 각인 거대 골렘',     icon: '✨' },
+    { floor: 23, legacyFloor: 25, hasGlb: true,  name: '강철 태엽의 기계군주',   theme: '강철 톱니 공장 · 기계 몬스터',  dgName: '태엽 기계 요새',          mobName: '기계 파수병',         midBossName: '중장갑 자동인형',         icon: '⚙️' },
+    { floor: 24, legacyFloor: 26, hasGlb: true,  name: '심해의 푸른 거수', theme: '가라앉은 심해 신전 · 수중 유적', dgName: '심해 신전 내곽',        mobName: '심해 신전 수호병',    midBossName: '심연 삼지창 사제',        icon: '🔱' },
+    { floor: 25, legacyFloor: 27, hasGlb: true,  name: '만개한 벚꽃의 대검호', theme: '만개한 벚꽃 신사 · 벚꽃 무사',  dgName: '벚꽃 안개 신사',          mobName: '벚꽃 낭인 무사',      midBossName: '홍매화 검호',             icon: '🌸' },
+    { floor: 26, legacyFloor: 7,  hasGlb: true,  name: '창백한 불꽃의 죽음기사',            theme: '용암 화로 심연 · 백골 거신',    dgName: '용암 화로 단층',          mobName: '용암 화로 골렘',      midBossName: '거대 화로 마그마 골렘',   icon: '💀' },
     { floor: 27, legacyFloor: 28, hasGlb: true,  name: FLOOR27_BOSS_NAME_V21211,    theme: '폭풍 뇌운 첨탑 · 번개 정령',    dgName: '뇌운 폭풍 첨탑',          mobName: '번개 정령',           midBossName: '뇌전 폭풍 정령',          icon: '⚡' },
-    { floor: 28, legacyFloor: 29, hasGlb: true,  name: '러스티드 인페르날 골렘',     theme: '불타는 흑요석 성채 · 화염 군단', dgName: '불의 성채 외성',         mobName: '화염 성채 기사',      midBossName: '홍련 화염 지휘관',        icon: '🔥' },
-    { floor: 29, legacyFloor: 30, hasGlb: true,  name: '창백한 달빛의 성기사',      theme: '월광 대성당 · 달빛 기사',       dgName: '달빛 성당 회랑',          mobName: '월광 은빛 기사',      midBossName: '월광 수호 기사단장',      icon: '🌙' },
-    { floor: 30, legacyFloor: 10, hasGlb: true,  name: '삼두 마룡',      theme: '망자의 고대 지하 납골당 · 군주', dgName: '망자의 지하 납골당',      mobName: '고대 스켈레톤 전사',  midBossName: '스켈레톤 근위대장',       icon: '☠️' }
+    { floor: 28, legacyFloor: 29, hasGlb: true,  name: '용광로의 강철 화염거신',     theme: '불타는 흑요석 성채 · 화염 군단', dgName: '불의 성채 외성',         mobName: '화염 성채 기사',      midBossName: '홍련 화염 지휘관',        icon: '🔥' },
+    { floor: 29, legacyFloor: 30, hasGlb: true,  name: '만월의 은빛 성기사',      theme: '월광 대성당 · 달빛 기사',       dgName: '달빛 성당 회랑',          mobName: '월광 은빛 기사',      midBossName: '월광 수호 기사단장',      icon: '🌙' },
+    { floor: 30, legacyFloor: 10, hasGlb: true,  name: '종말의 삼두 마룡',      theme: '망자의 고대 지하 납골당 · 군주', dgName: '망자의 지하 납골당',      mobName: '고대 스켈레톤 전사',  midBossName: '스켈레톤 근위대장',       icon: '☠️' }
   ];
 
   const PLAYABLE_FLOORS_V21201 = AINCRAD_FLOOR_CATALOG_V21201
@@ -653,6 +653,56 @@ const NEW_LV3_SKILL_DEFS_V2194 = {
     }
   });
 
+
+  // V21.218: Natural, evocative Korean names for ALL 36 player skills (IDs unchanged for 100% save & icon compatibility!)
+  const NATURAL_SKILL_NAMES_V21218 = {
+    // 한손검 & 방패
+    shield_bash:         '방패 강타',
+    iron_guard_slash:    '철벽 반격 베기',
+    howl:                '수호자의 포효',
+    sunlight_slant:      '여명의 사선 베기',
+    guardian_sanctuary:  '수호의 성역',
+    aegis_counter:       '성방패 역격',
+    // 한손검
+    sonic_leap:          '질풍 도약 베기',
+    crescent_slash:      '초승달 검기',
+    vertical_arc:        '수직 호선 베기',
+    horizontal_square:   '사방 연참',
+    vorpal_strike:       '섬광 관통 일격',
+    nova_ascension:      '성광 승천참',
+    // 레이피어
+    linear:              '일섬 찌르기',
+    parallel_sting:      '쌍선 연격 찌르기',
+    quadruple_pain:      '사연속 급소 찌르기',
+    flashing_penetrator: '섬광 돌진 관통',
+    luminous_sting:      '광휘 십연 찌르기',
+    star_splash:         '별빛 유성 난무',
+    // 단검
+    shadow_stitch:       '그림자 속박',
+    fade_edge:           '잔상 환영 베기',
+    venom_fang:          '맹독 송곳니',
+    rapid_bite:          '신속 연타 암습',
+    crimson_dance:       '진홍의 칼춤',
+    phantom_assassinate: '환영 처형 일격',
+    // 대검
+    avalanche_cleave:    '눈사태 대참격',
+    heavy_breaker:       '대지 분쇄 강타',
+    cyclone_blade:       '폭풍 회전 대검',
+    cascade:             '파도 강타 연격',
+    earth_shatter:       '지각 균열 강타',
+    crimson_execution:   '진홍의 단죄참',
+    // 이도류
+    double_circular:     '쌍검 원월참',
+    twin_fang:           '쌍아 교차 베기',
+    end_revolver:        '종언의 회전 연격',
+    phantom_rush:        '환영 질주 연참',
+    starburst_stream:    '유성 폭류 16연격',
+    the_eclipse:         '일식의 종말 연무'
+  };
+  Object.entries(NATURAL_SKILL_NAMES_V21218).forEach(([sid, koName]) => {
+    if (SKILLS[sid]) SKILLS[sid].name = koName;
+  });
+
   // V21.121: Increase ALL player skill cooldowns by +2.0 seconds!
   Object.values(SKILLS).forEach((sk) => {
     if (!sk || sk._cdPlus2V21121) return;
@@ -870,8 +920,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21217';
-import * as _saoCloudModule from './cloud.js?v=21217';
+} from './cloud.js?v=21218';
+import * as _saoCloudModule from './cloud.js?v=21218';
 import {
   initGuildUI,
   openGuildModal,
@@ -881,8 +931,8 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21217';
-import { createEffekseerVfxManager } from './effekseerVfx.js?v=21217';
+import { createTownWorld } from './town.js?v=21218';
+import { createEffekseerVfxManager } from './effekseerVfx.js?v=21218';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -923,7 +973,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21217';
+} from './batchAModels.js?v=21218';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -7890,15 +7940,20 @@ const saoHitFeelV21195 = {
       state.shakeTimer = Math.max(state.shakeTimer || 0, isUlt ? 0.20 : (isCrit ? 0.14 : 0.08));
     }
 
-    // 4) Sharp Contact-Point 3D Hit Flash Cross + Crit Shock-Ring!
-    const impactY = isBoss ? 1.55 : (isMidBoss ? 1.35 : 0.98);
-    const contactOff = isBoss ? 0.65 : (isMidBoss ? 0.40 : 0.22);
+    // 4) V21.218 Exact Surface Contact-Point 3D Hit Flash Cross & Effekseer Hit Impact!
+    const distToTgt = Math.hypot((target.x || 0) - (state.player?.x || 0), (target.z || 0) - (state.player?.z || 0));
+    const contactOff = isBoss
+      ? Math.min(1.85, Math.max(0.85, distToTgt * 0.42))
+      : (isMidBoss ? Math.min(0.75, Math.max(0.32, distToTgt * 0.34)) : Math.min(0.42, Math.max(0.18, distToTgt * 0.28)));
     const cx = target.x - dx * contactOff;
     const cz = target.z - dz * contactOff;
+    const tgtGroundY = getCombatGroundY(cx, cz);
+    const localHitH = isBoss ? 1.55 : (isMidBoss ? 1.25 : 0.98);
+    const rootOffsetY = isOpenFieldActive() ? (tgtGroundY - (combatVfxRoot.position.y || 0)) : 0;
     const accentCol = isMage ? 0x38bdf8 : (isUlt ? 0xf97316 : (isSkill ? 0x7dd3fc : 0xfef08a));
-    saoImpactVfxV21195.spawn({ x: cx, y: impactY, z: cz, isCrit, isSkill: isSkill || isUlt, accentColor: accentCol });
+    saoImpactVfxV21195.spawn({ x: cx, y: localHitH + rootOffsetY, z: cz, isCrit, isSkill: isSkill || isUlt, accentColor: accentCol });
     if (typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady()) {
-      saoEffekseerVfx.playPlayerHit(cx, impactY - 0.8, cz, Boolean(isCrit || isSkill || isUlt));
+      saoEffekseerVfx.playPlayerHit(cx, tgtGroundY + localHitH, cz, Boolean(isCrit || isSkill || isUlt));
     }
 
     // 6) Live Combo Hit Counter HUD!
@@ -17682,24 +17737,6 @@ function preloadSingleImageAsset(url, { retries = 1, timeoutMs = 3200 } = {}) {
   return p;
 }
 
-const SKILL_ICON_CACHE_VER_V21214 = '21214';
-function getSkillIconUrlV21214(skillId) {
-  return skillId ? `./assets/skills/${skillId}.png?v=${SKILL_ICON_CACHE_VER_V21214}` : null;
-}
-function getSkillFallbackSvgDataUriV21214(skillId = '', glyph = '⚡') {
-  const s = String(skillId || '');
-  let c1 = '#0f2942', c2 = '#38bdf8', c3 = '#fef08a';
-  if (s.includes('crimson') || s.includes('vorpal') || s.includes('cascade') || s.includes('howl')) { c1 = '#450a0a'; c2 = '#ef4444'; c3 = '#fde047'; }
-  else if (s.includes('venom') || s === 'dodge') { c1 = '#052e16'; c2 = '#22c55e'; c3 = '#d9f99d'; }
-  else if (s.includes('star') || s.includes('luminous') || s.includes('linear') || s.includes('quadruple') || s.includes('parallel')) { c1 = '#3b0764'; c2 = '#ec4899'; c3 = '#fde047'; }
-  else if (s.includes('shadow') || s.includes('phantom') || s.includes('eclipse') || s.includes('fade')) { c1 = '#1e1b4b'; c2 = '#8b5cf6'; c3 = '#f0abfc'; }
-  else if (s.includes('sunlight') || s.includes('aegis') || s.includes('nova') || s.includes('heavy') || s.includes('earth')) { c1 = '#422006'; c2 = '#f59e0b'; c3 = '#fef08a'; }
-  const safeGlyph = String(glyph || '⚡').replace(/[<>&"']/g, '');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="g" cx="50%" cy="48%" r="60%"><stop offset="0%" stop-color="${c2}"/><stop offset="100%" stop-color="${c1}"/></radialGradient></defs><rect x="2" y="2" width="60" height="60" rx="12" fill="url(#g)" stroke="${c3}" stroke-width="3"/><circle cx="32" cy="32" r="22" fill="none" stroke="#ffffff" stroke-opacity="0.32" stroke-width="1.5"/><path d="M16 48 L48 16" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-opacity="0.85"/><text x="32" y="40" text-anchor="middle" font-size="24">${safeGlyph}</text></svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-if (typeof window !== 'undefined') window.__saoSkillFallbackUri = getSkillFallbackSvgDataUriV21214;
-
 function setActionBtnImg(spanId, imgSrc, fallbackText = '', isWeapon = false) {
   const el = document.getElementById(spanId);
   if (!el) return;
@@ -17728,15 +17765,8 @@ function setActionBtnImg(spanId, imgSrc, fallbackText = '', isWeapon = false) {
           return;
         }
         _saoFailedImgUrls.add(imgSrc);
-        if (!isWeapon) {
-          const sidMatch = String(imgSrc || '').match(/skills\/([^.?/]+)/);
-          img.onerror = null;
-          img.src = getSkillFallbackSvgDataUriV21214(sidMatch ? sidMatch[1] : spanId, fallbackText || '⚡');
-          if (btn) btn.classList.add(artCls);
-          return;
-        }
         delete el.dataset.iconSrc;
-        el.textContent = fallbackText || '⚔️';
+        el.textContent = fallbackText || (isWeapon ? '⚔️' : '⚡');
         if (btn) btn.classList.remove('has-skill-art', 'has-wep-art');
       };
       img.src = imgSrc;
@@ -17755,12 +17785,12 @@ function syncCombatActionButtonIcons(stats) {
   const wepSrc = (stats.wepItem ? getWeaponIconPath(stats.wepItem) : null)
     || `./assets/weapons/icons/${stats.wepType.id}_t0.png`;
   setActionBtnImg('atk-icon', wepSrc, stats.wepType.atkIcon, true);
-  setActionBtnImg('sk1-icon', stats.sk1?.id ? getSkillIconUrlV21214(stats.sk1.id) : null, stats.sk1?.icon || '⚡', false);
+  setActionBtnImg('sk1-icon', stats.sk1?.id ? `./assets/skills/${stats.sk1.id}.png` : null, stats.sk1?.icon || '⚡', false);
   const sk2Btn = document.getElementById('btn-skill2');
   const sk2Lbl = document.getElementById('sk2-label');
   const sk2Mp = document.getElementById('sk2-mp');
   if (stats.sk2?.id) {
-    setActionBtnImg('sk2-icon', getSkillIconUrlV21214(stats.sk2.id), stats.sk2.icon || '🌀', false);
+    setActionBtnImg('sk2-icon', `./assets/skills/${stats.sk2.id}.png`, stats.sk2.icon || '🌀', false);
     if (sk2Btn) sk2Btn.classList.remove('empty-skill-slot');
     if (sk2Lbl) sk2Lbl.textContent = stats.sk2.name.slice(0, 4).trim();
     if (sk2Mp) sk2Mp.textContent = getSkillMpCost(stats.sk2);
@@ -17774,7 +17804,7 @@ function syncCombatActionButtonIcons(stats) {
   const sk3Lbl = document.getElementById('sk3-label');
   const sk3Mp = document.getElementById('sk3-mp');
   if (stats.sk3?.id) {
-    setActionBtnImg('sk3-icon', getSkillIconUrlV21214(stats.sk3.id), stats.sk3.icon || '🌟', false);
+    setActionBtnImg('sk3-icon', `./assets/skills/${stats.sk3.id}.png`, stats.sk3.icon || '🌟', false);
     if (sk3Btn) sk3Btn.classList.remove('empty-skill-slot');
     if (sk3Lbl) sk3Lbl.textContent = stats.sk3.name.slice(0, 4).trim();
     if (sk3Mp) sk3Mp.textContent = getSkillMpCost(stats.sk3);
@@ -17784,7 +17814,7 @@ function syncCombatActionButtonIcons(stats) {
     if (sk3Lbl) sk3Lbl.textContent = '미장착';
     if (sk3Mp) sk3Mp.textContent = '-';
   }
-  setActionBtnImg('dodge-icon', getSkillIconUrlV21214('dodge'), '💨', false);
+  setActionBtnImg('dodge-icon', './assets/skills/dodge.png', '💨', false);
 
   const sk1Lbl = document.getElementById('sk1-label');
   if (sk1Lbl && stats.sk1) sk1Lbl.textContent = stats.sk1.name.slice(0, 4).trim();
@@ -19742,13 +19772,11 @@ function startFloorCombat(floorNum, opts = {}) {
     const _entElemMap = { 12: 'foxfire', 18: 'ice', 21: 'fire', 22: 'earth', 26: 'water', 7: 'dark', 29: 'lava', 10: 'lightning' };
     const _entElem = _entElemMap[_entArch] || (state.boss.element || 'fire');
     if (bossMesh?.userData?.animCtrl?.triggerRoar) bossMesh.userData.animCtrl.triggerRoar(1.65);
-    saoElemVfxV21216.spawnRuneCircle({ x: state.boss.x, y: 0.12, z: state.boss.z, elem: _entElem, startR: 1.8, endR: 8.5, duration: 1.35, spin: 2.2 });
     saoElemVfxV21216.spawnBurst({ x: state.boss.x, y: 2.2, z: state.boss.z, elem: _entElem, count: 22, speed: 7.2, rise: 5.0, scale: 1.35, duration: 0.95 });
     if (typeof saoEffekseerVfx !== 'undefined') {
       saoEffekseerVfx.preloadBossFloor(floorNum).then(() => {
         if (state.mode === 'combat' && state.combatType === 'boss' && state.boss && state.boss.hp > 0) {
           const prof = saoEffekseerVfx.getFloorProfile(floorNum);
-          saoEffekseerVfx.playBossPattern(floorNum, 'cast', { x: state.boss.x, y: 0.14, z: state.boss.z, scale: 1.35, force: true });
           if (prof.aura) saoEffekseerVfx.play(prof.aura, { x: state.boss.x, y: 0.25, z: state.boss.z, scale: 1.35, tint: prof.tint || null, force: true });
         }
       });
@@ -19848,16 +19876,7 @@ function createTelegraph({ type, x, z, radius, width = 3.2, angle = 0, duration,
       giantExpandedCircle = true;
     }
   }
-  if (state?.combatType === 'boss' && state.boss && !isSafeOrShare && typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady()) {
-    const _efkFl = Number(state.boss.data?.floor || state.currentFloor || 1);
-    const _castX = (type === 'circle' && Math.hypot(x - state.boss.x, z - state.boss.z) > 2.2) ? x : state.boss.x;
-    const _castZ = (type === 'circle' && Math.hypot(x - state.boss.x, z - state.boss.z) > 2.2) ? z : state.boss.z;
-    saoEffekseerVfx.playBossPattern(_efkFl, 'cast', {
-      x: _castX, y: 0.14, z: _castZ,
-      scale: Math.min(1.85, Math.max(0.85, (radius || 4.0) * 0.18)),
-      rateLimitMs: 620, rateTag: 'boss_cast_circle'
-    });
-  }
+  // V21.218: Boss casting magic circle removed per user request
   const group = new THREE.Group();
   // V21.160 (-10% exec speed) + V21.163 (7F~10F Boss Attack Speed +15%!)
   const isF7PlusBossExec = state?.combatType === 'boss' && !isOnlineClient(save) && Number(state.boss?.data?.floor || 0) >= 7;
@@ -20759,12 +20778,28 @@ function performAttack(skillObj = null) {
   saoHitFeelV21195.recordPlayerAttack(skillObj, isSk3, wt?.id || 'one_hand_sword', aimX, aimZ);
   const _efkSkLv = skillObj ? ((save?.skillLevels && save.skillLevels[skillObj.id]) || 1) : 1;
   const _efkIsMage = normalizeHeroGenderV21193(save?.gender) === 'mage';
-  const _efkPlayed = (typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady())
-    ? saoEffekseerVfx.playPlayerAttack(skillObj, wt?.id || 'one_hand_sword', state.player.x, getCombatGroundY(state.player.x, state.player.z), state.player.z, aimX, aimZ, isSk3, _efkSkLv, _efkIsMage)
-    : false;
-  if (skillObj && typeof saoElemVfxV21216 !== 'undefined' && (!_efkPlayed || isSk3)) {
-    saoElemVfxV21216.spawnPlayerSkillFlair(wt?.id || 'one_hand_sword', _efkSkLv, state.player.x, state.player.z, aimX, aimZ, isSk3);
-  }
+  let _efkSkillVfxHits = 0;
+  // V21.218: Fires skill/basic impact VFX ONLY at actual strike frame & live post-lunge position!
+  const triggerSyncedAttackVfxV21218 = (optCenterX = null, optCenterZ = null, forceFinal = false) => {
+    if (state.mode !== 'combat' || state.player.downed) return;
+    if (skillObj && _efkSkillVfxHits >= 2 && !forceFinal) return;
+    _efkSkillVfxHits++;
+    const lx = state.player.x;
+    const lz = state.player.z;
+    const lRot = state.player.rotY;
+    const lAimX = Math.sin(lRot);
+    const lAimZ = Math.cos(lRot);
+    const tgtPos = (optCenterX !== null && optCenterZ !== null) ? { x: optCenterX, z: optCenterZ } : null;
+    const gx = tgtPos ? tgtPos.x : lx;
+    const gz = tgtPos ? tgtPos.z : lz;
+    const gy = getCombatGroundY(gx, gz);
+    const played = (typeof saoEffekseerVfx !== 'undefined' && saoEffekseerVfx.isReady())
+      ? saoEffekseerVfx.playPlayerAttack(skillObj, wt?.id || 'one_hand_sword', lx, gy, lz, lAimX, lAimZ, isSk3, _efkSkLv, _efkIsMage, tgtPos)
+      : false;
+    if (skillObj && typeof saoElemVfxV21216 !== 'undefined' && (!played || (isSk3 && _efkSkillVfxHits === 1))) {
+      saoElemVfxV21216.spawnPlayerSkillFlair(wt?.id || 'one_hand_sword', _efkSkLv, lx, lz, lAimX, lAimZ, isSk3);
+    }
+  };
   let basicAtkAnimInfo = null;
   if (pCtrl) {
     pCtrl.setLocomotion('idle', 1.0);
@@ -20805,6 +20840,7 @@ function performAttack(skillObj = null) {
     knockbackDist = 0
   } = {}) => {
     if (state.combatType !== 'duel' || !state.duel || state.duel.phase !== 'fight' || state.duel.settled) return false;
+    if (skillObj) triggerSyncedAttackVfxV21218(centerX, centerZ, ratio >= 0.70);
     const opp = state.duel.opp;
     if (!opp || opp.hp <= 0) return false;
     const hitOk = circleRadius > 0
@@ -20913,6 +20949,7 @@ function performAttack(skillObj = null) {
     critBonus = 0
   } = {}) => {
     if (state.mode !== 'combat' || state.player.downed) return;
+    triggerSyncedAttackVfxV21218(centerX, centerZ, ratio >= 0.70);
     const isCritHit = Math.random() < Math.min(0.96, stats.crit + critBonus);
     const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * ratio * skillPowerMult;
     const strikeDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
@@ -20945,7 +20982,7 @@ function performAttack(skillObj = null) {
           damageMob(m, strikeDmg, isCritHit, strikeStagger, dmgType, calcElementalCombatResult(stats.weaponElement, stats.petElement, m.element || 'none', stats.elementPowers))
         );
       }
-      if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && checkHit(state.boss.x, state.boss.z, 1.38)) {
+      if (state.boss && state.boss.hp > 0 && !((state.boss.stealthTimer || 0) > 0 || state.boss.isStealthed) && checkHit(state.boss.x, state.boss.z, 2.15)) {
         const elemInfo = calcElementalCombatResult(stats.weaponElement, stats.petElement, state.boss.element || 'none', stats.elementPowers);
         let finalDmg = Math.max(1, Math.round(strikeDmg * elemInfo.mult));
         if (state.totems.some((t) => !t.isF8Flower && !t.isF9Keg && !t.isF10Phylactery && !t.isF16Barrier)) finalDmg = Math.round(finalDmg * 0.25);
@@ -21170,7 +21207,8 @@ function performAttack(skillObj = null) {
       const rawHit = (stats.patk * (scale.phys || 0) + stats.matk * (scale.mag || 0)) * skillPowerMult;
       const shoutDmg = Math.max(1, Math.round(rawHit * (isCritHit ? pveCritMult : 1.0)));
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.20);
-      spawnFloatingText('📣 하울! 어그로 집중', state.player.x, state.player.z, '#fb923c');
+      triggerSyncedAttackVfxV21218(state.player.x, state.player.z, true);
+      spawnFloatingText('📣 수호자의 포효! 어그로 집중', state.player.x, state.player.z, '#fb923c');
 
       if (state.combatType === 'dungeon') {
         let tauntedCount = 0;
@@ -21380,6 +21418,7 @@ function performAttack(skillObj = null) {
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.22);
 
       // Radiant Sanctuary Dome + Expanding Golden/Cyan Knockback Shockwaves
+      triggerSyncedAttackVfxV21218(sx, sz, true);
       combatVfx.spawnSacredDome({ x: sx, z: sz, radius: sancRad, color: 0xfbbf24, ringColor: 0x38bdf8, opacity: 0.48, duration: 1.05 });
       combatVfx.spawnSkillWave({ x: sx, z: sz, color: 0x38bdf8, maxRadius: sancRad + 0.85, duration: 0.50 });
       combatVfx.spawnSkillWave({ x: sx, z: sz, color: 0xfde047, maxRadius: sancRad + 0.25, duration: 0.36 });
@@ -23499,7 +23538,8 @@ function performAttack(skillObj = null) {
     const liveAimX = Math.sin(liveRotY);
     const liveAimZ = Math.cos(liveRotY);
 
-    // Crisp Blade Slash Arc VFX synchronized to exact sword contact frame!
+    // Crisp Blade Slash Arc + Effekseer Slash VFX synchronized to exact sword contact frame!
+    triggerSyncedAttackVfxV21218(null, null, true);
     if (!wt.isRanged && !skillObj) {
       const slashCol = isMageNow ? 0x38bdf8 : (stats.wepGlow || 0x7dd3fc);
       const slashRad = wt.id === 'greatsword' ? 2.55 : ((wt.id === 'dagger' || wt.id === 'dual_blades') ? 1.85 : 2.15);
@@ -24511,14 +24551,14 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
     // V21.212: Reduced Orc Boss summons to 1 wave (75% only)
   }
   const MESHY_BOSS_ARCH_META = {
-    12: { elem: 'foxfire',   name: '구미호 큐비',             p70: '🦊 [70% 각성] 구미호 큐비가 포효하며 여우불과 환영 분신을 해방합니다!',     p40: '🦊 [40% 광폭] 큐비의 아홉 꼬리가 불타오르며 공격 속도가 급상승합니다!' },
-    18: { elem: 'ice',       name: '프로스트바운드 콜로서스', p70: '❄️ [70% 각성] 콜로서스가 포효하며 빙하 고드름과 얼음벽을 전개합니다!',     p40: '❄️ [40% 광폭] 혹한의 결계가 폭주하며 냉기 패턴이 가속됩니다!' },
-    21: { elem: 'fire',      name: '콜로설 드래곤',           p70: '🔥 [70% 각성] 콜로설 드래곤이 포효하며 화염 숨결과 화염구를 쏟아냅니다!', p40: '🔥 [40% 광폭] 용의 화염이 극대화되어 저공 돌진과 화염구가 연쇄됩니다!' },
-    22: { elem: 'earth',     name: '캐슬 골렘',               p70: '🏰 [70% 각성] 캐슬 골렘이 포효하며 성벽 낙석과 방어 포탑을 전개합니다!',   p40: '🏰 [40% 광폭] 성채 코어가 개방되어 충격파와 낙석이 대폭 강화됩니다!' },
-    26: { elem: 'water',     name: '애저 베헤모스',           p70: '🌊 [70% 각성] 애저 베헤모스가 포효하며 해일과 심해 소용돌이를 일으킵니다!', p40: '🌊 [40% 광폭] 심연의 수압이 폭주하며 잠수 기습이 빈번해집니다!' },
-    7:  { elem: 'dark',      name: '루미네센트 데스나이트',   p70: '💀 [70% 각성] 데스나이트가 포효하며 저주 장판과 어둠 참격을 해방합니다!',   p40: '💀 [40% 광폭] 죽음의 기사가 폭주하며 흡혈 일격과 암흑 파동이 가속됩니다!' },
-    29: { elem: 'lava',      name: '러스티드 인페르날 골렘', p70: '🌋 [70% 각성] 인페르날 골렘이 포효하며 쇠사슬 포획과 용암 분출을 개시합니다!', p40: '🌋 [40% 광폭] 용광로 과열 폭발! 초록 안전지대를 놓치지 마세요!' },
-    10: { elem: 'lightning', name: '삼두 마룡',               p70: '🐉 [70% 각성] 삼두 마룡의 화염·얼음·뇌전 세 머리가 일제히 포효합니다!',   p40: '🐉 [40% 최종 페이즈] 삼두 마룡 분노! 공격력·속도 상승 & 종말 전멸기 예고!' }
+    12: { elem: 'foxfire',   name: '홍련의 구미호',          p70: '🦊 [70% 각성] 홍련의 구미호가 포효하며 여우불과 환영 분신을 해방합니다!',     p40: '🦊 [40% 광폭] 구미호의 아홉 꼬리가 타오르며 공격 속도가 급상승합니다!' },
+    18: { elem: 'ice',       name: '서리 거신 글라시아',     p70: '❄️ [70% 각성] 서리 거신 글라시아가 포효하며 빙하 고드름과 얼음벽을 전개합니다!', p40: '❄️ [40% 광폭] 혹한의 결계가 폭주하며 냉기 패턴이 가속됩니다!' },
+    21: { elem: 'fire',      name: '홍련의 화염룡',          p70: '🔥 [70% 각성] 홍련의 화염룡이 포효하며 화염 숨결과 화염구를 쏟아냅니다!',     p40: '🔥 [40% 광폭] 화염룡의 불길이 극대화되어 저공 돌진과 화염구가 연쇄됩니다!' },
+    22: { elem: 'earth',     name: '중층 관문의 성채 거신',  p70: '🏰 [70% 각성] 성채 거신이 포효하며 성벽 낙석과 수호 포탑을 전개합니다!',     p40: '🏰 [40% 광폭] 성채 거신의 핵이 개방되어 충격파와 낙석이 대폭 강화됩니다!' },
+    26: { elem: 'water',     name: '심해의 푸른 거수',       p70: '🌊 [70% 각성] 심해의 푸른 거수가 포효하며 해일과 심해 소용돌이를 일으킵니다!', p40: '🌊 [40% 광폭] 심연의 수압이 폭주하며 잠수 기습이 빈번해집니다!' },
+    7:  { elem: 'dark',      name: '창백한 불꽃의 죽음기사', p70: '💀 [70% 각성] 죽음기사가 포효하며 저주 장판과 어둠 참격을 해방합니다!',     p40: '💀 [40% 광폭] 죽음기사가 폭주하며 흡혈 일격과 암흑 파동이 가속됩니다!' },
+    29: { elem: 'lava',      name: '용광로의 강철 화염거신', p70: '🌋 [70% 각성] 강철 화염거신이 포효하며 쇠사슬 포획과 용암 분출을 개시합니다!', p40: '🌋 [40% 광폭] 용광로 과열 폭발! 초록 안전지대를 놓치지 마세요!' },
+    10: { elem: 'lightning', name: '종말의 삼두 마룡',       p70: '🐉 [70% 각성] 종말의 삼두 마룡이 화염·얼음·뇌전으로 일제히 포효합니다!',     p40: '🐉 [40% 최종 페이즈] 삼두 마룡 분노! 공격력·속도 상승 & 종말 전멸기 예고!' }
   };
   const mMeta = MESHY_BOSS_ARCH_META[_bArchDmg];
   if (mMeta && state.boss.hp > 0) {
@@ -24530,7 +24570,6 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       state.shakeTimer = Math.max(state.shakeTimer || 0, 0.34);
       if (state.boss.mesh?.userData?.animCtrl?.triggerRoar) state.boss.mesh.userData.animCtrl.triggerRoar(1.45);
       if (typeof saoEffekseerVfx !== 'undefined') saoEffekseerVfx.playBossPattern(state.boss.data?.floor || state.currentFloor, 'ult', { x: state.boss.x, y: 0.25, z: state.boss.z, scale: 1.55, force: true });
-      saoElemVfxV21216.spawnRuneCircle({ x: state.boss.x, y: 0.12, z: state.boss.z, elem: mMeta.elem, startR: 1.8, endR: 9.2, duration: 1.15, spin: 3.0 });
       saoElemVfxV21216.spawnBurst({ x: state.boss.x, y: 2.2, z: state.boss.z, elem: mMeta.elem, count: 24, speed: 8.0, rise: 5.5, scale: 1.35, duration: 0.85 });
       setMechanicBanner(mMeta.p70);
       showToast(mMeta.p70);
@@ -24543,7 +24582,6 @@ function applyBossDamage(dmg, isCrit = false, fromRemote = false, staggerGain = 
       if (state.boss.mesh?.userData?.animCtrl?.triggerRoar) state.boss.mesh.userData.animCtrl.triggerRoar(1.55);
       if (typeof saoEffekseerVfx !== 'undefined') saoEffekseerVfx.playBossPattern(state.boss.data?.floor || state.currentFloor, 'ult', { x: state.boss.x, y: 0.25, z: state.boss.z, scale: 1.75, force: true });
       if (state.boss.mesh?.userData?.animCtrl?.setCoreOverload) state.boss.mesh.userData.animCtrl.setCoreOverload(true);
-      saoElemVfxV21216.spawnRuneCircle({ x: state.boss.x, y: 0.12, z: state.boss.z, elem: mMeta.elem, startR: 2.0, endR: 10.5, duration: 1.25, spin: -3.6 });
       saoElemVfxV21216.spawnBurst({ x: state.boss.x, y: 2.4, z: state.boss.z, elem: mMeta.elem, count: 24, speed: 9.2, rise: 6.2, scale: 1.45, duration: 0.95 });
       if (_bArchDmg === 10) state.boss.forceNextTriWipe = true;
       if (_bArchDmg === 29) state.boss.forceNextOverheatSafe = true;
@@ -26282,7 +26320,6 @@ function updateMeshyBossExtraTimersV21216(b, dt) {
     if (b.f20DefenseTimer <= 2.4 && (b.f20WeakOpenTimer || 0) <= 0) {
       b.f20WeakOpenTimer = 2.4;
       setMechanicBanner('🔶 [약점 노출!] 캐슬 골렘의 성채 방어가 풀렸습니다! 지금 집중 공격 (+45% 피해)!');
-      saoElemVfxV21216.spawnRuneCircle({ x: b.x, y: 0.12, z: b.z, elem: 'earth', startR: 1.5, endR: 5.5, duration: 1.2, spin: 3.0 });
     }
     if (b.f20DefenseTimer <= 0) {
       b.f20WeakOpenTimer = 0;
@@ -26329,7 +26366,6 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
     if (pick === 'kyuubi_homing3') {
       b.swingTimer = 1.95 * castSpd;
       playRoar(1.3);
-      saoElemVfxV21216.spawnRuneCircle({ x: b.x, y: 0.12, z: b.z, elem: 'foxfire', startR: 1.4, endR: 5.0, duration: 1.1 });
       setMechanicBanner('🦊 여우불 유도탄 3연발! 청록 도깨비불 궤적을 회피·가드하세요!');
       for (let i = 0; i < 3; i++) {
         setTimeout(() => {
@@ -26369,7 +26405,6 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
       const rad = 5.4; const dur = 0.95 * castSpd;
       b.swingTimer = dur + 0.55;
       playSlam(dur + 0.25);
-      saoElemVfxV21216.spawnRuneCircle({ x: b.x, y: 0.12, z: b.z, elem: 'foxfire', startR: 1.4, endR: rad, duration: dur });
       setMechanicBanner('🦊 꼬리 회전 휩쓸기! 큐비 주변 청록 화염 회오리를 벗어나세요!');
       createTelegraph({
         type: 'circle', x: b.x, z: b.z, radius: rad, duration: dur, color: 0x2dd4bf,
@@ -26442,7 +26477,6 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
     } else if (pick === 'f12_icicle_fall') {
       b.swingTimer = 2.2 * castSpd;
       playRoar(1.3);
-      saoElemVfxV21216.spawnRuneCircle({ x: b.x, y: 0.12, z: b.z, elem: 'ice', startR: 1.6, endR: 6.0, duration: 1.0 });
       setMechanicBanner('🧊 고드름 낙하! 연속 예고되는 5개의 거대 고드름 낙하 지점을 피하세요!');
       for (let i = 0; i < 5; i++) {
         setTimeout(() => {
@@ -26486,7 +26520,6 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
       b.lockedAimAng = ang; b.rotY = ang; b.mesh.rotation.y = ang; b.swingTimer = dur + 1.05;
       playRoar(dur);
       const wx = b.x + Math.sin(ang) * 7.5, wz = b.z + Math.cos(ang) * 7.5;
-      saoElemVfxV21216.spawnRuneCircle({ x: wx, y: 0.12, z: wz, elem: 'ice', startR: 1.0, endR: 3.4, duration: dur + 0.4 });
       setMechanicBanner('🧊 얼음벽 소환 & 분쇄 돌진! 콜로서스가 얼음벽을 부수며 돌진합니다 — 경로를 피하세요!');
       createTelegraph({
         type: 'line', x: b.x, z: b.z, radius: 13.5, width: 3.6, angle: ang, duration: dur, color: 0x38bdf8,
@@ -26671,7 +26704,6 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
       b.f20WeakOpenTimer = 0;
       b.swingTimer = 1.6;
       playRoar(1.2);
-      saoElemVfxV21216.spawnRuneCircle({ x: b.x, y: 0.12, z: b.z, elem: 'earth', startR: 1.5, endR: 5.5, duration: 1.2 });
       setMechanicBanner('🛡️ 캐슬 골렘 방어 태세! 3초 뒤 방어가 풀리며 약점이 노출(+45% 피해)됩니다!');
     }
     return true;
@@ -26733,7 +26765,6 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
       const dur = 1.95 * castSpd; const rad = 6.2;
       b.f24VortexTimer = dur; b.swingTimer = dur + 0.55;
       playRoar(dur);
-      saoElemVfxV21216.spawnRuneCircle({ x: b.x, y: 0.12, z: b.z, elem: 'water', startR: rad, endR: 1.5, duration: dur, spin: 4.5 });
       setMechanicBanner('🌀 심해 소용돌이! 중심으로 빨려듭니다 — 회피로 바깥으로 탈출하세요!');
       createTelegraph({
         type: 'circle', x: b.x, z: b.z, radius: rad, duration: dur, color: 0x06b6d4,
@@ -26807,7 +26838,6 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
     } else if (pick === 'f26_skeleton_summon') {
       b.swingTimer = 1.25;
       playRoar(1.25);
-      saoElemVfxV21216.spawnRuneCircle({ x: b.x, y: 0.12, z: b.z, elem: 'dark', startR: 1.5, endR: 6.2, duration: 1.1 });
       const cnt = spawnBatchABossSummonsV21207(30, 'skeleton_warrior', '망자의 해골 병사', 2, 3, 0.65, 0xa855f7);
       if (cnt > 0) showToast(`💀 데스나이트가 [망자의 해골 병사 ${cnt}기]를 소환했습니다!`);
     } else if (pick === 'f26_lifesteal') {
@@ -26841,7 +26871,6 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
         onResolve: () => {
           setMechanicBanner('');
           if (!state.boss || state.boss.hp <= 0 || state.boss.staggeredTimer > 0) return;
-          saoElemVfxV21216.spawnRuneCircle({ x: pt.x, y: 0.12, z: pt.z, elem: 'dark', startR: 1.0, endR: rad, duration: 1.0 });
           saoElemVfxV21216.spawnBurst({ x: pt.x, y: 1.0, z: pt.z, elem: 'dark', count: 18, speed: 5.5, rise: 3.8, duration: 0.68 });
           batchAHazardsV21207.spawnZone({ x: pt.x, z: pt.z, radius: rad, duration: 6.0, tickDmg: Math.round(b.data.atk * 0.28 * atkMult), color: 0x581c87, coreColor: 0xc084fc, element: 'dark', label: '저주 장판' });
         }
@@ -26904,7 +26933,6 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
       const safeR = 3.6; const dur = 2.35 * castSpd;
       b.swingTimer = dur + 0.6;
       playRoar(dur);
-      saoElemVfxV21216.spawnRuneCircle({ x: b.x, y: 0.12, z: b.z, elem: 'lava', startR: 2.0, endR: 12.0, duration: dur });
       setMechanicBanner('🌋 [용광로 과열 폭발] 초록색 안전지대로 대피하세요! 밖은 전장 화염 폭발!');
       createTelegraph({ type: 'circle', x: safePt.x, z: safePt.z, radius: safeR, duration: dur, color: 0x34d399, onResolve: () => {} });
       createTelegraph({
@@ -26964,7 +26992,6 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
       const rad = 4.6; const dur = 0.92 * castSpd;
       b.swingTimer = dur + 0.55;
       playSlam(dur + 0.25);
-      saoElemVfxV21216.spawnRuneCircle({ x: b.x, y: 0.12, z: b.z, elem: headCfg.elem, startR: 1.6, endR: 5.5, duration: dur });
       setMechanicBanner(`🐉 [3속성 순환] ${headCfg.label}`);
       createTelegraph({
         type: 'circle', x: pt.x, z: pt.z, radius: rad, duration: dur, color: headCfg.col,
@@ -27036,7 +27063,6 @@ function triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target) {
       const safeR = 3.5; const dur = 2.65 * castSpd;
       b.swingTimer = dur + 0.7;
       playRoar(dur);
-      saoElemVfxV21216.spawnRuneCircle({ x: b.x, y: 0.12, z: b.z, elem: 'lightning', startR: 2.2, endR: 14.0, duration: dur, spin: 3.8 });
       setMechanicBanner('🐉 [최종 전멸기 · 삼두 종말파] 초록 안전지대 안으로 피신하세요! 밖은 치명적 대폭발!');
       createTelegraph({ type: 'circle', x: safePt.x, z: safePt.z, radius: safeR, duration: dur, color: 0x34d399, onResolve: () => {} });
       createTelegraph({
@@ -33269,7 +33295,7 @@ function ensureGuardButtonUI() {
   gBtn.className = 'act-btn guard has-skill-art';
   gBtn.innerHTML = `<span id="guard-icon"></span><small id="guard-label">가드</small><div id="cd-guard" class="cd-overlay"></div>`;
   combatCtrl.appendChild(gBtn);
-  setActionBtnImg('guard-icon', getSkillIconUrlV21214('guard'), '🛡️', false);
+  setActionBtnImg('guard-icon', './assets/skills/guard.png', '🛡️', false);
   if (!gBtn.querySelector('kbd.sao-pc-keycap')) {
     gBtn.querySelectorAll('span.sao-pc-keycap').forEach((x) => x.remove());
     const cap = document.createElement('kbd');
@@ -35536,7 +35562,7 @@ function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
           ${sIdx > 0 ? `<button type="button" class="sao-sk3-unequip" data-unequip-slot="${sIdx}" title="해제">✕</button>` : ''}
         </div>
         <div class="sao-sk3-slot-body">
-          <img class="sao-sk3-slot-img" src="${getSkillIconUrlV21214(sid)}" alt="${escapeSocialHtml(scaled.name)}" onerror="this.onerror=null;this.src=(window.__saoSkillFallbackUri?window.__saoSkillFallbackUri('${sid}','${escapeSocialHtml(scaled.icon || '⚡')}'):'');" />
+          <img class="sao-sk3-slot-img" src="./assets/skills/${sid}.png" alt="${escapeSocialHtml(scaled.name)}" onerror="this.style.display='none'" />
           <div class="sao-sk3-slot-meta">
             <strong>${escapeSocialHtml(scaled.name)}</strong>
             <small>Lv.${skLv} · ${effCd.toFixed(1)}s</small>
@@ -35573,7 +35599,7 @@ function renderThreeSlotSkillsModal({ preserveScroll = false } = {}) {
       <div class="sao-sk3-card${unl.unlocked ? '' : ' locked'}${equippedSlotIdx >= 0 ? ' is-equipped' : ''}">
         <div class="sao-sk3-card-top">
           <div class="sao-sk3-icon-box">
-            <img src="${getSkillIconUrlV21214(sid)}" alt="${escapeSocialHtml(baseSk.name)}" onerror="this.onerror=null;this.src=(window.__saoSkillFallbackUri?window.__saoSkillFallbackUri('${sid}','${escapeSocialHtml(baseSk.icon || '⚡')}'):'');" />
+            <img src="./assets/skills/${sid}.png" alt="${escapeSocialHtml(baseSk.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
             <span class="sao-sk3-ico-fb" style="display:none">${baseSk.icon || '⚡'}</span>
             <span class="sao-sk3-req-lv ${unl.unlocked ? 'ok' : 'lock'}">Lv.${unl.reqLevel}</span>
           </div>
@@ -36066,8 +36092,18 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_218Note = {
+    version: 'v2.1.218 (현재 버전)',
+    date: '2026-12-14',
+    items: [
+      '[스킬 모션 유지 · 임팩트 이펙트 위치/타이밍 정밀 보정] 스킬 모션과 돌진 물리 로직은 그대로 두고, 프레임 0에서 먼저 터지던 Effekseer 검격·스킬 이펙트를 실제 타격 프레임(executeBladeContact / dealSkillAreaStrike)과 돌진 후 실시간 위치에 동기화했습니다. 보스·몬스터 타격 이펙트도 모델 내부가 아닌 정면 접촉 표면과 실제 지면 높이에 맞춰 정확히 표시됩니다',
+      '[1~30F 보스 & 36종 스킬 이름 자연스럽게 전면 다듬기] 어색한 영문 직역 보스명(홍련의 구미호 · 서리 거신 글라시아 · 홍련의 화염룡 · 중층 관문의 성채 거신 · 심해의 푸른 거수 · 창백한 불꽃의 죽음기사 · 용광로의 강철 화염거신 · 종말의 삼두 마룡 등 30종)과 6개 무기군 36종 스킬명을 자연스러운 한국어 RPG 명칭으로 통일했습니다',
+      '[보스 스킬 시전 소환진/마법진 이펙트 완전 제거] 보스 등장·페이즈 전환·텔레그래프 시전 시 바닥에 뜨던 마법진(boss_magic_circle)과 룬 서클(spawnRuneCircle) 연출을 전면 제거해 장판 가독성을 높였습니다',
+      '[스킬 아이콘 원래대로 복원] v21.214에서 적용한 임시 아이콘 경로/SVG 폴백을 제거하고 기존 원본 ./assets/skills/*.png 로더로 완전 복원했습니다'
+    ]
+  };
   const v2_1_217Note = {
-    version: 'v2.1.217 (현재 버전)',
+    version: 'v2.1.217',
     date: '2026-12-14',
     items: [
       '[Effekseer WebGL 이펙트 엔진 & 40종 정식 이펙트 통합 (1~30F 전 층 + 플레이어 전 스킬)] Effekseer v1.70e WebGL 런타임(js/vendor/)과 40종 .efkpkg 이펙트를 Three.js 공용 컨텍스트에 연동해 보스 패턴과 플레이어 스킬 연출을 전면 업그레이드했습니다',
@@ -38576,7 +38612,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -41029,7 +41065,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.217';
+const SAO_CLIENT_VERSION = '2.1.218';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';
@@ -50172,15 +50208,15 @@ function hideSaoLoadingScreen() {
 
 function collectEssentialSkillAndWeaponIconUrls() {
   const urls = new Set([
-    getSkillIconUrlV21214('dodge'),
-    getSkillIconUrlV21214('guard')
+    './assets/skills/dodge.png',
+    './assets/skills/guard.png'
   ]);
   // V21.166: Preload ONLY active 6-weapon roadmap skills (eliminates 60+ legacy deleted-skill 404 console errors!)
   if (typeof WEAPON_SKILL_ROADMAP_V2194 === 'object' && WEAPON_SKILL_ROADMAP_V2194) {
     Object.values(WEAPON_SKILL_ROADMAP_V2194).forEach((arr) => {
       if (Array.isArray(arr)) {
         arr.forEach((sid) => {
-          if (sid) urls.add(getSkillIconUrlV21214(sid));
+          if (sid) urls.add(`./assets/skills/${sid}.png`);
         });
       }
     });
@@ -50201,16 +50237,16 @@ function collectEssentialSkillAndWeaponIconUrls() {
 }
 
 function collectActiveCombatIconUrls() {
-  const urls = [getSkillIconUrlV21214('dodge'), getSkillIconUrlV21214('guard')];
+  const urls = ['./assets/skills/dodge.png', './assets/skills/guard.png'];
   try {
     if (save) {
       const stats = getPlayerStats();
       const wepSrc = (stats?.wepItem ? getWeaponIconPath(stats.wepItem) : null)
         || (stats?.wepType?.id ? `./assets/weapons/icons/${stats.wepType.id}_t0.png` : null);
       if (wepSrc) urls.push(wepSrc);
-      if (stats?.sk1?.id) urls.push(getSkillIconUrlV21214(stats.sk1.id));
-      if (stats?.sk2?.id) urls.push(getSkillIconUrlV21214(stats.sk2.id));
-      if (stats?.sk3?.id) urls.push(getSkillIconUrlV21214(stats.sk3.id));
+      if (stats?.sk1?.id) urls.push(`./assets/skills/${stats.sk1.id}.png`);
+      if (stats?.sk2?.id) urls.push(`./assets/skills/${stats.sk2.id}.png`);
+      if (stats?.sk3?.id) urls.push(`./assets/skills/${stats.sk3.id}.png`);
     }
   } catch {}
   return Array.from(new Set(urls));
