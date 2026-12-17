@@ -1,7 +1,7 @@
 {
   "version": "2.1.227",
   "releasedAt": "2026-12-17",
-  "maintenance": true,
+  "maintenance": false,
   "maintenanceTitle": "점검 중 입니다.",
   "maintenanceMessage": "현재 서버 점검 및 스킬 적중 개선·몬스터 공격력 및 보스 패턴 속도 20% 완화·단계별 필드/보스 해금 잠금·보스 드랍 조정·거대 폭발/소환 이펙트 전면 교체 패치를 진행하고 있습니다.\n점검이 끝난 뒤 다시 접속해 주세요.",
   "rtdbUrl": "https://aincrad-raid-default-rtdb.asia-southeast1.firebasedatabase.app",
