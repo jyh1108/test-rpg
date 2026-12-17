@@ -254,36 +254,36 @@ if (typeof PET_CATALOG === 'object' && PET_CATALOG) {
   //   - Wearing that floor's gear: Mob ~2.6~4.5s (7~8% HP/hit), MidBoss ~10~15s, Boss ~32~83s (17~21% HP/hit)
   //   - Lv.60 Final Gear (30F Legendary +12, Q80, Stage 3): ~121k CP vs 30F recBossCp 106.5k (1.14x 여유, ~80s clear!)
   const FLOOR_BALANCE_TABLE_V21181 = {
-     1: { recDgCp: 700   , recBossCp: 950   , mobHp: 230   , mobAtk: 75   , midBossHp: 710   , midBossAtk: 110  , bossHp: 2800   , bossAtk: 150   },
-     2: { recDgCp: 1100  , recBossCp: 1450  , mobHp: 350   , mobAtk: 110  , midBossHp: 1080  , midBossAtk: 155  , bossHp: 4500   , bossAtk: 220   },
-     3: { recDgCp: 1800  , recBossCp: 2400  , mobHp: 640   , mobAtk: 175  , midBossHp: 1980  , midBossAtk: 245  , bossHp: 8300   , bossAtk: 340   },
-     4: { recDgCp: 3250  , recBossCp: 4300  , mobHp: 1200  , mobAtk: 295  , midBossHp: 3720  , midBossAtk: 415  , bossHp: 16000  , bossAtk: 570   },
-     5: { recDgCp: 4050  , recBossCp: 5300  , mobHp: 1510  , mobAtk: 365  , midBossHp: 4680  , midBossAtk: 510  , bossHp: 20600  , bossAtk: 700   },
-     6: { recDgCp: 5950  , recBossCp: 7800  , mobHp: 2410  , mobAtk: 500  , midBossHp: 7470  , midBossAtk: 700  , bossHp: 33600  , bossAtk: 960   },
-     7: { recDgCp: 7000  , recBossCp: 9200  , mobHp: 2920  , mobAtk: 585  , midBossHp: 9050  , midBossAtk: 820  , bossHp: 41500  , bossAtk: 1125  },
-     8: { recDgCp: 7900  , recBossCp: 10400 , mobHp: 3380  , mobAtk: 655  , midBossHp: 10480 , midBossAtk: 915  , bossHp: 48900  , bossAtk: 1260  },
-     9: { recDgCp: 9050  , recBossCp: 11900 , mobHp: 4070  , mobAtk: 750  , midBossHp: 12620 , midBossAtk: 1045 , bossHp: 59900  , bossAtk: 1440  },
-    10: { recDgCp: 10300 , recBossCp: 13550 , mobHp: 4750  , mobAtk: 850  , midBossHp: 14720 , midBossAtk: 1185 , bossHp: 71200  , bossAtk: 1625  },
-    11: { recDgCp: 10700 , recBossCp: 14100 , mobHp: 4980  , mobAtk: 920  , midBossHp: 15440 , midBossAtk: 1295 , bossHp: 75800  , bossAtk: 1785  },
-    12: { recDgCp: 11800 , recBossCp: 15550 , mobHp: 5750  , mobAtk: 1015 , midBossHp: 17820 , midBossAtk: 1425 , bossHp: 88900  , bossAtk: 1965  },
-    13: { recDgCp: 13400 , recBossCp: 17650 , mobHp: 6670  , mobAtk: 1145 , midBossHp: 20680 , midBossAtk: 1605 , bossHp: 104600 , bossAtk: 2215  },
-    14: { recDgCp: 14700 , recBossCp: 19350 , mobHp: 7490  , mobAtk: 1250 , midBossHp: 23220 , midBossAtk: 1755 , bossHp: 119000 , bossAtk: 2425  },
-    15: { recDgCp: 16600 , recBossCp: 21850 , mobHp: 8820  , mobAtk: 1405 , midBossHp: 27340 , midBossAtk: 1965 , bossHp: 141900 , bossAtk: 2720  },
-    16: { recDgCp: 21050 , recBossCp: 27700 , mobHp: 11530 , mobAtk: 1730 , midBossHp: 35740 , midBossAtk: 2410 , bossHp: 187900 , bossAtk: 3330  },
-    17: { recDgCp: 23150 , recBossCp: 30450 , mobHp: 12930 , mobAtk: 1890 , midBossHp: 40080 , midBossAtk: 2630 , bossHp: 213200 , bossAtk: 3635  },
-    18: { recDgCp: 26050 , recBossCp: 34300 , mobHp: 15230 , mobAtk: 2115 , midBossHp: 47210 , midBossAtk: 2945 , bossHp: 253900 , bossAtk: 4070  },
-    19: { recDgCp: 28600 , recBossCp: 37600 , mobHp: 17030 , mobAtk: 2305 , midBossHp: 52790 , midBossAtk: 3205 , bossHp: 286800 , bossAtk: 4435  },
-    20: { recDgCp: 32150 , recBossCp: 42300 , mobHp: 19550 , mobAtk: 2580 , midBossHp: 60600 , midBossAtk: 3580 , bossHp: 332600 , bossAtk: 4950  },
-    21: { recDgCp: 32750 , recBossCp: 43100 , mobHp: 20590 , mobAtk: 2725 , midBossHp: 63830 , midBossAtk: 3815 , bossHp: 353800 , bossAtk: 5310  },
-    22: { recDgCp: 35950 , recBossCp: 47300 , mobHp: 23050 , mobAtk: 2970 , midBossHp: 71460 , midBossAtk: 4150 , bossHp: 399600 , bossAtk: 5780  },
-    23: { recDgCp: 40450 , recBossCp: 53250 , mobHp: 26480 , mobAtk: 3315 , midBossHp: 82090 , midBossAtk: 4630 , bossHp: 463300 , bossAtk: 6445  },
-    24: { recDgCp: 44350 , recBossCp: 58350 , mobHp: 30210 , mobAtk: 3605 , midBossHp: 93650 , midBossAtk: 5035 , bossHp: 533100 , bossAtk: 7015  },
-    25: { recDgCp: 49650 , recBossCp: 65350 , mobHp: 34520 , mobAtk: 4005 , midBossHp: 107010, midBossAtk: 5585 , bossHp: 614100 , bossAtk: 7780  },
-    26: { recDgCp: 53650 , recBossCp: 70600 , mobHp: 38010 , mobAtk: 4295 , midBossHp: 117830, midBossAtk: 5985 , bossHp: 681400 , bossAtk: 8335  },
-    27: { recDgCp: 58800 , recBossCp: 77400 , mobHp: 43340 , mobAtk: 4675 , midBossHp: 134350, midBossAtk: 6510 , bossHp: 782900 , bossAtk: 9065  },
-    28: { recDgCp: 65900 , recBossCp: 86700 , mobHp: 49510 , mobAtk: 5190 , midBossHp: 153480, midBossAtk: 7215 , bossHp: 900900 , bossAtk: 10055 },
-    29: { recDgCp: 72300 , recBossCp: 95100 , mobHp: 55290 , mobAtk: 5655 , midBossHp: 171400, midBossAtk: 7850 , bossHp: 1013100, bossAtk: 10935 },
-    30: { recDgCp: 80950 , recBossCp: 106500, mobHp: 63110 , mobAtk: 6250 , midBossHp: 195640, midBossAtk: 8685 , bossHp: 1164500, bossAtk: 12120 }
+     1: { recDgCp: 700   , recBossCp: 950   , mobHp: 230   , mobAtk: 60   , midBossHp: 710   , midBossAtk: 90   , bossHp: 2800   , bossAtk: 120  },
+     2: { recDgCp: 1100  , recBossCp: 1450  , mobHp: 350   , mobAtk: 90   , midBossHp: 1080  , midBossAtk: 125  , bossHp: 4500   , bossAtk: 175  },
+     3: { recDgCp: 1800  , recBossCp: 2400  , mobHp: 640   , mobAtk: 140  , midBossHp: 1980  , midBossAtk: 195  , bossHp: 8300   , bossAtk: 270  },
+     4: { recDgCp: 3250  , recBossCp: 4300  , mobHp: 1200  , mobAtk: 235  , midBossHp: 3720  , midBossAtk: 330  , bossHp: 16000  , bossAtk: 455  },
+     5: { recDgCp: 4050  , recBossCp: 5300  , mobHp: 1510  , mobAtk: 290  , midBossHp: 4680  , midBossAtk: 410  , bossHp: 20600  , bossAtk: 560  },
+     6: { recDgCp: 5950  , recBossCp: 7800  , mobHp: 2410  , mobAtk: 400  , midBossHp: 7470  , midBossAtk: 560  , bossHp: 33600  , bossAtk: 770  },
+     7: { recDgCp: 7000  , recBossCp: 9200  , mobHp: 2920  , mobAtk: 470  , midBossHp: 9050  , midBossAtk: 655  , bossHp: 41500  , bossAtk: 900  },
+     8: { recDgCp: 7900  , recBossCp: 10400 , mobHp: 3380  , mobAtk: 525  , midBossHp: 10480 , midBossAtk: 730  , bossHp: 48900  , bossAtk: 1010 },
+     9: { recDgCp: 9050  , recBossCp: 11900 , mobHp: 4070  , mobAtk: 600  , midBossHp: 12620 , midBossAtk: 835  , bossHp: 59900  , bossAtk: 1150 },
+    10: { recDgCp: 10300 , recBossCp: 13550 , mobHp: 4750  , mobAtk: 680  , midBossHp: 14720 , midBossAtk: 950  , bossHp: 71200  , bossAtk: 1300 },
+    11: { recDgCp: 10700 , recBossCp: 14100 , mobHp: 4980  , mobAtk: 735  , midBossHp: 15440 , midBossAtk: 1035 , bossHp: 75800  , bossAtk: 1430 },
+    12: { recDgCp: 11800 , recBossCp: 15550 , mobHp: 5750  , mobAtk: 810  , midBossHp: 17820 , midBossAtk: 1140 , bossHp: 88900  , bossAtk: 1570 },
+    13: { recDgCp: 13400 , recBossCp: 17650 , mobHp: 6670  , mobAtk: 915  , midBossHp: 20680 , midBossAtk: 1285 , bossHp: 104600 , bossAtk: 1770 },
+    14: { recDgCp: 14700 , recBossCp: 19350 , mobHp: 7490  , mobAtk: 1000 , midBossHp: 23220 , midBossAtk: 1405 , bossHp: 119000 , bossAtk: 1940 },
+    15: { recDgCp: 16600 , recBossCp: 21850 , mobHp: 8820  , mobAtk: 1125 , midBossHp: 27340 , midBossAtk: 1570 , bossHp: 141900 , bossAtk: 2175 },
+    16: { recDgCp: 21050 , recBossCp: 27700 , mobHp: 11530 , mobAtk: 1385 , midBossHp: 35740 , midBossAtk: 1930 , bossHp: 187900 , bossAtk: 2665 },
+    17: { recDgCp: 23150 , recBossCp: 30450 , mobHp: 12930 , mobAtk: 1510 , midBossHp: 40080 , midBossAtk: 2105 , bossHp: 213200 , bossAtk: 2910 },
+    18: { recDgCp: 26050 , recBossCp: 34300 , mobHp: 15230 , mobAtk: 1690 , midBossHp: 47210 , midBossAtk: 2355 , bossHp: 253900 , bossAtk: 3255 },
+    19: { recDgCp: 28600 , recBossCp: 37600 , mobHp: 17030 , mobAtk: 1845 , midBossHp: 52790 , midBossAtk: 2565 , bossHp: 286800 , bossAtk: 3550 },
+    20: { recDgCp: 32150 , recBossCp: 42300 , mobHp: 19550 , mobAtk: 2065 , midBossHp: 60600 , midBossAtk: 2865 , bossHp: 332600 , bossAtk: 3960 },
+    21: { recDgCp: 32750 , recBossCp: 43100 , mobHp: 20590 , mobAtk: 2180 , midBossHp: 63830 , midBossAtk: 3050 , bossHp: 353800 , bossAtk: 4250 },
+    22: { recDgCp: 35950 , recBossCp: 47300 , mobHp: 23050 , mobAtk: 2375 , midBossHp: 71460 , midBossAtk: 3320 , bossHp: 399600 , bossAtk: 4625 },
+    23: { recDgCp: 40450 , recBossCp: 53250 , mobHp: 26480 , mobAtk: 2650 , midBossHp: 82090 , midBossAtk: 3705 , bossHp: 463300 , bossAtk: 5155 },
+    24: { recDgCp: 44350 , recBossCp: 58350 , mobHp: 30210 , mobAtk: 2885 , midBossHp: 93650 , midBossAtk: 4030 , bossHp: 533100 , bossAtk: 5610 },
+    25: { recDgCp: 49650 , recBossCp: 65350 , mobHp: 34520 , mobAtk: 3205 , midBossHp: 107010, midBossAtk: 4470 , bossHp: 614100 , bossAtk: 6225 },
+    26: { recDgCp: 53650 , recBossCp: 70600 , mobHp: 38010 , mobAtk: 3435 , midBossHp: 117830, midBossAtk: 4790 , bossHp: 681400 , bossAtk: 6670 },
+    27: { recDgCp: 58800 , recBossCp: 77400 , mobHp: 43340 , mobAtk: 3740 , midBossHp: 134350, midBossAtk: 5210 , bossHp: 782900 , bossAtk: 7250 },
+    28: { recDgCp: 65900 , recBossCp: 86700 , mobHp: 49510 , mobAtk: 4150 , midBossHp: 153480, midBossAtk: 5770 , bossHp: 900900 , bossAtk: 8045 },
+    29: { recDgCp: 72300 , recBossCp: 95100 , mobHp: 55290 , mobAtk: 4525 , midBossHp: 171400, midBossAtk: 6280 , bossHp: 1013100, bossAtk: 8750 },
+    30: { recDgCp: 80950 , recBossCp: 106500, mobHp: 63110 , mobAtk: 5000 , midBossHp: 195640, midBossAtk: 6950 , bossHp: 1164500, bossAtk: 9695 }
   };
   if (typeof window !== 'undefined') window._SAO_FLOOR_BALANCE_V21181 = FLOOR_BALANCE_TABLE_V21181;
   // V21.183: Smooth 100-Floor EXP curve (1.12x so Lv.1 -> Lv.35+ flows naturally across 1F~10F for SP & skill unlocks)
@@ -954,8 +954,8 @@ import {
   sendFriendRequest,
   acceptFriendRequest,
   removeFriendLink
-} from './cloud.js?v=21226';
-import * as _saoCloudModule from './cloud.js?v=21226';
+} from './cloud.js?v=21227';
+import * as _saoCloudModule from './cloud.js?v=21227';
 import {
   initGuildUI,
   openGuildModal,
@@ -965,8 +965,8 @@ import {
   updateGuildHudWidget,
   syncMyGuildSnapshot
 } from './guild.js';
-import { createTownWorld } from './town.js?v=21226';
-import { createEffekseerVfxManager, createPvfxSpriteManager } from './effekseerVfx.js?v=21226';
+import { createTownWorld } from './town.js?v=21227';
+import { createEffekseerVfxManager, createPvfxSpriteManager } from './effekseerVfx.js?v=21227';
 import {
   FLOOR5_BOSS_NAME_V21207,
   FLOOR8_USE_KRAKEN_ALT_V21207,
@@ -1007,7 +1007,7 @@ import {
   createBatchAHazardManager,
   createBatchAArenaProps,
   setBatchAOnLoadedCallback
-} from './batchAModels.js?v=21226';
+} from './batchAModels.js?v=21227';
 import {
   initPartyBoardUI,
   openPartyBoardModal,
@@ -1238,7 +1238,7 @@ const FARMING_ZONES_V21178 = {
     slots: ['weapon', 'head', 'chest', 'legs', 'boots'],
     nonWeaponSlots: ['head', 'chest', 'legs', 'boots'],
     mobRates:   { shabby: 42, common: 44, rare: 14, epic: 0, legendary: 0, unique: 0 },
-    bossRates:  { shabby: 14, common: 48, rare: 38, epic: 0, legendary: 0, unique: 0 },
+    bossRates:  { shabby: 28, common: 50, rare: 22, epic: 0, legendary: 0, unique: 0 },
     craftRates: { shabby: 0,  common: 52, rare: 48, epic: 0, legendary: 0, unique: 0 },
     rewardMult: 1.0,
     midbossCoreChance: 0,
@@ -1258,7 +1258,7 @@ const FARMING_ZONES_V21178 = {
     slots: ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'accessory', 'necklace'],
     nonWeaponSlots: ['head', 'chest', 'legs', 'boots', 'cloak', 'accessory', 'necklace'],
     mobRates:   { shabby: 0, common: 0, rare: 62, epic: 30, legendary: 8,  unique: 0 },
-    bossRates:  { shabby: 0, common: 0, rare: 42, epic: 40, legendary: 18, unique: 0 },
+    bossRates:  { shabby: 0, common: 0, rare: 58, epic: 32, legendary: 10, unique: 0 },
     craftRates: { shabby: 0, common: 0, rare: 44, epic: 38, legendary: 18, unique: 0 },
     rewardMult: 2.0,
     midbossCoreChance: 0.08,
@@ -1278,7 +1278,7 @@ const FARMING_ZONES_V21178 = {
     slots: ['weapon', 'head', 'chest', 'legs', 'boots', 'cloak', 'accessory', 'necklace'],
     nonWeaponSlots: ['head', 'chest', 'legs', 'boots', 'cloak', 'accessory', 'necklace'],
     mobRates:   { shabby: 0, common: 0, rare: 0, epic: 64, legendary: 28, unique: 8 },
-    bossRates:  { shabby: 0, common: 0, rare: 0, epic: 46, legendary: 38, unique: 16 },
+    bossRates:  { shabby: 0, common: 0, rare: 0, epic: 62, legendary: 30, unique: 8 },
     craftRates: { shabby: 0, common: 0, rare: 0, epic: 48, legendary: 38, unique: 14 },
     rewardMult: 3.5,
     midbossCoreChance: 0.18,
@@ -5949,6 +5949,37 @@ const OPEN_FIELD_DEFS_V21189 = [
   });
 })();
 
+// V21.227: Strict Open Field & Floor Boss Sequential Unlock Helpers!
+//   - Clearing the previous Open Field's final boss (3F -> 중반, 7F -> 1T심층, 10F -> 2T초입, 14F -> 2T심층, 20F -> 3T심층) unlocks the next field!
+//   - Clearing the previous floor's boss (e.g. 2F boss) is STRICTLY required to unlock the next floor's boss (e.g. 3F boss)!
+const OPEN_FIELD_REQ_BOSS_FLOOR_V21227 = {
+  field_1t_early: 0,
+  field_1t_mid: 3,
+  field_1t_deep: 7,
+  field_2t_early: 10,
+  field_2t_deep: 14,
+  field_3t_deep: 20
+};
+
+function isOpenFieldUnlockedV21227(fieldDefOrId, charObj = save) {
+  const fId = typeof fieldDefOrId === 'string' ? fieldDefOrId : fieldDefOrId?.id;
+  const reqBoss = Number(OPEN_FIELD_REQ_BOSS_FLOOR_V21227[fId] ?? 0);
+  if (reqBoss <= 0) return { unlocked: true, reqBossFloor: 0 };
+  const clearedFls = Array.isArray(charObj?.clearedFloors) ? charObj.clearedFloors.map((n) => Number(n)) : [];
+  const ok = clearedFls.includes(reqBoss);
+  return { unlocked: ok, reqBossFloor: reqBoss };
+}
+
+function isFloorBossReachedV21227(floorNum, charObj = save) {
+  const fl = Math.max(1, Math.floor(Number(floorNum) || 1));
+  if (!isFloorPlayableV21201(fl)) return { reached: false, prevReq: getPrevPlayableFloorV21201(fl) };
+  if (fl <= 1) return { reached: true, prevReq: 0 };
+  const prevReq = getPrevPlayableFloorV21201(fl) || (fl - 1);
+  const clearedFls = Array.isArray(charObj?.clearedFloors) ? charObj.clearedFloors.map((n) => Number(n)) : [];
+  const reached = clearedFls.includes(prevReq);
+  return { reached, prevReq };
+}
+
 let _activeOpenFieldThemeIdV21213 = 'forest';
 
 function isOpenFieldActive() {
@@ -7157,12 +7188,15 @@ function handleOpenFieldMobKilledV21189(mob) {
     if (!save.clearedDungeons.includes(dgKey)) {
       save.clearedDungeons.push(dgKey);
       gotImportantDrop = true;
+      const _ofBossReach = isFloorBossReachedV21227(fl, save);
       pushOpenFieldLootFeedV21189({
-        title: `🔓 [${fl}층 보스 레이드] 해금!`,
-        sub: `${mob.name} 최초 토벌 완료`,
+        title: _ofBossReach.reached ? `🔓 [${fl}층 보스 레이드] 해금!` : `✔ [${fl}층 네임드] 토벌 완료!`,
+        sub: _ofBossReach.reached ? `${mob.name} 최초 토벌 완료` : `${_ofBossReach.prevReq}층 보스 처치 시 ${fl}층 보스 개방`,
         borderColor: '#fb7185'
       });
-      showToast(`🔓 [${fl}층 보스 레이드]가 해금되었습니다! 타워 [💀 보스] 탭에서 도전하세요!`);
+      showToast(_ofBossReach.reached
+        ? `🔓 [${fl}층 보스 레이드]가 해금되었습니다! 타워 [💀 보스] 탭에서 도전하세요!`
+        : `✔ ${mob.name} 토벌 완료! (${_ofBossReach.prevReq}층 보스를 먼저 처치하면 ${fl}층 보스가 열립니다)`);
     }
 
     if (Math.random() < Math.min(0.95, MIDBOSS_DROP_CHANCE * luckMult)) {
@@ -7233,6 +7267,11 @@ async function startOpenFieldV21189(fieldId = 'field_1t_early', opts = {}) {
   if (!fDef) return;
   if (fDef.comingSoon) {
     showToast(`🚧 [${fDef.shortName}]은 현재 준비중입니다!`);
+    return;
+  }
+  const _ofGate = isOpenFieldUnlockedV21227(fDef, save);
+  if (!_ofGate.unlocked) {
+    showToast(`🔒 [${fDef.shortName}] 잠금 — ${_ofGate.reqBossFloor}층 보스를 먼저 클리어해야 개방됩니다!`);
     return;
   }
   if (!opts._refreshGatePassed) {
@@ -7586,7 +7625,56 @@ const _combatVfxSceneProxy = {
     scene.remove(...objs);
   }
 };
-const combatVfx = createCombatVfxManager(_combatVfxSceneProxy);
+const _rawCombatVfxV21227 = createCombatVfxManager(_combatVfxSceneProxy);
+// V21.227: Anti-Whiteout & Zero-Summon CombatVFX Wrapper (prevents blinding starbursts, huge white rings & summoned domes/walls!)
+const combatVfx = {
+  ..._rawCombatVfxV21227,
+  spawnSaoSwordTrail(opts = {}) {
+    if (typeof _rawCombatVfxV21227.spawnSaoSwordTrail !== 'function') return;
+    const o = { ...opts };
+    // Eliminate blinding white starburst flashes & keep ribbons sleek
+    o.flashScale = 0;
+    if (typeof o.width === 'number') o.width = Math.min(0.56, o.width);
+    if (typeof o.ringCount === 'number') o.ringCount = Math.min(3, o.ringCount);
+    if (typeof o.ringRadius === 'number') o.ringRadius = Math.min(0.72, o.ringRadius);
+    if (o.coreColor === 0xffffff) o.coreColor = o.glowColor || 0xbae6fd;
+    return _rawCombatVfxV21227.spawnSaoSwordTrail(o);
+  },
+  spawnSkillWave(opts = {}) {
+    if (typeof _rawCombatVfxV21227.spawnSkillWave !== 'function') return;
+    // Skip pure-white additive glare rings
+    if (opts && opts.color === 0xffffff) return;
+    const o = { ...opts };
+    if (typeof o.maxRadius === 'number') o.maxRadius = Math.min(3.4, o.maxRadius);
+    if (typeof o.duration === 'number') o.duration = Math.min(0.36, o.duration);
+    return _rawCombatVfxV21227.spawnSkillWave(o);
+  },
+  spawnSacredDome(opts = {}) {
+    // V21.227: Replace summoned glowing domes with a clean, subtle ground pulse wave (zero summon domes!)
+    if (typeof _rawCombatVfxV21227.spawnSkillWave !== 'function') return;
+    return _rawCombatVfxV21227.spawnSkillWave({
+      x: opts?.x || 0,
+      z: opts?.z || 0,
+      color: opts?.color || 0x38bdf8,
+      maxRadius: Math.min(3.0, Number(opts?.radius || 2.4)),
+      duration: 0.30
+    });
+  },
+  spawnShieldBurst(opts = {}) {
+    // V21.227: Replace summoned floating shield walls with a crisp melee slash arc + compact spark!
+    if (typeof _rawCombatVfxV21227.spawnSlashArc === 'function') {
+      _rawCombatVfxV21227.spawnSlashArc({
+        x: opts?.x || 0,
+        z: opts?.z || 0,
+        rotY: opts?.rotY || 0,
+        color: opts?.color || 0x38bdf8,
+        secondaryColor: opts?.coreColor === 0xffffff ? 0x7dd3fc : (opts?.coreColor || 0x7dd3fc),
+        radius: Math.min(2.2, Number(opts?.radius || 1.8)),
+        duration: 0.28
+      });
+    }
+  }
+};
 try { if (typeof saoEffekseerVfx !== 'undefined' && typeof createPvfxSpriteManager === 'function') saoEffekseerVfx.attachPvfxManager(createPvfxSpriteManager(THREE, combatVfxRoot)); } catch {}
 
 // ==============================================================================
@@ -19930,6 +20018,11 @@ function startFloorCombat(floorNum, opts = {}) {
     if (floorData) showToast(floorNum > 10 ? `🔒 ${floorNum}층은 추후 개방 예정입니다.` : `🔒 ${floorNum}층은 보스 3D 리소스 준비 중(잠금)입니다.`);
     return;
   }
+  const _bossReach = isFloorBossReachedV21227(floorNum, save);
+  if (!_bossReach.reached) {
+    showToast(`🔒 ${floorNum}층 보스 잠금 — ${_bossReach.prevReq}층 보스를 먼저 처치해야 도전할 수 있습니다!`);
+    return;
+  }
   if (!opts._refreshGatePassed) {
     if (!guardCombatEntryNeedsRefresh(() => startFloorCombat(floorNum, { ...opts, _refreshGatePassed: true }), '보스전')) {
       return;
@@ -20182,8 +20275,9 @@ function createTelegraph({ type, x, z, radius, innerRadius = 0, width = 3.2, ang
 
   const group = new THREE.Group();
   const isF7PlusBossExec = state?.combatType === 'boss' && !isOnlineClient(save) && Number(state.boss?.data?.floor || 0) >= 7;
+  // V21.227: Slow boss pattern cast/telegraph speed by 20% (* 1.20) for clearer dodge & DPS windows!
   const bossExecDurMult = (state?.combatType === 'boss' && !isOnlineClient(save))
-    ? (isF7PlusBossExec ? (1 / (0.90 * 1.15)) : (1 / 0.90))
+    ? ((isF7PlusBossExec ? (1 / (0.90 * 1.15)) : (1 / 0.90)) * 1.20)
     : 1.0;
   const safeDur = Math.max(0.05, (duration || 1.0) * bossExecDurMult);
   const borderW = Math.min(0.40, Math.max(0.20, radius * 0.050));
@@ -20636,10 +20730,13 @@ function isTargetInAimCone(tx, tz, aimX, aimZ, maxRange, minDot, targetRadius = 
   if (dist > maxRange + targetRadius) return false;
   if (dist < 0.001) return true;
   const forwardProj = dx * aimX + dz * aimZ;
-  if (forwardProj < -0.22) return false;
-  if (dist <= 0.85 && forwardProj >= -0.12) return true;
+  const closeGrace = Math.max(1.38, targetRadius + 0.78);
+  // Generous close-range contact check (prevents big bosses or point-blank mobs from missing!)
+  if (dist <= closeGrace && forwardProj >= -(0.42 + targetRadius * 0.35)) return true;
+  if (forwardProj < -(0.35 + targetRadius * 0.25)) return false;
+  const effMinDot = Math.min(Number(minDot ?? 0.08), 0.14);
   const dot = forwardProj / dist;
-  return dot >= minDot;
+  return dot >= effMinDot;
 }
 
 function grantPartyHeal(ratio) {
@@ -21247,6 +21344,7 @@ function performAttack(skillObj = null) {
     centerX = null,
     centerZ = null,
     circleRadius = 0,
+    corridor = null,
     critBonus = 0,
     knockbackDist = 0
   } = {}) => {
@@ -21254,9 +21352,18 @@ function performAttack(skillObj = null) {
     if (skillObj) triggerSyncedAttackVfxV21218(centerX, centerZ, ratio >= 0.70);
     const opp = state.duel.opp;
     if (!opp || opp.hp <= 0) return false;
-    const hitOk = circleRadius > 0
-      ? Math.hypot(opp.x - (centerX !== null ? centerX : state.player.x), opp.z - (centerZ !== null ? centerZ : state.player.z)) <= circleRadius + 0.55
-      : isTargetInAimCone(opp.x, opp.z, aimX, aimZ, Math.max(hitRange, 2.2), minDot, 0.52);
+    let hitOk = false;
+    if (corridor) {
+      const rxC = opp.x - corridor.ox;
+      const rzC = opp.z - corridor.oz;
+      const alongC = rxC * corridor.ax + rzC * corridor.az;
+      const perpC = Math.abs(rxC * corridor.az - rzC * corridor.ax);
+      hitOk = alongC >= (corridor.minAlong ?? -0.95) - 0.55 && alongC <= (corridor.maxAlong ?? 5.5) + 0.55 && perpC <= (corridor.halfWidth ?? 1.65) + 0.55;
+    } else if (circleRadius > 0) {
+      hitOk = Math.hypot(opp.x - (centerX !== null ? centerX : state.player.x), opp.z - (centerZ !== null ? centerZ : state.player.z)) <= circleRadius + 0.55;
+    } else {
+      hitOk = isTargetInAimCone(opp.x, opp.z, aimX, aimZ, Math.max(hitRange, 2.2), minDot, 0.52);
+    }
     if (!hitOk) return false;
 
     const isCritHit = Math.random() < Math.min(0.96, stats.crit + critBonus);
@@ -21364,6 +21471,7 @@ function performAttack(skillObj = null) {
     centerX = null,
     centerZ = null,
     circleRadius = 0,
+    corridor = null,
     critBonus = 0
   } = {}) => {
     if (state.mode !== 'combat' || state.player.downed) return;
@@ -21375,6 +21483,15 @@ function performAttack(skillObj = null) {
     state.shakeTimer = Math.max(state.shakeTimer || 0, shake);
 
     const checkHit = (tx, tz, extraRad) => {
+      if (corridor) {
+        const rxC = tx - corridor.ox;
+        const rzC = tz - corridor.oz;
+        const alongC = rxC * corridor.ax + rzC * corridor.az;
+        const perpC = Math.abs(rxC * corridor.az - rzC * corridor.ax);
+        if (alongC >= (corridor.minAlong ?? -0.95) - extraRad * 0.5 && alongC <= (corridor.maxAlong ?? 5.5) + extraRad && perpC <= (corridor.halfWidth ?? 1.75) + extraRad) {
+          return true;
+        }
+      }
       if (circleRadius > 0) {
         const cxUse = centerX !== null ? centerX : state.player.x;
         const czUse = centerZ !== null ? centerZ : state.player.z;
@@ -21409,7 +21526,7 @@ function performAttack(skillObj = null) {
         channel.postMessage({ room: state.roomCode, sender: save.name, type: 'boss_dmg', amount: finalDmg });
       }
     } else if (state.combatType === 'duel') {
-      applyDuelStrike({ ratio, shake, hitRange, minDot, centerX, centerZ, circleRadius, critBonus });
+      applyDuelStrike({ ratio, shake, hitRange, minDot, centerX, centerZ, circleRadius, corridor, critBonus });
     }
   };
 
@@ -21606,7 +21723,8 @@ function performAttack(skillObj = null) {
               }
             });
           }
-          dealSkillAreaStrike({ ratio: 1.0, shake: 0.20, hitRange: 3.5, minDot: 0.18 });
+          const sbCorr = { ox: px0, oz: pz0, ax: aimX, az: aimZ, minAlong: -0.95, maxAlong: 4.5, halfWidth: 1.75 };
+          dealSkillAreaStrike({ ratio: 1.0, shake: 0.20, hitRange: 3.8, minDot: 0.08, corridor: sbCorr });
         }
       }
     );
@@ -22111,8 +22229,10 @@ function performAttack(skillObj = null) {
       fn: () => {
         const sx = state.player.x, sz = state.player.z;
         combatVfx.spawnSlashArc({ x: sx + aimX * 0.85, z: sz + aimZ * 0.85, rotY, color: 0x7dd3fc, radius: 2.45, tilt: 0.18, duration: 0.28 });
-        if (state.combatType === 'duel') applyDuelStrike({ ratio: 1.0, shake: 0.14, hitRange: 3.8, minDot: 0.08 });
-        else dealSkillAreaStrike({ ratio: 1.0, shake: 0.14, hitRange: 3.9, minDot: 0.08 });
+        // V21.227: Full dash-path corridor from cast origin (px0, pz0) so Sonic Leap NEVER overshoots & misses point-blank/mid-range enemies!
+        const sonicCorr = { ox: px0, oz: pz0, ax: aimX, az: aimZ, minAlong: -1.1, maxAlong: lungeDist + 3.2, halfWidth: 1.85 };
+        if (state.combatType === 'duel') applyDuelStrike({ ratio: 1.0, shake: 0.14, hitRange: 4.0, minDot: 0.04, corridor: sonicCorr });
+        else dealSkillAreaStrike({ ratio: 1.0, shake: 0.14, hitRange: 4.2, minDot: 0.04, corridor: sonicCorr });
       }
     });
     return;
@@ -23159,7 +23279,8 @@ function performAttack(skillObj = null) {
             endX: ex + rightX * 0.16, endZ: ez + rightZ * 0.16,
             glowColor: 0xa855f7, coreColor: 0xffffff, width: 0.56, ringCount: 5, ringRadius: 0.82, duration: 0.48, drawDuration: 0.11, flashScale: 2.3
           });
-          dealSkillAreaStrike({ ratio: 0.35, shake: 0.10, hitRange: 4.1, minDot: 0.22 });
+          const shCorr1 = { ox: px0, oz: pz0, ax: aimX, az: aimZ, minAlong: -1.0, maxAlong: 5.4, halfWidth: 1.80 };
+          dealSkillAreaStrike({ ratio: 0.35, shake: 0.10, hitRange: 4.2, minDot: 0.08, corridor: shCorr1 });
         }
       },
       {
@@ -23172,7 +23293,8 @@ function performAttack(skillObj = null) {
             glowColor: 0xc084fc, coreColor: 0xffffff, width: 0.62, ringCount: 4, ringRadius: 0.72, duration: 0.48, drawDuration: 0.10, flashScale: 2.6
           });
           combatVfx.spawnHitSparks({ x: cx, y: 1.05, z: cz, color: 0xd8b4fe, count: 10 });
-          dealSkillAreaStrike({ ratio: 0.65, shake: 0.16, hitRange: 4.2, minDot: 0.18, critBonus: 0.10 });
+          const shCorr2 = { ox: px0, oz: pz0, ax: aimX, az: aimZ, minAlong: -1.0, maxAlong: 5.6, halfWidth: 1.95 };
+          dealSkillAreaStrike({ ratio: 0.65, shake: 0.16, hitRange: 4.4, minDot: 0.08, corridor: shCorr2, critBonus: 0.10 });
         }
       }
     );
@@ -23595,7 +23717,7 @@ function performAttack(skillObj = null) {
         fn: () => {
           combatVfx.spawnSlashArc({ x: cx1, z: cz1, y: 1.02, rotY, color: 0x38bdf8, secondaryColor: 0x818cf8, radius: 2.30, tilt: 0.26, spinArc: 3.9, duration: 0.34, doubleCross: true });
           combatVfx.spawnSkillWave({ x: cx1, z: cz1, color: 0x67e8f9, maxRadius: 2.55, duration: 0.32 });
-          dealSkillAreaStrike({ ratio: 0.45, shake: 0.10, centerX: cx1, centerZ: cz1, circleRadius: 2.45 });
+          dealSkillAreaStrike({ ratio: 0.45, shake: 0.10, centerX: cx1, centerZ: cz1, circleRadius: 3.05 });
         }
       },
       {
@@ -23616,7 +23738,7 @@ function performAttack(skillObj = null) {
           }
           combatVfx.spawnSkillWave({ x: cx2, z: cz2, color: 0x38bdf8, maxRadius: 3.05, duration: 0.36 });
           combatVfx.spawnHitSparks({ x: cx2, y: 1.12, z: cz2, color: 0xe0f2fe, count: 10 });
-          dealSkillAreaStrike({ ratio: 0.55, shake: 0.14, centerX: cx2, centerZ: cz2, circleRadius: 2.80, critBonus: 0.08 });
+          dealSkillAreaStrike({ ratio: 0.55, shake: 0.14, centerX: cx2, centerZ: cz2, circleRadius: 3.35, critBonus: 0.08 });
         }
       }
     );
@@ -25768,30 +25890,29 @@ function handleVictory() {
     (sid) => !unlockedBefore.has(sid) && checkSkillUnlockV2194(SKILLS[sid], save).unlocked
   );
 
-  const gearSlots = zBossInfo.nonWeaponSlots || ['head', 'chest', 'legs', 'boots'];
+  // V21.227: Balanced Boss Gear Drops (1 guaranteed random gear + 35% bonus 2nd gear [50% with Luck]; 10F/20F/30F 6-pc milestone FIRST-CLEAR ONLY!)
   const drops = [
-    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: 'weapon', sourceKind: 'boss' }),
-    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: gearSlots[Math.floor(Math.random() * gearSlots.length)], sourceKind: 'boss' }),
-    generateLootItem({ floorNum: f.floor, jobId: save.jobId, forcedSlot: gearSlots[Math.floor(Math.random() * gearSlots.length)], sourceKind: 'boss' })
+    generateLootItem({ floorNum: f.floor, jobId: save.jobId, sourceKind: 'boss' })
   ];
-  if (Math.random() < (luckBoostActive ? 0.375 : 0.25)) {
+  if (Math.random() < (luckBoostActive ? 0.50 : 0.35)) {
     drops.push(generateLootItem({ floorNum: f.floor, jobId: save.jobId, sourceKind: 'boss' }));
   }
   let bossCoreGained = 0;
-  const effCoreChance = zBossInfo.bossCoreChance * (luckBoostActive ? 1.5 : 1.0);
-  if (effCoreChance > 0 && Math.random() < Math.min(0.95, effCoreChance)) {
+  const effCoreChance = zBossInfo.bossCoreChance * (luckBoostActive ? 1.35 : 0.75);
+  if (effCoreChance > 0 && Math.random() < Math.min(0.80, effCoreChance)) {
     bossCoreGained = 1;
     save.relicCores = Math.max(0, Math.floor(Number(save.relicCores || 0))) + 1;
     showToast(`🔮 보스 희귀 드랍! [세트 코어] x1 획득! (보유 ${save.relicCores}개)`);
   }
-  // V21.179: Every 10th-floor boss clear (10F, 20F, ... 100F) grants a full 6-piece random Next-Tier Set (+0강)!
+  if (!Array.isArray(save.clearedBossGiftFloors)) save.clearedBossGiftFloors = [];
+  const _isFirstMilestoneClear = !save.clearedBossGiftFloors.includes(f.floor);
   let milestoneSetReward = null;
   let milestoneBannerHtml = '';
-  if (f.floor > 0 && f.floor % 10 === 0) {
+  if (f.floor > 0 && f.floor % 10 === 0 && _isFirstMilestoneClear) {
     milestoneSetReward = generateNextTierMilestoneSetRewardsV21179(f.floor, save);
     milestoneSetReward.items.forEach((it) => drops.push(it));
-    milestoneBannerHtml = `<div style="margin-top:6px;padding:7px 9px;border-radius:9px;background:rgba(245,158,11,0.16);border:1px solid rgba(251,191,36,0.65);color:#fde047;font-size:11.5px;font-weight:900">🏆 ${f.floor}층 돌파 클리어 보상! 다음 구역 [${milestoneSetReward.nextChapterTier}티어 · ${milestoneSetReward.nextStartFloor}F+] 랜덤 유물 세트 전 6부위 (+0강) 지급!</div>`;
-    showToast(`🏆 ${f.floor}층 클리어 보상! [${milestoneSetReward.nextChapterTier}티어] 랜덤 유물 세트 6부위(+0강) 획득!`);
+    milestoneBannerHtml = `<div style="margin-top:6px;padding:7px 9px;border-radius:9px;background:rgba(245,158,11,0.16);border:1px solid rgba(251,191,36,0.65);color:#fde047;font-size:11.5px;font-weight:900">🏆 ${f.floor}층 최초 돌파 보상! 다음 구역 [${milestoneSetReward.nextChapterTier}티어 · ${milestoneSetReward.nextStartFloor}F+] 랜덤 유물 세트 전 6부위 (+0강) 지급! (최초 1회)</div>`;
+    showToast(`🏆 ${f.floor}층 최초 돌파 보상! [${milestoneSetReward.nextChapterTier}티어] 랜덤 유물 세트 6부위(+0강) 획득!`);
   }
 
   let bossOverflowCnt = 0;
@@ -30560,9 +30681,9 @@ function updateBoss(dt) {
                     : isFloor10SkeletonKing
                       ? (b.phase2 ? 2.10 : 2.60)
                       : (b.phase2 ? 2.65 : 3.4);
-    // V21.160 (-30% pattern speed) + V21.163 (7F~10F Boss Pattern Usage Speed +20%!)
+    // V21.227: Slow boss pattern cadence by 20% (interval * 1.25) so players get comfortable DPS windows!
     const f7PlusPatSpeed = Number(b.data?.floor || 0) >= 7 ? 1.20 : 1.0;
-    b.actionTimer = Number((basePatternInterval / (0.70 * f7PlusPatSpeed)).toFixed(2));
+    b.actionTimer = Number(((basePatternInterval / (0.70 * f7PlusPatSpeed)) * 1.25).toFixed(2));
 
     if ((_bArch === 29 || _bArch === 30) && triggerMeshyBossPatternV21216(b, _bArch, bCtrl, dx, dz, dist, target)) {
       // V21.222 28F Infernal Warlord & 29F Veiled Seraph 100% dedicated 4-motion pattern rotation!
@@ -36810,8 +36931,19 @@ function renderPatchModal() {
   notesPane.classList.toggle('hidden', state.patchTab !== 'notes');
   ratesPane.classList.toggle('hidden', state.patchTab !== 'rates');
 
+  const v2_1_227Note = {
+    version: 'v2.1.227 (현재 버전)',
+    date: '2026-12-17',
+    items: [
+      '[한손검 1번(소닉 리프) 및 전 무기 36개 스킬 적중 판정 전면 개선] 돌진 스킬(소닉 리프·그림자 습격·실드 배시)이 적을 지나친 뒤 뒤에서 헛방 나던 문제를 시전 시작점~돌진 경로 전체 관통 판정으로 해결하고, isTargetInAimCone의 초근접 타겟 보정 및 각도 관용을 넓혀 전 무기 스킬이 안정적으로 적중하도록 수정했습니다',
+      '[몬스터·보스 공격력 -20% 하향 & 보스 패턴 속도 -20% 완화] 1~30F 전 층 일반몹·중간보스·보스 공격력을 20% 낮추고, 보스 패턴 주기 및 예고 시전 속도를 20% 늦춰 패턴 사이 쾌적한 딜타임을 확보했습니다',
+      '[오픈필드 단계별 해금 & 보스 순차 잠금 정상화] 초입(1~3F) 마지막 보스인 3층 보스 처치 → 중반(4~7F), 7층 보스 → 1T 심층(8~10F), 10층 → 2T 초입(11~14F), 14층 → 2T 심층(15~20F), 20층 → 3T 심층(21~30F) 순으로 해금되며, 보스 탭에서도 직전 층 보스(예: 2층 보스)를 처치해야 다음 층 보스(3층 보스)가 열리도록 잠금을 강화했습니다',
+      '[보스 장비 드랍 수량·확률 하향] 보스 처치 시 3~4개(+10층마다 6개 중복)씩 쏟아지던 장비 드랍을 확정 1개 + 35% 추가 1개(총 1~2개) 및 고등급 확률 하향으로 조정하고, 10층 단위 6부위 돌파 보상은 최초 1회 클리어 시에만 지급되도록 수정했습니다',
+      '[21F·25F 등 거대 연두/백색 눈뽕 폭발 & 플레이어 스킬 소환 이펙트 완전 제거] Sylph2(wind_spiral)·MagicTornade(boss_tornado)·Wind_Impact·Holy1·Roar 등 화면을 하얗게 가리는 거대 폭발 이펙트와 플레이어 스킬의 방패/결계 돔·암석 소환 이펙트를 전부 퇴출하고 컴팩트하고 선명한 순수 참격·타격 이펙트로 교체했습니다'
+    ]
+  };
   const v2_1_226Note = {
-    version: 'v2.1.226 (현재 버전)',
+    version: 'v2.1.226',
     date: '2026-12-15',
     items: [
       '[전 층 보스 눈뽕(화이트아웃) 이펙트 완전 제거 & 감광] 21F·25F를 포함한 전 층 보스 프로파일에서 순백(White.png) 및 무텍스처 플래시 이펙트(holy_glow_small·boss_holy·speed_lines·boss_shockwave)를 컬러 이펙트로 교체하고, 보스 채널 동시 핸들 상한(1개)·휘도/알파 상한(132~158)·투사체/직선 중복 재생 제한·순백 검기 코어 완화를 적용해 화면 전체가 하얗게 번쩍이는 현상을 근본 제거했습니다',
@@ -39402,7 +39534,7 @@ function renderPatchModal() {
     ]
   };
 
-  notesPane.innerHTML = [v2_1_226Note, v2_1_225Note, v2_1_224Note, v2_1_223Note, v2_1_222Note, v2_1_221Note, v2_1_220Note, v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
+  notesPane.innerHTML = [v2_1_227Note, v2_1_226Note, v2_1_225Note, v2_1_224Note, v2_1_223Note, v2_1_222Note, v2_1_221Note, v2_1_220Note, v2_1_219Note, v2_1_218Note, v2_1_217Note, v2_1_216Note, v2_1_215Note, v2_1_214Note, v2_1_213Note, v2_1_212Note, v2_1_211Note, v2_1_210Note, v2_1_209Note, v2_1_208Note, v2_1_207Note, v2_1_206Note, v2_1_205Note, v2_1_204Note, v2_1_203Note, v2_1_202Note, v2_1_201Note, v2_1_200Note, v2_1_199Note, v2_1_198Note, v2_1_197Note, v2_1_196Note, v2_1_195Note, v2_1_194Note, v2_1_193Note, v2_1_192Note, v2_1_191Note, v2_1_190Note, v2_1_189Note, v2_1_188Note, v2_1_187Note, v2_1_186Note, v2_1_185Note, v2_1_184Note, v2_1_183Note, v2_1_182Note, v2_1_181Note, v2_1_180Note, v2_1_179Note, v2_1_178Note, v2_1_177Note, v2_1_176Note, v2_1_175Note, v2_1_174Note, v2_1_173Note, v2_1_172Note, v2_1_171Note, v2_1_170Note, v2_1_169Note, v2_1_168Note, v2_1_167Note, v2_1_166Note, v2_1_165Note, v2_1_164Note, v2_1_163Note, v2_1_162Note, v2_1_161Note, v2_1_160Note, v2_1_159Note, v2_1_158Note, v2_1_157Note, v2_1_156Note, v2_1_155Note, v2_1_154Note, v2_1_153Note, v2_1_152Note, v2_1_151Note, v2_1_150Note, v2_1_149Note, v2_1_148Note, v2_1_147Note, v2_1_146Note, v2_1_145Note, v2_1_144Note, v2_1_143Note, v2_1_142Note, v2_1_141Note, v2_1_140Note, v2_1_139Note, v2_1_138Note, v2_1_137Note, v2_1_136Note, v2_1_135Note, v2_1_134Note, v2_1_133_1Note, v2_1_133Note, v2_1_132Note, v2_1_131Note, v2_1_130Note, v2_1_129Note, v2_1_128Note, v2_1_127Note, v2_1_126Note, v2_1_125Note, v2_1_124Note, v2_1_123Note, v2_1_122Note, v2_1_121Note, v2_1_119Note, v2_1_118Note, v2_1_117Note, v2_1_116Note, v2_1_115Note, v2_1_114Note, v2_1_113Note, v2_1_112Note, v2_1_111Note, v2_1_110_1Note, v2_1_110Note, v2_1_109Note, v2_1_108Note, v2_1_107Note, v2_1_106Note, v2_1_105Note, v2_1_104Note, v2_1_103Note, v2_1_102Note, v2_1_99_1Note, v2_1_99Note, v2_1_98Note, v2_1_97Note, v2_1_96_3Note, v2_1_96_2Note, v2_1_96_1Note, v2_1_96Note, v2_1_95_1Note, v2_1_95Note, v2_1_94_1Note, v2_1_94Note, v2_1_93Note, v2_1_92Note, v2_1_91Note, v2_1_90_1Note, v2_1_90Note, v2_1_89_1Note, v2_1_89Note, v2_1_88_1Note, v2_1_88Note, v2_1_87Note, v2_1_86Note, v2_1_85Note, v2_1_84Note, v2_1_83Note, v2_1_82_1Note, v2_1_82Note, v2_1_81_1Note, v2_1_81Note, v2_1_80Note, v2_1_79_1Note, v2_1_79Note, v2_1_78_2Note, v2_1_78_1Note, v2_1_78Note, v2_1_77_3Note, v2_1_77_2Note, v2_1_77_1Note, v2_1_77Note, v2_1_76_1Note, v2_1_76Note, v2_1_75Note, v2_1_74_1Note, v2_1_74Note, v2_1_73Note, v2_1_72_3Note, v2_1_72_2Note, v2_1_72_1Note, v2_1_72Note, v2_1_71_1Note, v2_1_71Note, v2_1_70Note, v2_1_69Note, v2_1_68Note, v2_1_67_1Note, v2_1_67Note, v2_1_66Note, v2_1_65Note, v2_1_64Note, v2_1_63Note, v2_1_62Note, v2_1_61Note, v2_1_60Note, v2_1_59Note, v2_1_58Note, v2_1_57Note, v2_1_56Note, v2_1_55Note, v2_1_54_1Note, v2_1_54Note, v2_1_53Note, v2_1_52Note, v2_1_51Note, v2_1_50_3Note, v2_1_50_2Note, v2_1_50_1Note, v2_1_50Note, v2_1_49_1Note, v2_1_49Note, v2_1_48Note, v2_1_47_1Note, v2_1_47Note, v2_1_46Note, v2_1_45Note, v2_1_44Note, v2_1_43Note, v2_1_42Note, v2_1_41Note, v2_1_40Note, v2_1_39Note, v2_1_38Note, v2_1_37Note, v2_1_36Note, v2_1_35Note, v2_1_34Note, v2_1_33Note, v2_1_32Note, v2_1_31Note, v2130Note, v2129Note, v2128Note, v2127Note, v2126Note, v2125Note, v2124Note, v2123Note, v2122Note, v2121Note, v2120Note, v2119Note, v2118Note, v2117Note, v2116Note, v21151Note, v2115Note, v2114Note, v21131Note, v2113Note, v2112Note, v21111Note, v2111Note, v2110Note, v2191Note, v219Note, v218Note, v2171Note, v217Note, v216Note, v215Note, v214Note, v2132Note, v2131Note, v213Note, v212Note, v211Note, v2101Note, v210Note, v2093Note, v2092Note, v2091Note, v209Note, v208Note, v2072Note, v2071Note, v207Note, v206Note, v205Note, v204Note, v203Note, v201Note, v200Note, v191Note, v190Note, v182Note, v181Note, v180Note, v172Note, v171Note, v170Note, v160Note, v156Note, v155Note, v154Note, v153Note, v152Note, v151Note, v141Note, v140Note, v130Note, v122Note, v121Note, v12Note, v111Note, v11Note, v10Note, v9Note, v81Note, v8Note, v7Note, ...PATCH_NOTES].map((p) => `
     <div class="patch-card">
       <div class="patch-card-head"><span class="patch-ver">${p.version}</span><span class="patch-date">${p.date}</span></div>
       <ul class="patch-ul">${p.items.map((txt) => `<li>${String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('')}</ul>
@@ -39574,6 +39706,29 @@ function renderTowerModal(opts = {}) {
           </div>
         `;
       }
+      const ofUnlock = isOpenFieldUnlockedV21227(fd, save);
+      if (!ofUnlock.unlocked) {
+        return `
+          <div class="floor-item-v6 floor-secret-locked sao-of-card" data-open-field-locked="${fd.id}">
+            <div class="floor-v6-top" style="align-items:center">
+              ${mysteryPortraitSvg}
+              <div class="floor-meta">
+                <h4 style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <span>🔒 ${fd.name}</span>
+                  <span class="sao-zone-pill" style="color:${fd.color};border-color:${fd.color}66">${fd.badge}</span>
+                </h4>
+                <p style="color:#fca5a5;font-weight:700">🔒 ${ofUnlock.reqBossFloor}층 보스 클리어 시 해금됩니다.</p>
+                <p style="color:#94a3b8;font-size:10.5px">${fd.desc}</p>
+              </div>
+            </div>
+            <div class="floor-v6-actions">
+              <button type="button" class="floor-stage-btn dungeon secret-locked" disabled style="grid-column:1/-1">
+                <span>🔒 ${ofUnlock.reqBossFloor}층 보스 클리어 필요</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }
       const onlineCnt = getOpenFieldOnlineCountV21189(fd.id);
       const fdMaxRec = Math.max(1, ...(fd.zones || []).map((z) => Number(z.recCp || 1)));
       const fdRatio = myCpNow / fdMaxRec;
@@ -39624,19 +39779,23 @@ function renderTowerModal(opts = {}) {
     return;
   }
 
-  // === BOSS TAB: Shows 1F ~ 30F Structure (1~10F Reorganized + Resource-Pending Lock + 11~30F Locked Structure!) ===
+  // === BOSS TAB: Shows 1F ~ 30F Structure with STRICT Sequential Boss Lock (2F boss NOT cleared -> 3F boss LOCKED!) ===
   const openFieldBossFloors = new Set((OPEN_FIELD_DEFS_V21189[0]?.zones || []).map((z) => Number(z.floor)));
+  const clearedFloorsList = Array.isArray(save.clearedFloors) ? save.clearedFloors.map((n) => Number(n)) : [];
+  const highestClearedBossFl = clearedFloorsList.length > 0 ? Math.max(0, ...clearedFloorsList) : 0;
+  const frontierFloorNum = Math.min(30, highestClearedBossFl + 1);
   const ascendingFloors = [...FLOORS].reverse();
   list.innerHTML = ascendingFloors.map((f, idx) => {
     const isPlayableFl = isFloorPlayableV21201(f.floor);
-    const floorReached = isPlayableFl && f.floor <= maxUnlockedFloor;
-    const isFrontier = isPlayableFl && f.floor === maxUnlockedFloor;
+    const reachInfo = isFloorBossReachedV21227(f.floor, save);
+    const floorReached = isPlayableFl && reachInfo.reached;
+    const isFrontier = isPlayableFl && floorReached && f.floor === frontierFloorNum;
     const dgId = f.dungeonId;
     const dgCleared = dgId ? clearedDg.includes(dgId) : false;
     const needsFieldNamed = openFieldBossFloors.has(f.floor);
     const bossOpen = floorReached && (!needsFieldNamed || dgCleared);
     const fMat = CRAFT_MATERIALS[`mat_f${f.floor}`];
-    const prevPlayReq = getPrevPlayableFloorV21201(f.floor);
+    const prevPlayReq = reachInfo.prevReq || getPrevPlayableFloorV21201(f.floor);
     const climbConnector = idx < ascendingFloors.length - 1
       ? `<div class="floor-climb-connector" aria-hidden="true"><span>▲</span></div>`
       : '';
@@ -41934,7 +42093,7 @@ async function runAuthRegIdCheck() {
 // - Never interrupts Dungeon / Boss / Duel combat: queues update & auto-applies upon returning to Town
 // - Refreshes JS module HTTP cache (`cache: 'reload'`) before navigating with `?v=...&t=...`
 // ==============================================================================
-const SAO_CLIENT_VERSION = '2.1.226';
+const SAO_CLIENT_VERSION = '2.1.227';
 // V21.167+V21.172 Maintenance Mode Re-Enabled (admin1234 bypass; set maintenance:false in version.json to reopen!)
 const SAO_MAINTENANCE_DEFAULT_ON = true;
 const SAO_ADMIN_DEFAULT_CODE = 'admin1234';

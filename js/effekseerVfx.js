@@ -10,7 +10,7 @@
 //   - Runtime: Effekseer for WebGL v1.70e (MIT License — see js/vendor/LICENSE)
 // ==============================================================================
 
-const EFK_CACHE_VER = '21226';
+const EFK_CACHE_VER = '21227';
 const _resolveEfkRel = (rel, fallback) => {
   try { return new URL(rel, import.meta.url).href; } catch { return fallback; }
 };
@@ -32,7 +32,7 @@ const WHITE_GLARE_DAMP_KEYS = new Set([
 ]);
 const CULL_DISTANCE = 48.0;
 
-// STRICT BANNED LIST (NEVER load, NEVER play — zero sword summons, zero red lances, zero magic circles, zero sci-fi lasers!)
+// STRICT BANNED LIST (V21.227: Zero blinding white/green explosions, zero summons, zero magic circles, zero lasers!)
 const BANNED_EFK_KEYS = new Set([
   'player_blood_lance',
   'player_magic_sword',
@@ -46,142 +46,145 @@ const BANNED_EFK_KEYS = new Set([
   'player_sword2',
   'boss_magic_circle',
   'boss_laser',
-  'boss_homing_laser'
+  'boss_homing_laser',
+  // V21.227: Permanently banned blinding additive white/green bursts (21F/25F whiteout culprits!) & summon effects!
+  'wind_spiral',
+  'wind_impact',
+  'wind_slash',
+  'boss_tornado',
+  'holy_glow_small',
+  'boss_holy',
+  'holy_benediction',
+  'speed_lines',
+  'boss_shockwave',
+  'boss_meteo',
+  'boss_snowstorm',
+  'boss_roar',
+  'shield_guard',
+  'earth_rock_small',
+  'boss_rock',
+  'chaos_mist',
+  'rogue_shadow_veil',
+  'power_up'
 ]);
 
 const SINGLE_INSTANCE_KEYS = new Set([
-  'boss_meteo',
-  'boss_snowstorm',
   'boss_magma_aura',
   'boss_death',
-  'boss_tornado',
-  'boss_roar',
-  'chaos_mist',
   'rogue_bleed',
-  'rogue_shadow_veil',
-  'holy_benediction',
-  'seraph_feathers'
+  'seraph_feathers',
+  'boss_sonic_boom'
 ]);
 
-// All active player/shared .efkpkg keys preloaded asynchronously in background
+// Compact, crisp, non-blinding, non-summoning .efkpkg keys preloaded asynchronously
 export const PLAYER_EFK_KEYS = [
   'rogue_claw_slash',
   'rogue_claw_cross',
   'rogue_shadow_burst',
-  'rogue_shadow_veil',
   'rogue_smoke_step',
   'rogue_bleed',
   'hit_blow_small',
   'hit_spark',
-  'speed_lines',
   'thunder_dust',
   'rapier_thrust_trail',
-  'wind_slash',
-  'wind_spiral',
   'heavy_impact',
-  'earth_rock_small',
   'ice_shatter',
   'water_impact_small',
-  'wind_impact',
-  'holy_glow_small',
-  'boss_roar',
-  'chaos_mist',
-  'power_up',
-  'shield_guard',
   'heal_small',
   'cure_small',
   'fire_pot_small'
 ];
 
 // ==============================================================================
-// 1~30F BOSS THEMED EFFECT PROFILES (ZERO LASERS, ZERO MAGIC CIRCLES, TIGHT SCALES!)
-//   - boss_meteo restricted ONLY to 22F / 28F / 30F `ult`
-//   - Includes optional `pvfx` auxiliary hit sprite for poison/vine/lava/feathers
+// V21.227 COMPACT 1~30F BOSS EFFECT PROFILES (ZERO BLINDING EXPLOSIONS, ZERO WHITEOUT!)
+//   - Only crisp, tight-radius impact/slash/elemental effects (no Sylph2/Tornado/Holy1/Meteo/Roar!)
 // ==============================================================================
 export const FLOOR_EFK_PROFILES_V21217 = {
-  1:  { elem: 'earth',   cast: null, line: 'earth_rock_small',   cone: 'heavy_impact',        burst: 'boss_rock',             slam: 'boss_shockwave',    ult: 'boss_rock',             proj: 'earth_rock_small',  preload: ['earth_rock_small', 'heavy_impact', 'boss_rock', 'boss_shockwave', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  2:  { elem: 'wind',    cast: null, line: 'wind_slash',         cone: 'wind_spiral',         burst: 'wind_spiral',           slam: 'wind_spiral',       ult: 'boss_tornado',          proj: 'wind_spiral',       tint: [145, 205, 195, 165], preload: ['wind_slash', 'wind_spiral', 'boss_tornado', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  3:  { elem: 'dark',    cast: null, line: 'rogue_claw_cross',   cone: 'rogue_claw_slash',    burst: 'rogue_shadow_burst',    slam: 'boss_shockwave',    ult: 'boss_dark',             proj: 'rogue_shadow_burst', preload: ['rogue_claw_cross', 'rogue_claw_slash', 'rogue_shadow_burst', 'boss_dark', 'boss_shockwave', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  4:  { elem: 'foxfire', cast: null, line: 'fire_pot_small',     cone: 'boss_flame',          burst: 'fire_pot_small',        slam: 'boss_flame',        ult: 'boss_fire_ball',        proj: 'fire_pot_small',    tint: [105, 240, 255, 240], preload: ['fire_pot_small', 'boss_flame', 'boss_fire_ball', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  5:  { elem: 'earth',   cast: null, line: 'earth_rock_small',   cone: 'heavy_impact',        burst: 'boss_rock',             slam: 'boss_shockwave',    ult: 'boss_rock',             proj: 'earth_rock_small',  pvfx: 'nature_poison-cloud', preload: ['earth_rock_small', 'heavy_impact', 'boss_rock', 'boss_shockwave', 'boss_roar', 'boss_death'] },
-  6:  { elem: 'fire',    cast: null, line: 'fire_pot_small',     cone: 'boss_flame',          burst: 'boss_fire_ball',        slam: 'heavy_impact',      ult: 'boss_flame',            proj: 'fire_pot_small',    preload: ['fire_pot_small', 'boss_flame', 'boss_fire_ball', 'heavy_impact', 'boss_roar', 'boss_death'] },
-  7:  { elem: 'dark',    cast: null, line: 'rogue_shadow_burst', cone: 'rogue_claw_slash',    burst: 'rogue_shadow_burst',    slam: 'boss_dark',         ult: 'rogue_shadow_veil',     proj: 'rogue_shadow_burst', tint: [155, 245, 145, 235], pvfx: 'nature_poison-cloud', preload: ['rogue_shadow_burst', 'rogue_claw_slash', 'rogue_shadow_veil', 'boss_dark', 'boss_roar', 'boss_death'] },
-  8:  { elem: 'water',   cast: null, line: 'water_impact_small', cone: 'water_impact_small',  burst: 'boss_water_impact',     slam: 'boss_shockwave',    ult: 'boss_water_impact',     proj: 'water_impact_small', preload: ['water_impact_small', 'boss_water_impact', 'boss_shockwave', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  9:  { elem: 'earth',   cast: null, line: 'heavy_impact',       cone: 'earth_rock_small',    burst: 'boss_rock',             slam: 'boss_shockwave',    ult: 'boss_rock',             proj: 'earth_rock_small',  preload: ['heavy_impact', 'earth_rock_small', 'boss_rock', 'boss_shockwave', 'boss_roar', 'boss_death'] },
-  10: { elem: 'fire',    cast: null, line: 'fire_pot_small',     cone: 'boss_flame',          burst: 'fire_pot_small',        slam: 'heavy_impact',      ult: 'boss_flame',            proj: 'fire_pot_small',    preload: ['fire_pot_small', 'boss_flame', 'heavy_impact', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  11: { elem: 'ice',     cast: null, line: 'ice_shatter',        cone: 'wind_slash',          burst: 'boss_icicle',           slam: 'ice_shatter',       ult: 'boss_icicle',           proj: 'ice_shatter',       preload: ['ice_shatter', 'wind_slash', 'boss_icicle', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  12: { elem: 'ice',     cast: null, line: 'ice_shatter',        cone: 'ice_shatter',         burst: 'boss_icicle',           slam: 'boss_shockwave',    ult: 'boss_snowstorm',        proj: 'ice_shatter',       preload: ['ice_shatter', 'boss_icicle', 'boss_snowstorm', 'boss_shockwave', 'boss_roar', 'boss_death'] },
-  13: { elem: 'earth',   cast: null, line: 'wind_spiral',        cone: 'earth_rock_small',    burst: 'wind_spiral',           slam: 'boss_rock',         ult: 'wind_spiral',           proj: 'wind_spiral',       tint: [242, 198, 118, 232], preload: ['wind_spiral', 'earth_rock_small', 'boss_rock', 'boss_roar', 'boss_death'] },
-  14: { elem: 'dark',    cast: null, line: 'rogue_shadow_burst', cone: 'heavy_impact',        burst: 'boss_dark',             slam: 'boss_shockwave',    ult: 'boss_dark',             proj: 'rogue_shadow_burst', preload: ['rogue_shadow_burst', 'heavy_impact', 'boss_dark', 'boss_shockwave', 'boss_roar', 'boss_death'] },
-  15: { elem: 'water',   cast: null, line: 'water_impact_small', cone: 'rogue_shadow_veil',   burst: 'water_impact_small',    slam: 'boss_water_impact', ult: 'rogue_shadow_veil',     proj: 'water_impact_small', preload: ['rogue_shadow_veil', 'water_impact_small', 'boss_water_impact', 'boss_roar', 'boss_death'] },
-  16: { elem: 'light',   cast: null, line: 'chaos_mist',         cone: 'earth_rock_small',    burst: 'chaos_mist',            slam: 'earth_rock_small',  ult: 'boss_rock',             proj: 'chaos_mist',        tint: [195, 130, 235, 165], preload: ['chaos_mist', 'earth_rock_small', 'boss_rock', 'boss_roar', 'boss_death'] },
-  17: { elem: 'wind',    cast: null, line: 'wind_spiral',        cone: 'wind_spiral',         burst: 'wind_spiral',           slam: 'earth_rock_small',  ult: 'wind_spiral',           proj: 'wind_spiral',       tint: [120, 210, 155, 165], pvfx: 'nature_vine-snare', preload: ['wind_spiral', 'earth_rock_small', 'boss_roar', 'boss_death'] },
-  18: { elem: 'earth',   cast: null, line: 'earth_rock_small',   cone: 'earth_rock_small',    burst: 'boss_rock',             slam: 'boss_rock',         ult: 'boss_rock',             proj: 'earth_rock_small',  tint: [135, 198, 128, 165], pvfx: 'nature_vine-snare', preload: ['earth_rock_small', 'boss_rock', 'boss_roar', 'boss_death'] },
-  19: { elem: 'fire',    cast: null, line: 'fire_pot_small',     cone: 'boss_flame',          burst: 'boss_fire_ball',        slam: 'heavy_impact',      ult: 'boss_flame',            proj: 'fire_pot_small',    preload: ['fire_pot_small', 'boss_flame', 'boss_fire_ball', 'heavy_impact', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  20: { elem: 'earth',   cast: null, line: 'earth_rock_small',   cone: 'heavy_impact',        burst: 'boss_rock',             slam: 'boss_shockwave',    ult: 'boss_rock',             proj: 'earth_rock_small',  preload: ['earth_rock_small', 'heavy_impact', 'boss_rock', 'boss_shockwave', 'boss_roar', 'boss_death'] },
-  21: { elem: 'wind',    cast: null, line: 'wind_spiral',        cone: 'wind_spiral',         burst: 'wind_spiral',           slam: 'wind_spiral',       ult: 'boss_tornado',          proj: 'wind_spiral',       tint: [215, 132, 178, 155], pvfx: 'nature_vine-snare', preload: ['wind_spiral', 'boss_tornado', 'boss_roar', 'boss_death'] },
-  22: { elem: 'light',   cast: null, line: 'chaos_mist',         cone: 'chaos_mist',          burst: 'chaos_mist',            slam: 'chaos_mist',        ult: 'boss_meteo',            proj: 'chaos_mist',        tint: [148, 156, 238, 160], preload: ['chaos_mist', 'boss_meteo', 'boss_roar', 'boss_death'] },
-  23: { elem: 'thunder', cast: null, line: 'thunder_dust',       cone: 'boss_thunder',        burst: 'thunder_dust',          slam: 'heavy_impact',      ult: 'boss_lightning_strike', proj: 'thunder_dust',      preload: ['thunder_dust', 'boss_thunder', 'boss_lightning_strike', 'heavy_impact', 'boss_roar', 'boss_death'] },
-  24: { elem: 'water',   cast: null, line: 'water_impact_small', cone: 'water_impact_small',  burst: 'boss_water_impact',     slam: 'boss_shockwave',    ult: 'boss_water_impact',     proj: 'water_impact_small', preload: ['water_impact_small', 'boss_water_impact', 'boss_shockwave', 'boss_roar', 'boss_death'] },
-  25: { elem: 'wind',    cast: null, line: 'wind_spiral',        cone: 'wind_spiral',         burst: 'wind_spiral',           slam: 'wind_spiral',       ult: 'boss_tornado',          proj: 'wind_spiral',       tint: [220, 118, 162, 155], preload: ['wind_spiral', 'boss_tornado', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  26: { elem: 'dark',    cast: null, line: 'rogue_shadow_burst', cone: 'rogue_bleed',         burst: 'rogue_shadow_burst',    slam: 'boss_dark',         ult: 'rogue_bleed',           proj: 'rogue_shadow_burst', preload: ['rogue_shadow_burst', 'rogue_bleed', 'boss_dark', 'boss_roar', 'boss_death'] },
-  27: { elem: 'thunder', cast: null, line: 'thunder_dust',       cone: 'boss_thunder',        burst: 'boss_lightning_strike', slam: 'boss_shockwave',    ult: 'boss_lightning_strike', proj: 'thunder_dust',      preload: ['thunder_dust', 'boss_thunder', 'boss_lightning_strike', 'boss_shockwave', 'boss_roar', 'boss_death'] },
-  28: { elem: 'lava',    cast: null, line: 'fire_pot_small',     cone: 'boss_flame',          burst: 'fire_pot_small',        slam: 'heavy_impact',      ult: 'boss_meteo',            proj: 'fire_pot_small',    pvfx: 'fire_lava-burst', preload: ['fire_pot_small', 'boss_flame', 'heavy_impact', 'boss_meteo', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  29: { elem: 'light',   cast: null, line: 'seraph_feathers',    cone: 'seraph_feathers',     burst: 'holy_benediction',      slam: 'seraph_feathers',   ult: 'holy_benediction',      proj: 'seraph_feathers',   tint: [152, 188, 235, 158], pvfx: 'holy_angel-feathers', preload: ['seraph_feathers', 'holy_benediction', 'boss_roar', 'boss_sonic_boom', 'boss_death'] },
-  30: { elem: 'chaos',   cast: null, line: 'chaos_mist',         cone: 'fire_pot_small',      burst: 'thunder_dust',          slam: 'ice_shatter',       ult: 'boss_meteo',            proj: 'chaos_mist',        cycle: ['fire_pot_small', 'ice_shatter', 'thunder_dust', 'chaos_mist'], preload: ['chaos_mist', 'fire_pot_small', 'ice_shatter', 'thunder_dust', 'boss_meteo', 'boss_roar', 'boss_sonic_boom', 'boss_death'] }
+  1:  { elem: 'earth',   cast: null, line: 'heavy_impact',       cone: 'hit_blow_small',      burst: 'heavy_impact',          slam: 'heavy_impact',      ult: 'heavy_impact',          proj: 'hit_blow_small',    tint: [195, 165, 115, 145], preload: ['heavy_impact', 'hit_blow_small', 'boss_sonic_boom', 'boss_death'] },
+  2:  { elem: 'wind',    cast: null, line: 'rogue_claw_slash',   cone: 'rogue_claw_cross',    burst: 'hit_blow_small',        slam: 'hit_spark',         ult: 'rogue_claw_cross',      proj: 'hit_blow_small',    tint: [130, 185, 175, 140], preload: ['rogue_claw_slash', 'rogue_claw_cross', 'hit_blow_small', 'hit_spark', 'boss_sonic_boom', 'boss_death'] },
+  3:  { elem: 'dark',    cast: null, line: 'rogue_claw_cross',   cone: 'rogue_claw_slash',    burst: 'rogue_shadow_burst',    slam: 'rogue_bleed',       ult: 'rogue_shadow_burst',    proj: 'rogue_shadow_burst', tint: [175, 120, 210, 145], preload: ['rogue_claw_cross', 'rogue_claw_slash', 'rogue_shadow_burst', 'rogue_bleed', 'boss_sonic_boom', 'boss_death'] },
+  4:  { elem: 'foxfire', cast: null, line: 'fire_pot_small',     cone: 'fire_pot_small',      burst: 'fire_pot_small',        slam: 'boss_flame',        ult: 'boss_fire_ball',        proj: 'fire_pot_small',    tint: [95, 195, 215, 145], preload: ['fire_pot_small', 'boss_flame', 'boss_fire_ball', 'boss_sonic_boom', 'boss_death'] },
+  5:  { elem: 'earth',   cast: null, line: 'heavy_impact',       cone: 'hit_blow_small',      burst: 'heavy_impact',          slam: 'heavy_impact',      ult: 'heavy_impact',          proj: 'hit_blow_small',    tint: [120, 195, 115, 145], pvfx: 'nature_poison-cloud', preload: ['heavy_impact', 'hit_blow_small', 'boss_death'] },
+  6:  { elem: 'fire',    cast: null, line: 'fire_pot_small',     cone: 'boss_flame',          burst: 'fire_pot_small',        slam: 'heavy_impact',      ult: 'boss_fire_ball',        proj: 'fire_pot_small',    tint: [220, 125, 75, 145], preload: ['fire_pot_small', 'boss_flame', 'boss_fire_ball', 'heavy_impact', 'boss_death'] },
+  7:  { elem: 'dark',    cast: null, line: 'rogue_shadow_burst', cone: 'rogue_claw_slash',    burst: 'rogue_shadow_burst',    slam: 'rogue_bleed',       ult: 'rogue_shadow_burst',    proj: 'rogue_shadow_burst', tint: [130, 195, 125, 145], pvfx: 'nature_poison-cloud', preload: ['rogue_shadow_burst', 'rogue_claw_slash', 'rogue_bleed', 'boss_death'] },
+  8:  { elem: 'water',   cast: null, line: 'water_impact_small', cone: 'water_impact_small',  burst: 'water_impact_small',    slam: 'heavy_impact',      ult: 'water_impact_small',    proj: 'water_impact_small', tint: [95, 175, 220, 145], preload: ['water_impact_small', 'heavy_impact', 'boss_sonic_boom', 'boss_death'] },
+  9:  { elem: 'earth',   cast: null, line: 'heavy_impact',       cone: 'heavy_impact',        burst: 'heavy_impact',          slam: 'heavy_impact',      ult: 'heavy_impact',          proj: 'hit_blow_small',    tint: [205, 145, 95, 145], preload: ['heavy_impact', 'hit_blow_small', 'boss_death'] },
+  10: { elem: 'fire',    cast: null, line: 'fire_pot_small',     cone: 'rogue_claw_cross',    burst: 'fire_pot_small',        slam: 'heavy_impact',      ult: 'boss_flame',            proj: 'fire_pot_small',    tint: [220, 105, 95, 145], preload: ['fire_pot_small', 'rogue_claw_cross', 'heavy_impact', 'boss_flame', 'boss_sonic_boom', 'boss_death'] },
+  11: { elem: 'ice',     cast: null, line: 'ice_shatter',        cone: 'rogue_claw_slash',    burst: 'ice_shatter',           slam: 'ice_shatter',       ult: 'ice_shatter',           proj: 'ice_shatter',       tint: [120, 185, 225, 140], preload: ['ice_shatter', 'rogue_claw_slash', 'boss_sonic_boom', 'boss_death'] },
+  12: { elem: 'ice',     cast: null, line: 'ice_shatter',        cone: 'ice_shatter',         burst: 'ice_shatter',           slam: 'water_impact_small', ult: 'ice_shatter',          proj: 'ice_shatter',       tint: [115, 180, 225, 140], preload: ['ice_shatter', 'water_impact_small', 'boss_death'] },
+  13: { elem: 'earth',   cast: null, line: 'heavy_impact',       cone: 'hit_blow_small',      burst: 'heavy_impact',          slam: 'heavy_impact',      ult: 'heavy_impact',          proj: 'hit_blow_small',    tint: [215, 172, 102, 145], preload: ['heavy_impact', 'hit_blow_small', 'boss_death'] },
+  14: { elem: 'dark',    cast: null, line: 'rogue_shadow_burst', cone: 'heavy_impact',        burst: 'rogue_shadow_burst',    slam: 'heavy_impact',      ult: 'rogue_shadow_burst',    proj: 'rogue_shadow_burst', tint: [155, 125, 195, 145], preload: ['rogue_shadow_burst', 'heavy_impact', 'boss_death'] },
+  15: { elem: 'water',   cast: null, line: 'water_impact_small', cone: 'rogue_claw_cross',    burst: 'water_impact_small',    slam: 'water_impact_small', ult: 'water_impact_small',   proj: 'water_impact_small', tint: [95, 165, 205, 145], preload: ['water_impact_small', 'rogue_claw_cross', 'boss_death'] },
+  16: { elem: 'light',   cast: null, line: 'hit_spark',          cone: 'heavy_impact',        burst: 'hit_spark',             slam: 'heavy_impact',      ult: 'hit_spark',             proj: 'hit_spark',         tint: [185, 125, 220, 140], preload: ['hit_spark', 'heavy_impact', 'boss_death'] },
+  17: { elem: 'wind',    cast: null, line: 'rogue_claw_slash',   cone: 'hit_blow_small',      burst: 'hit_blow_small',        slam: 'heavy_impact',      ult: 'hit_blow_small',        proj: 'hit_blow_small',    tint: [115, 190, 140, 140], pvfx: 'nature_vine-snare', preload: ['rogue_claw_slash', 'hit_blow_small', 'heavy_impact', 'boss_death'] },
+  18: { elem: 'earth',   cast: null, line: 'heavy_impact',       cone: 'heavy_impact',        burst: 'heavy_impact',          slam: 'heavy_impact',      ult: 'heavy_impact',          proj: 'hit_blow_small',    tint: [125, 185, 118, 140], pvfx: 'nature_vine-snare', preload: ['heavy_impact', 'hit_blow_small', 'boss_death'] },
+  19: { elem: 'fire',    cast: null, line: 'fire_pot_small',     cone: 'boss_flame',          burst: 'fire_pot_small',        slam: 'heavy_impact',      ult: 'boss_fire_ball',        proj: 'fire_pot_small',    tint: [220, 115, 70, 145], preload: ['fire_pot_small', 'boss_flame', 'boss_fire_ball', 'heavy_impact', 'boss_sonic_boom', 'boss_death'] },
+  20: { elem: 'earth',   cast: null, line: 'heavy_impact',       cone: 'heavy_impact',        burst: 'heavy_impact',          slam: 'heavy_impact',      ult: 'heavy_impact',          proj: 'hit_blow_small',    tint: [205, 165, 105, 145], preload: ['heavy_impact', 'hit_blow_small', 'boss_death'] },
+  21: { elem: 'wind',    cast: null, line: 'rogue_claw_slash',   cone: 'hit_blow_small',      burst: 'hit_spark',             slam: 'hit_blow_small',    ult: 'hit_spark',             proj: 'hit_blow_small',    tint: [215, 130, 170, 135], pvfx: 'nature_vine-snare', preload: ['rogue_claw_slash', 'hit_blow_small', 'hit_spark', 'boss_death'] },
+  22: { elem: 'light',   cast: null, line: 'thunder_dust',       cone: 'rogue_shadow_burst',  burst: 'thunder_dust',          slam: 'rogue_shadow_burst', ult: 'thunder_dust',         proj: 'thunder_dust',      tint: [135, 145, 225, 140], preload: ['thunder_dust', 'rogue_shadow_burst', 'boss_death'] },
+  23: { elem: 'thunder', cast: null, line: 'thunder_dust',       cone: 'thunder_dust',        burst: 'thunder_dust',          slam: 'heavy_impact',      ult: 'boss_lightning_strike', proj: 'thunder_dust',      tint: [215, 185, 95, 140], preload: ['thunder_dust', 'boss_lightning_strike', 'heavy_impact', 'boss_death'] },
+  24: { elem: 'water',   cast: null, line: 'water_impact_small', cone: 'water_impact_small',  burst: 'water_impact_small',    slam: 'water_impact_small', ult: 'water_impact_small',   proj: 'water_impact_small', tint: [85, 165, 220, 140], preload: ['water_impact_small', 'boss_death'] },
+  25: { elem: 'wind',    cast: null, line: 'rogue_claw_cross',   cone: 'rogue_claw_slash',    burst: 'rogue_bleed',           slam: 'hit_spark',         ult: 'rogue_claw_cross',      proj: 'rogue_claw_slash',  tint: [220, 115, 158, 135], preload: ['rogue_claw_cross', 'rogue_claw_slash', 'rogue_bleed', 'hit_spark', 'boss_sonic_boom', 'boss_death'] },
+  26: { elem: 'dark',    cast: null, line: 'rogue_shadow_burst', cone: 'rogue_bleed',         burst: 'rogue_shadow_burst',    slam: 'rogue_bleed',       ult: 'rogue_bleed',           proj: 'rogue_shadow_burst', tint: [185, 105, 130, 140], preload: ['rogue_shadow_burst', 'rogue_bleed', 'boss_death'] },
+  27: { elem: 'thunder', cast: null, line: 'thunder_dust',       cone: 'thunder_dust',        burst: 'thunder_dust',          slam: 'heavy_impact',      ult: 'boss_lightning_strike', proj: 'thunder_dust',      tint: [210, 195, 105, 140], preload: ['thunder_dust', 'boss_lightning_strike', 'heavy_impact', 'boss_death'] },
+  28: { elem: 'lava',    cast: null, line: 'fire_pot_small',     cone: 'boss_flame',          burst: 'fire_pot_small',        slam: 'heavy_impact',      ult: 'boss_fire_ball',        proj: 'fire_pot_small',    tint: [225, 108, 65, 145], pvfx: 'fire_lava-burst', preload: ['fire_pot_small', 'boss_flame', 'boss_fire_ball', 'heavy_impact', 'boss_sonic_boom', 'boss_death'] },
+  29: { elem: 'light',   cast: null, line: 'seraph_feathers',    cone: 'seraph_feathers',     burst: 'seraph_feathers',       slam: 'hit_spark',         ult: 'seraph_feathers',       proj: 'seraph_feathers',   tint: [145, 180, 225, 138], pvfx: 'holy_angel-feathers', preload: ['seraph_feathers', 'hit_spark', 'boss_sonic_boom', 'boss_death'] },
+  30: { elem: 'chaos',   cast: null, line: 'rogue_shadow_burst', cone: 'fire_pot_small',      burst: 'thunder_dust',          slam: 'ice_shatter',       ult: 'boss_fire_ball',        proj: 'rogue_shadow_burst', cycle: ['fire_pot_small', 'ice_shatter', 'thunder_dust', 'rogue_shadow_burst'], preload: ['rogue_shadow_burst', 'fire_pot_small', 'ice_shatter', 'thunder_dust', 'boss_fire_ball', 'boss_sonic_boom', 'boss_death'] }
 };
 
 // ==============================================================================
-// CLASS-MATCHED PLAYER SKILL SPEC TABLE (36 SKILLS — ZERO SWORD SUMMONS, ZERO LANCES!)
+// V21.227 CLASS-MATCHED PLAYER SKILL SPEC TABLE (36 SKILLS)
+//   - ZERO summoning effects (no shields/rocks/domes/roars/mist/sword summons!)
+//   - ZERO blinding white/green explosions (pure crisp melee slash, thrust & impact!)
 // ==============================================================================
 const PLAYER_SKILL_SPEC_V21223 = {
-  // === 1) 도적 (dagger) — 단검 · 그림자 · 독 · 출혈 ===
-  shadow_stitch:       { key: 'rogue_shadow_burst', scale: 0.56, speed: 1.35, maxLifeMs: 520, pvfx: 'shadow_shadow-step' },
-  fade_edge:           { key: 'rogue_smoke_step',   scale: 0.55, speed: 1.35, maxLifeMs: 480, pvfx: 'movement_dodge-roll-whoosh' },
-  venom_fang:          { key: 'rogue_claw_slash',   scale: 0.58, speed: 1.35, maxLifeMs: 500, tint: [110, 245, 130, 235], pvfx: 'status_poisoned' },
-  rapid_bite:          { key: 'rogue_claw_cross',   scale: 0.45, speed: 1.55, maxLifeMs: 420, repeat: 2, repeatGapMs: 115 },
-  crimson_dance:       { key: 'rogue_bleed',        scale: 0.50, speed: 1.45, maxLifeMs: 480, pvfx: 'shadow_blood-slash' },
-  phantom_assassinate: { key: 'rogue_shadow_veil',  scale: 0.60, speed: 1.35, maxLifeMs: 560, subKey: 'hit_spark', subScale: 0.52 },
+  // === 1) 도적 (dagger) — 단검 · 참격 · 독 · 출혈 ===
+  shadow_stitch:       { key: 'rogue_shadow_burst', scale: 0.44, speed: 1.45, maxLifeMs: 420, pvfx: 'shadow_shadow-step' },
+  fade_edge:           { key: 'rogue_smoke_step',   scale: 0.44, speed: 1.45, maxLifeMs: 400, pvfx: 'movement_dodge-roll-whoosh' },
+  venom_fang:          { key: 'rogue_claw_slash',   scale: 0.46, speed: 1.45, maxLifeMs: 420, tint: [105, 220, 125, 210], pvfx: 'status_poisoned' },
+  rapid_bite:          { key: 'rogue_claw_cross',   scale: 0.38, speed: 1.60, maxLifeMs: 360, repeat: 2, repeatGapMs: 110 },
+  crimson_dance:       { key: 'rogue_bleed',        scale: 0.42, speed: 1.50, maxLifeMs: 420, pvfx: 'shadow_blood-slash' },
+  phantom_assassinate: { key: 'rogue_claw_cross',   scale: 0.50, speed: 1.45, maxLifeMs: 460, subKey: 'hit_spark', subScale: 0.42, pvfx: 'shadow_blood-slash' },
 
-  // === 2) 레이피어 (rapier) — 날카로운 찌르기 궤적 전용 (창 솟음 완전 제거) ===
-  linear:              { key: 'rapier_thrust_trail', scale: 0.55, speed: 1.40, maxLifeMs: 440, subKey: 'hit_spark', subScale: 0.46 },
-  parallel_sting:      { key: 'rapier_thrust_trail', scale: 0.48, speed: 1.45, maxLifeMs: 420, dualSideOff: 0.42 },
-  quadruple_pain:      { key: 'rapier_thrust_trail', scale: 0.40, speed: 1.65, maxLifeMs: 360, repeat: 4, repeatGapMs: 75 },
-  flashing_penetrator: { key: 'rapier_thrust_trail', scale: 0.58, speed: 1.45, maxLifeMs: 460, subKey: 'speed_lines', subScale: 0.52 },
-  luminous_sting:      { key: 'rapier_thrust_trail', scale: 0.56, speed: 1.35, maxLifeMs: 480, subKey: 'holy_glow_small', subScale: 0.52 },
-  star_splash:         { key: 'hit_blow_small',      scale: 0.58, speed: 1.45, maxLifeMs: 480, subKey: 'speed_lines', subScale: 0.54 },
+  // === 2) 레이피어 (rapier) — 날카로운 직선 찌르기 궤적 전용 ===
+  linear:              { key: 'rapier_thrust_trail', scale: 0.46, speed: 1.45, maxLifeMs: 380, subKey: 'hit_spark', subScale: 0.38 },
+  parallel_sting:      { key: 'rapier_thrust_trail', scale: 0.42, speed: 1.50, maxLifeMs: 380, dualSideOff: 0.38 },
+  quadruple_pain:      { key: 'rapier_thrust_trail', scale: 0.36, speed: 1.65, maxLifeMs: 320, repeat: 3, repeatGapMs: 80 },
+  flashing_penetrator: { key: 'rapier_thrust_trail', scale: 0.48, speed: 1.50, maxLifeMs: 420, subKey: 'hit_blow_small', subScale: 0.40 },
+  luminous_sting:      { key: 'rapier_thrust_trail', scale: 0.48, speed: 1.45, maxLifeMs: 420, tint: [235, 165, 225, 210], subKey: 'hit_spark', subScale: 0.40 },
+  star_splash:         { key: 'hit_spark',           scale: 0.48, speed: 1.50, maxLifeMs: 420, tint: [235, 145, 205, 210], subKey: 'rapier_thrust_trail', subScale: 0.42 },
 
-  // === 3) 검방 (sword_shield) — 방패 충격 · 수호 · 성광 ===
-  shield_bash:         { key: 'heavy_impact',     scale: 0.56, speed: 1.30, maxLifeMs: 480, pvfx: 'melee_shield-bash' },
-  iron_guard_slash:    { key: 'hit_blow_small',   scale: 0.52, speed: 1.35, maxLifeMs: 440 },
-  howl:                { key: 'boss_roar',        scale: 0.55, speed: 1.40, maxLifeMs: 520, subKey: 'power_up', subScale: 0.54 },
-  sunlight_slant:      { key: 'holy_glow_small',  scale: 0.62, speed: 1.30, maxLifeMs: 500 },
-  guardian_sanctuary:  { key: 'shield_guard',     scale: 0.64, speed: 1.25, maxLifeMs: 580, pvfx: 'holy_sanctuary' },
-  aegis_counter:       { key: 'shield_guard',     scale: 0.58, speed: 1.35, maxLifeMs: 500, subKey: 'hit_spark', subScale: 0.54 },
+  // === 3) 검방 (sword_shield) — 순수 방패 강타 · 검격 타격 (방패/돔 소환 제거!) ===
+  shield_bash:         { key: 'heavy_impact',       scale: 0.44, speed: 1.40, maxLifeMs: 420, tint: [120, 195, 240, 210], pvfx: 'melee_shield-bash' },
+  iron_guard_slash:    { key: 'hit_blow_small',     scale: 0.44, speed: 1.45, maxLifeMs: 380, tint: [130, 200, 240, 210] },
+  howl:                { key: 'hit_spark',          scale: 0.46, speed: 1.45, maxLifeMs: 420, tint: [235, 165, 95, 210], pvfx: 'impacts_shockwave-ring' },
+  sunlight_slant:      { key: 'rogue_claw_slash',   scale: 0.48, speed: 1.40, maxLifeMs: 420, tint: [240, 205, 110, 210], subKey: 'hit_spark', subScale: 0.40 },
+  guardian_sanctuary:  { key: 'hit_blow_small',     scale: 0.48, speed: 1.40, maxLifeMs: 440, tint: [235, 200, 115, 205], pvfx: 'impacts_shockwave-ring' },
+  aegis_counter:       { key: 'heavy_impact',       scale: 0.48, speed: 1.45, maxLifeMs: 440, tint: [240, 195, 110, 210], subKey: 'hit_spark', subScale: 0.42 },
 
-  // === 4) 한손검 (one_hand_sword) — 쾌속 검기 · 초승달 · 성광 나선 ===
-  sonic_leap:          { key: 'speed_lines',      scale: 0.56, speed: 1.40, maxLifeMs: 440, subKey: 'hit_blow_small', subScale: 0.50 },
-  crescent_slash:      { key: 'wind_slash',       scale: 0.58, speed: 1.35, maxLifeMs: 460 },
-  vertical_arc:        { key: 'wind_slash',       scale: 0.58, speed: 1.35, maxLifeMs: 460 },
-  horizontal_square:   { key: 'wind_slash',       scale: 0.46, speed: 1.45, maxLifeMs: 440, fourWay: true },
-  vorpal_strike:       { key: 'wind_impact',      scale: 0.62, speed: 1.35, maxLifeMs: 500, subKey: 'hit_spark', subScale: 0.52 },
-  nova_ascension:      { key: 'holy_glow_small',  scale: 0.80, speed: 1.25, maxLifeMs: 620, subKey: 'wind_spiral', subScale: 0.72 },
+  // === 4) 한손검 (one_hand_sword) — 쾌속 검기 · 대각 참격 · 연속 베기 ===
+  sonic_leap:          { key: 'hit_blow_small',     scale: 0.46, speed: 1.45, maxLifeMs: 400, tint: [110, 200, 245, 210], subKey: 'hit_spark', subScale: 0.40 },
+  crescent_slash:      { key: 'rogue_claw_slash',   scale: 0.46, speed: 1.45, maxLifeMs: 420, tint: [110, 215, 195, 210] },
+  vertical_arc:        { key: 'rogue_claw_slash',   scale: 0.46, speed: 1.45, maxLifeMs: 420, tint: [120, 195, 245, 210] },
+  horizontal_square:   { key: 'rogue_claw_cross',   scale: 0.42, speed: 1.50, maxLifeMs: 400, tint: [125, 195, 245, 210] },
+  vorpal_strike:       { key: 'rapier_thrust_trail', scale: 0.50, speed: 1.45, maxLifeMs: 440, tint: [235, 115, 130, 215], subKey: 'hit_spark', subScale: 0.42 },
+  nova_ascension:      { key: 'rogue_claw_cross',   scale: 0.54, speed: 1.40, maxLifeMs: 480, tint: [240, 200, 115, 210], subKey: 'hit_spark', subScale: 0.46 },
 
-  // === 5) 대검 (greatsword) — 암석 분쇄 · 중격 · 폭풍 · 파도 ===
-  avalanche_cleave:    { key: 'earth_rock_small', scale: 0.62, speed: 1.25, maxLifeMs: 540, subKey: 'heavy_impact', subScale: 0.56 },
-  heavy_breaker:       { key: 'heavy_impact',     scale: 0.66, speed: 1.25, maxLifeMs: 520 },
-  cyclone_blade:       { key: 'wind_spiral',      scale: 0.64, speed: 1.30, maxLifeMs: 540 },
-  cascade:             { key: 'water_impact_small', scale: 0.60, speed: 1.30, maxLifeMs: 520, subKey: 'wind_slash', subScale: 0.54 },
-  earth_shatter:       { key: 'earth_rock_small', scale: 0.66, speed: 1.25, maxLifeMs: 560, pvfx: 'impacts_shockwave-ring' },
-  crimson_execution:   { key: 'rogue_bleed',      scale: 0.54, speed: 1.40, maxLifeMs: 500, subKey: 'heavy_impact', subScale: 0.58 },
+  // === 5) 대검 (greatsword) — 묵직한 참격 · 중격 (암석 소환 제거!) ===
+  avalanche_cleave:    { key: 'heavy_impact',       scale: 0.48, speed: 1.35, maxLifeMs: 440, tint: [125, 195, 240, 210], subKey: 'hit_blow_small', subScale: 0.42 },
+  heavy_breaker:       { key: 'heavy_impact',       scale: 0.50, speed: 1.35, maxLifeMs: 440, tint: [235, 145, 85, 210] },
+  cyclone_blade:       { key: 'rogue_claw_cross',   scale: 0.50, speed: 1.40, maxLifeMs: 440, tint: [125, 195, 240, 210] },
+  cascade:             { key: 'water_impact_small', scale: 0.48, speed: 1.40, maxLifeMs: 440, tint: [110, 195, 235, 210] },
+  earth_shatter:       { key: 'heavy_impact',       scale: 0.52, speed: 1.35, maxLifeMs: 460, tint: [235, 155, 80, 210], pvfx: 'impacts_shockwave-ring' },
+  crimson_execution:   { key: 'rogue_bleed',        scale: 0.48, speed: 1.45, maxLifeMs: 460, subKey: 'heavy_impact', subScale: 0.46 },
 
-  // === 6) 이도류 (dual_blades) — 쌍검 난무 · 고속 질주 · 이클립스 ===
-  double_circular:     { key: 'wind_spiral',      scale: 0.56, speed: 1.40, maxLifeMs: 480 },
-  twin_fang:           { key: 'rogue_claw_cross', scale: 0.56, speed: 1.45, maxLifeMs: 460 },
-  end_revolver:        { key: 'speed_lines',      scale: 0.56, speed: 1.40, maxLifeMs: 480, subKey: 'thunder_dust', subScale: 0.54 },
-  phantom_rush:        { key: 'rogue_smoke_step', scale: 0.56, speed: 1.40, maxLifeMs: 480, subKey: 'speed_lines', subScale: 0.52 },
-  starburst_stream:    { key: 'hit_spark',        scale: 0.52, speed: 1.55, maxLifeMs: 440, subKey: 'speed_lines', subScale: 0.50, repeat: 2, repeatGapMs: 110 },
-  the_eclipse:         { key: 'rogue_shadow_veil', scale: 0.78, speed: 1.30, maxLifeMs: 650, subKey: 'chaos_mist', subScale: 0.64 }
+  // === 6) 이도류 (dual_blades) — 쌍검 쾌속 연격 · 암흑 참격 ===
+  double_circular:     { key: 'rogue_claw_cross',   scale: 0.46, speed: 1.50, maxLifeMs: 400, tint: [120, 205, 245, 210] },
+  twin_fang:           { key: 'rogue_claw_cross',   scale: 0.46, speed: 1.50, maxLifeMs: 400, tint: [165, 145, 240, 210] },
+  end_revolver:        { key: 'thunder_dust',       scale: 0.46, speed: 1.45, maxLifeMs: 420, subKey: 'rogue_claw_slash', subScale: 0.42 },
+  phantom_rush:        { key: 'rogue_smoke_step',   scale: 0.46, speed: 1.45, maxLifeMs: 420, subKey: 'rogue_claw_cross', subScale: 0.42 },
+  starburst_stream:    { key: 'hit_spark',          scale: 0.44, speed: 1.60, maxLifeMs: 380, tint: [115, 200, 245, 210], subKey: 'rogue_claw_cross', subScale: 0.42, repeat: 2, repeatGapMs: 110 },
+  the_eclipse:         { key: 'rogue_claw_cross',   scale: 0.54, speed: 1.40, maxLifeMs: 480, tint: [235, 165, 95, 215], subKey: 'hit_spark', subScale: 0.46 }
 };
 
 // ==============================================================================
@@ -775,18 +778,19 @@ export function createEffekseerVfxManager() {
       if (typeof h.setAllColor === 'function') {
         const isBossChan = channel === 'boss';
         const isGlareKey = WHITE_GLARE_DAMP_KEYS.has(key);
-        const lumMult = isBossChan ? (isGlareKey ? 0.56 : 0.72) : (isGlareKey ? 0.74 : 0.82);
-        const alphaCap = isBossChan ? (isGlareKey ? 132 : 158) : (isGlareKey ? 185 : 210);
+        const lumMult = isBossChan ? (isGlareKey ? 0.48 : 0.62) : (isGlareKey ? 0.64 : 0.74);
+        const alphaCap = isBossChan ? (isGlareKey ? 112 : 132) : (isGlareKey ? 158 : 182);
+        const rgbCap = isBossChan ? 148 : 182;
         if (Array.isArray(tint) && tint.length === 4) {
           h.setAllColor(
-            Math.min(185, Math.round(tint[0] * lumMult)),
-            Math.min(185, Math.round(tint[1] * lumMult)),
-            Math.min(185, Math.round(tint[2] * lumMult)),
-            Math.min(alphaCap, Math.round(tint[3] * (isBossChan ? 0.78 : 0.88)))
+            Math.min(rgbCap, Math.round(tint[0] * lumMult)),
+            Math.min(rgbCap, Math.round(tint[1] * lumMult)),
+            Math.min(rgbCap, Math.round(tint[2] * lumMult)),
+            Math.min(alphaCap, Math.round(tint[3] * (isBossChan ? 0.72 : 0.82)))
           );
         } else {
-          const baseRgb = isBossChan ? (isGlareKey ? 124 : 150) : (isGlareKey ? 172 : 196);
-          h.setAllColor(baseRgb, baseRgb, Math.min(198, baseRgb + 6), alphaCap);
+          const baseRgb = isBossChan ? (isGlareKey ? 105 : 132) : (isGlareKey ? 152 : 172);
+          h.setAllColor(baseRgb, baseRgb, Math.min(rgbCap, baseRgb + 6), alphaCap);
         }
       }
       const effMaxLife = maxLifeMs > 0 ? maxLifeMs : (channel === 'player' ? 560 : 900);
@@ -814,12 +818,12 @@ export function createEffekseerVfxManager() {
     if (!key || BANNED_EFK_KEYS.has(key)) return false;
 
     const isUlt = effRole === 'ult';
-    const rawSc = Number(opts.scale || 0.78);
+    const rawSc = Number(opts.scale || 0.52);
     let finalSc = isUlt
-      ? Math.max(0.76, Math.min(1.00, rawSc))
-      : Math.max(0.55, Math.min(0.82, rawSc));
-    if (key === 'boss_tornado' || key === 'chaos_mist' || key === 'boss_meteo' || key === 'boss_snowstorm' || WHITE_GLARE_DAMP_KEYS.has(key)) {
-      finalSc = Math.min(isUlt ? 0.90 : 0.68, finalSc);
+      ? Math.max(0.48, Math.min(0.64, rawSc * 0.72))
+      : Math.max(0.36, Math.min(0.54, rawSc * 0.66));
+    if (WHITE_GLARE_DAMP_KEYS.has(key)) {
+      finalSc = Math.min(isUlt ? 0.56 : 0.46, finalSc);
     }
 
     if (pvfxMgr && prof.pvfx) {
@@ -844,11 +848,15 @@ export function createEffekseerVfxManager() {
   }
 
   function playBossRoar(x, y, z, tint = null) {
-    return play('boss_roar', {
+    // V21.227: Compact subtle shockwave ring instead of blinding full-screen roar blast!
+    if (pvfxMgr) {
+      pvfxMgr.play('impacts_shockwave-ring', { x, y: Math.max(0.6, (y || 0.2) + 0.85), z, scale: 1.15, opacity: 0.72, speed: 1.35 });
+    }
+    return play('hit_spark', {
       x, y: Math.max(0.5, (y || 0.2) + 0.85), z,
-      scale: 0.68, speed: 1.35, tint, force: false,
-      rateLimitMs: 500, rateTag: 'ev_boss_roar',
-      channel: 'boss', maxLifeMs: 650
+      scale: 0.48, speed: 1.40, tint: tint || [220, 155, 110, 130], force: false,
+      rateLimitMs: 600, rateTag: 'ev_boss_roar',
+      channel: 'boss', maxLifeMs: 480
     });
   }
 
@@ -877,9 +885,9 @@ export function createEffekseerVfxManager() {
     if (el === 'ice') return 'ice_shatter';
     if (el === 'water') return 'water_impact_small';
     if (el === 'lightning' || el === 'thunder') return 'thunder_dust';
-    if (el === 'wind') return 'wind_impact';
+    if (el === 'wind') return 'rogue_claw_slash';
     if (el === 'dark' || el === 'poison') return 'rogue_shadow_burst';
-    return 'holy_glow_small';
+    return 'hit_spark';
   }
 
   function playPlayerAttack(skillObj, weaponTypeId, x, y, z, aimX, aimZ, isUlt = false, skillLv = 1, isMage = false, targetPos = null, weaponElem = 'none') {
@@ -915,14 +923,14 @@ export function createEffekseerVfxManager() {
         key = 'hit_blow_small';
         sc = 0.42;
       } else if (weaponTypeId === 'one_hand_sword') {
-        key = (_basicComboToggle++ % 2 === 0) ? 'wind_slash' : 'hit_blow_small';
-        sc = 0.44;
+        key = (_basicComboToggle++ % 2 === 0) ? 'rogue_claw_slash' : 'hit_blow_small';
+        sc = 0.38;
       } else if (weaponTypeId === 'greatsword') {
-        key = (_basicComboToggle++ % 2 === 0) ? 'heavy_impact' : 'wind_slash';
-        sc = 0.48;
+        key = (_basicComboToggle++ % 2 === 0) ? 'heavy_impact' : 'hit_blow_small';
+        sc = 0.42;
       } else if (weaponTypeId === 'dual_blades') {
-        key = (_basicComboToggle++ % 2 === 0) ? 'rogue_claw_slash' : 'wind_slash';
-        sc = 0.44;
+        key = (_basicComboToggle++ % 2 === 0) ? 'rogue_claw_slash' : 'rogue_claw_cross';
+        sc = 0.38;
       }
       if (pvfxMgr && pvfxKey) {
         pvfxMgr.play(pvfxKey, { x: sx, y: sy, z: sz, scale: 0.92, opacity: 0.85, speed: 1.45 });
@@ -948,7 +956,7 @@ export function createEffekseerVfxManager() {
 
     const spec = PLAYER_SKILL_SPEC_V21223[skillObj.id] || { key: 'hit_blow_small', scale: 0.54, speed: 1.35, maxLifeMs: 460 };
     const lvBump = Math.min(0.10, Math.max(0, (skillLv || 1) - 1) * 0.015);
-    const sc = Math.min(isUlt ? 0.90 : 0.70, Math.max(0.38, spec.scale + lvBump));
+    const sc = Math.min(isUlt ? 0.56 : 0.48, Math.max(0.32, spec.scale + lvBump * 0.5));
 
     if (pvfxMgr && spec.pvfx) {
       pvfxMgr.play(spec.pvfx, {
@@ -1061,25 +1069,22 @@ export function createEffekseerVfxManager() {
   }
 
   function playPlayerShield(x, y, z) {
-    return play('shield_guard', {
-      x, y: (y || 0) + 0.90, z,
-      scale: 0.65, speed: 1.25, force: true,
-      rateLimitMs: 260, rateTag: 'ev_p_shield',
-      channel: 'player', maxLifeMs: 520
+    if (pvfxMgr) pvfxMgr.play('impacts_shockwave-ring', { x, y: (y || 0) + 0.9, z, scale: 0.95, opacity: 0.72, speed: 1.4 });
+    return play('hit_blow_small', {
+      x, y: (y || 0) + 0.95, z,
+      scale: 0.38, speed: 1.45, tint: [115, 200, 245, 165],
+      rateLimitMs: 320, rateTag: 'ev_p_shield',
+      channel: 'player', maxLifeMs: 380
     });
   }
 
   function playPlayerDodge(x, y, z, rotY = 0) {
-    if (pvfxMgr) {
-      pvfxMgr.play('movement_dodge-roll-whoosh', {
-        x, y: (y || 0) + 0.75, z, scale: 0.98, opacity: 0.80, speed: 1.55
-      });
-    }
+    if (pvfxMgr) pvfxMgr.play('movement_dodge-roll-whoosh', { x, y: (y || 0) + 0.75, z, scale: 0.95, opacity: 0.78, speed: 1.5 });
     return play('rogue_smoke_step', {
-      x, y: (y || 0) + 0.35, z, rotY,
-      scale: 0.42, speed: 1.50,
-      rateLimitMs: 220, rateTag: 'ev_p_dodge',
-      channel: 'player', maxLifeMs: 360
+      x, y: (y || 0) + 0.65, z, rotY,
+      scale: 0.36, speed: 1.55,
+      rateLimitMs: 260, rateTag: 'ev_p_dodge',
+      channel: 'player', maxLifeMs: 340
     });
   }
 
